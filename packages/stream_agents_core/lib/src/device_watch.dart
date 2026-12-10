@@ -58,7 +58,7 @@ final class DeviceWatch {
   final DeviceSignals _signals;
   Timer? _grace;
   Timer? _settling;
-  bool _stopped = false;
+  var _stopped = false;
 
   /// Starts watching. Once only, and never after [stop].
   void start() {

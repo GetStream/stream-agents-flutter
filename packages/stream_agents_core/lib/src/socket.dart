@@ -27,7 +27,7 @@ final class SessionSocket {
   /// WebSocket subprotocols offered during the upgrade handshake.
   final List<String> protocols;
   WebSocket? _socket;
-  bool _closing = false;
+  var _closing = false;
   StreamController<AgentEvent>? _events;
 
   /// When a frame was last read, by [_clock].

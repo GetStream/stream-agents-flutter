@@ -4,15 +4,13 @@ import 'dart:convert';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-
-typedef _RequestHandler = Future<http.Response> Function(http.Request request);
+import 'package:stream_agents_ui/src/state/state.dart';
 
 final class _FakeHttpClient extends http.BaseClient {
   _FakeHttpClient(this._handler);
 
-  final _RequestHandler _handler;
+  final Future<http.Response> Function(http.Request) _handler;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -248,7 +246,7 @@ void main() {
                 _sessionJson(
                   's1',
                   title: title,
-                  pinnedAt: pinned == true ? '2026-09-25T00:00:00Z' : null,
+                  pinnedAt: pinned ?? false ? '2026-09-25T00:00:00Z' : null,
                 ),
               );
             }

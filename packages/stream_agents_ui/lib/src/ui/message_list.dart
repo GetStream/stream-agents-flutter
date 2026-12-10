@@ -5,16 +5,16 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-
-import 'assistant_message_item.dart';
 import 'ai_markdown_body.dart';
 import 'ai_theme.dart';
-import 'tool_calls_panel.dart';
 import 'ai_typing_indicator_view.dart';
-import 'user_message_item.dart';
+import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'tool_calls_panel.dart';
+import 'user_message_item.dart';
 
 /// Top-down AI conversation transcript bound directly to an [AgentSessionController].
 ///
@@ -124,7 +124,7 @@ class _MessageListState extends State<MessageList> {
 
   String? _anchorTurnId;
   String? _lastTurnId;
-  int _scrollGeneration = 0;
+  var _scrollGeneration = 0;
 
   Listenable _buildTranscriptListenable(AgentSessionController ctrl) => Listenable.merge([
     ctrl.messages,
@@ -252,12 +252,10 @@ class _MessageListState extends State<MessageList> {
     if (reduceMotion) {
       _scrollController.jumpTo(target);
     } else {
-      unawaited(
-        _scrollController.animateTo(
-          target,
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-        ),
+      _scrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
       );
     }
   }
@@ -272,12 +270,11 @@ class _MessageListState extends State<MessageList> {
         if (attempts > 1) _scrollTurnToTop(turnId, animate: animate, attempts: attempts - 1);
         return;
       }
-      unawaited(
-        Scrollable.ensureVisible(
-          turnContext,
-          duration: animate ? const Duration(milliseconds: 260) : Duration.zero,
-          curve: Curves.easeOutCubic,
-        ),
+
+      Scrollable.ensureVisible(
+        turnContext,
+        duration: animate ? const Duration(milliseconds: 260) : Duration.zero,
+        curve: Curves.easeOutCubic,
       );
     });
   }
@@ -499,7 +496,7 @@ class _MessageListState extends State<MessageList> {
         builder: (context, constraints) {
           final viewportHeight = constraints.maxHeight.isFinite ? constraints.maxHeight : 0.0;
           final minLatestHeight = turns.length > 1
-              ? math.max(0.0, viewportHeight - widget.padding.top - widget.padding.bottom)
+              ? math.max<double>(0, viewportHeight - widget.padding.top - widget.padding.bottom)
               : 0.0;
 
           final aiTheme = AITheme.of(context);
@@ -574,7 +571,7 @@ class _MessageListState extends State<MessageList> {
                   if (endInView) return const SizedBox.shrink();
                   return Positioned(
                     right: 16,
-                    bottom: math.max(12.0, widget.padding.bottom),
+                    bottom: math.max<double>(12, widget.padding.bottom),
                     child: FloatingActionButton.small(
                       heroTag: null,
                       tooltip: 'Scroll to bottom',

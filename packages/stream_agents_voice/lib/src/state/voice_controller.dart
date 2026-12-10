@@ -9,9 +9,7 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
-final Expando<VoiceController> _sessionVoiceControllers = Expando<VoiceController>(
-  'AgentSessionController.voice',
-);
+final _sessionVoiceControllers = Expando<VoiceController>('AgentSessionController.voice');
 
 /// Adds WebRTC voice and camera handoff to [AgentSessionController].
 extension AgentSessionVoice on AgentSessionController {
@@ -182,12 +180,12 @@ final class VoiceController extends ChangeNotifier {
   AgentsException? _voiceFailure;
   AgentsException? _agentError;
 
-  int _generation = 0;
-  bool _endRequested = false;
+  var _generation = 0;
+  var _endRequested = false;
   Future<void>? _creating;
   Future<void>? _starting;
   Future<void>? _stopping;
-  bool _disposed = false;
+  var _disposed = false;
 
   /// Combined voice presence (glow/wave indicator state, status label, speaker, active skills).
   ValueListenable<VoicePresence> get presence => _presence;
@@ -298,7 +296,7 @@ final class VoiceController extends ChangeNotifier {
     }
 
     try {
-      VoiceSession? voice = _voice;
+      var voice = _voice;
       // Reuse a voice session whose previous join failed only if its session is still alive.
       if (voice != null && voice.session.hasStopped) {
         _unbindVoice();

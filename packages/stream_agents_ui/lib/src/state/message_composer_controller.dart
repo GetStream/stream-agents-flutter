@@ -33,8 +33,8 @@ class MessageComposerController extends ChangeNotifier {
   List<ComposerAttachment> _unmodifiableAttachments = const [];
   ChatOption? _selectedChatOption;
   late String _lastText;
-  bool _isGenerating = false;
-  bool _disposed = false;
+  var _isGenerating = false;
+  var _disposed = false;
 
   /// Current raw text in the composer field.
   String get text => textEditingController.text;

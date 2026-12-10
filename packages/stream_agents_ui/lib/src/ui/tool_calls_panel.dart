@@ -64,8 +64,8 @@ class ToolCallsPanel extends StatefulWidget {
 class _ToolCallsPanelState extends State<ToolCallsPanel> {
   Timer? _ticker;
   final _tick = ValueNotifier<int>(0);
-  bool _effectiveShow = true;
-  bool _tickerEnabled = true;
+  var _effectiveShow = true;
+  var _tickerEnabled = true;
 
   bool get _hasTickingCall =>
       widget.toolCalls.any((call) => call.isRunning && call.startedAt != null);

@@ -1,8 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'ai_theme.dart';
 
 /// Interactive Material 3 card asking the user to allow or decline a pending tool call.

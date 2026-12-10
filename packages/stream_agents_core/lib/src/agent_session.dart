@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 
 import 'agent_event.dart';
+import 'agent_session.dart' as prefix0;
 import 'backend.dart';
 import 'command.dart';
 import 'conversation.dart';
@@ -159,7 +160,7 @@ final class AgentSession {
   /// Calls allowed from the conversation without their arguments, run once the router sends
   /// them.
   final Set<String> _allowedShown = {};
-  int _pictures = 0;
+  var _pictures = 0;
   SessionSocket? _socket;
   StreamSubscription<AgentEvent>? _pump;
   Future<void>? _starting;
@@ -171,10 +172,10 @@ final class AgentSession {
 
   /// The waits between attempts to open a dropped socket again.
   @internal
-  Reconnection reconnection = const Reconnection();
+  prefix0.Reconnection reconnection = const Reconnection();
 
   /// The cursor of the last frame read, which a socket opened again carries on after.
-  String _cursor = '';
+  var _cursor = '';
 
   /// The question asked through [responses] last, which a socket opened again asks after.
   _Awaiting? _awaiting;
@@ -194,7 +195,7 @@ final class AgentSession {
   Future<void>? _reconnecting;
 
   /// Whether the router closed the socket normally, which is how it says it read a close.
-  bool _hungUp = false;
+  var _hungUp = false;
 
   /// The wait before the next attempt, carried from one drop to the next.
   Duration _retryWait = Duration.zero;
@@ -212,7 +213,7 @@ final class AgentSession {
   final _stopped = Completer<AgentsException?>();
 
   /// What the device said of its network and the app, since the watch began.
-  Recovery _recovery = Recovery();
+  var _recovery = Recovery();
   DeviceWatch? _deviceWatch;
 
   /// What the router holds this session by, which addresses it and its socket.
@@ -781,12 +782,12 @@ final class AgentSession {
     if (session.agentId.isEmpty) {
       throw const ConfigurationException(
         'this session names no agent, so no tool call shown in the conversation is known to be '
-        'the agent\'s',
+        "the agent's",
       );
     }
     if (call.writtenBy != session.agentId) {
       throw ConfigurationException(
-        'tool call ${call.id} is shown on a message ${call.writtenBy} wrote, not on the agent\'s '
+        "tool call ${call.id} is shown on a message ${call.writtenBy} wrote, not on the agent's "
         'reply: only the agent asks for a tool',
       );
     }

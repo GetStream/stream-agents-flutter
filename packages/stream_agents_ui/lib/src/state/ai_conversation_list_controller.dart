@@ -31,16 +31,16 @@ final class AIConversationListController extends ChangeNotifier {
   final Duration _searchDebounce;
 
   List<Session> _items = const [];
-  String _query = '';
-  bool _isLoading = false;
-  bool _isLoadingMore = false;
-  bool _hasMore = false;
+  var _query = '';
+  var _isLoading = false;
+  var _isLoadingMore = false;
+  var _hasMore = false;
   String? _nextCursor;
   AgentsException? _error;
 
-  int _requestId = 0;
+  var _requestId = 0;
   Timer? _debounce;
-  bool _disposed = false;
+  var _disposed = false;
 
   /// Conversations currently loaded, in server order.
   List<Session> get items => _items;

@@ -136,7 +136,7 @@ class _VoiceCaptionsState extends State<VoiceCaptions> {
     TextDirection direction,
   })?
   _cachedKey;
-  String _cachedText = '';
+  var _cachedText = '';
 
   String _tailFor({
     required String text,

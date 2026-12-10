@@ -108,8 +108,8 @@ class OfflineBanner extends StatelessWidget {
   /// Outer padding around the banner card.
   final EdgeInsetsGeometry padding;
 
-  static const String _defaultTitle = "You're offline";
-  static const String _defaultMessage = 'Check your internet connection and try again.';
+  static const _defaultTitle = "You're offline";
+  static const _defaultMessage = 'Check your internet connection and try again.';
 
   @override
   Widget build(BuildContext context) {

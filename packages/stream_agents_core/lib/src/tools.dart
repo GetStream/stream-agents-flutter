@@ -243,10 +243,10 @@ String toolFailure(
     StateError(:final message) => message,
     UnsupportedError(:final message) => message,
     FormatException(source: null, offset: null, :final message) => message,
-    ArgumentError(name: null, invalidValue: null, message: final String message)
+    ArgumentError(name: null, invalidValue: null, :final String message)
         when error is! RangeError =>
       message,
-    AssertionError(message: final String message) => message,
+    AssertionError(:final String message) => message,
     Exception() when '$error'.startsWith('Exception: ') => '$error'.substring('Exception: '.length),
     _ => null,
   };

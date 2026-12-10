@@ -3,10 +3,10 @@ import 'dart:typed_data';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
-import 'package:stream_agents_core/stream_agents_core.dart';
 
 class _MarkerExtension extends ThemeExtension<_MarkerExtension> {
   const _MarkerExtension(this.tag);
@@ -217,7 +217,7 @@ void main() {
             body: SingleChildScrollView(
               child: Column(
                 children: [
-                  const AIMathView(tex: r'E = mc^2'),
+                  const AIMathView(tex: 'E = mc^2'),
                   const AIMathView(tex: r'\int_0^\infty e^{-x} dx = 1', isDisplay: true),
                   AIMarkdownBody(
                     data:
@@ -502,7 +502,7 @@ void main() {
     const approval = AIToolApproval(
       title: 'Issue refund?',
       reason: 'to refund the damaged order',
-      message: 'Refunds \$42.00 to the card on file.',
+      message: r'Refunds $42.00 to the card on file.',
       allowTitle: 'Approve refund',
       declineTitle: 'Decline refund',
     );
@@ -520,7 +520,7 @@ void main() {
     );
     expect(find.text('Issue refund?'), findsOneWidget);
     expect(find.text('to refund the damaged order'), findsOneWidget);
-    expect(find.text('Refunds \$42.00 to the card on file.'), findsOneWidget);
+    expect(find.text(r'Refunds $42.00 to the card on file.'), findsOneWidget);
 
     await tester.tap(find.text('Approve refund'));
     await tester.tap(find.text('Decline refund'));

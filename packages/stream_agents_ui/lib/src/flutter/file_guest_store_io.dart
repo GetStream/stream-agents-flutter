@@ -15,7 +15,7 @@ final class FileGuestStore implements GuestStore {
   /// The path to the file where the guest credential payload is stored.
   final String path;
 
-  static int _tempCounter = 0;
+  static var _tempCounter = 0;
 
   @override
   Future<String?> read() async {

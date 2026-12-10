@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 // ignore: deprecated_member_use
@@ -23,7 +22,7 @@ class AITypingIndicatorView extends StatefulWidget {
 
 class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
+  late final _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
   );
@@ -35,7 +34,7 @@ class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
     if (reduceMotion) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
-      unawaited(_controller.repeat());
+      _controller.repeat();
     }
   }
 

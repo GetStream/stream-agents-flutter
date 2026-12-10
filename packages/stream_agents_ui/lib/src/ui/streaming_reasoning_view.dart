@@ -120,9 +120,9 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
   late DateTime _countedSince;
   Duration? _thoughtFor;
   var _revealFromStart = true;
-  bool _reduceMotion = false;
-  bool _tickerEnabled = true;
-  bool _didInitDependencies = false;
+  var _reduceMotion = false;
+  var _tickerEnabled = true;
+  var _didInitDependencies = false;
   bool? _pendingExpanded;
 
   DateTime _now() => (widget.clock ?? DateTime.now)();
@@ -232,7 +232,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
         vsync: this,
         duration: const Duration(milliseconds: 1400),
       );
-      if (!activity.isAnimating) unawaited(activity.repeat());
+      if (!activity.isAnimating) activity.repeat();
     } else {
       _activity
         ?..stop()
@@ -255,9 +255,9 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
     if (_reduceMotion) {
       _fold.value = open ? 1 : 0;
     } else if (open) {
-      unawaited(_fold.animateTo(1, curve: StreamingReasoningView.foldAnimation));
+      _fold.animateTo(1, curve: StreamingReasoningView.foldAnimation);
     } else {
-      unawaited(_fold.animateBack(0, curve: StreamingReasoningView.foldAnimation));
+      _fold.animateBack(0, curve: StreamingReasoningView.foldAnimation);
     }
   }
 

@@ -90,7 +90,7 @@ class CodeBlockView extends StatefulWidget {
 
 class _CodeBlockViewState extends State<CodeBlockView> {
   TextSpan? _span;
-  String _highlightedCode = '';
+  var _highlightedCode = '';
   Timer? _settleTimer;
   TextStyle? _lastBaseStyle;
   Brightness? _lastBrightness;
@@ -272,7 +272,7 @@ class _CopyCodeButton extends StatefulWidget {
 }
 
 class _CopyCodeButtonState extends State<_CopyCodeButton> {
-  bool _copied = false;
+  var _copied = false;
   Timer? _resetTimer;
 
   Future<void> _onTap() async {

@@ -185,9 +185,6 @@ Future<TestSocket> _upgrade(HttpRequest request) async {
 
 /// One socket the SDK opened, from the router's end.
 final class TestSocket {
-  TestSocket.fromConnection(Socket connection)
-    : this(WebSocket.fromUpgradedSocket(connection, serverSide: true), connection);
-
   TestSocket(this._socket, this._connection) {
     onClose = () => close(1000, 'the session ended');
     _socket.listen(
@@ -203,6 +200,8 @@ final class TestSocket {
       onDone: () => _done.isCompleted ? null : _done.complete(),
     );
   }
+  TestSocket.fromConnection(Socket connection)
+    : this(WebSocket.fromUpgradedSocket(connection, serverSide: true), connection);
 
   /// What the router does on a `close` frame: by default, hangs up at once, as the real one
   /// does once the session has ended.
