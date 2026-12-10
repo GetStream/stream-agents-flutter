@@ -19,6 +19,7 @@ coverage/
 .flutter-plugins-dependencies
 **/doc/api/
 
-# Libraries leave resolving to the app that depends on them; the example apps keep their lock.
-/pubspec.lock
+# Libraries leave resolving to the app that depends on them. The workspace root and the
+# example apps keep their lock.
 packages/**/pubspec.lock
+examples/widgetbook/pubspec.lock

@@ -1,0 +1,22 @@
+name: Package Analysis
+description: Bootstraps the workspace, then analyzes each package's lib/ and runs its tests. Run setup-flutter first.
+
+runs:
+  using: "composite"
+  steps:
+    - name: 🧩 Setup Melos
+      uses: ./.github/actions/setup-melos
+
+    # Only analyze lib/; non-client code doesn't need to work on
+    # all supported legacy versions.
+    - name: 🔍 Analyze stream_agents_core
+      shell: bash
+      run: cd packages/stream_agents_core/lib && dart analyze --no-fatal-warnings . && cd .. && flutter test
+
+    - name: 🔍 Analyze stream_agents_ui
+      shell: bash
+      run: cd packages/stream_agents_ui/lib && dart analyze --no-fatal-warnings . && cd .. && flutter test
+
+    - name: 🔍 Analyze stream_agents_voice
+      shell: bash
+      run: cd packages/stream_agents_voice/lib && dart analyze --no-fatal-warnings . && cd .. && flutter test
