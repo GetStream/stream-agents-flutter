@@ -7,7 +7,7 @@
 library;
 
 export 'package:stream_agents_core/stream_agents_core.dart';
-export 'src/chat/chat.dart' hide AIChannelSync, streamChatUrl;
+export 'src/chat/chat.dart' hide AIChannelSync;
 export 'src/flutter/flutter.dart';
 export 'src/state/state.dart';
 export 'src/ui/ui.dart';

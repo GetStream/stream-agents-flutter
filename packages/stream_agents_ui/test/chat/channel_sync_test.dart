@@ -9,32 +9,30 @@ import 'package:image/image.dart' as img;
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/chat/chat_channel.dart';
 import 'package:stream_agents_ui/src/chat/chat_connection.dart';
-import 'package:stream_agents_ui/src/chat/chat_event.dart';
+import 'package:stream_agents_ui/src/chat/channel_message.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import '../support/fake_router.dart';
 import '../support/fake_stream_chat.dart';
 
 class _Harness {
-  _Harness._(this.router, this.chat, this.agents, this.session, this._url);
+  _Harness._(this.router, this.chat, this.agents, this.session);
 
   final FakeTestRouter router;
   final FakeStreamChat chat;
   final StreamAgents agents;
   final AgentSession session;
-  final Uri _url;
   final _cleanups = <void Function()>[];
   final _connections = <ChatConnection>[];
 
   static Future<_Harness> start() async {
     final router = await FakeTestRouter.start();
     final chat = await FakeStreamChat.start();
-    final url = streamChatUrl;
-    streamChatUrl = chat.url;
     final agents = StreamAgents(url: router.url, apiKey: 'key')
+      ..backend.chatUrl = chat.url
       ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
     final session = await agents.sessions.attach('s1');
-    return _Harness._(router, chat, agents, session, url);
+    return _Harness._(router, chat, agents, session);
   }
 
   /// The conversation's channel, watched, holding [messages].
@@ -69,7 +67,6 @@ class _Harness {
     agents.close();
     await router.close();
     await chat.close();
-    streamChatUrl = _url;
   }
 }
 

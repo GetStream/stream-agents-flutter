@@ -10,6 +10,9 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/chat/chat_channel.dart';
 import 'package:stream_agents_ui/src/chat/chat_connection.dart';
 import 'package:stream_agents_ui/src/chat/chat_event.dart';
+import 'package:stream_agents_ui/src/chat/chat_ws_codec.dart';
+import 'package:stream_agents_ui/src/chat/channel_state.dart';
+import 'package:stream_agents_ui/src/chat/channel_message.dart';
 import 'package:stream_agents_ui/src/chat/session_chat.dart';
 import 'package:stream_core/stream_core.dart';
 import 'package:test/test.dart';
@@ -845,7 +848,6 @@ void main() {
 /// A Stream Chat for one test, and the user's agents client pointed at it.
 final class _Stream {
   _Stream() {
-    _url = streamChatUrl;
     _ping = (ChatConnection.pingInterval, ChatConnection.pongTimeout);
     _timing = (chatBackgroundKeepAlive, chatNetworkDebounce);
     _signals = deviceSignals;
@@ -856,7 +858,6 @@ final class _Stream {
     deviceSignals = () => device;
   }
 
-  late final Uri _url;
   late final (Duration, Duration) _ping;
   late final (Duration, Duration) _timing;
   late final DeviceSignals Function() _signals;
@@ -880,9 +881,9 @@ final class _Stream {
       refusesUpgrades: refusesUpgrades,
       page: page,
     );
-    streamChatUrl = server.url;
     var asked = 0;
     agents = StreamAgents(url: Uri.parse('http://127.0.0.1:9'), apiKey: 'key')
+      ..backend.chatUrl = server.url
       ..setUser(
         const StreamUser(id: 'ada', name: 'Ada'),
         token: () async {
@@ -919,7 +920,6 @@ final class _Stream {
     }
     agents.close();
     await server.close();
-    streamChatUrl = _url;
     ChatConnection.pingInterval = _ping.$1;
     ChatConnection.pongTimeout = _ping.$2;
     chatBackgroundKeepAlive = _timing.$1;

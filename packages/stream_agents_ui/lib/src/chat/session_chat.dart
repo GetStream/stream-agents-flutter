@@ -10,7 +10,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'ai_message.dart';
 import 'chat_channel.dart';
 import 'chat_connection.dart';
-import 'chat_event.dart';
+import 'channel_message.dart';
 
 /// The furthest offset a window of thinking is read at: past any round a model writes.
 const _furthest = 0x7fffffff;

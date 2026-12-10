@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_agents_ui/src/chat/chat_event.dart';
+import 'package:stream_agents_ui/src/chat/channel_message.dart';
 import 'package:stream_agents_ui/src/chat/session_chat.dart';
 
 void main() {

@@ -36,10 +36,10 @@ void main() {
         page: [chatMessage('question', text: 'Where is my order?', author: 'ada')],
         answers: [ChatAnswer.connect, const ChatAnswer.refuse(code: 43, status: 401)],
       );
-      final url = streamChatUrl;
-      streamChatUrl = chat.url;
       router.conversationId = 'messaging:c1';
       final keyed = StreamAgents(url: router.url, apiKey: 'key')
+        // ignore: invalid_use_of_internal_member
+        ..backend.chatUrl = chat.url
         ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
       final controller = AgentSessionController(agents: keyed, sessionId: 's1');
       addTearDown(() async {
@@ -48,7 +48,6 @@ void main() {
         await keyed.disconnect();
         keyed.close();
         await chat.close();
-        streamChatUrl = url;
       });
 
       await controller.open();

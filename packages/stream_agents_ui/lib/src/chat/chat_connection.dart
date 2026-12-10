@@ -9,11 +9,8 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_core/stream_core.dart';
 
 import 'chat_event.dart';
-
-/// Stream Chat's API, which the chat socket and channel queries reach. Tests point it at a
-/// server of their own.
-@visibleForTesting
-Uri streamChatUrl = Uri.parse('https://chat.stream-io-api.com');
+import 'chat_ws_codec.dart';
+import 'channel_message.dart';
 
 /// How long the chat socket is kept once the app is in the background, so a reply in flight
 /// can still arrive, as Stream Chat's Flutter SDK keeps its own.
@@ -79,7 +76,7 @@ bool isRefusal(StreamApiException refused) =>
 /// shares it and signing out or another user disposes it.
 @internal
 final class ChatConnection {
-  ChatConnection._(this._apiKey, this._user, this._tokens) {
+  ChatConnection._(this._chatUrl, this._apiKey, this._user, this._tokens) {
     _ws = StreamWebSocketClient(
       tag: 'SA:Chat:Ws',
       messageCodec: const ChatWsCodec(),
@@ -93,7 +90,7 @@ final class ChatConnection {
       tag: 'SA:Chat:Recovery',
       policies: [_reconnection],
     );
-    _http = Dio(BaseOptions(baseUrl: streamChatUrl.toString()));
+    _http = Dio(BaseOptions(baseUrl: _chatUrl.toString()));
     _http.interceptors.addAll([
       AuthInterceptor(_http, _tokens, tag: 'SA:Chat:HttpAuth'),
       const ApiErrorInterceptor(),
@@ -129,7 +126,12 @@ final class ChatConnection {
         return UserToken(token);
       }),
     );
-    final connection = ChatConnection._(credentials.apiKey, credentials.user, tokens);
+    final connection = ChatConnection._(
+      backend.chatUrl,
+      credentials.apiKey,
+      credentials.user,
+      tokens,
+    );
     try {
       await connection._open();
     } catch (_) {
@@ -147,6 +149,8 @@ final class ChatConnection {
   @visibleForTesting
   static Duration pongTimeout = WebSocketHealthMonitor.defaultPongTimeout;
 
+  // Stream Chat, the socket's and the queries' host.
+  final Uri _chatUrl;
   final String _apiKey;
   final StreamUser _user;
   final TokenManager _tokens;
@@ -376,8 +380,8 @@ final class ChatConnection {
   Future<WebSocketOptions> _buildOptions(StreamApiException? previousError) async {
     if (previousError?.isTokenExpired ?? false) _tokens.expireToken();
     final token = _attemptToken = await _tokens.getToken();
-    final address = streamChatUrl.replace(
-      scheme: streamChatUrl.scheme == 'http' ? 'ws' : 'wss',
+    final address = _chatUrl.replace(
+      scheme: _chatUrl.scheme == 'http' ? 'ws' : 'wss',
       pathSegments: ['api', 'v2', 'connect'],
     );
     return WebSocketOptions(

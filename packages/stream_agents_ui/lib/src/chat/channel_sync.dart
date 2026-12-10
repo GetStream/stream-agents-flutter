@@ -8,7 +8,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'ai_message.dart';
 import 'ai_request_options.dart';
 import 'chat_channel.dart';
-import 'chat_event.dart';
+import 'channel_message.dart';
 import 'session_chat.dart';
 
 /// Direct synchronizer between an [AgentSession] (plus its optional Stream Chat [ChatChannel])

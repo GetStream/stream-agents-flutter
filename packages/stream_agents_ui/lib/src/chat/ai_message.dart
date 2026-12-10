@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'ai_message_parts.dart';
-import 'chat_event.dart';
+import 'channel_message.dart';
 import 'session_chat.dart';
 
 /// Who wrote an [AIMessage].
@@ -589,10 +589,10 @@ Map<String, Object?> _durationFields(Map<String, Object?> extra) => {
 };
 
 MessageAttachment? _shownAttachment(ChannelAttachment attachment) {
-  final extra = attachment.payload;
-  if (extra['tool_call_id'] != null) return null;
+  final payload = attachment.payload;
+  if (payload['tool_call_id'] != null) return null;
   // The preview Stream adds for a link in the text, which its author did not attach.
-  if (extra['og_scrape_url'] != null && extra['title_link'] != null) return null;
+  if (payload['og_scrape_url'] != null && payload['title_link'] != null) return null;
   final type = attachment.type;
   if (type
       case 'ai_reasoning' ||
@@ -604,46 +604,46 @@ MessageAttachment? _shownAttachment(ChannelAttachment attachment) {
     return null;
   }
 
-  final mime = _trimmedString(extra['mime_type']);
+  final mime = _trimmedString(payload['mime_type']);
   final lowerMime = mime?.toLowerCase();
-  final size = switch (extra['file_size']) {
+  final size = switch (payload['file_size']) {
     // Its author wrote it: a size no integer holds is unknown, rather than a throw.
     final num bytes when bytes.isFinite && bytes > 0 => bytes.toInt(),
     _ => null,
   };
-  final name = switch (extra['title']) {
+  final name = switch (payload['title']) {
     final String title => title,
     _ => null,
   };
 
   if (type == 'audio' || type == 'voiceRecording' || lowerMime?.startsWith('audio/') == true) {
-    final url = _parseUri(extra['asset_url']) ?? _parseUri(extra['title_link']);
+    final url = _parseUri(payload['asset_url']) ?? _parseUri(payload['title_link']);
     if (url == null) return null;
-    final waveform = extra['waveform'] ?? extra['waveform_data'];
+    final waveform = payload['waveform'] ?? payload['waveform_data'];
     return MessageAttachment(
       kind: MessageAttachmentKind.audio,
       url: url,
       name: name,
       size: size,
       mimeType: mime ?? 'audio/mp4',
-      extraData: {..._durationFields(extra), if (waveform is List<Object?>) 'waveform': waveform},
+      extraData: {..._durationFields(payload), if (waveform is List<Object?>) 'waveform': waveform},
     );
   }
 
   if (type == 'image' || lowerMime?.startsWith('image/') == true) {
     final url =
-        _parseUri(extra['image_url']) ??
-        _parseUri(extra['thumb_url']) ??
-        _parseUri(extra['asset_url']);
+        _parseUri(payload['image_url']) ??
+        _parseUri(payload['thumb_url']) ??
+        _parseUri(payload['asset_url']);
     if (url == null) return null;
     return MessageAttachment.image(url: url, name: name, size: size, mimeType: mime);
   }
 
   if (type == 'video' || lowerMime?.startsWith('video/') == true) {
     final url =
-        _parseUri(extra['asset_url']) ??
-        _parseUri(extra['title_link']) ??
-        _parseUri(extra['thumb_url']);
+        _parseUri(payload['asset_url']) ??
+        _parseUri(payload['title_link']) ??
+        _parseUri(payload['thumb_url']);
     if (url == null) return null;
     return MessageAttachment(
       kind: MessageAttachmentKind.video,
@@ -651,12 +651,12 @@ MessageAttachment? _shownAttachment(ChannelAttachment attachment) {
       name: name,
       size: size,
       mimeType: mime ?? 'video/*',
-      extraData: {'thumb_url': ?_trimmedString(extra['thumb_url']), ..._durationFields(extra)},
+      extraData: {'thumb_url': ?_trimmedString(payload['thumb_url']), ..._durationFields(payload)},
     );
   }
 
   if (type == 'file') {
-    final url = _parseUri(extra['asset_url']) ?? _parseUri(extra['title_link']);
+    final url = _parseUri(payload['asset_url']) ?? _parseUri(payload['title_link']);
     if (url == null) return null;
     return MessageAttachment.file(url, name: name, size: size, mimeType: mime);
   }

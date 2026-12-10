@@ -3,8 +3,7 @@ import 'dart:convert';
 // Tests exercise the internal chat client directly.
 // ignore_for_file: invalid_use_of_internal_member
 
-import 'package:stream_agents_ui/src/chat/chat_connection.dart';
-import 'package:stream_agents_ui/src/chat/chat_event.dart';
+import 'package:stream_agents_ui/src/chat/channel_message.dart';
 import 'package:stream_agents_ui/src/chat/session_chat.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:test/test.dart';
@@ -35,21 +34,13 @@ void main() {
 
   group('chat', () {
     late FakeStreamChat server;
-    late Uri url;
-    setUp(() async {
-      url = streamChatUrl;
-      server = await FakeStreamChat.start(page: [chatMessage('m1')]);
-      streamChatUrl = server.url;
-    });
-    tearDown(() async {
-      streamChatUrl = url;
-      await server.close();
-    });
+    setUp(() async => server = await FakeStreamChat.start(page: [chatMessage('m1')]));
+    tearDown(() => server.close());
 
     // Every session's channel is watched over the user's one connection, and another user set
     // closes it: what it opened was the last user's.
     test("opens each session's channel on one connection, and another user closes it", () async {
-      final agents = newAgents(token: chatToken('ada', 1));
+      final agents = newAgents(token: chatToken('ada', 1))..backend.chatUrl = server.url;
       addTearDown(agents.close);
 
       final first = await sessionOf(agents).chat();
@@ -70,7 +61,7 @@ void main() {
     });
 
     test('rejects incognito sessions, channels that are not type:id, and no apiKey', () async {
-      final agents = newAgents();
+      final agents = newAgents()..backend.chatUrl = server.url;
       addTearDown(agents.close);
       for (final conversation in ['', 'agent', 'agent:', ':s1']) {
         await expectLater(
