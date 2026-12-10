@@ -17,7 +17,7 @@ copy examples/voice_agents/assistant/UIComponents.json \
 
 previous="$(sed -n 's/^agents_commit=//p' "$root/spec/SOURCE")"
 {
-  echo "# Files copied from GetStream/Agents. Refresh with scripts/sync-spec.sh <ref>."
+  echo "# Files copied from GetStream/Agents. Refresh with scripts/sync-spec.sh <agents clone> [ref]."
   echo "agents_commit=$sha"
   for p in acceleration/api/openapi.yaml acceleration/internal/api/sessionws.go \
     acceleration/internal/session/tool_call_state.go \
@@ -28,7 +28,10 @@ previous="$(sed -n 's/^agents_commit=//p' "$root/spec/SOURCE")"
 
 (cd "$root/packages/stream_agents_core" && dart run tool/generate.dart)
 
-echo "Agents commits since $previous that touched these files:"
-git -C "$agents" log --oneline "$previous..$sha" -- acceleration/api/openapi.yaml \
-  acceleration/internal/api/sessionws.go acceleration/internal/session/tool_call_state.go \
-  examples/voice_agents/assistant/UIComponents.json
+# The previous commit is missing when spec/SOURCE named none, or the clone is too shallow to have it.
+if [ -n "$previous" ] && git -C "$agents" cat-file -e "$previous^{commit}" 2>/dev/null; then
+  echo "Agents commits since $previous that touched these files:"
+  git -C "$agents" log --oneline "$previous..$sha" -- acceleration/api/openapi.yaml \
+    acceleration/internal/api/sessionws.go acceleration/internal/session/tool_call_state.go \
+    examples/voice_agents/assistant/UIComponents.json
+fi

@@ -1,4 +1,4 @@
-# Files copied from GetStream/Agents. Refresh with scripts/sync-spec.sh <ref>.
+# Files copied from GetStream/Agents. Refresh with scripts/sync-spec.sh <agents clone> [ref].
 agents_commit=f2348f8450a760dd4b885cb41b343e8d3b768fde
 be98979833185b24fb9fc80900a17060d1cb44b4 acceleration/api/openapi.yaml
 82da614c5dce6642739f138c65643c928ab55bfd acceleration/internal/api/sessionws.go
