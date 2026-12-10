@@ -1,0 +1,14 @@
+name: stream_agents_flutter_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+
+workspace:
+  - packages/stream_agents_core
+  - packages/stream_agents_ui
+  - packages/stream_agents_voice
+
+dev_dependencies:
+  # Parses package pubspec.yaml files in tool/check_boundaries.dart.
+  yaml: ^3.1.3

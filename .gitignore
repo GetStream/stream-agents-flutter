@@ -1,0 +1,24 @@
+# Miscellaneous
+*.log
+*.swp
+.DS_Store
+
+# IDEs
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+.fleet/
+
+# Dart / Flutter
+.dart_tool/
+build/
+coverage/
+.flutter-plugins
+.flutter-plugins-dependencies
+**/doc/api/
+
+# Libraries leave resolving to the app that depends on them; the example apps keep their lock.
+/pubspec.lock
+packages/**/pubspec.lock
