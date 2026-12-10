@@ -1,0 +1,44 @@
+name: Agents drift
+
+# The SDK is checked against copies of GetStream/Agents files in spec/ (see spec/SOURCE). This
+# reads the same files from Agents' main every day and fails when the SDK no longer agrees with
+# them: refresh spec/ with scripts/sync-spec.sh and fix what fails.
+on:
+  schedule:
+    - cron: '17 6 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the files from Agents' main
+        run: |
+          base=https://raw.githubusercontent.com/GetStream/Agents/main
+          curl -fsSL "$base/acceleration/api/openapi.yaml" -o spec/openapi.yaml
+          curl -fsSL "$base/acceleration/internal/api/sessionws.go" -o spec/router/sessionws.go
+          curl -fsSL "$base/acceleration/internal/session/tool_call_state.go" -o spec/router/tool_call_state.go
+          git diff --stat
+
+      - uses: ./.github/actions/setup-flutter
+
+      - uses: ./.github/actions/setup-melos
+
+      - name: Generated client matches Agents' spec
+        working-directory: packages/stream_agents_core
+        run: |
+          dart run tool/generate.dart
+          changed=$(git status --porcelain -- lib/src/generated)
+          if [ -n "$changed" ]; then echo "$changed"; exit 1; fi
+
+      - name: Posture and wire tests against Agents' files
+        if: ${{ !cancelled() }}
+        working-directory: packages/stream_agents_core
+        run: flutter test test/posture_test.dart test/router_names_test.dart
