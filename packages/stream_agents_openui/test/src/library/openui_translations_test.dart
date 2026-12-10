@@ -7,7 +7,6 @@ import 'package:stream_agents_openui/src/library/openui_library.dart';
 import 'package:stream_agents_openui/src/library/openui_translations.dart';
 import 'package:stream_agents_openui/src/library/support/openui_actions.dart';
 import 'package:stream_agents_openui/src/view/openui_view.dart';
-import 'package:stream_core_flutter/core.dart';
 
 import '../openui_test_app.dart';
 
@@ -45,6 +44,12 @@ class _German extends DefaultOpenUITranslations {
 
   @override
   String snippetCardItem(int index) => 'Karte $index';
+
+  @override
+  String unnamedChartSlice(int number) => 'Stück $number';
+
+  @override
+  String chartLegendMore(int count) => '+$count weitere';
 }
 
 // [value] with German separators, as `intl` would write it.
@@ -282,6 +287,27 @@ void main() {
     expect(find.bySemanticsLabel('Nächste Seite'), findsOneWidget);
   });
 
+  group("a chart's legend", () {
+    // Twelve slices, the first without a name: more than a legend lists.
+    final labels = ['""', for (var i = 2; i <= 12; i++) '"S$i"'].join(', ');
+    final values = [for (var i = 1; i <= 12; i++) '$i'].join(', ');
+    final pie = 'root = Card([PieChart([$labels], [$values])])';
+
+    testWidgets('names an unnamed slice and its overflow in English', (tester) async {
+      await _pumpIn(tester, pie, null);
+
+      expect(find.text('Slice 1'), findsOneWidget);
+      expect(find.text('+3 more'), findsOneWidget);
+    });
+
+    testWidgets("names an unnamed slice and its overflow in the translations' words", (tester) async {
+      await _pumpIn(tester, pie, const _German());
+
+      expect(find.text('Stück 1'), findsOneWidget);
+      expect(find.text('+3 weitere'), findsOneWidget);
+    });
+  });
+
   testWidgets("a delegate supplies the translations of the app's locale", (tester) async {
     late OpenUITranslations found;
     await tester.pumpWidget(
@@ -464,7 +490,7 @@ void main() {
 
   testWidgets("a scope's translations reach the viewer an ImageGallery opens", (tester) async {
     await _pumpIn(tester, 'root = Card([ImageGallery([{src: "https://a.dev/1.png", alt: "One"}])])', const _German());
-    await tester.tap(find.byType(StreamNetworkImage));
+    await tester.tap(find.byType(Image).first);
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Fertig'), findsOneWidget);
@@ -482,7 +508,7 @@ void main() {
 
   testWidgets("the scrim of an ImageGallery's viewer is labelled as a dismissal", (tester) async {
     await _pumpIn(tester, 'root = Card([ImageGallery([{src: "https://a.dev/1.png", alt: "One"}])])', null);
-    await tester.tap(find.byType(StreamNetworkImage));
+    await tester.tap(find.byType(Image).first);
     await tester.pumpAndSettle();
 
     final barriers = tester

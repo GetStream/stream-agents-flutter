@@ -3,18 +3,19 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_openui/src/core/openui_action_event.dart';
 import 'package:stream_agents_openui/src/core/openui_library_definition.dart';
 import 'package:stream_agents_openui/src/core/openui_node.dart';
 import 'package:stream_agents_openui/src/core/openui_reply_program.dart';
 import 'package:stream_agents_openui/src/core/openui_runtime.dart';
 import 'package:stream_agents_openui/src/library/openui_library.dart';
+import 'package:stream_agents_openui/src/library/openui_translations.dart';
 import 'package:stream_agents_openui/src/library/support/openui_json.dart';
 import 'package:stream_agents_openui/src/openui_error.dart';
 import 'package:stream_agents_openui/src/openui_renderer.dart';
 import 'package:stream_agents_openui/src/view/openui_view.dart';
 import 'package:stream_agents_openui/src/view/openui_view_scope.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 /// The OpenUI replies of one conversation, each run by a runtime of its own
 /// that follows the reply's program as the agent writes it.
@@ -215,7 +216,7 @@ final class OpenUIEngine extends AIUIEngine {
     if (!_shows(reply)) return;
     if (event.type == OpenUIActionEvent.openUrl) {
       final url = switch (event.params['url']) {
-        OpenUIString(:final value) => openableOpenUILink(value),
+        OpenUIString(:final value) => openableOpenUILink(value, canOpen: _host.canOpen),
         _ => null,
       };
       if (url != null) _host.open(url);
@@ -376,6 +377,7 @@ final class _OpenUIReply {
       theme: _engine._renderer.theme,
       mediaUrl: _engine._renderer.mediaUrl,
       onOpenLink: _engine._host.open,
+      canOpenLink: _engine._host.canOpen,
       onBuildError: (node, error, stack) => _engine._reportBuildError(this, node, error),
       // Read in the app's language where the view builds, as Android does.
       onUntitledLabel: (label) => untitledLabel = label,
@@ -399,7 +401,7 @@ final class _OpenUIReply {
 
   /// The label of an action from a control without one, in the language of
   /// the app where the reply's view last built.
-  String untitledLabel = const DefaultAITranslations().uiActionUntitled;
+  String untitledLabel = const DefaultOpenUITranslations().uiActionUntitled;
   late final StreamSubscription<OpenUIActionEvent> _actions;
   late final StreamSubscription<Map<String, OpenUIValue>> _stateUpdates;
   // The errors given to `onError` already, each given once while the agent

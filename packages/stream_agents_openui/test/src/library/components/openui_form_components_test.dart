@@ -4,11 +4,11 @@ import 'package:stream_agents_openui/src/core/openui_action_event.dart';
 import 'package:stream_agents_openui/src/core/openui_node.dart';
 import 'package:stream_agents_openui/src/core/openui_runtime.dart';
 import 'package:stream_agents_openui/src/library/components/openui_fields.dart';
+import 'package:stream_agents_openui/src/library/controls/controls.dart';
 import 'package:stream_agents_openui/src/library/openui_library.dart';
 import 'package:stream_agents_openui/src/library/openui_theme.dart';
 import 'package:stream_agents_openui/src/library/support/openui_pickers.dart';
 import 'package:stream_agents_openui/src/view/openui_view.dart';
-import 'package:stream_core_flutter/core.dart';
 
 import '../../openui_test_app.dart';
 
@@ -60,11 +60,11 @@ void main() {
 
       final name = tester.getSemantics(find.byType(TextField).first);
       expect(name.label, 'Name');
-      expect(name, containsSemantics(isRequired: true));
+      expect(name, isSemantics(isRequired: true));
       // The password has an empty placeholder, so the label is all it is named by.
       final password = tester.getSemantics(find.byType(TextField).last);
       expect(password.label, 'Password');
-      expect(password, isNot(containsSemantics(isRequired: true)));
+      expect(password, isNot(isSemantics(isRequired: true)));
       handle.dispose();
     });
 
@@ -152,13 +152,28 @@ buttons = Buttons([Button("Send", @ToAssistant("Send"))])
       expect(tester.widget<TextField>(find.byType(TextField).last).obscureText, isTrue);
     });
 
+    testWidgets("a plain field's cursor, as a password's, is the view's accent, not the app's primary", (
+      tester,
+    ) async {
+      const accent = Color(0xFF00A651);
+      final runtime = testRuntime(library: _library);
+      addTearDown(runtime.dispose);
+      await pumpOpenUI(
+        tester,
+        runtime,
+        program: _contact,
+        library: _library,
+        theme: OpenUIThemeData(accent: accent),
+      );
+
+      expect(tester.widget<TextField>(find.byType(TextField).first).cursorColor, accent);
+      expect(tester.widget<TextField>(find.byType(TextField).last).cursorColor, accent);
+    });
+
     testWidgets('a password is as tall as the other fields and ends with the done action', (tester) async {
       await _pump(tester, _contact);
 
-      final plain = tester.getSize(find.byType(StreamTextInput).first);
-      print(
-        'SIZES $plain ${tester.getSize(find.byType(TextField).last)} ${tester.getSize(find.byType(TextField).first)}',
-      );
+      final plain = tester.getSize(find.byType(TextField).first);
       final password = tester.getSize(find.byType(TextField).last);
       expect(password.height, plain.height);
       expect(tester.widget<TextField>(find.byType(TextField).last).textInputAction, TextInputAction.done);
@@ -210,7 +225,7 @@ root = Stack([Form("f", Buttons([Button("Mark", Action([@Set($done, true)]))]), 
       await _pump(tester, _contact, isStreaming: true);
 
       expect(tester.widget<TextField>(find.byType(TextField).first).enabled, isFalse);
-      expect(tester.widget<StreamButton>(find.widgetWithText(StreamButton, 'Send')).props.onPressed, isNull);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send')).onPressed, isNull);
     });
   });
 
@@ -319,7 +334,7 @@ root = Stack([CheckBoxGroup("opts", [CheckBoxItem("A", "", "a", true), CheckBoxI
       await tester.tap(find.text('B'));
       await tester.pump();
       expect(runtime.fieldValue(null, 'opts'), OpenUIValue.fromJson(const {'a': true, 'b': true}));
-      expect(tester.widgetList<StreamCheckbox>(find.byType(StreamCheckbox)).map((box) => box.props.value), [
+      expect(tester.widgetList<Checkbox>(find.byType(Checkbox)).map((box) => box.value), [
         true,
         true,
       ]);
@@ -328,7 +343,7 @@ root = Stack([CheckBoxGroup("opts", [CheckBoxItem("A", "", "a", true), CheckBoxI
     testWidgets('a SwitchGroup draws switches', (tester) async {
       await _pump(tester, 'root = Stack([SwitchGroup("s", [SwitchItem("Wifi", "", "wifi", true)])])');
 
-      expect(tester.widget<StreamSwitch>(find.byType(StreamSwitch)).props.value, isTrue);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     });
 
     testWidgets('a RadioGroup keeps its default and writes the value tapped', (tester) async {
@@ -541,20 +556,22 @@ root = Stack([DatePicker("r", "range", null, {from: "2300-01-01"})])
   });
 
   group('buttons', () {
-    testWidgets('variants map to core button styles and types', (tester) async {
+    testWidgets('variants map to button kinds and sizes', (tester) async {
       await _pump(tester, '''
 root = Stack([Button("P"), Button("S", null, "secondary"), Button("T", null, "tertiary"), Button("D", null, "primary", "destructive", "large")])
 ''');
-      StreamButtonProps props(String label) =>
-          tester.widget<StreamButton>(find.widgetWithText(StreamButton, label)).props;
+      OpenUIButton button(String label) => tester.widget<OpenUIButton>(find.widgetWithText(OpenUIButton, label));
 
       expect(
-        (props('P').style, props('P').type, props('P').size),
-        (StreamButtonStyle.primary, StreamButtonType.solid, StreamButtonSize.medium),
+        (button('P').kind, button('P').destructive, button('P').size),
+        (OpenUIButtonKind.filled, false, OpenUIButtonSize.medium),
       );
-      expect((props('S').style, props('S').type), (StreamButtonStyle.secondary, StreamButtonType.outline));
-      expect((props('T').style, props('T').type), (StreamButtonStyle.secondary, StreamButtonType.ghost));
-      expect((props('D').style, props('D').size), (StreamButtonStyle.destructive, StreamButtonSize.large));
+      expect(button('S').kind, OpenUIButtonKind.outlined);
+      expect(button('T').kind, OpenUIButtonKind.text);
+      expect((button('D').destructive, button('D').size), (true, OpenUIButtonSize.large));
+      expect(find.widgetWithText(FilledButton, 'P'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'S'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'T'), findsOneWidget);
     });
 
     testWidgets('a button without an action sends its label to the assistant', (tester) async {
@@ -582,7 +599,7 @@ root = Stack([Buttons([Button("A very long first button label here"), Button("A 
       final (_, events) = await _pump(tester, 'root = Stack([IconButton("Refresh", Icon("refresh"))])');
 
       expect(find.bySemanticsLabel('Refresh'), findsOneWidget);
-      await tester.tap(find.byType(StreamButton));
+      await tester.tap(find.byType(OutlinedButton));
       await tester.pump();
 
       expect(events.single.label, 'Refresh');
@@ -591,7 +608,7 @@ root = Stack([Buttons([Button("A very long first button label here"), Button("A 
 
   group('IconButton shape', () {
     OutlinedBorder? shapeOf(WidgetTester tester) =>
-        tester.widget<ElevatedButton>(find.byType(ElevatedButton)).style!.shape!.resolve({});
+        tester.widget<OutlinedButton>(find.byType(OutlinedButton)).style!.shape!.resolve({});
 
     testWidgets('circle draws a circle', (tester) async {
       await _pump(
@@ -626,7 +643,7 @@ root = Stack([Buttons([Button("A very long first button label here"), Button("A 
 root = Stack([Form("f", Buttons([IconButton("Go", Icon("send"))]), [FormControl("N", Input("n", "", "text", {required: true}))])])
 ''');
 
-    await tester.tap(find.byType(StreamButton));
+    await tester.tap(find.byType(OutlinedButton));
     await tester.pump();
 
     expect(events.single.label, 'Go');
@@ -728,12 +745,12 @@ root = Stack([Form("f", Buttons([Button("Go")]), [Select("s", [SelectItem("a", "
 
     testWidgets('a single choice with a default can be cleared', (tester) async {
       await _pump(tester, 'root = Stack([Chips("c", "single", [ChipItem("a", "A")], null, "a")])');
-      expect(find.byIcon(StreamTheme.light().icons.checkmark), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
 
       await tester.tap(find.text('A'));
       await tester.pump();
 
-      expect(find.byIcon(StreamTheme.light().icons.checkmark), findsNothing);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
     });
 
     testWidgets('a stepped slider moves by one step from assistive technologies', (tester) async {
@@ -761,14 +778,14 @@ root = Stack([CheckBoxGroup("o", [CheckBoxItem("A", "", "a", true), CheckBoxItem
       await pumpIn(
         tester,
         (view) => MaterialApp(
-          theme: ThemeData(useMaterial3: false, extensions: [StreamTheme.light()]),
+          theme: ThemeData(useMaterial3: false),
           home: Material(child: view),
         ),
       );
 
       expect(tester.takeException(), isNull);
-      expect(Theme.of(tester.element(find.byType(StreamCheckbox).first)).useMaterial3, isTrue);
-      expect(tester.widgetList<StreamCheckbox>(find.byType(StreamCheckbox)).map((box) => box.props.value), [
+      expect(Theme.of(tester.element(find.byType(Checkbox).first)).useMaterial3, isTrue);
+      expect(tester.widgetList<Checkbox>(find.byType(Checkbox)).map((box) => box.value), [
         true,
         false,
       ]);
@@ -778,15 +795,15 @@ root = Stack([CheckBoxGroup("o", [CheckBoxItem("A", "", "a", true), CheckBoxItem
       await pumpIn(
         tester,
         (view) => MaterialApp(
-          theme: ThemeData(useMaterial3: false, extensions: [StreamTheme.light()]),
+          theme: ThemeData(useMaterial3: false),
           home: view,
         ),
       );
 
       expect(tester.takeException(), isNull);
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.byType(StreamSwitch), findsOneWidget);
-      expect(find.byType(StreamCheckbox), findsNWidgets(2));
+      expect(find.byType(Switch), findsOneWidget);
+      expect(find.byType(Checkbox), findsNWidgets(2));
     });
   });
 
@@ -802,7 +819,7 @@ root = Stack([CheckBoxGroup("o", [CheckBoxItem("A", "", "a", true), CheckBoxItem
             child: testApp(OpenUIView(runtime: runtime, library: _library)),
           ),
         );
-        return tester.getSize(find.byType(StreamTextInput)).height;
+        return tester.getSize(find.byType(TextField)).height;
       }
 
       expect(await heightAt(2), greaterThan(await heightAt(1)));

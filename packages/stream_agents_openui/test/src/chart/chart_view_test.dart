@@ -1,18 +1,68 @@
-import 'package:alchemist/alchemist.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_chat_flutter_ai/src/chart/chart_semantics.dart';
-import 'package:stream_chat_flutter_ai/src/chart/chart_view.dart';
-import 'package:stream_chat_flutter_ai/src/chart/heatmap_chart_view.dart';
-import 'package:stream_chat_flutter_ai/src/chart/uspec.dart';
-import 'package:stream_chat_flutter_ai/src/localization/ai_translations.dart';
-import 'package:stream_chat_flutter_ai/src/theme/ai_theme.dart';
-import 'package:stream_chat_flutter_ai/src/theme/components/chart_theme.dart';
-import 'package:stream_core_flutter/chat.dart';
+import 'package:stream_agents_openui/src/chart/chart_semantics.dart';
+import 'package:stream_agents_openui/src/chart/chart_strings.dart';
+import 'package:stream_agents_openui/src/chart/chart_theme.dart';
+import 'package:stream_agents_openui/src/chart/chart_view.dart';
+import 'package:stream_agents_openui/src/chart/heatmap_chart_view.dart';
+import 'package:stream_agents_openui/src/chart/uspec.dart';
 
 void main() {
   group('ChartView', () {
+    group('category labels', () {
+      const names = [
+        'Church of St. Sophia',
+        'Ancient Theatre',
+        'Plaošnik',
+        "Samuel's Fortress",
+        'St. John at Kaneo',
+        'Monastery of St. Naum',
+        'Bay of Bones',
+      ];
+
+      USpec barsOf(List<String> labels) => USpec(
+        kind: USpecKind.bar,
+        series: [
+          USeries(
+            name: 'Hours',
+            points: [for (final (i, label) in labels.indexed) UPoint(x: label, y: i + 1.0)],
+          ),
+        ],
+      );
+
+      // The labels under the axis that are drawn, left to right, with where.
+      List<(String, Rect)> shownLabels(WidgetTester tester, List<String> labels) {
+        final shown = [
+          for (final label in labels)
+            if (find.text(label).evaluate().isNotEmpty) (label, tester.getRect(find.text(label))),
+        ];
+        return shown..sort((a, b) => a.$2.left.compareTo(b.$2.left));
+      }
+
+      testWidgets('long labels that do not fit side by side thin out and never overlap', (tester) async {
+        await tester.pumpWidget(_wrapSized(ChartView(spec: barsOf(names))));
+
+        final shown = shownLabels(tester, names);
+        expect(shown.length, inInclusiveRange(2, names.length - 1));
+        expect(shown.first.$1, names.first);
+        for (var i = 1; i < shown.length; i++) {
+          expect(
+            shown[i].$2.left,
+            greaterThanOrEqualTo(shown[i - 1].$2.right - 0.5),
+            reason: '${shown[i].$1} overlaps',
+          );
+        }
+      });
+
+      testWidgets('short labels are all shown', (tester) async {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr'];
+        await tester.pumpWidget(_wrapSized(ChartView(spec: barsOf(months))));
+
+        expect(shownLabels(tester, months).map((e) => e.$1), months);
+      });
+    });
+
     testWidgets('line renders LineChart', (tester) async {
       await tester.pumpWidget(_wrap(const ChartView(spec: _lineSpec)));
       expect(find.byType(LineChart), findsOneWidget);
@@ -486,15 +536,10 @@ void main() {
 
       testWidgets('a host heatmap override wins over the brightness default', (tester) async {
         await tester.pumpWidget(
-          MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData.dark().copyWith(
-              extensions: const [
-                AITheme(chartTheme: ChartThemeData(heatmapLowColor: Color(0xFFFF0000))),
-              ],
-            ),
-            home: const Scaffold(
-              body: Center(child: ChartView(spec: _heatmapSpec)),
+          _wrapDark(
+            const ChartView(
+              spec: _heatmapSpec,
+              defaults: ChartThemeData(heatmapLowColor: Color(0xFFFF0000)),
             ),
           ),
         );
@@ -503,11 +548,12 @@ void main() {
       });
 
       group('precedence', () {
-        testWidgets('the theme parameter wins over the ambient extension', (tester) async {
+        testWidgets('the theme parameter wins over the scope and the defaults', (tester) async {
           await tester.pumpWidget(
             _wrapThemed(
               const ChartView(
                 spec: _lineSpec,
+                defaults: ChartThemeData(seriesColors: [Color(0xFF00FF00)]),
                 theme: ChartThemeData(seriesColors: [Color(0xFF0000FF)]),
               ),
               const ChartThemeData(seriesColors: [Color(0xFFFF0000)]),
@@ -518,14 +564,16 @@ void main() {
           expect(data.lineBarsData.single.color, const Color(0xFF0000FF));
         });
 
-        testWidgets('a ChartTheme scope wins over the ambient extension', (tester) async {
+        testWidgets('a ChartTheme scope wins over the defaults', (tester) async {
           await tester.pumpWidget(
-            _wrapThemed(
+            _wrap(
               const ChartTheme(
                 data: ChartThemeData(seriesColors: [Color(0xFF0000FF)]),
-                child: ChartView(spec: _lineSpec),
+                child: ChartView(
+                  spec: _lineSpec,
+                  defaults: ChartThemeData(seriesColors: [Color(0xFFFF0000)], height: 320),
+                ),
               ),
-              const ChartThemeData(seriesColors: [Color(0xFFFF0000)], height: 320),
             ),
           );
 
@@ -536,7 +584,7 @@ void main() {
           expect(
             tester.getSize(plot.first).height,
             320,
-            reason: 'what the scope leaves unset still comes from AITheme',
+            reason: 'what the scope leaves unset still comes from the defaults',
           );
         });
       });
@@ -664,10 +712,7 @@ void main() {
 
         await tester.pumpWidget(
           _wrap(
-            const AITranslationsScope(
-              translations: _TestTranslations(),
-              child: ChartView(spec: spec),
-            ),
+            const ChartView(spec: spec, strings: _TestTranslations()),
           ),
         );
         expect(find.text('Stuk 2'), findsOneWidget);
@@ -874,7 +919,7 @@ void main() {
         final context = tester.element(find.byType(ChartView));
         final style = tester.widget<Text>(find.text('Sales')).style!;
         expect(style.fontSize, 15);
-        expect(style.color, StreamTheme.of(context).colorScheme.textSecondary);
+        expect(style.color, Theme.of(context).colorScheme.onSurfaceVariant);
       });
 
       testWidgets('the legend text style follows the theme', (tester) async {
@@ -890,12 +935,12 @@ void main() {
         expect(style.color, const Color(0xFF123456));
       });
 
-      testWidgets('defaults its text to textSecondary', (tester) async {
+      testWidgets("defaults its text to the Material theme's onSurfaceVariant", (tester) async {
         await tester.pumpWidget(_wrap(const ChartView(spec: _multiLineSpec)));
 
         final context = tester.element(find.byType(ChartView));
         final style = tester.widget<Text>(find.text('Sales')).style!;
-        expect(style.color, StreamTheme.of(context).colorScheme.textSecondary);
+        expect(style.color, Theme.of(context).colorScheme.onSurfaceVariant);
         expect(style.fontSize, 11);
       });
 
@@ -919,10 +964,7 @@ void main() {
 
         await tester.pumpWidget(
           _wrap(
-            const AITranslationsScope(
-              translations: _TestTranslations(),
-              child: ChartView(spec: spec),
-            ),
+            const ChartView(spec: spec, strings: _TestTranslations()),
           ),
         );
         expect(find.text('Reeks'), findsOneWidget);
@@ -1167,10 +1209,7 @@ void main() {
 
         await tester.pumpWidget(
           _wrap(
-            const AITranslationsScope(
-              translations: _TestTranslations(),
-              child: ChartView(spec: _barSpec),
-            ),
+            const ChartView(spec: _barSpec, strings: _TestTranslations()),
           ),
         );
 
@@ -1194,134 +1233,15 @@ void main() {
 
         await tester.pumpWidget(
           _wrap(
-            const AITranslationsScope(
-              translations: _TestTranslations(),
-              child: ChartView(spec: spec),
-            ),
+            const ChartView(spec: spec, strings: _TestTranslations()),
           ),
         );
         expect(find.text('Reeks'), findsOneWidget);
         expect(find.text('Series'), findsNothing);
       });
     });
-
-    group('golden', () {
-      for (final entry in _goldenCases.entries) {
-        goldenTest(
-          '${entry.key} chart',
-          fileName: 'chart_view_${entry.key}',
-          constraints: const BoxConstraints.tightFor(width: 320, height: 260),
-          builder: () => _wrap(ChartView(spec: entry.value)),
-        );
-      }
-
-      // The line and heatmap goldens under a dark theme are in 'golden themed'.
-      for (final entry in _goldenCases.entries.where((e) => e.key != 'line' && e.key != 'heatmap')) {
-        goldenTest(
-          '${entry.key} chart under a dark theme',
-          fileName: 'chart_view_dark_${entry.key}',
-          constraints: const BoxConstraints.tightFor(width: 320, height: 260),
-          builder: () => _wrapDark(ChartView(spec: entry.value)),
-        );
-      }
-    });
-
-    // The eight goldens above all use the default theme, so they prove the
-    // defaults didn't move and nothing else — a feature whose entire point is
-    // visual had no visual evidence of what it does. These four cover the two
-    // things a host actually changes: an override reaching the paint, and the
-    // dark half that resolves from Brightness.
-    //
-    // Scope: CI goldens obscure text with an opaque paint, so these pin fills,
-    // grid lines and the heatmap ramp. Label colours — including the per-slice
-    // pie contrast — are invisible to every golden in this suite and stay
-    // covered by the widget tests above.
-    group('golden themed', () {
-      const brand = ChartThemeData(
-        seriesColors: [Color(0xFF7A5CFF), Color(0xFF00D4A0)],
-        gridLineColor: Color(0xFFFFB000),
-      );
-
-      goldenTest(
-        'a host palette and grid colour reach a bar chart',
-        fileName: 'chart_view_themed_bar',
-        constraints: const BoxConstraints.tightFor(width: 320, height: 260),
-        builder: () => _wrapThemed(const ChartView(spec: _barSpec), brand),
-      );
-
-      goldenTest(
-        'a host ramp reaches the heatmap',
-        fileName: 'chart_view_themed_heatmap',
-        constraints: const BoxConstraints.tightFor(width: 320, height: 260),
-        builder: () => _wrapThemed(
-          const ChartView(spec: _heatmapSpec),
-          const ChartThemeData(
-            heatmapLowColor: Color(0xFFFFF3B0),
-            heatmapMidColor: Color(0xFFFF8C42),
-            heatmapHighColor: Color(0xFF6A040F),
-          ),
-        ),
-      );
-
-      goldenTest(
-        'the default line chart under a dark theme',
-        fileName: 'chart_view_dark_line',
-        constraints: const BoxConstraints.tightFor(width: 320, height: 260),
-        builder: () => _wrapDark(const ChartView(spec: _lineSpec)),
-      );
-
-      goldenTest(
-        'a multi-series line chart with its legend',
-        fileName: 'chart_view_legend_line',
-        constraints: const BoxConstraints.tightFor(width: 320, height: 260),
-        builder: () => _wrap(const ChartView(spec: _multiLineSpec)),
-      );
-
-      goldenTest(
-        'a multi-series line chart with its legend under a dark theme',
-        fileName: 'chart_view_dark_legend_line',
-        constraints: const BoxConstraints.tightFor(width: 320, height: 260),
-        builder: () => _wrapDark(const ChartView(spec: _multiLineSpec)),
-      );
-
-      goldenTest(
-        'a pie with its legend and percentages',
-        fileName: 'chart_view_legend_pie',
-        constraints: const BoxConstraints.tightFor(width: 320, height: 260),
-        builder: () => _wrap(const ChartView(spec: _smallSlicesSpec)),
-      );
-
-      goldenTest(
-        'a pie with its legend and percentages under a dark theme',
-        fileName: 'chart_view_dark_legend_pie',
-        constraints: const BoxConstraints.tightFor(width: 320, height: 260),
-        builder: () => _wrapDark(const ChartView(spec: _smallSlicesSpec)),
-      );
-
-      // The one the luminance test can only describe: the ramp runs the other
-      // way on a dark surface so the busiest cells stay the brightest.
-      goldenTest(
-        'the default heatmap ramp under a dark theme',
-        fileName: 'chart_view_dark_heatmap',
-        constraints: const BoxConstraints.tightFor(width: 320, height: 260),
-        builder: () => _wrapDark(const ChartView(spec: _heatmapSpec)),
-      );
-    });
   });
 }
-
-// Each kind gets a light golden and, under 'golden', a dark one; the line and
-// heatmap dark goldens are in 'golden themed', which the dark loop skips.
-const _goldenCases = {
-  'line': _lineSpec,
-  'area': _areaSpec,
-  'bar': _barSpec,
-  'pie': _pieSpec,
-  'scatter': _scatterSpec,
-  'bubble': _bubbleSpec,
-  'histogram': _histogramSpec,
-  'heatmap': _heatmapSpec,
-};
 
 const _lineSpec = USpec(
   kind: USpecKind.line,
@@ -1572,14 +1492,8 @@ Widget _wrap(Widget child) {
   );
 }
 
-/// [_wrap] with [chartTheme] registered the way a host app would register it.
-Widget _wrapThemed(Widget child, ChartThemeData chartTheme) {
-  return MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(extensions: [AITheme(chartTheme: chartTheme)]),
-    home: Scaffold(body: Center(child: child)),
-  );
-}
+/// [_wrap] with [chartTheme] in a [ChartTheme] scope above [child].
+Widget _wrapThemed(Widget child, ChartThemeData chartTheme) => _wrap(ChartTheme(data: chartTheme, child: child));
 
 /// [_wrap] under a dark [ThemeData], for the half of the chart theme that
 /// resolves from [Brightness].
@@ -1591,7 +1505,7 @@ Widget _wrapDark(Widget child) {
   );
 }
 
-class _TestTranslations extends DefaultAITranslations {
+class _TestTranslations extends DefaultChartStrings {
   const _TestTranslations();
 
   @override

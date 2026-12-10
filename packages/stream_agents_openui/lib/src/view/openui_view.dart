@@ -1,15 +1,15 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Material, MaterialType;
+import 'package:flutter/material.dart' show Material, MaterialType, Theme;
 import 'package:flutter/widgets.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_openui/src/core/openui_runtime.dart';
+import 'package:stream_agents_openui/src/library/controls/controls.dart';
 import 'package:stream_agents_openui/src/library/openui_component_scope.dart';
 import 'package:stream_agents_openui/src/library/openui_library.dart';
 import 'package:stream_agents_openui/src/library/openui_resolved_theme.dart';
 import 'package:stream_agents_openui/src/library/openui_theme.dart';
-import 'package:stream_agents_openui/src/view/openui_stream_theme.dart';
+import 'package:stream_agents_openui/src/library/openui_translations.dart';
 import 'package:stream_agents_openui/src/view/openui_view_scope.dart';
-import 'package:stream_core_flutter/core.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart' show AIUIEntrance, AIUIView;
 
 /// Shows the OpenUI of one reply: the components of [runtime]'s program from
 /// its root down, each built by its type's builder in [library] and drawn
@@ -29,12 +29,12 @@ class OpenUIView extends StatelessWidget {
   /// Creates the view of [runtime]'s program.
   ///
   /// The components are drawn with [theme] over the [OpenUITheme] around;
-  /// what neither sets comes from the [StreamTheme] around.
+  /// what neither sets comes from the `AITheme` around.
   ///
   /// Media loads from the URL [mediaUrl] gives for it; only web links load
-  /// unless it is given another function. A web, email or phone link a person
-  /// taps ([AIUILinkSchemes]) goes to [onOpenLink], which decides whether it opens;
-  /// without it, no link opens. What a component's builder throws goes to
+  /// unless it is given another function. A link a person taps opens with
+  /// [onOpenLink] when [canOpenLink] lets it, or, without [canOpenLink],
+  /// when it is a web or email link; without [onOpenLink], no link opens. What a component's builder throws goes to
   /// [FlutterError.reportError], then to [onBuildError] when it is given.
   const OpenUIView({
     super.key,
@@ -43,6 +43,7 @@ class OpenUIView extends StatelessWidget {
     this.theme,
     this.mediaUrl = openUIWebMediaUrl,
     this.onOpenLink,
+    this.canOpenLink,
     this.onBuildError,
     this.onUntitledLabel,
   });
@@ -62,12 +63,16 @@ class OpenUIView extends StatelessWidget {
   /// The function that opens the links a person taps, or `null`.
   final OpenUIOpenLink? onOpenLink;
 
+  /// The function that says whether a link opens, or `null` for web and
+  /// email links only.
+  final OpenUICanOpenLink? canOpenLink;
+
   /// The function that gets what a component's builder threw, or `null`.
   final OpenUIBuildErrorHandler? onBuildError;
 
   /// The function that gets, each time the view builds, the label of an
   /// action from a control without one, in the app's language
-  /// ([AITranslations.uiActionUntitled]), or `null`.
+  /// ([OpenUITranslations.uiActionUntitled]), or `null`.
   final ValueChanged<String>? onUntitledLabel;
 
   // The component types without a builder each runtime has reported.
@@ -78,42 +83,50 @@ class OpenUIView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    onUntitledLabel?.call(AITranslations.of(context).uiActionUntitled);
+    onUntitledLabel?.call(OpenUITranslations.of(context).uiActionUntitled);
     final data = OpenUITheme.of(context).merge(theme);
-    final resolved = OpenUIResolvedTheme.fromData(data, StreamTheme.of(context));
+    final resolved = OpenUIResolvedTheme.resolve(context, override: theme);
     return OpenUITheme(
       data: data,
-      child: OpenUIStreamTheme(
-        theme: resolved,
-        // The text fields and switches of the components need a Material
-        // above them, which an app without one doesn't give.
-        child: Material(
-          type: MaterialType.transparency,
-          child: DefaultTextStyle.merge(
-            style: resolved.body.copyWith(color: resolved.text),
-            child: IconTheme.merge(
-              data: IconThemeData(color: resolved.text),
-              child: ListenableBuilder(
-                listenable: Listenable.merge([runtime.root, runtime.streaming]),
-                builder: (context, _) {
-                  final root = runtime.root.value;
-                  if (root == null) return const SizedBox.shrink();
-                  return OpenUIViewScope(
-                    runtime: runtime,
-                    library: library,
-                    theme: resolved,
-                    mediaUrl: mediaUrl,
-                    openLink: onOpenLink,
-                    isStreaming: runtime.isStreaming,
-                    unknownTypes: _unknownTypes[runtime] ??= {},
-                    onBuildError: onBuildError,
-                    child: _QueryLoading(
-                      isLoading: runtime.isQueryLoading,
-                      spacing: resolved.sSpacing,
-                      child: OpenUINodeView(node: root),
-                    ),
-                  );
-                },
+      // The components are drawn under Material 3 even in a Material 2 app, as
+      // the Material controls they are built on, such as the checkbox, draw
+      // their look only there.
+      child: Theme(
+        // ThemeData's constructors can't keep the rest of the app's theme.
+        // ignore: deprecated_member_use
+        data: Theme.of(context).copyWith(useMaterial3: true),
+        // A Theme sets the icon theme from its data, so the one around stays.
+        child: IconTheme(
+          data: IconTheme.of(context),
+          child: Material(
+            type: MaterialType.transparency,
+            child: DefaultTextStyle.merge(
+              style: resolved.body.copyWith(color: resolved.text),
+              child: IconTheme.merge(
+                data: IconThemeData(color: resolved.text),
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([runtime.root, runtime.streaming]),
+                  builder: (context, _) {
+                    final root = runtime.root.value;
+                    if (root == null) return const SizedBox.shrink();
+                    return OpenUIViewScope(
+                      runtime: runtime,
+                      library: library,
+                      theme: resolved,
+                      mediaUrl: mediaUrl,
+                      openLink: onOpenLink,
+                      canOpenLink: canOpenLink,
+                      isStreaming: runtime.isStreaming,
+                      unknownTypes: _unknownTypes[runtime] ??= {},
+                      onBuildError: onBuildError,
+                      child: _QueryLoading(
+                        isLoading: runtime.isQueryLoading,
+                        spacing: resolved.sSpacing,
+                        child: OpenUINodeView(node: root),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -151,7 +164,7 @@ class _QueryLoading extends StatelessWidget {
               end: spacing,
               child: Visibility(
                 visible: isLoading,
-                child: StreamLoadingSpinner(size: StreamLoadingSpinnerSize.xs),
+                child: const OpenUISpinner(size: OpenUISpinnerSize.xs),
               ),
             ),
           ],

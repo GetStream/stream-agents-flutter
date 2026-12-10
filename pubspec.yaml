@@ -10,6 +10,10 @@ workspace:
   - packages/stream_agents_core
   - packages/stream_agents_ui
   - packages/stream_agents_voice
+  - packages/stream_agents_a2ui
+  - packages/stream_agents_openui
+  - packages/stream_agents_a2ui_conformance
+  - packages/stream_agents_openui_conformance
 
 dev_dependencies:
   melos: ^8.1.0

@@ -4,13 +4,12 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:stream_chat_flutter_ai/src/chart/chart_semantics.dart';
-import 'package:stream_chat_flutter_ai/src/chart/heatmap_chart_view.dart';
-import 'package:stream_chat_flutter_ai/src/chart/resolved_chart_theme.dart';
-import 'package:stream_chat_flutter_ai/src/chart/uspec.dart';
-import 'package:stream_chat_flutter_ai/src/localization/ai_translations.dart';
-import 'package:stream_chat_flutter_ai/src/theme/ai_theme.dart';
-import 'package:stream_chat_flutter_ai/src/theme/components/chart_theme.dart';
+import 'package:stream_agents_openui/src/chart/chart_semantics.dart';
+import 'package:stream_agents_openui/src/chart/chart_strings.dart';
+import 'package:stream_agents_openui/src/chart/chart_theme.dart';
+import 'package:stream_agents_openui/src/chart/heatmap_chart_view.dart';
+import 'package:stream_agents_openui/src/chart/resolved_chart_theme.dart';
+import 'package:stream_agents_openui/src/chart/uspec.dart';
 
 /// Renders a [USpec] chart.
 ///
@@ -26,11 +25,18 @@ import 'package:stream_chat_flutter_ai/src/theme/components/chart_theme.dart';
 /// they are neither drawn nor listed.
 ///
 /// Colors, sizes and the histogram's bucket count come from [ChartThemeData]:
-/// app-wide through [AITheme], per subtree through [ChartTheme], or per chart
-/// through [theme].
+/// the caller's look through [defaults], per subtree through [ChartTheme], or
+/// per chart through [theme]. Its text comes from [strings].
 class ChartView extends StatelessWidget {
   /// Creates a [ChartView].
-  const ChartView({super.key, required this.spec, this.theme, this.semanticsLabel});
+  const ChartView({
+    super.key,
+    required this.spec,
+    this.defaults,
+    this.theme,
+    this.strings = const DefaultChartStrings(),
+    this.semanticsLabel,
+  });
 
   /// The key of a chart's legend, for finding it in tests.
   static const legendKey = ValueKey<String>('ChartView.legend');
@@ -38,13 +44,22 @@ class ChartView extends StatelessWidget {
   /// The chart data to display.
   final USpec spec;
 
-  /// Overrides the ambient chart theme for this chart alone, layered over the
-  /// nearest [ChartTheme] and the ambient [AITheme]. See [ChartThemeData].
+  /// The look this chart has where neither [theme] nor the nearest
+  /// [ChartTheme] sets one, such as the colors of the caller's own theme. What
+  /// it leaves unset comes from the app's Material [Theme]. See
+  /// [ChartThemeData].
+  final ChartThemeData? defaults;
+
+  /// Overrides the chart theme for this chart alone, layered over the nearest
+  /// [ChartTheme] and [defaults]. See [ChartThemeData].
   final ChartThemeData? theme;
+
+  /// The text this chart shows and reads out. Defaults to English.
+  final ChartStrings strings;
 
   /// Replaces the summary a screen reader is given for this chart.
   ///
-  /// By default the chart describes itself: [AITranslations.chartSemanticsLabel]
+  /// By default the chart describes itself: [ChartStrings.chartSemanticsLabel]
   /// composes one sentence from [ChartSemantics], and that labels a single node
   /// standing for the whole chart.
   ///
@@ -64,15 +79,14 @@ class ChartView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chartTheme = ResolvedChartTheme.resolve(context, override: theme);
-    final translations = AITranslations.of(context);
+    final chartTheme = ResolvedChartTheme.resolve(context, defaults: defaults, override: theme);
     final slices = ChartSemantics.hasParts(spec.kind)
         ? ChartSemantics.drawnPieSlices(
             spec.series.isNotEmpty ? spec.series.first.points : const [],
-            unnamed: translations.unnamedChartSlice,
+            unnamed: strings.unnamedChartSlice,
           )
         : const <_PieSlice>[];
-    final legendEntries = _legendEntries(chartTheme, slices, translations.unnamedChartSeries);
+    final legendEntries = _legendEntries(chartTheme, slices, strings.unnamedChartSeries);
     final hasLegend = legendEntries.isNotEmpty;
 
     final plot = _buildPlot(
@@ -90,7 +104,13 @@ class ChartView extends StatelessWidget {
         // resolves from the same context with the same override, so the two
         // cannot disagree. `semanticsLabel: ''` suppresses its own node, since
         // this widget already wraps the whole thing in one.
-        USpecKind.heatmap => HeatmapChartView(spec: spec, theme: theme, semanticsLabel: ''),
+        USpecKind.heatmap => HeatmapChartView(
+          spec: spec,
+          defaults: defaults,
+          theme: theme,
+          strings: strings,
+          semanticsLabel: '',
+        ),
         USpecKind.line || USpecKind.area => _buildLineChart(chartTheme),
         USpecKind.radar => _NoIntrinsics(child: _buildRadarChart(chartTheme)),
         USpecKind.radial => _buildRadialChart(chartTheme, slices),
@@ -102,7 +122,12 @@ class ChartView extends StatelessWidget {
     final hasTitle = title != null && title.isNotEmpty;
     final legend = legendEntries.isEmpty
         ? null
-        : _ChartLegend(key: ChartView.legendKey, entries: legendEntries, textStyle: chartTheme.legendTextStyle);
+        : _ChartLegend(
+            key: ChartView.legendKey,
+            entries: legendEntries,
+            textStyle: chartTheme.legendTextStyle,
+            strings: strings,
+          );
     final legendOnTop = chartTheme.legendPosition == ChartLegendPosition.top;
 
     final Widget content;
@@ -127,11 +152,11 @@ class ChartView extends StatelessWidget {
 
     final label =
         semanticsLabel ??
-        translations.chartSemanticsLabel(
+        strings.chartSemanticsLabel(
           ChartSemantics.fromSpec(
             spec,
-            unnamedSeries: translations.unnamedChartSeries,
-            unnamedSlice: translations.unnamedChartSlice,
+            unnamedSeries: strings.unnamedChartSeries,
+            unnamedSlice: strings.unnamedChartSlice,
           ),
         );
     if (label.isEmpty) return content;
@@ -1025,22 +1050,19 @@ class ChartView extends StatelessWidget {
           showTitles: true,
           reservedSize: _kBottomAxisSize,
           getTitlesWidget: (value, meta) {
-            final String text;
             if (labels.isEmpty) {
-              text = meta.formattedValue;
-            } else {
-              // Only label whole positions — fl_chart also asks for the
-              // fractional values in between. Compared with a tolerance rather
-              // than exactly, since the values it derives from its interval
-              // aren't guaranteed to land precisely on the integer.
-              final i = value.round();
-              if (i < 0 || i >= labels.length || (value - i).abs() > 0.01) return const SizedBox.shrink();
-              text = labels[i];
+              return Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(meta.formattedValue, style: labelStyle, overflow: TextOverflow.ellipsis),
+              );
             }
-            return Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(text, style: labelStyle, overflow: TextOverflow.ellipsis),
-            );
+            // Only label whole positions — fl_chart also asks for the
+            // fractional values in between. Compared with a tolerance rather
+            // than exactly, since the values it derives from its interval
+            // aren't guaranteed to land precisely on the integer.
+            final i = value.round();
+            if (i < 0 || i >= labels.length || (value - i).abs() > 0.01) return const SizedBox.shrink();
+            return _CategoryAxisLabel(labels: labels, index: i, axisLength: meta.parentAxisSize, style: labelStyle);
           },
         ),
       ),
@@ -1056,6 +1078,69 @@ class ChartView extends StatelessWidget {
   );
 }
 
+/// The label of the category at [index] under the x axis.
+///
+/// When the labels don't fit side by side, only every n-th is shown, as many
+/// as fit, and each one is cut to the room it has, as Kotlin's charts do; Swift
+/// Charts drops the labels that collide. The widest label decides n, measured
+/// up to [_kCategoryLabelMaxChars] characters so one long name doesn't hide
+/// all the others.
+class _CategoryAxisLabel extends StatelessWidget {
+  const _CategoryAxisLabel({required this.labels, required this.index, required this.axisLength, required this.style});
+
+  final List<String> labels;
+  final int index;
+  final double axisLength;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DefaultTextStyle.of(context).style.merge(this.style);
+    // The room a label has: never more than the distance between two labels.
+    // fl_chart spaces bars evenly with a gap at both ends, and puts a line's
+    // first and last points on the ends, so that distance is at least this.
+    final band = axisLength / (labels.length + 1);
+    var every = 1;
+    if (band > 0) {
+      final textScaler = MediaQuery.textScalerOf(context);
+      final textDirection = Directionality.of(context);
+      final widest = labels
+          .map(
+            (label) =>
+                _width(label.characters.take(_kCategoryLabelMaxChars).toString(), style, textScaler, textDirection),
+          )
+          .reduce(max);
+      every = max(1, ((widest + _kCategoryLabelGap) / band).ceil());
+    }
+    if (index % every != 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: SizedBox(
+        width: band > 0 ? band * every : null,
+        child: Text(
+          labels[index],
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+
+  static double _width(String text, TextStyle style, TextScaler textScaler, TextDirection textDirection) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: textDirection,
+      textScaler: textScaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+}
+
 /// One drawable pie slice, as [ChartSemantics.drawnPieSlices] returns it.
 typedef _PieSlice = ({String label, double value});
 
@@ -1067,6 +1152,11 @@ const _kPlotHorizontalPadding = 16.0;
 // category labels along the bottom, and the gap between a label and its axis.
 const _kLeftAxisSize = 40.0;
 const _kBottomAxisSize = 28.0;
+
+// The space kept between two category labels, and how much of a label decides
+// how many fit, as in Kotlin's charts.
+const _kCategoryLabelGap = 8.0;
+const _kCategoryLabelMaxChars = 14;
 const _kAxisLabelGap = 4.0;
 
 // The thickness of one bar.
@@ -1147,10 +1237,11 @@ const _kMaxLegendEntries = 10;
 /// A wrapping row of color swatches, each followed by the series or slice it
 /// stands for. Lists at most [_kMaxLegendEntries].
 class _ChartLegend extends StatelessWidget {
-  const _ChartLegend({super.key, required this.entries, required this.textStyle});
+  const _ChartLegend({super.key, required this.entries, required this.textStyle, required this.strings});
 
   final List<_LegendEntry> entries;
   final TextStyle textStyle;
+  final ChartStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -1180,7 +1271,7 @@ class _ChartLegend extends StatelessWidget {
           ),
         if (overflows)
           Text(
-            AITranslations.of(context).chartLegendMore(entries.length - (_kMaxLegendEntries - 1)),
+            strings.chartLegendMore(entries.length - (_kMaxLegendEntries - 1)),
             style: textStyle,
           ),
       ],

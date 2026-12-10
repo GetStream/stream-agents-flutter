@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -102,6 +103,82 @@ void main() {
         expect(router.deletedIds, isEmpty);
       },
     );
+
+    test('sendUIAction waits until the turn is idle before sending', () async {
+      final controller = AgentSessionController(agents: agents, agent: 'support');
+      await controller.open();
+
+      await controller.send('Plan a weekend in Ohrid');
+      router.latestSocket.send({'type': 'responding', 'turn_id': 't1'});
+      await waitUntil(() => controller.status.value == AIConversationStatus.streaming);
+
+      var sent = false;
+      final sending = controller
+          .sendUIAction(
+            const AIUIAction(
+              messageId: 'm1',
+              format: AIUIFormat.openUI,
+              name: 'pick_day',
+              label: 'Saturday',
+            ),
+          )
+          .then((_) => sent = true);
+      // Long enough for a loopback request to arrive, were it sent.
+      await expectLater(
+        waitUntil(() => router.asked.length > 1, timeout: const Duration(milliseconds: 500)),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(sent, isFalse);
+
+      router.latestSocket.send({'type': 'responded', 'turn_id': 't1', 'text': 'Here it is.'});
+      await sending;
+
+      expect(router.asked, hasLength(2));
+      expect(router.asked.last['text'], 'Saturday');
+      expect(router.asked.last['ui_action'], containsPair('name', 'pick_day'));
+
+      await controller.close();
+      controller.dispose();
+    });
+
+    test('sendUIAction sends an action of exactly the limit and refuses one over it', () async {
+      final controller = AgentSessionController(agents: agents, agent: 'support');
+      await controller.open();
+
+      AIUIAction padded(int extra) {
+        const base = AIUIAction(
+          messageId: 'm1',
+          format: AIUIFormat.openUI,
+          name: 'save',
+          label: 'Save',
+          payload: {'note': ''},
+        );
+        final room = AIUIAction.maxBytes - utf8.encode(jsonEncode(base.toJson())).length;
+        return AIUIAction(
+          messageId: 'm1',
+          format: AIUIFormat.openUI,
+          name: 'save',
+          label: 'Save',
+          payload: {'note': 'x' * (room + extra)},
+        );
+      }
+
+      final atLimit = padded(0);
+      expect(utf8.encode(jsonEncode(atLimit.toJson())), hasLength(AIUIAction.maxBytes));
+      await controller.sendUIAction(atLimit);
+      expect(router.asked, hasLength(1));
+      expect(controller.error.value, isNull);
+      router.latestSocket.send({'type': 'responded', 'turn_id': 't1', 'text': 'Saved.'});
+      await waitUntil(() => controller.messages.value.lastOrNull?.text == 'Saved.');
+
+      await controller.sendUIAction(padded(1));
+      expect(router.asked, hasLength(1));
+      expect(controller.error.value, isA<ConfigurationException>());
+      expect(controller.error.value!.message, contains('at most ${AIUIAction.maxBytes} bytes'));
+
+      await controller.close();
+      controller.dispose();
+    });
 
     test(
       'lazy open pre-opens on draft and deletes unused session, or marks used on send and keeps it',

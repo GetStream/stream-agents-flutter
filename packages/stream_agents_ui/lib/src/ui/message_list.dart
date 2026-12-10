@@ -13,6 +13,7 @@ import 'ai_theme.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'generative_ui/ai_ui_host.dart';
 import 'tool_calls_panel.dart';
 import 'user_message_item.dart';
 
@@ -30,6 +31,7 @@ class MessageList extends StatefulWidget {
     super.key,
     required this.controller,
     this.uiBuilder,
+    this.ui,
     this.fenceBuilder,
     this.mathBuilder,
     this.codeHighlighter,
@@ -55,6 +57,10 @@ class MessageList extends StatefulWidget {
   /// Optional format-agnostic Generative UI builder for assistant replies carrying an
   /// [AIUIDocument].
   final AIUIBuilder? uiBuilder;
+
+  /// Optional host that draws replies' generated UI when [uiBuilder] builds nothing. The list
+  /// passes it the conversation's messages ([AIUIHost.receive]) each time they change.
+  final AIUIHost? ui;
 
   /// Optional custom code-fence builder (for example charts) forwarded to `AIMarkdownBody`.
   final CodeFenceBuilder? fenceBuilder;
@@ -141,6 +147,8 @@ class _MessageListState extends State<MessageList> {
     _scrollController.addListener(_onScroll);
     _transcriptListenable = _buildTranscriptListenable(widget.controller);
     _transcriptListenable.addListener(_onTranscriptChanged);
+    widget.controller.messages.addListener(_passMessagesToUI);
+    _passMessagesToUI();
   }
 
   @override
@@ -153,6 +161,8 @@ class _MessageListState extends State<MessageList> {
   void didUpdateWidget(MessageList oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.controller, widget.controller)) {
+      oldWidget.controller.messages.removeListener(_passMessagesToUI);
+      widget.controller.messages.addListener(_passMessagesToUI);
       _transcriptListenable.removeListener(_onTranscriptChanged);
       _transcriptListenable = _buildTranscriptListenable(widget.controller);
       _transcriptListenable.addListener(_onTranscriptChanged);
@@ -162,6 +172,9 @@ class _MessageListState extends State<MessageList> {
       _clearCaches();
     } else if (_configChanged(oldWidget)) {
       _clearCaches();
+    }
+    if (!identical(oldWidget.controller, widget.controller) || oldWidget.ui != widget.ui) {
+      _passMessagesToUI();
     }
     if (!identical(oldWidget.scrollController, widget.scrollController)) {
       _scrollController.removeListener(_onScroll);
@@ -179,6 +192,7 @@ class _MessageListState extends State<MessageList> {
 
   bool _configChanged(MessageList oldWidget) =>
       oldWidget.uiBuilder != widget.uiBuilder ||
+      oldWidget.ui != widget.ui ||
       oldWidget.fenceBuilder != widget.fenceBuilder ||
       oldWidget.mathBuilder != widget.mathBuilder ||
       oldWidget.codeHighlighter != widget.codeHighlighter ||
@@ -197,8 +211,11 @@ class _MessageListState extends State<MessageList> {
     _messageCache.clear();
   }
 
+  void _passMessagesToUI() => widget.ui?.receive(widget.controller.messages.value);
+
   @override
   void dispose() {
+    widget.controller.messages.removeListener(_passMessagesToUI);
     _transcriptListenable.removeListener(_onTranscriptChanged);
     _scrollController.removeListener(_onScroll);
     if (_ownsScrollController) _scrollController.dispose();
@@ -341,6 +358,7 @@ class _MessageListState extends State<MessageList> {
       message: reply,
       controller: ctrl,
       uiBuilder: widget.uiBuilder,
+      ui: widget.ui,
       mathBuilder: widget.mathBuilder,
       fenceBuilder: widget.fenceBuilder,
       codeHighlighter: widget.codeHighlighter,
@@ -369,16 +387,13 @@ class _MessageListState extends State<MessageList> {
     final ctrl = widget.controller;
     final key = _turnKeys.putIfAbsent(turn.id, GlobalKey.new);
 
-    if (!isLatest) {
-      final cached = _turnCache[turn.id];
-      if (cached != null && cached.user == turn.user && listEquals(cached.replies, turn.replies)) {
-        return cached.widget;
-      }
-
-      final built = RepaintBoundary(
-        key: key,
+    // The turn keeps one shape whether it is the latest or not, so its element, and the state of
+    // what it shows (a reply's UI, say), moves with its key when a newer turn arrives.
+    Widget turnView({required double bottom, List<Widget> trailing = const []}) => KeyedSubtree(
+      key: key,
+      child: RepaintBoundary(
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 20),
+          padding: EdgeInsets.only(bottom: bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -387,10 +402,20 @@ class _MessageListState extends State<MessageList> {
               if (turn.user case final userMsg?) _cachedUserMessage(context, userMsg),
               for (final reply in turn.replies)
                 if (reply.hasVisibleContent) _cachedAssistantMessage(context, reply, ctrl),
+              ...trailing,
             ],
           ),
         ),
-      );
+      ),
+    );
+
+    if (!isLatest) {
+      final cached = _turnCache[turn.id];
+      if (cached != null && cached.user == turn.user && listEquals(cached.replies, turn.replies)) {
+        return cached.widget;
+      }
+
+      final built = turnView(bottom: 20);
       _turnCache[turn.id] = (
         user: turn.user,
         replies: List<AIMessage>.of(turn.replies),
@@ -399,20 +424,9 @@ class _MessageListState extends State<MessageList> {
       return built;
     }
 
-    Widget column = KeyedSubtree(
-      key: key,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          if (turn.user case final userMsg?) _cachedUserMessage(context, userMsg),
-          for (final reply in turn.replies)
-            if (reply.hasVisibleContent) _cachedAssistantMessage(context, reply, ctrl),
-          if (showThinkingIndicator) const AITypingIndicatorView(),
-          ?footer,
-        ],
-      ),
+    Widget column = turnView(
+      bottom: 0,
+      trailing: [if (showThinkingIndicator) const AITypingIndicatorView(), ?footer],
     );
 
     if (minLatestHeight > 0) {
@@ -473,7 +487,18 @@ class _MessageListState extends State<MessageList> {
           padding: widget.padding,
           child: Column(
             children: [
-              Expanded(child: Center(child: widget.emptyContent ?? const SizedBox.shrink())),
+              // Centered while it fits, and scrolled once it doesn't (the keyboard is up, the
+              // screen is short), rather than overflowing.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                      child: Center(child: widget.emptyContent ?? const SizedBox.shrink()),
+                    ),
+                  ),
+                ),
+              ),
               ?widget.footer,
             ],
           ),

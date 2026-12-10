@@ -17,8 +17,8 @@ import 'package:stream_agents_openui/src/library/support/openui_number_format.da
 /// example with `intl`'s `NumberFormat`. [DefaultOpenUITranslations] writes
 /// them as the program does, such as `1500` and `12.5`.
 ///
-/// The texts of the components `stream_chat_flutter_ai` draws, such as a
-/// code block's copy button, come from its `AITranslations`.
+/// The texts of the views `stream_agents_ui` draws, such as a code block's
+/// copy button, come from that package.
 ///
 /// **Consider implementing this class**, rather than extending
 /// [DefaultOpenUITranslations]:
@@ -197,6 +197,22 @@ abstract class OpenUITranslations {
 
   /// The error of a field whose value doesn't match its `pattern` rule.
   String get validationPattern;
+
+  /// The message sent when the person taps a control that has no label of
+  /// its own, such as a button without text.
+  String get uiActionUntitled;
+
+  /// The name of a chart series the program didn't name.
+  String get unnamedChartSeries;
+
+  /// The name of a pie slice, a radial chart's ring or a single stacked bar's
+  /// part the program didn't name, given its 1-based [number]. Shown in the
+  /// chart's legend and read out in its summary.
+  String unnamedChartSlice(int number);
+
+  /// The last entry of a chart legend too long to list in full, standing for
+  /// the [count] entries left out.
+  String chartLegendMore(int count);
 }
 
 /// The English texts the OpenUI components ship, and what they draw when
@@ -328,6 +344,18 @@ class DefaultOpenUITranslations extends OpenUITranslations {
 
   @override
   String get validationPattern => 'Invalid format';
+
+  @override
+  String get uiActionUntitled => 'Continue';
+
+  @override
+  String get unnamedChartSeries => 'Series';
+
+  @override
+  String unnamedChartSlice(int number) => 'Slice $number';
+
+  @override
+  String chartLegendMore(int count) => '+$count more';
 }
 
 /// Pins [translations] for the OpenUI components below it, whatever the

@@ -1,8 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:meta/meta.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
+import 'package:stream_agents_openui/src/chart/chart.dart';
 import 'package:stream_agents_openui/src/core/openui_node.dart';
 import 'package:stream_agents_openui/src/library/openui_component_scope.dart';
+import 'package:stream_agents_openui/src/library/openui_translations.dart';
 import 'package:stream_agents_openui/src/view/openui_view_scope.dart';
 
 /// Builds a `BarChart`: vertical bars, grouped or, with `variant: "stacked"`,
@@ -140,21 +141,61 @@ Widget _slices(BuildContext context, OpenUIComponentScope scope, USpecKind kind)
   return _chart(context, spec);
 }
 
+// The colors of a chart's series when the theme has no chart palette, as on
+// iOS and Android: a fixed set that a brand does not change, cycled in order.
+const _defaultPalette = [
+  Color(0xFF4078F5),
+  Color(0xFF1CB59E),
+  Color(0xFFFA9E29),
+  Color(0xFFE04A75),
+  Color(0xFF8C61ED),
+  Color(0xFF29ADE0),
+  Color(0xFF9EB833),
+  Color(0xFFED6945),
+];
+
 // The plot heights a chart accepts, as on Android.
 const _minHeight = 60.0;
 const _maxHeight = 1000.0;
 
-// [spec] drawn with the OpenUI theme's chart palette, or nothing when it has
-// no data to draw.
+// [spec] drawn in the OpenUI theme's colors and text, with its chart palette,
+// or nothing when it has no data to draw.
 Widget _chart(BuildContext context, USpec spec, {double? height}) {
   if (!_hasShape(spec)) return const SizedBox.shrink();
+  final theme = OpenUIViewScope.of(context).theme;
   return ChartView(
     spec: spec,
+    defaults: ChartThemeData(
+      seriesColors: _defaultPalette,
+      axisLabelStyle: TextStyle(color: theme.secondaryText),
+      legendTextStyle: TextStyle(color: theme.secondaryText),
+      titleTextStyle: theme.body.copyWith(fontWeight: FontWeight.w600, color: theme.text),
+      gridLineColor: theme.border,
+      radialTrackColor: theme.subtleFill,
+    ),
     theme: ChartThemeData(
-      seriesColors: OpenUIViewScope.of(context).theme.chartPalette,
+      seriesColors: theme.chartPalette,
       height: height != null && height.isFinite && height > 0 ? height.clamp(_minHeight, _maxHeight) : null,
     ),
+    strings: _OpenUIChartStrings(OpenUITranslations.of(context)),
   );
+}
+
+// The chart's names for what the data left unnamed and its legend's overflow
+// entry, from [OpenUITranslations]; the spoken summary stays the chart's own.
+class _OpenUIChartStrings extends DefaultChartStrings {
+  const _OpenUIChartStrings(this._translations);
+
+  final OpenUITranslations _translations;
+
+  @override
+  String get unnamedChartSeries => _translations.unnamedChartSeries;
+
+  @override
+  String unnamedChartSlice(int number) => _translations.unnamedChartSlice(number);
+
+  @override
+  String chartLegendMore(int count) => _translations.chartLegendMore(count);
 }
 
 // Whether [spec] has anything to draw: a series, and for the parts of a whole
