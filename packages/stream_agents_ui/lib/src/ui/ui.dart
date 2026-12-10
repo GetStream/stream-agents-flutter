@@ -18,7 +18,7 @@ export 'assistant_message_item.dart';
 export 'code_block_view.dart';
 export 'message_composer.dart';
 export 'message_list.dart';
-export 'session_error_state.dart' show OfflineBanner, SessionErrorState;
+export 'session_error_state.dart' show OfflineBanner, SessionErrorState, userFacingErrorMessage;
 export 'sources_row.dart';
 export 'streaming_message_view.dart';
 export 'streaming_reasoning_view.dart';

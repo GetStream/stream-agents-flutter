@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_agents_ui/src/ui/session_error_state.dart' show userFacingErrorMessage;
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
 // Every text as «its name», so a text shown that has no « was not translated.

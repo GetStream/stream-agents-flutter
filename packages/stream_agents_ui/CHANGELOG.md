@@ -4,7 +4,6 @@
 
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
-- `userFacingErrorMessage` is no longer public.
 
 ✅ Added
 
@@ -19,6 +18,7 @@
 - Finished tool calls go once the agent writes; a reply keeps its failures.
 - `AIAgentActivity.skills` names the skills the agent uses, and its `text` is no longer set to
   "Working on …": the views say it with `AITranslations.workingOn`.
+- `userFacingErrorMessage` takes the `translations` its fallbacks come from.
 - New wording: "Ask anything", "Add attachments", "Send", "Scroll to latest", "Thought process",
   "Cancelled" for a declined tool call, "Your answer couldn't be sent. Try again." and
   "Authorization didn't complete. Please try again."

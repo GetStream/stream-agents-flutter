@@ -320,7 +320,6 @@ class SessionErrorState extends StatelessWidget {
 /// [AITranslations.offlineError]. For other [AgentsException] values, returns
 /// [AgentsException.message] when non-empty. Otherwise falls back to
 /// [AITranslations.connectionFailed].
-@internal
 String userFacingErrorMessage(
   Object? error, {
   bool isOffline = false,
