@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 
 import 'agent_event.dart';
-import 'agent_session.dart' as prefix0;
 import 'backend.dart';
 import 'command.dart';
 import 'conversation.dart';
@@ -172,7 +171,7 @@ final class AgentSession {
 
   /// The waits between attempts to open a dropped socket again.
   @internal
-  prefix0.Reconnection reconnection = const Reconnection();
+  Reconnection reconnection = const Reconnection();
 
   /// The cursor of the last frame read, which a socket opened again carries on after.
   var _cursor = '';
