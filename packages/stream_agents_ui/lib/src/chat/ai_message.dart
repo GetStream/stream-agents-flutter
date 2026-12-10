@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_chat/stream_chat.dart' as stream;
 
 import 'ai_message_parts.dart';
+import 'chat_event.dart';
 import 'session_chat.dart';
 
 /// Who wrote an [AIMessage].
@@ -310,7 +310,7 @@ final class AIUIAction {
 
 /// An immutable message in a Stream Agents conversation.
 ///
-/// Backed by a Stream Chat [stream.Message], an incognito [TurnMessage], or constructed directly
+/// Backed by a message of a Stream Chat channel, an incognito [TurnMessage], or constructed directly
 /// for previews, tests, and custom feeds.
 @immutable
 final class AIMessage {
@@ -328,7 +328,7 @@ final class AIMessage {
     Map<String, String> reasoningByStepId = const {},
     this.turnId,
     this.canAsk = true,
-  }) : message = null,
+  }) : _message = null,
        turn = null,
        _reasoning = null,
        _live = null,
@@ -349,36 +349,36 @@ final class AIMessage {
   /// a call or to sign in only when the session's agent, [agentId], wrote it ([canAsk]).
   @internal
   AIMessage.fromMessage(
-    stream.Message this.message,
+    ChannelMessage this._message,
     LiveReasoning this._reasoning, {
     Map<String, Object?>? live,
     this._reasoningRevision = 0,
     String agentId = '',
   }) : turn = null,
-       canAsk = agentId.isNotEmpty && message.user?.id == agentId,
+       canAsk = agentId.isNotEmpty && _message.authorId == agentId,
        _live = live,
        _directReasoning = const {},
-       id = message.id,
-       role = isAssistantStreamMessage(message) ? MessageRole.assistant : MessageRole.user,
-       text = message.text ?? '',
-       isGenerating = message.extraData['generating'] == true,
-       customData = message.extraData,
-       uiDocument = AIUIDocument.fromCustomData(live ?? message.extraData),
+       id = _message.id,
+       role = isAssistantStreamMessage(_message.custom) ? MessageRole.assistant : MessageRole.user,
+       text = _message.text,
+       isGenerating = _message.custom['generating'] == true,
+       customData = _message.custom,
+       uiDocument = AIUIDocument.fromCustomData(live ?? _message.custom),
        parts = MessagePart.parseAll([
-         for (final attachment in message.attachments)
-           if (attachment.rawType case final type? when !_isSourceType(type))
-             (type: type, payload: {'id': attachment.id, ...attachment.extraData}),
+         for (final attachment in _message.attachments)
+           if (!_isSourceType(attachment.type))
+             (type: attachment.type, payload: attachment.payload),
        ]),
-       sources = _parseSources(message),
+       sources = _parseSources(_message),
        attachments = List<MessageAttachment>.unmodifiable([
-         for (final attachment in message.attachments) ?_shownAttachment(attachment),
+         for (final attachment in _message.attachments) ?_shownAttachment(attachment),
        ]),
-       turnId = extractStreamTurnId(message.extraData);
+       turnId = extractStreamTurnId(_message.custom);
 
   /// Creates an [AIMessage] from an incognito session's [TurnMessage].
   @internal
   AIMessage.fromTurn(TurnMessage this.turn)
-    : message = null,
+    : _message = null,
       canAsk = true,
       _reasoning = null,
       _live = null,
@@ -395,8 +395,8 @@ final class AIMessage {
       attachments = const [],
       turnId = null;
 
-  /// The underlying Stream Chat message, or `null` for an incognito turn or direct message.
-  final stream.Message? message;
+  // The channel's message this is, or `null` for an incognito turn or direct message.
+  final ChannelMessage? _message;
 
   /// The underlying incognito [TurnMessage], or `null` for a channel or direct message.
   final TurnMessage? turn;
@@ -459,8 +459,8 @@ final class AIMessage {
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     if (other is! AIMessage) return false;
-    if (message != null || other.message != null) {
-      return other.message == message &&
+    if (_message != null || other._message != null) {
+      return other._message == _message &&
           other.canAsk == canAsk &&
           identical(other._reasoning, _reasoning) &&
           other._reasoningRevision == _reasoningRevision &&
@@ -485,7 +485,7 @@ final class AIMessage {
 
   @override
   int get hashCode {
-    if (message != null) return Object.hash(message, _reasoningRevision);
+    if (_message case final message?) return Object.hash(message, _reasoningRevision);
     if (turn != null) return turn.hashCode;
     return Object.hash(
       id,
@@ -519,10 +519,10 @@ String? extractStreamTurnId(Map<String, Object?> custom) {
   return null;
 }
 
-/// Whether a Stream Chat [message] was written by an AI agent.
-bool isAssistantStreamMessage(stream.Message message) =>
-    message.extraData['ai_generated'] == true ||
-    switch (message.extraData['support_runtime']) {
+/// Whether a Stream Chat message, by its [custom] data, was written by an AI agent.
+bool isAssistantStreamMessage(Map<String, Object?> custom) =>
+    custom['ai_generated'] == true ||
+    switch (custom['support_runtime']) {
       {'role': 'assistant'} => true,
       _ => false,
     };
@@ -543,7 +543,7 @@ AISource? _parseSourceFields(
   );
 }
 
-List<AISource> _parseSources(stream.Message message) {
+List<AISource> _parseSources(ChannelMessage message) {
   final result = <AISource>[];
   final seen = <String>{};
 
@@ -555,18 +555,19 @@ List<AISource> _parseSources(stream.Message message) {
 
   for (var i = 0; i < message.attachments.length; i++) {
     final attachment = message.attachments[i];
-    if (!_isSourceType(attachment.rawType)) continue;
+    if (!_isSourceType(attachment.type)) continue;
+    final fields = attachment.payload;
     add(
       _parseSourceFields(
-        attachment.extraData,
-        fallbackId: _trimmedString(attachment.id) ?? 'source-$i',
-        fallbackTitle: attachment.title,
-        fallbackUrl: attachment.titleLink,
+        fields,
+        fallbackId: _trimmedString(fields['id']) ?? 'source-$i',
+        fallbackTitle: _trimmedString(fields['title']),
+        fallbackUrl: _trimmedString(fields['title_link']),
       ),
     );
   }
 
-  final rawSources = switch (message.extraData) {
+  final rawSources = switch (message.custom) {
     {'support_message': {'sources': final List<Object?> list}} => list,
     {'sources': final List<Object?> list} => list,
     _ => null,
@@ -587,10 +588,13 @@ Map<String, Object?> _durationFields(Map<String, Object?> extra) => {
   if (extra['duration'] case final num seconds) 'duration': seconds,
 };
 
-MessageAttachment? _shownAttachment(stream.Attachment attachment) {
-  final extra = attachment.extraData;
+MessageAttachment? _shownAttachment(ChannelAttachment attachment) {
+  final extra = attachment.payload;
   if (extra['tool_call_id'] != null) return null;
-  if (attachment.rawType
+  // The preview Stream adds for a link in the text, which its author did not attach.
+  if (extra['og_scrape_url'] != null && extra['title_link'] != null) return null;
+  final type = attachment.type;
+  if (type
       case 'ai_reasoning' ||
           'reasoning' ||
           'ai_tool_call' ||
@@ -600,19 +604,20 @@ MessageAttachment? _shownAttachment(stream.Attachment attachment) {
     return null;
   }
 
-  final type = attachment.type;
   final mime = _trimmedString(extra['mime_type']);
   final lowerMime = mime?.toLowerCase();
   final size = switch (extra['file_size']) {
-    final num bytes when bytes > 0 => bytes.toInt(),
+    // Its author wrote it: a size no integer holds is unknown, rather than a throw.
+    final num bytes when bytes.isFinite && bytes > 0 => bytes.toInt(),
     _ => null,
   };
-  final name = attachment.title;
+  final name = switch (extra['title']) {
+    final String title => title,
+    _ => null,
+  };
 
-  if (type == stream.AttachmentType.audio ||
-      type == stream.AttachmentType.voiceRecording ||
-      lowerMime?.startsWith('audio/') == true) {
-    final url = _parseUri(attachment.assetUrl) ?? _parseUri(attachment.titleLink);
+  if (type == 'audio' || type == 'voiceRecording' || lowerMime?.startsWith('audio/') == true) {
+    final url = _parseUri(extra['asset_url']) ?? _parseUri(extra['title_link']);
     if (url == null) return null;
     final waveform = extra['waveform'] ?? extra['waveform_data'];
     return MessageAttachment(
@@ -625,20 +630,20 @@ MessageAttachment? _shownAttachment(stream.Attachment attachment) {
     );
   }
 
-  if (type == stream.AttachmentType.image || lowerMime?.startsWith('image/') == true) {
+  if (type == 'image' || lowerMime?.startsWith('image/') == true) {
     final url =
-        _parseUri(attachment.imageUrl) ??
-        _parseUri(attachment.thumbUrl) ??
-        _parseUri(attachment.assetUrl);
+        _parseUri(extra['image_url']) ??
+        _parseUri(extra['thumb_url']) ??
+        _parseUri(extra['asset_url']);
     if (url == null) return null;
     return MessageAttachment.image(url: url, name: name, size: size, mimeType: mime);
   }
 
-  if (type == stream.AttachmentType.video || lowerMime?.startsWith('video/') == true) {
+  if (type == 'video' || lowerMime?.startsWith('video/') == true) {
     final url =
-        _parseUri(attachment.assetUrl) ??
-        _parseUri(attachment.titleLink) ??
-        _parseUri(attachment.thumbUrl);
+        _parseUri(extra['asset_url']) ??
+        _parseUri(extra['title_link']) ??
+        _parseUri(extra['thumb_url']);
     if (url == null) return null;
     return MessageAttachment(
       kind: MessageAttachmentKind.video,
@@ -646,12 +651,12 @@ MessageAttachment? _shownAttachment(stream.Attachment attachment) {
       name: name,
       size: size,
       mimeType: mime ?? 'video/*',
-      extraData: {'thumb_url': ?_trimmedString(attachment.thumbUrl), ..._durationFields(extra)},
+      extraData: {'thumb_url': ?_trimmedString(extra['thumb_url']), ..._durationFields(extra)},
     );
   }
 
-  if (type == stream.AttachmentType.file) {
-    final url = _parseUri(attachment.assetUrl) ?? _parseUri(attachment.titleLink);
+  if (type == 'file') {
+    final url = _parseUri(extra['asset_url']) ?? _parseUri(extra['title_link']);
     if (url == null) return null;
     return MessageAttachment.file(url, name: name, size: size, mimeType: mime);
   }
@@ -659,7 +664,7 @@ MessageAttachment? _shownAttachment(stream.Attachment attachment) {
   return null;
 }
 
-Uri? _parseUri(String? value) {
+Uri? _parseUri(Object? value) {
   final trimmed = _trimmedString(value);
   return trimmed == null ? null : Uri.tryParse(trimmed);
 }

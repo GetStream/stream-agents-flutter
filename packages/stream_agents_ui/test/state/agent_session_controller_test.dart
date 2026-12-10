@@ -8,6 +8,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import '../support/fake_router.dart';
+import '../support/fake_stream_chat.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +27,43 @@ void main() {
     tearDown(() async {
       agents.close();
       await router.close();
+    });
+
+    // A conversation whose chat Stream refused for good shows as an error rather than standing
+    // still, and retry() opens the chat again.
+    test('a chat Stream refused for good shows as an error, and retry opens it again', () async {
+      final chat = await FakeStreamChat.start(
+        page: [chatMessage('question', text: 'Where is my order?', author: 'ada')],
+        answers: [ChatAnswer.connect, const ChatAnswer.refuse(code: 43, status: 401)],
+      );
+      final url = streamChatUrl;
+      streamChatUrl = chat.url;
+      router.conversationId = 'messaging:c1';
+      final keyed = StreamAgents(url: router.url, apiKey: 'key')
+        ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+      final controller = AgentSessionController(agents: keyed, sessionId: 's1');
+      addTearDown(() async {
+        await controller.close();
+        controller.dispose();
+        await keyed.disconnect();
+        keyed.close();
+        await chat.close();
+        streamChatUrl = url;
+      });
+
+      await controller.open();
+      expect([for (final m in controller.messages.value) m.id], ['question']);
+      expect(controller.error.value, isNull);
+
+      chat.drop();
+      await waitUntil(() => controller.error.value != null, timeout: const Duration(seconds: 15));
+
+      await controller.retry();
+      expect(controller.error.value, isNull);
+      chat.send(chatEvent('message.new', chatMessage('answer', text: 'It shipped.')));
+      await waitUntil(
+        () => [for (final m in controller.messages.value) m.id].join(',') == 'question,answer',
+      );
     });
 
     test(

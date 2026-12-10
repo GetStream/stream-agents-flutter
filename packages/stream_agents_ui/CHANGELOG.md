@@ -1,7 +1,23 @@
 ## Upcoming
 
+💥 Breaking
+
+- `stream_agents_ui` no longer depends on `stream_chat`. It reads a conversation's Stream Chat
+  channel with a small read-only client of its own on `stream_core`, as Stream Chat's Flutter SDK
+  does: a socket on `/api/v2/connect` with the token in its first frame, and the channel's queries.
+  An app that uses Stream Chat itself adds `stream_chat` on its own, and its `StreamChatClient` and
+  the SDK then hold a socket each.
+- `agents.useChat(client)` is removed. `session.chat()` and `session.shownToolCall(...)` are
+  internal, and `LiveReasoning` and `AIMessage.message` are removed.
+- `LiveUI.overlay(...)` takes each message's id and custom data
+  (`messages.map((m) => (id: m.id, custom: m.extraData)).toList()` for Stream Chat's `Message`s)
+  rather than a `List<Message>`.
+
 🔄 Changed
 
+- A conversation whose Stream Chat channel stops following it, as when Stream refuses the user's
+  token for good, shows as `AgentSessionController.error`, and `retry()` opens the channel again.
+- The last screen showing a conversation to close stops Stream watching its channel.
 - Finished tool calls go once the agent writes; a reply keeps its failures.
 
 ## 0.9.0

@@ -9,7 +9,7 @@ Inside `stream_agents_ui` and `stream_agents_voice`, internal areas are strictly
 
 | Package & Area | Role |
 | --- | --- |
-| `stream_agents_ui` / `chat` | Direct Stream Chat channel sync (`session.chat()`), `AIMessage`, `MessagePart`, `AISource`, `AIUIDocument`, `ComposerAttachment`, `ChatOption`, `LiveReasoning`, and `LiveUI` |
+| `stream_agents_ui` / `chat` | Reading the conversation's Stream Chat channel with a client of its own on `stream_core` (`ChatConnection`, `ChatChannel`), `AIMessage`, `MessagePart`, `AISource`, `AIUIDocument`, `ComposerAttachment`, `ChatOption`, and `LiveUI` |
 | `stream_agents_ui` / `flutter` | Flutter app-lifecycle + connectivity reconnection (`StreamAgentsFlutter.ensureInitialized()`) and `FileGuestStore` |
 | `stream_agents_ui` / `state` | Unified Flutter state holders (`AgentSessionController`, `AIConversationListController`, `MessageComposerController`) |
 | `stream_agents_ui` / `ui` | Self-contained Material 3 chat UI: `AgentSessionView`, `MessageList`, `MessageComposer`, `AgentSessionBuilder`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`, `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`, `ToolCallsPanel`, `SuggestionsView`, `SourcesRow`, `SessionErrorState`, `OfflineBanner`, and `AITheme` |

@@ -137,6 +137,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.2"
+  cross_file:
+    dependency: transitive
+    description:
+      name: cross_file
+      sha256: f141ea4f277af142a0356955707f6556f37b03947d39d55585981a06ca437bd6
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.5+5"
   crypto:
     dependency: transitive
     description:
@@ -301,14 +309,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  freezed_annotation:
-    dependency: transitive
-    description:
-      name: freezed_annotation
-      sha256: "7294967ff0a6d98638e7acb774aac3af2550777accd8149c90af5b014e6d44d8"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.1.0"
   globbing:
     dependency: transitive
     description:
@@ -839,14 +839,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.4"
-  stream_chat:
-    dependency: "direct main"
+  stream_core:
+    dependency: transitive
     description:
-      name: stream_chat
-      sha256: bde4a4174b1450546a183ed3e255617d0aff5c074398c6b3919aaee78f76bc8f
+      name: stream_core
+      sha256: "8f3a77dd146e9e6fb4d71aefa91d4ef68dd8c902d0f7985317fef64f793bad3b"
       url: "https://pub.dev"
     source: hosted
-    version: "10.4.0"
+    version: "0.5.3"
   stream_video:
     dependency: transitive
     description:

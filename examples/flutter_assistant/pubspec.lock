@@ -501,14 +501,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  freezed_annotation:
-    dependency: transitive
-    description:
-      name: freezed_annotation
-      sha256: "7294967ff0a6d98638e7acb774aac3af2550777accd8149c90af5b014e6d44d8"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.1.0"
   geoclue:
     dependency: transitive
     description:
@@ -1447,14 +1439,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.4"
-  stream_chat:
-    dependency: "direct main"
-    description:
-      name: stream_chat
-      sha256: bde4a4174b1450546a183ed3e255617d0aff5c074398c6b3919aaee78f76bc8f
-      url: "https://pub.dev"
-    source: hosted
-    version: "10.4.0"
   stream_chat_flutter_ai:
     dependency: "direct main"
     description:
@@ -1483,10 +1467,10 @@ packages:
     dependency: transitive
     description:
       name: stream_core
-      sha256: "423bed5a9706421d2c2fc8112e48e9e22244a3b2965e295a96d3763713320f2f"
+      sha256: "8f3a77dd146e9e6fb4d71aefa91d4ef68dd8c902d0f7985317fef64f793bad3b"
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.2"
+    version: "0.5.3"
   stream_core_flutter:
     dependency: "direct main"
     description:

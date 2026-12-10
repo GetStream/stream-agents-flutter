@@ -171,6 +171,8 @@ final class AgentSessionController extends ChangeNotifier {
 
   AgentSession? _session;
   AIChannelSync? _channelSync;
+  // Why the conversation's channel stopped following it, which shows as the session failing.
+  AgentsException? _channelFailure;
   Future<AgentSession>? _opening;
   Future<void>? _closing;
   AIRequestContext? _lastFailedRequest;
@@ -310,12 +312,46 @@ final class AgentSessionController extends ChangeNotifier {
       _syncDerivedState(forceNotify: true);
       return;
     }
+    if (_session case final session? when _channelFailure != null) {
+      // Its channel stopped following the conversation, so the channel is opened again.
+      return _reopenChannel(session);
+    }
     _syncDerivedState();
     try {
       await open();
     } on Object {
       // Published to [error].
     }
+  }
+
+  Future<void> _reopenChannel(AgentSession session) async {
+    _channelFailure = null;
+    _channelSync?.disconnect();
+    _channelSync = null;
+    _syncDerivedState();
+    try {
+      final sync = await AIChannelSync.open(
+        session,
+        onMessages: _onSyncMessages,
+        onActivity: _onSyncActivity,
+        onFailure: _onSyncFailure,
+      );
+      if (_closed || _disposed || !identical(_session, session)) {
+        sync.disconnect();
+        return;
+      }
+      _channelSync = sync;
+    } on Object catch (error) {
+      if (_closed || _disposed || !identical(_session, session)) return;
+      _channelFailure = AgentsException.reporting(error);
+    }
+    _syncDerivedState(forceNotify: true);
+  }
+
+  void _onSyncFailure(AgentsException? failure) {
+    if (_disposed) return;
+    _channelFailure = failure;
+    _syncDerivedState();
   }
 
   /// Retries the last failed send, or calls [retryOpen] when no send failed.
@@ -729,6 +765,7 @@ final class AgentSessionController extends ChangeNotifier {
           session,
           onMessages: _onSyncMessages,
           onActivity: _onSyncActivity,
+          onFailure: _onSyncFailure,
         );
       } on Object {
         unawaited(_discardSession(session));
@@ -992,7 +1029,8 @@ final class AgentSessionController extends ChangeNotifier {
     "no reply of the agent's shows tool call $id waiting for you to sign in",
   );
 
-  AgentsException? _computeError() => _actionError ?? _sendError ?? _openError ?? _sessionFailure;
+  AgentsException? _computeError() =>
+      _actionError ?? _sendError ?? _openError ?? _sessionFailure ?? _channelFailure;
 
   AIConversationStatus _computeStatus() {
     final current = _messages.value;

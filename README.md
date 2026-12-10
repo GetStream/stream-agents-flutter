@@ -190,7 +190,7 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 - **Custom UI at any depth.** Theme the widgets with `AITheme.brand(primary: ...)` and `VoiceTheme`, replace single slots with `topBarBuilder`, `emptyBuilder`, `messageComposerBuilder` and `errorBuilder`, or build your own with `AgentSessionBuilder` and `VoiceBuilder`.
 - **Attachments and dictation in the composer** come from your app: pass `onPickAttachments` and `onDictate`, so the package forces no permission plugins on you.
 - **Conversation history.** List past conversations with `AIConversationListController`, query, search, pin and fork sessions, and keep a guest with `FileGuestStore` until they sign up.
-- **One sign-in.** The user and token from `setUser` also sign in to Stream Chat and Stream Video; hand over clients your app already has with `useChat` and `useVideo`.
+- **One sign-in.** The user and token from `setUser` also sign in to Stream Chat and Stream Video; hand over a Stream Video client your app already has with `useVideo`.
 
 The app only does what a device may: the agent's config, minting user tokens and moving a guest's history onto an account are your backend's, through a server SDK or the Stream CLI.
 

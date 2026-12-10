@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_chat/stream_chat.dart' as stream;
+import 'package:stream_agents_ui/src/chat/chat_event.dart';
+import 'package:stream_agents_ui/src/chat/session_chat.dart';
 
 void main() {
   group('AIToolCallPart', () {
@@ -98,18 +99,13 @@ void main() {
         _reply(
           'm1',
           attachments: [
-            stream.Attachment(
-              type: 'ai_reasoning',
-              id: 'r1',
-              extraData: const {'status': 'completed'},
-            ),
-            stream.Attachment(
-              type: 'ai_tool_call',
-              id: 'c1',
-              extraData: const {'status': 'completed', 'name': 'lookup_order'},
+            _attachment('ai_reasoning', custom: {'id': 'r1', 'status': 'completed'}),
+            _attachment(
+              'ai_tool_call',
+              custom: {'id': 'c1', 'status': 'completed', 'name': 'lookup_order'},
             ),
           ],
-          extraData: {
+          custom: {
             'support_runtime': {'turn_id': 't1'},
           },
         ),
@@ -123,12 +119,15 @@ void main() {
       );
       expect(reply.turnId, 't1');
 
-      final question = stream.Message(
-        id: 'q1',
+      final question = _message(
+        'q1',
         text: 'Where is order A-1042?',
         attachments: [
-          stream.Attachment(type: 'image', imageUrl: 'http://[::1'),
-          stream.Attachment(type: 'image', imageUrl: 'https://example.com/a.jpg', title: 'a.jpg'),
+          _attachment('image', fields: {'image_url': 'http://[::1'}),
+          _attachment(
+            'image',
+            fields: {'image_url': 'https://example.com/a.jpg', 'title': 'a.jpg'},
+          ),
         ],
       );
       final mapped = AIMessage.fromMessage(question, LiveReasoning());
@@ -137,41 +136,41 @@ void main() {
       expect(mapped.attachments.single.url, Uri.parse('https://example.com/a.jpg'));
 
       final media = AIMessage.fromMessage(
-        stream.Message(
-          id: 'm-media',
+        _message(
+          'm-media',
           text: 'Media',
           attachments: [
-            stream.Attachment(
-              type: 'voiceRecording',
-              title: 'Voice note',
-              assetUrl: 'https://cdn.example.com/voice.m4a',
-              extraData: const {
+            _attachment(
+              'voiceRecording',
+              fields: {'title': 'Voice note', 'asset_url': 'https://cdn.example.com/voice.m4a'},
+              custom: {
                 'duration': 12.5,
                 'waveform_data': [0.2, 0.8, 0.5],
                 'file_size': 4096,
                 'mime_type': 'audio/mp4',
               },
             ),
-            stream.Attachment(
-              type: 'audio',
-              assetUrl: 'https://cdn.example.com/clip.mp3',
-              extraData: const {
+            _attachment(
+              'audio',
+              fields: {'asset_url': 'https://cdn.example.com/clip.mp3'},
+              custom: {
                 'duration_ms': 4200,
                 'waveform': [0.4, 0.9],
               },
             ),
-            stream.Attachment(
-              type: 'video',
-              title: 'Demo clip',
-              assetUrl: 'https://cdn.example.com/demo.mp4',
-              thumbUrl: 'https://cdn.example.com/demo.jpg',
-              extraData: const {'duration': 30, 'file_size': 102400, 'mime_type': 'video/mp4'},
+            _attachment(
+              'video',
+              fields: {
+                'title': 'Demo clip',
+                'asset_url': 'https://cdn.example.com/demo.mp4',
+                'thumb_url': 'https://cdn.example.com/demo.jpg',
+              },
+              custom: {'duration': 30, 'file_size': 102400, 'mime_type': 'video/mp4'},
             ),
-            stream.Attachment(
-              type: 'file',
-              title: 'Spec.pdf',
-              titleLink: 'https://cdn.example.com/spec.pdf',
-              extraData: const {'file_size': 2048, 'mime_type': 'application/pdf'},
+            _attachment(
+              'file',
+              fields: {'title': 'Spec.pdf', 'title_link': 'https://cdn.example.com/spec.pdf'},
+              custom: {'file_size': 2048, 'mime_type': 'application/pdf'},
             ),
           ],
         ),
@@ -196,18 +195,50 @@ void main() {
       expect(media.attachments[3].name, 'Spec.pdf');
     });
 
+    // A link in a message's text gets a preview from Stream, as an image or a video carrying the
+    // page it was scraped from: not something its author attached.
+    test('leaves out the preview Stream adds for a link', () {
+      final message = AIMessage.fromMessage(
+        _message(
+          'q1',
+          text: 'Have a look at https://example.com and https://youtu.be/x',
+          attachments: [
+            _attachment(
+              'image',
+              fields: {
+                'og_scrape_url': 'https://example.com',
+                'title_link': 'https://example.com',
+                'image_url': 'https://example.com/og.png',
+              },
+            ),
+            _attachment(
+              'video',
+              fields: {
+                'og_scrape_url': 'https://youtu.be/x',
+                'title_link': 'https://youtu.be/x',
+                'asset_url': 'https://www.youtube.com/embed/x',
+              },
+            ),
+            _attachment('image', fields: {'image_url': 'https://example.com/photo.jpg'}),
+          ],
+        ),
+        LiveReasoning(),
+      );
+
+      expect([for (final a in message.attachments) '${a.url}'], ['https://example.com/photo.jpg']);
+    });
+
     test('asks the person to allow a call or sign in only on a reply the agent wrote', () {
-      stream.Message waitingFrom(String author) => stream.Message(
-        id: 'm-$author',
-        user: stream.User(id: author),
+      ChannelMessage waitingFrom(String author) => _message(
+        'm-$author',
+        author: author,
         attachments: [
-          stream.Attachment(
-            type: 'ai_tool_call',
-            id: 'c1',
-            extraData: const {'status': 'awaiting_approval', 'name': 'send_money'},
+          _attachment(
+            'ai_tool_call',
+            custom: {'id': 'c1', 'status': 'awaiting_approval', 'name': 'send_money'},
           ),
         ],
-        extraData: const {'ai_generated': true},
+        custom: const {'ai_generated': true},
       );
 
       final agents = AIMessage.fromMessage(waitingFrom('a1'), LiveReasoning(), agentId: 'a1');
@@ -223,23 +254,17 @@ void main() {
     test('exposes live reasoning text, overlays live UI, and normalizes ai_ui metadata', () {
       final reasoning = LiveReasoning();
       for (final (offset, text) in [(0, 'Checking '), (9, 'the refund policy.')]) {
-        reasoning.read(
-          stream.Message(
-            id: 'm1',
-            extraData: {
-              'reasoning': {'id': 'r1', 'offset': offset, 'text': text},
-            },
-          ),
-        );
+        reasoning.read({
+          'reasoning': {'id': 'r1', 'offset': offset, 'text': text},
+        }, 'm1');
       }
       final withReasoning = AIMessage.fromMessage(
         _reply(
           'm1',
           attachments: [
-            stream.Attachment(
-              type: 'ai_reasoning',
-              id: 'r1',
-              extraData: const {'status': 'completed', 'preview': 'Checking'},
+            _attachment(
+              'ai_reasoning',
+              custom: {'id': 'r1', 'status': 'completed', 'preview': 'Checking'},
             ),
           ],
         ),
@@ -251,14 +276,14 @@ void main() {
       );
 
       final overlaid = AIMessage.fromMessage(
-        _reply('m1', extraData: {'ai_ui': _ui('stored')}),
+        _reply('m1', custom: {'ai_ui': _ui('stored')}),
         LiveReasoning(),
         live: {'ai_ui': _ui('streamed')},
       );
       expect(overlaid.uiDocument?.content, 'streamed');
 
       final custom = AIMessage.fromMessage(
-        _reply('m1', extraData: {'interrupted': true}),
+        _reply('m1', custom: {'interrupted': true}),
         LiveReasoning(),
         live: {'interrupted': true, 'ai_ui': _ui('streamed')},
       );
@@ -268,7 +293,7 @@ void main() {
       final blankUi = AIMessage.fromMessage(
         _reply(
           'm-blank',
-          extraData: const {
+          custom: const {
             'ai_ui': {'format': 'openui', 'content': '   \n'},
           },
         ),
@@ -279,7 +304,7 @@ void main() {
       final defaultFormat = AIMessage.fromMessage(
         _reply(
           'm-default-format',
-          extraData: const {
+          custom: const {
             'ai_ui': {'status': 'STREAMING', 'content': 'root = Card([])'},
           },
         ),
@@ -300,7 +325,7 @@ void main() {
           AIMessage.fromMessage(unchanged, reasoning),
         );
 
-        final generating = _reply('m1', extraData: {'generating': true});
+        final generating = _reply('m1', custom: {'generating': true});
         expect(
           AIMessage.fromMessage(generating, reasoning, live: {'ai_ui': _ui('Card()')}),
           isNot(
@@ -319,29 +344,19 @@ void main() {
           _reply(
             'm-src',
             attachments: [
-              stream.Attachment(
-                type: 'ai_tool_call',
-                id: 'tc-1',
-                extraData: const {'status': 'completed', 'name': 'web_search'},
+              _attachment(
+                'ai_tool_call',
+                custom: {'id': 'tc-1', 'status': 'completed', 'name': 'web_search'},
               ),
-              stream.Attachment(
-                type: 'ai_source',
-                id: 'src-1',
-                title: '  Stream Docs  ',
-                extraData: const {'url': '  https://getstream.io/docs  ', 'citation': '[1]'},
+              _attachment(
+                'ai_source',
+                fields: {'title': '  Stream Docs  '},
+                custom: {'id': 'src-1', 'url': '  https://getstream.io/docs  ', 'citation': '[1]'},
               ),
-              stream.Attachment(
-                type: 'source',
-                id: 'src-blank',
-                extraData: const {'url': '   ', 'title': 'Ignored'},
-              ),
-              stream.Attachment(
-                type: 'source',
-                id: 'src-2',
-                extraData: const {'url': 'https://dart.dev'},
-              ),
+              _attachment('source', custom: {'id': 'src-blank', 'url': '   ', 'title': 'Ignored'}),
+              _attachment('source', custom: {'id': 'src-2', 'url': 'https://dart.dev'}),
             ],
-            extraData: const {
+            custom: const {
               'support_message': {
                 'sources': [
                   {'id': 'src-1', 'title': 'Duplicate', 'url': 'https://duplicate.example.com'},
@@ -381,7 +396,7 @@ void main() {
         final topLevel = AIMessage.fromMessage(
           _reply(
             'm-top',
-            extraData: const {
+            custom: const {
               'sources': [
                 {'id': 'top-1', 'title': 'Top Source', 'url': 'https://top.example.com'},
               ],
@@ -397,16 +412,34 @@ void main() {
   });
 }
 
-stream.Message _reply(
+/// A message as Stream's v2 API writes it, read as the channel reads it.
+ChannelMessage _message(
   String id, {
-  List<stream.Attachment> attachments = const [],
-  Map<String, Object?> extraData = const {},
-}) => stream.Message(
-  id: id,
-  text: '',
-  attachments: attachments,
-  extraData: {'ai_generated': true, ...extraData},
-);
+  String text = '',
+  String author = 'ada',
+  List<Map<String, Object?>> attachments = const [],
+  Map<String, Object?> custom = const {},
+}) => ChannelMessage.fromJson({
+  'id': id,
+  'text': text,
+  'user': {'id': author},
+  'attachments': attachments,
+  'custom': custom,
+})!;
+
+ChannelMessage _reply(
+  String id, {
+  List<Map<String, Object?>> attachments = const [],
+  Map<String, Object?> custom = const {},
+}) => _message(id, attachments: attachments, custom: {'ai_generated': true, ...custom});
+
+/// An attachment as Stream's v2 API writes it: its own [fields], and [custom] nested under
+/// `custom`.
+Map<String, Object?> _attachment(
+  String type, {
+  Map<String, Object?> fields = const {},
+  Map<String, Object?> custom = const {},
+}) => {'type': type, ...fields, 'custom': custom};
 
 Map<String, Object?> _ui(String content) => {
   'format': 'openui',

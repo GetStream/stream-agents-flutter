@@ -191,7 +191,7 @@ real-time voice and camera vision. Together they re-export `stream_agents_core` 
   `VoiceTheme`
 - Flutter state controllers: `AgentSessionController`, `VoiceController`,
   `AIConversationListController`, and `MessageComposerController`
-- Direct Stream Chat channel sync (`session.chat()`) and Stream Video voice calls (`VoiceSession`)
+- Reading the conversation's Stream Chat channel and Stream Video voice calls (`VoiceSession`)
 - Automatic Flutter app-lifecycle and network-connectivity reconnection via
   `StreamAgentsFlutter.ensureInitialized()`
 
