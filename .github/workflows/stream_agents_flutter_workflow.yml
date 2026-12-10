@@ -1,0 +1,105 @@
+name: stream_agents_flutter_workflow
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    timeout-minutes: 15
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      # Codecov authenticates the coverage upload with a GitHub OIDC token.
+      id-token: write
+    steps:
+      - name: 📚 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🐦 Setup Flutter
+        uses: ./.github/actions/setup-flutter
+
+      - name: 🧩 Setup Melos
+        uses: ./.github/actions/setup-melos
+        with:
+          tools: remove_from_coverage 2.0.0
+
+      - name: 🔍 Analyze
+        run: melos run analyze
+
+      - name: 🧱 Check Boundaries
+        run: melos run check:boundaries
+
+      - name: 🎨 Check Formatting
+        run: melos run format:verify
+
+      - name: 🧪 Test
+        run: melos run test:all
+
+      - name: 📊 Collect Coverage
+        run: melos run coverage:ignore-file --no-select
+
+      - name: 📤 Upload Coverage
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: packages/*/coverage/lcov.info
+          disable_search: true
+
+  # The apps under examples/ are outside the pub workspace and resolve against packages/ by path.
+  examples:
+    timeout-minutes: 20
+    runs-on: ubuntu-26.04
+    steps:
+      - name: 📚 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🐦 Setup Flutter
+        uses: ./.github/actions/setup-flutter
+
+      - name: 🧩 Setup Melos
+        uses: ./.github/actions/setup-melos
+        with:
+          bootstrap: "false"
+
+      - name: 🔍 Analyze Examples
+        run: melos run analyze:examples
+
+      - name: 🧪 Test Examples
+        run: melos run test:examples
+
+  # The one check to mark as required: it passes when every check above
+  # passed.
+  sdk-verified:
+    if: always()
+    needs: [analyze, examples]
+    timeout-minutes: 5
+    runs-on: ubuntu-26.04
+    steps:
+      - name: ✅ Check Results
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          if [[ "$FAILED" == "true" ]]; then
+            echo "A required check failed or was cancelled."
+            exit 1
+          fi
+          echo "All checks passed."
