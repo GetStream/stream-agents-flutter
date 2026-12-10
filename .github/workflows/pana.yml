@@ -1,0 +1,65 @@
+name: pana
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  stream_agents_core:
+    name: Pana stream_agents_core
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: 📚 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 📊 Verify Pana Score
+        uses: ./.github/actions/pana
+        with:
+          working_directory: packages/stream_agents_core
+          min_score: 150 # 160, less a margin for new pana checks
+
+  stream_agents_ui:
+    name: Pana stream_agents_ui
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: 📚 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 📊 Verify Pana Score
+        uses: ./.github/actions/pana
+        with:
+          working_directory: packages/stream_agents_ui
+          min_score: 130 # 160, less 20 for the CI-only path dependency and a margin
+
+  stream_agents_voice:
+    name: Pana stream_agents_voice
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: 📚 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 📊 Verify Pana Score
+        uses: ./.github/actions/pana
+        with:
+          working_directory: packages/stream_agents_voice
+          min_score: 130 # 160, less 20 for the CI-only path dependency and a margin
