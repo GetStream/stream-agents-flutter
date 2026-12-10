@@ -58,6 +58,7 @@ void main() {
         'stream_agents_voice',
         'stream_chat_flutter_ai',
         'stream_core_flutter',
+        'stream_core',
       },
     ),
     ..._checkLayeredPackage(
@@ -85,7 +86,7 @@ void main() {
         'package:stream_agents_core/src/',
       ],
       forbiddenDirectLibPackages: const {'stream_chat', 'connectivity_plus'},
-      forbiddenPackages: const {'stream_chat_flutter_ai', 'stream_core_flutter'},
+      forbiddenPackages: const {'stream_chat_flutter_ai', 'stream_core_flutter', 'stream_core'},
     ),
     ..._checkRenderer(
       root: workspaceRoot.resolve('packages/stream_agents_a2ui/'),
@@ -286,8 +287,9 @@ List<String> _checkLayeredPackage({
 
 /// Checks a generative-UI renderer package (or its conformance suite).
 ///
-/// - It depends on no Stream package but the SDK's (`stream_agents_ui`, `stream_agents_core`), and
-///   neither on `stream_agents_voice` nor on the other renderer.
+/// - It depends on no Stream package but the SDK's (`stream_agents_ui`, `stream_agents_core`) and
+///   Stream's design system (`stream_core_flutter`, `stream_core`), and neither on
+///   `stream_agents_voice` nor on the other renderer.
 /// - It reaches the SDK only through its public barrels and `internal.dart`.
 /// - A third-party package in [owned] is imported only by that area of `lib/src/`.
 /// - [isolatedArea] imports nothing else of its package, the rest of the package reaches it only
@@ -303,8 +305,6 @@ List<String> _checkRenderer({
     'stream_chat_flutter_ai',
     'stream_chat_flutter_ai_a2ui',
     'stream_chat_flutter_ai_openui',
-    'stream_core_flutter',
-    'stream_core',
     'stream_chat',
     'stream_chat_flutter',
     'stream_video',
