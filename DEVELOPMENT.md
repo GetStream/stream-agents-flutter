@@ -5,7 +5,7 @@ How the package is built, tested and released, and what it depends on. Using it 
 ## Package areas
 
 Inside `stream_agents_ui` and `stream_agents_voice`, internal areas are strictly separated under
-`lib/src/<area>/` and checked by `test/area_boundaries_test.dart`:
+`lib/src/<area>/` and checked by `tool/check_boundaries.dart`:
 
 | Package & Area | Role |
 | --- | --- |
@@ -19,23 +19,44 @@ Inside `stream_agents_ui` and `stream_agents_voice`, internal areas are strictly
 
 ## Local Development
 
-Run commands from the repository root:
+The repository is a pub workspace managed with [Melos](https://melos.invertase.dev). Run commands
+from the repository root:
 
 ```shell
-# Resolve dependencies across the pub workspace
-flutter pub get
+# Install Melos, then resolve dependencies across the pub workspace
+dart pub global activate melos
+melos bootstrap
 
-# Pure-Dart core: static analysis, OpenAPI codegen freshness check, and unit tests
-(cd packages/stream_agents_core && dart analyze && dart run tool/generate.dart --check && dart test)
+# Static analysis, package boundaries and formatting, as CI runs them
+melos run lint:all
 
-# Flutter text/chat package (zero WebRTC): static analysis and full widget/unit/boundary tests
-(cd packages/stream_agents_ui && flutter analyze && flutter test)
+# Unit and widget tests of all packages, with coverage
+melos run test:all
 
-# Flutter voice package (Stream Video / WebRTC): static analysis and full widget/unit/boundary tests
-(cd packages/stream_agents_voice && flutter analyze && flutter test)
+# The apps under examples/ are outside the workspace: resolve, analyze and test them
+melos run analyze:examples
+melos run test:examples
 ```
 
+`melos run` with no script lists them all.
+
+## Releasing
+
+The three packages release together, at one version.
+
+1. Open a pull request titled `chore(repo): release vX.Y.Z` that raises `version` in all three
+   `pubspec.yaml` files (and the constraints in the root `pubspec.yaml`'s `melos` section), and
+   moves each package's `## Upcoming` changelog entries under a `## X.Y.Z` heading.
+2. Once it is merged, `release_tag` tags the merge commit `vX.Y.Z`.
+3. The tag starts `release_publish`, which checks that every package is at that version, waits for
+   approval in the `pub.dev` environment, publishes the packages to pub.dev in dependency order
+   and creates the GitHub release.
+
 ### Regenerating the OpenAPI Client
+
+> **Not wired up in this repository yet.** The generator and the spec tests
+> (`test/posture_test.dart`, `test/router_names_test.dart`, which are skipped) read the spec and
+> router sources from a [GetStream/Agents](https://github.com/GetStream/agents) checkout.
 
 The OpenAPI spec at [`acceleration/api/openapi.yaml`](https://github.com/GetStream/agents/tree/main/acceleration/api/openapi.yaml) is the
 source of truth. Generated wire types live in `stream_agents_core/lib/src/generated/api.dart` and
