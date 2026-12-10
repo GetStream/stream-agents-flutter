@@ -17,30 +17,37 @@ import 'package:markdown/markdown.dart' as md;
 final class AIMarkdownImageLoading {
   /// Loads the images served over HTTPS whose address [shouldLoad] accepts. Other images show as
   /// links, or as plain text when their address is not a web address.
+  ///
+  /// [shouldLoad] is never asked about an address that is not HTTPS. Pass a top-level or static
+  /// function, or keep one instance: a closure written inline is a new policy on every build, and
+  /// every reply parses again.
   const AIMarkdownImageLoading.custom(bool Function(Uri url) shouldLoad)
     : _shouldLoad = shouldLoad,
       _hosts = null;
 
-  /// Loads the images served over HTTPS by these [hosts], such as `images.example.com`. Images
-  /// from other hosts show as links.
+  /// Loads the images served over HTTPS whose host is exactly one of [hosts]: `example.com` does
+  /// not cover `images.example.com`. Each entry is a bare host name, such as `images.example.com`,
+  /// with no scheme, port or wildcard. Every other image shows as a link, an `http:` one from a
+  /// listed host too, or as plain text when its address is not a web address.
   AIMarkdownImageLoading.hosts(Set<String> hosts)
     : _hosts = {for (final host in hosts) host.toLowerCase()},
       _shouldLoad = null;
 
-  /// No image loads: each shows as a link to its address. The default.
+  /// No image loads: each shows as a link to its address, or as plain text when that is not a web
+  /// address. The default.
   static const never = AIMarkdownImageLoading.custom(_loadsNone);
 
   final bool Function(Uri url)? _shouldLoad;
   final Set<String>? _hosts;
 
   bool _loads(Uri url) {
-    if (url.scheme.toLowerCase() != 'https' || url.host.isEmpty) return false;
-    if (_hosts case final hosts?) return hosts.contains(url.host.toLowerCase());
+    if (url.scheme != 'https' || url.host.isEmpty) return false;
+    if (_hosts case final hosts?) return hosts.contains(url.host);
     return _shouldLoad!(url);
   }
 
   // Equal by what it loads, so a policy made again on each build, such as `hosts` written inline,
-  // does not make every reply parse again.
+  // does not make every reply parse again. `custom` is equal only for the same function.
   @override
   bool operator ==(Object other) =>
       other is AIMarkdownImageLoading &&
@@ -83,9 +90,11 @@ final class _ImageLoadingSyntax extends md.LinkSyntax {
     // The text as written: the `alt` attribute is escaped for HTML.
     final description = children.map((child) => child.textContent).join();
     final host = url?.host ?? '';
-    final label =
-        'Image: ${description.isNotEmpty ? description : (host.isNotEmpty ? host : source)}';
-    final scheme = url?.scheme.toLowerCase();
+    // Never the address itself: a `data:` one would print its whole payload.
+    final label = description.isNotEmpty
+        ? 'Image: $description'
+        : (host.isNotEmpty ? 'Image: $host' : 'Image');
+    final scheme = url?.scheme;
     if (scheme != 'http' && scheme != 'https') return md.Text(label);
     return md.Element('a', [md.Text(label)])..attributes['href'] = source;
   }

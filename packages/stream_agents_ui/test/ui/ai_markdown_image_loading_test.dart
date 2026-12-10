@@ -5,6 +5,11 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
+Finder networkImage(String url) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Image && widget.image is NetworkImage && (widget.image as NetworkImage).url == url,
+);
+
 void main() {
   group('AIMarkdownImageLoading', () {
     final taps = <String?>[];
@@ -24,13 +29,6 @@ void main() {
           ),
         ),
       ),
-    );
-
-    Finder networkImage(String url) => find.byWidgetPredicate(
-      (widget) =>
-          widget is Image &&
-          widget.image is NetworkImage &&
-          (widget.image as NetworkImage).url == url,
     );
 
     testWidgets('loads no image by default, and shows a link to its address instead', (
@@ -55,14 +53,36 @@ void main() {
         tester,
         '![allowed](https://images.example.com/a.png)\n\n'
         '![plain](http://images.example.com/b.png)\n\n'
-        '![elsewhere](https://tracker.example.net/c.png)',
+        '![elsewhere](https://tracker.example.net/c.png)\n\n'
+        '![prefixed](https://evilimages.example.com/d.png)\n\n'
+        '![suffixed](https://images.example.com.evil.net/e.png)\n\n'
+        '![subdomain](https://cdn.images.example.com/f.png)',
         AIMarkdownImageLoading.hosts(const {'Images.Example.com'}),
       );
 
       expect(find.byType(Image), findsOneWidget);
       expect(networkImage('https://images.example.com/a.png'), findsOneWidget);
-      expect(find.text('Image: plain', findRichText: true), findsOneWidget);
-      expect(find.text('Image: elsewhere', findRichText: true), findsOneWidget);
+      for (final label in ['plain', 'elsewhere', 'prefixed', 'suffixed', 'subdomain']) {
+        await tester.tap(find.text('Image: $label', findRichText: true));
+      }
+      expect(taps, [
+        'http://images.example.com/b.png',
+        'https://tracker.example.net/c.png',
+        'https://evilimages.example.com/d.png',
+        'https://images.example.com.evil.net/e.png',
+        'https://cdn.images.example.com/f.png',
+      ]);
+    });
+
+    test('is equal to a hosts policy made again with the same hosts', () {
+      expect(
+        AIMarkdownImageLoading.hosts(const {'images.example.com', 'cdn.example.com'}),
+        AIMarkdownImageLoading.hosts(const {'CDN.example.com', 'images.example.com'}),
+      );
+      expect(
+        AIMarkdownImageLoading.hosts(const {'images.example.com'}),
+        isNot(AIMarkdownImageLoading.hosts(const {'cdn.example.com'})),
+      );
     });
 
     testWidgets('never loads a file, an asset or inline data, even when told to load anything', (
@@ -82,6 +102,29 @@ void main() {
         await tester.tap(find.text('Image: $label', findRichText: true));
       }
       expect(taps, isEmpty);
+    });
+
+    testWidgets('never loads an HTTPS address with no host, even when told to load anything', (
+      tester,
+    ) async {
+      await pumpReply(
+        tester,
+        '![hostless](https:/a.png)',
+        AIMarkdownImageLoading.custom((_) => true),
+      );
+
+      expect(find.byType(Image), findsNothing);
+      expect(find.text('Image: hostless', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('does not print an inline image\'s data when it has no description', (
+      tester,
+    ) async {
+      const payload = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk';
+      await pumpReply(tester, '![](data:image/png;base64,$payload)');
+
+      expect(find.text('Image', findRichText: true), findsOneWidget);
+      expect(find.textContaining(payload, findRichText: true), findsNothing);
     });
 
     testWidgets('shows the description as it was written', (tester) async {
@@ -104,6 +147,16 @@ void main() {
 
       await tester.tap(find.text('Image: build', findRichText: true));
       expect(taps, ['https://github.com/acme/repo']);
+    });
+
+    testWidgets('opens the link an image sits in, however deep in its text', (tester) async {
+      await pumpReply(
+        tester,
+        '[**![build](https://badges.example.com/build.svg)**](https://outer.example.com)',
+      );
+
+      await tester.tap(find.text('Image: build', findRichText: true));
+      expect(taps, ['https://outer.example.com']);
     });
 
     testWidgets('blocks a reference-style image too', (tester) async {
@@ -146,12 +199,7 @@ void main() {
           body: AgentSessionView(controller: session, imageLoading: loading),
         ),
       );
-      final chart = find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is NetworkImage &&
-            (widget.image as NetworkImage).url == 'https://images.example.com/chart.png',
-      );
+      final chart = networkImage('https://images.example.com/chart.png');
 
       await tester.pumpWidget(buildChat(AIMarkdownImageLoading.never));
       await tester.pump();
