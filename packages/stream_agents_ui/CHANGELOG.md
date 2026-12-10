@@ -1,5 +1,20 @@
 ## Upcoming
 
+✅ Added
+
+- `AIUIHost` and `AIUIView`: draw the UI an agent writes in its replies (A2UI or OpenUI Lang) with
+  the renderers of `stream_agents_a2ui` and `stream_agents_openui`, and send what the person does
+  in it back with `AgentSessionController.sendUIAction`. `AgentSessionView`, `MessageList` and
+  `AssistantMessageItem` take one as `ui:`.
+- `AIUIComponent`, `AIUIComponentDefinition` and `AIUIArguments`: an app's own components for the
+  renderers to draw.
+- `AIUIAction.problem`: a `ui_action` larger than the router takes (8 KiB of JSON) is refused
+  before it is sent.
+
+🐞 Fixed
+
+- `MessageList` scrolls an empty state that doesn't fit instead of overflowing.
+
 🔄 Changed
 
 - Finished tool calls go once the agent writes; a reply keeps its failures.

@@ -2,6 +2,8 @@
 
 ✅ Added
 
+- `VoiceView(ui:)`: an `AIUIHost` draws the generated UI of the agent's latest turn on a call
+  when `uiBuilder` builds nothing.
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
 
 🔄 Changed
