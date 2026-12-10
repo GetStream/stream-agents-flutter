@@ -8,11 +8,16 @@ topics: [ai, agents, dart, stream]
 resolution: workspace
 
 environment:
-  sdk: ^3.12.0
+  sdk: ^3.14.0
 
 dependencies:
   http: ^1.6.0
+  # EXPERIMENT: ChangeNotifier/ValueNotifier in pure Dart, which Flutter 3.50 re-exports.
+  listen: ^1.0.1
   meta: ^1.16.0
+  # EXPERIMENT: AgentSessionController keeps its conversation in a Stream Chat channel, so moving
+  # it here brings the chat client (pure Dart) with it.
+  stream_chat: ^10.4.0
   web_socket: ^1.0.1
 
 dev_dependencies:

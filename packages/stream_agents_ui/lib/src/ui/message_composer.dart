@@ -156,6 +156,17 @@ class _MessageComposerState extends State<MessageComposer> {
 
   bool get _isEnabled => widget.enabled ?? widget.session?.canSend ?? true;
 
+  // EXPERIMENT: the composer's draft is pure Dart now, so the field keeps its own controller.
+  late final TextEditingController _text = TextEditingController(text: _composer.text)
+    ..addListener(_textToDraft);
+  void _textToDraft() {
+    if (_composer.text != _text.text) _composer.text = _text.text;
+  }
+
+  void _draftToText() {
+    if (_text.text != _composer.text) _text.text = _composer.text;
+  }
+
   late final ValueNotifier<bool> _enabledNotifier;
   late final ValueNotifier<bool> _hasContentNotifier;
   late final ValueNotifier<bool> _isGeneratingNotifier;
@@ -168,6 +179,7 @@ class _MessageComposerState extends State<MessageComposer> {
   void initState() {
     super.initState();
     final composer = _composer;
+    composer.draft.addListener(_draftToText);
     _enabledNotifier = ValueNotifier<bool>(_isEnabled);
     _hasContentNotifier = ValueNotifier<bool>(composer.hasContent);
     _isGeneratingNotifier = ValueNotifier<bool>(composer.isGenerating);
@@ -202,6 +214,8 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   void dispose() {
+    _composer.draft.removeListener(_draftToText);
+    _text.dispose();
     _composer.removeListener(_syncComposerState);
     widget.session?.removeListener(_syncSessionState);
     _enabledNotifier.dispose();
@@ -292,7 +306,7 @@ class _MessageComposerState extends State<MessageComposer> {
                   for (final option in options)
                     ListTile(
                       leading: Icon(
-                        option.icon ?? Icons.auto_awesome_outlined,
+                        option.icon as IconData? ?? Icons.auto_awesome_outlined,
                         color: composer.selectedChatOption == option
                             ? aiTheme.primaryColor
                             : aiTheme.textSecondaryColor,
@@ -396,7 +410,7 @@ class _MessageComposerState extends State<MessageComposer> {
                   builder: (context, isEnabled, _) => Focus(
                     onKeyEvent: _handleKeyEvent,
                     child: TextField(
-                      controller: composer.textEditingController,
+                      controller: _text,
                       focusNode: widget.focusNode,
                       enabled: isEnabled,
                       minLines: widget.minLines,
@@ -615,7 +629,7 @@ class _SelectedOptionChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            if (option.icon case final icon?) Icon(icon, size: 14, color: primary),
+            if (option.icon case final IconData icon) Icon(icon, size: 14, color: primary),
             Text(
               option.text,
               style: TextStyle(color: primary, fontSize: 12, fontWeight: FontWeight.w500),

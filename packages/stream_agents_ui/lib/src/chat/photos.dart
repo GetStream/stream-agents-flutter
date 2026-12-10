@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:stream_agents_core/stream_agents_core.dart';
 
-import 'ai_request_options.dart';
 import 'transfer_stub.dart' if (dart.library.isolate) 'transfer_io.dart';
 
 /// Photos from the composer, encoded as JPEG data URIs for [Responses.create].

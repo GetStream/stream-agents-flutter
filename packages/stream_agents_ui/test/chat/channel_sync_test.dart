@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_chat/stream_chat.dart' as stream;

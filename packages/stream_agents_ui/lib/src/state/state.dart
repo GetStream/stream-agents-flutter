@@ -1,7 +1,6 @@
-/// Unified Flutter state holders for Stream Agents conversations and history.
+/// Flutter-only state holders; AgentSessionController moved to `stream_agents_core`.
 library;
 
-export 'agent_session_controller.dart' hide AgentSessionControllerInternal;
+export 'package:stream_agents_core/stream_agents_core.dart';
+
 export 'ai_conversation_list_controller.dart';
-export 'message_composer_controller.dart';
-export 'offline_error.dart';

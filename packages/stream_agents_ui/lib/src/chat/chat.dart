@@ -1,10 +1,6 @@
-/// Stream Chat persistence, direct [AIMessage] models, and request options for Stream Agents.
+/// Flutter-only parts of the chat layer; the rest moved to `stream_agents_core`.
 library;
 
-export 'ai_message.dart' hide extractStreamTurnId, isAssistantStreamMessage;
-export 'ai_message_parts.dart'
-    hide deepCopyJson, deepJsonEquals, deepJsonHash, deepUnmodifiableJson;
-export 'ai_request_options.dart';
-export 'channel_sync.dart';
+export 'package:stream_agents_core/stream_agents_core.dart';
+
 export 'photos.dart';
-export 'session_chat.dart';

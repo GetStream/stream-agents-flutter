@@ -1,0 +1,27 @@
+name: listen_lower_dart_sample
+description: >-
+  An integrator app on Flutter 3.44 / Dart 3.12 that tries to use stream_agents_core after core
+  moved AgentSessionController onto package:listen and raised its floor to Dart 3.14.
+publish_to: 'none'
+version: 0.1.0+1
+
+# What a typical integrator app declares today: Stream's Flutter SDKs' floor. The Flutter version
+# itself is pinned in .fvmrc.
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The SDK as it is in this checkout: sdk ^3.14.0, built on package:listen.
+  stream_agents_core:
+    path: ../../packages/stream_agents_core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

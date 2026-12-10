@@ -2,7 +2,10 @@
 /// `stream_agents_voice` Flutter packages.
 ///
 /// Not part of the public API; may change without notice between releases.
+// ignore_for_file: invalid_export_of_internal_element
 library;
+
+export 'src/state/agent_session_controller.dart' show AgentSessionControllerInternal;
 
 export 'src/agent_session.dart' show CameraHandler, CameraPicture;
 export 'src/device_watch.dart' show DeviceSignals, NoopDeviceSignals, deviceSignals;
@@ -17,3 +20,4 @@ export 'src/recovery.dart'
         NetworkLost,
         Settled,
         Watching;
+export 'src/chat/channel_sync.dart' show AIChannelSync;

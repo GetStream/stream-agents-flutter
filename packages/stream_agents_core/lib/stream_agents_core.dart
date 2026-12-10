@@ -4,9 +4,13 @@
 /// hand-written, so the spec can change without breaking a caller.
 library;
 
+// EXPERIMENT (re-export variant): uncomment to hand apps the listen types from core.
+// export 'package:listen/listen.dart' show ChangeNotifier, Listenable, ValueListenable, ValueNotifier, VoidCallback;
 export 'src/agent_event.dart';
 export 'src/agent_session.dart' hide CameraHandler, CameraPicture, Reconnection;
 export 'src/audio_notes.dart';
+export 'src/chat/chat.dart' hide AIChannelSync;
+export 'src/state/state.dart';
 export 'src/backend.dart' hide expireBackendToken, sdkVersion, streamClient, userAgent;
 export 'src/conversation.dart';
 export 'src/errors.dart' hide withoutCredentials;
