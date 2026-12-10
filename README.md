@@ -196,11 +196,12 @@ The app only does what a device may: the agent's config, minting user tokens and
 
 ## Development
 
-From the repository root:
+From the repository root, with [Melos](https://melos.invertase.dev):
 
 ```shell
-flutter pub get
-(cd packages/stream_agents_ui && flutter analyze && flutter test)
+melos bootstrap
+melos run lint:all
+melos run test:all
 ```
 
 The package areas, the other checks, regenerating the client and the live tests are in [DEVELOPMENT.md](DEVELOPMENT.md).

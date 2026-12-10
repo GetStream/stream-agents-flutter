@@ -1,3 +1,8 @@
+@Skip(
+  'Reads the OpenAPI spec and router sources of GetStream/Agents, which are not in this repository.',
+)
+library;
+
 import 'dart:io';
 
 import 'package:test/test.dart';
