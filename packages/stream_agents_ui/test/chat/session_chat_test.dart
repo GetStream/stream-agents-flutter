@@ -1,160 +1,102 @@
 import 'dart:convert';
 
-import 'package:stream_agents_ui/src/chat/chat.dart';
+// Tests exercise the internal chat client directly.
+// ignore_for_file: invalid_use_of_internal_member
+
+import 'package:stream_agents_ui/src/chat/channel_message.dart';
+import 'package:stream_agents_ui/src/chat/session_chat.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_chat/stream_chat.dart' as stream;
 import 'package:test/test.dart';
 
+import '../support/fake_router.dart';
+import '../support/fake_stream_chat.dart';
+
 void main() {
-  StreamAgents newAgents({bool withUser = true}) {
-    final agents = StreamAgents(url: Uri.parse('http://127.0.0.1:9'), apiKey: 'stream-key');
-    if (withUser) {
-      agents.setUser(const StreamUser(id: 'ada'), token: () async => 't');
-    }
-    return agents;
-  }
+  StreamAgents newAgents({String token = 't'}) =>
+      StreamAgents(url: Uri.parse('http://127.0.0.1:9'), apiKey: 'stream-key')
+        ..setUser(const StreamUser(id: 'ada'), token: () async => token);
 
   AgentSession sessionOf(
     StreamAgents agents, {
     String conversationId = 'messaging:s1',
     String agentId = '',
-  }) =>
-      // ignore: invalid_use_of_internal_member
-      AgentSession(
-        Session(
-          id: 's1',
-          createdAt: DateTime.utc(2026),
-          modality: SessionModality.text,
-          conversationId: conversationId,
-          agentId: agentId,
-        ),
-        backend: agents.backend,
-        sessions: agents.sessions,
-      );
+  }) => AgentSession(
+    Session(
+      id: 's1',
+      createdAt: DateTime.utc(2026),
+      modality: SessionModality.text,
+      conversationId: conversationId,
+      agentId: agentId,
+    ),
+    backend: agents.backend,
+    sessions: agents.sessions,
+  );
 
   group('chat', () {
-    test(
-      'opens channels on shared useChat client, survives disconnect, and allows late setUser',
-      () async {
-        // Opens the conversation channel on the app's client, shares across sessions, and survives disconnect.
-        {
-          final agents = newAgents();
-          final client = stream.StreamChatClient('stream-key');
-          agents.useChat(client);
-          try {
-            final first = await sessionOf(agents).chat();
-            final second = await sessionOf(agents, conversationId: 'messaging:s2').chat();
+    late FakeStreamChat server;
+    setUp(() async => server = await FakeStreamChat.start(page: [chatMessage('m1')]));
+    tearDown(() => server.close());
 
-            expect(first.type, 'messaging');
-            expect(first.id, 's1');
-            expect(first.client, same(client));
-            expect(second.client, same(first.client));
+    // Every session's channel is watched over the user's one connection, and another user set
+    // closes it: what it opened was the last user's.
+    test("opens each session's channel on one connection, and another user closes it", () async {
+      final agents = newAgents(token: chatToken('ada', 1))..backend.chatUrl = server.url;
+      addTearDown(agents.close);
 
-            await agents.disconnect();
-            expect(await sessionOf(agents).chat().then((channel) => channel.client), same(client));
-          } finally {
-            await client.dispose();
-            agents.close();
-          }
-        }
+      final first = await sessionOf(agents).chat();
+      final second = await sessionOf(agents, conversationId: 'messaging:s2').chat();
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
 
-        // Client handed over before setUser opens the conversation once setUser matches it.
-        {
-          final agents = newAgents();
-          final client = stream.StreamChatClient('stream-key');
-          // ignore: invalid_use_of_internal_member
-          client.state.currentUser = stream.OwnUser(id: 'bob');
-          agents.useChat(client);
-          try {
-            agents.setUser(const StreamUser(id: 'bob'), token: () async => 't');
-            final channel = await sessionOf(agents).chat();
-            expect(channel.client, same(client));
-          } finally {
-            await client.dispose();
-            agents.close();
-          }
-        }
-      },
-    );
+      expect('${first.cid}', 'messaging:s1');
+      expect([for (final m in first.state.messages) m.id], ['m1']);
+      expect(server.upgrades, hasLength(1));
+      expect(
+        [for (final r in server.requests) r.path],
+        ['/api/v2/chat/channels/messaging/s1/query', '/api/v2/chat/channels/messaging/s2/query'],
+      );
 
-    test(
-      'rejects mismatched users, signed-out clients, incognito sessions, and missing apiKey',
-      () async {
-        // Connected as another user.
-        {
-          final agents = newAgents();
-          final client = stream.StreamChatClient('stream-key');
-          // ignore: invalid_use_of_internal_member
-          client.state.currentUser = stream.OwnUser(id: 'bob');
-          agents.useChat(client);
-          try {
-            await expectLater(sessionOf(agents).chat(), throwsA(isA<ConfigurationException>()));
-          } finally {
-            await client.dispose();
-            agents.close();
-          }
-        }
+      agents.setUser(const StreamUser(id: 'bob'), token: () async => chatToken('bob', 1));
+      await waitUntil(() => server.hungUp == 1);
+    });
 
-        // Connected client after user signed out.
-        {
-          final agents = newAgents();
-          final client = stream.StreamChatClient('stream-key');
-          // ignore: invalid_use_of_internal_member
-          client.state.currentUser = stream.OwnUser(id: 'ada');
-          agents
-            ..useChat(client)
-            ..clearUser();
-          try {
-            await expectLater(sessionOf(agents).chat(), throwsA(isA<ConfigurationException>()));
-          } finally {
-            await client.dispose();
-            agents.close();
-          }
-        }
+    test('rejects incognito sessions, channels that are not type:id, and no apiKey', () async {
+      final agents = newAgents()..backend.chatUrl = server.url;
+      addTearDown(agents.close);
+      for (final conversation in ['', 'agent', 'agent:', ':s1']) {
+        await expectLater(
+          sessionOf(agents, conversationId: conversation).chat(),
+          throwsA(isA<ConfigurationException>()),
+          reason: conversation,
+        );
+      }
+      expect(server.upgrades, isEmpty);
 
-        // Incognito session with empty conversationId.
-        {
-          final agents = newAgents();
-          try {
-            await expectLater(
-              sessionOf(agents, conversationId: '').chat(),
-              throwsA(isA<ConfigurationException>()),
-            );
-          } finally {
-            agents.close();
-          }
-        }
-
-        // Missing Stream app API key (customerId alone is insufficient).
-        {
-          final byCustomer = StreamAgents(url: Uri.parse('http://127.0.0.1:9'), customerId: 'acme');
-          try {
-            await expectLater(sessionOf(byCustomer).chat(), throwsA(isA<ConfigurationException>()));
-          } finally {
-            byCustomer.close();
-          }
-        }
-      },
-    );
+      // Beside a customer id the router is reached, but Stream needs the app's key.
+      final byCustomer = StreamAgents(url: Uri.parse('http://127.0.0.1:9'), customerId: 'acme');
+      addTearDown(byCustomer.close);
+      await expectLater(sessionOf(byCustomer).chat(), throwsA(isA<ConfigurationException>()));
+    });
   });
 
   group('shownToolCall', () {
-    stream.Message reply(
+    // A reply as Stream's v2 API writes it: custom data, and the step's, under `custom`.
+    ChannelMessage reply(
       String author, {
       String id = 'm1',
       String name = '"name":"send_money",',
       String status = 'awaiting_approval',
       String target = '"target_user_id":"ada",',
       String arguments = '"arguments":{"amount":5,"memo":"rent"},',
-    }) => stream.Message.fromJson(
+    }) => ChannelMessage.fromJson(
       jsonDecode(
             '{"id":"$id","text":"","user":{"id":"$author"},'
-            '"support_runtime":{"command_id":"r1","turn_id":"t1"},'
-            '"attachments":[{"type":"ai_tool_call","id":"c1",'
-            '$name$target$arguments"status":"$status"}]}',
+            '"custom":{"support_runtime":{"command_id":"r1","turn_id":"t1"}},'
+            '"attachments":[{"type":"ai_tool_call","custom":{"id":"c1",'
+            '$name$target$arguments"status":"$status"}}]}',
           )
           as Map<String, Object?>,
-    );
+    )!;
 
     test(
       'reads agent replies, prefers newest agent card over forged ones, and normalizes fields',
@@ -242,15 +184,9 @@ void main() {
       num offset, [
       String id = 'r1',
       String message = 'reply',
-    ]) => reasoning.read(
-      stream.Message(
-        id: message,
-        text: 'ignored',
-        extraData: {
-          'reasoning': {'id': id, 'offset': offset, 'text': text, 'length': offset + text.length},
-        },
-      ),
-    );
+    ]) => reasoning.read({
+      'reasoning': {'id': id, 'offset': offset, 'text': text, 'length': offset + text.length},
+    }, message);
 
     test('stitches ordered, overlapping, gapped, midpoint, and Unicode windows per reply', () {
       // Ordered concatenation.
@@ -331,7 +267,7 @@ void main() {
       // Invalid offsets are ignored while valid and max boundary offsets (0x7fffffff) are accepted.
       {
         final reasoning = LiveReasoning();
-        reasoning.read(stream.Message(id: 'reply', text: 'Hello'));
+        reasoning.read(const {}, 'reply');
         expect(reasoning[(message: 'reply', step: 'r1')], isNull);
 
         for (final offset in [double.infinity, -5, 2.5, 0x80000000, 1e12]) {
@@ -383,8 +319,8 @@ void main() {
     const card = r'root = Card([hdr])\nhdr = CardHeader(\"Kaneo\")';
 
     AgentEvent event(String json) => AgentEvent.tryParse(json)!;
-    stream.Message reply(String id, Map<String, Object?> extra) =>
-        stream.Message(id: id, text: '', extraData: {'ai_generated': true, ...extra});
+    _Entry reply(String id, Map<String, Object?> extra) =>
+        _entry(id, {'ai_generated': true, ...extra});
     Conversation streaming() => const Conversation()
         .apply(event('{"type":"responding","turn_id":"t1"}'))
         .apply(
@@ -399,11 +335,11 @@ void main() {
       expect(liveUI.observe(streaming()), isTrue);
       expect(liveUI.observe(streaming()), isFalse);
 
-      final inFlight = stream.Message(
-        id: 'm1',
-        text: '',
-        extraData: const {'ai_generated': true, 'generating': true, 'turn_id': 't1'},
-      );
+      final inFlight = _entry('m1', const {
+        'ai_generated': true,
+        'generating': true,
+        'turn_id': 't1',
+      });
       final firstOverlay = liveUI.overlay([inFlight]);
       expect(firstOverlay, {
         'm1': {'ai_generated': true, 'generating': true, 'turn_id': 't1', 'ai_ui': streamed},
@@ -412,25 +348,17 @@ void main() {
       expect(identical(liveUI.overlay([inFlight])['m1'], firstOverlay['m1']), isTrue);
 
       // User messages and replies with stored complete UI or generating: false are untouched.
-      final question = stream.Message(
-        id: 'q1',
-        text: 'Find me dinner',
-        extraData: const {'generating': true, 'turn_id': 't1'},
-      );
-      final settled = stream.Message(
-        id: 'm1',
-        text: 'Here is Kaneo.',
-        extraData: const {
-          'ai_generated': true,
-          'generating': true,
-          'turn_id': 't1',
-          'ai_ui': {
-            'format': 'openui',
-            'status': 'complete',
-            'content': 'root = Card([hdr])\nhdr = CardHeader("Kaneo")',
-          },
+      final question = _entry('q1', const {'generating': true, 'turn_id': 't1'});
+      final settled = _entry('m1', const {
+        'ai_generated': true,
+        'generating': true,
+        'turn_id': 't1',
+        'ai_ui': {
+          'format': 'openui',
+          'status': 'complete',
+          'content': 'root = Card([hdr])\nhdr = CardHeader("Kaneo")',
         },
-      );
+      });
       final refused = reply('r1', {
         'generating': false,
         'support_runtime': const {'role': 'assistant', 'turn_id': 't1'},
@@ -438,39 +366,27 @@ void main() {
       expect(liveUI.overlay([question, settled, refused]), isEmpty);
 
       // Reply still streaming its own older UI gets the socket's newer UI.
-      final behind = stream.Message(
-        id: 'm1',
-        text: '',
-        extraData: const {
-          'ai_generated': true,
-          'generating': true,
-          'turn_id': 't1',
-          'ai_ui': {'format': 'openui', 'status': 'streaming', 'content': 'root = Card([hdr])'},
-        },
-      );
+      final behind = _entry('m1', const {
+        'ai_generated': true,
+        'generating': true,
+        'turn_id': 't1',
+        'ai_ui': {'format': 'openui', 'status': 'streaming', 'content': 'root = Card([hdr])'},
+      });
       expect(liveUI.overlay([behind])['m1']?['ai_ui'], streamed);
 
       // Empty turn_id falls back to support_runtime.turn_id.
-      final own = stream.Message(
-        id: 'm1',
-        text: '',
-        extraData: const {
-          'ai_generated': true,
-          'generating': true,
-          'turn_id': '',
-          'support_runtime': {'role': 'assistant', 'turn_id': 't1'},
-        },
-      );
-      final other = stream.Message(
-        id: 'm2',
-        text: '',
-        extraData: const {
-          'ai_generated': true,
-          'generating': true,
-          'turn_id': '',
-          'support_runtime': {'role': 'assistant', 'turn_id': 't2'},
-        },
-      );
+      final own = _entry('m1', const {
+        'ai_generated': true,
+        'generating': true,
+        'turn_id': '',
+        'support_runtime': {'role': 'assistant', 'turn_id': 't1'},
+      });
+      final other = _entry('m2', const {
+        'ai_generated': true,
+        'generating': true,
+        'turn_id': '',
+        'support_runtime': {'role': 'assistant', 'turn_id': 't2'},
+      });
       expect(liveUI.overlay([own])['m1']?['ai_ui'], streamed);
       expect(liveUI.overlay([other]), isEmpty);
 
@@ -666,3 +582,8 @@ void main() {
     });
   });
 }
+
+typedef _Entry = ({String id, Map<String, Object?> custom});
+
+/// A channel's message as [LiveUI.overlay] takes it.
+_Entry _entry(String id, Map<String, Object?> custom) => (id: id, custom: custom);

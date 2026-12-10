@@ -1,0 +1,169 @@
+import 'dart:async';
+
+import 'package:meta/meta.dart';
+import 'package:stream_core/stream_core.dart';
+
+import 'channel_message.dart';
+import 'channel_state.dart';
+import 'chat_connection.dart';
+
+/// A Stream Chat channel watched over the user's [ChatConnection]: its newest messages, older
+/// ones as they are asked for, and every change after.
+///
+/// One sequential read: what the connection says while the channel waits on Stream queues behind
+/// it, so an update that arrives while a query is answered is applied after what the query says.
+/// Each time the connection's socket opens again, the channel is watched with it and its newest
+/// messages read again. When Stream fails that, the channel waits to ask again without holding up
+/// the read: a socket that opens meanwhile is watched at once. The last channel following a
+/// channel to go stops watching it ([ChatConnection.leave]).
+@internal
+final class ChatChannel {
+  /// Creates a [ChatChannel] for [cid], to be watched over [connection] once [start]ed, waiting
+  /// [retries] between asking Stream again to watch it.
+  ChatChannel(this.cid, this._connection, {RetryStrategy? retries})
+    : _retries = retries ?? RetryStrategy();
+
+  /// How many messages a page holds, as Stream Chat's own channel loads them.
+  static const pageSize = 25;
+
+  /// The channel.
+  final ChannelId cid;
+
+  final ChatConnection _connection;
+
+  /// The channel's messages as far as they are loaded.
+  final state = ChannelState();
+
+  /// Why the channel stopped following Stream, until it is watched again: the connection was
+  /// refused for good, or Stream refused to watch the channel.
+  StreamException? get failure => _failure;
+  StreamException? _failure;
+
+  /// Told each time [state] or [failure] changes.
+  void Function() changed = _nothing;
+
+  static void _nothing() {}
+
+  // The waits before asking Stream again to watch the channel, started over once it is.
+  final RetryStrategy _retries;
+  // The socket the channel is watched over.
+  var _watched = '';
+  StreamSubscription<ChatSignal>? _subscription;
+  // What the connection said, held until the pump reads it.
+  final _queue = StreamController<ChatSignal>();
+  // Waiting to ask again, which a socket that opens meanwhile cuts short.
+  Timer? _reminder;
+  var _disposed = false;
+
+  /// Watches the channel and reads its newest messages, then follows it. Throws what Stream
+  /// refused it with.
+  Future<void> start() async {
+    // Subscribed before it asks, so nothing said meanwhile is missed: a single-subscription
+    // stream holds it until the pump below reads it, after the answer is applied.
+    _subscription = _connection.signals.listen(_queue.add);
+    _connection.join(cid);
+    try {
+      await _watch(await _connection.connected());
+    } catch (_) {
+      dispose();
+      rethrow;
+    }
+    unawaited(_pump(_queue.stream));
+  }
+
+  /// Loads the page of messages before the oldest one loaded.
+  Future<void> loadOlderMessages() async {
+    final oldest = state.messages.firstOrNull?.id;
+    if (state.hasLoadedAllPrevious || oldest == null) return;
+    final page = await _connection.query(cid, {
+      'state': true,
+      'watch': false,
+      'presence': false,
+      'messages': {'limit': pageSize, 'id_lt': oldest},
+    });
+    if (state.loadOlder(page, before: oldest, limit: pageSize)) changed();
+  }
+
+  /// Stops following the channel, and, as the last channel following it, Stream watching it.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _reminder?.cancel();
+    // Only a channel that started follows the channel, and so leaves it.
+    if (_subscription != null) _connection.leave(cid);
+    unawaited(_subscription?.cancel());
+    _subscription = null;
+    unawaited(_queue.close());
+  }
+
+  Future<void> _pump(Stream<ChatSignal> signals) async {
+    await for (final signal in signals) {
+      if (_disposed) return;
+      await _take(signal);
+    }
+  }
+
+  // Takes in what the connection says: an event is applied, and the channel is watched again over
+  // a socket that opened since, or the same one after the channel was truncated.
+  Future<void> _take(ChatSignal signal) async {
+    switch (signal) {
+      case ChatConnected(:final connectionId):
+        if (connectionId == _watched) return;
+        await _rewatch(connectionId);
+      case ChatEventSignal(:final event):
+        if (event.cid != '$cid') return;
+        if (event.type == 'channel.truncated') {
+          state.clear();
+          changed();
+          // Not watched as it is now until it is read again, over the socket open now: one
+          // truncated again while it waits to be read is read then too.
+          _watched = '';
+          await _rewatch(_connection.connectionId ?? '');
+        } else if (state.apply(event)) {
+          changed();
+        }
+      case ChatFailed(:final failure):
+        _failure = failure;
+        changed();
+    }
+  }
+
+  // Watches the channel with the socket [id] and reads its newest messages, unless the socket is
+  // gone. Failed, it is asked again after a wait, which a socket that opens meanwhile ends;
+  // refused for good, it says why.
+  Future<void> _rewatch(String id) async {
+    _reminder?.cancel();
+    _reminder = null;
+    if (_connection.connectionId != id) return;
+    try {
+      await _watch(id);
+      _retries.resetConsecutiveFailures();
+    } on Object catch (failed) {
+      if (_disposed) return;
+      if (failed is StreamApiException && isRefusal(failed)) {
+        _failure = failed;
+        changed();
+        return;
+      }
+      if (_connection.connectionId != id) return;
+      _reminder = Timer(_retries.getDelayAfterTheFailure(), () {
+        if (!_disposed && _connection.connectionId == id) _queue.add(ChatConnected(id));
+      });
+    }
+  }
+
+  // Watches the channel with the socket [id], reading its newest messages.
+  Future<void> _watch(String id) async {
+    final page = await _connection.query(cid, {
+      'watch': true,
+      'state': true,
+      'presence': false,
+      'messages': {'limit': pageSize},
+    }, connectionId: id);
+    if (_disposed) return;
+    _watched = id;
+    _failure = null;
+    state.loadLatest(page, limit: pageSize);
+    changed();
+  }
+}

@@ -327,21 +327,18 @@ final class SecureGuestStore implements GuestStore {
 
 ---
 
-## Sharing Existing Stream Clients & Lower-Level Integration
+## Stream Chat
 
-`StreamAgents` lazily creates and shares one `StreamChatClient` per signed-in user across all
-sessions. If your app already manages its own client, hand it over:
+A conversation is kept in a Stream Chat channel, which `AgentSessionController` reads for you over
+one connection per signed-in user, shared by every session: the SDK has a small read-only client
+of its own, so an app does not need `stream_chat`. The router writes both sides of the
+conversation, so nothing is sent to Chat from the device. Call `await agents.disconnect()` to
+close the connection, and `agents.close()` when tearing down `StreamAgents`.
 
-```dart
-agents.useChat(yourStreamChatClient);
-```
-
-Host-owned clients are never disconnected by the SDK. Call `await agents.dispose()` when tearing
-down `StreamAgents` to disconnect SDK-managed Stream clients and close its HTTP client.
-
-If you are integrating directly with `stream_chat` without `AgentSessionController`, lower-level
-primitives remain exported: `session.chat()`, `LiveReasoning`, and `LiveUI`. For Stream Video
-(`agents.useVideo` and `VoiceSession`), install `stream_agents_voice`.
+An app that uses Stream Chat itself adds `stream_chat` on its own; its `StreamChatClient` and the
+SDK then hold a socket each. `LiveUI` stays exported, for an app that renders the channel with
+Stream Chat's own SDK: `liveUI.overlay(messages.map((m) => (id: m.id, custom: m.extraData)).toList())`.
+For Stream Video (`agents.useVideo` and `VoiceSession`), install `stream_agents_voice`.
 
 ---
 

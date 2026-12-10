@@ -4,55 +4,44 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:meta/meta.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_chat/stream_chat.dart' as stream;
 
 import 'ai_message.dart';
-
-const _kind = 'chat';
+import 'chat_channel.dart';
+import 'chat_connection.dart';
+import 'channel_message.dart';
 
 /// The furthest offset a window of thinking is read at: past any round a model writes.
 const _furthest = 0x7fffffff;
 
-/// The app's own Stream Chat client.
-extension ChatClients on StreamAgents {
-  /// Hands over the app's own Stream Chat client, so every conversation opens on it.
-  ///
-  /// It is kept whoever [setUser] names next. Connecting it, as the user [setUser] names, stays
-  /// the app's job, and [disconnect] leaves it alone.
-  void useChat(stream.StreamChatClient client) => backend.give(_kind, client);
-}
-
 /// The Stream Chat channel a conversation is kept in.
 extension SessionChat on AgentSession {
-  /// The channel this conversation is kept in, not yet watched.
+  /// The Stream Chat channel this conversation is kept in, watched and read.
   ///
-  /// It opens on the client handed over with `useChat`, or else on one built here and
-  /// connected with the agents' key, user and token, which every session then shares. A text
-  /// or voice session keeps one unless it is incognito. Asking an incognito one throws a
-  /// [ConfigurationException]. So does building a client here with no key or no user set, and a
-  /// built client disconnected while it opens, by signing out, another user or
-  /// [StreamAgents.disconnect]. A client handed over needs no key, but one connected as somebody
-  /// other than the user `setUser` named, or still connected once no user is set, throws it too,
-  /// since the conversation is not theirs.
-  Future<stream.Channel> chat() async {
-    final cid = session.conversationId;
-    final colon = cid.indexOf(':');
-    if (colon <= 0 || colon == cid.length - 1) {
+  /// It is watched over the user's one connection to Stream Chat, built here with the agents'
+  /// key, user and token, which every session then shares. A text or voice session keeps one
+  /// unless it is incognito. Asking an incognito one throws a [ConfigurationException]. So does
+  /// building the connection with no key or no user set, and one closed while it opens, by
+  /// signing out, another user or [StreamAgents.disconnect].
+  @internal
+  Future<ChatChannel> chat() async {
+    final conversation = session.conversationId;
+    if (conversation.isEmpty) {
       throw const ConfigurationException(
         'this session keeps no transcript, so there is no channel to read: an incognito '
         'session never has one',
       );
     }
-    final client = await backend.shared<stream.StreamChatClient>(
-      _kind,
-      open: (credentials) => _connect(backend, credentials),
-      disconnect: (client) => client.dispose(),
+    final cid = ChannelId.parse(conversation);
+    final connection = await backend.shared<ChatConnection>(
+      'chat',
+      open: (credentials) => ChatConnection.open(backend, credentials),
+      disconnect: (connection) => connection.dispose(),
     );
-    if (client.state.currentUser?.id case final connected?) {
-      backend.checkConnectedAs('chat', connected, 'conversation');
-    }
-    return client.channel(cid.substring(0, colon), id: cid.substring(colon + 1));
+    final channel = ChatChannel(cid, connection);
+    await channel.start();
+    return channel;
   }
 
   /// Tool call [toolCallId] as the newest reply the agent wrote among [messages] shows it
@@ -66,20 +55,20 @@ extension SessionChat on AgentSession {
   /// the session names no agent or the backend no user.
   ///
   /// [messages] are the channel's, oldest first, as Stream Chat keeps them.
-  ShownToolCall? shownToolCall(List<stream.Message> messages, String toolCallId) {
+  @internal
+  ShownToolCall? shownToolCall(List<ChannelMessage> messages, String toolCallId) {
     final agentId = session.agentId;
     final userId = backend.user?.id;
     if (agentId.isEmpty || userId == null) {
       return null;
     }
     for (final message in messages.reversed) {
-      if (message.user?.id != agentId) {
+      if (message.authorId != agentId) {
         continue;
       }
       for (final attachment in message.attachments) {
-        // Stream Chat lifts a step's `id` out of the attachment's custom data.
-        final step = {'id': attachment.id, ...attachment.extraData};
-        if (attachment.rawType != 'ai_tool_call' ||
+        final step = attachment.payload;
+        if (attachment.type != 'ai_tool_call' ||
             step['id'] != toolCallId ||
             step['status'] != 'awaiting_approval') {
           continue;
@@ -93,7 +82,7 @@ extension SessionChat on AgentSession {
         if (name is! String || name.isEmpty) {
           continue;
         }
-        final runtime = message.extraData['support_runtime'];
+        final runtime = message.custom['support_runtime'];
         return ShownToolCall(
           id: toolCallId,
           name: name,
@@ -127,11 +116,10 @@ extension SessionChat on AgentSession {
 ///
 /// The router stores only the opening of each round of reasoning, as its step's `preview`.
 /// The whole of it reaches people watching the reply live: each update carries the next
-/// window of the round being streamed, in the message's `reasoning` field. [read] every update
-/// into one of these, from the client's `message.updated` events rather than the channel's
-/// message list, which can fold several updates into one, and show a step by its reply and its
-/// id, as `reasoning[(message: message.id, step: step.id)]`: every reply numbers its steps
-/// from `r1`.
+/// window of the round being streamed, in the message's `reasoning` field. `ChannelState` reads
+/// every `message.updated` into one of these, and a step is shown by its reply and its id, as
+/// `reasoning[(message: message.id, step: step.id)]`: every reply numbers its steps from `r1`.
+@internal
 final class LiveReasoning {
   final _steps = <({String message, String step}), ({StringBuffer buffer, int end})>{};
   final _revisions = <String, int>{};
@@ -147,32 +135,34 @@ final class LiveReasoning {
   /// not change.
   int revisionOf(String messageId) => _revisions[messageId] ?? 0;
 
-  /// Reads the window a live update carries, if it carries one.
+  /// Reads the window in the custom data of message [messageId], if it carries one, saying
+  /// whether it added thinking.
   ///
-  /// Any member of the channel can write their own message's extra data, so a window at an
+  /// Any member of the channel can write their own message's custom data, so a window at an
   /// offset no thinking could reach, one that is not a whole number from 0 up, is ignored.
-  void read(stream.Message message) {
-    if (message.extraData['reasoning'] case {
+  bool read(Map<String, Object?> custom, String messageId) {
+    if (custom['reasoning'] case {
       'id': final String id,
       'offset': final num offset,
       'text': final String text,
     } when offset.isFinite && offset == offset.truncate() && offset >= 0 && offset <= _furthest) {
-      _add(text, offset.toInt(), (message: message.id, step: id));
+      return _add(text, offset.toInt(), (message: messageId, step: id));
     }
+    return false;
   }
 
   /// Adds what [text], which starts [offset] code points into the thinking of the step [key]
   /// names, has that is not held yet. A window that repeats recent thinking, for somebody who
   /// joined midway, overlaps what is held; one that starts past it means updates were missed,
-  /// and is kept after a paragraph break rather than run on.
-  void _add(String text, int offset, ({String message, String step}) key) {
+  /// and is kept after a paragraph break rather than run on. Says whether it added any.
+  bool _add(String text, int offset, ({String message, String step}) key) {
     final held = _steps[key];
     final heldEnd = held?.end ?? 0;
     final length = text.length;
     // Every rune is at least one UTF-16 code unit, so an empty window or one that cannot reach
     // past [heldEnd] carries nothing new.
     if (length == 0 || offset + length <= heldEnd) {
-      return;
+      return false;
     }
     final heldRunes = max(0, heldEnd - offset);
     var runes = 0;
@@ -192,7 +182,7 @@ final class LiveReasoning {
     }
     final end = offset + runes;
     if (fresh >= length || end <= heldEnd) {
-      return;
+      return false;
     }
     final buffer = held?.buffer ?? StringBuffer();
     if (offset > heldEnd && buffer.isNotEmpty) {
@@ -201,6 +191,7 @@ final class LiveReasoning {
     buffer.write(fresh == 0 ? text : text.substring(fresh));
     _steps[key] = (buffer: buffer, end: end);
     _revisions[key.message] = (_revisions[key.message] ?? 0) + 1;
+    return true;
   }
 }
 
@@ -215,6 +206,7 @@ final class LiveReasoning {
 final class LiveUI {
   final _byTurn = <String, TurnUI>{};
   TurnUI? _latest;
+  // By the custom data of the message it was built for, which a message read again keeps.
   final _cache = Expando<({TurnUI ui, Map<String, Object?> custom})>();
 
   /// The UI the socket streamed for agent turn [turnId], or null.
@@ -255,8 +247,9 @@ final class LiveUI {
     return changed;
   }
 
-  /// The custom data of each agent reply in [messages] that shows the socket's UI, by message id:
-  /// its own `extraData`, with `ai_ui` replaced.
+  /// The custom data of each agent reply in [messages] (each message's id and custom data, oldest
+  /// first, as a Stream Chat channel lists them) that shows the socket's UI, by message id: its
+  /// own, with `ai_ui` replaced.
   ///
   /// A message missing from it shows its own custom data. A reply Chat is still writing
   /// (`generating`), whose own `ai_ui` is not complete, shows its turn's UI, matched by the
@@ -266,68 +259,44 @@ final class LiveUI {
   ///
   /// While neither a message nor its turn's UI changes, its custom data is the same unmodifiable
   /// map as the last time, so a caller can keep what it built from it.
-  Map<String, Map<String, Object?>> overlay(List<stream.Message> messages) {
+  Map<String, Map<String, Object?>> overlay(
+    List<({String id, Map<String, Object?> custom})> messages,
+  ) {
     if (_byTurn.isEmpty) return {};
     final latestGenerating = _findLatestGenerating(messages);
     final overlaid = <String, Map<String, Object?>>{};
     for (var i = 0; i < messages.length; i++) {
       final message = messages[i];
-      if (!isAssistantStreamMessage(message) || !_showsLiveUI(message)) continue;
-      final turnId = extractStreamTurnId(message.extraData);
+      if (!isAssistantStreamMessage(message.custom) || !_showsLiveUI(message.custom)) continue;
+      final turnId = extractStreamTurnId(message.custom);
       final ui = turnId != null ? _byTurn[turnId] : (i == latestGenerating ? latest : null);
       if (ui == null || ui.content.isEmpty) continue;
-      overlaid[message.id] = _customWith(message, ui);
+      overlaid[message.id] = _customWith(message.custom, ui);
     }
     return overlaid;
   }
 
-  Map<String, Object?> _customWith(stream.Message message, TurnUI ui) {
-    final cached = _cache[message];
+  Map<String, Object?> _customWith(Map<String, Object?> own, TurnUI ui) {
+    final cached = _cache[own];
     if (cached != null && cached.ui == ui) return cached.custom;
-    final custom = Map<String, Object?>.unmodifiable({
-      ...message.extraData,
-      'ai_ui': ui.customData,
-    });
-    _cache[message] = (ui: ui, custom: custom);
+    final custom = Map<String, Object?>.unmodifiable({...own, 'ai_ui': ui.customData});
+    _cache[own] = (ui: ui, custom: custom);
     return custom;
   }
 
-  static int _findLatestGenerating(List<stream.Message> messages) {
+  static int _findLatestGenerating(List<({String id, Map<String, Object?> custom})> messages) {
     for (var i = messages.length - 1; i >= 0; i--) {
-      final m = messages[i];
-      if (isAssistantStreamMessage(m) && m.extraData['generating'] == true) return i;
+      final custom = messages[i].custom;
+      if (isAssistantStreamMessage(custom) && custom['generating'] == true) return i;
     }
     return -1;
   }
 
   /// Whether a reply shows the socket's UI rather than what Chat stored: while Chat says it is
   /// being written and its UI isn't complete there.
-  static bool _showsLiveUI(stream.Message message) {
-    final stored = message.extraData['ai_ui'];
-    return message.extraData['generating'] == true &&
+  static bool _showsLiveUI(Map<String, Object?> custom) {
+    final stored = custom['ai_ui'];
+    return custom['generating'] == true &&
         !(stored is Map<Object?, Object?> && stored['status'] == 'complete');
   }
-}
-
-/// A client connected as the agents' user, asking them for a fresh token when Stream says
-/// the last one expired.
-Future<stream.StreamChatClient> _connect(Backend backend, StreamCredentials credentials) async {
-  final client = stream.StreamChatClient(credentials.apiKey);
-  String? unused = credentials.token;
-  final renew = backend.streamTokenRenewer(credentials.token);
-  try {
-    final user = credentials.user;
-    await client.connectUserWithProvider(
-      stream.User(id: user.id, name: user.name, image: user.image),
-      (_) async {
-        final token = unused ?? await renew();
-        unused = null;
-        return token;
-      },
-    );
-  } catch (_) {
-    await client.dispose();
-    rethrow;
-  }
-  return client;
 }

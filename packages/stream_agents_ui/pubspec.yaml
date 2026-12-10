@@ -7,7 +7,7 @@ repository: https://github.com/GetStream/stream-agents-flutter/tree/main/package
 topics: [ai, agents, chat, flutter, ui]
 resolution: workspace
 
-# Stream Chat 10.4's floors.
+# stream_core 0.5's Dart floor, and the Flutter that ships it.
 environment:
   sdk: ^3.12.0
   flutter: ">=3.44.0"
@@ -27,8 +27,9 @@ dependencies:
   # ui: custom LaTeX and code-fence AST parsing in pure Dart.
   markdown: ^7.3.1
   meta: ^1.16.0
-  # chat: the channel a conversation is kept in.
-  stream_chat: ^10.4.0
+  # chat: the socket and the requests that read the channel a conversation is kept in, as
+  # Stream Chat's own Flutter SDK reads it.
+  stream_core: ^0.5.3
   # ui: opens cited http/https source links when no custom onSourceTap is provided.
   url_launcher: ^6.3.0
 
