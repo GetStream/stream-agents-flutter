@@ -3,21 +3,21 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
+import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_agents_ui/src/state/state.dart';
+import 'agent_session_builder.dart';
+import 'ai_markdown_body.dart';
+import 'ai_theme.dart';
+import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
+import 'code_block_view.dart';
+import 'message_composer.dart';
 import 'message_list.dart';
 import 'session_error_state.dart';
-import 'ai_markdown_body.dart';
-import 'agent_session_builder.dart';
 import 'suggestions_view.dart';
-import 'ai_theme.dart';
 import 'tool_calls_panel.dart';
-import 'ai_typing_indicator_view.dart';
-import 'message_composer.dart';
-import 'code_block_view.dart';
 
 /// Drop-in full chat screen powered by [AgentSessionController], [MessageList], and
 /// [MessageComposer].
@@ -211,7 +211,7 @@ class AgentSessionView extends StatelessWidget {
     final effectiveSuggestions = suggestions;
     final emptyContent = emptyBuilder?.call(context);
 
-    final Widget conversationFooter = footerBuilder != null
+    final conversationFooter = footerBuilder != null
         ? AgentSessionBuilder(
             controller: controller,
             builder: (context, snapshot, _) => footerBuilder!(context, snapshot),

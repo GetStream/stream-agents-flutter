@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_chat/stream_chat.dart' as stream;
 import 'package:test/test.dart';
 
@@ -626,7 +626,7 @@ void main() {
             .apply(event('{"type":"responding","turn_id":"t3"}'))
             .apply(
               event(
-                r'{"type":"ui_delta","turn_id":"t3","format":"openui","mode":"patch",'
+                '{"type":"ui_delta","turn_id":"t3","format":"openui","mode":"patch",'
                 r'"delta":"$party = 4\n"}',
               ),
             );
@@ -645,7 +645,7 @@ void main() {
 
         conversation = conversation.apply(
           event(
-            r'{"type":"ui_completed","turn_id":"t2","format":"a2ui",'
+            '{"type":"ui_completed","turn_id":"t2","format":"a2ui",'
             r'"content":"{\"createSurface\":{}}"}',
           ),
         );
@@ -654,7 +654,7 @@ void main() {
         }
         conversation = conversation.apply(
           event(
-            r'{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
+            '{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
             r'"content":"$party = 4"}',
           ),
         );

@@ -73,7 +73,6 @@ final class StreamAgents {
 
   /// Creates a [StreamAgents] client backed by an already-configured [backend].
   StreamAgents.withBackend(this.backend) {
-    // ignore: invalid_use_of_internal_member
     _operations = backend.operations;
     sessions = Sessions(_operations, backend);
     scheduledTasks = ScheduledTasks(_operations);
@@ -170,7 +169,6 @@ final class StreamAgents {
   /// new guests in an hour is a 429 `rate_limited`: wait [RouterException.retryAfterSeconds]
   /// before asking again. A guest coming back with its refresh secret is not counted.
   Future<Guest> guestUser({GuestOptions options = const GuestOptions(), GuestStore? store}) =>
-      // ignore: invalid_use_of_internal_member
       backend.guest(options, store: store);
 
   /// Forgets the remembered guest without minting another, and the user, which is what

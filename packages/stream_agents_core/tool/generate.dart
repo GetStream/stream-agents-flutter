@@ -248,7 +248,10 @@ ${helpers.trim()}
       "'$path'",
       "operation: '${operation.id}'",
       if (query.isNotEmpty) 'query: {${query.join(', ')}}',
-      if (body != null) body['required'] == true ? 'body: body.toJson()' : 'body: body?.toJson()',
+      if (body != null && body['required'] == true)
+        'body: body.toJson()'
+      else if (body != null)
+        'body: body?.toJson()',
     ].join(', ');
 
     final signature = arguments.isEmpty ? '' : '{${arguments.join(', ')}}';

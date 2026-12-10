@@ -208,7 +208,7 @@ final class VoiceVisualizationDriver {
   Offset _tapPoint = Offset.zero;
   double _tapAge = 100;
   Offset _hoverPoint = Offset.zero;
-  bool _isHovering = false;
+  var _isHovering = false;
   double _hoverAmount = 0;
   double _micLevel = 0;
   double _voiceAmount = 0;

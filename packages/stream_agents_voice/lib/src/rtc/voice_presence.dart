@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'voice_agent_state.dart';
@@ -5,6 +6,7 @@ import 'voice_speaker.dart';
 
 /// Combined voice call presence: what Stream Chat's voice indicator should show, a human-readable
 /// status label, who is currently speaking (with audio level), and any active skills.
+@immutable
 final class VoicePresence {
   /// Creates a voice presence snapshot from [agentState], [statusLabel], and optional [speaker].
   const VoicePresence({

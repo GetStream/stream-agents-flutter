@@ -10,17 +10,12 @@ import 'dart:io';
 
 import 'package:yaml/yaml.dart';
 
-final _directive = RegExp(
-  r'^\s*(?:import|export|part)\b[^;]*;',
-  multiLine: true,
-);
+final _directive = RegExp(r'^\s*(?:import|export|part)\b[^;]*;', multiLine: true);
 final _quoted = RegExp(r'''['"]([^'"]+)['"]''');
 final _packageUri = RegExp(r'^package:([^/]+)/');
 
 void main() {
-  final workspaceRoot = File.fromUri(
-    Platform.script,
-  ).parent.parent.absolute.uri;
+  final workspaceRoot = File.fromUri(Platform.script).parent.parent.absolute.uri;
   final violations = <String>[
     ..._checkCore(workspaceRoot.resolve('packages/stream_agents_core/')),
     ..._checkLayeredPackage(
@@ -51,9 +46,7 @@ void main() {
           'src/ui/session_error_state.dart',
         ],
       },
-      forbiddenCrossPackageSrcPrefixes: const [
-        'package:stream_agents_core/src/',
-      ],
+      forbiddenCrossPackageSrcPrefixes: const ['package:stream_agents_core/src/'],
       forbiddenDirectLibPackages: const {},
       forbiddenPackages: const {
         'stream_video_flutter',
@@ -90,10 +83,7 @@ void main() {
         'package:stream_agents_core/src/',
       ],
       forbiddenDirectLibPackages: const {'stream_chat', 'connectivity_plus'},
-      forbiddenPackages: const {
-        'stream_chat_flutter_ai',
-        'stream_core_flutter',
-      },
+      forbiddenPackages: const {'stream_chat_flutter_ai', 'stream_core_flutter'},
     ),
   ];
 
@@ -135,32 +125,20 @@ List<String> _checkCore(Uri root) {
     'stream_agents_voice',
   };
 
-  final violations = <String>[
-    ..._checkPubspec(root, 'stream_agents_core', forbiddenPubspecDeps),
-  ];
+  final violations = <String>[..._checkPubspec(root, 'stream_agents_core', forbiddenPubspecDeps)];
 
-  for (final MapEntry(key: path, value: uris) in _directives(
-    root,
-    'lib/',
-  ).entries) {
+  for (final MapEntry(key: path, value: uris) in _directives(root, 'lib/').entries) {
     for (final uri in uris) {
       if (uri.contains(':') && !portable.any(uri.startsWith)) {
-        violations.add(
-          '[stream_agents_core non-portable lib import] $path: $uri',
-        );
+        violations.add('[stream_agents_core non-portable lib import] $path: $uri');
       }
     }
   }
 
-  for (final MapEntry(key: path, value: uris) in _directives(
-    root,
-    'test/',
-  ).entries) {
+  for (final MapEntry(key: path, value: uris) in _directives(root, 'test/').entries) {
     for (final uri in uris) {
       if (forbiddenInTests.any(uri.startsWith)) {
-        violations.add(
-          '[stream_agents_core forbidden test import] $path: $uri',
-        );
+        violations.add('[stream_agents_core forbidden test import] $path: $uri');
       }
     }
   }
@@ -197,8 +175,7 @@ List<String> _checkLayeredPackage({
   ];
 
   final topLevel = _directives(root, 'lib/');
-  for (final MapEntry(key: file, value: expected)
-      in expectedTopLevelExports.entries) {
+  for (final MapEntry(key: file, value: expected) in expectedTopLevelExports.entries) {
     final actual = topLevel[file] ?? const <String>[];
     if (!_listEquals(actual, expected)) {
       violations.add(
@@ -208,17 +185,12 @@ List<String> _checkLayeredPackage({
   }
 
   for (final area in areas) {
-    for (final MapEntry(key: path, value: uris) in _directives(
-      root,
-      'lib/src/$area/',
-    ).entries) {
+    for (final MapEntry(key: path, value: uris) in _directives(root, 'lib/src/$area/').entries) {
       for (final uri in uris) {
         if (areaOf(uri) case final other? when other != area) {
           if (!reaches[area]!.contains(other) ||
               uri != 'package:$packageName/src/$other/$other.dart') {
-            violations.add(
-              '[$packageName lib/$area forbidden cross-area import] $path: $uri',
-            );
+            violations.add('[$packageName lib/$area forbidden cross-area import] $path: $uri');
           }
         }
         if (areaOf(uri) == area ||
@@ -229,67 +201,46 @@ List<String> _checkLayeredPackage({
             '[$packageName lib/$area non-relative, public, or escaping import] $path: $uri',
           );
         }
-        if (ownersOf(uri) case final owners
-            when owners.isNotEmpty && !owners.contains(area)) {
-          violations.add(
-            '[$packageName lib/$area foreign third-party package] $path: $uri',
-          );
+        if (ownersOf(uri) case final owners when owners.isNotEmpty && !owners.contains(area)) {
+          violations.add('[$packageName lib/$area foreign third-party package] $path: $uri');
         }
-        if (_packageOf(uri) case final pkg?
-            when forbiddenDirectLibPackages.contains(pkg)) {
-          violations.add(
-            '[$packageName lib/$area forbidden direct dependency] $path: $uri',
-          );
+        if (_packageOf(uri) case final pkg? when forbiddenDirectLibPackages.contains(pkg)) {
+          violations.add('[$packageName lib/$area forbidden direct dependency] $path: $uri');
         }
       }
     }
   }
 
   for (final path in _directives(root, 'test/').keys) {
-    if (!path.startsWith('test/support/') &&
-        !areas.any((area) => path.startsWith('test/$area/'))) {
+    if (!path.startsWith('test/support/') && !areas.any((area) => path.startsWith('test/$area/'))) {
       violations.add('[$packageName stray test file] $path');
     }
   }
 
   for (final area in areas) {
-    for (final MapEntry(key: path, value: uris) in _directives(
-      root,
-      'test/$area/',
-    ).entries) {
+    for (final MapEntry(key: path, value: uris) in _directives(root, 'test/$area/').entries) {
       for (final uri in uris) {
         if ((_packageOf(uri) == packageName &&
                 uri != 'package:$packageName/$packageName.dart' &&
                 areaOf(uri) != area &&
                 !reaches[area]!.any(
-                  (other) =>
-                      uri == 'package:$packageName/src/$other/$other.dart',
+                  (other) => uri == 'package:$packageName/src/$other/$other.dart',
                 )) ||
             _leavesDir(path, uri, ['test/$area/', 'test/support/'])) {
-          violations.add(
-            '[$packageName test/$area forbidden import] $path: $uri',
-          );
+          violations.add('[$packageName test/$area forbidden import] $path: $uri');
         }
-        if (ownersOf(uri) case final owners
-            when owners.isNotEmpty && !owners.contains(area)) {
-          violations.add(
-            '[$packageName test/$area foreign third-party package] $path: $uri',
-          );
+        if (ownersOf(uri) case final owners when owners.isNotEmpty && !owners.contains(area)) {
+          violations.add('[$packageName test/$area foreign third-party package] $path: $uri');
         }
       }
     }
   }
 
   for (final directory in const ['lib/', 'test/', 'example/']) {
-    for (final MapEntry(key: path, value: uris) in _directives(
-      root,
-      directory,
-    ).entries) {
+    for (final MapEntry(key: path, value: uris) in _directives(root, directory).entries) {
       for (final uri in uris) {
         if (forbiddenCrossPackageSrcPrefixes.any(uri.startsWith)) {
-          violations.add(
-            '[$packageName forbidden cross-package src import] $path: $uri',
-          );
+          violations.add('[$packageName forbidden cross-package src import] $path: $uri');
         }
         final pkg = _packageOf(uri);
         if (pkg != null && forbiddenPackages.contains(pkg)) {
@@ -302,23 +253,16 @@ List<String> _checkLayeredPackage({
   return violations;
 }
 
-List<String> _checkPubspec(
-  Uri root,
-  String packageName,
-  Set<String> forbidden,
-) {
+List<String> _checkPubspec(Uri root, String packageName, Set<String> forbidden) {
   final pubspec =
-      loadYaml(File.fromUri(root.resolve('pubspec.yaml')).readAsStringSync())
-          as YamlMap;
+      loadYaml(File.fromUri(root.resolve('pubspec.yaml')).readAsStringSync()) as YamlMap;
   final violations = <String>[];
   for (final section in const ['dependencies', 'dev_dependencies']) {
     final deps = pubspec[section] as YamlMap?;
     if (deps == null) continue;
     for (final dep in deps.keys.cast<String>()) {
       if (forbidden.contains(dep)) {
-        violations.add(
-          '[$packageName pubspec.yaml $section] forbidden dependency: $dep',
-        );
+        violations.add('[$packageName pubspec.yaml $section] forbidden dependency: $dep');
       }
     }
   }
@@ -332,9 +276,7 @@ Map<String, List<String>> _directives(Uri root, String directory) {
     for (final entity in dir.listSync(recursive: true))
       if (entity is File && entity.path.endsWith('.dart'))
         entity.absolute.uri.path.substring(root.path.length): [
-          for (final directive in _directive.allMatches(
-            entity.readAsStringSync(),
-          ))
+          for (final directive in _directive.allMatches(entity.readAsStringSync()))
             for (final uri in _quoted.allMatches(directive[0]!)) uri[1]!,
         ],
   };

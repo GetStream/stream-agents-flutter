@@ -4,9 +4,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'message_composer_controller.dart';
 import 'offline_error.dart';
 
@@ -164,30 +164,30 @@ final class AgentSessionController extends ChangeNotifier {
   final _startTimesByCallId = <String, DateTime>{};
   final _previewMessages = <AIMessage>[];
 
-  bool _previewConnected = false;
-  bool _previewReconnecting = false;
-  bool _previewOffline = false;
-  int _nextLocalId = 0;
+  var _previewConnected = false;
+  var _previewReconnecting = false;
+  var _previewOffline = false;
+  var _nextLocalId = 0;
 
   AgentSession? _session;
   AIChannelSync? _channelSync;
   Future<AgentSession>? _opening;
   Future<void>? _closing;
   AIRequestContext? _lastFailedRequest;
-  int _messageCountAtSubmit = 0;
+  var _messageCountAtSubmit = 0;
 
   AgentsException? _openError;
   AgentsException? _sendError;
   AgentsException? _actionError;
   AgentsException? _sessionFailure;
 
-  bool _used = false;
-  bool _announcedSession = false;
-  bool _restoringDraft = false;
-  bool _awaitingReply = false;
-  int _stops = 0;
-  bool _closed = false;
-  bool _disposed = false;
+  var _used = false;
+  var _announcedSession = false;
+  var _restoringDraft = false;
+  var _awaitingReply = false;
+  var _stops = 0;
+  var _closed = false;
+  var _disposed = false;
 
   /// The composer controller associated with this session.
   MessageComposerController get composer => _composer;
@@ -282,7 +282,7 @@ final class AgentSessionController extends ChangeNotifier {
     if (_isPreview) {
       return Future<AgentSession>.error(const AIConversationCancelledException());
     }
-    if (_session case final existing?) return Future<AgentSession>.value(existing);
+    if (_session case final existing?) return Future<AgentSession>.syncValue(existing);
     if (_opening case final inFlight?) return inFlight;
 
     late final Future<AgentSession> tracked;
@@ -411,6 +411,7 @@ final class AgentSessionController extends ChangeNotifier {
       session.interrupt();
     } on SocketClosedException {
       // Reply in flight stopped with the socket.
+      // ignore: avoid_catching_errors, interrupt reports a session that isn't running this way.
     } on StateError {
       // Session not started or already closed.
     }
@@ -718,7 +719,7 @@ final class AgentSessionController extends ChangeNotifier {
         throw const AIConversationCancelledException();
       }
 
-      final Future<void>? watching = _sessionId != null ? (session.start()..ignore()) : null;
+      final watching = _sessionId != null ? (session.start()..ignore()) : null;
 
       _channelSync?.disconnect();
       _channelSync = null;
@@ -879,9 +880,10 @@ final class AgentSessionController extends ChangeNotifier {
         ? answer
         : List<AIToolCallPart>.unmodifiable([
             for (final call in answer)
-              waiting.contains(call.id) && call.isRunning
-                  ? call.copyWith(status: AIToolCallStatus.awaitingApproval)
-                  : call,
+              if (waiting.contains(call.id) && call.isRunning)
+                call.copyWith(status: AIToolCallStatus.awaitingApproval)
+              else
+                call,
           ]);
 
     _batchUpdate(() {

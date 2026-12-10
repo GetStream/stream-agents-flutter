@@ -2,6 +2,8 @@
 //
 // Run with:
 //   dart run -DSTREAM_API_KEY=<key> -DSTREAM_TOKEN=<token> example/example.dart
+// ignore_for_file: avoid_print
+
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 Future<void> main() async {
@@ -11,7 +13,7 @@ Future<void> main() async {
   final agents = StreamAgents(
     apiKey: apiKey,
     user: const StreamUser(id: 'demo-user', name: 'Demo User'),
-    token: () => Future.value(token),
+    token: () => Future.syncValue(token),
   );
 
   try {

@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:test/test.dart';
 import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:test/test.dart';
 
 /// Frames exactly as `frameOf` in the router writes them, so a change to the wire format on
 /// that side fails here rather than in somebody's app.
@@ -180,7 +180,7 @@ void main() {
       for (final json in [
         '{"type":"response_delta","turn_id":"t1","text":"."}',
         '{"type":"heard","participant":{},"text":"try again"}',
-        '{"type":"ui_delta","turn_id":"t1","format":"openui","delta":"root = Card([])\\n"}',
+        r'{"type":"ui_delta","turn_id":"t1","format":"openui","delta":"root = Card([])\n"}',
       ]) {
         expect(
           failed.apply(frame(json)).failure,
@@ -1135,7 +1135,7 @@ void main() {
           '{"type":"responding","turn_id":"t2"}',
           '{"type":"responding","turn_id":"t3"}',
           '{"type":"ui_completed","turn_id":"t3","format":"openui","content":"$mira"}',
-          r'{"type":"ui_completed","turn_id":"t2","format":"openui","mode":"patch",'
+          '{"type":"ui_completed","turn_id":"t2","format":"openui","mode":"patch",'
               r'"content":"$party = 4"}',
         ]);
         expect(latePatch.turns[1].ui?.content, kaneoFor4);
@@ -1147,10 +1147,10 @@ void main() {
             '{"type":"responding","turn_id":"t1"}',
             '{"type":"ui_completed","turn_id":"t1","format":"openui","content":"$kaneo"}',
             '{"type":"responding","turn_id":"t2"}',
-            r'{"type":"ui_completed","turn_id":"t2","format":"a2ui",'
+            '{"type":"ui_completed","turn_id":"t2","format":"a2ui",'
                 r'"content":"{\"createSurface\":{}}"}',
             '{"type":"responding","turn_id":"t3"}',
-            r'{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
+            '{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
                 r'"content":"$party = 4"}',
           ]).turns[2].ui,
           isNull,
@@ -1164,11 +1164,11 @@ void main() {
             '{"type":"ui_completed","turn_id":"t1","format":"openui","content":"$kaneo"}',
             '{"type":"responded","turn_id":"t1","text":"Here it is."}',
             '{"type":"responding","turn_id":"t2"}',
-            r'{"type":"ui_delta","turn_id":"t2","format":"openui",'
+            '{"type":"ui_delta","turn_id":"t2","format":"openui",'
                 r'"delta":"root = Card([hdr])\nhdr = CardHeader(\"Mira\")\n"}',
             '{"type":"interrupted","turn_id":"t2"}',
             '{"type":"responding","turn_id":"t3"}',
-            r'{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
+            '{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
                 r'"content":"$party = 4"}',
           ]).turns[2].ui?.content,
           kaneoFor4,
@@ -1179,10 +1179,10 @@ void main() {
             '{"type":"responding","turn_id":"t1"}',
             '{"type":"ui_completed","turn_id":"t1","format":"openui","content":"$kaneo"}',
             '{"type":"responding","turn_id":"t2"}',
-            r'{"type":"ui_completed","turn_id":"t2","format":"openui","mode":"patch",'
+            '{"type":"ui_completed","turn_id":"t2","format":"openui","mode":"patch",'
                 r'"content":"$party = 4"}',
             '{"type":"responding","turn_id":"t3"}',
-            r'{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
+            '{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
                 r'"content":"hdr = CardHeader(\"Mira\")"}',
           ]).turns[2].ui?.content,
           '\$party = 4\nroot = Card([hdr])\nhdr = CardHeader("Mira")',
@@ -1195,7 +1195,7 @@ void main() {
           '{"type":"ui_completed","turn_id":"t2","format":"openui","content":"$mira"}',
           '{"type":"interrupted","turn_id":"t2"}',
           '{"type":"responding","turn_id":"t3"}',
-          r'{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
+          '{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
               r'"content":"$party = 4"}',
         ]);
         expect(cutCompleted.turns[1].ui?.content, 'root = Card([hdr])\nhdr = CardHeader("Mira")');
@@ -1206,10 +1206,10 @@ void main() {
             '{"type":"responding","turn_id":"t1"}',
             '{"type":"ui_completed","turn_id":"t1","format":"openui","content":"$kaneo"}',
             '{"type":"responding","turn_id":"t2"}',
-            r'{"type":"ui_delta","turn_id":"t2","format":"openui",'
+            '{"type":"ui_delta","turn_id":"t2","format":"openui",'
                 r'"delta":"root = Card([hdr])\nhdr = CardHeader(\"Mira\")\n"}',
             '{"type":"responding","turn_id":"t3"}',
-            r'{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
+            '{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
                 r'"content":"$party = 4"}',
           ]).turns[2].ui?.content,
           kaneoFor4,
@@ -1230,7 +1230,7 @@ void main() {
             .apply(frame('{"type":"responding","turn_id":"t3"}'))
             .apply(
               frame(
-                r'{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
+                '{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
                 r'"content":"$party = 4"}',
               ),
             );
@@ -1244,7 +1244,7 @@ void main() {
             '{"type":"responding","turn_id":"t2"}',
             '{"type":"ui_completed","turn_id":"t2","format":"a2ui","content":""}',
             '{"type":"responding","turn_id":"t3"}',
-            r'{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
+            '{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
                 r'"content":"$party = 4"}',
           ]).turns[2].ui?.content,
           kaneoFor4,
@@ -1253,24 +1253,24 @@ void main() {
         // Streaming patch preview is dropped if an intervening turn completes as A2UI.
         var droppedPreview = _after([
           '{"type":"responding","turn_id":"t1"}',
-          r'{"type":"ui_completed","turn_id":"t1","format":"openui",'
+          '{"type":"ui_completed","turn_id":"t1","format":"openui",'
               r'"content":"$party = 2\nroot = Card([hdr])"}',
           '{"type":"responding","turn_id":"t2"}',
           '{"type":"responding","turn_id":"t3"}',
-          r'{"type":"ui_delta","turn_id":"t3","format":"openui","mode":"patch",'
+          '{"type":"ui_delta","turn_id":"t3","format":"openui","mode":"patch",'
               r'"delta":"$party = 4\n"}',
         ]);
         expect(droppedPreview.turns[2].ui?.content, '\$party = 4\nroot = Card([hdr])');
         droppedPreview = droppedPreview
             .apply(
               frame(
-                r'{"type":"ui_completed","turn_id":"t2","format":"a2ui",'
+                '{"type":"ui_completed","turn_id":"t2","format":"a2ui",'
                 r'"content":"{\"createSurface\":{}}"}',
               ),
             )
             .apply(
               frame(
-                r'{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
+                '{"type":"ui_completed","turn_id":"t3","format":"openui","mode":"patch",'
                 r'"content":"$party = 4"}',
               ),
             );
@@ -1279,9 +1279,9 @@ void main() {
         // Streamed A2UI version and chunks survive follow-up frames that omit version or content.
         final a2ui = _after([
           '{"type":"responding","turn_id":"t1"}',
-          r'{"type":"ui_delta","turn_id":"t1","format":"a2ui","version":"0.9",'
+          '{"type":"ui_delta","turn_id":"t1","format":"a2ui","version":"0.9",'
               r'"delta":"{\"beginRendering\":{}}\n"}',
-          r'{"type":"ui_delta","turn_id":"t1","format":"a2ui",'
+          '{"type":"ui_delta","turn_id":"t1","format":"a2ui",'
               r'"delta":"{\"surfaceUpdate\":{}}\n"}',
           '{"type":"ui_completed","turn_id":"t1","format":"a2ui","content":""}',
         ]);

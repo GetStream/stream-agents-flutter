@@ -1,5 +1,5 @@
-import 'package:test/test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:test/test.dart';
 
 /// Frames exactly as `frameOf` in the router writes them.
 AgentEvent frame(String json) => AgentEvent.tryParse(json)!;
@@ -182,7 +182,7 @@ void main() {
         (
           20,
           '{"type":"ui_completed","turn_id":"t1","format":"openui","mode":"replace",'
-              r'"content":"root = Card([])"}',
+              '"content":"root = Card([])"}',
         ),
       ], from: asked);
       expect(reply(withUi).customData, {
@@ -194,7 +194,7 @@ void main() {
         (
           1700,
           '{"type":"ui_completed","turn_id":"t1","format":"openui","mode":"replace",'
-              r'"content":"root = Card([])"}',
+              '"content":"root = Card([])"}',
         ),
       ], from: asked);
 

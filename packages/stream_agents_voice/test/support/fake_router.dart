@@ -24,7 +24,7 @@ final class VoiceTestRouter {
   final sockets = <VoiceTestSocket>[];
   final commands = <Map<String, Object?>>[];
 
-  int _nextSessionNumber = 1;
+  var _nextSessionNumber = 1;
   bool failCreate = false;
   Map<String, Object?>? sessionOverride;
   Completer<void>? socketGate;
@@ -196,15 +196,6 @@ Future<VoiceTestSocket> _upgradeSocket(
 
 /// Server-side WebSocket wrapper for driving agent events in tests.
 final class VoiceTestSocket {
-  VoiceTestSocket.fromConnection(
-    Socket connection, {
-    required void Function(Map<String, Object?>) onCommand,
-  }) : this(
-         WebSocket.fromUpgradedSocket(connection, serverSide: true),
-         connection,
-         onCommand: onCommand,
-       );
-
   VoiceTestSocket(
     this._socket,
     this._connection, {
@@ -218,6 +209,14 @@ final class VoiceTestSocket {
       }
     }, onError: (Object _) {});
   }
+  VoiceTestSocket.fromConnection(
+    Socket connection, {
+    required void Function(Map<String, Object?>) onCommand,
+  }) : this(
+         WebSocket.fromUpgradedSocket(connection, serverSide: true),
+         connection,
+         onCommand: onCommand,
+       );
 
   final WebSocket _socket;
   final Socket _connection;

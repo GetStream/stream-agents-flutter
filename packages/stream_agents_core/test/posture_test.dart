@@ -5,8 +5,8 @@ library;
 
 import 'dart:io';
 
-import 'package:test/test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 import 'support/fixtures.dart';

@@ -244,7 +244,7 @@ RouterException _refusalOf(http.Response response, String operation) {
   if (_envelopeOf(text) case final error? when _text(error['message']) != null) {
     return RouterException(
       response.statusCode,
-      error['message'] as String,
+      error['message']! as String,
       operation: operation,
       type: _text(error['type']),
       code: _text(error['code']),

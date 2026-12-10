@@ -9,10 +9,10 @@ import 'package:url_launcher/url_launcher.dart';
 import 'ai_markdown_body.dart';
 import 'ai_message_parts_view.dart';
 import 'ai_reply_actions_view.dart';
-import 'sources_row.dart';
-import 'user_message_item.dart';
 import 'code_block_view.dart';
+import 'sources_row.dart';
 import 'streaming_message_view.dart';
+import 'user_message_item.dart';
 
 /// Builder slot for rendering a message's generated [AIUIDocument] (e.g. OpenUI or A2UI).
 ///
@@ -125,7 +125,7 @@ class AssistantMessageItem extends StatelessWidget {
       );
     }
 
-    final ValueChanged<AIMessageRating?>? effectiveOnRate =
+    final effectiveOnRate =
         onRate ?? (controller != null ? (r) => unawaited(controller!.rate(message, r)) : null);
 
     // Once the reply has words, its calls that are over go, but a failure stays in its history.

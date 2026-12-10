@@ -99,7 +99,7 @@ enum _VoiceShaderStyle {
   ui.FragmentProgram? get loaded => _programs[this];
 
   Future<ui.FragmentProgram> load() {
-    if (_programs[this] case final program?) return Future<ui.FragmentProgram>.value(program);
+    if (_programs[this] case final program?) return Future<ui.FragmentProgram>.syncValue(program);
     return _loading[this] ??= _load()
         .then((program) {
           _programs[this] = program;
@@ -150,7 +150,7 @@ class _VoiceVisualizationState extends State<_VoiceVisualization>
   void initState() {
     super.initState();
     _loadShader(widget.style);
-    unawaited(_ticker.start());
+    _ticker.start();
   }
 
   @override

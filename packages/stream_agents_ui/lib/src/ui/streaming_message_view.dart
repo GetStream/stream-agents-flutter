@@ -61,6 +61,9 @@ class TypewriterController extends ValueNotifier<TypewriterValue> {
   String _targetString;
   CharacterRange _range;
 
+  /// The full text this controller is animating towards.
+  String get text => _targetString;
+
   /// Immediately displays [newText] without animation.
   set text(String newText) {
     _timer?.cancel();
