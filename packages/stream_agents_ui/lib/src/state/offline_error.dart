@@ -2,13 +2,6 @@ import 'dart:async';
 
 import 'package:stream_agents_core/stream_agents_core.dart';
 
-/// User-facing copy shown when an operation fails because the device is offline or cannot reach
-/// the network.
-const _offlineMessage = "You're offline. Check your internet connection and try again.";
-
-/// Fallback user-facing copy shown when a failure has no safe display message.
-const _fallbackMessage = "Couldn't connect to the agent.";
-
 /// Substrings (lowercased) in exception messages that indicate an offline or unreachable network.
 const _offlineHints = <String>[
   'unable to resolve host',
@@ -52,23 +45,4 @@ bool isOfflineError(Object? error) {
     if (text.contains(hint)) return true;
   }
   return false;
-}
-
-/// Formats [error] into concise, user-facing copy without exposing raw socket errors or stack
-/// traces.
-///
-/// When [isOffline] is `true` or [isOfflineError] matches [error], returns a standard offline
-/// message. For other [AgentsException] values, returns [AgentsException.message] when non-empty.
-/// Otherwise falls back to a generic connection error message.
-String userFacingErrorMessage(Object? error, {bool isOffline = false}) {
-  if (isOffline || isOfflineError(error)) {
-    return _offlineMessage;
-  }
-  if (error is AgentsException) {
-    final trimmed = error.message.trim();
-    if (trimmed.isNotEmpty) {
-      return trimmed;
-    }
-  }
-  return _fallbackMessage;
 }

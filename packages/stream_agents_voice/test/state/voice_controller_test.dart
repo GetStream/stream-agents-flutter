@@ -37,10 +37,7 @@ void main() {
 
       expect(failing.isStarting.value, isFalse);
       expect(failing.failure.value, isA<RouterException>());
-      expect(
-        failing.presence.value,
-        const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: ''),
-      );
+      expect(failing.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
 
       router.failCreate = false;
 
@@ -48,10 +45,7 @@ void main() {
       final controller = VoiceController.standalone(agents: agents, agent: 'voice-agent');
       addTearDown(controller.dispose);
 
-      expect(
-        controller.presence.value,
-        const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: ''),
-      );
+      expect(controller.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
       expect(controller.isStarting.value, isFalse);
       expect(controller.isJoined.value, isFalse);
 
@@ -73,10 +67,7 @@ void main() {
 
       expect(controller.voiceSession, isNull);
       expect(controller.failure.value, isNull);
-      expect(
-        controller.presence.value,
-        const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: ''),
-      );
+      expect(controller.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
 
       // Disposing an active standalone controller tears down its session automatically.
       final active = VoiceController.standalone(agents: agents);

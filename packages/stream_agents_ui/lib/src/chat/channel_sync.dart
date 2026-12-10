@@ -286,9 +286,7 @@ final class AIChannelSync {
     Responding() => const AIAgentActivity(state: AIAgentActivityState.thinking),
     Working(:final skills) => AIAgentActivity(
       state: AIAgentActivityState.checkingExternalSources,
-      text: skills.isEmpty
-          ? null
-          : 'Working on ${skills.map((skill) => skill.replaceAll('_', ' ')).join(' and ')}',
+      skills: List.unmodifiable(skills),
     ),
     _ => null,
   };

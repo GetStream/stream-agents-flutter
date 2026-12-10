@@ -578,7 +578,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Could not send your response. Please try again.'), findsOneWidget);
+    expect(find.text("Your answer couldn't be sent. Try again."), findsOneWidget);
     await tester.tap(find.text('Approve refund'));
     await tester.pump();
     expect(approveCount, 2);
@@ -621,7 +621,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Connection did not finish. Please try again.'), findsOneWidget);
+    expect(find.text("Authorization didn't complete. Please try again."), findsOneWidget);
   });
 
   testWidgets(

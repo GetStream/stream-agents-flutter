@@ -156,6 +156,7 @@ final class AgentSessionController extends ChangeNotifier {
   final _isReconnecting = ValueNotifier<bool>(false);
   final _isOffline = ValueNotifier<bool>(false);
   final _error = ValueNotifier<AgentsException?>(null);
+  final _unreadablePhotos = ValueNotifier<List<String>>(const []);
   final _pendingApprovals = ValueNotifier<List<ToolApprovalRequest>>(const []);
   final _activeToolCalls = ValueNotifier<List<AIToolCallPart>>(const []);
   final _toolCallStartTimes = ValueNotifier<Map<String, DateTime>>(const {});
@@ -245,8 +246,14 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether the active error indicates an offline or unreachable network.
   ValueListenable<bool> get isOffline => _isOffline;
 
-  /// Unified error covering open, send, photo validation, UI action, and session failures.
+  /// Unified error covering open, send, UI action, and session failures.
   ValueListenable<AgentsException?> get error => _error;
+
+  /// The photos the last question could not be read as, one name (or path, or empty when it had
+  /// neither) each, or empty when there were none. That question was not sent: it is back in the
+  /// composer without them. The next question or UI action, [dismissUnreadablePhotos] or
+  /// [clearError] empties this.
+  ValueListenable<List<String>> get unreadablePhotos => _unreadablePhotos;
 
   /// Pending client tool approval requests waiting on the session.
   ValueListenable<List<ToolApprovalRequest>> get pendingApprovals => _pendingApprovals;
@@ -329,13 +336,20 @@ final class AgentSessionController extends ChangeNotifier {
     await retryOpen();
   }
 
+  /// Empties [unreadablePhotos], as once the person has read why their question was not sent.
+  void dismissUnreadablePhotos() {
+    if (_disposed) return;
+    _batchUpdate(() => _setList(_unreadablePhotos, const <String>[]));
+  }
+
   /// Clears any transient send or action error.
   void clearError() {
     if (_disposed) return;
     _sendError = null;
     _actionError = null;
+    final hadUnreadablePhotos = _setList(_unreadablePhotos, const <String>[]);
     _lastFailedRequest = null;
-    _syncDerivedState();
+    _syncDerivedState(forceNotify: hadUnreadablePhotos);
   }
 
   /// Sends [text] with optional [attachments] and [chatOption] to the agent.
@@ -367,6 +381,7 @@ final class AgentSessionController extends ChangeNotifier {
   Future<void> sendUIAction(AIUIAction action) async {
     if (_closed || _disposed) return;
     _actionError = null;
+    _batchUpdate(() => _setList(_unreadablePhotos, const <String>[]));
     _syncDerivedState();
     if (_isPreview) {
       if (action.label.trim().isNotEmpty) {
@@ -551,6 +566,7 @@ final class AgentSessionController extends ChangeNotifier {
   Future<void> _performSend(AIRequestContext request) async {
     _checkNotClosed();
     _actionError = null;
+    _batchUpdate(() => _setList(_unreadablePhotos, const <String>[]));
     _sendError = null;
     _lastFailedRequest = null;
 
@@ -578,15 +594,13 @@ final class AgentSessionController extends ChangeNotifier {
         _awaitingReply = false;
         _batchUpdate(() => _set(_pendingMessage, null));
         _restoreDraft(request, without: encoded.failed);
-        final names = encoded.failed
-            .map(
-              (file) => file.name.isNotEmpty
-                  ? file.name
-                  : (file.path.isNotEmpty ? file.path : 'attachment'),
-            )
-            .join(', ');
-        _actionError = ConfigurationException(
-          'Could not read $names as a photo. Send again without it.',
+        _batchUpdate(
+          () => _setList(
+            _unreadablePhotos,
+            List<String>.unmodifiable([
+              for (final file in encoded.failed) file.name.isNotEmpty ? file.name : file.path,
+            ]),
+          ),
         );
         _syncDerivedState();
         return;
@@ -1165,6 +1179,7 @@ final class AgentSessionController extends ChangeNotifier {
     _isReconnecting.dispose();
     _isOffline.dispose();
     _error.dispose();
+    _unreadablePhotos.dispose();
     _pendingApprovals.dispose();
     _activeToolCalls.dispose();
     _toolCallStartTimes.dispose();

@@ -14,6 +14,7 @@ import 'ai_markdown_body.dart';
 import 'agent_session_builder.dart';
 import 'suggestions_view.dart';
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 import 'tool_calls_panel.dart';
 import 'ai_typing_indicator_view.dart';
 import 'message_composer.dart';
@@ -109,6 +110,10 @@ class AgentSessionView extends StatelessWidget {
   connectionFailedBuilder;
 
   /// Optional inline error banner builder.
+  ///
+  /// Photos a question could not be sent with
+  /// ([AgentSessionController.unreadablePhotos]) reach it as a [ConfigurationException] saying
+  /// so in [AITranslations.photosNotRead], whose `retry` dismisses it.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
@@ -323,8 +328,15 @@ class AgentSessionView extends StatelessWidget {
             },
           ),
         if (showErrorBanner)
-          _SessionSelector<({bool suppressed, AgentsException? error, bool offline})>(
+          _SessionSelector<
+            ({bool suppressed, AgentsException? error, bool offline, List<String> unreadablePhotos})
+          >(
             controller: controller,
+            equals: (a, b) =>
+                a.suppressed == b.suppressed &&
+                a.error == b.error &&
+                a.offline == b.offline &&
+                listEquals(a.unreadablePhotos, b.unreadablePhotos),
             select: (ctrl) {
               final suppressed = _isConnectionFailed(ctrl);
               final err = ctrl.error.value;
@@ -333,10 +345,28 @@ class AgentSessionView extends StatelessWidget {
                 suppressed: suppressed,
                 error: suppressed ? null : err,
                 offline: !suppressed && offline,
+                unreadablePhotos: ctrl.unreadablePhotos.value,
               );
             },
             builder: (context, state, _) {
               if (state.suppressed) return const SizedBox.shrink();
+              if (state.unreadablePhotos.isNotEmpty) {
+                final translations = AITranslations.of(context);
+                final message = translations.photosNotRead(state.unreadablePhotos);
+                if (errorBuilder case final build?) {
+                  return build(
+                    context,
+                    ConfigurationException(message),
+                    controller.dismissUnreadablePhotos,
+                  );
+                }
+                return AIStatusBanner(
+                  icon: Icons.image_not_supported_outlined,
+                  message: message,
+                  actionLabel: translations.dismiss,
+                  onAction: controller.dismissUnreadablePhotos,
+                );
+              }
               final activeError = state.error;
               if (activeError != null && errorBuilder != null) {
                 return errorBuilder!(context, activeError, _retry);
@@ -387,23 +417,33 @@ class _DefaultConversationFooter extends StatelessWidget {
     final retryAuth = controller.hasSignInHandler
         ? (AIToolCallPart call) => unawaited(controller.authorizeTool(call))
         : null;
-    return _SessionSelector<({List<AIToolCallPart> calls, String? typingText})>(
+    return _SessionSelector<
+      ({List<AIToolCallPart> calls, AIAgentActivity? activity, bool thinking})
+    >(
       controller: controller,
-      equals: (a, b) => a.typingText == b.typingText && listEquals(a.calls, b.calls),
+      equals: (a, b) =>
+          a.activity == b.activity && a.thinking == b.thinking && listEquals(a.calls, b.calls),
       select: (ctrl) {
         final calls = _pendingFooterToolCalls(ctrl);
-        String? activityText;
-        if (ctrl.status.value.isAnswering) {
-          activityText = ctrl.activity.value?.text;
-          if (activityText == null && calls.isEmpty && !_latestTurnHasVisibleAssistant(ctrl)) {
-            activityText = 'Thinking…';
-          }
-        }
-        return (calls: calls, typingText: activityText);
+        final answering = ctrl.status.value.isAnswering;
+        final activity = answering ? ctrl.activity.value : null;
+        final shown =
+            activity?.text != null ||
+            (activity?.skills.isNotEmpty ?? false) ||
+            activity?.state == AIAgentActivityState.checkingExternalSources;
+        final thinking =
+            answering && !shown && calls.isEmpty && !_latestTurnHasVisibleAssistant(ctrl);
+        return (calls: calls, activity: shown ? activity : null, thinking: thinking);
       },
       builder: (context, state, _) {
         final hasCalls = state.calls.isNotEmpty;
-        final typingText = state.typingText;
+        final translations = AITranslations.of(context);
+        final typingText = switch (state.activity) {
+          AIAgentActivity(:final text?) => text,
+          AIAgentActivity(:final skills) when skills.isNotEmpty => translations.workingOn(skills),
+          AIAgentActivity() => translations.checkingSources,
+          null => state.thinking ? translations.thinking : null,
+        };
         if (hasCalls && typingText != null) {
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -539,7 +579,7 @@ class _DefaultReconnectingBanner extends StatelessWidget {
               child: CircularProgressIndicator.adaptive(strokeWidth: 2),
             ),
             Text(
-              'Reconnecting…',
+              AITranslations.of(context).reconnecting,
               style: TextStyle(color: aiTheme.textSecondaryColor, fontSize: 12),
             ),
           ],

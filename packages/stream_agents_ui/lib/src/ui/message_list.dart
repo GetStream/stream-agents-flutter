@@ -11,6 +11,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'assistant_message_item.dart';
 import 'ai_markdown_body.dart';
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 import 'tool_calls_panel.dart';
 import 'ai_typing_indicator_view.dart';
 import 'user_message_item.dart';
@@ -531,13 +532,16 @@ class _MessageListState extends State<MessageList> {
                     ),
                   ),
                 if (isLoadingOlder)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Center(
-                        child: SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                        child: Semantics(
+                          label: AITranslations.of(context).loadingOlderMessages,
+                          child: const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                          ),
                         ),
                       ),
                     ),
@@ -577,7 +581,7 @@ class _MessageListState extends State<MessageList> {
                     bottom: math.max(12.0, widget.padding.bottom),
                     child: FloatingActionButton.small(
                       heroTag: null,
-                      tooltip: 'Scroll to bottom',
+                      tooltip: AITranslations.of(context).scrollToLatest,
                       backgroundColor:
                           aiTheme.surfaceColor ?? Theme.of(context).colorScheme.surface,
                       foregroundColor:

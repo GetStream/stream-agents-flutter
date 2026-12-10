@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 import 'ai_tool_call_view.dart';
 
 /// Inherited scope controlling whether descendant [ToolCallsPanel] and non-approval
@@ -174,7 +175,7 @@ class _ToolCallRow extends StatelessWidget {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     Widget buildElapsed() => Text(
-      formatToolCallDuration(call.elapsedAt(clock()), isRunning: call.isRunning),
+      AITranslations.of(context).toolCallDuration(call.elapsedAt(clock()), running: call.isRunning),
       style: elapsedStyle,
     );
 

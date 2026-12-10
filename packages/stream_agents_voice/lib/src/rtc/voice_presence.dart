@@ -3,13 +3,16 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'voice_agent_state.dart';
 import 'voice_speaker.dart';
 
-/// Combined voice call presence: what Stream Chat's voice indicator should show, a human-readable
-/// status label, who is currently speaking (with audio level), and any active skills.
+/// Combined voice call presence: what Stream Chat's voice indicator should show, whether this
+/// device is on the call, who is currently speaking (with audio level), and any active skills.
+///
+/// The views show it as text with `voiceStatusLabel`, in the app's `VoiceTranslations`.
 final class VoicePresence {
-  /// Creates a voice presence snapshot from [agentState], [statusLabel], and optional [speaker].
+  /// Creates a voice presence snapshot from [agentState], and optionally whether this device
+  /// [isOnCall], the [speaker] and the [activeSkills].
   const VoicePresence({
     required this.agentState,
-    required this.statusLabel,
+    this.isOnCall = false,
     this.speaker,
     this.activeSkills = const [],
   });
@@ -17,8 +20,8 @@ final class VoicePresence {
   /// The agent's state for Stream Chat's `VoiceGlow` or `VoiceWave`.
   final VoiceAgentState agentState;
 
-  /// Human-readable status text describing what the agent is currently doing.
-  final String statusLabel;
+  /// Whether this device is on the call: false before it joins and once it is over.
+  final bool isOnCall;
 
   /// Who is currently speaking and at what level, or null while nobody is.
   final VoiceSpeaker? speaker;
@@ -36,23 +39,17 @@ final class VoicePresence {
   bool operator ==(Object other) =>
       other is VoicePresence &&
       other.agentState == agentState &&
-      other.statusLabel == statusLabel &&
+      other.isOnCall == isOnCall &&
       other.speaker == speaker &&
       _sameStrings(other.activeSkills, activeSkills);
 
   @override
-  int get hashCode => Object.hash(agentState, statusLabel, speaker, Object.hashAll(activeSkills));
+  int get hashCode => Object.hash(agentState, isOnCall, speaker, Object.hashAll(activeSkills));
 
   @override
   String toString() =>
-      'VoicePresence(agentState: $agentState, statusLabel: $statusLabel, '
+      'VoicePresence(agentState: $agentState, isOnCall: $isOnCall, '
       'speaker: $speaker, activeSkills: $activeSkills)';
-}
-
-/// Human-readable label for the skills the agent is working on.
-String describeAgentWork(List<String> skills) {
-  if (skills.isEmpty) return 'Thinking';
-  return 'Working on ${skills.map((s) => s.replaceAll('_', ' ')).join(' and ')}';
 }
 
 /// Computes the combined [VoicePresence] from call lifecycle, conversation state, and smoothed
@@ -68,35 +65,29 @@ VoicePresence computeVoicePresence({
   VoiceSpeaker? speaker,
 }) {
   if (over) {
-    return const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: '');
+    return const VoicePresence(agentState: VoiceAgentState.idle);
   }
   if (!joined) {
-    return const VoicePresence(agentState: VoiceAgentState.connecting, statusLabel: 'Connecting');
+    return const VoicePresence(agentState: VoiceAgentState.connecting);
   }
   final activeSkills = state is Working ? state.skills : const <String>[];
   if (speaker != null) {
     return VoicePresence(
       agentState: speaker.isUser ? VoiceAgentState.listening : VoiceAgentState.speaking,
-      statusLabel: speaker.isUser ? 'Listening' : 'Speaking',
+      isOnCall: true,
       speaker: speaker,
       activeSkills: activeSkills,
     );
   }
   return switch (state) {
-    Listening() => const VoicePresence(
-      agentState: VoiceAgentState.listening,
-      statusLabel: 'Listening',
-    ),
-    Responding() => const VoicePresence(
-      agentState: VoiceAgentState.thinking,
-      statusLabel: 'Thinking',
-    ),
+    Listening() => const VoicePresence(agentState: VoiceAgentState.listening, isOnCall: true),
+    Responding() => const VoicePresence(agentState: VoiceAgentState.thinking, isOnCall: true),
     Working(:final skills) => VoicePresence(
       agentState: VoiceAgentState.thinking,
-      statusLabel: describeAgentWork(skills),
+      isOnCall: true,
       activeSkills: skills,
     ),
-    _ => const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: 'Ready'),
+    _ => const VoicePresence(agentState: VoiceAgentState.idle, isOnCall: true),
   };
 }
 

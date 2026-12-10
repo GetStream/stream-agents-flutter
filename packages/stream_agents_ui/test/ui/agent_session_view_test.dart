@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -548,6 +549,79 @@ void main() {
       expect(find.text('msgsB:2'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('says which photos it could not send, until dismissed', (tester) async {
+      late FakeTestRouter router;
+      late StreamAgents agents;
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        router = await FakeTestRouter.start();
+        agents = StreamAgents(url: router.url, customerId: 'acme')
+          ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+        controller = AgentSessionController(agents: agents);
+        await controller.open();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AgentSessionView(controller: controller)),
+        ),
+      );
+      await tester.runAsync(() async {
+        await controller.send(
+          'Please read this',
+          attachments: [
+            ComposerAttachment.fromBytes(bytes: Uint8List.fromList([1, 2, 3]), name: 'notes.pdf'),
+          ],
+        );
+      });
+      await tester.pump();
+
+      expect(
+        find.text('Could not read notes.pdf as a photo. Send again without it.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Dismiss'));
+      await tester.pump();
+      expect(find.textContaining('as a photo'), findsNothing);
+
+      // An app's own errorBuilder is given it, and its retry dismisses it.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AgentSessionView(
+              controller: controller,
+              errorBuilder: (_, error, retry) =>
+                  TextButton(onPressed: retry, child: Text('Custom: ${error.message}')),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await controller.send(
+          'Please read this',
+          attachments: [
+            ComposerAttachment.fromBytes(bytes: Uint8List.fromList([1, 2, 3]), name: 'notes.pdf'),
+          ],
+        );
+      });
+      await tester.pump();
+      expect(
+        find.text('Custom: Could not read notes.pdf as a photo. Send again without it.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.textContaining('Custom:'));
+      await tester.pump();
+      expect(find.textContaining('Custom:'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await controller.close();
+        controller.dispose();
+        agents.close();
+        await router.close();
+      });
     });
 
     testWidgets('MessageList does not rebuild completed sibling turns while streaming', (

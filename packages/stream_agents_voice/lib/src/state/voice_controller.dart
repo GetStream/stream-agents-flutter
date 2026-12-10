@@ -37,25 +37,16 @@ extension AgentSessionVoice on AgentSessionController {
 }
 
 /// Idle voice presence used before a voice session starts and after it leaves.
-const _idlePresence = VoicePresence(agentState: VoiceAgentState.idle, statusLabel: '');
+const _idlePresence = VoicePresence(agentState: VoiceAgentState.idle);
 
 /// Connecting voice presence shown while starting and joining a voice session.
-const _connectingPresence = VoicePresence(
-  agentState: VoiceAgentState.connecting,
-  statusLabel: 'Connecting',
-);
+const _connectingPresence = VoicePresence(agentState: VoiceAgentState.connecting);
 
 /// Listening voice presence used when a preview voice session starts.
-const _listeningPresence = VoicePresence(
-  agentState: VoiceAgentState.listening,
-  statusLabel: 'Listening',
-);
+const _listeningPresence = VoicePresence(agentState: VoiceAgentState.listening, isOnCall: true);
 
 /// Speaking voice presence used as the default for an already-joined preview voice session.
-const _speakingPresence = VoicePresence(
-  agentState: VoiceAgentState.speaking,
-  statusLabel: 'Speaking',
-);
+const _speakingPresence = VoicePresence(agentState: VoiceAgentState.speaking, isOnCall: true);
 
 /// Unified Flutter state holder for a Stream Agents voice call.
 ///
