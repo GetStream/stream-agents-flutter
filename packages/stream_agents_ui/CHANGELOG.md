@@ -4,30 +4,26 @@
 
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
+- `userFacingErrorMessage` is no longer public.
 
 ✅ Added
 
 - `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
   `DefaultAITranslations`: every text the chat views draw or read out, for an app to translate.
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
-  attached photo and its remove button, and older messages loading, as on Swift and Kotlin.
-- "Checking sources…" while the agent checks outside sources without naming a skill, as on
-  Kotlin.
-- `AgentSessionController.unreadablePhotos` and `dismissUnreadablePhotos`: the photos a question
-  could not be sent with, which `AgentSessionView` shows until dismissed, or hands to its
-  `errorBuilder`. They are no longer a `ConfigurationException` on the controller's `error`.
+  attached photo and its remove button, and older messages loading.
+- "Checking sources…" while the agent checks outside sources without naming a skill.
 
 🔄 Changed
 
 - Finished tool calls go once the agent writes; a reply keeps its failures.
 - `AIAgentActivity.skills` names the skills the agent uses, and its `text` is no longer set to
   "Working on …": the views say it with `AITranslations.workingOn`.
-- `userFacingErrorMessage` takes the `translations` its fallbacks come from.
-- The wording follows Swift's: "Ask anything", "Add attachments", "Send", "Scroll to latest",
-  "Thought process", "Cancelled" for a declined tool call, "Your answer couldn't be sent. Try
-  again." and, as on Kotlin, "Authorization didn't complete. Please try again."
-- An approval the agent gave no title reads the tool's name, as on Swift and Kotlin, or "Approve
-  action" without one, rather than "Allow … ?".
+- New wording: "Ask anything", "Add attachments", "Send", "Scroll to latest", "Thought process",
+  "Cancelled" for a declined tool call, "Your answer couldn't be sent. Try again." and
+  "Authorization didn't complete. Please try again."
+- An approval the agent gave no title reads the tool's name, or "Approve action" without one,
+  rather than "Allow … ?".
 
 ## 0.9.0
 

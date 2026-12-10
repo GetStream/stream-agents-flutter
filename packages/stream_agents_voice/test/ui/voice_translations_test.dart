@@ -67,7 +67,7 @@ void main() {
     ) async {
       final voice = VoiceController.preview(
         isJoined: true,
-        presence: const VoicePresence(agentState: VoiceAgentState.idle, isOnCall: true),
+        presence: const VoicePresence(agentState: VoiceAgentState.idle),
       );
       addTearDown(voice.dispose);
 
@@ -118,7 +118,6 @@ void main() {
         isCameraEnabled: true,
         presence: const VoicePresence(
           agentState: VoiceAgentState.speaking,
-          isOnCall: true,
           speaker: VoiceSpeaker(isUser: false, level: 0.6),
         ),
         caption: const VoiceCaption(text: 'Your order ships today.', isUser: false),
@@ -128,7 +127,6 @@ void main() {
         isMuted: true,
         presence: const VoicePresence(
           agentState: VoiceAgentState.thinking,
-          isOnCall: true,
           activeSkills: ['web_search'],
         ),
       );
@@ -210,42 +208,31 @@ void main() {
   group('voiceStatusLabel', () {
     const english = DefaultVoiceTranslations();
 
-    test('says nothing while this device is not on the call', () {
-      expect(voiceStatusLabel(const VoicePresence(agentState: VoiceAgentState.idle), english), '');
+    test('says nothing while this device has not joined a call', () {
+      expect(
+        voiceStatusLabel(
+          const VoicePresence(agentState: VoiceAgentState.idle),
+          english,
+          isJoined: false,
+        ),
+        '',
+      );
     });
 
     test('names what the agent is doing on the call', () {
+      String label(VoiceAgentState state) =>
+          voiceStatusLabel(VoicePresence(agentState: state), english, isJoined: true);
+      expect(label(VoiceAgentState.idle), 'Ready');
+      expect(label(VoiceAgentState.listening), 'Listening');
+      expect(label(VoiceAgentState.thinking), 'Thinking');
+      expect(label(VoiceAgentState.speaking), 'Speaking');
       expect(
-        voiceStatusLabel(const VoicePresence(agentState: VoiceAgentState.connecting), english),
+        voiceStatusLabel(
+          const VoicePresence(agentState: VoiceAgentState.connecting),
+          english,
+          isJoined: false,
+        ),
         'Connecting',
-      );
-      expect(
-        voiceStatusLabel(
-          const VoicePresence(agentState: VoiceAgentState.idle, isOnCall: true),
-          english,
-        ),
-        'Ready',
-      );
-      expect(
-        voiceStatusLabel(
-          const VoicePresence(agentState: VoiceAgentState.listening, isOnCall: true),
-          english,
-        ),
-        'Listening',
-      );
-      expect(
-        voiceStatusLabel(
-          const VoicePresence(agentState: VoiceAgentState.thinking, isOnCall: true),
-          english,
-        ),
-        'Thinking',
-      );
-      expect(
-        voiceStatusLabel(
-          const VoicePresence(agentState: VoiceAgentState.speaking, isOnCall: true),
-          english,
-        ),
-        'Speaking',
       );
     });
 
@@ -254,10 +241,10 @@ void main() {
         voiceStatusLabel(
           const VoicePresence(
             agentState: VoiceAgentState.thinking,
-            isOnCall: true,
             activeSkills: ['order_lookup', 'refund_decision'],
           ),
           english,
+          isJoined: true,
         ),
         'Working on order lookup and refund decision',
       );

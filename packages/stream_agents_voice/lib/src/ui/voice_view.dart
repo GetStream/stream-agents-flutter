@@ -240,16 +240,23 @@ class _VoiceViewState extends State<VoiceView> {
             controller: voice,
             builder: (context, snapshot, _) => widget.visualizerBuilder!(context, snapshot),
           )
-        : ValueListenableBuilder<VoicePresence>(
-            valueListenable: voice.presence,
-            builder: (context, presence, _) => VoiceIndicator(
-              state: presence.agentState,
-              visual: widget.visual,
-              audioLevel: presence.audioLevel,
-              statusLabel: voiceStatusLabel(presence, VoiceTranslations.of(context)),
-              isUserSpeaking: presence.isUserSpeaking,
-              showStatusLabel: widget.showStatusLabel,
-            ),
+        : ListenableBuilder(
+            listenable: Listenable.merge([voice.presence, voice.isJoined]),
+            builder: (context, _) {
+              final presence = voice.presence.value;
+              return VoiceIndicator(
+                state: presence.agentState,
+                visual: widget.visual,
+                audioLevel: presence.audioLevel,
+                statusLabel: voiceStatusLabel(
+                  presence,
+                  VoiceTranslations.of(context),
+                  isJoined: voice.isJoined.value,
+                ),
+                isUserSpeaking: presence.isUserSpeaking,
+                showStatusLabel: widget.showStatusLabel,
+              );
+            },
           );
 
     final content = SafeArea(
@@ -366,7 +373,7 @@ class VoiceIndicator extends StatelessWidget {
     this.showStatusLabel = true,
     this.colors,
     this.size = 320,
-  }) : _presence = null;
+  }) : _snapshot = null;
 
   /// Creates an [VoiceIndicator] from an [VoiceSnapshot], whose status it shows with
   /// [voiceStatusLabel].
@@ -380,7 +387,7 @@ class VoiceIndicator extends StatelessWidget {
   }) : state = snapshot.agentState,
        audioLevel = snapshot.presence.audioLevel,
        statusLabel = null,
-       _presence = snapshot.presence,
+       _snapshot = snapshot,
        isUserSpeaking = snapshot.isUserSpeaking;
 
   /// Current voice agent state driving the visualizer animation.
@@ -407,7 +414,7 @@ class VoiceIndicator extends StatelessWidget {
   /// Maximum width and height of the square visualizer canvas. Defaults to `320`.
   final double size;
 
-  final VoicePresence? _presence;
+  final VoiceSnapshot? _snapshot;
 
   @override
   Widget build(BuildContext context) {
@@ -415,12 +422,16 @@ class VoiceIndicator extends StatelessWidget {
     final effectiveLevel = rawLevel != null && rawLevel.isFinite
         ? rawLevel.clamp(0.0, 1.0).toDouble()
         : null;
-    final presence = _presence;
+    final snapshot = _snapshot;
     final label =
         (statusLabel ??
-                (presence == null
+                (snapshot == null
                     ? null
-                    : voiceStatusLabel(presence, VoiceTranslations.of(context))))
+                    : voiceStatusLabel(
+                        snapshot.presence,
+                        VoiceTranslations.of(context),
+                        isJoined: snapshot.isJoined,
+                      )))
             ?.trim() ??
         '';
 

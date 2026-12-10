@@ -100,7 +100,6 @@ void main() {
           speaker: const VoiceSpeaker(isUser: false, level: 0.9),
         );
         expect(agentSpeaking.agentState, VoiceAgentState.speaking);
-        expect(agentSpeaking.isOnCall, isTrue);
         expect(agentSpeaking.audioLevel, 0.9);
         expect(agentSpeaking.isUserSpeaking, isFalse);
 
@@ -118,11 +117,11 @@ void main() {
 
         expect(
           computeVoicePresence(over: false, joined: true, state: ConversationState.listening),
-          const VoicePresence(agentState: VoiceAgentState.listening, isOnCall: true),
+          const VoicePresence(agentState: VoiceAgentState.listening),
         );
         expect(
           computeVoicePresence(over: false, joined: true, state: ConversationState.responding),
-          const VoicePresence(agentState: VoiceAgentState.thinking, isOnCall: true),
+          const VoicePresence(agentState: VoiceAgentState.thinking),
         );
         expect(
           computeVoicePresence(
@@ -132,7 +131,6 @@ void main() {
           ),
           const VoicePresence(
             agentState: VoiceAgentState.thinking,
-            isOnCall: true,
             activeSkills: ['refund_decision'],
           ),
         );
@@ -141,14 +139,10 @@ void main() {
           joined: true,
           state: ConversationState.idle,
         );
-        expect(ready, const VoicePresence(agentState: VoiceAgentState.idle, isOnCall: true));
+        expect(ready, const VoicePresence(agentState: VoiceAgentState.idle));
         expect(ready.audioLevel, isNull);
         expect(ready.isUserSpeaking, isFalse);
-        expect(
-          ready.hashCode,
-          const VoicePresence(agentState: VoiceAgentState.idle, isOnCall: true).hashCode,
-        );
-        expect(ready, isNot(const VoicePresence(agentState: VoiceAgentState.idle)));
+        expect(ready.hashCode, const VoicePresence(agentState: VoiceAgentState.idle).hashCode);
       },
     );
 

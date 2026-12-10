@@ -110,10 +110,6 @@ class AgentSessionView extends StatelessWidget {
   connectionFailedBuilder;
 
   /// Optional inline error banner builder.
-  ///
-  /// Photos a question could not be sent with
-  /// ([AgentSessionController.unreadablePhotos]) reach it as a [ConfigurationException] saying
-  /// so in [AITranslations.photosNotRead], whose `retry` dismisses it.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
@@ -328,15 +324,8 @@ class AgentSessionView extends StatelessWidget {
             },
           ),
         if (showErrorBanner)
-          _SessionSelector<
-            ({bool suppressed, AgentsException? error, bool offline, List<String> unreadablePhotos})
-          >(
+          _SessionSelector<({bool suppressed, AgentsException? error, bool offline})>(
             controller: controller,
-            equals: (a, b) =>
-                a.suppressed == b.suppressed &&
-                a.error == b.error &&
-                a.offline == b.offline &&
-                listEquals(a.unreadablePhotos, b.unreadablePhotos),
             select: (ctrl) {
               final suppressed = _isConnectionFailed(ctrl);
               final err = ctrl.error.value;
@@ -345,28 +334,10 @@ class AgentSessionView extends StatelessWidget {
                 suppressed: suppressed,
                 error: suppressed ? null : err,
                 offline: !suppressed && offline,
-                unreadablePhotos: ctrl.unreadablePhotos.value,
               );
             },
             builder: (context, state, _) {
               if (state.suppressed) return const SizedBox.shrink();
-              if (state.unreadablePhotos.isNotEmpty) {
-                final translations = AITranslations.of(context);
-                final message = translations.photosNotRead(state.unreadablePhotos);
-                if (errorBuilder case final build?) {
-                  return build(
-                    context,
-                    ConfigurationException(message),
-                    controller.dismissUnreadablePhotos,
-                  );
-                }
-                return AIStatusBanner(
-                  icon: Icons.image_not_supported_outlined,
-                  message: message,
-                  actionLabel: translations.dismiss,
-                  onAction: controller.dismissUnreadablePhotos,
-                );
-              }
               final activeError = state.error;
               if (activeError != null && errorBuilder != null) {
                 return errorBuilder!(context, activeError, _retry);
@@ -437,13 +408,11 @@ class _DefaultConversationFooter extends StatelessWidget {
       },
       builder: (context, state, _) {
         final hasCalls = state.calls.isNotEmpty;
-        final translations = AITranslations.of(context);
-        final typingText = switch (state.activity) {
-          AIAgentActivity(:final text?) => text,
-          AIAgentActivity(:final skills) when skills.isNotEmpty => translations.workingOn(skills),
-          AIAgentActivity() => translations.checkingSources,
-          null => state.thinking ? translations.thinking : null,
-        };
+        final typingText = _typingText(
+          state.activity,
+          thinking: state.thinking,
+          translations: AITranslations.of(context),
+        );
         if (hasCalls && typingText != null) {
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -472,6 +441,19 @@ class _DefaultConversationFooter extends StatelessWidget {
       },
     );
   }
+
+  // What the typing indicator says: the agent's own words, the skills it uses, that it checks
+  // sources, or that it thinks; null when it shows nothing.
+  String? _typingText(
+    AIAgentActivity? activity, {
+    required bool thinking,
+    required AITranslations translations,
+  }) => switch (activity) {
+    AIAgentActivity(:final text?) => text,
+    AIAgentActivity(:final skills) when skills.isNotEmpty => translations.workingOn(skills),
+    AIAgentActivity() => translations.checkingSources,
+    null => thinking ? translations.thinking : null,
+  };
 
   List<AIToolCallPart> _pendingFooterToolCalls(AgentSessionController ctrl) {
     final activeToolCalls = ctrl.activeToolCalls.value;

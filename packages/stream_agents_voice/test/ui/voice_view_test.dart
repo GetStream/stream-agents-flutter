@@ -559,7 +559,6 @@ void main() {
         VoiceSnapshot snapshotWithLevel(double level) => VoiceSnapshot(
           presence: VoicePresence(
             agentState: VoiceAgentState.speaking,
-            isOnCall: true,
             speaker: VoiceSpeaker(isUser: false, level: level),
           ),
           caption: null,

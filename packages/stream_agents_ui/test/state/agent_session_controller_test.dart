@@ -177,7 +177,7 @@ void main() {
         expect(router.createdBodies, isEmpty);
         expect(router.arrived, contains('GET /v1/agents/sessions/existing-42'));
 
-        // Unreadable photo restores draft to composer, names the photo, and avoids retry-stuck state.
+        // Unreadable photo restores draft to composer, reports error, and avoids retry-stuck state.
         final badFile = ComposerAttachment.fromBytes(
           bytes: Uint8List.fromList([1, 2, 3]),
           name: 'notes.pdf',
@@ -186,22 +186,12 @@ void main() {
         await controller.send('Please read this', attachments: [badFile]);
         await pumpEventQueue();
 
-        expect(controller.unreadablePhotos.value, ['notes.pdf']);
-        expect(controller.error.value, isNull);
+        expect(controller.error.value, isA<ConfigurationException>());
+        expect(controller.error.value!.message, contains('notes.pdf'));
         expect(controller.composer.text, 'Please read this');
         expect(controller.composer.attachments, isEmpty);
         expect(controller.status.value, AIConversationStatus.ready);
         expect(router.asked, isEmpty);
-
-        controller.dismissUnreadablePhotos();
-        expect(controller.unreadablePhotos.value, isEmpty);
-
-        // The next question empties it too.
-        await controller.send('Please read this', attachments: [badFile]);
-        await pumpEventQueue();
-        expect(controller.unreadablePhotos.value, ['notes.pdf']);
-        await controller.send('Never mind');
-        expect(controller.unreadablePhotos.value, isEmpty);
 
         await controller.close();
         controller.dispose();

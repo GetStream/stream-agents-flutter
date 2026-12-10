@@ -43,10 +43,10 @@ const _idlePresence = VoicePresence(agentState: VoiceAgentState.idle);
 const _connectingPresence = VoicePresence(agentState: VoiceAgentState.connecting);
 
 /// Listening voice presence used when a preview voice session starts.
-const _listeningPresence = VoicePresence(agentState: VoiceAgentState.listening, isOnCall: true);
+const _listeningPresence = VoicePresence(agentState: VoiceAgentState.listening);
 
 /// Speaking voice presence used as the default for an already-joined preview voice session.
-const _speakingPresence = VoicePresence(agentState: VoiceAgentState.speaking, isOnCall: true);
+const _speakingPresence = VoicePresence(agentState: VoiceAgentState.speaking);
 
 /// Unified Flutter state holder for a Stream Agents voice call.
 ///

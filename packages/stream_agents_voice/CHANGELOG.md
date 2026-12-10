@@ -3,8 +3,8 @@
 💥 Breaking
 
 - `VoicePresence.statusLabel`, `VoiceSnapshot.statusLabel` and `describeAgentWork` are removed:
-  `voiceStatusLabel(presence, VoiceTranslations.of(context))` says the status in the app's
-  language, and `VoicePresence.isOnCall` tells a call that is on from one that is not.
+  `voiceStatusLabel(presence, VoiceTranslations.of(context), isJoined: ...)` says the status in
+  the app's language.
 - `VoiceControls.startLabel`, `VoiceCaptions.userLabel` and `VoiceCaptions.agentLabel` are nullable
   and default to the translations.
 
@@ -14,12 +14,12 @@
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.
 - `voiceFailureMessage`: a failure the agent reported says which part failed (speech recognition,
-  the model, voice synthesis), as on Kotlin, and `VoiceView` shows it.
+  the model, voice synthesis), and `VoiceView` shows it.
 
 🔄 Changed
 
-- The wording follows Swift's: "Hang up", "Retry", "Microphone permission is required to talk to
-  the agent." The visualizer reads an idle agent as "Ready".
+- New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
+  visualizer reads an idle agent as "Ready".
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 
 ## 0.9.0

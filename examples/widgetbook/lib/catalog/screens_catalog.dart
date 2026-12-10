@@ -250,8 +250,6 @@ WidgetbookComponent _buildVoiceViewComponent() => WidgetbookComponent(
               isCameraEnabled: isCameraEnabled,
               presence: VoicePresence(
                 agentState: agentState,
-                isOnCall:
-                    agentState != VoiceAgentState.idle && agentState != VoiceAgentState.connecting,
                 speaker: audioLevel == null
                     ? null
                     : VoiceSpeaker(isUser: isUserSpeaking, level: audioLevel),
@@ -356,7 +354,6 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
             isJoined: true,
             presence: const VoicePresence(
               agentState: VoiceAgentState.listening,
-              isOnCall: true,
               speaker: VoiceSpeaker(isUser: true, level: 0.42),
             ),
           ),
@@ -386,7 +383,7 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
                       ),
                       Text(
                         'agentState: ${snapshot.agentState.name} '
-                        '(${voiceStatusLabel(snapshot.presence, VoiceTranslations.of(context))})',
+                        '(${voiceStatusLabel(snapshot.presence, VoiceTranslations.of(context), isJoined: snapshot.isJoined)})',
                       ),
                       Text('isJoined: ${snapshot.isJoined} · isMuted: ${snapshot.isMuted}'),
                       Text('audioLevel: ${snapshot.audioLevel.toStringAsFixed(2)}'),

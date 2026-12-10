@@ -235,19 +235,22 @@ String voiceFailureMessage(AgentsException failure, VoiceTranslations translatio
   };
 }
 
-/// What [presence] reads as beneath the visualizer, in [translations]: empty when the call is not
-/// on, as before it starts and once it is over.
-String voiceStatusLabel(VoicePresence presence, VoiceTranslations translations) =>
-    switch (presence.agentState) {
-      VoiceAgentState.idle => presence.isOnCall ? translations.ready : '',
-      VoiceAgentState.connecting => translations.connecting,
-      VoiceAgentState.listening => translations.listening,
-      VoiceAgentState.speaking => translations.speaking,
-      VoiceAgentState.thinking =>
-        presence.activeSkills.isEmpty
-            ? translations.thinking
-            : translations.workingOn(presence.activeSkills),
-    };
+/// What [presence] reads as beneath the visualizer, in [translations]: empty while this device
+/// [isJoined] no call, as before it starts and once it is over.
+String voiceStatusLabel(
+  VoicePresence presence,
+  VoiceTranslations translations, {
+  required bool isJoined,
+}) => switch (presence.agentState) {
+  VoiceAgentState.idle => isJoined ? translations.ready : '',
+  VoiceAgentState.connecting => translations.connecting,
+  VoiceAgentState.listening => translations.listening,
+  VoiceAgentState.speaking => translations.speaking,
+  VoiceAgentState.thinking =>
+    presence.activeSkills.isEmpty
+        ? translations.thinking
+        : translations.workingOn(presence.activeSkills),
+};
 
 /// Pins [translations] for the voice views below it, whatever the locale.
 ///

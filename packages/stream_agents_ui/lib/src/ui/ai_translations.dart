@@ -120,13 +120,6 @@ abstract class AITranslations {
   /// What removes an attachment from the question being written.
   String get removeAttachment;
 
-  /// What shows when a question was not sent because its photos named [names] could not be read.
-  /// A photo without a name is an empty string.
-  String photosNotRead(List<String> names);
-
-  /// What closes a message about something that went wrong.
-  String get dismiss;
-
   /// What shows while the agent thinks, before it says how long for.
   String get thinking;
 
@@ -303,16 +296,6 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get removeAttachment => 'Remove attachment';
-
-  @override
-  String photosNotRead(List<String> names) {
-    final named = names.where((name) => name.trim().isNotEmpty).toList();
-    if (named.isEmpty) return 'Could not read a photo. Send again without it.';
-    return 'Could not read ${named.join(', ')} as a photo. Send again without it.';
-  }
-
-  @override
-  String get dismiss => 'Dismiss';
 
   @override
   String get thinking => 'Thinking…';

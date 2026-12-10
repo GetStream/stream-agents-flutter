@@ -27,9 +27,9 @@ keyed by `Locale.toString()`, as the generative UI renderers' `OpenUITranslation
 `workingOn(List<String>)`) so each language orders it.
 
 `chat`, `state` and `rtc` have no `BuildContext`, so they publish what happened as a value
-(`AIAgentActivity.skills`, `VoicePresence.isOnCall`, `AgentSessionController.unreadablePhotos`) and
-the views say it. `ai_translations_test.dart` and `voice_translations_test.dart` render the views
-under translations that mark every text, and fail on any text they show unmarked.
+(`AIAgentActivity.skills`, `VoicePresence` with `VoiceController.isJoined`) and the views say it.
+`ai_translations_test.dart` and `voice_translations_test.dart` render the views under translations
+that mark every text, and fail on any text they show unmarked.
 
 The English wording is the Swift SDK's (`Localizable.strings` in `GetStream/agents`'
 `sdks/swift/core`), or the Kotlin SDK's (`strings.xml`) where Swift has none. What the agent or
