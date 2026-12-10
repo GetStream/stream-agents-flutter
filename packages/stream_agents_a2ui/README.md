@@ -364,7 +364,7 @@ reaches the sheet a `Modal` opens.
 
 - [Component reference](doc/components.md): each component's properties, what it writes to the data model, how it is
   checked and drawn, and its edge cases.
-- [`flutter_assistant`](https://github.com/GetStream/Agents/tree/main/examples/voice_agents/flutter_assistant): an
+- [`flutter_assistant`](https://github.com/GetStream/stream-agents-flutter/tree/main/examples/flutter_assistant): an
   assistant whose agent answers with cards.
 - The A2UI conformance suites run against this package in the repository's unpublished
   `stream_agents_a2ui_conformance` package.

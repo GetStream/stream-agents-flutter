@@ -353,8 +353,8 @@ String? _failure(Object error) {
     StateError(:final message) => message,
     UnsupportedError(:final message) => message,
     FormatException(:final message) => message,
-    ArgumentError(message: final String message) => message,
-    AssertionError(message: final String message) => message,
+    ArgumentError(:final String message) => message,
+    AssertionError(:final String message) => message,
     Exception() when '$error'.startsWith('Exception: ') => '$error'.substring('Exception: '.length),
     _ => null,
   };

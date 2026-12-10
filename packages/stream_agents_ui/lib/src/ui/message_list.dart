@@ -424,7 +424,7 @@ class _MessageListState extends State<MessageList> {
       return built;
     }
 
-    Widget column = turnView(
+    var column = turnView(
       bottom: 0,
       trailing: [if (showThinkingIndicator) const AITypingIndicatorView(), ?footer],
     );

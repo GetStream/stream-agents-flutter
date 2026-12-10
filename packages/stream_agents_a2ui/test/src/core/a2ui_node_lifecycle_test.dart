@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
 
@@ -9,7 +10,7 @@ void main() {
 
     _dropTitle(processor);
 
-    expect(() => title.addListener(() {}), throwsFlutterError);
+    expect(() => title.addListener(() {}), _throwsDisposed);
   });
 
   test('a node is disposed when its surface is deleted', () {
@@ -17,7 +18,7 @@ void main() {
 
     processor.apply([deletePlanSurface()]);
 
-    expect(() => title.addListener(() {}), throwsFlutterError);
+    expect(() => title.addListener(() {}), _throwsDisposed);
   });
 
   test('a disposed node has no properties', () {
@@ -78,3 +79,7 @@ void _dropTitle(A2UIProcessor processor) {
     ),
   ]);
 }
+
+/// What adding a listener to a disposed notifier throws: a [FlutterError] before Flutter 3.50, a
+/// [StateError] since, where `ChangeNotifier` comes from `package:listen`.
+final _throwsDisposed = throwsA(anyOf(isA<FlutterError>(), isA<StateError>()));

@@ -48,7 +48,7 @@ void main() {
 
     processor.reset();
 
-    expect(() => surface.addListener(() {}), throwsFlutterError);
+    expect(() => surface.addListener(() {}), _throwsDisposed);
   });
 
   test('dispose disposes the surfaces', () {
@@ -57,7 +57,7 @@ void main() {
 
     processor.dispose();
 
-    expect(() => surface.addListener(() {}), throwsFlutterError);
+    expect(() => surface.addListener(() {}), _throwsDisposed);
   });
 
   test('a deleted surface is disposed', () {
@@ -66,7 +66,7 @@ void main() {
 
     processor.apply([_deleteSurface('plan')]);
 
-    expect(() => surface.addListener(() {}), throwsFlutterError);
+    expect(() => surface.addListener(() {}), _throwsDisposed);
   });
 
   test('apply calls nothing more once a callback disposed the processor', () {
@@ -115,3 +115,7 @@ A2UIProcessor _processor() {
   addTearDown(processor.dispose);
   return processor;
 }
+
+/// What adding a listener to a disposed notifier throws: a [FlutterError] before Flutter 3.50, a
+/// [StateError] since, where `ChangeNotifier` comes from `package:listen`.
+final _throwsDisposed = throwsA(anyOf(isA<FlutterError>(), isA<StateError>()));

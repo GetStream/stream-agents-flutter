@@ -50,8 +50,8 @@ void main() {
     expect(openUISortKey('ð'), 'ð');
   });
 
-  // The table is generated; `uv run tool/generate_sort_key_table.py --check` in
-  // `sdks/dart` says whether it is up to date. These are entries each rule makes.
+  // The table is generated; `uv run tool/generate_sort_key_table.py --check` from
+  // the repository root says whether it is up to date. These are entries each rule makes.
   test('the generated table holds an entry of each rule', () {
     expect(sortKeyFolds[0x00E9], 'e'); // é, by decomposition.
     expect(sortKeyFolds[0x01C4], 'dz'); // Ǆ, by decomposition.

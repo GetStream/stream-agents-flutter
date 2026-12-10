@@ -163,7 +163,7 @@ void main() {
       expect(find.text('Card: Ohrid'), findsOneWidget);
     });
 
-    testWidgets("a reply no renderer reads shows its text as markdown", (tester) async {
+    testWidgets('a reply no renderer reads shows its text as markdown', (tester) async {
       start([_reply('m1', AIUIFormat.a2ui)]);
 
       await tester.pumpWidget(app());

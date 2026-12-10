@@ -28,11 +28,11 @@ Each package re-exports the ones below it. The two renderers are added beside `s
 
 | Package | What it provides |
 | --- | --- |
-| [`stream_agents_voice`](stream_agents_voice) | Real-time voice and camera over Stream Video: `VoiceController` (`session.voice`), `VoiceView`, `VoiceGlow`, `VoiceWave`. Re-exports `stream_agents_ui`. |
-| [`stream_agents_a2ui`](stream_agents_a2ui) | `A2UIRenderer`: draws the cards an agent writes in A2UI 1.0. |
-| [`stream_agents_openui`](stream_agents_openui) | `OpenUIRenderer`: draws the cards an agent writes in OpenUI Lang 1.0, charts included. |
-| [`stream_agents_ui`](stream_agents_ui) | Drop-in Material 3 chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, `AITheme`, `AgentSessionController`, and `AIUIHost`, which draws generated UI with the renderers. No WebRTC. |
-| [`stream_agents_core`](stream_agents_core) | The client (`StreamAgents`), sessions, tools (`AgentTool`) and the conversation state, in pure Dart: no Flutter, so it runs in a CLI, on a server or in tests. |
+| [`stream_agents_voice`](packages/stream_agents_voice) | Real-time voice and camera over Stream Video: `VoiceController` (`session.voice`), `VoiceView`, `VoiceGlow`, `VoiceWave`. Re-exports `stream_agents_ui`. |
+| [`stream_agents_a2ui`](packages/stream_agents_a2ui) | `A2UIRenderer`: draws the cards an agent writes in A2UI 1.0. |
+| [`stream_agents_openui`](packages/stream_agents_openui) | `OpenUIRenderer`: draws the cards an agent writes in OpenUI Lang 1.0, charts included. |
+| [`stream_agents_ui`](packages/stream_agents_ui) | Drop-in Material 3 chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, `AITheme`, `AgentSessionController`, and `AIUIHost`, which draws generated UI with the renderers. No WebRTC. |
+| [`stream_agents_core`](packages/stream_agents_core) | The client (`StreamAgents`), sessions, tools (`AgentTool`) and the conversation state, in pure Dart: no Flutter, so it runs in a CLI, on a server or in tests. |
 
 ## Installation
 

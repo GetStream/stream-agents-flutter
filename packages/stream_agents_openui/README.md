@@ -203,7 +203,7 @@ Images load only from web links contained in the program text or given by one of
 what the person types to a server. They load through the renderer's `mediaUrl`, which loads web links unless it is
 given another function.
 
-[`flutter_assistant`](https://github.com/GetStream/Agents/tree/main/examples/voice_agents/flutter_assistant) shows
+[`flutter_assistant`](https://github.com/GetStream/stream-agents-flutter/tree/main/examples/flutter_assistant) shows
 an assistant whose agent answers with cards.
 
 ## Translations
@@ -242,7 +242,7 @@ chart's spoken summary stays English.
 
 The OpenUI Lang 1.0 conformance suites it is tested against are vendored, unchanged, with their license, in the
 repository's
-[`stream_agents_openui_conformance`](https://github.com/GetStream/Agents/tree/main/sdks/dart/stream_agents_openui_conformance)
+[`stream_agents_openui_conformance`](https://github.com/GetStream/stream-agents-flutter/tree/main/packages/stream_agents_openui_conformance)
 package, which isn't published.
 
 ## License

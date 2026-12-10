@@ -312,26 +312,17 @@ List<String> _checkRenderer({
     'stream_agents_voice',
     otherRenderer,
   };
-  const forbiddenSrc = [
-    'package:stream_agents_ui/src/',
-    'package:stream_agents_core/src/',
-  ];
+  const forbiddenSrc = ['package:stream_agents_ui/src/', 'package:stream_agents_core/src/'];
   final areaUri = RegExp('^package:$packageName/src/(\\w+)/');
-  String? areaOfPath(String path) =>
-      RegExp(r'^lib/src/(\w+)/').firstMatch(path)?[1];
+  String? areaOfPath(String path) => RegExp(r'^lib/src/(\w+)/').firstMatch(path)?[1];
 
   final violations = <String>[..._checkPubspec(root, packageName, forbidden)];
 
   for (final directory in const ['lib/', 'test/', 'example/']) {
-    for (final MapEntry(key: path, value: uris) in _directives(
-      root,
-      directory,
-    ).entries) {
+    for (final MapEntry(key: path, value: uris) in _directives(root, directory).entries) {
       for (final uri in uris) {
         if (forbiddenSrc.any(uri.startsWith)) {
-          violations.add(
-            '[$packageName forbidden cross-package src import] $path: $uri',
-          );
+          violations.add('[$packageName forbidden cross-package src import] $path: $uri');
         }
         if (_packageOf(uri) case final pkg? when forbidden.contains(pkg)) {
           violations.add('[$packageName forbidden package import] $path: $uri');
@@ -340,18 +331,13 @@ List<String> _checkRenderer({
     }
   }
 
-  for (final MapEntry(key: path, value: uris) in _directives(
-    root,
-    'lib/',
-  ).entries) {
+  for (final MapEntry(key: path, value: uris) in _directives(root, 'lib/').entries) {
     final area = areaOfPath(path);
     for (final uri in uris) {
       final pkg = _packageOf(uri);
       for (final MapEntry(key: owner, value: packages) in owned.entries) {
         if (packages.contains(pkg) && area != owner) {
-          violations.add(
-            '[$packageName lib/$area foreign third-party package] $path: $uri',
-          );
+          violations.add('[$packageName lib/$area foreign third-party package] $path: $uri');
         }
       }
       if (isolatedArea == null) continue;
@@ -366,13 +352,10 @@ List<String> _checkRenderer({
       }
       if (area == isolatedArea) {
         if (targetsPackage && target != isolatedArea) {
-          violations.add(
-            '[$packageName lib/$isolatedArea imports its package] $path: $uri',
-          );
+          violations.add('[$packageName lib/$isolatedArea imports its package] $path: $uri');
         }
       } else if (target == isolatedArea) {
-        final barrel =
-            'package:$packageName/src/$isolatedArea/$isolatedArea.dart';
+        final barrel = 'package:$packageName/src/$isolatedArea/$isolatedArea.dart';
         final resolved = pkg == packageName
             ? uri
             : 'package:$packageName/${Uri.parse(path).resolve(uri).path.substring('lib/'.length)}';

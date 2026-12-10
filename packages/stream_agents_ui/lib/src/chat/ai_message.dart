@@ -304,6 +304,7 @@ final class AIUIAction {
     final int bytes;
     try {
       bytes = utf8.encode(jsonEncode(toJson())).length;
+      // ignore: avoid_catching_errors, jsonEncode reports a value that isn't JSON this way.
     } on JsonUnsupportedObjectError {
       return 'an action carries only JSON';
     }

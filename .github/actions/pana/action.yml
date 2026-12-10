@@ -23,6 +23,8 @@ runs:
           yq eval '.dependencies.stream_agents_core = {"path": "../stream_agents_core"}' -i packages/stream_agents_ui/pubspec.yaml
           yq eval '.dependencies.stream_agents_core = {"path": "../stream_agents_core"}' -i packages/stream_agents_voice/pubspec.yaml
           yq eval '.dependencies.stream_agents_ui = {"path": "../stream_agents_ui"}' -i packages/stream_agents_voice/pubspec.yaml
+          yq eval '.dependencies.stream_agents_ui = {"path": "../stream_agents_ui"}' -i packages/stream_agents_a2ui/pubspec.yaml
+          yq eval '.dependencies.stream_agents_ui = {"path": "../stream_agents_ui"}' -i packages/stream_agents_openui/pubspec.yaml
 
     - name: 🐦 Setup Flutter
       uses: ./.github/actions/setup-flutter

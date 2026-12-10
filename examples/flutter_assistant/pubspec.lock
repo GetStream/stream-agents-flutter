@@ -1277,7 +1277,7 @@ packages:
   stream_agents_a2ui:
     dependency: "direct main"
     description:
-      path: "../../../sdks/dart/stream_agents_a2ui"
+      path: "../../packages/stream_agents_a2ui"
       relative: true
     source: path
     version: "0.9.0"
@@ -1291,7 +1291,7 @@ packages:
   stream_agents_openui:
     dependency: "direct main"
     description:
-      path: "../../../sdks/dart/stream_agents_openui"
+      path: "../../packages/stream_agents_openui"
       relative: true
     source: path
     version: "0.9.0"

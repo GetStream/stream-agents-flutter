@@ -14,7 +14,7 @@ class _Engine extends AIUIEngine {
   final received = <(String, AIUIDocument)>[];
   final removed = <String>[];
   final asked = <String>[];
-  var disposed = false;
+  bool disposed = false;
 
   @override
   void receive(AIUIDocument document, String messageId) => received.add((messageId, document));

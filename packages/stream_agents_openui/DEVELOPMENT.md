@@ -28,8 +28,8 @@ Beyond the renames the copy script makes:
   `openUISortKey`, is the package's own: it folds case, drops combining marks and folds Latin
   letters by `lib/src/core/runtime/sort_key_table.g.dart`, keeping Japanese, Thai and the
   letters only Vietnamese writes, as before. The table is generated from Unicode's data by
-  `sdks/dart/tool/generate_sort_key_table.py` (Python's `unicodedata`, no download): run
-  `uv run tool/generate_sort_key_table.py` in `sdks/dart` to regenerate it, and `--check` to
+  `tool/generate_sort_key_table.py` (Python's `unicodedata`, no download): run
+  `uv run tool/generate_sort_key_table.py` from the repository root to regenerate it, and `--check` to
   see whether the committed one is out of date. Unlike before, `ß` folds to `ss`, `ſ` to `s`,
   `ĳ` to `ij`, more letters with a hook, curl or stroke fold to their base letter, and two
   non-Latin characters (`ԉ`, `߀`) no longer fold.

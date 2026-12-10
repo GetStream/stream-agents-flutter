@@ -5,7 +5,6 @@
 /// widgets built on it.
 library;
 
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -152,7 +151,7 @@ class _AIUIEnteringState extends State<AIUIEntering> with SingleTickerProviderSt
     final motion = _reduceMotion ? _kFadeDuration : _kSpringDuration;
     final total = delay + motion;
     final controller = _controller = AnimationController(vsync: this, duration: total);
-    unawaited(controller.forward());
+    controller.forward();
     _progress = CurvedAnimation(
       parent: controller,
       curve: Interval(

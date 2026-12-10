@@ -15,6 +15,7 @@ bool isOpenableLink(Uri url, {Set<String> schemes = AIUIHost.defaultLinkSchemes}
   // A host the link spelled with a space is percent-encoded by `Uri`.
   try {
     return !_hasSpaceOrControl(Uri.decodeComponent(url.host));
+    // ignore: avoid_catching_errors, Uri.decodeComponent reports a malformed escape this way.
   } on ArgumentError {
     return false;
   }

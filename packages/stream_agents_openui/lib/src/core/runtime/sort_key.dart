@@ -16,7 +16,7 @@ const _apostrophe = 0x0027;
 ///
 /// Japanese, Thai and the letters only Vietnamese writes keep their marks, as
 /// Stream's API orders names. Other Latin letters fold by [sortKeyFolds], a
-/// table generated from Unicode's data by `sdks/dart/tool/generate_sort_key_table.py`.
+/// table generated from Unicode's data by `tool/generate_sort_key_table.py`.
 String openUISortKey(String value) {
   if (value.isEmpty) return value;
 
