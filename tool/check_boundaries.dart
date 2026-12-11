@@ -44,6 +44,7 @@ void main() {
         ],
         'lib/internal.dart': [
           'src/state/agent_session_controller.dart',
+          'src/ui/contrast.dart',
           'src/ui/session_error_state.dart',
         ],
       },
