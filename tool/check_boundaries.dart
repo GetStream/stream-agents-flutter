@@ -31,7 +31,7 @@ void main() {
       owned: const {
         'chat': ['stream_chat', 'image'],
         'flutter': ['connectivity_plus'],
-        'ui': ['flutter_markdown_plus', 'markdown', 'url_launcher'],
+        'ui': ['flutter_markdown_plus', 'markdown', 'stream_core_flutter', 'url_launcher'],
       },
       expectedTopLevelExports: const {
         'lib/stream_agents_ui.dart': [
@@ -55,7 +55,6 @@ void main() {
         'flutter_webrtc',
         'stream_agents_voice',
         'stream_chat_flutter_ai',
-        'stream_core_flutter',
       },
     ),
     ..._checkLayeredPackage(

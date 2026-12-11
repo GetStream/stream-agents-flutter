@@ -85,7 +85,7 @@ build a completely bespoke UI without ever wiring raw WebSockets, Stream Chat ch
 `AgentSessionController` owns the full lifecycle of a conversation and exposes reactive
 `ValueListenable`s (`messages`, `pendingMessage`, `status`, `activity`, `hasOlderMessages`,
 `isLoadingOlderMessages`, `ratings`, `toolApprovalStates`, `toolAuthorizationStates`) and `composer`
-(`MessageComposerController`) synchronously on frame 1 — with zero external UI kit dependencies:
+(`MessageComposerController`) synchronously on frame 1:
 
 - **Eager mode** (`lazy: false`, default): opens the session on construction (set `autoOpen: false`
   to defer until `open()` is called explicitly).

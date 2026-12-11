@@ -5,6 +5,7 @@
 - Finished tool calls go once the agent writes; a reply keeps its failures.
 - `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and in dark mode a `#565656` edge (`AITheme.dark().composerBorderColor`).
 - Photos queued in `MessageComposer` follow the Agent SDK design: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target.
+- `stream_agents_ui` depends on `stream_core_flutter` again, and draws the photos queued in `MessageComposer` with its composer attachment tile. It is an implementation detail: nothing public takes or exposes a core type, the tiles take their colors from `AITheme` alone, and an app's own `StreamTheme` or `StreamComponentFactory` does not reach them.
 
 ✅ Added
 

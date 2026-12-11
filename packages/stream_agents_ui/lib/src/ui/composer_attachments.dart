@@ -6,6 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_core_flutter/chat.dart'
+    show
+        StreamMessageComposerAttachmentTheme,
+        StreamMessageComposerAttachmentThemeData,
+        StreamMessageComposerMediaAttachment,
+        StreamMessageComposerMediaAttachmentTheme,
+        StreamMessageComposerMediaAttachmentThemeData;
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamComponentBuilders, StreamComponentFactory, StreamTheme;
 
 import 'ai_theme.dart';
 
@@ -40,114 +49,76 @@ class ComposerAttachmentStrip extends StatelessWidget {
 }
 
 /// One queued photo as the Agent SDK design draws it ("Core / Mobile / Attachment / Media
-/// Thumbnail"): a 72 photo with a 12 corner and a hairline edge, 4 inside its slot, and a remove
-/// control on the slot's corner, so the control stands 4 past the photo's top and right edges.
+/// Thumbnail"): a 72 photo with a 12 corner and a hairline edge, 4 inside its 80 slot, and a
+/// remove control on the slot's corner.
+///
+/// stream_core_flutter's [StreamMessageComposerMediaAttachment] draws it, as an implementation
+/// detail: its colors come from [AITheme], and [_CoreTileScope] keeps the app's own Stream theme
+/// and component factory away from it, so nothing an app sets reaches it but [AITheme].
 class _AttachmentThumbnail extends StatelessWidget {
   const _AttachmentThumbnail({required this.attachment, required this.onRemove});
 
   static const slotSize = 80.0;
-  static const _inset = 4.0;
-  static const _photoSize = slotSize - 2 * _inset;
-  static const _radius = BorderRadius.all(Radius.circular(12));
+  static const _photoSize = 72.0;
 
   final ComposerAttachment attachment;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final edge = AITheme.of(context).composerAttachmentBorderColor!;
-    return SizedBox.square(
-      dimension: slotSize,
-      child: Stack(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(_inset),
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                borderRadius: _radius,
-                border: Border.all(color: edge),
-              ),
-              child: ClipRRect(
-                borderRadius: _radius,
-                child: _AttachmentPreview(attachment: attachment, size: _photoSize),
-              ),
-            ),
-          ),
-          Positioned(top: 0, right: 0, child: _RemoveAttachmentButton(onPressed: onRemove)),
-        ],
+    return _CoreTileScope(
+      child: StreamMessageComposerMediaAttachment(
+        onRemovePressed: onRemove,
+        semanticLabel: attachment.name,
+        child: _AttachmentPreview(attachment: attachment, size: _photoSize),
       ),
     );
   }
 }
 
-/// The design's remove control ("Core / Mobile / Attachment / Remove Button"): a 20 circle with a
-/// 2 ring and a small cross, pinned to the top right of a 48 target.
+/// Gives the stream_core_flutter widgets under it core's defaults for the app's brightness, with
+/// the photo edge and remove control colored from [AITheme].
 ///
-/// Its colors come from [AITheme]: by default it is solid and inverts with the appearance (black
-/// on white in light, white on black in dark), so its ring sets it apart from any photo under it.
-class _RemoveAttachmentButton extends StatelessWidget {
-  const _RemoveAttachmentButton({required this.onPressed});
+/// It shadows any [StreamTheme], [StreamComponentFactory] and composer attachment themes an app
+/// has set, so core stays an implementation detail: dropping it for a widget of our own would
+/// change nothing an app can see or set.
+class _CoreTileScope extends StatelessWidget {
+  const _CoreTileScope({required this.child});
 
-  final VoidCallback onPressed;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final aiTheme = AITheme.of(context);
-    final fill = aiTheme.composerAttachmentRemoveBackgroundColor!;
-    final ring = aiTheme.composerAttachmentRemoveBorderColor!;
-    final cross = aiTheme.composerAttachmentRemoveIconColor!;
-    return Semantics(
-      button: true,
-      label: 'Remove attachment',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onPressed,
-        child: SizedBox.square(
-          dimension: 48,
-          child: Align(
-            alignment: Alignment.topRight,
-            child: Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                color: fill,
-                shape: BoxShape.circle,
-                border: Border.all(color: ring, width: 2),
-              ),
-              alignment: Alignment.center,
-              child: CustomPaint(size: const Size.square(16), painter: _SmallCrossPainter(cross)),
-            ),
+    final isDark = theme.brightness == Brightness.dark;
+    final colorScheme = (isDark ? StreamColorScheme.dark() : StreamColorScheme.light()).copyWith(
+      borderOpacitySubtle: aiTheme.composerAttachmentBorderColor,
+      backgroundInverse: aiTheme.composerAttachmentRemoveBackgroundColor,
+      borderOnInverse: aiTheme.composerAttachmentRemoveBorderColor,
+      textOnInverse: aiTheme.composerAttachmentRemoveIconColor,
+    );
+    final streamTheme = StreamTheme(brightness: theme.brightness, colorScheme: colorScheme);
+    return Theme(
+      data: theme.copyWith(
+        extensions: [
+          for (final extension in theme.extensions.values)
+            if (extension is! StreamTheme) extension,
+          streamTheme,
+        ],
+      ),
+      child: StreamComponentFactory(
+        builders: StreamComponentBuilders(),
+        child: StreamMessageComposerAttachmentTheme(
+          data: const StreamMessageComposerAttachmentThemeData(),
+          child: StreamMessageComposerMediaAttachmentTheme(
+            data: const StreamMessageComposerMediaAttachmentThemeData(),
+            child: child,
           ),
         ),
       ),
     );
   }
-}
-
-/// The design's "Icon/xmark-small": two 1.5 strokes with round caps from 5.2 to 10.8 in a 16 box.
-class _SmallCrossPainter extends CustomPainter {
-  const _SmallCrossPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.width / 16;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5 * scale
-      ..strokeCap = StrokeCap.round;
-    const near = 5.2;
-    const far = 10.8;
-    canvas
-      ..drawLine(const Offset(far, near) * scale, const Offset(near, far) * scale, paint)
-      ..drawLine(const Offset(far, far) * scale, const Offset(near, near) * scale, paint);
-  }
-
-  @override
-  bool shouldRepaint(_SmallCrossPainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// A queued attachment's photo, [size] square.
