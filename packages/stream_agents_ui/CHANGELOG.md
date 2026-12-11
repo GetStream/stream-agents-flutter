@@ -19,6 +19,19 @@
   `AITranslations.of(context)`.
 - Photos that could not be read fail the send with `UnreadablePhotosException`, said with
   `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
+- A question that failed to send stays shown with the error, rather than going back to the
+  composer: Retry sends it again and Dismiss takes it back. One whose photos could not be read
+  offers no Retry, and Dismiss puts it back in the composer without those photos.
+- `AgentSessionController.sendUIAction` sends the action as the person's next question, its label
+  with `uiAction`, as `send` does: it shows, fails and is retried like one, and no longer waits for
+  the agent to be idle or throws what failed. It still waits for a session that is opening.
+- `AgentSessionController.retry` acts on the error shown: it sends again a question that failed to
+  send, loads again older messages that failed to load, and otherwise opens the session again. An
+  error trying again cannot help with (`canRetry` false) is dismissed instead.
+- `AITranslations` has two new texts to supply: `agentCouldNotAnswer` and `dismiss`.
+- A send that failed while offline shows in the error banner, with Retry and Dismiss, rather than
+  in `OfflineBanner`.
+- `AIStatusBanner.onAction` is optional: the banner shows no action button without it.
 
 Migrating:
 
@@ -62,6 +75,16 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
   attached photo, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
+- The error banner above the composer has a Dismiss button, `AITranslations.dismiss`, for a failed
+  send, the agent failing to answer, a failed load of older messages, and a new conversation that
+  failed to open while a question waited, which the next send opens again. An existing
+  conversation that failed to open keeps its failure until it is retried.
+- The agent failing to answer shows in the error banner, "The agent couldn't answer."
+  (`AITranslations.agentCouldNotAnswer`), with Dismiss and no Retry.
+- `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
+  app's own banner to offer Dismiss, and `canRetry`: whether `retry` can help with it.
+- `AgentSessionController.send(uiAction:)` and `AIRequestContext.uiAction`.
+- A failed load of older messages shows in the error banner.
 - `AgentSessionView.composerTrailingBuilder`, which builds a widget placed after the default
   composer's field.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
@@ -79,12 +102,18 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   where they were blank. To keep them blank, pass `emptyContent: const SizedBox.shrink()` to
   `MessageList`, or `emptyBuilder: (_) => const SizedBox.shrink()` to `AgentSessionView`.
 - Finished tool calls go once the agent writes; a reply keeps its failures.
+- A Stream Chat failure reads as its own message instead of its fields:
+  "could not get through: Connect failed with error: "api_key not valid"" rather than a
+  `StreamWebSocketError(…, data: ErrorResponse(…))` dump.
+- The error banner above the composer is a tint of the error color with a hairline of it, with a
+  filled error icon, the message in the primary text color at 13, and Retry and Dismiss as text
+  buttons.
 - `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and an edge in `borderDefault`, `#565656` in dark mode.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
-- A failure the agent reported, or Stream Video answered with, is never taken for being offline,
-  whatever its message says.
+- A failure the agent reported, or Stream Video or Stream Chat's server answered with, is never
+  taken for being offline, whatever its message says.
 - New wording: "Ask anything", "Add attachments", "Send", "Scroll to latest", "Thought process",
   "Cancelled" for a declined tool call, "Your answer couldn't be sent. Try again." and
   "Authorization didn't complete. Please try again."
@@ -93,6 +122,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🐞 Fixed
 
+- The composer no longer stays on stop when the reply comes in through Stream Chat while the
+  session's socket is down.
 - `MessageList`'s `emptyContent` scrolls rather than overflowing when it is taller than the room left for it.
 - Photos scrolled to the side of `MessageComposer`'s field go under its rounded corners and edge, rather than over them.
 - `MessageComposer` shows a photo added with `ComposerAttachment.fromLoader`, rather than a placeholder, and reads it once for both the preview and the send. A read that fails is tried again.

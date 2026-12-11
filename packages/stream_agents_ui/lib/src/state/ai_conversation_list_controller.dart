@@ -1,10 +1,8 @@
-// Sibling Flutter package bridging internal hooks in stream_agents_core.
-// ignore_for_file: invalid_use_of_internal_member
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 
 /// Paginated, race-safe state holder for listing, searching, and managing conversation history.
 ///
@@ -83,7 +81,7 @@ final class AIConversationListController extends ChangeNotifier {
       notifyListeners();
     } on Object catch (error) {
       if (_disposed || requestId != _requestId) return;
-      _error = AgentsException.reporting(error);
+      _error = reportingFailure(error);
       _isLoading = false;
       notifyListeners();
     }
@@ -116,7 +114,7 @@ final class AIConversationListController extends ChangeNotifier {
       notifyListeners();
     } on Object catch (error) {
       if (_disposed || requestId != _requestId) return;
-      _error = AgentsException.reporting(error);
+      _error = reportingFailure(error);
       _isLoadingMore = false;
       notifyListeners();
     }
@@ -167,7 +165,7 @@ final class AIConversationListController extends ChangeNotifier {
         restored.insert(insertAt, removed);
         _items = List.unmodifiable(restored);
       }
-      _error = AgentsException.reporting(error);
+      _error = reportingFailure(error);
       notifyListeners();
     }
   }
@@ -198,7 +196,7 @@ final class AIConversationListController extends ChangeNotifier {
       return updated;
     } on Object catch (error) {
       if (!_disposed) {
-        _error = AgentsException.reporting(error);
+        _error = reportingFailure(error);
         notifyListeners();
       }
       rethrow;

@@ -116,7 +116,7 @@ final session = AgentSessionController(
   ),
 );
 
-// Trigger an interactive generated UI action once the agent is idle:
+// Send what the person did in a reply's generated UI, as their next question:
 await session.sendUIAction(action);
 ```
 

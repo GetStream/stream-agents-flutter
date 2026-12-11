@@ -102,15 +102,19 @@ final class RouterException extends AgentsException {
 /// On a voice session it is also whatever Stream Video, the microphone or the camera threw,
 /// which [cause] says.
 final class TransportException extends AgentsException {
-  /// Creates a transport exception wrapping [cause].
-  const TransportException(this.cause) : sent = true;
+  /// Creates a transport exception wrapping [cause], which [description] says in words when
+  /// its own `toString` does not, such as an error whose text is its fields.
+  const TransportException(this.cause, {this.description}) : sent = true;
 
   /// A failure for a request that [sent] says did or did not start going out.
   @internal
-  const TransportException.internal(this.cause, {required this.sent});
+  const TransportException.internal(this.cause, {required this.sent}) : description = null;
 
   /// What failed: the HTTP client's or socket's error, or what Stream Video or the device threw.
   final Object cause;
+
+  /// What [cause] says, in its own words. Null to read them from [cause].
+  final String? description;
 
   /// Whether the HTTP wire's request may have reached the router.
   ///
@@ -121,7 +125,8 @@ final class TransportException extends AgentsException {
   final bool sent;
 
   @override
-  String get message => 'could not get through: ${withoutCredentials(_words(cause))}';
+  String get message =>
+      'could not get through: ${withoutCredentials(description ?? _words(cause))}';
 
   @override
   String toString() => 'TransportException: $message';
