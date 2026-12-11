@@ -101,7 +101,8 @@ abstract class AITranslations {
   /// What stops dictating a question.
   String get stopDictation;
 
-  /// What starts talking to the agent.
+  /// What starts talking to the agent: the label for the app's own voice button, such as one
+  /// built with `AgentSessionView.composerTrailingBuilder`.
   String get startVoice;
 
   /// What sends a question.

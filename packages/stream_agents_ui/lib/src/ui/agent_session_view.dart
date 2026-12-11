@@ -26,8 +26,8 @@ import 'tool_calls_panel.dart';
 /// Handles initial connection loading, full-screen connection failure and offline banners,
 /// reconnecting status banners, quick-reply suggestion chips, live [ToolCallsPanel] and
 /// [AITypingIndicatorView] footers, optional generative UI via [uiBuilder], custom code fences via
-/// [fenceBuilder], pluggable attachment/dictation hooks, and an optional voice handoff button —
-/// working out of the box inside any plain [MaterialApp].
+/// [fenceBuilder], pluggable attachment/dictation hooks, and a slot for the app's own widget
+/// after the composer's field — working out of the box inside any plain [MaterialApp].
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -125,6 +125,9 @@ class AgentSessionView extends StatelessWidget {
 
   /// Builds a widget placed after the default [MessageComposer]'s field, such as the app's own
   /// button into voice. Forwarded to [MessageComposer.trailing].
+  ///
+  /// Built once each time the view builds, not on each session change. Ignored when
+  /// [messageComposerBuilder] is set.
   final WidgetBuilder? composerTrailingBuilder;
 
   /// Optional pluggable attachment picker callback forwarded to [MessageComposer].

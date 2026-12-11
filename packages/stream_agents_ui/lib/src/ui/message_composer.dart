@@ -134,6 +134,10 @@ class MessageComposer extends StatefulWidget {
   final TextInputAction textInputAction;
 
   /// Whether sending is permitted while the agent is generating a reply.
+  ///
+  /// When it is, the composer shows no stop button: the send button shows whenever there is
+  /// something to send, and nothing shows for an empty field. The send button is hidden too while
+  /// the composer is disabled.
   final bool allowSendWhileGenerating;
 
   /// Optional explicit enabled override. Defaults to `session.canSend` or `true`.

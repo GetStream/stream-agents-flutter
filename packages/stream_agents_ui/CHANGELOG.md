@@ -62,10 +62,12 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
   attached photo, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
+- `AgentSessionView.composerTrailingBuilder`, which builds a widget placed after the default
+  composer's field.
 
 🔄 Changed
 
-- `MessageComposer`'s send button shows only when there is text or a photo to send, rather than faded.
+- `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded. With `allowSendWhileGenerating`, there is no stop button.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
 - Finished tool calls go once the agent writes; a reply keeps its failures.
@@ -80,11 +82,6 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   "Authorization didn't complete. Please try again."
 - An approval the agent gave no title reads the tool's name, or "Approve action" without one,
   rather than "Allow … ?".
-
-✅ Added
-
-- `AgentSessionView.composerTrailingBuilder`, which builds a widget placed after the default
-  composer's field.
 
 🐞 Fixed
 
