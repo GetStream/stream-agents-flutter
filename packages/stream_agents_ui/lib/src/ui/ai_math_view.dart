@@ -91,11 +91,14 @@ class AIMathView extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      margin: EdgeInsets.symmetric(vertical: context.streamSpacing.xs),
+      padding: EdgeInsets.symmetric(
+        horizontal: context.streamSpacing.md,
+        vertical: context.streamSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: colors.backgroundSurfaceSubtle,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.all(context.streamRadius.lg),
         border: Border.all(color: colors.borderSubtle),
       ),
       child: Center(

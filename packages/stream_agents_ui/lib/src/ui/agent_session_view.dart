@@ -557,7 +557,10 @@ class _DefaultReconnectingBanner extends StatelessWidget {
                 ),
               ),
             ),
-            Text('Reconnecting…', style: TextStyle(color: colors.textSecondary, fontSize: 12)),
+            Text(
+              'Reconnecting…',
+              style: context.streamTextTheme.metadataDefault.copyWith(color: colors.textSecondary),
+            ),
           ],
         ),
       ),

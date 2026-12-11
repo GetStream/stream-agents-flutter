@@ -67,10 +67,8 @@ class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
                 widget.text,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: context.streamTextTheme.metadataEmphasis.copyWith(
                   color: colors.textSecondary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
