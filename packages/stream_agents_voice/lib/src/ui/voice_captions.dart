@@ -4,6 +4,7 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_theme.dart';
+import 'voice_translations.dart';
 
 /// Closed-caption overlay for spoken agent and user turns.
 ///
@@ -20,8 +21,8 @@ class VoiceCaptions extends StatefulWidget {
     this.backgroundColor,
     this.padding,
     this.showSpeaker = true,
-    this.userLabel = 'You',
-    this.agentLabel = 'Agent',
+    this.userLabel,
+    this.agentLabel,
   }) : voice = null,
        assert(maxLines >= 1, 'maxLines must be at least 1');
 
@@ -35,8 +36,8 @@ class VoiceCaptions extends StatefulWidget {
     this.backgroundColor,
     this.padding,
     this.showSpeaker = true,
-    this.userLabel = 'You',
-    this.agentLabel = 'Agent',
+    this.userLabel,
+    this.agentLabel,
   }) : caption = null,
        assert(maxLines >= 1, 'maxLines must be at least 1');
 
@@ -65,11 +66,13 @@ class VoiceCaptions extends StatefulWidget {
   /// Whether to show the speaker label ([userLabel] or [agentLabel]) above the transcript.
   final bool showSpeaker;
 
-  /// Label shown when [VoiceCaption.isUser] is `true` and [showSpeaker] is `true`.
-  final String userLabel;
+  /// Label shown when [VoiceCaption.isUser] is `true` and [showSpeaker] is `true`. Defaults to
+  /// [VoiceTranslations.you].
+  final String? userLabel;
 
-  /// Label shown when [VoiceCaption.isUser] is `false` and [showSpeaker] is `true`.
-  final String agentLabel;
+  /// Label shown when [VoiceCaption.isUser] is `false` and [showSpeaker] is `true`. Defaults to
+  /// [VoiceTranslations.agent].
+  final String? agentLabel;
 
   /// Returns the trailing portion of [text] that fits within [maxLines] at [maxWidth] in [style],
   /// prefixed with an ellipsis (`…`) when earlier words are omitted.
@@ -185,7 +188,10 @@ class _VoiceCaptionsState extends State<VoiceCaptions> {
         widget.speakerStyle ??
         voiceTheme.captionSpeakerStyle ??
         const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600);
-    final speakerLabel = caption.isUser ? widget.userLabel : widget.agentLabel;
+    final translations = VoiceTranslations.of(context);
+    final speakerLabel = caption.isUser
+        ? widget.userLabel ?? translations.you
+        : widget.agentLabel ?? translations.agent;
     final background =
         widget.backgroundColor ??
         voiceTheme.captionBackgroundColor ??

@@ -4,6 +4,7 @@ import 'package:meta/meta.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 
 /// Compact inline row displaying a single [AIToolCallPart] step inside an assistant message.
 class AIToolCallView extends StatelessWidget {
@@ -21,7 +22,7 @@ class AIToolCallView extends StatelessWidget {
   Widget build(BuildContext context) {
     final aiTheme = AITheme.of(context);
     final durationText = !call.isDeclined && call.duration != null
-        ? formatToolCallDuration(call.duration!)
+        ? AITranslations.of(context).toolCallDuration(call.duration!, running: false)
         : null;
 
     return DecoratedBox(
@@ -103,20 +104,29 @@ class ToolCallRowContent extends StatelessWidget {
     final textSecondary = theme.textSecondaryColor ?? cs.onSurfaceVariant;
     final textTertiary = theme.textTertiaryColor ?? textSecondary;
 
-    final title = call.displayName.isEmpty ? 'Tool call' : call.displayName;
-    final summary = call.isDeclined ? 'Declined' : call.summaryText;
+    final translations = AITranslations.of(context);
+    final title = call.displayName.isEmpty ? translations.toolCall : call.displayName;
+    final summary = call.isDeclined ? translations.cancelled : call.summaryText;
 
     final Widget indicator;
+    final String status;
     if (call.isDeclined || call.status == AIToolCallStatus.cancelled) {
+      status = translations.cancelled;
       indicator = Icon(Icons.block_rounded, size: iconSize, color: textTertiary);
     } else if (call.status == AIToolCallStatus.completed) {
+      status = translations.toolCompleted;
       indicator = Icon(Icons.check_rounded, size: iconSize, color: success);
     } else if (call.status == AIToolCallStatus.failed) {
+      status = translations.toolFailed;
       indicator = Icon(Icons.close_rounded, size: iconSize, color: error);
     } else if (call.status == AIToolCallStatus.awaitingApproval ||
         call.status == AIToolCallStatus.awaitingAuthorization) {
+      status = call.status == AIToolCallStatus.awaitingApproval
+          ? translations.toolAwaitingApproval
+          : translations.toolAwaitingSignIn;
       indicator = Icon(Icons.pending_actions_rounded, size: iconSize, color: warning);
     } else {
+      status = translations.toolRunning;
       indicator = SizedBox.square(
         dimension: iconSize - 2,
         child: CircularProgressIndicator(strokeWidth: 2, color: primary),
@@ -157,7 +167,12 @@ class ToolCallRowContent extends StatelessWidget {
       children: [
         SizedBox.square(
           dimension: iconSize + 2,
-          child: Center(child: indicator),
+          child: Center(
+            child: Semantics(
+              label: status,
+              child: ExcludeSemantics(child: indicator),
+            ),
+          ),
         ),
         if (expandTitle) Expanded(child: textColumn) else Flexible(child: textColumn),
         if (canRetry)
@@ -170,7 +185,7 @@ class ToolCallRowContent extends StatelessWidget {
               textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
             onPressed: () => onRetryAuthorization!(call),
-            child: const Text('Try again'),
+            child: Text(AITranslations.of(context).tryAgain),
           ),
         ?durationWidget,
       ],

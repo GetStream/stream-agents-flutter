@@ -12,10 +12,29 @@ Inside `stream_agents_ui` and `stream_agents_voice`, internal areas are strictly
 | `stream_agents_ui` / `chat` | Direct Stream Chat channel sync (`session.chat()`), `AIMessage`, `MessagePart`, `AISource`, `AIUIDocument`, `ComposerAttachment`, `ChatOption`, `LiveReasoning`, and `LiveUI` |
 | `stream_agents_ui` / `flutter` | Flutter app-lifecycle + connectivity reconnection (`StreamAgentsFlutter.ensureInitialized()`) and `FileGuestStore` |
 | `stream_agents_ui` / `state` | Unified Flutter state holders (`AgentSessionController`, `AIConversationListController`, `MessageComposerController`) |
-| `stream_agents_ui` / `ui` | Self-contained Material 3 chat UI: `AgentSessionView`, `MessageList`, `MessageComposer`, `AgentSessionBuilder`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`, `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`, `ToolCallsPanel`, `SuggestionsView`, `SourcesRow`, `SessionErrorState`, `OfflineBanner`, and `AITheme` |
+| `stream_agents_ui` / `ui` | Self-contained Material 3 chat UI: `AgentSessionView`, `MessageList`, `MessageComposer`, `AgentSessionBuilder`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`, `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`, `ToolCallsPanel`, `SuggestionsView`, `SourcesRow`, `SessionErrorState`, `OfflineBanner`, `AITheme`, and `AITranslations` |
 | `stream_agents_voice` / `rtc` | Stream Video call lifecycle (`VoiceSession`), camera capture, smoothed speaker detection, `VoiceAgentState`, `VoicePresence`, and paced `VoiceCaptionTracker` |
 | `stream_agents_voice` / `state` | Unified voice state holder (`VoiceController`) and `session.voice` (`AgentSessionVoice`) handoff |
-| `stream_agents_voice` / `ui` | Drop-in voice screen (`VoiceView`), GLSL visualizers (`VoiceGlow`, `VoiceWave`), headless builder (`VoiceBuilder`), voice theming (`VoiceTheme`), and building blocks (`VoiceIndicator`, `VoiceControls`, `VoiceCameraPreview`, `VoiceCaptions`, `VoiceToolApprovalCard`) |
+| `stream_agents_voice` / `ui` | Drop-in voice screen (`VoiceView`), GLSL visualizers (`VoiceGlow`, `VoiceWave`), headless builder (`VoiceBuilder`), voice theming (`VoiceTheme`), and building blocks (`VoiceIndicator`, `VoiceControls`, `VoiceCameraPreview`, `VoiceCaptions`, `VoiceToolApprovalCard`), and `VoiceTranslations` |
+
+## Translations
+
+Every text a view draws or reads out that the agent didn't write comes from `AITranslations`
+(`stream_agents_ui`) or `VoiceTranslations` (`stream_agents_voice`), never a literal. Each is an
+abstract class with an English `Default…`, a `…Scope` (an `InheritedTheme`) and a `…Delegate`
+keyed by `Locale.toString()`, as the generative UI renderers' `OpenUITranslations` and
+`A2UITranslations` are. A text with a value is a method (`thoughtFor(Duration)`,
+`workingOn(List<String>)`) so each language orders it.
+
+`chat`, `state` and `rtc` have no `BuildContext`, so they publish what happened as a value
+(`AIAgentActivity.skills`, `VoicePresence` with `VoiceController.isJoined`) and the views say it.
+`ai_translations_test.dart` and `voice_translations_test.dart` render the views under translations
+that mark every text, and fail on any text they show unmarked.
+
+The English wording is the Swift SDK's (`Localizable.strings` in `GetStream/agents`'
+`sdks/swift/core`), or the Kotlin SDK's (`strings.xml`) where Swift has none. What the agent or
+router wrote (a tool's display title, an error's message) is shown as written; a tool's name
+without a title is put in words, as Swift's `humanized` and Kotlin's `humanizeToolName` do.
 
 ## Local Development
 

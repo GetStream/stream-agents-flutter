@@ -8,5 +8,6 @@ export 'voice_captions.dart';
 export 'voice_theme.dart';
 export 'voice_tool_approval_card.dart';
 export 'voice_tool_calls.dart';
+export 'voice_translations.dart';
 export 'voice_view.dart';
 export 'voice_visualizations.dart';

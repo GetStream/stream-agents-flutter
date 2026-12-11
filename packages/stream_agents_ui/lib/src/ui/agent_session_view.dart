@@ -10,6 +10,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'agent_session_builder.dart';
 import 'ai_markdown_body.dart';
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
@@ -347,7 +348,10 @@ class AgentSessionView extends StatelessWidget {
               if (activeError != null) {
                 return AIStatusBanner(
                   icon: Icons.error_outline_rounded,
-                  message: activeError.message,
+                  message: userFacingErrorMessage(
+                    activeError,
+                    translations: AITranslations.of(context),
+                  ),
                   onAction: _retry,
                 );
               }
@@ -387,23 +391,31 @@ class _DefaultConversationFooter extends StatelessWidget {
     final retryAuth = controller.hasSignInHandler
         ? (AIToolCallPart call) => unawaited(controller.authorizeTool(call))
         : null;
-    return _SessionSelector<({List<AIToolCallPart> calls, String? typingText})>(
+    return _SessionSelector<
+      ({List<AIToolCallPart> calls, AIAgentActivity? activity, bool thinking})
+    >(
       controller: controller,
-      equals: (a, b) => a.typingText == b.typingText && listEquals(a.calls, b.calls),
+      equals: (a, b) =>
+          a.activity == b.activity && a.thinking == b.thinking && listEquals(a.calls, b.calls),
       select: (ctrl) {
         final calls = _pendingFooterToolCalls(ctrl);
-        String? activityText;
-        if (ctrl.status.value.isAnswering) {
-          activityText = ctrl.activity.value?.text;
-          if (activityText == null && calls.isEmpty && !_latestTurnHasVisibleAssistant(ctrl)) {
-            activityText = 'Thinking…';
-          }
-        }
-        return (calls: calls, typingText: activityText);
+        final answering = ctrl.status.value.isAnswering;
+        final activity = answering ? ctrl.activity.value : null;
+        final shown =
+            activity?.text != null ||
+            (activity?.skills.isNotEmpty ?? false) ||
+            activity?.state == AIAgentActivityState.checkingExternalSources;
+        final thinking =
+            answering && !shown && calls.isEmpty && !_latestTurnHasVisibleAssistant(ctrl);
+        return (calls: calls, activity: shown ? activity : null, thinking: thinking);
       },
       builder: (context, state, _) {
         final hasCalls = state.calls.isNotEmpty;
-        final typingText = state.typingText;
+        final typingText = _typingText(
+          state.activity,
+          thinking: state.thinking,
+          translations: AITranslations.of(context),
+        );
         if (hasCalls && typingText != null) {
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -432,6 +444,19 @@ class _DefaultConversationFooter extends StatelessWidget {
       },
     );
   }
+
+  // What the typing indicator says: the agent's own words, the skills it uses, that it checks
+  // sources, or that it thinks; null when it shows nothing.
+  String? _typingText(
+    AIAgentActivity? activity, {
+    required bool thinking,
+    required AITranslations translations,
+  }) => switch (activity) {
+    AIAgentActivity(:final text?) => text,
+    AIAgentActivity(:final skills) when skills.isNotEmpty => translations.workingOn(skills),
+    AIAgentActivity() => translations.checkingSources,
+    null => thinking ? translations.thinking : null,
+  };
 
   List<AIToolCallPart> _pendingFooterToolCalls(AgentSessionController ctrl) {
     final activeToolCalls = ctrl.activeToolCalls.value;
@@ -539,7 +564,7 @@ class _DefaultReconnectingBanner extends StatelessWidget {
               child: CircularProgressIndicator.adaptive(strokeWidth: 2),
             ),
             Text(
-              'Reconnecting…',
+              AITranslations.of(context).reconnecting,
               style: TextStyle(color: aiTheme.textSecondaryColor, fontSize: 12),
             ),
           ],

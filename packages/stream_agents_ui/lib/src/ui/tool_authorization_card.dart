@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 
 /// Interactive Material 3 card prompting the user to connect an external OAuth provider for a tool
 /// call (e.g. `"Connect Gmail"` / `"Not now"`), with expiry awareness.
@@ -64,10 +65,11 @@ class ToolAuthorizationCard extends StatelessWidget {
         authorization.status == AIToolAuthorizationStatus.failed ||
         state is AIToolAuthorizationFailed;
 
+    final translations = AITranslations.of(context);
     final connectLabel =
         authorization.providerName != null && authorization.providerName!.trim().isNotEmpty
-        ? 'Connect ${authorization.providerName!.trim()}'
-        : 'Connect';
+        ? translations.connectTo(authorization.providerName!.trim())
+        : translations.connect;
 
     return Semantics(
       container: true,
@@ -105,29 +107,26 @@ class ToolAuthorizationCard extends StatelessWidget {
               if (authorization.message case final msg? when msg.trim().isNotEmpty)
                 Text(msg.trim(), style: TextStyle(color: textSecondary, fontSize: 13, height: 1.4)),
               if (hasFailed)
-                Text(
-                  'Connection did not finish. Please try again.',
-                  style: TextStyle(color: error, fontSize: 12),
-                ),
+                Text(translations.signInFailed, style: TextStyle(color: error, fontSize: 12)),
               if (isConnected)
                 Row(
                   spacing: 6,
                   children: [
                     Icon(Icons.check_circle_rounded, size: 15, color: success),
                     Text(
-                      'Connected',
+                      translations.connected,
                       style: TextStyle(color: success, fontSize: 12, fontWeight: FontWeight.w500),
                     ),
                   ],
                 )
               else if (isDeclined)
                 Text(
-                  'Declined',
+                  translations.declined,
                   style: TextStyle(color: textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
                 )
               else if (expired)
                 Text(
-                  'This sign-in link has expired.',
+                  translations.signInExpired,
                   style: TextStyle(color: textSecondary, fontSize: 12),
                 )
               else
@@ -149,7 +148,7 @@ class ToolAuthorizationCard extends StatelessWidget {
                                 dimension: 14,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            : const Text('Not now'),
+                            : Text(translations.notNow),
                       ),
                     if (onConnect != null)
                       FilledButton(
