@@ -64,6 +64,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - "Checking sources…" while the agent checks outside sources without naming a skill.
 - `AgentSessionView.composerTrailingBuilder`, which builds a widget placed after the default
   composer's field.
+- `UserMessageItem.isPending` and `MessageAttachmentsView.isPending`: while the message is still
+  being sent, a photo with nothing to show yet shows a photo placeholder rather than a broken image.
 
 🔄 Changed
 
