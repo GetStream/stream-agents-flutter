@@ -73,6 +73,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded. With `allowSendWhileGenerating`, there is no stop button.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
+- `MessageList` and `AgentSessionView` show `DefaultSessionEmptyState` before the first message,
+  where they were blank. To keep them blank, pass `emptyContent: const SizedBox.shrink()` to
+  `MessageList`, or `emptyBuilder: (_) => const SizedBox.shrink()` to `AgentSessionView`.
 - Finished tool calls go once the agent writes; a reply keeps its failures.
 - `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and an edge in `borderDefault`, `#565656` in dark mode.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
