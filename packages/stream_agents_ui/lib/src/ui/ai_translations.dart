@@ -95,11 +95,11 @@ abstract class AITranslations {
   /// What adds an attachment to a question.
   String get addAttachment;
 
-  /// What opens the composer's options, such as its chat options and attachments.
-  String get options;
+  /// The composer's attach menu item that takes a photo with the camera.
+  String get camera;
 
-  /// What picks photos to attach.
-  String get addPhotos;
+  /// The composer's attach menu item that picks photos from the library.
+  String get photos;
 
   /// What starts dictating a question.
   String get startDictation;
@@ -282,10 +282,10 @@ class DefaultAITranslations extends AITranslations {
   String get addAttachment => 'Add attachments';
 
   @override
-  String get options => 'Options';
+  String get camera => 'Camera';
 
   @override
-  String get addPhotos => 'Add photos';
+  String get photos => 'Photos';
 
   @override
   String get startDictation => 'Dictate';

@@ -9,16 +9,17 @@ import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'ai_translations.dart';
+import 'composer_attach_menu.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
+import 'composer_media_picker.dart';
 import 'composer_theme.dart';
 import 'contrast.dart';
 import 'token_text_selection.dart';
 
-/// Callback invoked when the user taps the attachment button in [MessageComposer].
+/// Picks the photos for [MessageComposer]'s Photos item in place of the system photo picker.
 ///
-/// Return the attachments selected by your picker (e.g. `image_picker` or `file_picker`), or an
-/// empty list / `null` if cancelled.
+/// Return the attachments picked, or an empty list / `null` if cancelled.
 typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildContext context);
 
 /// Callback invoked when the user submits a message from a standalone [MessageComposer].
@@ -29,9 +30,13 @@ typedef AIComposerSendCallback =
 /// standalone [MessageComposerController]).
 ///
 /// Supports multiline pill input, Send/Stop morphing, queued [ComposerAttachment] previews with
-/// removal chips, selectable [ChatOption] chips (such as `"Think harder"`), pluggable
-/// [onPickAttachments] and [onDictate] speech hooks (forcing zero native plugins), and optional
-/// [leading], [trailing], and [inputWrapper] slots.
+/// removal chips, selectable [ChatOption] chips (such as `"Think harder"`), a pluggable
+/// [onDictate] speech hook, and optional [leading], [trailing], and [inputWrapper] slots.
+///
+/// Its `+` button opens the attach menu above it, its first items nearest the button: Camera,
+/// where the device has one, then Photos, which opens the system photo picker, then the
+/// [MessageComposerController.chatOptions]. Tapping the button again or anywhere outside the menu
+/// closes it. Set [enableAttachments] to `false` to show no `+` button.
 ///
 /// It draws no voice button of its own: an app that offers voice puts its own button in
 /// [trailing].
@@ -40,6 +45,7 @@ class MessageComposer extends StatefulWidget {
   const MessageComposer({
     super.key,
     required AgentSessionController this.session,
+    this.enableAttachments = true,
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
@@ -67,6 +73,7 @@ class MessageComposer extends StatefulWidget {
     required MessageComposerController this.controller,
     this.onSend,
     this.onStop,
+    this.enableAttachments = true,
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
@@ -99,8 +106,11 @@ class MessageComposer extends StatefulWidget {
   /// Stop callback when constructed via [MessageComposer.standalone].
   final VoidCallback? onStop;
 
-  /// Optional pluggable attachment picker callback. Renders an add-attachment `+` button when
-  /// non-null (or when [MessageComposerController.chatOptions] is non-empty).
+  /// Whether the composer shows its `+` button and the attach menu it opens. Defaults to `true`.
+  final bool enableAttachments;
+
+  /// Picks the photos for the attach menu's Photos item in place of the system photo picker, such
+  /// as a picker of the app's own.
   final AIAttachmentPicker? onPickAttachments;
 
   /// Optional pluggable speech-to-text dictation callback. Renders a microphone button when
@@ -170,9 +180,15 @@ class _MessageComposerState extends State<MessageComposer> {
   late final Listenable _actionListenable;
   late final Listenable _controlsEnabledListenable;
 
+  final _menuController = OverlayPortalController();
+  final _menuLink = LayerLink();
+  final _menuOpenNotifier = ValueNotifier<bool>(false);
+  bool _hasCamera = false;
+
   @override
   void initState() {
     super.initState();
+    if (widget.enableAttachments) unawaited(_checkCamera());
     final composer = _composer;
     _enabledNotifier = ValueNotifier<bool>(_isEnabled);
     _hasContentNotifier = ValueNotifier<bool>(composer.hasContent);
@@ -202,8 +218,15 @@ class _MessageComposerState extends State<MessageComposer> {
       oldWidget.session?.removeListener(_syncSessionState);
       widget.session?.addListener(_syncSessionState);
     }
+    if (widget.enableAttachments && !oldWidget.enableAttachments) unawaited(_checkCamera());
+    if (!widget.enableAttachments) _closeMenu();
     _syncComposerState();
     _syncSessionState();
+  }
+
+  Future<void> _checkCamera() async {
+    final hasCamera = await ComposerMediaPicker.instance.hasCamera();
+    if (mounted) _hasCamera = hasCamera;
   }
 
   @override
@@ -215,6 +238,7 @@ class _MessageComposerState extends State<MessageComposer> {
     _isGeneratingNotifier.dispose();
     _attachmentsNotifier.dispose();
     _selectedOptionNotifier.dispose();
+    _menuOpenNotifier.dispose();
     super.dispose();
   }
 
@@ -224,10 +248,12 @@ class _MessageComposerState extends State<MessageComposer> {
     _isGeneratingNotifier.value = composer.isGenerating;
     _attachmentsNotifier.value = composer.attachments;
     _selectedOptionNotifier.value = composer.selectedChatOption;
+    if (composer.isGenerating) _closeMenu();
   }
 
   void _syncSessionState() {
     _enabledNotifier.value = _isEnabled;
+    if (!_isEnabled) _closeMenu();
   }
 
   void _handleSend() {
@@ -253,72 +279,94 @@ class _MessageComposerState extends State<MessageComposer> {
     }
   }
 
-  Future<void> _handlePickAttachments() async {
-    final picker = widget.onPickAttachments;
-    if (picker == null) return;
-    final picked = await picker(context);
+  void _toggleMenu() => _menuOpenNotifier.value ? _closeMenu() : _openMenu();
+
+  void _openMenu() {
+    _menuController.show();
+    _menuOpenNotifier.value = true;
+  }
+
+  void _closeMenu() {
+    if (!_menuOpenNotifier.value) return;
+    _menuController.hide();
+    _menuOpenNotifier.value = false;
+  }
+
+  Future<void> _takePhoto() async {
+    _closeMenu();
+    final photo = await ComposerMediaPicker.instance.takePhoto();
+    if (!mounted || photo == null) return;
+    _composer.addAttachments([photo]);
+  }
+
+  Future<void> _pickPhotos() async {
+    _closeMenu();
+    final composer = _composer;
+    final picked = switch (widget.onPickAttachments) {
+      final picker? => await picker(context),
+      null => await ComposerMediaPicker.instance.pickPhotos(
+        limit: composer.maxAttachments - composer.attachments.length,
+      ),
+    };
     if (!mounted || picked == null || picked.isEmpty) return;
     _composer.addAttachments(picked);
   }
 
-  void _showOptionsMenu() {
+  // Listed top to bottom, so its first items, Camera then Photos, are nearest the button below it.
+  Widget _buildMenu(BuildContext context) {
     final composer = _composer;
-    final options = composer.chatOptions;
-    if (options.isEmpty && widget.onPickAttachments != null) {
-      unawaited(_handlePickAttachments());
-      return;
-    }
-
-    unawaited(
-      showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        backgroundColor: context.streamColorScheme.backgroundElevation2,
-        builder: (sheetContext) {
-          final colors = sheetContext.streamColorScheme;
-          return SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.onPickAttachments != null && composer.canAddMoreAttachments)
-                    ListTile(
-                      textColor: colors.textPrimary,
-                      leading: Icon(sheetContext.streamIcons.gallery, color: colors.accentPrimary),
-                      title: Text(AITranslations.of(sheetContext).addPhotos),
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        unawaited(_handlePickAttachments());
-                      },
-                    ),
-                  for (final option in options)
-                    ListTile(
-                      textColor: colors.textPrimary,
-                      leading: Icon(
-                        option.icon ?? sheetContext.streamIcons.sparkle,
-                        color: composer.selectedChatOption == option
-                            ? colors.accentPrimary
-                            : colors.textSecondary,
-                      ),
-                      title: Text(option.text),
-                      subtitle: option.description != null ? Text(option.description!) : null,
-                      trailing: composer.selectedChatOption == option
-                          ? Icon(sheetContext.streamIcons.checkmark, color: colors.accentPrimary)
-                          : null,
-                      onTap: () {
-                        composer.toggleChatOption(option);
-                        Navigator.of(sheetContext).pop();
-                      },
-                    ),
-                ],
-              ),
-            ),
-          );
-        },
+    final translations = AITranslations.of(context);
+    final icons = context.streamIcons;
+    final canAdd = composer.canAddMoreAttachments;
+    final media = [
+      if (_hasCamera)
+        ComposerAttachMenuItem(
+          icon: icons.camera,
+          title: translations.camera,
+          onTap: canAdd ? () => unawaited(_takePhoto()) : null,
+        ),
+      ComposerAttachMenuItem(
+        icon: icons.image,
+        title: translations.photos,
+        onTap: canAdd ? () => unawaited(_pickPhotos()) : null,
       ),
+    ];
+    final options = [
+      for (final option in composer.chatOptions)
+        ComposerAttachMenuItem(
+          icon: option.icon ?? icons.sparkle,
+          title: option.text,
+          description: option.description,
+          selected: composer.selectedChatOption == option,
+          onTap: () {
+            _closeMenu();
+            composer.toggleChatOption(option);
+          },
+        ),
+    ];
+    return ComposerAttachMenu(sections: [options.reversed.toList(), media.reversed.toList()]);
+  }
+
+  Widget _buildMenuOverlay(BuildContext context) {
+    final direction = Directionality.of(context);
+    return Stack(
+      children: [
+        // Catches taps outside the menu, the `+` button's too, which close it.
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _closeMenu,
+            child: const SizedBox.expand(),
+          ),
+        ),
+        CompositedTransformFollower(
+          link: _menuLink,
+          targetAnchor: AlignmentDirectional.topStart.resolve(direction),
+          followerAnchor: AlignmentDirectional.bottomStart.resolve(direction),
+          offset: Offset(0, -context.streamSpacing.xs),
+          child: _buildMenu(context),
+        ),
+      ],
     );
   }
 
@@ -342,9 +390,7 @@ class _MessageComposerState extends State<MessageComposer> {
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
     final composer = _composer;
-    final showAddButton =
-        widget.leading == null &&
-        (widget.onPickAttachments != null || composer.chatOptions.isNotEmpty);
+    final showAddButton = widget.leading == null && widget.enableAttachments;
 
     final composerTheme = ComposerTheme.of(context);
     final defaults = _ComposerDefaults(context);
@@ -507,23 +553,37 @@ class _MessageComposerState extends State<MessageComposer> {
         if (widget.leading case final customLeading?)
           customLeading
         else if (showAddButton)
-          ListenableBuilder(
-            listenable: _controlsEnabledListenable,
-            builder: (context, _) => Padding(
-              padding: const EdgeInsets.only(bottom: 3),
-              child: Material(
-                color: attachmentButtonColor,
-                shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
-                clipBehavior: Clip.antiAlias,
-                child: IconButton(
-                  tooltip: composer.chatOptions.isNotEmpty
-                      ? AITranslations.of(context).options
-                      : AITranslations.of(context).addAttachment,
-                  onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
-                      ? _showOptionsMenu
-                      : null,
-                  icon: Icon(context.streamIcons.plus, size: 20, color: iconColor),
-                ),
+          OverlayPortal(
+            controller: _menuController,
+            overlayChildBuilder: _buildMenuOverlay,
+            child: CompositedTransformTarget(
+              link: _menuLink,
+              child: ListenableBuilder(
+                listenable: Listenable.merge([_controlsEnabledListenable, _menuOpenNotifier]),
+                builder: (context, _) {
+                  final isOpen = _menuOpenNotifier.value;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Material(
+                      color: isOpen
+                          ? Color.alphaBlend(colors.backgroundSelected, attachmentButtonColor)
+                          : attachmentButtonColor,
+                      shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
+                      clipBehavior: Clip.antiAlias,
+                      child: IconButton(
+                        tooltip: AITranslations.of(context).addAttachment,
+                        onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
+                            ? _toggleMenu
+                            : null,
+                        icon: Icon(
+                          isOpen ? context.streamIcons.xmark : context.streamIcons.plus,
+                          size: 20,
+                          color: iconColor,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),

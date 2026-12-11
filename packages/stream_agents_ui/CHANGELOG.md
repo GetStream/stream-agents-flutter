@@ -33,6 +33,10 @@
 
 - The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or build it with the new `AgentSessionView.composerTrailingBuilder`.
+- `MessageComposer`'s `+` button opens the attach menu of the Agent SDK design rather than a bottom sheet: Camera, where the device has one, then Photos, then the chat options, opening above the button with its first items nearest it. Tapping the button again or anywhere outside closes the menu.
+- The `+` button shows by default, and Photos opens the system photo picker for up to what the composer still takes, with no library permission, and Camera the camera, through `image_picker`. An app drops its own picker, or passes it as `onPickAttachments` to use it for Photos instead. Set `enableAttachments: false`, on `MessageComposer` or `AgentSessionView`, to show no `+` button.
+- `stream_agents_ui` depends on `image_picker` and `device_info_plus`. For Camera, an app sets `NSCameraUsageDescription` in its `Info.plist`.
+- `AITranslations.options` and `addPhotos` are gone, for `camera` and `photos`: the `+` button reads `addAttachment` whether or not there are chat options.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
 - `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the
@@ -97,7 +101,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - The error banner above the composer has a Dismiss button for a failed send or action, and for
   a new conversation that failed to open, which the next send opens again. An existing
   conversation that failed to open keeps its failure until it is retried.
-- Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`) and `messageAttachmentsTheme` (`MessageAttachmentsTheme`). Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, `+` button and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
+- Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`), `messageAttachmentsTheme` (`MessageAttachmentsTheme`) and `attachmentPickerTheme` (`AttachmentPickerTheme`), the menu the composer's `+` button opens. Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, `+` button and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
 
 🔄 Changed
 

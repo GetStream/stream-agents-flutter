@@ -15,6 +15,7 @@ export 'ai_tool_call_view.dart' show AIToolCallView;
 export 'ai_translations.dart';
 export 'ai_typing_indicator_view.dart';
 export 'assistant_message_item.dart';
+export 'attachment_picker_theme.dart';
 export 'code_block_theme.dart';
 export 'code_block_view.dart';
 export 'composer_theme.dart';

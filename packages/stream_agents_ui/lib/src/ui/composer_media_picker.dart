@@ -1,0 +1,68 @@
+import 'dart:async';
+
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
+
+/// Where the composer's attach menu gets its photos: the camera and the system photo picker.
+///
+/// Tests replace [instance] with a fake, since both open native screens.
+@internal
+class ComposerMediaPicker {
+  /// Creates the picker backed by `image_picker`.
+  ComposerMediaPicker();
+
+  /// The picker the composer uses, which a test sets to a fake.
+  static ComposerMediaPicker instance = ComposerMediaPicker();
+
+  final _picker = ImagePicker();
+  Future<bool>? _hasCamera;
+
+  /// Whether the device has a camera to take a photo with.
+  ///
+  /// `image_picker` reports one on every phone, a simulator too, so this asks the device.
+  Future<bool> hasCamera() => _hasCamera ??= _checkCamera();
+
+  Future<bool> _checkCamera() async {
+    if (kIsWeb) return false;
+    try {
+      if (!_picker.supportsImageSource(ImageSource.camera)) return false;
+      return switch (defaultTargetPlatform) {
+        TargetPlatform.iOS => (await DeviceInfoPlugin().iosInfo).isPhysicalDevice,
+        TargetPlatform.android => (await DeviceInfoPlugin().androidInfo).systemFeatures.contains(
+          'android.hardware.camera.any',
+        ),
+        _ => false,
+      };
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Opens the camera and returns the photo taken, or `null` if none was.
+  Future<ComposerAttachment?> takePhoto() async {
+    final file = await _picker.pickImage(source: ImageSource.camera);
+    return file == null ? null : _attachment(file);
+  }
+
+  /// Opens the system photo picker for up to [limit] photos and returns them in the order it hands
+  /// them over.
+  ///
+  /// The system photo picker needs no library permission.
+  Future<List<ComposerAttachment>> pickPhotos({required int limit}) async {
+    if (limit <= 0) return const [];
+    final files = limit == 1
+        ? [?await _picker.pickImage(source: ImageSource.gallery)]
+        : await _picker.pickMultiImage(limit: limit);
+    return [for (final file in files) _attachment(file)];
+  }
+
+  // Each photo is read only when it is shown or sent, so picking many large ones stays quick.
+  static ComposerAttachment _attachment(XFile file) => ComposerAttachment.fromLoader(
+    name: file.name,
+    path: file.path,
+    mimeType: file.mimeType,
+    readBytes: file.readAsBytes,
+  );
+}

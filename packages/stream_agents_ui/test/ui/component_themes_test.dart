@@ -116,6 +116,52 @@ void main() {
     });
   });
 
+  group('attachment picker', () {
+    late MessageComposerController composer;
+    setUp(() => composer = MessageComposerController());
+    tearDown(() => composer.dispose());
+
+    Widget menu({AttachmentPickerThemeData? local}) {
+      Widget child = Align(
+        alignment: Alignment.bottomCenter,
+        child: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
+      );
+      if (local != null) child = AttachmentPickerTheme(data: local, child: child);
+      return child;
+    }
+
+    Future<Color?> fill(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Add attachments'));
+      await tester.pumpAndSettle();
+      final card = tester.widget<Container>(
+        find.ancestor(of: find.text('Photos'), matching: find.byType(Container)).first,
+      );
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      return (card.decoration! as BoxDecoration).color;
+    }
+
+    testWidgets('a local theme beats AITheme, which beats the default', (tester) async {
+      const global = AITheme(
+        attachmentPickerTheme: AttachmentPickerThemeData(backgroundColor: _red),
+      );
+
+      await tester.pumpWidget(_app(child: menu()));
+      expect(await fill(tester), StreamColorScheme.light().backgroundElevation2);
+
+      await tester.pumpWidget(_app(aiTheme: global, child: menu()));
+      expect(await fill(tester), _red);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: menu(local: const AttachmentPickerThemeData(backgroundColor: _green)),
+        ),
+      );
+      expect(await fill(tester), _green);
+    });
+  });
+
   group('conversation', () {
     Color? bubble(WidgetTester tester) =>
         (tester

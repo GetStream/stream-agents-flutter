@@ -15,6 +15,8 @@ environment:
 dependencies:
   # Whether the device has a network, so a dropped socket is opened again once it does.
   connectivity_plus: ^7.0.0
+  # ui: whether the device has a camera, so the composer's attach menu offers Camera only there.
+  device_info_plus: ^13.0.0
   flutter:
     sdk: flutter
   # ui: renders GFM markdown and LaTeX math in pure Dart.
@@ -22,6 +24,8 @@ dependencies:
   # Makes the photos a question is asked with (chat) into the JPEGs the agent is sent, in pure
   # Dart.
   image: ^4.12.0
+  # ui: the composer's Camera and Photos, through the camera and the system photo picker.
+  image_picker: ^1.2.0
   # ui: custom LaTeX and code-fence AST parsing in pure Dart.
   markdown: ^7.3.1
   meta: ^1.16.0

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
 
+import 'attachment_picker_theme.dart';
 import 'code_block_theme.dart';
 import 'composer_theme.dart';
 import 'conversation_theme.dart';
@@ -36,6 +37,7 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
   /// Creates an [AITheme].
   const AITheme({
     this.composerTheme = const ComposerThemeData(),
+    this.attachmentPickerTheme = const AttachmentPickerThemeData(),
     this.conversationTheme = const ConversationThemeData(),
     this.codeBlockTheme = const CodeBlockThemeData(),
     this.reasoningTheme = const ReasoningThemeData(),
@@ -47,6 +49,9 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
 
   /// Colors and text styles of [MessageComposer].
   final ComposerThemeData composerTheme;
+
+  /// Colors and text styles of the menu [MessageComposer]'s `+` button opens.
+  final AttachmentPickerThemeData attachmentPickerTheme;
 
   /// Colors and text styles of the messages in a conversation.
   final ConversationThemeData conversationTheme;

@@ -13,6 +13,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
   @override
   ThemeExtension<AITheme> copyWith({
     ComposerThemeData? composerTheme,
+    AttachmentPickerThemeData? attachmentPickerTheme,
     ConversationThemeData? conversationTheme,
     CodeBlockThemeData? codeBlockTheme,
     ReasoningThemeData? reasoningTheme,
@@ -25,6 +26,8 @@ mixin _$AITheme on ThemeExtension<AITheme> {
 
     return AITheme(
       composerTheme: composerTheme ?? _this.composerTheme,
+      attachmentPickerTheme:
+          attachmentPickerTheme ?? _this.attachmentPickerTheme,
       conversationTheme: conversationTheme ?? _this.conversationTheme,
       codeBlockTheme: codeBlockTheme ?? _this.codeBlockTheme,
       reasoningTheme: reasoningTheme ?? _this.reasoningTheme,
@@ -48,6 +51,11 @@ mixin _$AITheme on ThemeExtension<AITheme> {
       composerTheme: ComposerThemeData.lerp(
         _this.composerTheme,
         other.composerTheme,
+        t,
+      )!,
+      attachmentPickerTheme: AttachmentPickerThemeData.lerp(
+        _this.attachmentPickerTheme,
+        other.attachmentPickerTheme,
         t,
       )!,
       conversationTheme: ConversationThemeData.lerp(
@@ -102,6 +110,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
     final _other = (other as AITheme);
 
     return _other.composerTheme == _this.composerTheme &&
+        _other.attachmentPickerTheme == _this.attachmentPickerTheme &&
         _other.conversationTheme == _this.conversationTheme &&
         _other.codeBlockTheme == _this.codeBlockTheme &&
         _other.reasoningTheme == _this.reasoningTheme &&
@@ -118,6 +127,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
     return Object.hash(
       runtimeType,
       _this.composerTheme,
+      _this.attachmentPickerTheme,
       _this.conversationTheme,
       _this.codeBlockTheme,
       _this.reasoningTheme,
