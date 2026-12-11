@@ -268,6 +268,37 @@ void main() {
     });
   });
 
+  group('reasoning', () {
+    Color? rail(WidgetTester tester) =>
+        (tester
+                    .widget<DecoratedBox>(
+                      find.descendant(
+                        of: find.byType(PositionedDirectional),
+                        matching: find.byType(DecoratedBox),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration)
+            .color;
+
+    testWidgets('the rail while thinking takes shimmerColor, or textPrimary', (tester) async {
+      const thinking = StreamingReasoningView(text: 'Hmm', isThinking: true);
+
+      await tester.pumpWidget(_app(child: thinking));
+      expect(rail(tester), StreamColorScheme.light().textPrimary);
+
+      await tester.pumpWidget(
+        _app(
+          child: const ReasoningTheme(
+            data: ReasoningThemeData(shimmerColor: _green),
+            child: thinking,
+          ),
+        ),
+      );
+      expect(rail(tester), _green);
+    });
+  });
+
   testWidgets("the app's Material color scheme does not reach the SDK's buttons", (tester) async {
     await tester.pumpWidget(
       MaterialApp(

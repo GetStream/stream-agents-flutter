@@ -20,6 +20,7 @@ export 'composer_theme.dart';
 export 'conversation_theme.dart';
 export 'message_composer.dart';
 export 'message_list.dart';
+export 'reasoning_theme.dart';
 export 'session_empty_state.dart';
 export 'session_error_state.dart' show OfflineBanner, SessionErrorState;
 export 'sources_row.dart';

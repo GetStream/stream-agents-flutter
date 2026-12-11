@@ -15,9 +15,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
     ComposerThemeData? composerTheme,
     ConversationThemeData? conversationTheme,
     CodeBlockThemeData? codeBlockTheme,
-    Color? reasoningRuleColor,
-    Color? reasoningAccentColor,
-    double? reasoningMaxExpandedHeight,
+    ReasoningThemeData? reasoningTheme,
     SuggestionsThemeData? suggestionsTheme,
   }) {
     final _this = (this as AITheme);
@@ -26,10 +24,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
       composerTheme: composerTheme ?? _this.composerTheme,
       conversationTheme: conversationTheme ?? _this.conversationTheme,
       codeBlockTheme: codeBlockTheme ?? _this.codeBlockTheme,
-      reasoningRuleColor: reasoningRuleColor ?? _this.reasoningRuleColor,
-      reasoningAccentColor: reasoningAccentColor ?? _this.reasoningAccentColor,
-      reasoningMaxExpandedHeight:
-          reasoningMaxExpandedHeight ?? _this.reasoningMaxExpandedHeight,
+      reasoningTheme: reasoningTheme ?? _this.reasoningTheme,
       suggestionsTheme: suggestionsTheme ?? _this.suggestionsTheme,
     );
   }
@@ -58,21 +53,11 @@ mixin _$AITheme on ThemeExtension<AITheme> {
         other.codeBlockTheme,
         t,
       )!,
-      reasoningRuleColor: Color.lerp(
-        _this.reasoningRuleColor,
-        other.reasoningRuleColor,
+      reasoningTheme: ReasoningThemeData.lerp(
+        _this.reasoningTheme,
+        other.reasoningTheme,
         t,
-      ),
-      reasoningAccentColor: Color.lerp(
-        _this.reasoningAccentColor,
-        other.reasoningAccentColor,
-        t,
-      ),
-      reasoningMaxExpandedHeight: lerpDouble$(
-        _this.reasoningMaxExpandedHeight,
-        other.reasoningMaxExpandedHeight,
-        t,
-      ),
+      )!,
       suggestionsTheme: SuggestionsThemeData.lerp(
         _this.suggestionsTheme,
         other.suggestionsTheme,
@@ -97,9 +82,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
     return _other.composerTheme == _this.composerTheme &&
         _other.conversationTheme == _this.conversationTheme &&
         _other.codeBlockTheme == _this.codeBlockTheme &&
-        _other.reasoningRuleColor == _this.reasoningRuleColor &&
-        _other.reasoningAccentColor == _this.reasoningAccentColor &&
-        _other.reasoningMaxExpandedHeight == _this.reasoningMaxExpandedHeight &&
+        _other.reasoningTheme == _this.reasoningTheme &&
         _other.suggestionsTheme == _this.suggestionsTheme;
   }
 
@@ -112,9 +95,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
       _this.composerTheme,
       _this.conversationTheme,
       _this.codeBlockTheme,
-      _this.reasoningRuleColor,
-      _this.reasoningAccentColor,
-      _this.reasoningMaxExpandedHeight,
+      _this.reasoningTheme,
       _this.suggestionsTheme,
     );
   }

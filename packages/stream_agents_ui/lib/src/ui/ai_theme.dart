@@ -5,6 +5,7 @@ import 'package:theme_extensions_builder_annotation/theme_extensions_builder_ann
 import 'code_block_theme.dart';
 import 'composer_theme.dart';
 import 'conversation_theme.dart';
+import 'reasoning_theme.dart';
 import 'suggestions_theme.dart';
 
 part 'ai_theme.g.theme.dart';
@@ -34,9 +35,7 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
     this.composerTheme = const ComposerThemeData(),
     this.conversationTheme = const ConversationThemeData(),
     this.codeBlockTheme = const CodeBlockThemeData(),
-    this.reasoningRuleColor,
-    this.reasoningAccentColor,
-    this.reasoningMaxExpandedHeight,
+    this.reasoningTheme = const ReasoningThemeData(),
     this.suggestionsTheme = const SuggestionsThemeData(),
   });
 
@@ -49,14 +48,8 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
   /// Colors and text styles of [CodeBlockView].
   final CodeBlockThemeData codeBlockTheme;
 
-  /// Rail beside folded or finished reasoning. Defaults to `borderDefault`.
-  final Color? reasoningRuleColor;
-
-  /// Rail and shimmer of reasoning that is still running. Defaults to `accentPrimary`.
-  final Color? reasoningAccentColor;
-
-  /// Tallest an expanded reasoning panel grows before it scrolls. Defaults to `220`.
-  final double? reasoningMaxExpandedHeight;
+  /// Colors, text styles and height of [StreamingReasoningView].
+  final ReasoningThemeData reasoningTheme;
 
   /// Colors and text style of [SuggestionsView].
   final SuggestionsThemeData suggestionsTheme;
