@@ -9,8 +9,7 @@ part 'voice_controls_theme.g.theme.dart';
 ///
 /// What it sets is laid over [VoiceTheme.controlsTheme].
 ///
-/// A [VoiceControlsTheme] below another one replaces it rather than adding to it. To keep what the
-/// outer one set, build `data` from `VoiceControlsTheme.of(context).merge(...)`.
+/// A [VoiceControlsTheme] below another one replaces it rather than adding to it.
 class VoiceControlsTheme extends InheritedTheme {
   /// Creates a [VoiceControlsTheme].
   const VoiceControlsTheme({super.key, required this.data, required super.child});

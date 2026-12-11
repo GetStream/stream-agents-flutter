@@ -9,8 +9,7 @@ part 'reasoning_theme.g.theme.dart';
 ///
 /// What it sets is laid over [AITheme.reasoningTheme].
 ///
-/// A [ReasoningTheme] below another one replaces it rather than adding to it. To keep what the
-/// outer one set, build `data` from `ReasoningTheme.of(context).merge(...)`.
+/// A [ReasoningTheme] below another one replaces it rather than adding to it.
 class ReasoningTheme extends InheritedTheme {
   /// Creates a [ReasoningTheme].
   const ReasoningTheme({super.key, required this.data, required super.child});
