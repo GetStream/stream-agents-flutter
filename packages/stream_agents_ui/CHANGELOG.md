@@ -58,7 +58,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 ✅ Added
 
 - `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
-- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design and on iOS.
+- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design.
 
 🐞 Fixed
 
