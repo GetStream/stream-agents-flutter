@@ -42,7 +42,7 @@ void main() {
                 emptyBuilder: (_) => const Text('Welcome to Support'),
                 headerBuilder: (_, snapshot) => Text('Header:${snapshot.messages.length}'),
                 footerBuilder: (_, snapshot) => Text('Footer:${snapshot.status.name}'),
-                composerTrailing: IconButton(
+                composerTrailingBuilder: (_) => IconButton(
                   tooltip: 'Start voice',
                   onPressed: () => voiceTapped = true,
                   icon: const Icon(Icons.graphic_eq_rounded),

@@ -166,7 +166,10 @@ void main() {
         ),
       );
       final icon = tester.widget<IconButton>(
-        find.ancestor(of: find.byTooltip('End call'), matching: find.byType(IconButton)),
+        find.ancestor(
+          of: find.byTooltip(const DefaultVoiceTranslations().hangUp),
+          matching: find.byType(IconButton),
+        ),
       );
       expect(icon.color, Colors.black);
     });

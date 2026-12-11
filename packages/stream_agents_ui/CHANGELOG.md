@@ -32,7 +32,7 @@
 | `suggestionBorderColor` | gone: suggestions have no edge |
 
 - The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
-- `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or in the new `AgentSessionView.composerTrailing`.
+- `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or build it with the new `AgentSessionView.composerTrailingBuilder`.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
 - `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the
@@ -91,7 +91,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   An existing conversation that failed to open keeps its failure until it is retried.
 - `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
   app's own banner to offer Dismiss.
-- `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
+- `AgentSessionView.composerTrailingBuilder`, which builds a widget placed after the default
+  composer's field.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
 - The error banner above the composer has a Dismiss button for a failed send or action, and for
   a new conversation that failed to open, which the next send opens again. An existing
