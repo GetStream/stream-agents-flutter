@@ -149,7 +149,7 @@ class ToolApprovalCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(Icons.shield_outlined, size: 18, color: defaults.accentFor(theme)),
+                  Icon(context.streamIcons.shield, size: 18, color: defaults.accentFor(theme)),
                   Expanded(child: Text(title, style: defaults.titleStyle.merge(theme.titleStyle))),
                 ],
               ),

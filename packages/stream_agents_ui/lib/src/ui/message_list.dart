@@ -623,6 +623,7 @@ class _ScrollToEndButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ConversationTheme.of(context);
     final colors = context.streamColorScheme;
+    final icons = context.streamIcons;
     return DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -637,10 +638,7 @@ class _ScrollToEndButton extends StatelessWidget {
         child: IconButton(
           tooltip: 'Scroll to bottom',
           onPressed: onPressed,
-          icon: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: theme.scrollButtonIconColor ?? colors.textPrimary,
-          ),
+          icon: Icon(icons.arrowDown, color: theme.scrollButtonIconColor ?? colors.textPrimary),
         ),
       ),
     );

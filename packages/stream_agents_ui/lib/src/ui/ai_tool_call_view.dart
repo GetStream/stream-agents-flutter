@@ -81,6 +81,7 @@ class ToolCallRowContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ToolCallTheme.of(context);
     final defaults = ToolCallDefaults(context);
+    final icons = context.streamIcons;
     final accent = theme.accentColor ?? defaults.accentColor;
     final success = theme.successColor ?? defaults.successColor;
     final failure = theme.failureColor ?? defaults.failureColor;
@@ -93,14 +94,14 @@ class ToolCallRowContent extends StatelessWidget {
 
     final Widget indicator;
     if (call.isDeclined || call.status == AIToolCallStatus.cancelled) {
-      indicator = Icon(Icons.block_rounded, size: iconSize, color: detailColor);
+      indicator = Icon(icons.noSign, size: iconSize, color: detailColor);
     } else if (call.status == AIToolCallStatus.completed) {
-      indicator = Icon(Icons.check_rounded, size: iconSize, color: success);
+      indicator = Icon(icons.checkmark, size: iconSize, color: success);
     } else if (call.status == AIToolCallStatus.failed) {
-      indicator = Icon(Icons.close_rounded, size: iconSize, color: failure);
+      indicator = Icon(icons.exclamationCircle, size: iconSize, color: failure);
     } else if (call.status == AIToolCallStatus.awaitingApproval ||
         call.status == AIToolCallStatus.awaitingAuthorization) {
-      indicator = Icon(Icons.pending_actions_rounded, size: iconSize, color: accent);
+      indicator = Icon(icons.clock, size: iconSize, color: accent);
     } else {
       indicator = SizedBox.square(
         dimension: iconSize - 2,

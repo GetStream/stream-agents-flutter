@@ -83,7 +83,7 @@ class ToolAuthorizationCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(Icons.link_rounded, size: 18, color: defaults.accentFor(theme)),
+                  Icon(context.streamIcons.link, size: 18, color: defaults.accentFor(theme)),
                   Expanded(
                     child: Text(
                       authorization.title,
@@ -103,7 +103,7 @@ class ToolAuthorizationCard extends StatelessWidget {
                 Row(
                   spacing: 6,
                   children: [
-                    Icon(Icons.check_circle_rounded, size: 15, color: colors.accentSuccess),
+                    Icon(context.streamIcons.checkmark, size: 15, color: colors.accentSuccess),
                     Text(
                       'Connected',
                       style: TextStyle(

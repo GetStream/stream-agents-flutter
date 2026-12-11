@@ -147,10 +147,11 @@ class MessageAttachmentsView extends StatelessWidget {
         ? attachment.name!.trim()
         : (lastSegment != null && lastSegment.isNotEmpty ? lastSegment : 'Attachment');
 
+    final icons = context.streamIcons;
     final icon = switch (attachment.kind) {
-      MessageAttachmentKind.video => Icons.videocam_outlined,
-      MessageAttachmentKind.audio => Icons.audiotrack_outlined,
-      _ => Icons.insert_drive_file_outlined,
+      MessageAttachmentKind.video => icons.video,
+      MessageAttachmentKind.audio => icons.audio,
+      _ => icons.file,
     };
 
     return Material(

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
-import 'package:stream_core_flutter/core.dart' show StreamColorScheme, StreamTheme;
+import 'package:stream_core_flutter/core.dart' show StreamColorScheme, StreamIconData, StreamTheme;
 
 const _red = Color(0xFFFF0000);
 const _green = Color(0xFF00FF00);
@@ -149,7 +149,7 @@ void main() {
     });
 
     testWidgets('the reply actions take messageActionColor, or textSecondary', (tester) async {
-      Color? copyColor() => tester.widget<Icon>(find.byIcon(Icons.copy_rounded)).color;
+      Color? copyColor() => tester.widget<Icon>(find.byIcon(StreamIconData.copy)).color;
 
       await tester.pumpWidget(_app(child: const AIReplyActionsView(text: 'Hi')));
       expect(copyColor(), StreamColorScheme.light().textSecondary);
@@ -302,7 +302,8 @@ void main() {
   group('tool calls', () {
     const done = AIToolCallPart(id: '1', name: 'search', status: AIToolCallStatus.completed);
 
-    Color? mark(WidgetTester tester) => tester.widget<Icon>(find.byIcon(Icons.check_rounded)).color;
+    Color? mark(WidgetTester tester) =>
+        tester.widget<Icon>(find.byIcon(StreamIconData.checkmark)).color;
 
     testWidgets('a local theme beats AITheme, which beats the default', (tester) async {
       const global = AITheme(toolCallTheme: ToolCallThemeData(successColor: _red));

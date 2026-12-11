@@ -193,7 +193,7 @@ class OfflineBanner extends StatelessWidget {
                   style: StreamButtonStyle.destructive,
                   type: StreamButtonType.outline,
                   size: StreamButtonSize.small,
-                  iconLeft: const Icon(Icons.refresh_rounded, size: 16),
+                  iconLeft: Icon(context.streamIcons.refresh, size: 16),
                   child: Text(retryLabel),
                 ),
               ],
@@ -238,7 +238,8 @@ class SessionErrorState extends StatelessWidget {
   /// Label for the retry button. Defaults to `'Retry'`.
   final String retryLabel;
 
-  /// Optional custom icon overriding [Icons.wifi_off_rounded] / [Icons.error_outline_rounded].
+  /// Optional custom icon overriding [Icons.wifi_off_rounded] when offline, or the Stream icon set's
+  /// `exclamationCircle` otherwise.
   final IconData? icon;
 
   /// Outer padding around the centered error card.
@@ -249,7 +250,8 @@ class SessionErrorState extends StatelessWidget {
     final colors = context.streamColorScheme;
     final offline = isOffline ?? isOfflineError(error);
 
-    final effectiveIcon = icon ?? (offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded);
+    final effectiveIcon =
+        icon ?? (offline ? Icons.wifi_off_rounded : context.streamIcons.exclamationCircle);
     final effectiveTitle = title ?? (offline ? "You're offline" : "Couldn't connect");
     final effectiveMessage =
         message ??
@@ -302,7 +304,7 @@ class SessionErrorState extends StatelessWidget {
                     SizedBox(height: context.streamSpacing.lg),
                     StreamButton(
                       onPressed: onRetry,
-                      iconLeft: const Icon(Icons.refresh_rounded, size: 18),
+                      iconLeft: Icon(context.streamIcons.refresh, size: 18),
                       child: Text(retryLabel),
                     ),
                   ],

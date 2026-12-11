@@ -66,6 +66,7 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
+    final icons = context.streamIcons;
     final actionColor = ConversationTheme.of(context).messageActionColor ?? colors.textSecondary;
 
     return Row(
@@ -74,18 +75,13 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
       children: [
         if (widget.text.trim().isNotEmpty)
           _ActionIcon(
-            icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
+            icon: _copied ? icons.checkmark : icons.copy,
             tooltip: _copied ? 'Copied' : 'Copy',
             color: _copied ? colors.accentSuccess : actionColor,
             onPressed: _copy,
           ),
         if (widget.onShare case final share?)
-          _ActionIcon(
-            icon: Icons.share_outlined,
-            tooltip: 'Share',
-            color: actionColor,
-            onPressed: share,
-          ),
+          _ActionIcon(icon: icons.share, tooltip: 'Share', color: actionColor, onPressed: share),
         if (widget.onRate case final rate?) ...[
           _ActionIcon(
             icon: widget.rating == AIMessageRating.positive
@@ -108,7 +104,7 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
         ],
         if (widget.onRegenerate case final regenerate?)
           _ActionIcon(
-            icon: Icons.refresh_rounded,
+            icon: icons.refresh,
             tooltip: 'Regenerate',
             color: actionColor,
             onPressed: regenerate,

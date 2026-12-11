@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart' show StreamIconData;
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// The composer's send button, which turns into a stop button while the agent replies.
 ///
@@ -45,7 +45,9 @@ class ComposerActionButton extends StatelessWidget {
               dimension: 36,
               child: Center(
                 child: Icon(
-                  isGenerating ? StreamIconData.recordingStopFill : StreamIconData.arrowUp,
+                  isGenerating
+                      ? context.streamIcons.recordingStopFill
+                      : context.streamIcons.arrowUp,
                   size: 20,
                   color: foregroundColor,
                 ),
@@ -91,7 +93,7 @@ class SelectedOptionChip extends StatelessWidget {
               onTap: onClear,
               child: Padding(
                 padding: const EdgeInsets.all(2),
-                child: Icon(Icons.close_rounded, size: 14, color: foreground),
+                child: Icon(context.streamIcons.xmarkSmall, size: 14, color: foreground),
               ),
             ),
           ],

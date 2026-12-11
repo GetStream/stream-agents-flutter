@@ -310,7 +310,7 @@ class _VoiceViewState extends State<VoiceView> {
                 VoiceToolApprovalCard(voice: voice),
             if (_permissionDenied)
               AIStatusBanner(
-                icon: Icons.mic_off_rounded,
+                icon: context.streamIcons.voiceOffFill,
                 message: 'Microphone permission is required to start voice.',
                 actionLabel: 'Try again',
                 isError: false,
@@ -323,7 +323,7 @@ class _VoiceViewState extends State<VoiceView> {
                 if (failure == null) return const SizedBox.shrink();
                 return widget.errorBuilder?.call(context, failure, _retry) ??
                     AIStatusBanner(
-                      icon: Icons.error_outline_rounded,
+                      icon: context.streamIcons.exclamationCircle,
                       message: failure.message,
                       padding: EdgeInsets.zero,
                       onAction: _retry,
@@ -509,6 +509,7 @@ class VoiceControls extends StatelessWidget {
   }) {
     final theme = VoiceControlsTheme.of(context);
     final colors = context.streamColorScheme;
+    final icons = context.streamIcons;
     final spacing = theme.spacing ?? context.streamSpacing.xl;
     final defaultBg = theme.backgroundColor ?? colors.backgroundSurface;
     final defaultFg = theme.foregroundColor ?? colors.textPrimary;
@@ -537,7 +538,7 @@ class VoiceControls extends StatelessWidget {
             label: startLabel,
             child: FilledButton.icon(
               onPressed: handleStart,
-              icon: const Icon(Icons.mic_rounded, size: 22),
+              icon: Icon(icons.voiceFill, size: 22),
               label: Text(startLabel),
               style: FilledButton.styleFrom(
                 backgroundColor: activeBg,
@@ -549,7 +550,7 @@ class VoiceControls extends StatelessWidget {
           ),
           if (onClose case final closeCallback?)
             _ControlButton(
-              icon: Icons.close_rounded,
+              icon: icons.xmark,
               tooltip: 'Close',
               backgroundColor: defaultBg,
               foregroundColor: defaultFg,
@@ -565,7 +566,7 @@ class VoiceControls extends StatelessWidget {
       spacing: spacing,
       children: [
         _ControlButton(
-          icon: isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+          icon: isMuted ? icons.voiceOffFill : icons.voiceFill,
           tooltip: isMuted ? 'Unmute' : 'Mute',
           backgroundColor: isMuted ? endBg : defaultBg,
           foregroundColor: isMuted ? endFg : defaultFg,
@@ -574,7 +575,7 @@ class VoiceControls extends StatelessWidget {
         ),
         if (showCamera)
           _ControlButton(
-            icon: isCameraEnabled ? Icons.videocam_rounded : Icons.videocam_off_rounded,
+            icon: isCameraEnabled ? icons.videoFill : icons.videoOffFill,
             tooltip: isCameraEnabled ? 'Turn camera off' : 'Turn camera on',
             backgroundColor: isCameraEnabled ? activeBg : defaultBg,
             foregroundColor: isCameraEnabled ? activeFg : defaultFg,
@@ -583,14 +584,14 @@ class VoiceControls extends StatelessWidget {
           ),
         if (showCamera && isCameraEnabled)
           _ControlButton(
-            icon: Icons.cameraswitch_rounded,
+            icon: icons.cameraFlipFill,
             tooltip: 'Switch camera',
             backgroundColor: defaultBg,
             foregroundColor: defaultFg,
             onPressed: () => unawaited(voice.switchCamera()),
           ),
         _ControlButton(
-          icon: Icons.call_end_rounded,
+          icon: icons.phoneDownFill,
           tooltip: 'End call',
           backgroundColor: endBg,
           foregroundColor: endFg,

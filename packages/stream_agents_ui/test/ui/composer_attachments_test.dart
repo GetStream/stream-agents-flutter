@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+import 'package:stream_core_flutter/core.dart' show StreamIconData;
 
 // A valid 1x1 transparent PNG.
 final _png = base64Decode(
@@ -87,12 +88,12 @@ void main() {
 
     await _pumpComposer(tester, composer);
     expect(_showsPhoto(tester), isFalse);
-    expect(find.byIcon(Icons.image_outlined), findsOneWidget);
+    expect(find.byIcon(StreamIconData.image), findsOneWidget);
 
     read.complete(_png);
     await tester.pump();
     expect(_showsPhoto(tester), isTrue);
-    expect(find.byIcon(Icons.image_outlined), findsNothing);
+    expect(find.byIcon(StreamIconData.image), findsNothing);
 
     // Typing rebuilds the composer; the photo is not read again.
     composer.text = 'What is this?';
@@ -117,7 +118,7 @@ void main() {
     await _pumpComposer(tester, composer);
     await tester.pump();
     expect(_showsPhoto(tester), isFalse);
-    expect(find.byIcon(Icons.image_outlined), findsOneWidget);
+    expect(find.byIcon(StreamIconData.image), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

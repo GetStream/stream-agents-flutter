@@ -295,6 +295,7 @@ class _CopyCodeButtonState extends State<_CopyCodeButton> {
 
   @override
   Widget build(BuildContext context) {
+    final icons = context.streamIcons;
     return IconButton(
       onPressed: _onTap,
       tooltip: _copied ? 'Copied' : 'Copy code',
@@ -302,7 +303,7 @@ class _CopyCodeButtonState extends State<_CopyCodeButton> {
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       padding: const EdgeInsets.all(6),
       icon: Icon(
-        _copied ? Icons.check_rounded : Icons.copy_rounded,
+        _copied ? icons.checkmark : icons.copy,
         size: 16,
         color: _copied ? widget.copiedColor : widget.color,
       ),

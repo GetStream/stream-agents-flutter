@@ -414,7 +414,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
                 const SizedBox(width: 4),
                 RotationTransition(
                   turns: Tween<double>(begin: 0, end: rtl ? -0.25 : 0.25).animate(_fold),
-                  child: Icon(Icons.chevron_right_rounded, size: 16, color: titleColor),
+                  child: Icon(context.streamIcons.chevronRight, size: 16, color: titleColor),
                 ),
               ],
             ),

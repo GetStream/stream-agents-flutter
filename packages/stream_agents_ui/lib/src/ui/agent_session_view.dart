@@ -360,7 +360,7 @@ class AgentSessionView extends StatelessWidget {
               }
               if (activeError != null) {
                 return AIStatusBanner(
-                  icon: Icons.error_rounded,
+                  icon: context.streamIcons.exclamationCircleFill,
                   message: activeError.message,
                   onAction: _retry,
                   onDismiss: state.dismissable ? controller.clearError : null,

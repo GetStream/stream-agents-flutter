@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart'
-    show StreamColorScheme, StreamIconData, StreamTextTheme, StreamThemeExtension;
+    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
@@ -285,10 +285,7 @@ class _MessageComposerState extends State<MessageComposer> {
                   if (widget.onPickAttachments != null && composer.canAddMoreAttachments)
                     ListTile(
                       textColor: colors.textPrimary,
-                      leading: Icon(
-                        Icons.add_photo_alternate_outlined,
-                        color: colors.accentPrimary,
-                      ),
+                      leading: Icon(sheetContext.streamIcons.gallery, color: colors.accentPrimary),
                       title: const Text('Add photos'),
                       onTap: () {
                         Navigator.of(sheetContext).pop();
@@ -299,7 +296,7 @@ class _MessageComposerState extends State<MessageComposer> {
                     ListTile(
                       textColor: colors.textPrimary,
                       leading: Icon(
-                        option.icon ?? Icons.auto_awesome_outlined,
+                        option.icon ?? sheetContext.streamIcons.sparkle,
                         color: composer.selectedChatOption == option
                             ? colors.accentPrimary
                             : colors.textSecondary,
@@ -307,7 +304,7 @@ class _MessageComposerState extends State<MessageComposer> {
                       title: Text(option.text),
                       subtitle: option.description != null ? Text(option.description!) : null,
                       trailing: composer.selectedChatOption == option
-                          ? Icon(Icons.check_rounded, color: colors.accentPrimary)
+                          ? Icon(sheetContext.streamIcons.checkmark, color: colors.accentPrimary)
                           : null,
                       onTap: () {
                         composer.toggleChatOption(option);
@@ -518,7 +515,7 @@ class _MessageComposerState extends State<MessageComposer> {
                   onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
                       ? _showOptionsMenu
                       : null,
-                  icon: Icon(StreamIconData.plus, size: 20, color: iconColor),
+                  icon: Icon(context.streamIcons.plus, size: 20, color: iconColor),
                 ),
               ),
             ),

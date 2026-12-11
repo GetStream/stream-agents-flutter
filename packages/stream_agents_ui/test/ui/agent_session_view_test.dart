@@ -7,6 +7,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+import 'package:stream_core_flutter/core.dart' show StreamIconData;
 
 import '../support/fake_router.dart';
 
@@ -463,7 +464,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byIcon(Icons.audiotrack_outlined), findsNWidgets(2));
+      expect(find.byIcon(StreamIconData.audio), findsNWidgets(2));
       expect(find.text('Voice reply'), findsNWidgets(2));
       await tester.tap(find.text('Voice reply').first);
       await tester.pump();
