@@ -21,9 +21,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
     Color? reasoningRuleColor,
     Color? reasoningAccentColor,
     double? reasoningMaxExpandedHeight,
-    Color? suggestionBackgroundColor,
-    Color? suggestionBorderColor,
-    TextStyle? suggestionTextStyle,
+    SuggestionsThemeData? suggestionsTheme,
   }) {
     final _this = (this as AITheme);
 
@@ -39,11 +37,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
       reasoningAccentColor: reasoningAccentColor ?? _this.reasoningAccentColor,
       reasoningMaxExpandedHeight:
           reasoningMaxExpandedHeight ?? _this.reasoningMaxExpandedHeight,
-      suggestionBackgroundColor:
-          suggestionBackgroundColor ?? _this.suggestionBackgroundColor,
-      suggestionBorderColor:
-          suggestionBorderColor ?? _this.suggestionBorderColor,
-      suggestionTextStyle: suggestionTextStyle ?? _this.suggestionTextStyle,
+      suggestionsTheme: suggestionsTheme ?? _this.suggestionsTheme,
     );
   }
 
@@ -101,21 +95,11 @@ mixin _$AITheme on ThemeExtension<AITheme> {
         other.reasoningMaxExpandedHeight,
         t,
       ),
-      suggestionBackgroundColor: Color.lerp(
-        _this.suggestionBackgroundColor,
-        other.suggestionBackgroundColor,
+      suggestionsTheme: SuggestionsThemeData.lerp(
+        _this.suggestionsTheme,
+        other.suggestionsTheme,
         t,
-      ),
-      suggestionBorderColor: Color.lerp(
-        _this.suggestionBorderColor,
-        other.suggestionBorderColor,
-        t,
-      ),
-      suggestionTextStyle: TextStyle.lerp(
-        _this.suggestionTextStyle,
-        other.suggestionTextStyle,
-        t,
-      ),
+      )!,
     );
   }
 
@@ -141,9 +125,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
         _other.reasoningRuleColor == _this.reasoningRuleColor &&
         _other.reasoningAccentColor == _this.reasoningAccentColor &&
         _other.reasoningMaxExpandedHeight == _this.reasoningMaxExpandedHeight &&
-        _other.suggestionBackgroundColor == _this.suggestionBackgroundColor &&
-        _other.suggestionBorderColor == _this.suggestionBorderColor &&
-        _other.suggestionTextStyle == _this.suggestionTextStyle;
+        _other.suggestionsTheme == _this.suggestionsTheme;
   }
 
   @override
@@ -161,9 +143,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
       _this.reasoningRuleColor,
       _this.reasoningAccentColor,
       _this.reasoningMaxExpandedHeight,
-      _this.suggestionBackgroundColor,
-      _this.suggestionBorderColor,
-      _this.suggestionTextStyle,
+      _this.suggestionsTheme,
     );
   }
 }

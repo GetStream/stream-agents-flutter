@@ -177,6 +177,37 @@ void main() {
     });
   });
 
+  group('suggestions', () {
+    Widget suggestions() =>
+        SuggestionsView(suggestions: const ['Hi'], onSuggestionSelected: (_) {});
+
+    Color? fill(WidgetTester tester) => tester
+        .widget<Material>(find.ancestor(of: find.text('Hi'), matching: find.byType(Material)).first)
+        .color;
+
+    testWidgets('a local theme beats AITheme, which beats the default', (tester) async {
+      const global = AITheme(suggestionsTheme: SuggestionsThemeData(backgroundColor: _red));
+
+      await tester.pumpWidget(_app(child: suggestions()));
+      expect(fill(tester), StreamColorScheme.light().backgroundSurface);
+
+      await tester.pumpWidget(_app(aiTheme: global, child: suggestions()));
+      await tester.pumpAndSettle();
+      expect(fill(tester), _red);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: SuggestionsTheme(
+            data: const SuggestionsThemeData(backgroundColor: _green),
+            child: suggestions(),
+          ),
+        ),
+      );
+      expect(fill(tester), _green);
+    });
+  });
+
   testWidgets("the app's Material color scheme does not reach the SDK's buttons", (tester) async {
     await tester.pumpWidget(
       MaterialApp(

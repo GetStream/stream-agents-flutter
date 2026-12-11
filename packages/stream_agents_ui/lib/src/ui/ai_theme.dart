@@ -4,6 +4,7 @@ import 'package:theme_extensions_builder_annotation/theme_extensions_builder_ann
 
 import 'composer_theme.dart';
 import 'conversation_theme.dart';
+import 'suggestions_theme.dart';
 
 part 'ai_theme.g.theme.dart';
 
@@ -38,9 +39,7 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
     this.reasoningRuleColor,
     this.reasoningAccentColor,
     this.reasoningMaxExpandedHeight,
-    this.suggestionBackgroundColor,
-    this.suggestionBorderColor,
-    this.suggestionTextStyle,
+    this.suggestionsTheme = const SuggestionsThemeData(),
   });
 
   /// Colors and text styles of [MessageComposer].
@@ -70,14 +69,8 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
   /// Tallest an expanded reasoning panel grows before it scrolls. Defaults to `220`.
   final double? reasoningMaxExpandedHeight;
 
-  /// Fill of suggestion chips. Defaults to `backgroundApp`.
-  final Color? suggestionBackgroundColor;
-
-  /// Edge of suggestion chips. Defaults to `borderDefault`.
-  final Color? suggestionBorderColor;
-
-  /// Label of suggestion chips. Its color defaults to `textSecondary`.
-  final TextStyle? suggestionTextStyle;
+  /// Colors and text style of [SuggestionsView].
+  final SuggestionsThemeData suggestionsTheme;
 
   /// Returns the [AITheme] registered on the nearest [Theme], or an empty one, whose every
   /// component falls back to the Stream design tokens.

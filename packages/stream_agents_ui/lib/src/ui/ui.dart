@@ -24,6 +24,7 @@ export 'session_error_state.dart' show OfflineBanner, SessionErrorState;
 export 'sources_row.dart';
 export 'streaming_message_view.dart';
 export 'streaming_reasoning_view.dart';
+export 'suggestions_theme.dart';
 export 'suggestions_view.dart';
 export 'tool_approval_card.dart';
 export 'tool_authorization_card.dart';
