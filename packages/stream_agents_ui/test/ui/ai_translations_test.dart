@@ -16,6 +16,13 @@ class _Marked implements AITranslations {
   dynamic noSuchMethod(Invocation invocation) => '«${invocation.memberName}»';
 }
 
+class _CopyLabel extends StatelessWidget {
+  const _CopyLabel();
+
+  @override
+  Widget build(BuildContext context) => Text(AITranslations.of(context).copy);
+}
+
 class _British extends DefaultAITranslations {
   const _British();
 
@@ -91,6 +98,31 @@ void main() {
       );
 
       expect(find.byTooltip('Kopiëren'), findsOneWidget);
+    });
+
+    testWidgets('a scope given other translations rebuilds the views, and the same ones do not', (
+      tester,
+    ) async {
+      // The child is const, so only the scope's notification rebuilds it.
+      Future<void> pumpScope(AITranslations translations) => tester.pumpWidget(
+        MaterialApp(
+          home: AITranslationsScope(translations: translations, child: const _CopyLabel()),
+        ),
+      );
+      await pumpScope(const _British());
+      expect(find.text('Copy (GB)'), findsOneWidget);
+
+      await pumpScope(const _Dutch());
+      expect(find.text('Kopiëren'), findsOneWidget);
+
+      const scope = AITranslationsScope(translations: _Dutch(), child: SizedBox());
+      expect(
+        const AITranslationsScope(
+          translations: _Dutch(),
+          child: SizedBox(),
+        ).updateShouldNotify(scope),
+        isFalse,
+      );
     });
 
     test(
