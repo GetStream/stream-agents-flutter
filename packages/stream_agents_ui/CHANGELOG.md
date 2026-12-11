@@ -61,6 +61,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
   attached photo, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
+- `UserMessageItem.isPending` and `MessageAttachmentsView.isPending`: while the message is still
+  being sent, a photo with nothing to show yet shows a photo placeholder rather than a broken image.
 
 🔄 Changed
 
