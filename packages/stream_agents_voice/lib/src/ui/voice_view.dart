@@ -1,5 +1,4 @@
 // Sibling Flutter package bridging internal UI helpers in stream_agents_ui.
-// ignore_for_file: invalid_use_of_internal_member
 
 import 'dart:async';
 
@@ -7,17 +6,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/internal.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
+
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
-
+import 'voice_builder.dart';
 import 'voice_camera_preview.dart';
 import 'voice_captions.dart';
+import 'voice_theme.dart';
 import 'voice_tool_approval_card.dart';
 import 'voice_tool_calls.dart';
-import 'voice_builder.dart';
-import 'voice_theme.dart';
-import 'voice_visualizations.dart';
 import 'voice_translations.dart';
+import 'voice_visualizations.dart';
 
 /// Visual style for the voice agent visualizer in [VoiceView] and [VoiceIndicator].
 enum VoiceVisual {
@@ -135,7 +134,7 @@ class VoiceView extends StatefulWidget {
 }
 
 class _VoiceViewState extends State<VoiceView> {
-  bool _permissionDenied = false;
+  var _permissionDenied = false;
 
   @override
   void initState() {
@@ -419,9 +418,7 @@ class VoiceIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rawLevel = audioLevel;
-    final effectiveLevel = rawLevel != null && rawLevel.isFinite
-        ? rawLevel.clamp(0.0, 1.0).toDouble()
-        : null;
+    final effectiveLevel = rawLevel != null && rawLevel.isFinite ? rawLevel.clamp(0.0, 1.0) : null;
     final snapshot = _snapshot;
     final label =
         (statusLabel ??
@@ -473,7 +470,7 @@ class VoiceIndicator extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final Widget boundedVisual = constraints.hasBoundedHeight
+        final boundedVisual = constraints.hasBoundedHeight
             ? Flexible(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: size, maxHeight: size),

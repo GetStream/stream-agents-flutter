@@ -11,7 +11,7 @@ import 'equality.dart';
 /// one reply, as the router writes a reply whose tools it waited on.
 @immutable
 final class TurnMessage {
-  TurnMessage._({
+  const TurnMessage._({
     required this.id,
     required this.isAgentReply,
     required this.text,

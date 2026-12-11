@@ -5,8 +5,8 @@ library;
 
 import 'dart:io';
 
-import 'package:test/test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 final _repo = Directory('../../..');
@@ -35,7 +35,7 @@ void main() {
     final router = File('${_repo.path}/acceleration/internal/api/sessionws.go').readAsStringSync();
     // `"tool_call." + phase` is written whole as each phase `tool_call_state.go` declares.
     final phases = {
-      for (final match in RegExp(r'ToolCallPhase = "([a-z_]+)"').allMatches(
+      for (final match in RegExp('ToolCallPhase = "([a-z_]+)"').allMatches(
         File('${_repo.path}/acceleration/internal/session/tool_call_state.go').readAsStringSync(),
       ))
         'tool_call.${match[1]}',

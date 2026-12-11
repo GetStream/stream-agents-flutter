@@ -360,7 +360,7 @@ final class Responses {
   /// [ConfigurationException] before anything is sent, rather than reading every turn as that
   /// one's.
   Future<ListPage<ResponseItem>> items({String? responseId, int? limit, String? cursor}) async {
-    if (responseId?.isEmpty == true) {
+    if (responseId?.isEmpty ?? false) {
       throw const ConfigurationException(_unnamedTurn);
     }
     final page = await _operations.listResponseItems(

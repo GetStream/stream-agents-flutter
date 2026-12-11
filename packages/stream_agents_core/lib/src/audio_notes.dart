@@ -30,6 +30,7 @@ final class AgentAudio {
 }
 
 /// Pure-Dart helpers for encoding voice notes as inline audio data URIs for the router.
+// ignore: avoid_classes_with_only_static_members, a namespace for the public API.
 abstract final class AudioNotes {
   /// Maximum audio payload size accepted by the router (8 MiB).
   static const int maxBytes = 8 * 1024 * 1024;
@@ -37,7 +38,7 @@ abstract final class AudioNotes {
   static const _defaultMimeType = 'audio/mp4';
 
   static final _validMime = RegExp(r'^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$');
-  static final _queryOrFragment = RegExp(r'[?#]');
+  static final _queryOrFragment = RegExp('[?#]');
   static final _pathSeparator = RegExp(r'[/\\]');
 
   static const _mimeTypes = <String, String>{

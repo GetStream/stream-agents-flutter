@@ -75,7 +75,7 @@ void main() {
       expect(find.byTooltip('Copy'), findsOneWidget);
     });
 
-    testWidgets('a delegate serves the app\'s locale, and its language for a region without one', (
+    testWidgets("a delegate serves the app's locale, and its language for a region without one", (
       tester,
     ) async {
       await pumpReply(
@@ -427,7 +427,7 @@ void main() {
   group('userFacingErrorMessage', () {
     const english = DefaultAITranslations();
 
-    test('says the device is offline when the failure is the network\'s', () {
+    test("says the device is offline when the failure is the network's", () {
       expect(
         userFacingErrorMessage(
           const TransportException('SocketException: Failed host lookup'),
@@ -495,7 +495,7 @@ void main() {
           ),
         );
 
-    testWidgets('titles a request by the agent\'s title, then the tool, then Approve action', (
+    testWidgets("titles a request by the agent's title, then the tool, then Approve action", (
       tester,
     ) async {
       await pumpCard(tester, title: 'Refund the order?', toolName: 'Send money');

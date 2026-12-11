@@ -46,7 +46,7 @@ Widget _previewFrame({required Widget child}) => Theme(
   ),
 );
 
-const List<String> _previewSuggestions = <String>[
+const _previewSuggestions = <String>[
   'Where is my order A-1042?',
   'I would like to return an item',
   'Compare the Starter and Pro plans',
@@ -91,7 +91,7 @@ Widget aiToolApprovalCardIdlePreview() => _previewFrame(
     approval: const AIToolApproval(
       title: 'Issue refund for order A-1042?',
       reason: 'to refund the damaged item from your delivery',
-      message: 'Refunds \$42.00 back to your original payment method.',
+      message: r'Refunds $42.00 back to your original payment method.',
       allowTitle: 'Approve refund',
       declineTitle: 'Decline',
     ),

@@ -657,8 +657,8 @@ void main() {
             ],
           ),
         )).close();
-        expect((router.last('POST /v1/agents/sessions').json as Map)['tool_timeout_ms'], 1);
-        expect((router.last('POST /v1/agents/sessions').json as Map)['tools'], [
+        expect((router.last('POST /v1/agents/sessions').json! as Map)['tool_timeout_ms'], 1);
+        expect((router.last('POST /v1/agents/sessions').json! as Map)['tools'], [
           {
             'name': 'lookup_order',
             'description': 'Look up an order.',
@@ -700,11 +700,11 @@ void main() {
           ),
         )).close();
         expect(
-          (router.last('POST /v1/agents/sessions').json as Map)['tool_timeout_ms'],
+          (router.last('POST /v1/agents/sessions').json! as Map)['tool_timeout_ms'],
           0x7FFFFFFF,
         );
         final [tool as Map, pictures as Map] =
-            (router.last('POST /v1/agents/sessions').json as Map)['tools'] as List;
+            (router.last('POST /v1/agents/sessions').json! as Map)['tools'] as List;
         expect(tool['name'], 'weather_lookup');
         expect(tool['display_title'], 'Checking the weather');
         expect(tool['executor'], 'client');
@@ -757,9 +757,9 @@ void main() {
         'error': '',
       });
       expect(
-        (((router.last('POST /v1/agents/sessions').json as Map<String, Object?>)['tools']
+        (((router.last('POST /v1/agents/sessions').json! as Map<String, Object?>)['tools']!
                     as List<Object?>)
-                .single
+                .single!
             as Map<String, Object?>)['name'],
         'lookup_order',
       );
@@ -1119,7 +1119,7 @@ void main() {
       });
 
       test(
-        'search handles empty query, scoped text+project filter, and text beside \$or',
+        r'search handles empty query, scoped text+project filter, and text beside $or',
         () async {
           final empty = await agents.sessions.search('');
           expect(sent(), <String, Object?>{});

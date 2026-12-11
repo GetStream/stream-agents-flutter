@@ -108,15 +108,15 @@ class AIMathView extends StatelessWidget {
     );
   }
 
-  static final RegExp _commandPattern = RegExp(r'\\[a-zA-Z]+');
-  static final RegExp _multiSpacePattern = RegExp(r'[ \t]{2,}');
-  static final RegExp _spacingMacroPattern = RegExp(r'\\(?:quad|qquad|[,;:!])');
-  static final RegExp _sizingMacroPattern = RegExp(
+  static final _commandPattern = RegExp(r'\\[a-zA-Z]+');
+  static final _multiSpacePattern = RegExp(r'[ \t]{2,}');
+  static final _spacingMacroPattern = RegExp(r'\\(?:quad|qquad|[,;:!])');
+  static final _sizingMacroPattern = RegExp(
     r'\\(?:left|right|displaystyle|textstyle|scriptstyle|bigl|bigr|Bigl|Bigr|biggl|biggr)\b',
   );
-  static final RegExp _opPattern = RegExp(r'[\s+\-*/=<>]');
+  static final _opPattern = RegExp(r'[\s+\-*/=<>]');
 
-  static const List<String> _textWrappers = [
+  static const _textWrappers = <String>[
     r'\text',
     r'\textrm',
     r'\textbf',
@@ -264,7 +264,8 @@ class AIMathView extends StatelessWidget {
     return null;
   }
 
-  static int _skipSpaces(String s, int i) {
+  static int _skipSpaces(String s, int start) {
+    var i = start;
     while (i < s.length && (s[i] == ' ' || s[i] == '\t')) {
       i++;
     }
@@ -287,13 +288,7 @@ class AIMathView extends StatelessWidget {
     '₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ',
   );
 
-  static const Map<String, String> _blackboardMap = {
-    'C': 'ℂ',
-    'N': 'ℕ',
-    'Q': 'ℚ',
-    'R': 'ℝ',
-    'Z': 'ℤ',
-  };
+  static const _blackboardMap = <String, String>{'C': 'ℂ', 'N': 'ℕ', 'Q': 'ℚ', 'R': 'ℝ', 'Z': 'ℤ'};
 
   static Map<String, String> _parsePairs(String pairs) {
     final map = <String, String>{};

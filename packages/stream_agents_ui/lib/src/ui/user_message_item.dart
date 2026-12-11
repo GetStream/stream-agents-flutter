@@ -118,7 +118,7 @@ class MessageAttachmentsView extends StatelessWidget {
     }
 
     final lastSegment = attachment.url?.pathSegments.lastOrNull?.trim();
-    final label = attachment.name?.trim().isNotEmpty == true
+    final label = attachment.name?.trim().isNotEmpty ?? false
         ? attachment.name!.trim()
         : (lastSegment != null && lastSegment.isNotEmpty
               ? lastSegment

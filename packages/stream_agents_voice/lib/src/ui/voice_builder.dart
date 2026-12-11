@@ -98,8 +98,8 @@ final class VoiceSnapshot {
   /// Normalized audio level in `[0.0, 1.0]` derived from [presence].
   double get audioLevel {
     final raw = presence.audioLevel;
-    if (raw == null || !raw.isFinite) return 0.0;
-    return raw.clamp(0.0, 1.0).toDouble();
+    if (raw == null || !raw.isFinite) return 0;
+    return raw.clamp(0.0, 1.0);
   }
 
   /// Whether the local user is currently speaking.

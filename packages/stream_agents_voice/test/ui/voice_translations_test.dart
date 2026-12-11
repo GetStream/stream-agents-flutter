@@ -36,7 +36,7 @@ class _Dutch extends DefaultVoiceTranslations {
 
 void main() {
   group('VoiceTranslations', () {
-    testWidgets('a delegate serves the app\'s locale, and a scope outranks it', (tester) async {
+    testWidgets("a delegate serves the app's locale, and a scope outranks it", (tester) async {
       final voice = VoiceController.preview(isJoined: true);
       addTearDown(voice.dispose);
 

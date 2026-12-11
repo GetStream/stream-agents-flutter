@@ -2,15 +2,15 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-
 import 'ai_markdown_body.dart';
+import 'ai_tool_call_view.dart';
+import 'streaming_reasoning_view.dart';
 import 'tool_approval_card.dart';
 import 'tool_authorization_card.dart';
-import 'ai_tool_call_view.dart';
 import 'tool_calls_panel.dart';
-import 'streaming_reasoning_view.dart';
 
 /// Renders the ordered [MessagePart] steps (reasoning rounds, tool calls, inline approvals, and
 /// connector authorizations) of an assistant reply.

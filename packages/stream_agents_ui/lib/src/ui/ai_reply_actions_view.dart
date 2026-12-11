@@ -44,7 +44,7 @@ class AIReplyActionsView extends StatefulWidget {
 }
 
 class _AIReplyActionsViewState extends State<AIReplyActionsView> {
-  bool _copied = false;
+  var _copied = false;
   Timer? _resetTimer;
 
   Future<void> _copy() async {

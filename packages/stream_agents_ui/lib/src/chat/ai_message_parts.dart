@@ -801,8 +801,8 @@ final class AIToolCallPart {
   String toString() => 'AIToolCallPart(id: $id, name: $name, status: $status)';
 }
 
-final _camelBoundary = RegExp(r'([a-z0-9])([A-Z])');
-final _acronymBoundary = RegExp(r'([A-Z]+)([A-Z][a-z])');
+final _camelBoundary = RegExp('([a-z0-9])([A-Z])');
+final _acronymBoundary = RegExp('([A-Z]+)([A-Z][a-z])');
 final _separators = RegExp(r'[_\-./\s]+');
 
 String _humanizeToolName(String name) {

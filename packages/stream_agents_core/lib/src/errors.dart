@@ -225,7 +225,7 @@ final class FellBehindException extends AgentsException {
 
   @override
   String get message =>
-      'a reader of the session\'s events fell $events behind, so its stream ended; the session '
+      "a reader of the session's events fell $events behind, so its stream ended; the session "
       'goes on';
 
   @override

@@ -539,16 +539,16 @@ void main() {
             final custom = <String>[];
             late StreamSubscription<AgentEvent> progressSub;
             progressSub = chat.on(AgentEventKind.toolCallProgress, (event) {
-              progress.add(event['progress'] as String);
+              progress.add(event['progress']! as String);
               unawaited(progressSub.cancel());
             });
             chat.on(
               AgentEventKind.toolCallFinished,
-              (event) => finished.add(event['tool_call_id'] as String),
+              (event) => finished.add(event['tool_call_id']! as String),
             );
             chat.on(
               const AgentEventKind('added_later'),
-              (event) => custom.add(event['note'] as String),
+              (event) => custom.add(event['note']! as String),
             );
 
             const call =
@@ -614,7 +614,7 @@ void main() {
             final done = Completer<void>();
             final slow = chat.events().listen(
               (event) => read.add(event.text),
-              onError: (Object error) => read.add(error),
+              onError: read.add,
               onDone: done.complete,
             )..pause();
             final kinds = <AgentEventKind>[];
@@ -1837,7 +1837,7 @@ void main() {
           }
           final reservation = answers[reserving] ?? await socket.next();
           expect(reservation['tool_call_id'], reserving);
-          return reservation['output'] as String;
+          return reservation['output']! as String;
         }
 
         return (reserve: reserve, probe: probe);
@@ -2615,7 +2615,7 @@ void main() {
             await until(() => !chat.isConnected.value);
 
             expect(
-              () => chat.interrupt(),
+              chat.interrupt,
               throwsA(
                 isA<SocketClosedException>()
                     .having((e) => e.code, 'code', 1011)
@@ -3324,7 +3324,7 @@ void main() {
             await expectLater(chat.start(), throwsA(isA<TransportException>()));
             expect(router.upgrades, hasLength(1));
             expect(chat.state, isNot(ConversationState.ended));
-            expect(() => chat.interrupt(), throwsStateError);
+            expect(chat.interrupt, throwsStateError);
 
             router.refuseSockets = false;
             await chat.start();
@@ -3435,7 +3435,7 @@ void main() {
                   const StreamUser(id: 'ada'),
                   token: () {
                     if (++minted == 1) {
-                      return Future.value('token-1');
+                      return Future.syncValue('token-1');
                     }
                     asked.complete();
                     return fresh.future;
@@ -3481,7 +3481,7 @@ void main() {
           final tz1 = await agents.chat();
           socketIndex++;
           expect(
-            (router.last('POST /v1/agents/sessions').json as Map<String, Object?>)['timezone'],
+            (router.last('POST /v1/agents/sessions').json! as Map<String, Object?>)['timezone'],
             'Europe/Amsterdam',
           );
           await tz1.close();
@@ -3495,7 +3495,7 @@ void main() {
           socketIndex++;
           expect(tzCalled, isFalse);
           expect(
-            (router.last('POST /v1/agents/sessions').json as Map<String, Object?>)['timezone'],
+            (router.last('POST /v1/agents/sessions').json! as Map<String, Object?>)['timezone'],
             'America/Denver',
           );
           await tz2.close();
@@ -3504,7 +3504,7 @@ void main() {
           final tz3 = await agents.chat();
           socketIndex++;
           expect(
-            (router.last('POST /v1/agents/sessions').json as Map<String, Object?>).containsKey(
+            (router.last('POST /v1/agents/sessions').json! as Map<String, Object?>).containsKey(
               'timezone',
             ),
             isFalse,
@@ -3578,7 +3578,7 @@ void main() {
             ],
           });
           picSocket.send(
-            '{"type":"tool_call","id":"c1","name":"snap","arguments":"{\\"label\\":\\"desk\\"}"}',
+            r'{"type":"tool_call","id":"c1","name":"snap","arguments":"{\"label\":\"desk\"}"}',
           );
           expect(await picSocket.next(), {
             'type': 'tool_result',

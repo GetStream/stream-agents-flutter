@@ -88,7 +88,7 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
   late Map<String, MarkdownElementBuilder> _builders;
   late List<md.InlineSyntax> _inlineSyntaxes;
   late List<md.BlockSyntax> _blockSyntaxes;
-  int _configGeneration = 0;
+  var _configGeneration = 0;
 
   @override
   void initState() {

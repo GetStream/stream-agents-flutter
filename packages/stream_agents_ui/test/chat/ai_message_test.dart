@@ -6,7 +6,7 @@ import 'package:stream_chat/stream_chat.dart' as stream;
 void main() {
   group('AIToolCallPart', () {
     test('latestAnswer shows every call of the answer until the agent talks, then those not over, '
-        'and none once done; shown keeps a reply\'s failures and retryable sign-ins', () {
+        "and none once done; shown keeps a reply's failures and retryable sign-ins", () {
       final now = DateTime.utc(2026, 12, 9, 12);
       final starts = <String, DateTime>{};
       var conversation = const Conversation();

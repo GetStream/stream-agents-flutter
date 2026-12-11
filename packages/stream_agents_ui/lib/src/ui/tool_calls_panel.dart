@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 
 import 'ai_theme.dart';
-import 'ai_translations.dart';
 import 'ai_tool_call_view.dart';
+import 'ai_translations.dart';
 
 /// Inherited scope controlling whether descendant [ToolCallsPanel] and non-approval
 /// [AIToolCallView] widgets are visible.
@@ -65,8 +65,8 @@ class ToolCallsPanel extends StatefulWidget {
 class _ToolCallsPanelState extends State<ToolCallsPanel> {
   Timer? _ticker;
   final _tick = ValueNotifier<int>(0);
-  bool _effectiveShow = true;
-  bool _tickerEnabled = true;
+  var _effectiveShow = true;
+  var _tickerEnabled = true;
 
   bool get _hasTickingCall =>
       widget.toolCalls.any((call) => call.isRunning && call.startedAt != null);

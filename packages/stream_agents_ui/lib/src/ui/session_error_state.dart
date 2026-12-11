@@ -333,7 +333,8 @@ String userFacingErrorMessage(
   }
   if (error is UnreadablePhotosException) {
     return translations.photosNotRead([
-      for (final name in error.names) name.isEmpty ? translations.attachment : name,
+      for (final name in error.names)
+        if (name.isEmpty) translations.attachment else name,
     ]);
   }
   if (error is AgentsException) {

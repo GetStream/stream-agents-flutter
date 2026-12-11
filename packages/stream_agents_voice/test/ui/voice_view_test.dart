@@ -182,8 +182,8 @@ void main() {
       },
     );
 
-    testWidgets('shows the answer\'s tool calls, through toolCallsBuilder when given, even with '
-        'the chat\'s tool calls hidden', (tester) async {
+    testWidgets("shows the answer's tool calls, through toolCallsBuilder when given, even with "
+        "the chat's tool calls hidden", (tester) async {
       final voice = VoiceController.preview(
         isJoined: true,
         toolCalls: [AIToolCallPart(id: 'c1', name: 'get_weather', startedAt: DateTime.now())],

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'voice_agent_state.dart';
@@ -7,6 +8,7 @@ import 'voice_speaker.dart';
 /// speaking (with audio level), and any active skills.
 ///
 /// The views say it in words with `voiceStatusLabel`, in the app's `VoiceTranslations`.
+@immutable
 final class VoicePresence {
   /// Creates a voice presence snapshot from [agentState] and optional [speaker].
   const VoicePresence({

@@ -326,11 +326,11 @@ final class Backend {
 
   /// WebSocket subprotocol negotiated with the router.
   @internal
-  static const String wsProtocol = 'stream-agents.v1';
+  static const wsProtocol = 'stream-agents.v1';
 
   /// WebSocket subprotocol prefix carrying the JWT.
   @internal
-  static const String wsAuthPrefix = 'stream-auth.';
+  static const wsAuthPrefix = 'stream-auth.';
 
   /// Builds an unsigned noauth JWT with `alg` unset (`{"typ":"JWT"}`) and an empty signature.
   @internal
@@ -475,13 +475,15 @@ final class Backend {
       return client;
     }
     final who = _requireStreamIdentity(
-      '$kind connects to Stream rather than to the router, so it needs the app\'s Stream key and '
+      "$kind connects to Stream rather than to the router, so it needs the app's Stream key and "
       'a user: build StreamAgents with apiKey and call setUser',
     );
     final key = '$kind:$apiKey:${who.user.id}';
     final entry = _built.putIfAbsent(key, () {
       final leaving = _leaving;
       late final _Built built;
+      // The opening below reads `built`, so it can't be returned straight away.
+      // ignore: join_return_with_assignment
       built = _Built(
         who.user.id,
         (() async {

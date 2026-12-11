@@ -32,28 +32,24 @@ class VoiceTheme extends ThemeExtension<VoiceTheme> {
   });
 
   /// Default visualizer palette when the local user is speaking in light mode.
-  static const List<Color> defaultUserColors = [
-    Color(0xFF142F63),
-    Color(0xFF1B53BD),
-    Color(0xFF4586FF),
-  ];
+  static const defaultUserColors = <Color>[Color(0xFF142F63), Color(0xFF1B53BD), Color(0xFF4586FF)];
 
   /// Default visualizer palette when the local user is speaking in dark mode.
-  static const List<Color> defaultDarkUserColors = [
+  static const defaultDarkUserColors = <Color>[
     Color(0xFF30313D),
     Color(0xFF687385),
     Color(0xFFA3ACBA),
   ];
 
   /// Default multi-stop Stream Blue visualizer palette for the agent in light mode.
-  static const List<Color> defaultAgentColors = [
+  static const defaultAgentColors = <Color>[
     Color(0xFF005FFF),
     Color(0xFF4586FF),
     Color(0xFFA5C5FF),
   ];
 
   /// Default multi-stop Stream Blue visualizer palette for the agent in dark mode.
-  static const List<Color> defaultDarkAgentColors = [
+  static const defaultDarkAgentColors = <Color>[
     Color(0xFF4586FF),
     Color(0xFF78A8FF),
     Color(0xFFC3D9FF),
