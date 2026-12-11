@@ -17,7 +17,8 @@ class VoiceControlsTheme extends InheritedTheme {
   /// The voice controls theme for the widgets below.
   final VoiceControlsThemeData data;
 
-  /// Returns [VoiceTheme.controlsTheme] with the nearest [VoiceControlsTheme]'s fields laid over it.
+  /// Returns [VoiceTheme.controlsTheme] with the nearest [VoiceControlsTheme]'s fields laid over
+  /// it.
   static VoiceControlsThemeData of(BuildContext context) {
     final local = context.dependOnInheritedWidgetOfExactType<VoiceControlsTheme>();
     return VoiceTheme.of(context).controlsTheme.merge(local?.data);

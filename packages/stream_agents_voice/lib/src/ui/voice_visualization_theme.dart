@@ -20,7 +20,8 @@ class VoiceVisualizationTheme extends InheritedTheme {
   /// The voice visualization theme for the widgets below.
   final VoiceVisualizationThemeData data;
 
-  /// Returns [VoiceTheme.visualizationTheme] with the nearest [VoiceVisualizationTheme]'s fields laid over it.
+  /// Returns [VoiceTheme.visualizationTheme] with the nearest [VoiceVisualizationTheme]'s fields
+  /// laid over it.
   static VoiceVisualizationThemeData of(BuildContext context) {
     final local = context.dependOnInheritedWidgetOfExactType<VoiceVisualizationTheme>();
     return VoiceTheme.of(context).visualizationTheme.merge(local?.data);
