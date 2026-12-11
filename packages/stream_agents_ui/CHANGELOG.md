@@ -33,6 +33,11 @@
 - An approval the agent gave no title reads the tool's name, or "Approve action" without one,
   rather than "Allow … ?".
 
+🐞 Fixed
+
+- With `showToolCalls: false`, a tool's sign-in that failed or expired still shows in the reply,
+  so the person can try it again.
+
 ## 0.9.0
 
 Released with the repository's `v0.9.0`. Replaces the legacy monolithic `stream_agents` package for
