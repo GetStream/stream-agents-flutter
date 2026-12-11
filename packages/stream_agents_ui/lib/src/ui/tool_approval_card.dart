@@ -97,11 +97,6 @@ class ToolApprovalCard extends StatelessWidget {
     }
 
     final colors = context.streamColorScheme;
-    final primary = colors.accentPrimary;
-    final onPrimary = colors.textOnAccent;
-    final error = colors.accentError;
-    final textPrimary = colors.textPrimary;
-    final textSecondary = colors.textSecondary;
 
     final title = (data.title != null && data.title!.trim().isNotEmpty)
         ? data.title!.trim()
@@ -142,12 +137,12 @@ class ToolApprovalCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(Icons.shield_outlined, size: 18, color: primary),
+                  Icon(Icons.shield_outlined, size: 18, color: colors.accentPrimary),
                   Expanded(
                     child: Text(
                       title,
                       style: TextStyle(
-                        color: textPrimary,
+                        color: colors.textPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -156,7 +151,10 @@ class ToolApprovalCard extends StatelessWidget {
                 ],
               ),
               if (data.message case final msg? when msg.trim().isNotEmpty)
-                Text(msg.trim(), style: TextStyle(color: textSecondary, fontSize: 13, height: 1.4)),
+                Text(
+                  msg.trim(),
+                  style: TextStyle(color: colors.textSecondary, fontSize: 13, height: 1.4),
+                ),
               if (data.reason case final reason? when reason.trim().isNotEmpty)
                 Text(
                   reason.trim(),
@@ -169,7 +167,7 @@ class ToolApprovalCard extends StatelessWidget {
               if (failed != null)
                 Text(
                   'Could not send your response. Please try again.',
-                  style: TextStyle(color: error, fontSize: 12),
+                  style: TextStyle(color: colors.accentError, fontSize: 12),
                 ),
               if (isSent)
                 Text(
@@ -179,7 +177,11 @@ class ToolApprovalCard extends StatelessWidget {
                                   AIToolApprovalDecision.declined))
                       ? 'Declined'
                       : 'Allowed',
-                  style: TextStyle(color: textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    color: colors.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 )
               else
                 Row(
@@ -189,7 +191,7 @@ class ToolApprovalCard extends StatelessWidget {
                     OutlinedButton(
                       onPressed: isSending ? null : handleDecline,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: textPrimary,
+                        foregroundColor: colors.textPrimary,
                         side: BorderSide(color: colors.borderDefault),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         visualDensity: VisualDensity.compact,
@@ -204,15 +206,18 @@ class ToolApprovalCard extends StatelessWidget {
                     FilledButton(
                       onPressed: isSending ? null : handleApprove,
                       style: FilledButton.styleFrom(
-                        backgroundColor: primary,
-                        foregroundColor: onPrimary,
+                        backgroundColor: colors.accentPrimary,
+                        foregroundColor: colors.textOnAccent,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         visualDensity: VisualDensity.compact,
                       ),
                       child: sendingDecision == AIToolApprovalDecision.allowed
                           ? SizedBox.square(
                               dimension: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: onPrimary),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colors.textOnAccent,
+                              ),
                             )
                           : Text(allowLabel),
                     ),

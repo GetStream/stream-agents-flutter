@@ -5,7 +5,7 @@
 - The widgets take their colors from Stream's design tokens: the `StreamTheme` of `stream_core_flutter` on `ThemeData.extensions`, or its defaults for the app's brightness when there is none. `stream_agents_ui` depends on `stream_core_flutter` and re-exports `StreamTheme`, `StreamColorScheme` and `StreamThemeExtension`.
 - `AITheme` holds only what an app sets for a component, on top of those tokens:
   - Removed its token fields (`backgroundColor`, `surfaceColor`, `surfaceSubtleColor`, `borderColor`, `borderSubtleColor`, `primaryColor`, `onPrimaryColor`, `textPrimaryColor`, `textSecondaryColor`, `textTertiaryColor`, `errorColor`, `successColor`, `warningColor`), its `AITheme.light()`, `AITheme.dark()` and `AITheme.brand()` factories, `AITheme.maybeOf` and `toThemeData()`.
-  - The composer's colors moved to `AITheme.composerTheme`, a `ComposerThemeData` named after the iOS SDK's: `composerFillColor` is `backgroundColor`, `composerBorderColor` is `borderColor`, `composerIconColor` is `iconColor`, `composerSendColor` is `sendButtonBackgroundColor`, `composerActionForegroundColor` is `sendButtonIconColor`, and `composerStopColor` is `stopButtonBackgroundColor`.
+  - The composer's colors moved to `AITheme.composerTheme`, a `ComposerThemeData`: `composerFillColor` is `backgroundColor`, `composerBorderColor` is `borderColor`, `composerIconColor` is `iconColor`, `composerSendColor` is `sendButtonBackgroundColor`, `composerActionForegroundColor` is `sendButtonIconColor` (which, left unset, is black or white to read on a `sendButtonBackgroundColor` of the app's own), and `composerStopColor` is `stopButtonBackgroundColor`.
   - `AITheme.of` returns the registered theme, or an empty one, rather than one with every field filled in.
 - `VoiceTheme.of` derives its defaults from the Stream tokens: an app's own `accentPrimary` tints the voice orb, where `AITheme.brand` used to.
 
@@ -23,7 +23,6 @@ MaterialApp(
   theme: ThemeData(
     extensions: [
       StreamTheme(
-        brightness: Brightness.light,
         colorScheme: StreamColorScheme.light().copyWith(accentPrimary: brand),
       ),
     ],
@@ -32,13 +31,14 @@ MaterialApp(
     brightness: Brightness.dark,
     extensions: [
       StreamTheme(
-        brightness: Brightness.dark,
         colorScheme: StreamColorScheme.dark().copyWith(accentPrimary: brand),
       ),
     ],
   ),
 );
 ```
+
+`toThemeData()` also set Material's `colorScheme`, scaffold and app bar from those colors. An app whose own Material widgets relied on it sets them on its `ThemeData`, from the same `StreamColorScheme` (`examples/flutter_demo` shows one way).
 
 A color read from `AITheme.of(context)` is read from `context.streamColorScheme`: `primaryColor` is `accentPrimary`, `onPrimaryColor` is `textOnAccent`, `backgroundColor` is `backgroundApp`, `surfaceColor` is `backgroundSurface`, `surfaceSubtleColor` is `backgroundSurfaceSubtle`, `borderColor` is `borderDefault`, `borderSubtleColor` is `borderSubtle`, `textPrimaryColor`, `textSecondaryColor` and `textTertiaryColor` are `textPrimary`, `textSecondary` and `textTertiary`, and `errorColor`, `successColor` and `warningColor` are `accentError`, `accentSuccess` and `accentWarning`. A component's own colors stay on `AITheme`, such as `composerTheme`, `userBubbleColor` and `codeBlockBackgroundColor`; a text style set there is laid over the token-colored default, so one that sets only a size keeps its color.
 
@@ -53,7 +53,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 - `MessageList`'s `emptyContent` scrolls rather than overflowing when it is taller than the room left for it.
 - Photos scrolled to the side of `MessageComposer`'s field go under its rounded corners and edge, rather than over them.
-- `MessageComposer` shows a photo added with `ComposerAttachment.fromLoader`, rather than a placeholder, and reads it once for both the preview and the send.
+- `MessageComposer` shows a photo added with `ComposerAttachment.fromLoader`, rather than a placeholder, and reads it once for both the preview and the send. A read that fails is tried again.
+- Photos in a sent message are decoded near the size they're shown, and one that can't be decoded shows a placeholder. Photos from a URL are cached.
 
 ## 0.9.0
 

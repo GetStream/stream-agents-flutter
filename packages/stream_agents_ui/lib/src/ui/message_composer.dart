@@ -337,23 +337,29 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
     final colors = context.streamColorScheme;
     final composer = _composer;
     final showAddButton =
         widget.leading == null &&
         (widget.onPickAttachments != null || composer.chatOptions.isNotEmpty);
 
-    final composerTheme = aiTheme.composerTheme;
+    final composerTheme = AITheme.of(context).composerTheme;
     final effectiveFill =
         widget.fillColor ?? composerTheme.backgroundColor ?? colors.backgroundElevation1;
     final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? colors.borderDefault;
     final iconColor = composerTheme.iconColor ?? colors.textPrimary;
     final sendColor = composerTheme.sendButtonBackgroundColor ?? colors.accentPrimary;
     final stopColor = composerTheme.stopButtonBackgroundColor ?? colors.accentError;
-    final actionFg = composerTheme.sendButtonIconColor ?? colors.textOnAccent;
+    final actionFg =
+        composerTheme.sendButtonIconColor ??
+        switch (composerTheme.sendButtonBackgroundColor) {
+          final background? =>
+            ThemeData.estimateBrightnessForColor(background) == Brightness.dark
+                ? Colors.white
+                : Colors.black,
+          null => colors.textOnAccent,
+        };
 
-    // The Agent SDK design's floating composer: a 24 corner, a hairline edge and a soft shadow.
     // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
     // and its edge rather than over them.
     const pillRadius = BorderRadius.all(Radius.circular(24));

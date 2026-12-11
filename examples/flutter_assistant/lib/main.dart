@@ -33,11 +33,9 @@ class AssistantApp extends StatelessWidget {
       valueListenable: BrandProfile.active,
       builder: (context, brand, _) {
         final light = StreamTheme(
-          brightness: Brightness.light,
           colorScheme: StreamColorScheme.light().copyWith(accentPrimary: brand.accent),
         );
         final dark = StreamTheme(
-          brightness: Brightness.dark,
           colorScheme: StreamColorScheme.dark().copyWith(accentPrimary: brand.accent),
         );
         return MaterialApp(

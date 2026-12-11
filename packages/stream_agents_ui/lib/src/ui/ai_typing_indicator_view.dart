@@ -46,8 +46,6 @@ class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final color = colors.textSecondary;
-    final accent = colors.accentPrimary;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Semantics(
@@ -59,13 +57,21 @@ class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
           children: [
-            _PulsingDots(controller: _controller, color: accent, reduceMotion: reduceMotion),
+            _PulsingDots(
+              controller: _controller,
+              color: colors.accentPrimary,
+              reduceMotion: reduceMotion,
+            ),
             Flexible(
               child: Text(
                 widget.text,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                  color: colors.textSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],

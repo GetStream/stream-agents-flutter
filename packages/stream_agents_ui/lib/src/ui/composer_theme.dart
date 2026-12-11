@@ -4,8 +4,7 @@ import 'package:flutter/painting.dart';
 /// Colors of [MessageComposer], set through [AITheme.composerTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token the Agent SDK design
-/// uses for it, from the ambient `StreamTheme`, so it follows the app's brightness and brand. The
-/// names follow the iOS SDK's composer colors.
+/// uses for it, from the ambient `StreamTheme`, so it follows the app's brightness and brand.
 @immutable
 class ComposerThemeData with Diagnosticable {
   /// Creates a [ComposerThemeData].
@@ -30,7 +29,8 @@ class ComposerThemeData with Diagnosticable {
   /// Fill of the send button. Defaults to `accentPrimary`.
   final Color? sendButtonBackgroundColor;
 
-  /// Icon of the send and stop buttons. Defaults to `textOnAccent`.
+  /// Icon of the send and stop buttons. Defaults to `textOnAccent`, or to black or white, whichever
+  /// reads on [sendButtonBackgroundColor] when that is set.
   final Color? sendButtonIconColor;
 
   /// Fill of the stop button shown while the agent replies. Defaults to `accentError`.

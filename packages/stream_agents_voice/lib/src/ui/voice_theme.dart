@@ -108,7 +108,10 @@ class VoiceTheme extends ThemeExtension<VoiceTheme> {
 
     final accent = colors.accentPrimary;
     final defaultAccent =
-        (isDark ? StreamColorScheme.dark() : StreamColorScheme.light()).accentPrimary;
+        (colors.brightness == Brightness.dark
+                ? StreamColorScheme.dark()
+                : StreamColorScheme.light())
+            .accentPrimary;
     final defaultAgent = accent != defaultAccent
         ? [accent, Color.lerp(accent, Colors.white, 0.35)!, Color.lerp(accent, Colors.white, 0.65)!]
         : (isDark ? defaultDarkAgentColors : defaultAgentColors);

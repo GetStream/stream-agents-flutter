@@ -714,10 +714,7 @@ void main() {
             theme: ThemeData(
               brightness: Brightness.dark,
               extensions: [
-                StreamTheme(
-                  brightness: Brightness.dark,
-                  colorScheme: StreamColorScheme.dark().copyWith(accentPrimary: accent),
-                ),
+                StreamTheme(colorScheme: StreamColorScheme.dark().copyWith(accentPrimary: accent)),
               ],
             ),
             home: Builder(

@@ -64,9 +64,6 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final iconColor = colors.textTertiary;
-    final activeColor = colors.accentPrimary;
-    final successColor = colors.accentSuccess;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -76,14 +73,14 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
           _ActionIcon(
             icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
             tooltip: _copied ? 'Copied' : 'Copy',
-            color: _copied ? successColor : iconColor,
+            color: _copied ? colors.accentSuccess : colors.textTertiary,
             onPressed: _copy,
           ),
         if (widget.onShare case final share?)
           _ActionIcon(
             icon: Icons.share_outlined,
             tooltip: 'Share',
-            color: iconColor,
+            color: colors.textTertiary,
             onPressed: share,
           ),
         if (widget.onRate case final rate?) ...[
@@ -92,7 +89,9 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
                 ? Icons.thumb_up_rounded
                 : Icons.thumb_up_outlined,
             tooltip: 'Good response',
-            color: widget.rating == AIMessageRating.positive ? activeColor : iconColor,
+            color: widget.rating == AIMessageRating.positive
+                ? colors.accentPrimary
+                : colors.textTertiary,
             onPressed: () =>
                 rate(widget.rating == AIMessageRating.positive ? null : AIMessageRating.positive),
           ),
@@ -101,7 +100,9 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
                 ? Icons.thumb_down_rounded
                 : Icons.thumb_down_outlined,
             tooltip: 'Bad response',
-            color: widget.rating == AIMessageRating.negative ? activeColor : iconColor,
+            color: widget.rating == AIMessageRating.negative
+                ? colors.accentPrimary
+                : colors.textTertiary,
             onPressed: () =>
                 rate(widget.rating == AIMessageRating.negative ? null : AIMessageRating.negative),
           ),
@@ -110,7 +111,7 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
           _ActionIcon(
             icon: Icons.refresh_rounded,
             tooltip: 'Regenerate',
-            color: iconColor,
+            color: colors.textTertiary,
             onPressed: regenerate,
           ),
       ],

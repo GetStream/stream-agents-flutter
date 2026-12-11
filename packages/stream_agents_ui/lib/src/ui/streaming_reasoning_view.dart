@@ -329,19 +329,17 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
         !widget.isThinking &&
         ((_choice ?? false) || widget.expandedWhenDone);
 
-    final textSecondary = colors.textSecondary;
-    final textTertiary = colors.textTertiary;
     final accent = aiTheme.reasoningAccentColor ?? colors.accentPrimary;
     final ruleColor = aiTheme.reasoningRuleColor ?? colors.borderDefault;
     final maxHeight = widget.maxExpandedHeight ?? aiTheme.reasoningMaxExpandedHeight ?? 220;
 
     final titleStyle = TextStyle(
-      color: textSecondary,
+      color: colors.textSecondary,
       fontSize: 13,
       fontWeight: FontWeight.w500,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final bodyStyle = TextStyle(color: textTertiary, fontSize: 13, height: 1.45);
+    final bodyStyle = TextStyle(color: colors.textTertiary, fontSize: 13, height: 1.45);
     final codeStyle = bodyStyle.copyWith(
       fontFamily: 'monospace',
       fontSize: 12,
@@ -359,7 +357,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
             if (showsSummary)
               TextSpan(
                 text: '  $summary',
-                style: bodyStyle.copyWith(color: textTertiary.withValues(alpha: 0.85)),
+                style: bodyStyle.copyWith(color: colors.textTertiary.withValues(alpha: 0.85)),
               ),
           ],
         ),
@@ -368,12 +366,12 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
         overflow: TextOverflow.ellipsis,
       );
 
-      Widget icon = Icon(Icons.psychology_outlined, size: 16, color: textSecondary);
+      Widget icon = Icon(Icons.psychology_outlined, size: 16, color: colors.textSecondary);
       if (widget.isThinking && !_reduceMotion && _activity != null) {
         titleWidget = RepaintBoundary(
           child: _ShimmerText(
             animation: _activity!,
-            baseColor: textSecondary,
+            baseColor: colors.textSecondary,
             highlightColor: accent,
             child: titleWidget,
           ),
@@ -409,7 +407,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
                 const SizedBox(width: 4),
                 RotationTransition(
                   turns: Tween<double>(begin: 0, end: rtl ? -0.25 : 0.25).animate(_fold),
-                  child: Icon(Icons.chevron_right_rounded, size: 16, color: textSecondary),
+                  child: Icon(Icons.chevron_right_rounded, size: 16, color: colors.textSecondary),
                 ),
               ],
             ),
@@ -467,7 +465,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
                             if (showsFootnote)
                               Text(
                                 widget.footnote!,
-                                style: bodyStyle.copyWith(fontSize: 12, color: textTertiary),
+                                style: bodyStyle.copyWith(fontSize: 12, color: colors.textTertiary),
                               ),
                           ],
                         ),

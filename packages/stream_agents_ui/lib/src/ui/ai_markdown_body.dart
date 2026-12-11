@@ -131,36 +131,32 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
       fontSize: 15,
       height: 1.5,
     ).merge(aiTheme.assistantTextStyle);
-    final textPrimary = colors.textPrimary;
-    final border = colors.borderDefault;
-    final subtle = colors.backgroundSurfaceSubtle;
-    final primary = colors.accentPrimary;
 
     return MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
       p: body,
-      a: TextStyle(color: primary, decoration: TextDecoration.underline),
+      a: TextStyle(color: colors.accentPrimary, decoration: TextDecoration.underline),
       code: body.copyWith(
         fontFamily: 'monospace',
         fontSize: (body.fontSize ?? 15) * 0.88,
-        backgroundColor: subtle,
+        backgroundColor: colors.backgroundSurfaceSubtle,
       ),
-      h1: body.copyWith(fontSize: 22, fontWeight: FontWeight.w600, color: textPrimary),
-      h2: body.copyWith(fontSize: 19, fontWeight: FontWeight.w600, color: textPrimary),
-      h3: body.copyWith(fontSize: 17, fontWeight: FontWeight.w600, color: textPrimary),
-      h4: body.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: textPrimary),
-      h5: body.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: textPrimary),
-      h6: body.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary),
+      h1: body.copyWith(fontSize: 22, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h2: body.copyWith(fontSize: 19, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h3: body.copyWith(fontSize: 17, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h4: body.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h5: body.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h6: body.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: colors.textPrimary),
       listBullet: body,
-      tableHead: body.copyWith(fontWeight: FontWeight.w600, color: textPrimary),
+      tableHead: body.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
       tableBody: body,
-      tableBorder: TableBorder.all(color: border),
+      tableBorder: TableBorder.all(color: colors.borderDefault),
       blockquote: body.copyWith(color: colors.textSecondary),
       blockquoteDecoration: BoxDecoration(
-        color: subtle,
-        border: BorderDirectional(start: BorderSide(color: border, width: 3)),
+        color: colors.backgroundSurfaceSubtle,
+        border: BorderDirectional(start: BorderSide(color: colors.borderDefault, width: 3)),
       ),
       horizontalRuleDecoration: BoxDecoration(
-        border: Border(top: BorderSide(color: border)),
+        border: Border(top: BorderSide(color: colors.borderDefault)),
       ),
     );
   }

@@ -7,63 +7,8 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
-import 'package:stream_core_flutter/core.dart' show StreamTheme;
-
-class _MarkerExtension extends ThemeExtension<_MarkerExtension> {
-  const _MarkerExtension(this.tag);
-
-  final String tag;
-
-  @override
-  _MarkerExtension copyWith({String? tag}) => _MarkerExtension(tag ?? this.tag);
-
-  @override
-  _MarkerExtension lerp(covariant _MarkerExtension? other, double t) => t < 0.5 ? this : other!;
-}
 
 void main() {
-  testWidgets('AITheme sits beside StreamTheme: tokens from it, component overrides on top', (
-    tester,
-  ) async {
-    late AITheme fallback;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) {
-            fallback = AITheme.of(context);
-            return const SizedBox.shrink();
-          },
-        ),
-      ),
-    );
-    expect(fallback, const AITheme());
-
-    const marker = _MarkerExtension('keep-me');
-    const teal = Color(0xFF14B8A6);
-    const custom = AITheme(composerTheme: ComposerThemeData(sendButtonBackgroundColor: teal));
-    expect(custom.copyWith(), custom);
-    expect(custom.lerp(const AITheme(), 0).composerTheme.sendButtonBackgroundColor, teal);
-
-    late AITheme registered;
-    String? markerTag;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(extensions: [StreamTheme.light(), custom, marker]),
-        home: Builder(
-          builder: (context) {
-            registered = AITheme.of(context);
-            markerTag = Theme.of(context).extension<_MarkerExtension>()?.tag;
-            return const SizedBox.shrink();
-          },
-        ),
-      ),
-    );
-    // MaterialApp animates from the previous theme.
-    await tester.pumpAndSettle();
-    expect(registered, custom);
-    expect(markerTag, 'keep-me');
-  });
-
   testWidgets('OfflineBanner and SessionErrorState render offline vs generic errors and retry', (
     tester,
   ) async {

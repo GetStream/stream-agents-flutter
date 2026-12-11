@@ -193,7 +193,6 @@ MaterialApp(
   theme: ThemeData(
     extensions: [
       StreamTheme(
-        brightness: Brightness.light,
         colorScheme: StreamColorScheme.light().copyWith(accentPrimary: const Color(0xFF6C5CE7)),
       ),
       const AITheme(composerTheme: ComposerThemeData(borderColor: Color(0xFFE5E7EB))),

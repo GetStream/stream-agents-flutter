@@ -91,31 +91,24 @@ class ToolCallRowContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final primary = colors.accentPrimary;
-    final success = colors.accentSuccess;
-    final warning = colors.accentWarning;
-    final error = colors.accentError;
-    final textPrimary = colors.textPrimary;
-    final textSecondary = colors.textSecondary;
-    final textTertiary = colors.textTertiary;
 
     final title = call.displayName.isEmpty ? 'Tool call' : call.displayName;
     final summary = call.isDeclined ? 'Declined' : call.summaryText;
 
     final Widget indicator;
     if (call.isDeclined || call.status == AIToolCallStatus.cancelled) {
-      indicator = Icon(Icons.block_rounded, size: iconSize, color: textTertiary);
+      indicator = Icon(Icons.block_rounded, size: iconSize, color: colors.textTertiary);
     } else if (call.status == AIToolCallStatus.completed) {
-      indicator = Icon(Icons.check_rounded, size: iconSize, color: success);
+      indicator = Icon(Icons.check_rounded, size: iconSize, color: colors.accentSuccess);
     } else if (call.status == AIToolCallStatus.failed) {
-      indicator = Icon(Icons.close_rounded, size: iconSize, color: error);
+      indicator = Icon(Icons.close_rounded, size: iconSize, color: colors.accentError);
     } else if (call.status == AIToolCallStatus.awaitingApproval ||
         call.status == AIToolCallStatus.awaitingAuthorization) {
-      indicator = Icon(Icons.pending_actions_rounded, size: iconSize, color: warning);
+      indicator = Icon(Icons.pending_actions_rounded, size: iconSize, color: colors.accentWarning);
     } else {
       indicator = SizedBox.square(
         dimension: iconSize - 2,
-        child: CircularProgressIndicator(strokeWidth: 2, color: primary),
+        child: CircularProgressIndicator(strokeWidth: 2, color: colors.accentPrimary),
       );
     }
 
@@ -128,7 +121,7 @@ class ToolCallRowContent extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w500),
+          style: TextStyle(color: colors.textPrimary, fontSize: 13, fontWeight: FontWeight.w500),
         ),
         if (summary != null)
           Text(
@@ -137,8 +130,8 @@ class ToolCallRowContent extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: !call.isDeclined && call.status == AIToolCallStatus.failed
-                  ? error
-                  : textSecondary,
+                  ? colors.accentError
+                  : colors.textSecondary,
               fontSize: 12,
             ),
           ),
@@ -162,7 +155,7 @@ class ToolCallRowContent extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: primary,
+              foregroundColor: colors.accentPrimary,
               textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
             onPressed: () => onRetryAuthorization!(call),

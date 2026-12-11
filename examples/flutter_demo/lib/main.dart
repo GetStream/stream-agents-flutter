@@ -26,14 +26,57 @@ class FlutterDemoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Larkspur support',
-      theme: ThemeData(extensions: [StreamTheme.light(), _voiceTheme]),
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        extensions: [StreamTheme.dark(), _voiceTheme],
+      theme: _materialTheme(
+        StreamTheme.light(),
+        extensions: const [_voiceTheme],
+      ),
+      darkTheme: _materialTheme(
+        StreamTheme.dark(),
+        extensions: const [_voiceTheme],
       ),
       home: const HomePage(),
     );
   }
+}
+
+ThemeData _materialTheme(
+  StreamTheme stream, {
+  List<ThemeExtension<dynamic>> extensions = const [],
+}) {
+  final colors = stream.colorScheme;
+  final scheme = colors.brightness == Brightness.dark
+      ? const ColorScheme.dark()
+      : const ColorScheme.light();
+  return ThemeData(
+    brightness: colors.brightness,
+    colorScheme: scheme.copyWith(
+      primary: colors.accentPrimary,
+      onPrimary: colors.textOnAccent,
+      secondary: colors.textPrimary,
+      onSecondary: colors.backgroundApp,
+      surface: colors.backgroundApp,
+      onSurface: colors.textPrimary,
+      onSurfaceVariant: colors.textSecondary,
+      surfaceContainerLow: colors.backgroundSurfaceSubtle,
+      surfaceContainer: colors.backgroundSurface,
+      surfaceContainerHighest: colors.backgroundSurface,
+      outline: colors.borderDefault,
+      outlineVariant: colors.borderSubtle,
+      error: colors.accentError,
+      onError: colors.textOnAccent,
+    ),
+    scaffoldBackgroundColor: colors.backgroundApp,
+    appBarTheme: AppBarTheme(
+      backgroundColor: colors.backgroundApp,
+      foregroundColor: colors.textPrimary,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      shape: Border(bottom: BorderSide(color: colors.borderSubtle)),
+    ),
+    extensions: [stream, ...extensions],
+  );
 }
 
 /// The app's home: a Chat tab to write to the agent and a Voice tab to talk to it.

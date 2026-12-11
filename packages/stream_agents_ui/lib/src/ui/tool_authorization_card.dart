@@ -41,12 +41,6 @@ class ToolAuthorizationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final primary = colors.accentPrimary;
-    final onPrimary = colors.textOnAccent;
-    final error = colors.accentError;
-    final success = colors.accentSuccess;
-    final textPrimary = colors.textPrimary;
-    final textSecondary = colors.textSecondary;
 
     final expired = _isExpired;
     final isConnecting = state is AIToolAuthorizationConnecting;
@@ -87,12 +81,12 @@ class ToolAuthorizationCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(Icons.link_rounded, size: 18, color: primary),
+                  Icon(Icons.link_rounded, size: 18, color: colors.accentPrimary),
                   Expanded(
                     child: Text(
                       authorization.title,
                       style: TextStyle(
-                        color: textPrimary,
+                        color: colors.textPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -101,32 +95,43 @@ class ToolAuthorizationCard extends StatelessWidget {
                 ],
               ),
               if (authorization.message case final msg? when msg.trim().isNotEmpty)
-                Text(msg.trim(), style: TextStyle(color: textSecondary, fontSize: 13, height: 1.4)),
+                Text(
+                  msg.trim(),
+                  style: TextStyle(color: colors.textSecondary, fontSize: 13, height: 1.4),
+                ),
               if (hasFailed)
                 Text(
                   'Connection did not finish. Please try again.',
-                  style: TextStyle(color: error, fontSize: 12),
+                  style: TextStyle(color: colors.accentError, fontSize: 12),
                 ),
               if (isConnected)
                 Row(
                   spacing: 6,
                   children: [
-                    Icon(Icons.check_circle_rounded, size: 15, color: success),
+                    Icon(Icons.check_circle_rounded, size: 15, color: colors.accentSuccess),
                     Text(
                       'Connected',
-                      style: TextStyle(color: success, fontSize: 12, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        color: colors.accentSuccess,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 )
               else if (isDeclined)
                 Text(
                   'Declined',
-                  style: TextStyle(color: textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    color: colors.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 )
               else if (expired)
                 Text(
                   'This sign-in link has expired.',
-                  style: TextStyle(color: textSecondary, fontSize: 12),
+                  style: TextStyle(color: colors.textSecondary, fontSize: 12),
                 )
               else
                 Row(
@@ -137,7 +142,7 @@ class ToolAuthorizationCard extends StatelessWidget {
                       OutlinedButton(
                         onPressed: isBusy ? null : onDecline,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: textPrimary,
+                          foregroundColor: colors.textPrimary,
                           side: BorderSide(color: colors.borderDefault),
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           visualDensity: VisualDensity.compact,
@@ -153,15 +158,18 @@ class ToolAuthorizationCard extends StatelessWidget {
                       FilledButton(
                         onPressed: isBusy ? null : onConnect,
                         style: FilledButton.styleFrom(
-                          backgroundColor: primary,
-                          foregroundColor: onPrimary,
+                          backgroundColor: colors.accentPrimary,
+                          foregroundColor: colors.textOnAccent,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           visualDensity: VisualDensity.compact,
                         ),
                         child: isConnecting
                             ? SizedBox.square(
                                 dimension: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: onPrimary),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colors.textOnAccent,
+                                ),
                               )
                             : Text(connectLabel),
                       ),

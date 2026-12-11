@@ -405,7 +405,6 @@ class VoiceIndicator extends StatelessWidget {
     final effectiveLevel = rawLevel != null && rawLevel.isFinite ? rawLevel.clamp(0.0, 1.0) : null;
     final label = statusLabel?.trim() ?? '';
 
-    final tokens = context.streamColorScheme;
     final voiceTheme = VoiceTheme.of(context);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final resolvedColors =
@@ -433,7 +432,7 @@ class VoiceIndicator extends StatelessWidget {
               label,
               key: ValueKey(label),
               style: TextStyle(
-                color: tokens.textSecondary,
+                color: context.streamColorScheme.textSecondary,
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
               ),

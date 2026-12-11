@@ -39,10 +39,9 @@ class AIStatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final errorColor = colors.accentError;
-    final accent = isError ? errorColor : colors.textSecondary;
-    final border = isError ? errorColor.withValues(alpha: 0.4) : (colors.borderSubtle);
-    final textColor = isError ? errorColor : colors.textPrimary;
+    final accent = isError ? colors.accentError : colors.textSecondary;
+    final border = isError ? colors.accentError.withValues(alpha: 0.4) : colors.borderSubtle;
+    final textColor = isError ? colors.accentError : colors.textPrimary;
 
     return Semantics(
       liveRegion: true,
@@ -111,7 +110,6 @@ class OfflineBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final errorColor = colors.accentError;
     final effectiveTitle = title ?? _defaultTitle;
     final effectiveMessage = message ?? _defaultMessage;
 
@@ -123,9 +121,9 @@ class OfflineBanner extends StatelessWidget {
         padding: padding,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: errorColor.withValues(alpha: 0.08),
+            color: colors.accentError.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: errorColor.withValues(alpha: 0.3)),
+            border: Border.all(color: colors.accentError.withValues(alpha: 0.3)),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -136,11 +134,11 @@ class OfflineBanner extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: errorColor.withValues(alpha: 0.14),
+                    color: colors.accentError.withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
-                  child: Icon(icon, size: 18, color: errorColor),
+                  child: Icon(icon, size: 18, color: colors.accentError),
                 ),
                 Expanded(
                   child: Column(
@@ -223,7 +221,6 @@ class SessionErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final errorColor = colors.accentError;
     final offline = isOffline ?? isOfflineError(error);
 
     final effectiveIcon = icon ?? (offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded);
@@ -256,11 +253,11 @@ class SessionErrorState extends StatelessWidget {
                       width: 56,
                       height: 56,
                       decoration: BoxDecoration(
-                        color: errorColor.withValues(alpha: 0.12),
+                        color: colors.accentError.withValues(alpha: 0.12),
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
-                      child: Icon(effectiveIcon, size: 28, color: errorColor),
+                      child: Icon(effectiveIcon, size: 28, color: colors.accentError),
                     ),
                     const SizedBox(height: 16),
                     Text(

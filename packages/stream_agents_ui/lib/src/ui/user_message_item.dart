@@ -1,7 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart' show StreamColorScheme, StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamNetworkImage, StreamThemeExtension;
 
 import 'ai_theme.dart';
 
@@ -91,20 +92,43 @@ class MessageAttachmentsView extends StatelessWidget {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: [for (final attachment in attachments) _buildAttachment(attachment, colors)],
+      children: [
+        for (final attachment in attachments) _buildAttachment(context, attachment, colors),
+      ],
     );
   }
 
-  Widget _buildAttachment(MessageAttachment attachment, StreamColorScheme colors) {
+  Widget _buildAttachment(
+    BuildContext context,
+    MessageAttachment attachment,
+    StreamColorScheme colors,
+  ) {
     if (attachment.kind == MessageAttachmentKind.image) {
+      // Decoded near the size it is shown rather than at the camera's. The tile crops the photo
+      // to a square, so its shorter side has to cover it: three tiles' worth keeps a 3:1
+      // panorama sharp.
+      final decodeSize = (_photoSide * MediaQuery.devicePixelRatioOf(context) * 3).round();
       final Widget image;
       if (attachment.bytes case final bytes?) {
-        image = Image.memory(bytes, width: 140, height: 140, fit: BoxFit.cover);
+        image = Image(
+          image: ResizeImage(
+            MemoryImage(bytes),
+            width: decodeSize,
+            height: decodeSize,
+            policy: ResizeImagePolicy.fit,
+          ),
+          width: _photoSide,
+          height: _photoSide,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _brokenImage(colors),
+        );
       } else if (attachment.url case final url?) {
-        image = Image.network(
+        image = StreamNetworkImage(
           url.toString(),
-          width: 140,
-          height: 140,
+          width: _photoSide,
+          height: _photoSide,
+          cacheWidth: decodeSize,
+          cacheHeight: decodeSize,
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => _brokenImage(colors),
         );
@@ -161,9 +185,11 @@ class MessageAttachmentsView extends StatelessWidget {
     );
   }
 
+  static const _photoSide = 140.0;
+
   Widget _brokenImage(StreamColorScheme colors) => Container(
-    width: 140,
-    height: 140,
+    width: _photoSide,
+    height: _photoSide,
     color: colors.backgroundSurfaceSubtle,
     alignment: Alignment.center,
     child: Icon(Icons.broken_image_outlined, color: colors.textTertiary),

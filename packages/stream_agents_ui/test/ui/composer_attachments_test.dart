@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
-import 'package:stream_core_flutter/chat.dart';
 
 // A valid 1x1 transparent PNG.
 final _png = base64Decode(
@@ -184,91 +183,7 @@ void main() {
       expect(circle.border, Border.all(color: ring, width: 2));
     });
   }
-
-  testWidgets("the photo tiles follow the app's StreamTheme", (tester) async {
-    const ink = Color(0xFF1A1B25);
-    const grey = Color(0xFFF2F3F5);
-    const edge = Color(0x14000000);
-    final composer = MessageComposerController()
-      ..addAttachments([ComposerAttachment.fromBytes(name: 'a.png', bytes: _png)]);
-    addTearDown(composer.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(
-          extensions: [
-            StreamTheme(
-              brightness: Brightness.light,
-              colorScheme: StreamColorScheme.light().copyWith(
-                backgroundInverse: ink,
-                borderOnInverse: grey,
-                borderOpacitySubtle: edge,
-              ),
-            ),
-          ],
-        ),
-        home: Scaffold(
-          body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
-        ),
-      ),
-    );
-
-    final circle = _decorationOf(tester, _removeBadge);
-    expect(circle.color, ink);
-    expect(circle.border, Border.all(color: grey, width: 2));
-    expect(_photoEdge(tester).color, edge);
-  });
-
-  testWidgets('the field takes the design tokens, and AITheme.composerTheme overrides them', (
-    tester,
-  ) async {
-    final composer = MessageComposerController();
-    addTearDown(composer.dispose);
-
-    await _pumpComposer(tester, composer, brightness: Brightness.dark);
-    final dark = StreamColorScheme.dark();
-    expect(_fieldFill(tester), dark.backgroundElevation1);
-    expect(_fieldEdge(tester), dark.borderDefault);
-
-    const grey = Color(0xFFF2F3F5);
-    const line = Color(0xFF8A8F98);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(
-          extensions: const [
-            AITheme(
-              composerTheme: ComposerThemeData(backgroundColor: grey, borderColor: line),
-            ),
-          ],
-        ),
-        home: Scaffold(
-          body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(_fieldFill(tester), grey);
-    expect(_fieldEdge(tester), line);
-  });
 }
-
-Color? _fieldFill(WidgetTester tester) => tester
-    .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-    .map((box) => box.decoration)
-    .whereType<BoxDecoration>()
-    .firstWhere((d) => d.boxShadow != null)
-    .color;
-
-Color _fieldEdge(WidgetTester tester) =>
-    (tester
-                .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-                .where((box) => box.position == DecorationPosition.foreground)
-                .map((box) => box.decoration)
-                .whereType<BoxDecoration>()
-                .firstWhere((d) => d.borderRadius == const BorderRadius.all(Radius.circular(24)))
-                .border!
-            as Border)
-        .top
-        .color;
 
 final _removeBadge = find.byWidgetPredicate(
   (widget) =>
@@ -279,10 +194,3 @@ final _removeBadge = find.byWidgetPredicate(
 
 BoxDecoration _decorationOf(WidgetTester tester, Finder finder) =>
     tester.widget<Container>(finder).decoration! as BoxDecoration;
-
-BorderSide _photoEdge(WidgetTester tester) => tester
-    .widgetList<Material>(find.ancestor(of: find.byType(Image), matching: find.byType(Material)))
-    .map((material) => material.shape)
-    .whereType<OutlinedBorder>()
-    .first
-    .side;

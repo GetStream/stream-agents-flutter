@@ -211,12 +211,10 @@ class _CodeBlockViewState extends State<CodeBlockView> {
   @override
   Widget build(BuildContext context) {
     final aiTheme = AITheme.of(context);
-    final colors = context.streamColorScheme;
     final bg = _resolveBackground(context);
     final headerBg =
         widget.headerBackgroundColor ?? aiTheme.codeBlockHeaderColor ?? const Color(0xFF1E2028);
     final labelColor = aiTheme.codeBlockLabelColor ?? const Color(0xFF9BA3B0);
-    final copiedColor = colors.accentSuccess;
     final baseStyle = _resolveBaseStyle(context);
     final span = _displaySpan(baseStyle);
 
@@ -244,7 +242,11 @@ class _CodeBlockViewState extends State<CodeBlockView> {
                       ),
                     ),
                   const Spacer(),
-                  _CopyCodeButton(code: widget.code, color: labelColor, copiedColor: copiedColor),
+                  _CopyCodeButton(
+                    code: widget.code,
+                    color: labelColor,
+                    copiedColor: context.streamColorScheme.accentSuccess,
+                  ),
                 ],
               ),
             ),

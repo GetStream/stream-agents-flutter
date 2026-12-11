@@ -75,10 +75,9 @@ class SelectedOptionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final primary = colors.accentPrimary;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: primary.withValues(alpha: 0.12),
+        color: colors.accentPrimary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Padding(
@@ -87,16 +86,20 @@ class SelectedOptionChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            if (option.icon case final icon?) Icon(icon, size: 14, color: primary),
+            if (option.icon case final icon?) Icon(icon, size: 14, color: colors.accentPrimary),
             Text(
               option.text,
-              style: TextStyle(color: primary, fontSize: 12, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                color: colors.accentPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
             ),
             GestureDetector(
               onTap: onClear,
               child: Padding(
                 padding: const EdgeInsets.all(2),
-                child: Icon(Icons.close_rounded, size: 14, color: primary),
+                child: Icon(Icons.close_rounded, size: 14, color: colors.accentPrimary),
               ),
             ),
           ],
