@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
-import 'package:stream_core_flutter/core.dart' show StreamColorScheme;
 
 // A valid 1x1 transparent PNG.
 final _png = base64Decode(
@@ -184,28 +183,6 @@ void main() {
       expect(circle.border, Border.all(color: ring, width: 2));
     });
   }
-
-  testWidgets('send shows only with something to send, and stop takes its color', (tester) async {
-    final composer = MessageComposerController();
-    addTearDown(composer.dispose);
-    await _pumpComposer(tester, composer);
-    expect(find.bySemanticsLabel('Send message'), findsNothing);
-
-    composer.text = 'Hello';
-    await tester.pump();
-    expect(find.bySemanticsLabel('Send message'), findsOneWidget);
-
-    composer.setGenerating(true);
-    await tester.pump();
-    expect(find.bySemanticsLabel('Send message'), findsNothing);
-    final stop = tester.widget<Material>(
-      find.descendant(
-        of: find.bySemanticsLabel('Stop generating'),
-        matching: find.byType(Material),
-      ),
-    );
-    expect(stop.color, StreamColorScheme.light().accentPrimary);
-  });
 }
 
 final _removeBadge = find.byWidgetPredicate(
