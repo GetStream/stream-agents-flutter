@@ -4,11 +4,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+files=$(grep -E '^[0-9a-f]{40} ' spec/SOURCE || true)
+if [ -z "$files" ]; then
+  echo "spec/SOURCE lists no files"
+  exit 1
+fi
+
 status=0
 while read -r blob from to; do
   if [ "$(git hash-object "$to")" != "$blob" ]; then
     echo "$to is not $from at $blob"
     status=1
   fi
-done < <(grep -E '^[0-9a-f]{40} ' spec/SOURCE)
+done <<< "$files"
 exit $status

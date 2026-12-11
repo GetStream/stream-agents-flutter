@@ -26,7 +26,9 @@ previous="$(sed -n 's/^agents_commit=//p' "$root/spec/SOURCE")"
   echo "agents_commit=$sha"
   for ((i = 0; i < ${#files[@]}; i += 2)); do
     from="${files[i]}" to="${files[i + 1]}"
-    git -C "$agents" show "$sha:$from" > "$root/$to"
+    # Through a temporary file, so a path missing at $sha leaves the copy as it was.
+    git -C "$agents" show "$sha:$from" > "$root/$to.new" || { rm -f "$root/$to.new"; exit 1; }
+    mv "$root/$to.new" "$root/$to"
     echo "$(git -C "$agents" rev-parse "$sha:$from") $from $to"
   done
 } > "$root/spec/SOURCE.new"

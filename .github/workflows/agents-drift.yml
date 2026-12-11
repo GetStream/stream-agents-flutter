@@ -2,8 +2,9 @@ name: Agents drift
 
 # The SDK is checked against copies of GetStream/Agents files in spec/ (see spec/SOURCE). This
 # reads the same files from Agents' main every day and fails when the SDK no longer agrees with
-# them: refresh spec/ with scripts/sync-spec.sh and fix what fails. A failed run opens an issue,
-# or comments on the one still open, so drift is tracked in one place.
+# them: refresh spec/ with scripts/sync-spec.sh and fix what fails. A run that finds drift opens an
+# issue, or comments on the one still open, so drift is tracked in one place; a run that fails for
+# another reason, such as a download, only fails.
 on:
   schedule:
     - cron: '17 6 * * 1-5'
@@ -32,16 +33,21 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "Agents main is $sha"
           base=https://raw.githubusercontent.com/GetStream/Agents/$sha
-          grep -E '^[0-9a-f]{40} ' spec/SOURCE | while read -r _ from to; do
+          files=$(grep -E '^[0-9a-f]{40} ' spec/SOURCE || true)
+          [ -n "$files" ] || { echo "spec/SOURCE lists no files"; exit 1; }
+          while read -r _ from to; do
             curl -fsSL --retry 3 --retry-all-errors "$base/$from" -o "$to"
-          done
+          done <<< "$files"
           git diff --stat
 
       - uses: ./.github/actions/setup-flutter
 
       - uses: ./.github/actions/setup-melos
+        id: setup
 
+      # The comparisons. Only one of these failing is drift; any other failed step is not.
       - name: Generated client matches Agents' spec
+        id: generated
         working-directory: packages/stream_agents_core
         run: |
           dart run tool/generate.dart
@@ -49,16 +55,20 @@ jobs:
           if [ -n "$changed" ]; then echo "$changed"; exit 1; fi
 
       - name: Posture and wire tests against Agents' files
-        if: ${{ !cancelled() }}
+        id: wire
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         working-directory: packages/stream_agents_core
         run: flutter test test/posture_test.dart test/router_names_test.dart
 
       - name: The sample's UIComponents.json matches Agents' example
-        if: ${{ !cancelled() }}
+        id: sample
+        if: ${{ !cancelled() && steps.agents.outcome == 'success' }}
         run: git diff --exit-code -- examples/flutter_assistant/assets/UIComponents.json
 
       - name: Open or update the drift issue
-        if: ${{ failure() }}
+        if: >-
+          ${{ failure() && (steps.generated.outcome == 'failure' ||
+          steps.wire.outcome == 'failure' || steps.sample.outcome == 'failure') }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
