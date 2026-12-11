@@ -1,0 +1,86 @@
+name: Agents drift
+
+# The SDK is checked against copies of GetStream/Agents files in spec/ (see spec/SOURCE). This
+# reads the same files from Agents' main every day and fails when the SDK no longer agrees with
+# them: refresh spec/ with scripts/sync-spec.sh and fix what fails. A run that finds drift opens an
+# issue, or comments on the one still open, so drift is tracked in one place; a run that fails for
+# another reason, such as a download, only fails.
+on:
+  schedule:
+    - cron: '17 6 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Every file from one commit, so a push to Agents between the requests cannot mix two.
+      - name: Read the files from Agents' main
+        id: agents
+        run: |
+          sha=$(git ls-remote https://github.com/GetStream/Agents refs/heads/main | cut -f1)
+          [ -n "$sha" ] || { echo "Could not resolve Agents' main"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Agents main is $sha"
+          base=https://raw.githubusercontent.com/GetStream/Agents/$sha
+          files=$(grep -E '^[0-9a-f]{40} ' spec/SOURCE || true)
+          [ -n "$files" ] || { echo "spec/SOURCE lists no files"; exit 1; }
+          while read -r _ from to; do
+            curl -fsSL --retry 3 --retry-all-errors "$base/$from" -o "$to"
+          done <<< "$files"
+          git diff --stat
+
+      - uses: ./.github/actions/setup-flutter
+
+      - uses: ./.github/actions/setup-melos
+        id: setup
+
+      # The comparisons. Only one of these failing is drift; any other failed step is not.
+      - name: Generated client matches Agents' spec
+        id: generated
+        working-directory: packages/stream_agents_core
+        run: |
+          dart run tool/generate.dart
+          changed=$(git status --porcelain -- lib/src/generated)
+          if [ -n "$changed" ]; then echo "$changed"; exit 1; fi
+
+      - name: Posture and wire tests against Agents' files
+        id: wire
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        working-directory: packages/stream_agents_core
+        run: flutter test test/posture_test.dart test/router_names_test.dart
+
+      - name: The sample's UIComponents.json matches Agents' example
+        id: sample
+        if: ${{ !cancelled() && steps.agents.outcome == 'success' }}
+        run: git diff --exit-code -- examples/flutter_assistant/assets/UIComponents.json
+
+      - name: Open or update the drift issue
+        if: >-
+          ${{ failure() && (steps.generated.outcome == 'failure' ||
+          steps.wire.outcome == 'failure' || steps.sample.outcome == 'failure') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ steps.agents.outputs.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='Agents drift: the SDK no longer agrees with GetStream/Agents'
+          body="[This run]($RUN) failed against GetStream/Agents \`${SHA:-main}\`. Refresh spec/ with \`scripts/sync-spec.sh\` and fix what fails, then close this issue."
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

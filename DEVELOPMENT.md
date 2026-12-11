@@ -71,15 +71,30 @@ The three packages release together, at one version.
    approval in the `pub.dev` environment, publishes the packages to pub.dev in dependency order
    and creates the GitHub release.
 
+### Files from GetStream/Agents
+
+The router lives in [GetStream/Agents](https://github.com/GetStream/Agents). What this SDK is
+generated and checked against is copied from there into `spec/`, and `spec/SOURCE` names the
+Agents commit and the blob of each file:
+
+| Here | In GetStream/Agents | Read by |
+| --- | --- | --- |
+| `spec/openapi.yaml` | `acceleration/api/openapi.yaml` | `tool/generate.dart`, `test/posture_test.dart` |
+| `spec/router/sessionws.go` | `acceleration/internal/api/sessionws.go` | `test/router_names_test.dart` |
+| `spec/router/tool_call_state.go` | `acceleration/internal/session/tool_call_state.go` | `test/router_names_test.dart` |
+| `examples/flutter_assistant/assets/UIComponents.json` | `examples/voice_agents/assistant/UIComponents.json` | the sample |
+
+`scripts/sync-spec.sh <agents clone> [ref]` copies them again, rewrites `spec/SOURCE` and
+regenerates the client. Edit the copies only that way: `melos run check:spec` fails on a copy that
+is not the blob `spec/SOURCE` records. The `Agents drift` workflow reads the same files from
+Agents' `main` every working day, all from one commit, and fails when the SDK or the sample no
+longer agrees with them. A failed run opens an `Agents drift` issue, or comments on the open one.
+
 ### Regenerating the OpenAPI Client
 
-> **Not wired up in this repository yet.** The generator and the spec tests
-> (`test/posture_test.dart`, `test/router_names_test.dart`, which are skipped) read the spec and
-> router sources from a [GetStream/Agents](https://github.com/GetStream/agents) checkout.
-
-The OpenAPI spec at [`acceleration/api/openapi.yaml`](https://github.com/GetStream/agents/tree/main/acceleration/api/openapi.yaml) is the
-source of truth. Generated wire types live in `stream_agents_core/lib/src/generated/api.dart` and
-are never exported directly — every public type is hand-written.
+The spec in `spec/openapi.yaml` is the source of truth. Generated wire types live in
+`stream_agents_core/lib/src/generated/api.dart` and are never exported directly — every public
+type is hand-written.
 
 ```shell
 cd packages/stream_agents_core
