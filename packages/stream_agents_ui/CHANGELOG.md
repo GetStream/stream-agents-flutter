@@ -14,6 +14,8 @@
   `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
 - `replyActionsBuilder` on `MessageList`, `AgentSessionView` and `AssistantMessageItem` builds from
   `ReplyActionsOptions`: the reply, whether it is the latest, and its `AIReplyActions`.
+- `AIReplyActionsView` takes its rating, `onRate` and `onRegenerate` as `actions: AIReplyActions`;
+  `onShare` stays.
 
 ✅ Added
 

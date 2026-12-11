@@ -146,26 +146,15 @@ class AssistantMessageItem extends StatelessWidget {
 
     Widget buildActions() {
       Widget actions(AIMessageRating? rating) {
-        if (replyActionsBuilder case final custom?) {
-          return custom(
-            context,
-            ReplyActionsOptions(
-              message: message,
-              actions: AIReplyActions(
-                rating: rating,
-                onRegenerate: onRegenerate,
-                onRate: effectiveOnRate,
-              ),
-            ),
-          );
-        }
-        return AIReplyActionsView(
-          text: message.text,
+        final replyActions = AIReplyActions(
           rating: rating,
-          onRate: effectiveOnRate,
-          onShare: onShare,
           onRegenerate: onRegenerate,
+          onRate: effectiveOnRate,
         );
+        if (replyActionsBuilder case final custom?) {
+          return custom(context, ReplyActionsOptions(message: message, actions: replyActions));
+        }
+        return AIReplyActionsView(text: message.text, actions: replyActions, onShare: onShare);
       }
 
       if (rating == null && controller != null) {

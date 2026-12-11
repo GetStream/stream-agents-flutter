@@ -370,13 +370,15 @@ class _ReplyActionsPlaygroundState extends State<_ReplyActionsPlayground> {
   Widget build(BuildContext context) {
     return AIReplyActionsView(
       text: 'Order A-1042 is out for delivery and scheduled before 5:00 PM today.',
-      rating: _rating,
-      onRate: (next) {
-        setState(() => _rating = next);
-        showPreviewAction(context, 'Rating: ${next?.name ?? 'cleared'}');
-      },
+      actions: AIReplyActions(
+        rating: _rating,
+        onRegenerate: () => showPreviewAction(context, 'Regenerate tapped'),
+        onRate: (next) {
+          setState(() => _rating = next);
+          showPreviewAction(context, 'Rating: ${next?.name ?? 'cleared'}');
+        },
+      ),
       onShare: () => showPreviewAction(context, 'Share tapped'),
-      onRegenerate: () => showPreviewAction(context, 'Regenerate tapped'),
     );
   }
 }

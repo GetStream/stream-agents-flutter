@@ -8,7 +8,7 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'ai_theme.dart';
 import 'ai_translations.dart';
 
-/// What a reply offers besides copying and sharing it.
+/// What [AIReplyActionsView] offers besides copying and sharing a reply.
 final class AIReplyActions {
   /// Creates the actions of a reply.
   const AIReplyActions({this.rating, this.onRegenerate, this.onRate});
@@ -53,29 +53,16 @@ final class ReplyActionsOptions {
 /// native sharing plugin is required.
 class AIReplyActionsView extends StatefulWidget {
   /// Creates an [AIReplyActionsView].
-  const AIReplyActionsView({
-    super.key,
-    required this.text,
-    this.rating,
-    this.onRate,
-    this.onShare,
-    this.onRegenerate,
-  });
+  const AIReplyActionsView({super.key, required this.text, required this.actions, this.onShare});
 
   /// Reply text copied to the clipboard when the user taps Copy.
   final String text;
 
-  /// Current rating selected for this reply, or `null` if unrated.
-  final AIMessageRating? rating;
-
-  /// Optional callback invoked when the user taps thumbs up or thumbs down.
-  final ValueChanged<AIMessageRating?>? onRate;
+  /// What else the person can do with the reply.
+  final AIReplyActions actions;
 
   /// Optional callback invoked when the user taps Share (hides the share button when `null`).
   final VoidCallback? onShare;
-
-  /// Optional callback invoked when the user taps Regenerate (hides the button when `null`).
-  final VoidCallback? onRegenerate;
 
   @override
   State<AIReplyActionsView> createState() => _AIReplyActionsViewState();
@@ -108,6 +95,7 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
     final activeColor = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
     final successColor = aiTheme.successColor ?? const Color(0xFF16A34A);
     final translations = AITranslations.of(context);
+    final rating = widget.actions.rating;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -127,27 +115,27 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
             color: iconColor,
             onPressed: share,
           ),
-        if (widget.onRate case final rate?) ...[
+        if (widget.actions.onRate case final rate?) ...[
           _ActionIcon(
-            icon: widget.rating == AIMessageRating.positive
+            icon: rating == AIMessageRating.positive
                 ? Icons.thumb_up_rounded
                 : Icons.thumb_up_outlined,
             tooltip: translations.goodResponse,
-            color: widget.rating == AIMessageRating.positive ? activeColor : iconColor,
+            color: rating == AIMessageRating.positive ? activeColor : iconColor,
             onPressed: () =>
-                rate(widget.rating == AIMessageRating.positive ? null : AIMessageRating.positive),
+                rate(rating == AIMessageRating.positive ? null : AIMessageRating.positive),
           ),
           _ActionIcon(
-            icon: widget.rating == AIMessageRating.negative
+            icon: rating == AIMessageRating.negative
                 ? Icons.thumb_down_rounded
                 : Icons.thumb_down_outlined,
             tooltip: translations.badResponse,
-            color: widget.rating == AIMessageRating.negative ? activeColor : iconColor,
+            color: rating == AIMessageRating.negative ? activeColor : iconColor,
             onPressed: () =>
-                rate(widget.rating == AIMessageRating.negative ? null : AIMessageRating.negative),
+                rate(rating == AIMessageRating.negative ? null : AIMessageRating.negative),
           ),
         ],
-        if (widget.onRegenerate case final regenerate?)
+        if (widget.actions.onRegenerate case final regenerate?)
           _ActionIcon(
             icon: Icons.refresh_rounded,
             tooltip: translations.regenerate,
