@@ -5,11 +5,11 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+
 import 'ai_markdown_body.dart';
-import 'ai_theme.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
@@ -513,7 +513,7 @@ class _MessageListState extends State<MessageList> {
               ? math.max<double>(0, viewportHeight - widget.padding.top - widget.padding.bottom)
               : 0.0;
 
-          final aiTheme = AITheme.of(context);
+          final colors = context.streamColorScheme;
           final scrollView = NotificationListener<ScrollStartNotification>(
             onNotification: (notification) {
               if (notification.dragDetails != null) _scrollGeneration++;
@@ -589,10 +589,8 @@ class _MessageListState extends State<MessageList> {
                     child: FloatingActionButton.small(
                       heroTag: null,
                       tooltip: 'Scroll to bottom',
-                      backgroundColor:
-                          aiTheme.surfaceColor ?? Theme.of(context).colorScheme.surface,
-                      foregroundColor:
-                          aiTheme.textPrimaryColor ?? Theme.of(context).colorScheme.onSurface,
+                      backgroundColor: colors.backgroundSurface,
+                      foregroundColor: colors.textPrimary,
                       elevation: 2,
                       onPressed: _scrollToBottomAnimated,
                       child: const Icon(Icons.keyboard_arrow_down_rounded),

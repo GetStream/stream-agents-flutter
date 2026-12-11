@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
@@ -56,18 +58,25 @@ final class ComposerAttachment {
     if (bytes case final cached?) return SynchronousFuture(cached);
     final loader = _readBytes;
     if (loader == null) return SynchronousFuture(Uint8List(0));
-    return _reads[this] ??= _read(loader);
+    if (_reads[this] case final reading?) return reading;
+    final reading = _read(loader);
+    _reads[this] = reading;
+    // Forgotten only once stored, so a loader that throws before its first await is retried too.
+    unawaited(
+      reading.then<void>(
+        (_) {},
+        onError: (Object _) {
+          if (identical(_reads[this], reading)) _reads[this] = null;
+        },
+      ),
+    );
+    return reading;
   }
 
   Future<Uint8List> _read(Future<Uint8List> Function() loader) async {
-    try {
-      final read = await loader();
-      if (read.isNotEmpty) _loaded[this] = read;
-      return read;
-    } on Object {
-      _reads[this] = null;
-      rethrow;
-    }
+    final read = await loader();
+    if (read.isNotEmpty) _loaded[this] = read;
+    return read;
   }
 
   /// [bytes], or what [readAsBytes] has read so far: what a preview can show without waiting.

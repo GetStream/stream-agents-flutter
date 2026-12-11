@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
-import 'package:stream_core_flutter/chat.dart';
 
 // A valid 1x1 transparent PNG.
 final _png = base64Decode(
@@ -21,7 +20,7 @@ Future<void> _pumpComposer(
   Brightness brightness = Brightness.light,
 }) => tester.pumpWidget(
   MaterialApp(
-    theme: (brightness == Brightness.dark ? AITheme.dark() : AITheme.light()).toThemeData(),
+    theme: ThemeData(brightness: brightness),
     home: Scaffold(
       body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
     ),
@@ -159,7 +158,6 @@ void main() {
     expect(photo.size, const Size.square(72));
     final badge = tester.getRect(_removeBadge);
     expect(badge.size, const Size.square(20));
-    // The control sits on the slot's corner: 4 past the photo's top and right edges.
     expect(badge.topRight, photo.topRight + const Offset(4, -4));
 
     // A tap anywhere in its 48 target removes the photo, not only on the 20 circle.
@@ -185,82 +183,8 @@ void main() {
       expect(circle.border, Border.all(color: ring, width: 2));
     });
   }
-
-  testWidgets('an app can recolor the photo edge and the remove control through AITheme', (
-    tester,
-  ) async {
-    const grey = Color(0xFFF2F3F5);
-    final theme = AITheme.light().copyWith(
-      composerFillColor: grey,
-      composerAttachmentBorderColor: const Color(0x14000000),
-      composerAttachmentRemoveBackgroundColor: const Color(0xFF1A1B25),
-      composerAttachmentRemoveBorderColor: grey,
-      composerAttachmentRemoveIconColor: const Color(0xFFFFFFFF),
-    );
-    expect(theme.lerp(AITheme.light(), 0), theme);
-    expect(theme.copyWith(), theme);
-
-    final composer = MessageComposerController()
-      ..addAttachments([ComposerAttachment.fromBytes(name: 'a.png', bytes: _png)]);
-    addTearDown(composer.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: theme.toThemeData(),
-        home: Scaffold(
-          body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
-        ),
-      ),
-    );
-
-    final circle = _decorationOf(tester, _removeBadge);
-    expect(circle.color, const Color(0xFF1A1B25));
-    expect(circle.border, Border.all(color: grey, width: 2));
-    expect(
-      tester.widget<Icon>(find.descendant(of: _removeBadge, matching: find.byType(Icon))).color,
-      const Color(0xFFFFFFFF),
-    );
-    expect(_photoEdge(tester).color, const Color(0x14000000));
-  });
-  testWidgets("an app's Stream theme and component factory do not reach the photo tiles", (
-    tester,
-  ) async {
-    const red = Color(0xFFFF0000);
-    final composer = MessageComposerController()
-      ..addAttachments([ComposerAttachment.fromBytes(name: 'a.png', bytes: _png)]);
-    addTearDown(composer.dispose);
-    final base = AITheme.light().toThemeData();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: base.copyWith(
-          extensions: [
-            ...base.extensions.values,
-            StreamTheme(
-              brightness: Brightness.light,
-              colorScheme: StreamColorScheme.light().copyWith(
-                backgroundInverse: red,
-                borderOpacitySubtle: red,
-              ),
-            ),
-          ],
-        ),
-        home: StreamComponentFactory(
-          builders: StreamComponentBuilders(
-            messageComposerMediaAttachment: (context, props) => const Text('custom tile'),
-          ),
-          child: Scaffold(
-            body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('custom tile'), findsNothing);
-    expect(_decorationOf(tester, _removeBadge).color, const Color(0xFF000000));
-    expect(_photoEdge(tester).color, AITheme.light().composerAttachmentBorderColor);
-  });
 }
 
-// The remove control's 20 circle.
 final _removeBadge = find.byWidgetPredicate(
   (widget) =>
       widget is Container &&
@@ -270,11 +194,3 @@ final _removeBadge = find.byWidgetPredicate(
 
 BoxDecoration _decorationOf(WidgetTester tester, Finder finder) =>
     tester.widget<Container>(finder).decoration! as BoxDecoration;
-
-// The hairline around the photo: the edge of the shape the photo is clipped to.
-BorderSide _photoEdge(WidgetTester tester) => tester
-    .widgetList<Material>(find.ancestor(of: find.byType(Image), matching: find.byType(Material)))
-    .map((material) => material.shape)
-    .whereType<OutlinedBorder>()
-    .first
-    .side;

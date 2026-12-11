@@ -3,8 +3,8 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
-import 'ai_theme.dart';
 import 'ai_tool_call_view.dart';
 
 /// Inherited scope controlling whether descendant [ToolCallsPanel] and non-approval
@@ -115,15 +115,15 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
     }
 
     final clock = widget.clock ?? DateTime.now;
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
 
     return Padding(
       padding: widget.padding,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: aiTheme.surfaceSubtleColor,
+          color: colors.backgroundSurfaceSubtle,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: aiTheme.borderSubtleColor ?? Colors.transparent),
+          border: Border.all(color: colors.borderSubtle),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -138,7 +138,6 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
                   call: call,
                   clock: clock,
                   tick: call.isRunning && call.startedAt != null ? _tick : null,
-                  theme: aiTheme,
                   onRetryAuthorization: widget.onRetryAuthorization,
                 ),
             ],
@@ -155,20 +154,18 @@ class _ToolCallRow extends StatelessWidget {
     required this.call,
     required this.clock,
     required this.tick,
-    required this.theme,
     required this.onRetryAuthorization,
   });
 
   final AIToolCallPart call;
   final DateTime Function() clock;
   final ValueNotifier<int>? tick;
-  final AITheme theme;
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
 
   @override
   Widget build(BuildContext context) {
     final elapsedStyle = TextStyle(
-      color: theme.textTertiaryColor,
+      color: context.streamColorScheme.textTertiary,
       fontSize: 12,
       fontFamily: 'monospace',
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -182,7 +179,6 @@ class _ToolCallRow extends StatelessWidget {
 
     return ToolCallRowContent(
       call: call,
-      theme: theme,
       expandTitle: true,
       durationWidget: !showDuration
           ? null

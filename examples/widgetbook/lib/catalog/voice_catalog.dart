@@ -304,7 +304,7 @@ WidgetbookComponent _buildVoiceApprovalBannerComponent() => WidgetbookComponent(
                         'Approval answered (banner dismissed). Toggle theme or re-select use case '
                         'to reset.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: AITheme.of(context).textSecondaryColor),
+                        style: TextStyle(color: context.streamColorScheme.textSecondary),
                       )
                     : const SizedBox.shrink(),
               ),
@@ -322,7 +322,7 @@ WidgetbookComponent _buildCameraPreviewComponent() => WidgetbookComponent(
     WidgetbookUseCase(
       name: 'Placeholder Fallback (Preview Mode)',
       builder: (context) {
-        final aiTheme = AITheme.of(context);
+        final colors = context.streamColorScheme;
         return WidgetbookSurface(
           child: PreviewControllerHost<VoiceController, String>(
             config: 'camera-placeholder',
@@ -334,30 +334,23 @@ WidgetbookComponent _buildCameraPreviewComponent() => WidgetbookComponent(
                 voice: voice,
                 placeholder: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: aiTheme.surfaceSubtleColor,
+                    color: colors.backgroundSurfaceSubtle,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: aiTheme.borderColor ?? Colors.grey),
+                    border: Border.all(color: colors.borderDefault),
                   ),
                   child: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 8,
                       children: [
-                        Icon(
-                          Icons.videocam_off_outlined,
-                          size: 32,
-                          color: aiTheme.textSecondaryColor,
-                        ),
+                        Icon(Icons.videocam_off_outlined, size: 32, color: colors.textSecondary),
                         Text(
                           'Camera off / no active WebRTC call',
-                          style: TextStyle(
-                            color: aiTheme.textPrimaryColor,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.w500),
                         ),
                         Text(
                           'See 01 · Screens → VoiceView for interactive mock camera layout.',
-                          style: TextStyle(color: aiTheme.textSecondaryColor, fontSize: 12),
+                          style: TextStyle(color: colors.textSecondary, fontSize: 12),
                         ),
                       ],
                     ),

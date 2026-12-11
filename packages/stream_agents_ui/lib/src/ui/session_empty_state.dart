@@ -1,7 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// The empty state [MessageList] and `AgentSessionView` show before the first message, when the
 /// app gives none of its own.
@@ -15,28 +14,23 @@ class DefaultSessionEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
+    final textTheme = context.streamTextTheme;
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          // The design's heading/md and body/default.
           Text(
             'How can I help?',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: aiTheme.textPrimaryColor,
-              fontSize: 20,
-              height: 24 / 20,
-              fontWeight: FontWeight.w600,
-            ),
+            style: textTheme.headingMd.copyWith(color: colors.textPrimary),
           ),
           Text(
             'Ask anything to start the conversation',
             textAlign: TextAlign.center,
-            style: TextStyle(color: aiTheme.textTertiaryColor, fontSize: 17, height: 20 / 17),
+            style: textTheme.bodyDefault.copyWith(color: colors.textTertiary),
           ),
         ],
       ),

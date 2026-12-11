@@ -4,12 +4,12 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+
 import 'agent_session_builder.dart';
 import 'ai_markdown_body.dart';
-import 'ai_theme.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
@@ -210,7 +210,7 @@ class AgentSessionView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final effectiveSuggestions = suggestions;
     final emptyContent = emptyBuilder?.call(context);
 
@@ -373,8 +373,7 @@ class AgentSessionView extends StatelessWidget {
       ],
     );
 
-    final effectiveBg =
-        backgroundColor ?? aiTheme.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor;
+    final effectiveBg = backgroundColor ?? colors.backgroundApp;
     return ColoredBox(color: effectiveBg, child: layout);
   }
 }
@@ -526,12 +525,12 @@ class _DefaultReconnectingBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     return Semantics(
       liveRegion: true,
       child: Container(
         width: double.infinity,
-        color: aiTheme.surfaceSubtleColor,
+        color: colors.backgroundSurfaceSubtle,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -541,10 +540,7 @@ class _DefaultReconnectingBanner extends StatelessWidget {
               dimension: 14,
               child: CircularProgressIndicator.adaptive(strokeWidth: 2),
             ),
-            Text(
-              'Reconnecting…',
-              style: TextStyle(color: aiTheme.textSecondaryColor, fontSize: 12),
-            ),
+            Text('Reconnecting…', style: TextStyle(color: colors.textSecondary, fontSize: 12)),
           ],
         ),
       ),

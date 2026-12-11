@@ -5,27 +5,65 @@ import 'package:widgetbook/widgetbook.dart';
 
 /// Curated themes wired into Widgetbook's [MaterialThemeAddon].
 ///
-/// Uses [AITheme.toThemeData] so both [AITheme] and [VoiceTheme] stay synchronized whenever a
-/// reviewer switches themes, plus a plain Material 3 theme that verifies the SDK's zero-wrapper
-/// fallback contract.
+/// The agent widgets take their colors from the `StreamTheme` on each, so a brand theme only sets
+/// the accent. The plain Material 3 theme has none, and checks the widgets fall back to Stream's
+/// defaults for its brightness.
 List<WidgetbookTheme<ThemeData>> buildWidgetbookThemes() => [
-  WidgetbookTheme(name: 'Stream Light', data: AITheme.light().toThemeData()),
-  WidgetbookTheme(name: 'Stream Dark', data: AITheme.dark().toThemeData()),
+  WidgetbookTheme(name: 'Stream Light', data: _materialTheme(StreamTheme.light())),
+  WidgetbookTheme(name: 'Stream Dark', data: _materialTheme(StreamTheme.dark())),
   WidgetbookTheme(
     name: 'Brand Emerald (Light)',
-    data: AITheme.brand(
-      primary: const Color(0xFF0F766E),
-    ).toThemeData(secondary: const Color(0xFF14B8A6)),
+    data: _materialTheme(_brand(StreamColorScheme.light(), const Color(0xFF0F766E))),
   ),
   WidgetbookTheme(
     name: 'Brand Violet (Dark)',
-    data: AITheme.brand(
-      primary: const Color(0xFF8B5CF6),
-      brightness: Brightness.dark,
-    ).toThemeData(secondary: const Color(0xFFC084FC)),
+    data: _materialTheme(_brand(StreamColorScheme.dark(), const Color(0xFF8B5CF6))),
   ),
   WidgetbookTheme(name: 'Plain Material 3 (Light)', data: ThemeData.light(useMaterial3: true)),
 ];
+
+StreamTheme _brand(StreamColorScheme colors, Color accent) =>
+    StreamTheme(colorScheme: colors.copyWith(accentPrimary: accent));
+
+ThemeData _materialTheme(
+  StreamTheme stream, {
+  List<ThemeExtension<dynamic>> extensions = const [],
+}) {
+  final colors = stream.colorScheme;
+  final scheme = colors.brightness == Brightness.dark
+      ? const ColorScheme.dark()
+      : const ColorScheme.light();
+  return ThemeData(
+    brightness: colors.brightness,
+    colorScheme: scheme.copyWith(
+      primary: colors.accentPrimary,
+      onPrimary: colors.textOnAccent,
+      secondary: colors.textPrimary,
+      onSecondary: colors.backgroundApp,
+      surface: colors.backgroundApp,
+      onSurface: colors.textPrimary,
+      onSurfaceVariant: colors.textSecondary,
+      surfaceContainerLow: colors.backgroundSurfaceSubtle,
+      surfaceContainer: colors.backgroundSurface,
+      surfaceContainerHighest: colors.backgroundSurface,
+      outline: colors.borderDefault,
+      outlineVariant: colors.borderSubtle,
+      error: colors.accentError,
+      onError: colors.textOnAccent,
+    ),
+    scaffoldBackgroundColor: colors.backgroundApp,
+    appBarTheme: AppBarTheme(
+      backgroundColor: colors.backgroundApp,
+      foregroundColor: colors.textPrimary,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      shape: Border(bottom: BorderSide(color: colors.borderSubtle)),
+    ),
+    extensions: [stream, ...extensions],
+  );
+}
 
 /// Manages a preview [ChangeNotifier] controller across Widgetbook knob rebuilds.
 ///
