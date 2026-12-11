@@ -15,6 +15,7 @@ import 'voice_captions.dart';
 import 'voice_theme.dart';
 import 'voice_tool_approval_card.dart';
 import 'voice_tool_calls.dart';
+import 'voice_translations.dart';
 import 'voice_visualizations.dart';
 
 /// Visual style for the voice agent visualizer in [VoiceView] and [VoiceIndicator].
@@ -238,16 +239,23 @@ class _VoiceViewState extends State<VoiceView> {
             controller: voice,
             builder: (context, snapshot, _) => widget.visualizerBuilder!(context, snapshot),
           )
-        : ValueListenableBuilder<VoicePresence>(
-            valueListenable: voice.presence,
-            builder: (context, presence, _) => VoiceIndicator(
-              state: presence.agentState,
-              visual: widget.visual,
-              audioLevel: presence.audioLevel,
-              statusLabel: presence.statusLabel,
-              isUserSpeaking: presence.isUserSpeaking,
-              showStatusLabel: widget.showStatusLabel,
-            ),
+        : ListenableBuilder(
+            listenable: Listenable.merge([voice.presence, voice.isJoined]),
+            builder: (context, _) {
+              final presence = voice.presence.value;
+              return VoiceIndicator(
+                state: presence.agentState,
+                visual: widget.visual,
+                audioLevel: presence.audioLevel,
+                statusLabel: voiceStatusLabel(
+                  presence,
+                  VoiceTranslations.of(context),
+                  isJoined: voice.isJoined.value,
+                ),
+                isUserSpeaking: presence.isUserSpeaking,
+                showStatusLabel: widget.showStatusLabel,
+              );
+            },
           );
 
     final content = SafeArea(
@@ -307,8 +315,8 @@ class _VoiceViewState extends State<VoiceView> {
             if (_permissionDenied)
               AIStatusBanner(
                 icon: Icons.mic_off_rounded,
-                message: 'Microphone permission is required to start voice.',
-                actionLabel: 'Try again',
+                message: VoiceTranslations.of(context).microphonePermissionRequired,
+                actionLabel: VoiceTranslations.of(context).retry,
                 isError: false,
                 padding: EdgeInsets.zero,
                 onAction: _retry,
@@ -320,7 +328,8 @@ class _VoiceViewState extends State<VoiceView> {
                 return widget.errorBuilder?.call(context, failure, _retry) ??
                     AIStatusBanner(
                       icon: Icons.error_outline_rounded,
-                      message: failure.message,
+                      message: voiceFailureMessage(failure, VoiceTranslations.of(context)),
+                      actionLabel: VoiceTranslations.of(context).retry,
                       padding: EdgeInsets.zero,
                       onAction: _retry,
                     );
@@ -360,9 +369,10 @@ class VoiceIndicator extends StatelessWidget {
     this.showStatusLabel = true,
     this.colors,
     this.size = 320,
-  });
+  }) : _snapshot = null;
 
-  /// Creates an [VoiceIndicator] from an [VoiceSnapshot].
+  /// Creates an [VoiceIndicator] from an [VoiceSnapshot], whose status it shows with
+  /// [voiceStatusLabel].
   VoiceIndicator.fromSnapshot(
     VoiceSnapshot snapshot, {
     super.key,
@@ -372,7 +382,8 @@ class VoiceIndicator extends StatelessWidget {
     this.size = 320,
   }) : state = snapshot.agentState,
        audioLevel = snapshot.presence.audioLevel,
-       statusLabel = snapshot.statusLabel,
+       statusLabel = null,
+       _snapshot = snapshot,
        isUserSpeaking = snapshot.isUserSpeaking;
 
   /// Current voice agent state driving the visualizer animation.
@@ -399,11 +410,24 @@ class VoiceIndicator extends StatelessWidget {
   /// Maximum width and height of the square visualizer canvas. Defaults to `320`.
   final double size;
 
+  final VoiceSnapshot? _snapshot;
+
   @override
   Widget build(BuildContext context) {
     final rawLevel = audioLevel;
     final effectiveLevel = rawLevel != null && rawLevel.isFinite ? rawLevel.clamp(0.0, 1.0) : null;
-    final label = statusLabel?.trim() ?? '';
+    final snapshot = _snapshot;
+    final label =
+        (statusLabel ??
+                (snapshot == null
+                    ? null
+                    : voiceStatusLabel(
+                        snapshot.presence,
+                        VoiceTranslations.of(context),
+                        isJoined: snapshot.isJoined,
+                      )))
+            ?.trim() ??
+        '';
 
     final voiceTheme = VoiceTheme.of(context);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -473,7 +497,7 @@ class VoiceControls extends StatelessWidget {
     this.onClose,
     this.showStartWhenIdle = false,
     this.showCamera = true,
-    this.startLabel = 'Talk',
+    this.startLabel,
   });
 
   /// Voice controller receiving mute, camera, start, and leave actions.
@@ -494,8 +518,8 @@ class VoiceControls extends StatelessWidget {
   /// Whether to include the camera toggle and lens-switch buttons. Defaults to `true`.
   final bool showCamera;
 
-  /// Label for the idle start button. Defaults to `'Talk'`.
-  final String startLabel;
+  /// Label for the idle start button. Defaults to [VoiceTranslations.talk].
+  final String? startLabel;
 
   Widget _buildControls(
     BuildContext context, {
@@ -522,11 +546,11 @@ class VoiceControls extends StatelessWidget {
         children: [
           Semantics(
             button: true,
-            label: startLabel,
+            label: startLabel ?? VoiceTranslations.of(context).talk,
             child: FilledButton.icon(
               onPressed: handleStart,
               icon: const Icon(Icons.mic_rounded, size: 22),
-              label: Text(startLabel),
+              label: Text(startLabel ?? VoiceTranslations.of(context).talk),
               style: FilledButton.styleFrom(
                 backgroundColor: activeBg,
                 foregroundColor: activeFg,
@@ -538,7 +562,7 @@ class VoiceControls extends StatelessWidget {
           if (onClose case final closeCallback?)
             _ControlButton(
               icon: Icons.close_rounded,
-              tooltip: 'Close',
+              tooltip: VoiceTranslations.of(context).close,
               backgroundColor: defaultBg,
               foregroundColor: defaultFg,
               onPressed: closeCallback,
@@ -548,13 +572,14 @@ class VoiceControls extends StatelessWidget {
     }
 
     final handleClose = onClose ?? () => unawaited(voice.leave());
+    final translations = VoiceTranslations.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: spacing,
       children: [
         _ControlButton(
           icon: isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
-          tooltip: isMuted ? 'Unmute' : 'Mute',
+          tooltip: isMuted ? translations.unmute : translations.mute,
           backgroundColor: isMuted ? endBg : defaultBg,
           foregroundColor: isMuted ? endFg : defaultFg,
           isSelected: isMuted,
@@ -563,7 +588,7 @@ class VoiceControls extends StatelessWidget {
         if (showCamera)
           _ControlButton(
             icon: isCameraEnabled ? Icons.videocam_rounded : Icons.videocam_off_rounded,
-            tooltip: isCameraEnabled ? 'Turn camera off' : 'Turn camera on',
+            tooltip: isCameraEnabled ? translations.turnCameraOff : translations.turnCameraOn,
             backgroundColor: isCameraEnabled ? activeBg : defaultBg,
             foregroundColor: isCameraEnabled ? activeFg : defaultFg,
             isSelected: isCameraEnabled,
@@ -572,14 +597,14 @@ class VoiceControls extends StatelessWidget {
         if (showCamera && isCameraEnabled)
           _ControlButton(
             icon: Icons.cameraswitch_rounded,
-            tooltip: 'Switch camera',
+            tooltip: translations.switchCamera,
             backgroundColor: defaultBg,
             foregroundColor: defaultFg,
             onPressed: () => unawaited(voice.switchCamera()),
           ),
         _ControlButton(
           icon: Icons.call_end_rounded,
-          tooltip: 'End call',
+          tooltip: translations.hangUp,
           backgroundColor: endBg,
           foregroundColor: endFg,
           onPressed: handleClose,

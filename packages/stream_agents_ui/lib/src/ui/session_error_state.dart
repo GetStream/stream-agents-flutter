@@ -1,8 +1,11 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+
+import 'ai_translations.dart';
 
 /// Shared compact inline status/error banner used by `AgentSessionView` and `VoiceView`.
 @internal
@@ -13,9 +16,9 @@ class AIStatusBanner extends StatelessWidget {
     required this.icon,
     required this.message,
     required this.onAction,
-    this.actionLabel = 'Retry',
+    this.actionLabel,
     this.onDismiss,
-    this.dismissLabel = 'Dismiss',
+    this.dismissLabel,
     this.isError = true,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
   });
@@ -29,14 +32,14 @@ class AIStatusBanner extends StatelessWidget {
   /// Action button callback (typically retry).
   final VoidCallback onAction;
 
-  /// Action button label. Defaults to `'Retry'`.
-  final String actionLabel;
+  /// Action button label. Defaults to [AITranslations.retry].
+  final String? actionLabel;
 
   /// Called when the user dismisses the banner. The banner shows no dismiss button when null.
   final VoidCallback? onDismiss;
 
-  /// Dismiss button label. Defaults to `'Dismiss'`.
-  final String dismissLabel;
+  /// Dismiss button label. Defaults to [AITranslations.dismiss].
+  final String? dismissLabel;
 
   /// When `true`, tints the banner and its icon with the error color.
   final bool isError;
@@ -83,13 +86,19 @@ class AIStatusBanner extends StatelessWidget {
                 TextButton(
                   onPressed: onAction,
                   style: buttonStyle(colors.accentPrimary),
-                  child: Text(actionLabel, style: textStyle.copyWith(fontWeight: FontWeight.w600)),
+                  child: Text(
+                    actionLabel ?? AITranslations.of(context).retry,
+                    style: textStyle.copyWith(fontWeight: FontWeight.w600),
+                  ),
                 ),
                 if (onDismiss case final dismiss?)
                   TextButton(
                     onPressed: dismiss,
                     style: buttonStyle(colors.textSecondary),
-                    child: Text(dismissLabel, style: textStyle),
+                    child: Text(
+                      dismissLabel ?? AITranslations.of(context).dismiss,
+                      style: textStyle,
+                    ),
                   ),
               ],
             ),
@@ -109,7 +118,7 @@ class OfflineBanner extends StatelessWidget {
     required this.onRetry,
     this.title,
     this.message,
-    this.retryLabel = 'Retry',
+    this.retryLabel,
     this.icon = Icons.wifi_off_rounded,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
   });
@@ -117,14 +126,14 @@ class OfflineBanner extends StatelessWidget {
   /// Called when the user taps the retry button.
   final VoidCallback onRetry;
 
-  /// Primary heading shown in the banner. Defaults to `"You're offline"`.
+  /// Primary heading shown in the banner. Defaults to [AITranslations.offlineTitle].
   final String? title;
 
-  /// Secondary description shown beneath [title].
+  /// Secondary description shown beneath [title]. Defaults to [AITranslations.offlineMessage].
   final String? message;
 
-  /// Label for the inline retry button. Defaults to `'Retry'`.
-  final String retryLabel;
+  /// Label for the inline retry button. Defaults to [AITranslations.retry].
+  final String? retryLabel;
 
   /// Leading icon shown inside the tinted badge. Defaults to [Icons.wifi_off_rounded].
   final IconData icon;
@@ -132,14 +141,12 @@ class OfflineBanner extends StatelessWidget {
   /// Outer padding around the banner card.
   final EdgeInsetsGeometry padding;
 
-  static const _defaultTitle = "You're offline";
-  static const _defaultMessage = 'Check your internet connection and try again.';
-
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final effectiveTitle = title ?? _defaultTitle;
-    final effectiveMessage = message ?? _defaultMessage;
+    final translations = AITranslations.of(context);
+    final effectiveTitle = title ?? translations.offlineTitle;
+    final effectiveMessage = message ?? translations.offlineMessage;
 
     return Semantics(
       liveRegion: true,
@@ -192,7 +199,7 @@ class OfflineBanner extends StatelessWidget {
                 FilledButton.tonalIcon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: Text(retryLabel),
+                  label: Text(retryLabel ?? translations.retry),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     visualDensity: VisualDensity.compact,
@@ -217,7 +224,7 @@ class SessionErrorState extends StatelessWidget {
     this.isOffline,
     this.title,
     this.message,
-    this.retryLabel = 'Retry',
+    this.retryLabel,
     this.icon,
     this.padding = const EdgeInsets.all(24),
   });
@@ -237,8 +244,8 @@ class SessionErrorState extends StatelessWidget {
   /// Optional custom body copy overriding the default user-facing error message.
   final String? message;
 
-  /// Label for the retry button. Defaults to `'Retry'`.
-  final String retryLabel;
+  /// Label for the retry button. Defaults to [AITranslations.retry].
+  final String? retryLabel;
 
   /// Optional custom icon overriding [Icons.wifi_off_rounded] / [Icons.error_outline_rounded].
   final IconData? icon;
@@ -252,10 +259,14 @@ class SessionErrorState extends StatelessWidget {
     final offline = isOffline ?? isOfflineError(error);
 
     final effectiveIcon = icon ?? (offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded);
-    final effectiveTitle = title ?? (offline ? "You're offline" : "Couldn't connect");
+    final translations = AITranslations.of(context);
+    final effectiveTitle =
+        title ?? (offline ? translations.offlineTitle : translations.connectionFailedTitle);
     final effectiveMessage =
         message ??
-        (offline ? 'Check your internet connection and try again.' : userFacingErrorMessage(error));
+        (offline
+            ? translations.offlineMessage
+            : userFacingErrorMessage(error, translations: translations));
 
     return Semantics(
       liveRegion: true,
@@ -307,7 +318,7 @@ class SessionErrorState extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: onRetry,
                       icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: Text(retryLabel),
+                      label: Text(retryLabel ?? translations.retry),
                       style: FilledButton.styleFrom(
                         shape: const StadiumBorder(),
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -322,4 +333,37 @@ class SessionErrorState extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Formats [error] into concise, user-facing copy without exposing raw socket errors or stack
+/// traces.
+///
+/// When [isOffline] is `true` or [isOfflineError] matches [error], returns
+/// [AITranslations.offlineError]. For an [UnreadablePhotosException], returns
+/// [AITranslations.photosNotRead]. For other [AgentsException] values, returns
+/// [AgentsException.message] when non-empty. Otherwise falls back to
+/// [AITranslations.connectionFailed].
+///
+/// Pass `AITranslations.of(context)` as [translations], so the text is in the app's language.
+String userFacingErrorMessage(
+  Object? error, {
+  bool isOffline = false,
+  required AITranslations translations,
+}) {
+  if (isOffline || isOfflineError(error)) {
+    return translations.offlineError;
+  }
+  if (error is UnreadablePhotosException) {
+    return translations.photosNotRead([
+      for (final name in error.names)
+        if (name.isEmpty) translations.attachment else name,
+    ]);
+  }
+  if (error is AgentsException) {
+    final trimmed = error.message.trim();
+    if (trimmed.isNotEmpty) {
+      return trimmed;
+    }
+  }
+  return translations.connectionFailed;
 }

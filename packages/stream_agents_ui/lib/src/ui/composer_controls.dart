@@ -4,6 +4,8 @@ import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart' show StreamIconData, StreamThemeExtension;
 
+import 'ai_translations.dart';
+
 /// The composer's send button, which turns into a stop button while the agent replies.
 ///
 /// It shows only when it does something: send once there is text or a photo, stop while the agent
@@ -34,7 +36,9 @@ class ComposerActionButton extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(0, 4, 5, 5),
       child: Semantics(
         button: true,
-        label: isGenerating ? 'Stop generating' : 'Send message',
+        label: isGenerating
+            ? AITranslations.of(context).stopGenerating
+            : AITranslations.of(context).sendMessage,
         child: Material(
           color: color,
           shape: const CircleBorder(),

@@ -2,10 +2,12 @@
 import 'package:flutter/material.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
+import 'ai_translations.dart';
+
 /// The empty state [MessageList] and `AgentSessionView` show before the first message, when the
 /// app gives none of its own.
 ///
-/// "How can I help?" over "Ask anything to start the conversation", as in the Agent SDK design.
+/// [AITranslations.emptyTitle] over [AITranslations.emptyMessage], as in the Agent SDK design.
 /// Replace it with `MessageList.emptyContent` or `AgentSessionView.emptyBuilder`.
 class DefaultSessionEmptyState extends StatelessWidget {
   /// Creates a [DefaultSessionEmptyState].
@@ -15,6 +17,7 @@ class DefaultSessionEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
     final textTheme = context.streamTextTheme;
+    final translations = AITranslations.of(context);
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -22,12 +25,12 @@ class DefaultSessionEmptyState extends StatelessWidget {
         spacing: 8,
         children: [
           Text(
-            'How can I help?',
+            translations.emptyTitle,
             textAlign: TextAlign.center,
             style: textTheme.headingMd.copyWith(color: colors.textPrimary),
           ),
           Text(
-            'Ask anything to start the conversation',
+            translations.emptyMessage,
             textAlign: TextAlign.center,
             style: textTheme.bodyDefault.copyWith(color: colors.textTertiary),
           ),
