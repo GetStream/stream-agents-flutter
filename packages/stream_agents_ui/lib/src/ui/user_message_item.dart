@@ -151,9 +151,7 @@ class MessageAttachmentsView extends StatelessWidget {
           errorBuilder: (_, _, _) => _brokenImage(style),
         );
       } else {
-        // A photo that is still being read for sending has neither yet.
-        image = _photoTile(style, Icons.image_outlined);
-        image = isPending ? _photoTile(colors, Icons.image_outlined) : _brokenImage(colors);
+        image = isPending ? _photoTile(style, Icons.image_outlined) : _brokenImage(style);
       }
 
       return GestureDetector(
