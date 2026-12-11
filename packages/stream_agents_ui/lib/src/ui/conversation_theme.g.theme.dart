@@ -55,6 +55,31 @@ mixin _$ConversationThemeData {
         b.assistantMessageTableBorderColor,
         t,
       ),
+      messageActionColor: Color.lerp(
+        a.messageActionColor,
+        b.messageActionColor,
+        t,
+      ),
+      loadingIndicatorColor: Color.lerp(
+        a.loadingIndicatorColor,
+        b.loadingIndicatorColor,
+        t,
+      ),
+      scrollButtonBackgroundColor: Color.lerp(
+        a.scrollButtonBackgroundColor,
+        b.scrollButtonBackgroundColor,
+        t,
+      ),
+      scrollButtonIconColor: Color.lerp(
+        a.scrollButtonIconColor,
+        b.scrollButtonIconColor,
+        t,
+      ),
+      scrollButtonBorderColor: Color.lerp(
+        a.scrollButtonBorderColor,
+        b.scrollButtonBorderColor,
+        t,
+      ),
     );
   }
 
@@ -64,6 +89,11 @@ mixin _$ConversationThemeData {
     TextStyle? assistantMessageTextStyle,
     Color? assistantMessageLinkColor,
     Color? assistantMessageTableBorderColor,
+    Color? messageActionColor,
+    Color? loadingIndicatorColor,
+    Color? scrollButtonBackgroundColor,
+    Color? scrollButtonIconColor,
+    Color? scrollButtonBorderColor,
   }) {
     final _this = (this as ConversationThemeData);
 
@@ -78,6 +108,15 @@ mixin _$ConversationThemeData {
       assistantMessageTableBorderColor:
           assistantMessageTableBorderColor ??
           _this.assistantMessageTableBorderColor,
+      messageActionColor: messageActionColor ?? _this.messageActionColor,
+      loadingIndicatorColor:
+          loadingIndicatorColor ?? _this.loadingIndicatorColor,
+      scrollButtonBackgroundColor:
+          scrollButtonBackgroundColor ?? _this.scrollButtonBackgroundColor,
+      scrollButtonIconColor:
+          scrollButtonIconColor ?? _this.scrollButtonIconColor,
+      scrollButtonBorderColor:
+          scrollButtonBorderColor ?? _this.scrollButtonBorderColor,
     );
   }
 
@@ -104,6 +143,11 @@ mixin _$ConversationThemeData {
           other.assistantMessageTextStyle,
       assistantMessageLinkColor: other.assistantMessageLinkColor,
       assistantMessageTableBorderColor: other.assistantMessageTableBorderColor,
+      messageActionColor: other.messageActionColor,
+      loadingIndicatorColor: other.loadingIndicatorColor,
+      scrollButtonBackgroundColor: other.scrollButtonBackgroundColor,
+      scrollButtonIconColor: other.scrollButtonIconColor,
+      scrollButtonBorderColor: other.scrollButtonBorderColor,
     );
   }
 
@@ -126,7 +170,13 @@ mixin _$ConversationThemeData {
         _other.assistantMessageTextStyle == _this.assistantMessageTextStyle &&
         _other.assistantMessageLinkColor == _this.assistantMessageLinkColor &&
         _other.assistantMessageTableBorderColor ==
-            _this.assistantMessageTableBorderColor;
+            _this.assistantMessageTableBorderColor &&
+        _other.messageActionColor == _this.messageActionColor &&
+        _other.loadingIndicatorColor == _this.loadingIndicatorColor &&
+        _other.scrollButtonBackgroundColor ==
+            _this.scrollButtonBackgroundColor &&
+        _other.scrollButtonIconColor == _this.scrollButtonIconColor &&
+        _other.scrollButtonBorderColor == _this.scrollButtonBorderColor;
   }
 
   @override
@@ -140,6 +190,11 @@ mixin _$ConversationThemeData {
       _this.assistantMessageTextStyle,
       _this.assistantMessageLinkColor,
       _this.assistantMessageTableBorderColor,
+      _this.messageActionColor,
+      _this.loadingIndicatorColor,
+      _this.scrollButtonBackgroundColor,
+      _this.scrollButtonIconColor,
+      _this.scrollButtonBorderColor,
     );
   }
 }

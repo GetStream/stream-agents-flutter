@@ -60,6 +60,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   buttons.
 - `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and an edge in `borderDefault`, `#565656` in dark mode.
 - The person's messages follow the Agent SDK design and iOS: the brand's tint (`brand.shade100`, with text in `shade900`), 20 corners with a square bottom-end one, and `bodyDefault` text. The agent's replies are `bodyDefault`, with links in `textLink` and headings on the Stream type scale.
+- The buttons under a reply are `textSecondary`, the spinners `textSecondary`, and the button that scrolls to the end of the conversation is a bordered circle on `backgroundElevation1` with the elevation-2 shadow, as on iOS, rather than a Material floating action button.
 - `MessageComposer` follows the Agent SDK design further: its text is `bodyDefault` (17 on iOS) rather than 15, the `+` button sits on `backgroundElevation1`, the selected chat option is an inverse chip, and the field's shadow is the design's elevation-3.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
@@ -74,7 +75,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design.
 - `ComposerTheme` overrides `MessageComposer`'s colors for the widgets below it, on top of `AITheme.composerTheme`.
-- `ConversationTheme` overrides the messages' styles for the widgets below it. `ConversationThemeData` also sets the links (`assistantMessageLinkColor`) and table borders (`assistantMessageTableBorderColor`) of the agent's replies.
+- `ConversationTheme` overrides the messages' styles for the widgets below it. `ConversationThemeData` also sets the links (`assistantMessageLinkColor`) and table borders (`assistantMessageTableBorderColor`) of the agent's replies, the buttons under them (`messageActionColor`), the spinners (`loadingIndicatorColor`) and the button that scrolls to the end (`scrollButtonBackgroundColor`, `scrollButtonIconColor`, `scrollButtonBorderColor`).
 - `ComposerThemeData` gains `textStyle`, `placeholderStyle`, `attachmentButtonBackgroundColor`, `chatOptionBackgroundColor` and `chatOptionTextStyle`.
 
 🐞 Fixed

@@ -29,7 +29,8 @@ class ConversationTheme extends InheritedTheme {
   bool updateShouldNotify(ConversationTheme oldWidget) => data != oldWidget.data;
 }
 
-/// Colors and text styles of the messages in a conversation, set through
+/// Colors and text styles of a conversation: its messages, the buttons under the agent's replies,
+/// its spinners and the button that scrolls to its end, set through
 /// [AITheme.conversationTheme] or a [ConversationTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token the Agent SDK design
@@ -44,6 +45,11 @@ class ConversationThemeData with _$ConversationThemeData {
     this.assistantMessageTextStyle,
     this.assistantMessageLinkColor,
     this.assistantMessageTableBorderColor,
+    this.messageActionColor,
+    this.loadingIndicatorColor,
+    this.scrollButtonBackgroundColor,
+    this.scrollButtonIconColor,
+    this.scrollButtonBorderColor,
   });
 
   /// Fill of a message the person sent. Defaults to the brand's `shade100`.
@@ -60,6 +66,23 @@ class ConversationThemeData with _$ConversationThemeData {
 
   /// Borders of the tables in the agent's replies. Defaults to `borderDefault`.
   final Color? assistantMessageTableBorderColor;
+
+  /// The buttons under a reply, such as copy and regenerate. Defaults to `textSecondary`.
+  final Color? messageActionColor;
+
+  /// The spinners shown while the conversation or older messages load. Defaults to
+  /// `textSecondary`.
+  final Color? loadingIndicatorColor;
+
+  /// Fill of the button that scrolls to the end of the conversation. Defaults to
+  /// `backgroundElevation1`.
+  final Color? scrollButtonBackgroundColor;
+
+  /// Arrow of the button that scrolls to the end of the conversation. Defaults to `textPrimary`.
+  final Color? scrollButtonIconColor;
+
+  /// Edge of the button that scrolls to the end of the conversation. Defaults to `borderDefault`.
+  final Color? scrollButtonBorderColor;
 
   /// Linearly interpolates between two conversation themes.
   static ConversationThemeData? lerp(

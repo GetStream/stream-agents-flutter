@@ -148,6 +148,23 @@ void main() {
       expect(bubble(tester), _red);
     });
 
+    testWidgets('the reply actions take messageActionColor, or textSecondary', (tester) async {
+      Color? copyColor() => tester.widget<Icon>(find.byIcon(Icons.copy_rounded)).color;
+
+      await tester.pumpWidget(_app(child: const AIReplyActionsView(text: 'Hi')));
+      expect(copyColor(), StreamColorScheme.light().textSecondary);
+
+      await tester.pumpWidget(
+        _app(
+          child: const ConversationTheme(
+            data: ConversationThemeData(messageActionColor: _green),
+            child: AIReplyActionsView(text: 'Hi'),
+          ),
+        ),
+      );
+      expect(copyColor(), _green);
+    });
+
     testWidgets("the user's messages take the brand's tint", (tester) async {
       final scheme = StreamColorScheme.fromSeed(brand: _green);
       await tester.pumpWidget(

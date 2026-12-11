@@ -13,6 +13,7 @@ import 'ai_markdown_body.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'conversation_theme.dart';
 import 'message_composer.dart';
 import 'message_list.dart';
 import 'session_empty_state.dart';
@@ -266,7 +267,10 @@ class AgentSessionView extends StatelessWidget {
               return connectingBuilder?.call(context) ??
                   Center(
                     child: CircularProgressIndicator.adaptive(
-                      valueColor: AlwaysStoppedAnimation(context.streamColorScheme.textSecondary),
+                      valueColor: AlwaysStoppedAnimation(
+                        ConversationTheme.of(context).loadingIndicatorColor ??
+                            context.streamColorScheme.textSecondary,
+                      ),
                     ),
                   );
             }
@@ -548,7 +552,9 @@ class _DefaultReconnectingBanner extends StatelessWidget {
               dimension: 14,
               child: CircularProgressIndicator.adaptive(
                 strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation(colors.textSecondary),
+                valueColor: AlwaysStoppedAnimation(
+                  ConversationTheme.of(context).loadingIndicatorColor ?? colors.textSecondary,
+                ),
               ),
             ),
             Text('Reconnecting…', style: TextStyle(color: colors.textSecondary, fontSize: 12)),
