@@ -4,11 +4,12 @@
 
 - The voice widgets take their colors from Stream's design tokens, the ambient `StreamTheme`, rather than from `AITheme`'s colors, which are gone. The orb no longer takes a second color from a brand's `ColorScheme.secondary`. See `stream_agents_ui`'s changelog to migrate.
 - `VoiceTheme` holds the voice components' themes, and `VoiceTheme.of` returns the registered theme, or an empty one, rather than one with every field filled in:
-  - `visualizationTheme`, a `VoiceVisualizationThemeData`: `agentColors` is `colors` and `userColors` is `listeningColors`.
+  - `visualizationTheme`, a `VoiceVisualizationThemeData`: `agentColors` is `colors` and `userColors` is `listeningColors`, which the orb takes while the agent listens rather than while the person speaks.
+- `VoiceIndicator.isUserSpeaking` is removed: the indicator takes `listeningColors` while its `state` is `VoiceAgentState.listening`.
   - `captionsTheme`, a `VoiceCaptionsThemeData`: `captionBackgroundColor` is `backgroundColor`, `captionTextStyle` is `textStyle` and `captionSpeakerStyle` is `speakerStyle`.
   - `controlsTheme`, a `VoiceControlsThemeData`: `controlBackgroundColor` is `backgroundColor`, `controlForegroundColor` is `foregroundColor`, `activeControlBackgroundColor` is `activeBackgroundColor`, `activeControlForegroundColor` is `activeForegroundColor`, `endCallBackgroundColor` and `endCallForegroundColor` keep their names, and `controlSpacing` is `spacing`.
   - `contentPadding` is `VoiceView.padding`.
-  - `VoiceTheme.maybeOf`, `defaultAgentColors`, `defaultDarkAgentColors`, `defaultUserColors` and `defaultDarkUserColors` are removed. `VoiceGlow` and `VoiceWave` take the `VoiceVisualizationTheme`'s `colors` when given none, and `VoiceVisualizationTheme.paletteOf` gives the palette for a person speaking (`listening: true`) to an app that draws its own.
+  - `VoiceTheme.maybeOf`, `defaultAgentColors`, `defaultDarkAgentColors`, `defaultUserColors` and `defaultDarkUserColors` are removed. `VoiceGlow` and `VoiceWave` take the `VoiceVisualizationTheme`'s `colors` when given none, and `VoiceVisualizationTheme.paletteOf` gives the palette for the agent listening (`listening: true`) to an app that draws its own.
   - `VoiceTheme.copyWith` and `VoiceTheme.lerp` are generated and return `ThemeExtension<VoiceTheme>`.
 - `VoicePresence.statusLabel`, `VoiceSnapshot.statusLabel` and `describeAgentWork` are removed:
   `voiceStatusLabel(presence, VoiceTranslations.of(context), isJoined: ...)` says the status in

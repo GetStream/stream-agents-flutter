@@ -257,7 +257,6 @@ class _VoiceViewState extends State<VoiceView> {
                   VoiceTranslations.of(context),
                   isJoined: voice.isJoined.value,
                 ),
-                isUserSpeaking: presence.isUserSpeaking,
                 showStatusLabel: widget.showStatusLabel,
               );
             },
@@ -370,7 +369,6 @@ class VoiceIndicator extends StatelessWidget {
     this.visual = VoiceVisual.glow,
     this.audioLevel,
     this.statusLabel,
-    this.isUserSpeaking = false,
     this.showStatusLabel = true,
     this.colors,
     this.size = 320,
@@ -388,8 +386,7 @@ class VoiceIndicator extends StatelessWidget {
   }) : state = snapshot.agentState,
        audioLevel = snapshot.presence.audioLevel,
        statusLabel = null,
-       _snapshot = snapshot,
-       isUserSpeaking = snapshot.isUserSpeaking;
+       _snapshot = snapshot;
 
   /// Current voice agent state driving the visualizer animation.
   final VoiceAgentState state;
@@ -402,9 +399,6 @@ class VoiceIndicator extends StatelessWidget {
 
   /// Optional human-readable status label rendered beneath the visualizer.
   final String? statusLabel;
-
-  /// Whether the local user is currently speaking.
-  final bool isUserSpeaking;
 
   /// Whether to show [statusLabel] beneath the visualizer. Defaults to `true`.
   final bool showStatusLabel;
@@ -436,7 +430,8 @@ class VoiceIndicator extends StatelessWidget {
 
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final resolvedColors =
-        colors ?? VoiceVisualizationTheme.paletteOf(context, listening: isUserSpeaking);
+        colors ??
+        VoiceVisualizationTheme.paletteOf(context, listening: state == VoiceAgentState.listening);
 
     // VoiceVisualizationDriver smooths audioLevel internally at 60 Hz; pass directly without
     // spawning a redundant TweenAnimationBuilder.
