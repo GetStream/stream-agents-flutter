@@ -4,6 +4,9 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart'
     show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType, StreamThemeExtension;
 
+import 'tool_approval_card.dart';
+import 'tool_approval_theme.dart';
+
 /// Interactive Material 3 card prompting the user to connect an external OAuth provider for a tool
 /// call (e.g. `"Connect Gmail"` / `"Not now"`), with expiry awareness.
 class ToolAuthorizationCard extends StatelessWidget {
@@ -42,6 +45,8 @@ class ToolAuthorizationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
+    final theme = ToolApprovalTheme.of(context);
+    final defaults = ToolApprovalDefaults(context);
 
     final expired = _isExpired;
     final isConnecting = state is AIToolAuthorizationConnecting;
@@ -66,44 +71,33 @@ class ToolAuthorizationCard extends StatelessWidget {
       container: true,
       liveRegion: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.backgroundSurfaceSubtle,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: colors.borderDefault),
-        ),
+        decoration: defaults.decorationFor(theme),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: EdgeInsets.all(context.streamSpacing.sm),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
+            spacing: context.streamSpacing.xs,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(Icons.link_rounded, size: 18, color: colors.accentPrimary),
+                  Icon(Icons.link_rounded, size: 18, color: defaults.accentFor(theme)),
                   Expanded(
                     child: Text(
                       authorization.title,
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: defaults.titleStyle.merge(theme.titleStyle),
                     ),
                   ),
                 ],
               ),
               if (authorization.message case final msg? when msg.trim().isNotEmpty)
-                Text(
-                  msg.trim(),
-                  style: TextStyle(color: colors.textSecondary, fontSize: 13, height: 1.4),
-                ),
+                Text(msg.trim(), style: defaults.messageStyle.merge(theme.messageStyle)),
               if (hasFailed)
                 Text(
                   'Connection did not finish. Please try again.',
-                  style: TextStyle(color: colors.accentError, fontSize: 12),
+                  style: defaults.failureStyle.merge(theme.failureStyle),
                 ),
               if (isConnected)
                 Row(
@@ -159,12 +153,13 @@ class ToolAuthorizationCard extends StatelessWidget {
                       StreamButton(
                         onPressed: isBusy ? null : onConnect,
                         size: StreamButtonSize.small,
+                        themeStyle: defaults.acceptButtonStyleFor(theme),
                         child: isConnecting
                             ? SizedBox.square(
                                 dimension: 14,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: colors.textOnAccent,
+                                  color: defaults.labelColorOnAccent(theme),
                                 ),
                               )
                             : Text(connectLabel),

@@ -332,6 +332,56 @@ void main() {
     });
   });
 
+  group('tool approval', () {
+    Widget card() => ToolApprovalCard(
+      approval: const AIToolApproval(title: 'Allow search?'),
+      onApprove: () {},
+      onDecline: () {},
+    );
+
+    testWidgets('a local theme beats AITheme, which beats the default', (tester) async {
+      Color? fill() =>
+          (tester.widget<DecoratedBox>(find.byType(DecoratedBox).first).decoration as BoxDecoration)
+              .color;
+      const global = AITheme(toolApprovalTheme: ToolApprovalThemeData(backgroundColor: _red));
+
+      await tester.pumpWidget(_app(child: card()));
+      expect(fill(), StreamColorScheme.light().backgroundElevation1);
+
+      await tester.pumpWidget(_app(aiTheme: global, child: card()));
+      await tester.pumpAndSettle();
+      expect(fill(), _red);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: ToolApprovalTheme(
+            data: const ToolApprovalThemeData(backgroundColor: _green),
+            child: card(),
+          ),
+        ),
+      );
+      expect(fill(), _green);
+    });
+
+    testWidgets('an accent of its own gets a label that reads on it', (tester) async {
+      const yellow = Color(0xFFFFEB3B);
+      await tester.pumpWidget(
+        _app(
+          child: ToolApprovalTheme(
+            data: const ToolApprovalThemeData(accentColor: yellow),
+            child: card(),
+          ),
+        ),
+      );
+      final allow = tester.widget<Material>(
+        find.ancestor(of: find.text('Allow'), matching: find.byType(Material)).first,
+      );
+      expect(allow.color, yellow);
+      expect(allow.textStyle?.color, Colors.black);
+    });
+  });
+
   testWidgets("the app's Material color scheme does not reach the SDK's buttons", (tester) async {
     await tester.pumpWidget(
       MaterialApp(

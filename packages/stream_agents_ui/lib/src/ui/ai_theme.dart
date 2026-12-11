@@ -7,6 +7,7 @@ import 'composer_theme.dart';
 import 'conversation_theme.dart';
 import 'reasoning_theme.dart';
 import 'suggestions_theme.dart';
+import 'tool_approval_theme.dart';
 import 'tool_call_theme.dart';
 
 part 'ai_theme.g.theme.dart';
@@ -39,6 +40,7 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
     this.reasoningTheme = const ReasoningThemeData(),
     this.suggestionsTheme = const SuggestionsThemeData(),
     this.toolCallTheme = const ToolCallThemeData(),
+    this.toolApprovalTheme = const ToolApprovalThemeData(),
   });
 
   /// Colors and text styles of [MessageComposer].
@@ -58,6 +60,9 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
 
   /// Colors and text styles of the agent's tool calls.
   final ToolCallThemeData toolCallTheme;
+
+  /// Colors and text styles of the cards that ask to allow a tool call or to sign in.
+  final ToolApprovalThemeData toolApprovalTheme;
 
   /// Returns the [AITheme] registered on the nearest [Theme], or an empty one, whose every
   /// component falls back to the Stream design tokens.
