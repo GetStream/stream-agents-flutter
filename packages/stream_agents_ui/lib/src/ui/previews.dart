@@ -69,7 +69,7 @@ Widget aiChatViewSeededPreview() => _PreviewHost<AgentSessionController>(
   builder: (context, controller) => AgentSessionView(
     controller: controller,
     suggestions: _previewSuggestions,
-    composerTrailing: IconButton.filled(
+    composerTrailingBuilder: (_) => IconButton.filled(
       tooltip: 'Start voice',
       onPressed: () {},
       icon: const Icon(Icons.graphic_eq_rounded),
@@ -84,7 +84,7 @@ Widget aiChatViewSuggestionsPreview() => _PreviewHost<AgentSessionController>(
   builder: (context, controller) => AgentSessionView(
     controller: controller,
     suggestions: _previewSuggestions,
-    composerTrailing: IconButton.filled(
+    composerTrailingBuilder: (_) => IconButton.filled(
       tooltip: 'Start voice',
       onPressed: () {},
       icon: const Icon(Icons.graphic_eq_rounded),
