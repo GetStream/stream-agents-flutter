@@ -1,5 +1,5 @@
-/// Drop-in self-contained Material 3 Flutter UI widgets, headless builders, and theming for
-/// Stream Agents.
+/// Drop-in self-contained Flutter UI widgets on Stream's design system, headless builders, and
+/// theming for Stream Agents.
 library;
 
 export 'package:flutter_markdown_plus/flutter_markdown_plus.dart' show MarkdownStyleSheet;
@@ -15,17 +15,24 @@ export 'ai_tool_call_view.dart' show AIToolCallView;
 export 'ai_translations.dart';
 export 'ai_typing_indicator_view.dart';
 export 'assistant_message_item.dart';
+export 'code_block_theme.dart';
 export 'code_block_view.dart';
 export 'composer_theme.dart';
+export 'conversation_theme.dart';
+export 'message_attachments_theme.dart';
 export 'message_composer.dart';
 export 'message_list.dart';
+export 'reasoning_theme.dart';
 export 'session_empty_state.dart';
 export 'session_error_state.dart' show OfflineBanner, SessionErrorState, userFacingErrorMessage;
 export 'sources_row.dart';
 export 'streaming_message_view.dart';
 export 'streaming_reasoning_view.dart';
+export 'suggestions_theme.dart';
 export 'suggestions_view.dart';
-export 'tool_approval_card.dart';
+export 'tool_approval_card.dart' hide ToolApprovalDefaults;
+export 'tool_approval_theme.dart';
 export 'tool_authorization_card.dart';
+export 'tool_call_theme.dart';
 export 'tool_calls_panel.dart';
 export 'user_message_item.dart';

@@ -1,10 +1,14 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
-import 'ai_translations.dart';
+import 'package:stream_core_flutter/core.dart'
+    show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType, StreamThemeExtension;
 
-/// Interactive Material 3 card prompting the user to connect an external OAuth provider for a tool
+import 'ai_translations.dart';
+import 'tool_approval_card.dart';
+import 'tool_approval_theme.dart';
+
+/// Interactive card prompting the user to connect an external OAuth provider for a tool
 /// call (e.g. `"Connect Gmail"` / `"Not now"`), with expiry awareness.
 class ToolAuthorizationCard extends StatelessWidget {
   /// Creates an [ToolAuthorizationCard].
@@ -42,6 +46,8 @@ class ToolAuthorizationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
+    final theme = ToolApprovalTheme.of(context);
+    final defaults = ToolApprovalDefaults(context);
 
     final expired = _isExpired;
     final isConnecting = state is AIToolAuthorizationConnecting;
@@ -67,56 +73,47 @@ class ToolAuthorizationCard extends StatelessWidget {
       container: true,
       liveRegion: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.backgroundSurfaceSubtle,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: colors.borderDefault),
-        ),
+        decoration: defaults.decorationFor(theme),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: EdgeInsets.all(context.streamSpacing.sm),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
+            spacing: context.streamSpacing.xs,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(Icons.link_rounded, size: 18, color: colors.accentPrimary),
+                  Icon(
+                    context.streamIcons.link,
+                    size: 18,
+                    color: theme.accentColor ?? defaults.accentColor,
+                  ),
                   Expanded(
                     child: Text(
                       authorization.title,
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: defaults.titleStyle.merge(theme.titleStyle),
                     ),
                   ),
                 ],
               ),
               if (authorization.message case final msg? when msg.trim().isNotEmpty)
-                Text(
-                  msg.trim(),
-                  style: TextStyle(color: colors.textSecondary, fontSize: 13, height: 1.4),
-                ),
+                Text(msg.trim(), style: defaults.messageStyle.merge(theme.messageStyle)),
               if (hasFailed)
                 Text(
                   translations.signInFailed,
-                  style: TextStyle(color: colors.accentError, fontSize: 12),
+                  style: defaults.failureStyle.merge(theme.failureStyle),
                 ),
               if (isConnected)
                 Row(
                   spacing: 6,
                   children: [
-                    Icon(Icons.check_circle_rounded, size: 15, color: colors.accentSuccess),
+                    Icon(context.streamIcons.checkmark, size: 15, color: colors.accentSuccess),
                     Text(
                       translations.connected,
-                      style: TextStyle(
+                      style: context.streamTextTheme.metadataEmphasis.copyWith(
                         color: colors.accentSuccess,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -124,16 +121,16 @@ class ToolAuthorizationCard extends StatelessWidget {
               else if (isDeclined)
                 Text(
                   translations.declined,
-                  style: TextStyle(
+                  style: context.streamTextTheme.metadataEmphasis.copyWith(
                     color: colors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
                   ),
                 )
               else if (expired)
                 Text(
                   translations.signInExpired,
-                  style: TextStyle(color: colors.textSecondary, fontSize: 12),
+                  style: context.streamTextTheme.metadataDefault.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 )
               else
                 Row(
@@ -141,36 +138,32 @@ class ToolAuthorizationCard extends StatelessWidget {
                   spacing: 8,
                   children: [
                     if (onDecline != null)
-                      OutlinedButton(
+                      StreamButton(
                         onPressed: isBusy ? null : onDecline,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colors.textPrimary,
-                          side: BorderSide(color: colors.borderDefault),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                        style: StreamButtonStyle.secondary,
+                        type: StreamButtonType.outline,
+                        size: StreamButtonSize.small,
                         child: isDeclining
-                            ? const SizedBox.square(
+                            ? SizedBox.square(
                                 dimension: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colors.textPrimary,
+                                ),
                               )
                             : Text(translations.notNow),
                       ),
                     if (onConnect != null)
-                      FilledButton(
+                      StreamButton(
                         onPressed: isBusy ? null : onConnect,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colors.accentPrimary,
-                          foregroundColor: colors.textOnAccent,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                        size: StreamButtonSize.small,
+                        themeStyle: defaults.acceptButtonStyleFor(theme),
                         child: isConnecting
                             ? SizedBox.square(
                                 dimension: 14,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: colors.textOnAccent,
+                                  color: defaults.labelColorOnAccent(theme),
                                 ),
                               )
                             : Text(connectLabel),

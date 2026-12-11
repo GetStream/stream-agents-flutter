@@ -2,8 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
+
 import 'ai_translations.dart';
+import 'tool_call_theme.dart';
 
 /// Compact inline row displaying a single [AIToolCallPart] step inside an assistant message.
 class AIToolCallView extends StatelessWidget {
@@ -19,35 +22,23 @@ class AIToolCallView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.streamColorScheme;
+    final spacing = context.streamSpacing;
     final durationText = !call.isDeclined && call.duration != null
         ? AITranslations.of(context).toolCallDuration(call.duration!, running: false)
         : null;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.backgroundSurfaceSubtle,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: colors.borderSubtle),
-      ),
+      decoration: ToolCallDefaults(context).containerDecoration,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
         child: ToolCallRowContent(
           call: call,
           expandTitle: false,
           iconSize: 15,
-          spacing: 8,
+          spacing: spacing.xs,
           durationWidget: durationText == null
               ? null
-              : Text(
-                  durationText,
-                  style: TextStyle(
-                    color: colors.textTertiary,
-                    fontSize: 11,
-                    fontFamily: 'monospace',
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
+              : Text(durationText, style: ToolCallDefaults.durationStyleOf(context)),
           onRetryAuthorization: onRetryAuthorization,
         ),
       ),
@@ -72,8 +63,6 @@ class ToolCallRowContent extends StatelessWidget {
   /// The tool call to render.
   final AIToolCallPart call;
 
-  /// Resolved [AITheme] tokens.
-
   /// Whether the title column expands to fill available horizontal space.
   final bool expandTitle;
 
@@ -91,7 +80,15 @@ class ToolCallRowContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.streamColorScheme;
+    final theme = ToolCallTheme.of(context);
+    final defaults = ToolCallDefaults(context);
+    final icons = context.streamIcons;
+    final accent = theme.accentColor ?? defaults.accentColor;
+    final success = theme.successColor ?? defaults.successColor;
+    final failure = theme.failureColor ?? defaults.failureColor;
+    final titleStyle = defaults.titleStyle.merge(theme.titleStyle);
+    final detailStyle = defaults.detailStyle.merge(theme.detailStyle);
+    final detailColor = detailStyle.color ?? defaults.detailStyle.color!;
 
     final translations = AITranslations.of(context);
     final title = call.displayName.isEmpty ? translations.toolCall : call.displayName;
@@ -101,24 +98,24 @@ class ToolCallRowContent extends StatelessWidget {
     final String status;
     if (call.isDeclined || call.status == AIToolCallStatus.cancelled) {
       status = translations.cancelled;
-      indicator = Icon(Icons.block_rounded, size: iconSize, color: colors.textTertiary);
+      indicator = Icon(icons.noSign, size: iconSize, color: detailColor);
     } else if (call.status == AIToolCallStatus.completed) {
       status = translations.toolCompleted;
-      indicator = Icon(Icons.check_rounded, size: iconSize, color: colors.accentSuccess);
+      indicator = Icon(icons.checkmark, size: iconSize, color: success);
     } else if (call.status == AIToolCallStatus.failed) {
       status = translations.toolFailed;
-      indicator = Icon(Icons.close_rounded, size: iconSize, color: colors.accentError);
+      indicator = Icon(icons.exclamationCircle, size: iconSize, color: failure);
     } else if (call.status == AIToolCallStatus.awaitingApproval ||
         call.status == AIToolCallStatus.awaitingAuthorization) {
       status = call.status == AIToolCallStatus.awaitingApproval
           ? translations.toolAwaitingApproval
           : translations.toolAwaitingSignIn;
-      indicator = Icon(Icons.pending_actions_rounded, size: iconSize, color: colors.accentWarning);
+      indicator = Icon(icons.clock, size: iconSize, color: accent);
     } else {
       status = translations.toolRunning;
       indicator = SizedBox.square(
         dimension: iconSize - 2,
-        child: CircularProgressIndicator(strokeWidth: 2, color: colors.accentPrimary),
+        child: CircularProgressIndicator(strokeWidth: 2, color: accent),
       );
     }
 
@@ -127,23 +124,15 @@ class ToolCallRowContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: expandTitle ? 2 : 1,
       children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: colors.textPrimary, fontSize: 13, fontWeight: FontWeight.w500),
-        ),
+        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
         if (summary != null)
           Text(
             summary,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: !call.isDeclined && call.status == AIToolCallStatus.failed
-                  ? colors.accentError
-                  : colors.textSecondary,
-              fontSize: 12,
-            ),
+            style: !call.isDeclined && call.status == AIToolCallStatus.failed
+                ? detailStyle.copyWith(color: failure)
+                : detailStyle,
           ),
       ],
     );
@@ -170,8 +159,8 @@ class ToolCallRowContent extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: colors.accentPrimary,
-              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              foregroundColor: accent,
+              textStyle: context.streamTextTheme.metadataEmphasis,
             ),
             onPressed: () => onRetryAuthorization!(call),
             child: Text(AITranslations.of(context).tryAgain),
@@ -180,4 +169,44 @@ class ToolCallRowContent extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Defaults of the agent's tool calls, shared by [AIToolCallView] and `ToolCallsPanel`.
+@internal
+class ToolCallDefaults extends ToolCallThemeData {
+  ToolCallDefaults(this._context)
+    : _colors = _context.streamColorScheme,
+      _textTheme = _context.streamTextTheme;
+
+  final BuildContext _context;
+  final StreamColorScheme _colors;
+  final StreamTextTheme _textTheme;
+
+  /// The duration of a call, as a monospaced, tabular detail.
+  static TextStyle durationStyleOf(BuildContext context) => ToolCallDefaults(context).detailStyle
+      .merge(ToolCallTheme.of(context).detailStyle)
+      .copyWith(fontFamily: 'monospace', fontFeatures: const [FontFeature.tabularFigures()]);
+
+  /// The raised surface the calls sit on.
+  BoxDecoration get containerDecoration => BoxDecoration(
+    color: _colors.backgroundElevation1,
+    borderRadius: BorderRadius.all(_context.streamRadius.lg),
+    border: Border.all(color: _colors.borderSubtle),
+    boxShadow: _context.streamBoxShadow.elevation1,
+  );
+
+  @override
+  TextStyle get titleStyle => _textTheme.captionDefault.copyWith(color: _colors.textPrimary);
+
+  @override
+  TextStyle get detailStyle => _textTheme.metadataDefault.copyWith(color: _colors.textSecondary);
+
+  @override
+  Color get accentColor => _colors.accentPrimary;
+
+  @override
+  Color get successColor => _colors.accentSuccess;
+
+  @override
+  Color get failureColor => _colors.accentError;
 }

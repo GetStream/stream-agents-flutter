@@ -552,200 +552,78 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets(
-      'VoiceBuilder swaps controllers cleanly and VoiceTheme resolves, lerps, and derives '
-      'brand palettes',
-      (tester) async {
-        VoiceSnapshot snapshotWithLevel(double level) => VoiceSnapshot(
-          presence: VoicePresence(
-            agentState: VoiceAgentState.speaking,
-            speaker: VoiceSpeaker(isUser: false, level: level),
+    testWidgets('VoiceBuilder swaps controllers cleanly', (tester) async {
+      VoiceSnapshot snapshotWithLevel(double level) => VoiceSnapshot(
+        presence: VoicePresence(
+          agentState: VoiceAgentState.speaking,
+          speaker: VoiceSpeaker(isUser: false, level: level),
+        ),
+        caption: null,
+        isStarting: false,
+        isJoined: true,
+        isMuted: false,
+        isCameraEnabled: false,
+        cameraFacing: CameraFacing.back,
+        call: null,
+        localParticipant: null,
+        liveUITurn: null,
+        pendingApproval: null,
+        approvalState: const AIToolApprovalIdle(),
+        failure: null,
+      );
+      expect(snapshotWithLevel(1.5).audioLevel, 1.0);
+      expect(snapshotWithLevel(double.nan).audioLevel, 0.0);
+
+      final voiceA = VoiceController.preview();
+      final voiceB = VoiceController.preview();
+      addTearDown(() {
+        voiceA.dispose();
+        voiceB.dispose();
+      });
+
+      final builds = <VoiceSnapshot>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VoiceBuilder(
+            controller: voiceA,
+            builder: (_, snapshot, _) {
+              builds.add(snapshot);
+              return Text('muted:${snapshot.isMuted}');
+            },
           ),
-          caption: null,
-          isStarting: false,
-          isJoined: true,
-          isMuted: false,
-          isCameraEnabled: false,
-          cameraFacing: CameraFacing.back,
-          call: null,
-          localParticipant: null,
-          liveUITurn: null,
-          pendingApproval: null,
-          approvalState: const AIToolApprovalIdle(),
-          failure: null,
-        );
-        expect(snapshotWithLevel(1.5).audioLevel, 1.0);
-        expect(snapshotWithLevel(double.nan).audioLevel, 0.0);
+        ),
+      );
+      expect(find.text('muted:false'), findsOneWidget);
+      await voiceA.setMuted(true);
+      await tester.pump();
+      expect(find.text('muted:true'), findsOneWidget);
 
-        final voiceA = VoiceController.preview();
-        final voiceB = VoiceController.preview();
-        addTearDown(() {
-          voiceA.dispose();
-          voiceB.dispose();
-        });
-
-        final builds = <VoiceSnapshot>[];
-        await tester.pumpWidget(
-          MaterialApp(
-            home: VoiceBuilder(
-              controller: voiceA,
-              builder: (_, snapshot, _) {
-                builds.add(snapshot);
-                return Text('muted:${snapshot.isMuted}');
-              },
-            ),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VoiceBuilder(
+            controller: voiceB,
+            builder: (_, snapshot, _) {
+              builds.add(snapshot);
+              return Text('muted:${snapshot.isMuted}');
+            },
           ),
-        );
-        expect(find.text('muted:false'), findsOneWidget);
-        await voiceA.setMuted(true);
-        await tester.pump();
-        expect(find.text('muted:true'), findsOneWidget);
+        ),
+      );
+      expect(find.text('muted:false'), findsOneWidget);
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: VoiceBuilder(
-              controller: voiceB,
-              builder: (_, snapshot, _) {
-                builds.add(snapshot);
-                return Text('muted:${snapshot.isMuted}');
-              },
-            ),
-          ),
-        );
-        expect(find.text('muted:false'), findsOneWidget);
+      final countBeforeOldChange = builds.length;
+      await voiceA.setMuted(false);
+      await tester.pump();
+      expect(builds.length, countBeforeOldChange);
 
-        final countBeforeOldChange = builds.length;
-        await voiceA.setMuted(false);
-        await tester.pump();
-        expect(builds.length, countBeforeOldChange);
+      await voiceB.setMuted(true);
+      await tester.pump();
+      expect(find.text('muted:true'), findsOneWidget);
 
-        await voiceB.setMuted(true);
-        await tester.pump();
-        expect(find.text('muted:true'), findsOneWidget);
-
-        final countAfterUnmount = builds.length;
-        await tester.pumpWidget(const SizedBox.shrink());
-        await voiceB.setMuted(false);
-        expect(builds.length, countAfterUnmount);
-
-        // VoiceTheme defaults, overrides, lerp, and AITheme brand derivation.
-        late VoiceTheme resolved;
-        VoiceTheme? maybe;
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Builder(
-              builder: (context) {
-                maybe = VoiceTheme.maybeOf(context);
-                resolved = VoiceTheme.of(context);
-                return const SizedBox.shrink();
-              },
-            ),
-          ),
-        );
-        expect(maybe, isNull);
-        expect(resolved.agentColors, VoiceTheme.defaultAgentColors);
-        expect(resolved.userColors, VoiceTheme.defaultUserColors);
-        expect(resolved.controlSpacing, 24);
-
-        // Dark-mode fallback in plain MaterialApp(theme: ThemeData.dark()).
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData.dark(),
-            home: Builder(
-              builder: (context) {
-                resolved = VoiceTheme.of(context);
-                return const SizedBox.shrink();
-              },
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(resolved.agentColors, VoiceTheme.defaultDarkAgentColors);
-        expect(resolved.userColors, VoiceTheme.defaultDarkUserColors);
-
-        const override = VoiceTheme(agentColors: [Color(0xFF112233)], controlSpacing: 12);
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(extensions: const [override]),
-            home: Builder(
-              builder: (context) {
-                maybe = VoiceTheme.maybeOf(context);
-                resolved = VoiceTheme.of(context);
-                return const SizedBox.shrink();
-              },
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(maybe, override);
-        expect(resolved.agentColors, const [Color(0xFF112233)]);
-        expect(resolved.controlSpacing, 12);
-        expect(resolved.userColors, VoiceTheme.defaultUserColors);
-        expect(resolved.captionBackgroundColor, isNotNull);
-
-        const a = VoiceTheme(
-          agentColors: [Color(0xFF000000)],
-          contentPadding: EdgeInsets.all(8),
-          controlSpacing: 10,
-        );
-        const b = VoiceTheme(
-          agentColors: [Color(0xFFFFFFFF)],
-          contentPadding: EdgeInsets.all(24),
-          controlSpacing: 30,
-        );
-        final mid = a.lerp(b, 0.5);
-        expect(mid.controlSpacing, 20);
-        expect(mid.contentPadding, const EdgeInsets.all(16));
-        expect(
-          mid.agentColors?.single,
-          Color.lerp(const Color(0xFF000000), const Color(0xFFFFFFFF), 0.5),
-        );
-        expect(a.lerp(null, 0.5), same(a));
-        expect(
-          a.lerp(const VoiceTheme(agentColors: [Colors.red, Colors.blue]), 0.4).agentColors,
-          a.agentColors,
-        );
-
-        const accent = Color(0xFF6C5CE7);
-        late VoiceTheme derived;
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(
-              brightness: Brightness.dark,
-              extensions: [
-                StreamTheme(colorScheme: StreamColorScheme.dark().copyWith(accentPrimary: accent)),
-              ],
-            ),
-            home: Builder(
-              builder: (context) {
-                derived = VoiceTheme.of(context);
-                return const SizedBox.shrink();
-              },
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(derived.agentColors, [
-          accent,
-          Color.lerp(accent, Colors.white, 0.35),
-          Color.lerp(accent, Colors.white, 0.65),
-        ]);
-        expect(derived.activeControlBackgroundColor, accent);
-
-        final explicit = ThemeData(
-          extensions: const [
-            VoiceTheme(
-              agentColors: [Color(0xFF6C5CE7), Color(0xFF00CEC9)],
-              userColors: [Color(0xFFFF7675)],
-            ),
-          ],
-        );
-        expect(explicit.extension<VoiceTheme>()?.agentColors, const [
-          Color(0xFF6C5CE7),
-          Color(0xFF00CEC9),
-        ]);
-        expect(explicit.extension<VoiceTheme>()?.userColors, const [Color(0xFFFF7675)]);
-      },
-    );
+      final countAfterUnmount = builds.length;
+      await tester.pumpWidget(const SizedBox.shrink());
+      await voiceB.setMuted(false);
+      expect(builds.length, countAfterUnmount);
+    });
   });
 }

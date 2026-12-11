@@ -7,6 +7,8 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'ai_translations.dart';
 
+import 'conversation_theme.dart';
+
 /// Compact action bar rendered beneath a finished assistant reply (copy, optional share, thumbs
 /// up/down rating, and optional regenerate).
 ///
@@ -65,6 +67,8 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
+    final icons = context.streamIcons;
+    final actionColor = ConversationTheme.of(context).messageActionColor ?? colors.textSecondary;
     final translations = AITranslations.of(context);
 
     return Row(
@@ -73,16 +77,16 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
       children: [
         if (widget.text.trim().isNotEmpty)
           _ActionIcon(
-            icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
+            icon: _copied ? icons.checkmark : icons.copy,
             tooltip: _copied ? translations.copied : translations.copy,
-            color: _copied ? colors.accentSuccess : colors.textTertiary,
+            color: _copied ? colors.accentSuccess : actionColor,
             onPressed: _copy,
           ),
         if (widget.onShare case final share?)
           _ActionIcon(
-            icon: Icons.share_outlined,
+            icon: icons.share,
             tooltip: translations.share,
-            color: colors.textTertiary,
+            color: actionColor,
             onPressed: share,
           ),
         if (widget.onRate case final rate?) ...[
@@ -91,9 +95,7 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
                 ? Icons.thumb_up_rounded
                 : Icons.thumb_up_outlined,
             tooltip: translations.goodResponse,
-            color: widget.rating == AIMessageRating.positive
-                ? colors.accentPrimary
-                : colors.textTertiary,
+            color: widget.rating == AIMessageRating.positive ? colors.accentPrimary : actionColor,
             onPressed: () =>
                 rate(widget.rating == AIMessageRating.positive ? null : AIMessageRating.positive),
           ),
@@ -102,18 +104,16 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
                 ? Icons.thumb_down_rounded
                 : Icons.thumb_down_outlined,
             tooltip: translations.badResponse,
-            color: widget.rating == AIMessageRating.negative
-                ? colors.accentPrimary
-                : colors.textTertiary,
+            color: widget.rating == AIMessageRating.negative ? colors.accentPrimary : actionColor,
             onPressed: () =>
                 rate(widget.rating == AIMessageRating.negative ? null : AIMessageRating.negative),
           ),
         ],
         if (widget.onRegenerate case final regenerate?)
           _ActionIcon(
-            icon: Icons.refresh_rounded,
+            icon: icons.refresh,
             tooltip: translations.regenerate,
-            color: colors.textTertiary,
+            color: actionColor,
             onPressed: regenerate,
           ),
       ],

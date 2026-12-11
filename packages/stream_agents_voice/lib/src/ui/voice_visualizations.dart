@@ -11,6 +11,7 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 
 import 'voice_translations.dart';
 import 'voice_visualization_driver.dart';
+import 'voice_visualization_theme.dart';
 
 /// A soft, airy globe of drifting color rendered via GLSL fragment shader (`voice_glow.frag`)
 /// showing what a voice agent is doing.
@@ -27,7 +28,8 @@ class VoiceGlow extends StatelessWidget {
   /// Current voice agent state driving motion.
   final VoiceAgentState state;
 
-  /// One to five colors to paint the orb with. Defaults to the Stream theme's `accentPrimary`.
+  /// One to five colors to paint the orb with. Defaults to the [VoiceVisualizationTheme]'s
+  /// `colors`, or to `accentPrimary`.
   final List<Color>? colors;
 
   /// Motion liveliness from `0` (calm) through `1` (default) to `2` (highly expressive).
@@ -61,7 +63,8 @@ class VoiceWave extends StatelessWidget {
   /// Current voice agent state driving motion.
   final VoiceAgentState state;
 
-  /// One to five colors to paint the wave with. Defaults to the Stream theme's `accentPrimary`.
+  /// One to five colors to paint the wave with. Defaults to the [VoiceVisualizationTheme]'s
+  /// `colors`, or to `accentPrimary`.
   final List<Color>? colors;
 
   /// Motion liveliness from `0` (calm) through `1` (default) to `2` (highly expressive).
@@ -208,7 +211,7 @@ class _VoiceVisualizationState extends State<_VoiceVisualization>
   VoiceInput _input(BuildContext context) {
     final colors = widget.colors;
     final palette = colors == null || colors.isEmpty
-        ? [context.streamColorScheme.accentPrimary]
+        ? VoiceVisualizationTheme.paletteOf(context)
         : colors;
     return VoiceInput(
       state: widget.state,

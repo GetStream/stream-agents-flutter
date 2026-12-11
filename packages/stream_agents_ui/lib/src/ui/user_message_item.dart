@@ -1,11 +1,12 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart'
-    show StreamColorScheme, StreamNetworkImage, StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart' show StreamNetworkImage, StreamThemeExtension;
 
-import 'ai_theme.dart';
 import 'ai_translations.dart';
+import 'conversation_theme.dart';
+import 'message_attachments_theme.dart';
+import 'token_text_selection.dart';
 
 /// Displays a user message bubble aligned to the trailing edge, with automatic rendering for image,
 /// audio, video, and file attachments.
@@ -33,20 +34,19 @@ class UserMessageItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final theme = ConversationTheme.of(context);
     final colors = context.streamColorScheme;
-    final bubbleColor = aiTheme.userBubbleColor ?? colors.backgroundSurfaceSubtle;
-    final textStyle = TextStyle(
-      color: colors.textPrimary,
-      fontSize: 15,
-      height: 1.45,
-    ).merge(aiTheme.userBubbleTextStyle);
-    final maxBubbleWidth = MediaQuery.sizeOf(context).width * 0.8;
+    final spacing = context.streamSpacing;
+    final radius = context.streamRadius.xxl;
+    final bubbleColor = theme.userMessageBackgroundColor ?? colors.brand.shade100;
+    final textStyle = context.streamTextTheme.bodyDefault
+        .copyWith(color: colors.brand.shade900)
+        .merge(theme.userMessageTextStyle);
 
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+    return Padding(
+      padding: EdgeInsetsDirectional.only(start: spacing.xxxl),
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -62,16 +62,15 @@ class UserMessageItem extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: bubbleColor,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(18),
-                    topRight: Radius.circular(18),
-                    bottomLeft: Radius.circular(18),
-                    bottomRight: Radius.circular(6),
+                  borderRadius: BorderRadiusDirectional.only(
+                    topStart: radius,
+                    topEnd: radius,
+                    bottomStart: radius,
                   ),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: SelectableText(text, style: textStyle),
+                  padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
+                  child: TokenTextSelection(child: SelectableText(text, style: textStyle)),
                 ),
               ),
           ],
@@ -105,13 +104,14 @@ class MessageAttachmentsView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (attachments.isEmpty) return const SizedBox.shrink();
 
-    final colors = context.streamColorScheme;
+    final style = _AttachmentsStyle(context);
+    final spacing = context.streamSpacing.xs;
 
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: spacing,
+      runSpacing: spacing,
       children: [
-        for (final attachment in attachments) _buildAttachment(context, attachment, colors),
+        for (final attachment in attachments) _buildAttachment(context, attachment, style),
       ],
     );
   }
@@ -119,7 +119,7 @@ class MessageAttachmentsView extends StatelessWidget {
   Widget _buildAttachment(
     BuildContext context,
     MessageAttachment attachment,
-    StreamColorScheme colors,
+    _AttachmentsStyle style,
   ) {
     if (attachment.kind == MessageAttachmentKind.image) {
       // Decoded near the size it is shown rather than at the camera's. The tile crops the photo
@@ -138,7 +138,7 @@ class MessageAttachmentsView extends StatelessWidget {
           width: _photoSide,
           height: _photoSide,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _brokenImage(colors),
+          errorBuilder: (_, _, _) => _brokenImage(style),
         );
       } else if (attachment.url case final url?) {
         image = StreamNetworkImage(
@@ -148,15 +148,15 @@ class MessageAttachmentsView extends StatelessWidget {
           cacheWidth: decodeSize,
           cacheHeight: decodeSize,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _brokenImage(colors),
+          errorBuilder: (_, _, _) => _brokenImage(style),
         );
       } else {
-        image = isPending ? _photoTile(colors, Icons.image_outlined) : _brokenImage(colors);
+        image = isPending ? _photoTile(style, Icons.image_outlined) : _brokenImage(style);
       }
 
       return GestureDetector(
         onTap: onAttachmentTap == null ? null : () => onAttachmentTap!(attachment),
-        child: ClipRRect(borderRadius: BorderRadius.circular(12), child: image),
+        child: ClipRRect(borderRadius: style.radius, child: image),
       );
     }
 
@@ -167,35 +167,39 @@ class MessageAttachmentsView extends StatelessWidget {
               ? lastSegment
               : AITranslations.of(context).attachment);
 
+    final icons = context.streamIcons;
     final icon = switch (attachment.kind) {
-      MessageAttachmentKind.video => Icons.videocam_outlined,
-      MessageAttachmentKind.audio => Icons.audiotrack_outlined,
-      _ => Icons.insert_drive_file_outlined,
+      MessageAttachmentKind.video => icons.video,
+      MessageAttachmentKind.audio => icons.audio,
+      _ => icons.file,
     };
 
     return Material(
-      color: colors.backgroundSurfaceSubtle,
+      color: style.backgroundColor,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: colors.borderSubtle),
+        borderRadius: style.radius,
+        side: BorderSide(color: style.borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onAttachmentTap == null ? null : () => onAttachmentTap!(attachment),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: EdgeInsets.symmetric(
+            horizontal: context.streamSpacing.sm,
+            vertical: context.streamSpacing.xs,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            spacing: 6,
+            spacing: context.streamSpacing.xs,
             children: [
-              Icon(icon, size: 16, color: colors.textSecondary),
+              Icon(icon, size: 16, color: style.iconColor),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 180),
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: colors.textPrimary, fontSize: 13),
+                  style: style.nameStyle,
                 ),
               ),
             ],
@@ -207,13 +211,46 @@ class MessageAttachmentsView extends StatelessWidget {
 
   static const _photoSide = 140.0;
 
-  Widget _brokenImage(StreamColorScheme colors) => _photoTile(colors, Icons.broken_image_outlined);
+  Widget _brokenImage(_AttachmentsStyle style) => _photoTile(style, Icons.broken_image_outlined);
 
-  Widget _photoTile(StreamColorScheme colors, IconData icon) => Container(
+  Widget _photoTile(_AttachmentsStyle style, IconData icon) => Container(
     width: _photoSide,
     height: _photoSide,
-    color: colors.backgroundSurfaceSubtle,
+    color: style.placeholderColor,
     alignment: Alignment.center,
-    child: Icon(icon, color: colors.textTertiary),
+    child: Icon(icon, color: style.iconColor),
   );
+}
+
+class _AttachmentsStyle {
+  factory _AttachmentsStyle(BuildContext context) {
+    final theme = MessageAttachmentsTheme.of(context);
+    final colors = context.streamColorScheme;
+    return _AttachmentsStyle._(
+      placeholderColor: theme.imagePlaceholderColor ?? colors.backgroundSurfaceSubtle,
+      backgroundColor: theme.backgroundColor ?? colors.backgroundElevation1,
+      borderColor: theme.borderColor ?? colors.borderDefault,
+      iconColor: theme.iconColor ?? colors.textSecondary,
+      nameStyle: context.streamTextTheme.captionEmphasis
+          .copyWith(color: colors.textPrimary)
+          .merge(theme.nameStyle),
+      radius: BorderRadius.all(context.streamRadius.xl),
+    );
+  }
+
+  const _AttachmentsStyle._({
+    required this.placeholderColor,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.iconColor,
+    required this.nameStyle,
+    required this.radius,
+  });
+
+  final Color placeholderColor;
+  final Color backgroundColor;
+  final Color borderColor;
+  final Color iconColor;
+  final TextStyle nameStyle;
+  final BorderRadius radius;
 }

@@ -63,7 +63,7 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
   name: 'Theme Tokens (StreamTheme, AITheme & VoiceTheme)',
   useCases: [
     WidgetbookUseCase(
-      name: 'Resolved Color Swatches',
+      name: 'Tokens and Theme Overrides',
       builder: (context) {
         final ai = AITheme.of(context);
         final voice = VoiceTheme.of(context);
@@ -80,17 +80,16 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
           ('accentError', colors.accentError),
           ('accentSuccess', colors.accentSuccess),
           ('accentWarning', colors.accentWarning),
-          // AITheme holds only what the app sets, so the swatches show the default under it.
-          ('ai.userBubbleColor', ai.userBubbleColor ?? colors.backgroundSurfaceSubtle),
           (
-            'ai.composer.backgroundColor',
-            ai.composerTheme.backgroundColor ?? colors.backgroundElevation1,
+            'ai.conversation.userMessageBackground',
+            ai.conversationTheme.userMessageBackgroundColor,
           ),
-          ('ai.codeBlockBackgroundColor', ai.codeBlockBackgroundColor ?? const Color(0xFF16181D)),
-          ('voice.controlBackground', voice.controlBackgroundColor),
-          ('voice.activeControlBg', voice.activeControlBackgroundColor),
-          ('voice.endCallBg', voice.endCallBackgroundColor),
-          ('voice.captionBg', voice.captionBackgroundColor),
+          ('ai.composer.backgroundColor', ai.composerTheme.backgroundColor),
+          ('ai.codeBlock.backgroundColor', ai.codeBlockTheme.backgroundColor),
+          ('voice.controls.backgroundColor', voice.controlsTheme.backgroundColor),
+          ('voice.controls.activeBackgroundColor', voice.controlsTheme.activeBackgroundColor),
+          ('voice.controls.endCallBackgroundColor', voice.controlsTheme.endCallBackgroundColor),
+          ('voice.captions.backgroundColor', voice.captionsTheme.backgroundColor),
         ];
 
         return WidgetbookSurface(
@@ -123,8 +122,11 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              _PaletteRow(label: 'Agent colors', colors: voice.agentColors ?? const []),
-              _PaletteRow(label: 'User colors', colors: voice.userColors ?? const []),
+              _PaletteRow(label: 'Agent', colors: VoiceVisualizationTheme.paletteOf(context)),
+              _PaletteRow(
+                label: 'Listening',
+                colors: VoiceVisualizationTheme.paletteOf(context, listening: true),
+              ),
             ],
           ),
         );

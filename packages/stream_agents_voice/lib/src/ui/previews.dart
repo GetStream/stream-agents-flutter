@@ -6,8 +6,8 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_captions.dart';
-import 'voice_theme.dart';
 import 'voice_view.dart';
+import 'voice_visualization_theme.dart';
 import 'voice_visualizations.dart';
 
 class _PreviewHost<T extends ChangeNotifier> extends StatefulWidget {
@@ -52,13 +52,14 @@ Widget _voiceStatePreview({
   required VoiceAgentState state,
   required String statusLabel,
   VoiceVisual visual = VoiceVisual.glow,
-  bool isUserSpeaking = false,
 }) {
   return _previewFrame(
     child: Builder(
       builder: (context) {
-        final voiceTheme = VoiceTheme.of(context);
-        final colors = isUserSpeaking ? voiceTheme.userColors : voiceTheme.agentColors;
+        final colors = VoiceVisualizationTheme.paletteOf(
+          context,
+          listening: state == VoiceAgentState.listening,
+        );
         return Column(
           mainAxisSize: MainAxisSize.min,
           spacing: 12,
@@ -104,11 +105,8 @@ Widget aiVoiceIdlePreview() =>
 
 /// Widget preview of the voice visualizer in the listening state.
 @Preview(group: 'Voice Visualizer', name: 'Orb - Listening', size: Size(260, 260))
-Widget aiVoiceListeningPreview() => _voiceStatePreview(
-  state: VoiceAgentState.listening,
-  statusLabel: 'Listening',
-  isUserSpeaking: true,
-);
+Widget aiVoiceListeningPreview() =>
+    _voiceStatePreview(state: VoiceAgentState.listening, statusLabel: 'Listening');
 
 /// Widget preview of the voice visualizer in the thinking state.
 @Preview(group: 'Voice Visualizer', name: 'Orb - Thinking', size: Size(260, 260))

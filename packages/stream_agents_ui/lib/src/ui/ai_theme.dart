@@ -1,9 +1,17 @@
-import 'dart:ui' show lerpDouble;
-
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
 
+import 'code_block_theme.dart';
 import 'composer_theme.dart';
+import 'conversation_theme.dart';
+import 'message_attachments_theme.dart';
+import 'reasoning_theme.dart';
+import 'suggestions_theme.dart';
+import 'tool_approval_theme.dart';
+import 'tool_call_theme.dart';
+
+part 'ai_theme.g.theme.dart';
 
 /// The Stream Agents widgets' own styles, as a Material [ThemeExtension].
 ///
@@ -23,173 +31,46 @@ import 'composer_theme.dart';
 /// )
 /// ```
 @immutable
-class AITheme extends ThemeExtension<AITheme> {
+@ThemeExtensions(buildContextExtension: false)
+class AITheme extends ThemeExtension<AITheme> with _$AITheme {
   /// Creates an [AITheme].
   const AITheme({
     this.composerTheme = const ComposerThemeData(),
-    this.userBubbleColor,
-    this.userBubbleTextStyle,
-    this.assistantTextStyle,
-    this.codeBlockBackgroundColor,
-    this.codeBlockHeaderColor,
-    this.codeBlockTextColor,
-    this.codeBlockLabelColor,
-    this.reasoningRuleColor,
-    this.reasoningAccentColor,
-    this.reasoningMaxExpandedHeight,
-    this.suggestionBackgroundColor,
-    this.suggestionBorderColor,
-    this.suggestionTextStyle,
+    this.conversationTheme = const ConversationThemeData(),
+    this.codeBlockTheme = const CodeBlockThemeData(),
+    this.reasoningTheme = const ReasoningThemeData(),
+    this.suggestionsTheme = const SuggestionsThemeData(),
+    this.toolCallTheme = const ToolCallThemeData(),
+    this.toolApprovalTheme = const ToolApprovalThemeData(),
+    this.messageAttachmentsTheme = const MessageAttachmentsThemeData(),
   });
 
-  /// Colors of [MessageComposer].
+  /// Colors and text styles of [MessageComposer].
   final ComposerThemeData composerTheme;
 
-  /// Fill of the user's message bubble. Defaults to `backgroundSurfaceSubtle`.
-  final Color? userBubbleColor;
+  /// Colors and text styles of the messages in a conversation.
+  final ConversationThemeData conversationTheme;
 
-  /// Text style of the user's message. Its color defaults to `textPrimary`.
-  final TextStyle? userBubbleTextStyle;
+  /// Colors and text styles of [CodeBlockView].
+  final CodeBlockThemeData codeBlockTheme;
 
-  /// Text style of the assistant's replies. Its color defaults to `textPrimary`.
-  final TextStyle? assistantTextStyle;
+  /// Colors, text styles and height of [StreamingReasoningView].
+  final ReasoningThemeData reasoningTheme;
 
-  /// Background of fenced code blocks, which keep a dark frame in both appearances. Defaults to
-  /// `Color(0xFF16181D)`.
-  final Color? codeBlockBackgroundColor;
+  /// Colors and text style of [SuggestionsView].
+  final SuggestionsThemeData suggestionsTheme;
 
-  /// Header bar of fenced code blocks. Defaults to `Color(0xFF1E2028)`.
-  final Color? codeBlockHeaderColor;
+  /// Colors and text styles of the agent's tool calls.
+  final ToolCallThemeData toolCallTheme;
 
-  /// Code inside fenced code blocks. Defaults to `Color(0xFFE6EDF3)`.
-  final Color? codeBlockTextColor;
+  /// Colors and text styles of the cards that ask to allow a tool call or to sign in.
+  final ToolApprovalThemeData toolApprovalTheme;
 
-  /// Language label and copy icon in code block headers. Defaults to `Color(0xFF9BA3B0)`.
-  final Color? codeBlockLabelColor;
-
-  /// Rail beside folded or finished reasoning. Defaults to `borderDefault`.
-  final Color? reasoningRuleColor;
-
-  /// Rail and shimmer of reasoning that is still running. Defaults to `accentPrimary`.
-  final Color? reasoningAccentColor;
-
-  /// Tallest an expanded reasoning panel grows before it scrolls. Defaults to `220`.
-  final double? reasoningMaxExpandedHeight;
-
-  /// Fill of suggestion chips. Defaults to `backgroundApp`.
-  final Color? suggestionBackgroundColor;
-
-  /// Edge of suggestion chips. Defaults to `borderDefault`.
-  final Color? suggestionBorderColor;
-
-  /// Label of suggestion chips. Its color defaults to `textSecondary`.
-  final TextStyle? suggestionTextStyle;
+  /// Colors and text style of the photos and files in a sent message.
+  final MessageAttachmentsThemeData messageAttachmentsTheme;
 
   /// Returns the [AITheme] registered on the nearest [Theme], or an empty one, whose every
   /// component falls back to the Stream design tokens.
   static AITheme of(BuildContext context) =>
       Theme.of(context).extension<AITheme>() ?? const AITheme();
-
-  @override
-  AITheme copyWith({
-    ComposerThemeData? composerTheme,
-    Color? userBubbleColor,
-    TextStyle? userBubbleTextStyle,
-    TextStyle? assistantTextStyle,
-    Color? codeBlockBackgroundColor,
-    Color? codeBlockHeaderColor,
-    Color? codeBlockTextColor,
-    Color? codeBlockLabelColor,
-    Color? reasoningRuleColor,
-    Color? reasoningAccentColor,
-    double? reasoningMaxExpandedHeight,
-    Color? suggestionBackgroundColor,
-    Color? suggestionBorderColor,
-    TextStyle? suggestionTextStyle,
-  }) => AITheme(
-    composerTheme: composerTheme ?? this.composerTheme,
-    userBubbleColor: userBubbleColor ?? this.userBubbleColor,
-    userBubbleTextStyle: userBubbleTextStyle ?? this.userBubbleTextStyle,
-    assistantTextStyle: assistantTextStyle ?? this.assistantTextStyle,
-    codeBlockBackgroundColor: codeBlockBackgroundColor ?? this.codeBlockBackgroundColor,
-    codeBlockHeaderColor: codeBlockHeaderColor ?? this.codeBlockHeaderColor,
-    codeBlockTextColor: codeBlockTextColor ?? this.codeBlockTextColor,
-    codeBlockLabelColor: codeBlockLabelColor ?? this.codeBlockLabelColor,
-    reasoningRuleColor: reasoningRuleColor ?? this.reasoningRuleColor,
-    reasoningAccentColor: reasoningAccentColor ?? this.reasoningAccentColor,
-    reasoningMaxExpandedHeight: reasoningMaxExpandedHeight ?? this.reasoningMaxExpandedHeight,
-    suggestionBackgroundColor: suggestionBackgroundColor ?? this.suggestionBackgroundColor,
-    suggestionBorderColor: suggestionBorderColor ?? this.suggestionBorderColor,
-    suggestionTextStyle: suggestionTextStyle ?? this.suggestionTextStyle,
-  );
-
-  @override
-  AITheme lerp(covariant AITheme? other, double t) {
-    if (other == null || identical(this, other)) return this;
-    return AITheme(
-      composerTheme: ComposerThemeData.lerp(composerTheme, other.composerTheme, t),
-      userBubbleColor: Color.lerp(userBubbleColor, other.userBubbleColor, t),
-      userBubbleTextStyle: TextStyle.lerp(userBubbleTextStyle, other.userBubbleTextStyle, t),
-      assistantTextStyle: TextStyle.lerp(assistantTextStyle, other.assistantTextStyle, t),
-      codeBlockBackgroundColor: Color.lerp(
-        codeBlockBackgroundColor,
-        other.codeBlockBackgroundColor,
-        t,
-      ),
-      codeBlockHeaderColor: Color.lerp(codeBlockHeaderColor, other.codeBlockHeaderColor, t),
-      codeBlockTextColor: Color.lerp(codeBlockTextColor, other.codeBlockTextColor, t),
-      codeBlockLabelColor: Color.lerp(codeBlockLabelColor, other.codeBlockLabelColor, t),
-      reasoningRuleColor: Color.lerp(reasoningRuleColor, other.reasoningRuleColor, t),
-      reasoningAccentColor: Color.lerp(reasoningAccentColor, other.reasoningAccentColor, t),
-      reasoningMaxExpandedHeight: lerpDouble(
-        reasoningMaxExpandedHeight,
-        other.reasoningMaxExpandedHeight,
-        t,
-      ),
-      suggestionBackgroundColor: Color.lerp(
-        suggestionBackgroundColor,
-        other.suggestionBackgroundColor,
-        t,
-      ),
-      suggestionBorderColor: Color.lerp(suggestionBorderColor, other.suggestionBorderColor, t),
-      suggestionTextStyle: TextStyle.lerp(suggestionTextStyle, other.suggestionTextStyle, t),
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AITheme &&
-          other.composerTheme == composerTheme &&
-          other.userBubbleColor == userBubbleColor &&
-          other.userBubbleTextStyle == userBubbleTextStyle &&
-          other.assistantTextStyle == assistantTextStyle &&
-          other.codeBlockBackgroundColor == codeBlockBackgroundColor &&
-          other.codeBlockHeaderColor == codeBlockHeaderColor &&
-          other.codeBlockTextColor == codeBlockTextColor &&
-          other.codeBlockLabelColor == codeBlockLabelColor &&
-          other.reasoningRuleColor == reasoningRuleColor &&
-          other.reasoningAccentColor == reasoningAccentColor &&
-          other.reasoningMaxExpandedHeight == reasoningMaxExpandedHeight &&
-          other.suggestionBackgroundColor == suggestionBackgroundColor &&
-          other.suggestionBorderColor == suggestionBorderColor &&
-          other.suggestionTextStyle == suggestionTextStyle;
-
-  @override
-  int get hashCode => Object.hash(
-    composerTheme,
-    userBubbleColor,
-    userBubbleTextStyle,
-    assistantTextStyle,
-    codeBlockBackgroundColor,
-    codeBlockHeaderColor,
-    codeBlockTextColor,
-    codeBlockLabelColor,
-    reasoningRuleColor,
-    reasoningAccentColor,
-    reasoningMaxExpandedHeight,
-    suggestionBackgroundColor,
-    suggestionBorderColor,
-    suggestionTextStyle,
-  );
 }

@@ -14,6 +14,7 @@ import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'conversation_theme.dart';
 import 'message_composer.dart';
 import 'message_list.dart';
 import 'session_empty_state.dart';
@@ -271,7 +272,14 @@ class AgentSessionView extends StatelessWidget {
           builder: (context, state, conversationChild) {
             if (state.loading) {
               return connectingBuilder?.call(context) ??
-                  const Center(child: CircularProgressIndicator.adaptive());
+                  Center(
+                    child: CircularProgressIndicator.adaptive(
+                      valueColor: AlwaysStoppedAnimation(
+                        ConversationTheme.of(context).loadingIndicatorColor ??
+                            context.streamColorScheme.textSecondary,
+                      ),
+                    ),
+                  );
             }
             if (state.failed && state.error != null) {
               return connectionFailedBuilder?.call(context, state.error!, _retry) ??
@@ -366,7 +374,7 @@ class AgentSessionView extends StatelessWidget {
               }
               if (activeError != null) {
                 return AIStatusBanner(
-                  icon: Icons.error_rounded,
+                  icon: context.streamIcons.exclamationCircleFill,
                   message: userFacingErrorMessage(
                     activeError,
                     isOffline: state.offline,
@@ -579,13 +587,18 @@ class _DefaultReconnectingBanner extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 8,
           children: [
-            const SizedBox.square(
+            SizedBox.square(
               dimension: 14,
-              child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+              child: CircularProgressIndicator.adaptive(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation(
+                  ConversationTheme.of(context).loadingIndicatorColor ?? colors.textSecondary,
+                ),
+              ),
             ),
             Text(
               AITranslations.of(context).reconnecting,
-              style: TextStyle(color: colors.textSecondary, fontSize: 12),
+              style: context.streamTextTheme.metadataDefault.copyWith(color: colors.textSecondary),
             ),
           ],
         ),

@@ -14,6 +14,7 @@ import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'conversation_theme.dart';
 import 'session_empty_state.dart';
 import 'tool_calls_panel.dart';
 import 'user_message_item.dart';
@@ -554,11 +555,17 @@ class _MessageListState extends State<MessageList> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Center(
-                        child: Semantics(
-                          label: AITranslations.of(context).loadingOlderMessages,
-                          child: const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                        child: SizedBox.square(
+                          dimension: 18,
+                          child: Semantics(
+                            label: AITranslations.of(context).loadingOlderMessages,
+                            child: CircularProgressIndicator.adaptive(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation(
+                                ConversationTheme.of(context).loadingIndicatorColor ??
+                                    colors.textSecondary,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -597,15 +604,7 @@ class _MessageListState extends State<MessageList> {
                   return Positioned(
                     right: 16,
                     bottom: math.max<double>(12, widget.padding.bottom),
-                    child: FloatingActionButton.small(
-                      heroTag: null,
-                      tooltip: AITranslations.of(context).scrollToLatest,
-                      backgroundColor: colors.backgroundSurface,
-                      foregroundColor: colors.textPrimary,
-                      elevation: 2,
-                      onPressed: _scrollToBottomAnimated,
-                      child: const Icon(Icons.keyboard_arrow_down_rounded),
-                    ),
+                    child: _ScrollToEndButton(onPressed: _scrollToBottomAnimated),
                   );
                 },
               ),
@@ -624,4 +623,35 @@ final class _TurnGroup {
   final AIMessage? user;
   final List<AIMessage> replies;
   final bool isPending;
+}
+
+class _ScrollToEndButton extends StatelessWidget {
+  const _ScrollToEndButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ConversationTheme.of(context);
+    final colors = context.streamColorScheme;
+    final icons = context.streamIcons;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: context.streamBoxShadow.elevation2,
+      ),
+      child: Material(
+        color: theme.scrollButtonBackgroundColor ?? colors.backgroundElevation1,
+        shape: CircleBorder(
+          side: BorderSide(color: theme.scrollButtonBorderColor ?? colors.borderDefault),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: IconButton(
+          tooltip: AITranslations.of(context).scrollToLatest,
+          onPressed: onPressed,
+          icon: Icon(icons.arrowDown, color: theme.scrollButtonIconColor ?? colors.textPrimary),
+        ),
+      ),
+    );
+  }
 }

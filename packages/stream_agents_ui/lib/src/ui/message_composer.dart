@@ -5,13 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_core_flutter/core.dart' show StreamIconData, StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
-import 'ai_theme.dart';
 import 'ai_translations.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
+import 'composer_theme.dart';
 import 'contrast.dart';
+import 'token_text_selection.dart';
 
 /// Callback invoked when the user taps the attachment button in [MessageComposer].
 ///
@@ -23,7 +25,7 @@ typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildCon
 typedef AIComposerSendCallback =
     void Function(String text, List<ComposerAttachment> attachments, ChatOption? option);
 
-/// Self-contained Material 3 chat composer bound directly to an [AgentSessionController] (or a
+/// Self-contained chat composer bound directly to an [AgentSessionController] (or a
 /// standalone [MessageComposerController]).
 ///
 /// Supports multiline pill input, Send/Stop morphing, queued [ComposerAttachment] previews with
@@ -275,6 +277,7 @@ class _MessageComposerState extends State<MessageComposer> {
       showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
+        backgroundColor: context.streamColorScheme.backgroundElevation2,
         builder: (sheetContext) {
           final colors = sheetContext.streamColorScheme;
           return SafeArea(
@@ -287,10 +290,8 @@ class _MessageComposerState extends State<MessageComposer> {
                 children: [
                   if (widget.onPickAttachments != null && composer.canAddMoreAttachments)
                     ListTile(
-                      leading: Icon(
-                        Icons.add_photo_alternate_outlined,
-                        color: colors.accentPrimary,
-                      ),
+                      textColor: colors.textPrimary,
+                      leading: Icon(sheetContext.streamIcons.gallery, color: colors.accentPrimary),
                       title: Text(AITranslations.of(sheetContext).addPhotos),
                       onTap: () {
                         Navigator.of(sheetContext).pop();
@@ -299,8 +300,9 @@ class _MessageComposerState extends State<MessageComposer> {
                     ),
                   for (final option in options)
                     ListTile(
+                      textColor: colors.textPrimary,
                       leading: Icon(
-                        option.icon ?? Icons.auto_awesome_outlined,
+                        option.icon ?? sheetContext.streamIcons.sparkle,
                         color: composer.selectedChatOption == option
                             ? colors.accentPrimary
                             : colors.textSecondary,
@@ -308,7 +310,7 @@ class _MessageComposerState extends State<MessageComposer> {
                       title: Text(option.text),
                       subtitle: option.description != null ? Text(option.description!) : null,
                       trailing: composer.selectedChatOption == option
-                          ? Icon(Icons.check_rounded, color: colors.accentPrimary)
+                          ? Icon(sheetContext.streamIcons.checkmark, color: colors.accentPrimary)
                           : null,
                       onTap: () {
                         composer.toggleChatOption(option);
@@ -348,27 +350,32 @@ class _MessageComposerState extends State<MessageComposer> {
         widget.leading == null &&
         (widget.onPickAttachments != null || composer.chatOptions.isNotEmpty);
 
-    final composerTheme = AITheme.of(context).composerTheme;
+    final composerTheme = ComposerTheme.of(context);
+    final defaults = _ComposerDefaults(context);
     final effectiveFill =
-        widget.fillColor ?? composerTheme.backgroundColor ?? colors.backgroundElevation1;
-    final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? colors.borderDefault;
-    final iconColor = composerTheme.iconColor ?? colors.textPrimary;
-    final sendColor = composerTheme.sendButtonBackgroundColor ?? colors.accentPrimary;
+        widget.fillColor ?? composerTheme.backgroundColor ?? defaults.backgroundColor;
+    final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? defaults.borderColor;
+    final iconColor = composerTheme.iconColor ?? defaults.iconColor;
+    final textStyle = defaults.textStyle.merge(composerTheme.textStyle);
+    final placeholderStyle = defaults.placeholderStyle.merge(composerTheme.placeholderStyle);
+    final attachmentButtonColor =
+        composerTheme.attachmentButtonBackgroundColor ?? defaults.attachmentButtonBackgroundColor;
+    final sendColor = composerTheme.sendButtonBackgroundColor ?? defaults.sendButtonBackgroundColor;
     final actionFg =
         composerTheme.sendButtonIconColor ??
         switch (composerTheme.sendButtonBackgroundColor) {
           final background? => contrastingForeground(background),
-          null => colors.textOnAccent,
+          null => defaults.sendButtonIconColor,
         };
 
     // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
     // and its edge rather than over them.
-    const pillRadius = BorderRadius.all(Radius.circular(24));
+    final pillRadius = BorderRadius.all(context.streamRadius.xxxl);
     Widget inputPill = DecoratedBox(
       decoration: BoxDecoration(
         color: effectiveFill,
         borderRadius: pillRadius,
-        boxShadow: const [BoxShadow(color: Color(0x29000000), offset: Offset(0, 4), blurRadius: 6)],
+        boxShadow: context.streamBoxShadow.elevation3,
       ),
       child: ClipRRect(
         borderRadius: pillRadius,
@@ -398,6 +405,12 @@ class _MessageComposerState extends State<MessageComposer> {
                           alignment: AlignmentDirectional.centerStart,
                           child: SelectedOptionChip(
                             option: option,
+                            backgroundColor:
+                                composerTheme.chatOptionBackgroundColor ??
+                                defaults.chatOptionBackgroundColor,
+                            textStyle: defaults.chatOptionTextStyle.merge(
+                              composerTheme.chatOptionTextStyle,
+                            ),
                             onClear: () => composer.selectChatOption(null),
                           ),
                         ),
@@ -411,31 +424,33 @@ class _MessageComposerState extends State<MessageComposer> {
                       valueListenable: _enabledNotifier,
                       builder: (context, isEnabled, _) => Focus(
                         onKeyEvent: _handleKeyEvent,
-                        child: TextField(
-                          controller: composer.textEditingController,
-                          focusNode: widget.focusNode,
-                          enabled: isEnabled,
-                          minLines: widget.minLines,
-                          maxLines: widget.maxLines,
-                          textInputAction: widget.textInputAction,
-                          textCapitalization: TextCapitalization.sentences,
-                          style: TextStyle(color: colors.textPrimary, fontSize: 15, height: 1.4),
-                          decoration: InputDecoration(
-                            hintText:
-                                widget.hintText ?? AITranslations.of(context).composerPlaceholder,
-                            hintStyle: TextStyle(color: colors.textTertiary),
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                        child: TokenTextSelection(
+                          child: TextField(
+                            controller: composer.textEditingController,
+                            focusNode: widget.focusNode,
+                            enabled: isEnabled,
+                            minLines: widget.minLines,
+                            maxLines: widget.maxLines,
+                            textInputAction: widget.textInputAction,
+                            textCapitalization: TextCapitalization.sentences,
+                            style: textStyle,
+                            decoration: InputDecoration(
+                              hintText:
+                                  widget.hintText ?? AITranslations.of(context).composerPlaceholder,
+                              hintStyle: placeholderStyle,
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                            ),
+                            onSubmitted: widget.textInputAction == TextInputAction.send
+                                ? (_) {
+                                    final canSendNow =
+                                        composer.hasContent &&
+                                        (!composer.isGenerating || widget.allowSendWhileGenerating);
+                                    if (canSendNow) _handleSend();
+                                  }
+                                : null,
                           ),
-                          onSubmitted: widget.textInputAction == TextInputAction.send
-                              ? (_) {
-                                  final canSendNow =
-                                      composer.hasContent &&
-                                      (!composer.isGenerating || widget.allowSendWhileGenerating);
-                                  if (canSendNow) _handleSend();
-                                }
-                              : null,
                         ),
                       ),
                     ),
@@ -501,7 +516,7 @@ class _MessageComposerState extends State<MessageComposer> {
             builder: (context, _) => Padding(
               padding: const EdgeInsets.only(bottom: 3),
               child: Material(
-                color: colors.backgroundSurfaceSubtle,
+                color: attachmentButtonColor,
                 shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
                 clipBehavior: Clip.antiAlias,
                 child: IconButton(
@@ -511,7 +526,7 @@ class _MessageComposerState extends State<MessageComposer> {
                   onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
                       ? _showOptionsMenu
                       : null,
-                  icon: Icon(StreamIconData.plus, size: 20, color: iconColor),
+                  icon: Icon(context.streamIcons.plus, size: 20, color: iconColor),
                 ),
               ),
             ),
@@ -537,4 +552,44 @@ class _MessageComposerState extends State<MessageComposer> {
     }
     return content;
   }
+}
+
+class _ComposerDefaults extends ComposerThemeData {
+  _ComposerDefaults(BuildContext context)
+    : _colors = context.streamColorScheme,
+      _textTheme = context.streamTextTheme;
+
+  final StreamColorScheme _colors;
+  final StreamTextTheme _textTheme;
+
+  @override
+  Color get backgroundColor => _colors.backgroundElevation1;
+
+  @override
+  Color get borderColor => _colors.borderDefault;
+
+  @override
+  TextStyle get textStyle => _textTheme.bodyDefault.copyWith(color: _colors.textPrimary);
+
+  @override
+  TextStyle get placeholderStyle => _textTheme.bodyDefault.copyWith(color: _colors.textTertiary);
+
+  @override
+  Color get iconColor => _colors.textPrimary;
+
+  @override
+  Color get attachmentButtonBackgroundColor => _colors.backgroundElevation1;
+
+  @override
+  Color get sendButtonBackgroundColor => _colors.accentPrimary;
+
+  @override
+  Color get sendButtonIconColor => _colors.textOnAccent;
+
+  @override
+  Color get chatOptionBackgroundColor => _colors.backgroundInverse;
+
+  @override
+  TextStyle get chatOptionTextStyle =>
+      _textTheme.metadataEmphasis.copyWith(color: _colors.textOnInverse);
 }

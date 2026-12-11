@@ -3,11 +3,35 @@
 💥 Breaking
 
 - The widgets take their colors from Stream's design tokens: the `StreamTheme` of `stream_core_flutter` on `ThemeData.extensions`, or its defaults for the app's brightness when there is none. `stream_agents_ui` depends on `stream_core_flutter` and re-exports `StreamTheme`, `StreamColorScheme` and `StreamThemeExtension`.
-- `AITheme` holds only what an app sets for a component, on top of those tokens:
+- `AITheme` holds only component themes, on top of those tokens, and each component theme has a widget that overrides it for the widgets below it, such as `ComposerTheme`:
   - Removed its token fields (`backgroundColor`, `surfaceColor`, `surfaceSubtleColor`, `borderColor`, `borderSubtleColor`, `primaryColor`, `onPrimaryColor`, `textPrimaryColor`, `textSecondaryColor`, `textTertiaryColor`, `errorColor`, `successColor`, `warningColor`), its `AITheme.light()`, `AITheme.dark()` and `AITheme.brand()` factories, `AITheme.maybeOf` and `toThemeData()`.
-  - The composer's colors moved to `AITheme.composerTheme`, a `ComposerThemeData`: `composerFillColor` is `backgroundColor`, `composerBorderColor` is `borderColor`, `composerIconColor` is `iconColor`, `composerSendColor` is `sendButtonBackgroundColor`, `composerActionForegroundColor` is `sendButtonIconColor` (which, left unset, is black or white to read on a `sendButtonBackgroundColor` of the app's own). `composerStopColor` is gone: the stop button takes the send button's colors, as in the Agent SDK design.
   - `AITheme.of` returns the registered theme, or an empty one, rather than one with every field filled in.
-- `VoiceTheme.of` derives its defaults from the Stream tokens: an `accentPrimary` that differs from the default one tints the voice orb, where `AITheme.brand` used to. The orb no longer takes a second color from a brand's `ColorScheme.secondary`: set `VoiceTheme.agentColors` for that.
+  - `AITheme.copyWith` and `AITheme.lerp` are generated and return `ThemeExtension<AITheme>`, as `ThemeExtension`'s own do; cast back to `AITheme` to read a component theme from the result.
+  - Its component fields moved into the component themes, named after the other Agent SDKs':
+
+| Before | After |
+|---|---|
+| `composerFillColor` | `composerTheme.backgroundColor` |
+| `composerBorderColor` | `composerTheme.borderColor` |
+| `composerIconColor` | `composerTheme.iconColor` |
+| `composerSendColor` | `composerTheme.sendButtonBackgroundColor` |
+| `composerActionForegroundColor` | `composerTheme.sendButtonIconColor`, which left unset is black or white to read on a `sendButtonBackgroundColor` of the app's own |
+| `composerStopColor` | gone: the stop button takes the send button's colors, as in the Agent SDK design |
+| `userBubbleColor` | `conversationTheme.userMessageBackgroundColor` |
+| `userBubbleTextStyle` | `conversationTheme.userMessageTextStyle` |
+| `assistantTextStyle` | `conversationTheme.assistantMessageTextStyle` |
+| `codeBlockBackgroundColor` | `codeBlockTheme.backgroundColor` |
+| `codeBlockHeaderColor` | `codeBlockTheme.headerBackgroundColor` |
+| `codeBlockLabelColor` | the color of `codeBlockTheme.headerTextStyle` |
+| `codeBlockTextColor` | the color of `codeBlockTheme.textStyle` |
+| `reasoningRuleColor` | `reasoningTheme.ruleColor` |
+| `reasoningAccentColor` | `reasoningTheme.shimmerColor` |
+| `reasoningMaxExpandedHeight` | `reasoningTheme.maxExpandedHeight` |
+| `suggestionBackgroundColor` | `suggestionsTheme.backgroundColor` |
+| `suggestionTextStyle` | `suggestionsTheme.textStyle` |
+| `suggestionBorderColor` | gone: suggestions have no edge |
+
+- The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it, and no longer takes a second color from a brand's `ColorScheme.secondary`. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or build it with the new `AgentSessionView.composerTrailingBuilder`.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
@@ -47,7 +71,10 @@ MaterialApp(
   theme: ThemeData(
     extensions: [
       StreamTheme(
-        colorScheme: StreamColorScheme.light().copyWith(accentPrimary: brand),
+        colorScheme: StreamColorScheme.light(
+          brand: .fromColor(brand, brightness: .light),
+          accentPrimary: brand,
+        ),
       ),
     ],
   ),
@@ -55,18 +82,21 @@ MaterialApp(
     brightness: Brightness.dark,
     extensions: [
       StreamTheme(
-        colorScheme: StreamColorScheme.dark().copyWith(accentPrimary: brand),
+        colorScheme: StreamColorScheme.dark(
+          brand: .fromColor(brand, brightness: .dark),
+          accentPrimary: brand,
+        ),
       ),
     ],
   ),
 );
 ```
 
-`textOnAccent` is the color on `accentPrimary`, and stays white when only `accentPrimary` changes. An app whose accent is light sets `textOnAccent` too, such as `copyWith(accentPrimary: brand, textOnAccent: Colors.black)`.
+The `brand` swatch tints what follows the brand rather than the accent, such as the person's message bubble, and links and the subtle accents follow `accentPrimary`. `accentPrimary: brand` keeps the brand's exact color, which the swatch shifts onto its scale. `textOnAccent` is the color on `accentPrimary`, and stays white: an app whose accent is light sets `textOnAccent: Colors.black` too.
 
 `toThemeData()` also set Material's `colorScheme`, scaffold and app bar from those colors. An app whose own Material widgets relied on it sets them on its `ThemeData`, from the same `StreamColorScheme` (`examples/flutter_demo` shows one way).
 
-A color read from `AITheme.of(context)` is read from `context.streamColorScheme`: `primaryColor` is `accentPrimary`, `onPrimaryColor` is `textOnAccent`, `backgroundColor` is `backgroundApp`, `surfaceColor` is `backgroundSurface`, `surfaceSubtleColor` is `backgroundSurfaceSubtle`, `borderColor` is `borderDefault`, `borderSubtleColor` is `borderSubtle`, `textPrimaryColor`, `textSecondaryColor` and `textTertiaryColor` are `textPrimary`, `textSecondary` and `textTertiary`, and `errorColor`, `successColor` and `warningColor` are `accentError`, `accentSuccess` and `accentWarning`. A component's own colors stay on `AITheme`, such as `composerTheme`, `userBubbleColor` and `codeBlockBackgroundColor`; a text style set there is laid over the token-colored default, so one that sets only a size keeps its color.
+A color read from `AITheme.of(context)` is read from `context.streamColorScheme`: `primaryColor` is `accentPrimary`, `onPrimaryColor` is `textOnAccent`, `backgroundColor` is `backgroundApp`, `surfaceColor` is `backgroundSurface`, `surfaceSubtleColor` is `backgroundSurfaceSubtle`, `borderColor` is `borderDefault`, `borderSubtleColor` is `borderSubtle`, `textPrimaryColor`, `textSecondaryColor` and `textTertiaryColor` are `textPrimary`, `textSecondary` and `textTertiary`, and `errorColor`, `successColor` and `warningColor` are `accentError`, `accentSuccess` and `accentWarning`. A component's own colors and text styles stay on `AITheme`'s component themes; a text style set there is laid over the token-colored default, so one that sets only a size keeps its color.
 
 ✅ Added
 
@@ -90,11 +120,14 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
+- Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`) and `messageAttachmentsTheme` (`MessageAttachmentsTheme`). Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, `+` button and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
 - `UserMessageItem.isPending` and `MessageAttachmentsView.isPending`: while the message is still
   being sent, a photo with nothing to show yet shows a photo placeholder rather than a broken image.
 
 🔄 Changed
 
+- `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component
+  themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded. With `allowSendWhileGenerating`, there is no stop button.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
@@ -108,7 +141,17 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - The error banner above the composer is a tint of the error color with a hairline of it, with a
   filled error icon, the message in the primary text color at 13, and Retry and Dismiss as text
   buttons.
-- `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and an edge in `borderDefault`, `#565656` in dark mode.
+- `MessageComposer` follows the Agent SDK design: a 24 corner, the design's elevation-3 shadow and an edge in `borderDefault` (`#565656` in dark mode), `bodyDefault` text rather than 15, the `+` button on `backgroundElevation1`, and an inverse chip for the selected chat option.
+- The person's messages follow the Agent SDK design: the brand's tint (`brand.shade100`, with text in `shade900`), 20 corners with a square bottom-end one, and `bodyDefault` text. The agent's replies are `bodyDefault`, with links in `textLink` and headings on the Stream type scale.
+- The buttons under a reply are `textSecondary`, the spinners `textSecondary`, and the button that scrolls to the end of the conversation is a bordered circle on `backgroundElevation1` with the elevation-2 shadow, rather than a Material floating action button.
+- The photos and files in a sent message take 16 corners, and files sit on a `backgroundElevation1` card with a `borderDefault` edge and a `captionEmphasis` name.
+- `ToolApprovalCard` and `ToolAuthorizationCard` follow the Agent SDK design: a raised `backgroundElevation1` card with the elevation-1 shadow and a 12 corner, a `captionEmphasis` title and `metadataDefault` message.
+- Tool calls follow the Agent SDK design: they sit on a raised `backgroundElevation1` surface with the elevation-1 shadow, their titles are `captionDefault`, their outcomes and durations `textSecondary`, and a call waiting for approval or sign-in is `accentPrimary` rather than `accentWarning`.
+- Reasoning follows the Agent SDK design: its text is `captionDefault` in `textSecondary`, its links `textLink`, and while the model thinks the header shimmers, and the rule beside it shows, in `textPrimary` rather than `accentPrimary`.
+- Code blocks follow light and dark like the rest of the conversation rather than keeping a dark frame: `backgroundSurfaceSubtle` under a `backgroundSurface` bar, with `textPrimary` code and an 8 corner. `CodeHighlightRequest.brightness` follows them, so a `CodeHighlighter` should handle both.
+- Suggestions follow the Agent SDK design: cards on `backgroundSurface` with no edge, `captionDefault` text in `textPrimary` on up to two lines, 16 corners and 16 padding.
+- `SourcesRow`, `AITypingIndicatorView`, `AIMathView`, `SessionErrorState`, `OfflineBanner`, `AIStatusBanner` and the reconnecting banner take Stream's radius, spacing and type scales, and the error states the error tokens (`backgroundErrorSubtle`, `accentErrorSubtle`, `borderError`) rather than `accentError` at an opacity.
+- The widgets' icons come from the `StreamTheme`'s icon set (`context.streamIcons`) wherever it has one, so an app's own `StreamIcons` reach them. The thumbs of `AIReplyActionsView`, the offline and broken-photo icons, the reasoning icon and the dictation mic keep Material's, which the set lacks.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
@@ -124,6 +167,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 - The composer no longer stays on stop when the reply comes in through Stream Chat while the
   session's socket is down.
+- The widgets take every color from Stream's design tokens, and no longer from the app's Material `ColorScheme`: an app without one no longer gets Material's purple in the buttons, spinners, text selection, markdown and the chat-option sheet. The buttons of `ToolApprovalCard`, `ToolAuthorizationCard`, `SessionErrorState`, `OfflineBanner` and `AIStatusBanner` are `stream_core_flutter`'s `StreamButton`.
 - `MessageList`'s `emptyContent` scrolls rather than overflowing when it is taller than the room left for it.
 - Photos scrolled to the side of `MessageComposer`'s field go under its rounded corners and edge, rather than over them.
 - `MessageComposer` shows a photo added with `ComposerAttachment.fromLoader`, rather than a placeholder, and reads it once for both the preview and the send. A read that fails is tried again.
