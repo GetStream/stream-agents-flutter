@@ -28,7 +28,7 @@ class VoiceVisualizationTheme extends InheritedTheme {
   }
 
   /// The palette a visualization takes: [VoiceVisualizationThemeData.listeningColors] while the
-  /// person speaks ([listening]), [VoiceVisualizationThemeData.colors] otherwise, or their
+  /// agent listens ([listening]), [VoiceVisualizationThemeData.colors] otherwise, or their
   /// defaults when they are unset or empty. Colors past the fifth are left out.
   static List<Color> paletteOf(BuildContext context, {bool listening = false}) {
     final theme = of(context);
@@ -59,13 +59,13 @@ class VoiceVisualizationThemeData with _$VoiceVisualizationThemeData {
   /// Creates a [VoiceVisualizationThemeData].
   const VoiceVisualizationThemeData({this.colors, this.listeningColors});
 
-  /// One to five colors the visualization takes while the agent is idle, listening, thinking or
-  /// speaking. Defaults to `[accentPrimary]`; an empty list does too. Colors past the fifth are
-  /// ignored.
+  /// One to five colors the visualization takes, except that [VoiceIndicator] and [VoiceView] take
+  /// [listeningColors] while the agent listens. Defaults to `[accentPrimary]`; an empty list does
+  /// too. Colors past the fifth are ignored.
   final List<Color>? colors;
 
-  /// One to five colors [VoiceIndicator] and [VoiceView] take while the person speaks; a bare
-  /// [VoiceGlow] or [VoiceWave] always takes [colors]. Defaults to `[accentError, accentWarning]`;
+  /// One to five colors [VoiceIndicator] and [VoiceView] take while the agent listens
+  /// ([VoiceAgentState.listening]); a bare [VoiceGlow] or [VoiceWave] always takes [colors]. Defaults to `[accentError, accentWarning]`;
   /// an empty list does too. Colors past the fifth are ignored.
   final List<Color>? listeningColors;
 
