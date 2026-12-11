@@ -52,6 +52,7 @@ class AgentSessionView extends StatelessWidget {
     this.messageComposerBuilder,
     this.reconnectingBuilder,
     this.composerTrailingBuilder,
+    this.enableAttachments = true,
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
@@ -137,7 +138,11 @@ class AgentSessionView extends StatelessWidget {
   /// [messageComposerBuilder] is set.
   final WidgetBuilder? composerTrailingBuilder;
 
-  /// Optional pluggable attachment picker callback forwarded to [MessageComposer].
+  /// Whether the composer shows its `+` button and attach menu, forwarded to [MessageComposer].
+  final bool enableAttachments;
+
+  /// Picks the photos for the composer's Photos item in place of the system photo picker,
+  /// forwarded to [MessageComposer].
   final AIAttachmentPicker? onPickAttachments;
 
   /// Optional pluggable speech dictation callback forwarded to [MessageComposer].
@@ -396,6 +401,7 @@ class AgentSessionView extends StatelessWidget {
           MessageComposer(
             session: controller,
             trailing: composerTrailingBuilder?.call(context),
+            enableAttachments: enableAttachments,
             onPickAttachments: onPickAttachments,
             onDictate: onDictate,
             isDictating: isDictating,

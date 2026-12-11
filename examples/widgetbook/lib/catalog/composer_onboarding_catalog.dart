@@ -62,6 +62,7 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                       )
                     : null,
                 onDictate: () => showPreviewAction(context, 'Dictate toggled'),
+                enableAttachments: showAttachments,
                 onPickAttachments: showAttachments
                     ? (_) async => [
                         ComposerAttachment.fromBytes(

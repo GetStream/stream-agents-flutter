@@ -168,12 +168,12 @@ AgentSessionBuilder(
 ### Slot Overrides, Building Blocks & Theming
 
 `AgentSessionView` is 100% self-contained Material 3 — it works inside any plain `MaterialApp` with zero
-theme wrappers or forced native plugins, and lets you override individual regions without rewriting
+theme wrappers, and lets you override individual regions without rewriting
 the screen:
 
 - **`AgentSessionView` slots**: `topBarBuilder`, `emptyBuilder`, `connectingBuilder`,
   `connectionFailedBuilder`, `headerBuilder`, `footerBuilder`, `errorBuilder`, `messageListBuilder`, `messageComposerBuilder`,
-  `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `onPickAttachments`,
+  `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `enableAttachments`, `onPickAttachments`,
   `onDictate`, `onShare`, plus `suggestions`, `suggestionsBuilder`, `showToolCalls`,
   `backgroundColor`, `onAttachmentTap`, and `onTapLink`.
 - **Composable widgets**: assemble custom screens from `MessageList`, `MessageComposer`,

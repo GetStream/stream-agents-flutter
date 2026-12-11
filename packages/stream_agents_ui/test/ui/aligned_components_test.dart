@@ -272,7 +272,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: MessageComposer(
+            bottomNavigationBar: MessageComposer(
               session: session,
               onPickAttachments: (_) async => [pickedAttachment],
               onDictate: () => dictated = true,
@@ -282,18 +282,18 @@ void main() {
       );
       await tester.pump();
 
-      // Open options sheet -> select Think harder.
-      await tester.tap(find.byTooltip('Options'));
+      // Open the attach menu -> select Think harder.
+      await tester.tap(find.byTooltip('Add attachments'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Think harder'));
       await tester.pumpAndSettle();
       expect(session.composer.selectedChatOption?.id, 'think');
       expect(find.text('Think harder'), findsOneWidget);
 
-      // Open options sheet -> tap Add photos.
-      await tester.tap(find.byTooltip('Options'));
+      // Open the attach menu -> tap Photos.
+      await tester.tap(find.byTooltip('Add attachments'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add photos'));
+      await tester.tap(find.text('Photos'));
       await tester.pumpAndSettle();
       expect(session.composer.attachments.map((a) => a.name), ['receipt.png']);
 

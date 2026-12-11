@@ -372,7 +372,7 @@ void main() {
         sweep('$controller');
       }
 
-      // Dictating, then the composer's options sheet.
+      // Dictating, then the composer's attach menu.
       await show(
         AgentSessionView(
           controller: withOptions,
@@ -382,9 +382,9 @@ void main() {
         ),
       );
       sweep('dictating');
-      await tester.tap(find.byTooltip('«Symbol("options")»'));
+      await tester.tap(find.byTooltip('«Symbol("addAttachment")»'));
       await tester.pumpAndSettle();
-      sweep('the options sheet');
+      sweep('the attach menu');
 
       final empty = AgentSessionController.preview();
       addTearDown(empty.dispose);
@@ -414,8 +414,8 @@ void main() {
         'composerPlaceholder',
         'photosNotRead',
         'stopDictation',
-        'options',
-        'addPhotos',
+        'addAttachment',
+        'photos',
         'connectionFailed',
         'startDictation',
         'retry',
