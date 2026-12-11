@@ -9,8 +9,7 @@ part 'tool_call_theme.g.theme.dart';
 ///
 /// What it sets is laid over [AITheme.toolCallTheme].
 ///
-/// A [ToolCallTheme] below another one replaces it rather than adding to it. To keep what the outer
-/// one set, build `data` from `ToolCallTheme.of(context).merge(...)`.
+/// A [ToolCallTheme] below another one replaces it rather than adding to it.
 class ToolCallTheme extends InheritedTheme {
   /// Creates a [ToolCallTheme].
   const ToolCallTheme({super.key, required this.data, required super.child});

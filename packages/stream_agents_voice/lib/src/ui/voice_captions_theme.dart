@@ -9,8 +9,7 @@ part 'voice_captions_theme.g.theme.dart';
 ///
 /// What it sets is laid over [VoiceTheme.captionsTheme].
 ///
-/// A [VoiceCaptionsTheme] below another one replaces it rather than adding to it. To keep what the
-/// outer one set, build `data` from `VoiceCaptionsTheme.of(context).merge(...)`.
+/// A [VoiceCaptionsTheme] below another one replaces it rather than adding to it.
 class VoiceCaptionsTheme extends InheritedTheme {
   /// Creates a [VoiceCaptionsTheme].
   const VoiceCaptionsTheme({super.key, required this.data, required super.child});

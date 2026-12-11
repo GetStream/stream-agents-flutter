@@ -12,8 +12,7 @@ part 'voice_visualization_theme.g.theme.dart';
 ///
 /// What it sets is laid over [VoiceTheme.visualizationTheme].
 ///
-/// A [VoiceVisualizationTheme] below another one replaces it rather than adding to it. To keep what
-/// the outer one set, build `data` from `VoiceVisualizationTheme.of(context).merge(...)`.
+/// A [VoiceVisualizationTheme] below another one replaces it rather than adding to it.
 class VoiceVisualizationTheme extends InheritedTheme {
   /// Creates a [VoiceVisualizationTheme].
   const VoiceVisualizationTheme({super.key, required this.data, required super.child});
