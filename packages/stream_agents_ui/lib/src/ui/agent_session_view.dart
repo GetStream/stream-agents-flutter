@@ -113,6 +113,9 @@ class AgentSessionView extends StatelessWidget {
   connectionFailedBuilder;
 
   /// Optional inline error banner builder.
+  ///
+  /// `retry` is [AgentSessionController.retry], which only dismisses an error trying again cannot
+  /// help with: read [AgentSessionController.canRetry] to leave Retry out for one.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 

@@ -18,15 +18,17 @@
 - `userFacingErrorMessage` requires the `translations` its texts come from: pass
   `AITranslations.of(context)`.
 - Photos that could not be read fail the send with `UnreadablePhotosException`, said with
-  `AITranslations.photosNotRead`, rather than a `ConfigurationException`. Like any failed send, the
-  question stays shown with the error: Retry sends it again and Dismiss takes it back. The draft is
-  no longer put back in the composer.
+  `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
+- A question that failed to send stays shown with the error, rather than going back to the
+  composer: Retry sends it again and Dismiss takes it back. One whose photos could not be read
+  offers no Retry, and Dismiss puts it back in the composer without those photos.
 - `AgentSessionController.sendUIAction` sends the action as the person's next question, its label
   with `uiAction`, as `send` does: it shows, fails and is retried like one, and no longer waits for
-  the agent to be idle or throws what failed.
-- `AgentSessionController.retry` asks the last question again, as after a failed send or a failed
-  load of older messages, unless the session failed to open, failed, or is offline with no error,
-  which it reopens. An error asking again cannot help is dismissed instead.
+  the agent to be idle or throws what failed. It still waits for a session that is opening.
+- `AgentSessionController.retry` acts on the error shown: it sends again a question that failed to
+  send, loads again older messages that failed to load, and otherwise opens the session again. An
+  error trying again cannot help with (`canRetry` false) is dismissed instead.
+- `AITranslations` has two new texts to supply: `agentCouldNotAnswer` and `dismiss`.
 - A send that failed while offline shows in the error banner, with Retry and Dismiss, rather than
   in `OfflineBanner`.
 - `AIStatusBanner.onAction` is optional: the banner shows no action button without it.
@@ -74,8 +76,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   attached photo, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
 - The error banner above the composer has a Dismiss button, `AITranslations.dismiss`, for a failed
-  send, the agent failing to answer, and a new conversation that failed to open, which the next send
-  opens again. An existing conversation that failed to open keeps its failure until it is retried.
+  send, the agent failing to answer, a failed load of older messages, and a new conversation that
+  failed to open while a question waited, which the next send opens again. An existing
+  conversation that failed to open keeps its failure until it is retried.
 - The agent failing to answer shows in the error banner, "The agent couldn't answer."
   (`AITranslations.agentCouldNotAnswer`), with Dismiss and no Retry.
 - `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
@@ -107,8 +110,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
-- A failure the agent reported, or Stream Video answered with, is never taken for being offline,
-  whatever its message says.
+- A failure the agent reported, or Stream Video or Stream Chat's server answered with, is never
+  taken for being offline, whatever its message says.
 - New wording: "Ask anything", "Add attachments", "Send", "Scroll to latest", "Thought process",
   "Cancelled" for a declined tool call, "Your answer couldn't be sent. Try again." and
   "Authorization didn't complete. Please try again."

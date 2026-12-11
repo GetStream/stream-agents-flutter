@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 
 /// Substrings (lowercased) in exception messages that indicate an offline or unreachable network.
 const _offlineHints = <String>[
@@ -27,15 +28,16 @@ const _offlineHints = <String>[
 /// Treats [TransportException], [SocketClosedException], and [TimeoutException] as offline
 /// failures, inspects [TransportException.cause], and checks lowercased messages of non-router
 /// errors for common network and socket failure phrases. A [RouterException], a
-/// [ReportedException] and a [CallFailedException] are answers that arrived, from the router, the
-/// agent and Stream Video, so they are never offline, whatever their message says.
+/// [ReportedException], a [CallFailedException] and Stream Chat's server refusing a request are
+/// answers that arrived, from the router, the agent, Stream Video and Stream Chat, so they are
+/// never offline, whatever their message says.
 bool isOfflineError(Object? error) {
   if (error == null) return false;
   if (error is RouterException || error is ReportedException || error is CallFailedException) {
     return false;
   }
   if (error is TransportException) {
-    return true;
+    return !isChatServerAnswer(error.cause);
   }
   if (error is SocketClosedException || error is TimeoutException) {
     return true;

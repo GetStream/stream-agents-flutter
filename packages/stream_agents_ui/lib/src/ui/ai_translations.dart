@@ -234,7 +234,7 @@ abstract class AITranslations {
   /// What the agent failing to answer the latest question says.
   String get agentCouldNotAnswer;
 
-  /// What tries connecting again.
+  /// What tries again on a failure: sending, loading or connecting.
   String get retry;
 
   /// What hides a failure that is done with.

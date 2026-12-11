@@ -16,3 +16,12 @@ AgentsException reportingFailure(Object error) => switch (error) {
   ),
   _ => AgentsException.reporting(error),
 };
+
+/// Whether [cause] is Stream Chat's server answering, such as refusing an API key, rather than
+/// the network failing to reach it.
+@internal
+bool isChatServerAnswer(Object? cause) => switch (cause) {
+  stream.StreamChatNetworkError(:final statusCode?) => statusCode >= 400 && statusCode < 500,
+  stream.StreamWebSocketError(:final data) => data != null,
+  _ => false,
+};
