@@ -14,8 +14,6 @@
   `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
 - `replyActionsBuilder` on `MessageList`, `AgentSessionView` and `AssistantMessageItem` builds from
   `ReplyActionsOptions`: the reply, whether it is the latest, and its `AIReplyActions`.
-- `AIReplyActionsView` takes its rating, `onRate` and `onRegenerate` as `actions: AIReplyActions`;
-  `onShare` stays.
 
 ✅ Added
 
@@ -30,6 +28,7 @@
 
 🔄 Changed
 
+- `AIReplyActionsView` shows regenerate before the thumbs, and "Copied" for 1.5 seconds.
 - Finished tool calls go once the agent writes; a reply keeps its failures.
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
 - A failure the agent reported, or Stream Video answered with, is never taken for being offline,

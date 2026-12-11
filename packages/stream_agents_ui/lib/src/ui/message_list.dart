@@ -428,8 +428,10 @@ class _MessageListState extends State<MessageList> {
       }
       return AIReplyActionsView(
         text: reply.text,
-        actions: replyActions ?? const AIReplyActions(),
+        rating: replyActions?.rating,
+        onRate: replyActions?.onRate,
         onShare: widget.onShare == null ? null : () => widget.onShare!(reply),
+        onRegenerate: replyActions?.onRegenerate,
       );
     }
 
