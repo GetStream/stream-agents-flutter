@@ -524,8 +524,11 @@ class VoiceControls extends StatelessWidget {
     final endBg = theme.endCallBackgroundColor ?? colors.accentError;
     final endFg =
         theme.endCallForegroundColor ??
-        // ignore: invalid_use_of_internal_member
-        contrastingForeground(endBg);
+        switch (theme.endCallBackgroundColor) {
+          // ignore: invalid_use_of_internal_member
+          final background? => contrastingForeground(background),
+          null => colors.textOnAccent,
+        };
 
     if (showStartWhenIdle && !isJoined && !isStarting) {
       final handleStart = onStart ?? () => unawaited(voice.start());

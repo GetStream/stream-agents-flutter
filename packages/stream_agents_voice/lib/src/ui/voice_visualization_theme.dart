@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
@@ -63,10 +64,37 @@ class VoiceVisualizationThemeData with _$VoiceVisualizationThemeData {
   /// `[accentError, accentWarning]`; an empty list does too.
   final List<Color>? listeningColors;
 
-  /// Linearly interpolates between two voice visualization themes.
+  /// Linearly interpolates between two voice visualization themes, color by color when both
+  /// palettes are as long.
   static VoiceVisualizationThemeData? lerp(
     VoiceVisualizationThemeData? a,
     VoiceVisualizationThemeData? b,
     double t,
-  ) => _$VoiceVisualizationThemeData.lerp(a, b, t);
+  ) {
+    if (identical(a, b)) return a;
+    return VoiceVisualizationThemeData(
+      colors: _lerpPalette(a?.colors, b?.colors, t),
+      listeningColors: _lerpPalette(a?.listeningColors, b?.listeningColors, t),
+    );
+  }
+
+  // The generated == compares lists by identity, so two themes built with the same colors would
+  // differ and rebuild their dependents.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VoiceVisualizationThemeData &&
+          listEquals(other.colors, colors) &&
+          listEquals(other.listeningColors, listeningColors);
+
+  @override
+  int get hashCode => Object.hash(
+    colors == null ? null : Object.hashAll(colors!),
+    listeningColors == null ? null : Object.hashAll(listeningColors!),
+  );
+}
+
+List<Color>? _lerpPalette(List<Color>? a, List<Color>? b, double t) {
+  if (a == null || b == null || a.length != b.length) return t < 0.5 ? a : b;
+  return [for (var i = 0; i < a.length; i++) Color.lerp(a[i], b[i], t)!];
 }

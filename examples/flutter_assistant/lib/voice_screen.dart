@@ -241,10 +241,12 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
                                   aspectRatio: 1,
                                   child: VoiceGlow(
                                     state: snapshot.agentState,
-                                    colors: VoiceVisualizationTheme.paletteOf(
-                                      context,
-                                      listening: snapshot.isUserSpeaking,
-                                    ),
+                                    colors: snapshot.isUserSpeaking
+                                        ? VoiceVisualizationTheme.paletteOf(
+                                            context,
+                                            listening: true,
+                                          )
+                                        : null,
                                     audioLevel: snapshot.presence.audioLevel,
                                   ),
                                 ),

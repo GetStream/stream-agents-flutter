@@ -2,7 +2,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
-import 'package:meta/meta.dart' show internal;
 import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
@@ -128,7 +127,7 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
 
   static MarkdownStyleSheet _defaultStyleSheet(BuildContext context) {
     final theme = ConversationTheme.of(context);
-    final defaults = AssistantMessageDefaults(context);
+    final defaults = _AssistantMessageDefaults(context);
     final colors = context.streamColorScheme;
     final textTheme = context.streamTextTheme;
     final body = defaults.textStyle.merge(theme.assistantMessageTextStyle);
@@ -296,10 +295,8 @@ final class _LruCache<K, V> {
   void clear() => _entries.clear();
 }
 
-/// Defaults of the agent's replies, shared by [AIMarkdownBody] and [AIMathView].
-@internal
-class AssistantMessageDefaults {
-  AssistantMessageDefaults(BuildContext context)
+class _AssistantMessageDefaults {
+  _AssistantMessageDefaults(BuildContext context)
     : _colors = context.streamColorScheme,
       _textTheme = context.streamTextTheme;
 

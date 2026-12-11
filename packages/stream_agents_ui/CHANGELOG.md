@@ -6,6 +6,7 @@
 - `AITheme` holds only component themes, on top of those tokens, and each component theme has a widget that overrides it for the widgets below it, such as `ComposerTheme`:
   - Removed its token fields (`backgroundColor`, `surfaceColor`, `surfaceSubtleColor`, `borderColor`, `borderSubtleColor`, `primaryColor`, `onPrimaryColor`, `textPrimaryColor`, `textSecondaryColor`, `textTertiaryColor`, `errorColor`, `successColor`, `warningColor`), its `AITheme.light()`, `AITheme.dark()` and `AITheme.brand()` factories, `AITheme.maybeOf` and `toThemeData()`.
   - `AITheme.of` returns the registered theme, or an empty one, rather than one with every field filled in.
+  - `AITheme.copyWith` and `AITheme.lerp` are generated and return `ThemeExtension<AITheme>`, as `ThemeExtension`'s own do; cast back to `AITheme` to read a component theme from the result. `ComposerThemeData.lerp` returns a nullable `ComposerThemeData`.
   - Its component fields moved into the component themes, named after the other Agent SDKs':
 
 | Before | After |
@@ -83,7 +84,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageComposer` follows the Agent SDK design: a 24 corner, the design's elevation-3 shadow and an edge in `borderDefault` (`#565656` in dark mode), `bodyDefault` text rather than 15, the `+` button on `backgroundElevation1`, and an inverse chip for the selected chat option.
 - The person's messages follow the Agent SDK design: the brand's tint (`brand.shade100`, with text in `shade900`), 20 corners with a square bottom-end one, and `bodyDefault` text. The agent's replies are `bodyDefault`, with links in `textLink` and headings on the Stream type scale.
 - The buttons under a reply are `textSecondary`, the spinners `textSecondary`, and the button that scrolls to the end of the conversation is a bordered circle on `backgroundElevation1` with the elevation-2 shadow, rather than a Material floating action button.
-- The photos and files in a sent message follow the Agent SDK design: 16 corners, and files on a `backgroundElevation1` card with a `borderDefault` edge and a `captionEmphasis` name.
+- The photos and files in a sent message take 16 corners, and files sit on a `backgroundElevation1` card with a `borderDefault` edge and a `captionEmphasis` name.
 - `ToolApprovalCard` and `ToolAuthorizationCard` follow the Agent SDK design: a raised `backgroundElevation1` card with the elevation-1 shadow and a 12 corner, a `captionEmphasis` title and `metadataDefault` message.
 - Tool calls follow the Agent SDK design: they sit on a raised `backgroundElevation1` surface with the elevation-1 shadow, their titles are `captionDefault`, their outcomes and durations `textSecondary`, and a call waiting for approval or sign-in is `accentPrimary` rather than `accentWarning`.
 - Reasoning follows the Agent SDK design: its text is `captionDefault` in `textSecondary`, its links `textLink`, and while the model thinks the header shimmers, and the rule beside it shows, in `textPrimary` rather than `accentPrimary`.

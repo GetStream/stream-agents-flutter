@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart'
-    show StreamColorScheme, StreamTextTheme, StreamThemeExtension, StreamTypography;
+    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'tool_call_theme.dart';
 
@@ -87,7 +87,7 @@ class ToolCallRowContent extends StatelessWidget {
     final failure = theme.failureColor ?? defaults.failureColor;
     final titleStyle = defaults.titleStyle.merge(theme.titleStyle);
     final detailStyle = defaults.detailStyle.merge(theme.detailStyle);
-    final detailColor = detailStyle.color ?? defaults.detailStyle.color!;
+    final detailColor = detailStyle.color!;
 
     final title = call.displayName.isEmpty ? 'Tool call' : call.displayName;
     final summary = call.isDeclined ? 'Declined' : call.summaryText;
@@ -145,7 +145,7 @@ class ToolCallRowContent extends StatelessWidget {
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               foregroundColor: accent,
-              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              textStyle: context.streamTextTheme.metadataEmphasis,
             ),
             onPressed: () => onRetryAuthorization!(call),
             child: const Text('Try again'),
@@ -161,13 +161,11 @@ class ToolCallRowContent extends StatelessWidget {
 class ToolCallDefaults extends ToolCallThemeData {
   ToolCallDefaults(this._context)
     : _colors = _context.streamColorScheme,
-      _textTheme = _context.streamTextTheme,
-      _typography = _context.streamTypography;
+      _textTheme = _context.streamTextTheme;
 
   final BuildContext _context;
   final StreamColorScheme _colors;
   final StreamTextTheme _textTheme;
-  final StreamTypography _typography;
 
   /// The duration of a call, as a monospaced, tabular detail.
   static TextStyle durationStyleOf(BuildContext context) => ToolCallDefaults(context).detailStyle
@@ -186,8 +184,7 @@ class ToolCallDefaults extends ToolCallThemeData {
   TextStyle get titleStyle => _textTheme.captionDefault.copyWith(color: _colors.textPrimary);
 
   @override
-  TextStyle get detailStyle =>
-      TextStyle(fontSize: _typography.fontSize.xxs, color: _colors.textSecondary);
+  TextStyle get detailStyle => _textTheme.metadataDefault.copyWith(color: _colors.textSecondary);
 
   @override
   Color get accentColor => _colors.accentPrimary;

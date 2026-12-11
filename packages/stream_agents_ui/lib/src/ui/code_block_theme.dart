@@ -53,7 +53,7 @@ class CodeBlockThemeData with _$CodeBlockThemeData {
   final Color? headerBackgroundColor;
 
   /// The language in the bar above the code, whose color the copy button takes too. Laid over a
-  /// 12 monospace style in `textPrimary`.
+  /// monospace `metadataDefault` in `textPrimary`.
   final TextStyle? headerTextStyle;
 
   /// Code that isn't highlighted. Laid over a monospace `metadataDefault` in `textPrimary`.

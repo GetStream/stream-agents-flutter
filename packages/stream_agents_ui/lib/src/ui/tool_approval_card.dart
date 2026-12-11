@@ -12,8 +12,7 @@ import 'package:stream_core_flutter/core.dart'
         StreamButtonType,
         StreamColorScheme,
         StreamTextTheme,
-        StreamThemeExtension,
-        StreamTypography;
+        StreamThemeExtension;
 
 import 'contrast.dart';
 import 'tool_approval_theme.dart';
@@ -149,7 +148,11 @@ class ToolApprovalCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(context.streamIcons.shield, size: 18, color: defaults.accentFor(theme)),
+                  Icon(
+                    context.streamIcons.shield,
+                    size: 18,
+                    color: theme.accentColor ?? defaults.accentColor,
+                  ),
                   Expanded(child: Text(title, style: defaults.titleStyle.merge(theme.titleStyle))),
                 ],
               ),
@@ -158,9 +161,8 @@ class ToolApprovalCard extends StatelessWidget {
               if (data.reason case final reason? when reason.trim().isNotEmpty)
                 Text(
                   reason.trim(),
-                  style: TextStyle(
+                  style: context.streamTextTheme.metadataDefault.copyWith(
                     color: colors.textTertiary,
-                    fontSize: 12,
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -177,10 +179,8 @@ class ToolApprovalCard extends StatelessWidget {
                                   AIToolApprovalDecision.declined))
                       ? 'Declined'
                       : 'Allowed',
-                  style: TextStyle(
+                  style: context.streamTextTheme.metadataEmphasis.copyWith(
                     color: colors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
                   ),
                 )
               else
@@ -233,13 +233,11 @@ class ToolApprovalCard extends StatelessWidget {
 class ToolApprovalDefaults extends ToolApprovalThemeData {
   ToolApprovalDefaults(this._context)
     : _colors = _context.streamColorScheme,
-      _textTheme = _context.streamTextTheme,
-      _typography = _context.streamTypography;
+      _textTheme = _context.streamTextTheme;
 
   final BuildContext _context;
   final StreamColorScheme _colors;
   final StreamTextTheme _textTheme;
-  final StreamTypography _typography;
 
   /// The raised card, with the [theme]'s fill and edge.
   BoxDecoration decorationFor(ToolApprovalThemeData theme) => BoxDecoration(
@@ -248,9 +246,6 @@ class ToolApprovalDefaults extends ToolApprovalThemeData {
     border: Border.all(color: theme.borderColor ?? borderColor),
     boxShadow: _context.streamBoxShadow.elevation1,
   );
-
-  /// The [theme]'s accent, or the default one.
-  Color accentFor(ToolApprovalThemeData theme) => theme.accentColor ?? accentColor;
 
   /// The label on the accent: `textOnAccent` on the default one, black or white on an app's own.
   Color labelColorOnAccent(ToolApprovalThemeData theme) => switch (theme.accentColor) {
@@ -284,6 +279,5 @@ class ToolApprovalDefaults extends ToolApprovalThemeData {
   Color get accentColor => _colors.accentPrimary;
 
   @override
-  TextStyle get failureStyle =>
-      TextStyle(fontSize: _typography.fontSize.xxs, color: _colors.accentError);
+  TextStyle get failureStyle => _textTheme.metadataDefault.copyWith(color: _colors.accentError);
 }

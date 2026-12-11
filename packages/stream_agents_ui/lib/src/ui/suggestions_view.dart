@@ -41,7 +41,6 @@ class SuggestionsView extends StatelessWidget {
       padding: padding,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
         spacing: spacing.xs,
         children: [
           for (final suggestion in suggestions)
@@ -70,6 +69,6 @@ class SuggestionsView extends StatelessWidget {
     );
   }
 
-  // The widest a suggestion's text grows before it wraps, as on iOS.
+  // The widest a suggestion's text grows before it wraps.
   static const _maxTextWidth = 160.0;
 }

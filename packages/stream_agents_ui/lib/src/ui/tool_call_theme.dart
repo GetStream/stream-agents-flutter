@@ -49,7 +49,7 @@ class ToolCallThemeData with _$ToolCallThemeData {
   /// `textPrimary`.
   final TextStyle? titleStyle;
 
-  /// A call's outcome and duration. Laid over a 12 style in `textSecondary`.
+  /// A call's outcome and duration. Laid over `metadataDefault` in `textSecondary`.
   final TextStyle? detailStyle;
 
   /// A call in progress or waiting, and its "Try again" button. Defaults to `accentPrimary`.

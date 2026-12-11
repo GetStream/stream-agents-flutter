@@ -96,4 +96,79 @@ void main() {
       expect(fill(tester), _red);
     });
   });
+
+  group('visualization theme', () {
+    test('equal palettes make equal themes, and a lerp blends them color by color', () {
+      expect(
+        const VoiceVisualizationThemeData(colors: [Color(0xFF000000)]),
+        VoiceVisualizationThemeData(colors: List.of(const [Color(0xFF000000)])),
+      );
+      final mid = VoiceVisualizationThemeData.lerp(
+        const VoiceVisualizationThemeData(colors: [Color(0xFF000000)]),
+        const VoiceVisualizationThemeData(colors: [Color(0xFFFFFFFF)]),
+        0.5,
+      );
+      expect(
+        mid?.colors?.single,
+        Color.lerp(const Color(0xFF000000), const Color(0xFFFFFFFF), 0.5),
+      );
+    });
+  });
+
+  group('controls', () {
+    Material button(WidgetTester tester, String tooltip) => tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.byTooltip(tooltip),
+            matching: find.byWidgetPredicate((w) => w is Material && w.shape is CircleBorder),
+          )
+          .first,
+    );
+
+    testWidgets('a local theme beats VoiceTheme, which beats the default', (tester) async {
+      final voice = VoiceController.preview(isJoined: true);
+      addTearDown(voice.dispose);
+      const global = VoiceTheme(controlsTheme: VoiceControlsThemeData(backgroundColor: _red));
+
+      await tester.pumpWidget(_app(child: VoiceControls(voice: voice)));
+      expect(button(tester, 'Mute').color, StreamColorScheme.light().backgroundSurface);
+
+      await tester.pumpWidget(
+        _app(
+          voiceTheme: global,
+          child: VoiceControls(voice: voice),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(button(tester, 'Mute').color, _red);
+
+      await tester.pumpWidget(
+        _app(
+          voiceTheme: global,
+          child: VoiceControlsTheme(
+            data: const VoiceControlsThemeData(backgroundColor: _green),
+            child: VoiceControls(voice: voice),
+          ),
+        ),
+      );
+      expect(button(tester, 'Mute').color, _green);
+    });
+
+    testWidgets('an end-call color of its own gets an icon that reads on it', (tester) async {
+      final voice = VoiceController.preview(isJoined: true);
+      addTearDown(voice.dispose);
+      await tester.pumpWidget(
+        _app(
+          child: VoiceControlsTheme(
+            data: const VoiceControlsThemeData(endCallBackgroundColor: Color(0xFFFFEB3B)),
+            child: VoiceControls(voice: voice),
+          ),
+        ),
+      );
+      final icon = tester.widget<IconButton>(
+        find.ancestor(of: find.byTooltip('End call'), matching: find.byType(IconButton)),
+      );
+      expect(icon.color, Colors.black);
+    });
+  });
 }

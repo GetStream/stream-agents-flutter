@@ -65,7 +65,8 @@ class VoiceControlsThemeData with _$VoiceControlsThemeData {
   /// to `accentError`.
   final Color? endCallBackgroundColor;
 
-  /// Icon on [endCallBackgroundColor]. Defaults to black or white, whichever reads on it.
+  /// Icon on [endCallBackgroundColor]. Defaults to `textOnAccent`, or to black or white,
+  /// whichever reads on an [endCallBackgroundColor] of the app's own.
   final Color? endCallForegroundColor;
 
   /// Space between the buttons. Defaults to `spacingXl`, 24.

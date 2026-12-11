@@ -83,7 +83,11 @@ class ToolAuthorizationCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(context.streamIcons.link, size: 18, color: defaults.accentFor(theme)),
+                  Icon(
+                    context.streamIcons.link,
+                    size: 18,
+                    color: theme.accentColor ?? defaults.accentColor,
+                  ),
                   Expanded(
                     child: Text(
                       authorization.title,
@@ -106,10 +110,8 @@ class ToolAuthorizationCard extends StatelessWidget {
                     Icon(context.streamIcons.checkmark, size: 15, color: colors.accentSuccess),
                     Text(
                       'Connected',
-                      style: TextStyle(
+                      style: context.streamTextTheme.metadataEmphasis.copyWith(
                         color: colors.accentSuccess,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -117,16 +119,16 @@ class ToolAuthorizationCard extends StatelessWidget {
               else if (isDeclined)
                 Text(
                   'Declined',
-                  style: TextStyle(
+                  style: context.streamTextTheme.metadataEmphasis.copyWith(
                     color: colors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
                   ),
                 )
               else if (expired)
                 Text(
                   'This sign-in link has expired.',
-                  style: TextStyle(color: colors.textSecondary, fontSize: 12),
+                  style: context.streamTextTheme.metadataDefault.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 )
               else
                 Row(

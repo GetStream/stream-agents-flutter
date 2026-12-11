@@ -66,7 +66,7 @@ class ToolApprovalThemeData with _$ToolApprovalThemeData {
   /// `accentPrimary`. A color set here gets a black or white label, whichever reads on it.
   final Color? accentColor;
 
-  /// The note when an answer could not be sent. Laid over a 12 style in `accentError`.
+  /// The note when an answer could not be sent. Laid over `metadataDefault` in `accentError`.
   final TextStyle? failureStyle;
 
   /// Linearly interpolates between two tool approval themes.
