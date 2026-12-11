@@ -303,9 +303,13 @@ void main() {
       addTearDown(checking.dispose);
       addTearDown(offline.dispose);
 
+      // A label under ExcludeSemantics is never read out.
+      bool readOut(Element element) =>
+          element.findAncestorWidgetOfExactType<ExcludeSemantics>()?.excluding != true;
+
       Iterable<String> texts() sync* {
-        for (final widget in tester.allWidgets) {
-          switch (widget) {
+        for (final element in tester.allElements) {
+          switch (element.widget) {
             case Text(:final data?):
               yield data;
             case Text(:final textSpan?):
@@ -314,7 +318,7 @@ void main() {
               yield text.toPlainText();
             case Tooltip(:final message?):
               yield message;
-            case Semantics(:final properties):
+            case Semantics(:final properties) when readOut(element):
               yield properties.label ?? '';
               yield properties.value ?? '';
               yield properties.hint ?? '';
@@ -408,7 +412,6 @@ void main() {
         'toolFailed',
         'showReasoning',
         'attachedPhoto',
-        'removeAttachment',
         'offlineTitle',
         'composerPlaceholder',
         'photosNotRead',

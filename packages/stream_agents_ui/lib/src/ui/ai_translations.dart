@@ -119,9 +119,6 @@ abstract class AITranslations {
   /// What a photo attached to the question being written reads as.
   String get attachedPhoto;
 
-  /// What removes an attachment from the question being written.
-  String get removeAttachment;
-
   /// What shows while the agent thinks, before it says how long for.
   String get thinking;
 
@@ -298,9 +295,6 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get attachedPhoto => 'Attached photo';
-
-  @override
-  String get removeAttachment => 'Remove attachment';
 
   @override
   String get thinking => 'Thinking…';

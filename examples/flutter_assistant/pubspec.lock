@@ -670,7 +670,7 @@ packages:
     source: hosted
     version: "4.12.0"
   image_picker:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: image_picker
       sha256: e71b1bd9e40124041128d60fc3034c7b1598e1bba4e570bba0c70301c817013a
@@ -1491,18 +1491,18 @@ packages:
     dependency: transitive
     description:
       name: stream_core
-      sha256: "423bed5a9706421d2c2fc8112e48e9e22244a3b2965e295a96d3763713320f2f"
+      sha256: "8f3a77dd146e9e6fb4d71aefa91d4ef68dd8c902d0f7985317fef64f793bad3b"
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.2"
+    version: "0.5.3"
   stream_core_flutter:
     dependency: "direct main"
     description:
       name: stream_core_flutter
-      sha256: "42a06add333688e3b0f4872fec8beaa3a5d0ac5f6414136bfaf4a671ae6d44c4"
+      sha256: e7233d320de19ea154a2cbb71f43693608b6516d5c29b2e52677b386243c7176
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.4"
+    version: "0.5.5"
   stream_video:
     dependency: transitive
     description:

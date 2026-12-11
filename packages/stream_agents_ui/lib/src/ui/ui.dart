@@ -16,6 +16,7 @@ export 'ai_translations.dart';
 export 'ai_typing_indicator_view.dart';
 export 'assistant_message_item.dart';
 export 'code_block_view.dart';
+export 'composer_theme.dart';
 export 'message_composer.dart';
 export 'message_list.dart';
 export 'session_error_state.dart' show OfflineBanner, SessionErrorState, userFacingErrorMessage;

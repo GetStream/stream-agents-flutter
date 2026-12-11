@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_core_flutter/core.dart';
 
@@ -77,6 +78,27 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  /// Picks photos from the library for the next message, up to what the composer still takes.
+  ///
+  /// Each photo is read only when it is shown or sent, so picking many large ones stays quick.
+  Future<List<ComposerAttachment>?> _pickPhotos(BuildContext context) async {
+    final room = _composer.maxAttachments - _composer.attachments.length;
+    if (room <= 0) return null;
+    final picker = ImagePicker();
+    final files = room == 1
+        ? [?await picker.pickImage(source: ImageSource.gallery)]
+        : await picker.pickMultiImage(limit: room);
+    return [
+      for (final file in files)
+        ComposerAttachment.fromLoader(
+          name: file.name,
+          path: file.path,
+          mimeType: file.mimeType,
+          readBytes: file.readAsBytes,
+        ),
+    ];
+  }
+
   String? _failureText(AgentSessionSnapshot snapshot, String? toolFailure) =>
       snapshot.error?.message ?? toolFailure;
 
@@ -138,10 +160,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                         AITranslations.of(context).workingOn(activity.skills),
                                   )
                                 : null,
-                            emptyContent: Padding(
-                              padding: EdgeInsets.only(bottom: _barHeight),
-                              child: const _Welcome(),
-                            ),
+                            emptyContent: const _Welcome(),
                             padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + _barHeight),
                           ),
                         ),
@@ -259,8 +278,6 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 ),
               ),
-            // The composer's field floats over the conversation, so it is frosted rather than
-            // opaque.
             IgnorePointer(
               ignoring: !snapshot.canSend,
               child: Opacity(
@@ -268,14 +285,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: MessageComposer(
                   session: _chat.controller,
                   safeArea: false,
-                  fillColor: colors.backgroundSurfaceStrong.withValues(alpha: 0.6),
-                  borderColor: Colors.transparent,
-                  inputWrapper: (context, child) => _Frosted(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(context.streamRadius.xxxl),
-                    ),
-                    child: child,
-                  ),
+                  onPickAttachments: _pickPhotos,
                   trailing: StreamButton.icon(
                     tooltip: 'Talk to Juno',
                     onPressed: _talk,

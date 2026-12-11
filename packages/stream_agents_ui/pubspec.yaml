@@ -29,6 +29,8 @@ dependencies:
   stream_agents_core: ^0.9.0
   # chat: the channel a conversation is kept in.
   stream_chat: ^10.4.0
+  # ui: Stream's design-system components and tokens, such as the composer's photo tiles.
+  stream_core_flutter: ^0.5.5
   # ui: opens cited http/https source links when no custom onSourceTap is provided.
   url_launcher: ^6.3.0
 

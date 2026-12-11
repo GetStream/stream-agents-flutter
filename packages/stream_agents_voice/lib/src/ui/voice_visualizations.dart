@@ -27,7 +27,7 @@ class VoiceGlow extends StatelessWidget {
   /// Current voice agent state driving motion.
   final VoiceAgentState state;
 
-  /// One to five colors to paint the orb with. Defaults to [AITheme.primaryColor].
+  /// One to five colors to paint the orb with. Defaults to the Stream theme's `accentPrimary`.
   final List<Color>? colors;
 
   /// Motion liveliness from `0` (calm) through `1` (default) to `2` (highly expressive).
@@ -61,7 +61,7 @@ class VoiceWave extends StatelessWidget {
   /// Current voice agent state driving motion.
   final VoiceAgentState state;
 
-  /// One to five colors to paint the wave with. Defaults to [AITheme.primaryColor].
+  /// One to five colors to paint the wave with. Defaults to the Stream theme's `accentPrimary`.
   final List<Color>? colors;
 
   /// Motion liveliness from `0` (calm) through `1` (default) to `2` (highly expressive).
@@ -206,10 +206,9 @@ class _VoiceVisualizationState extends State<_VoiceVisualization>
   }
 
   VoiceInput _input(BuildContext context) {
-    final aiTheme = AITheme.of(context);
     final colors = widget.colors;
     final palette = colors == null || colors.isEmpty
-        ? [aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary]
+        ? [context.streamColorScheme.accentPrimary]
         : colors;
     return VoiceInput(
       state: widget.state,
@@ -250,7 +249,7 @@ class _VoiceVisualizationState extends State<_VoiceVisualization>
       input,
       levelResponse: widget.style.levelResponse,
     ))..input = input;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final dark = context.streamColorScheme.brightness == Brightness.dark;
     final pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
 
     final translations = VoiceTranslations.of(context);

@@ -78,8 +78,8 @@ void main() {
   signIn(); // Call this when the user signs in
   runApp(
     MaterialApp(
-      theme: AITheme.light().toThemeData(),
-      darkTheme: AITheme.dark().toThemeData(),
+      theme: ThemeData(extensions: [StreamTheme.light()]),
+      darkTheme: ThemeData(brightness: Brightness.dark, extensions: [StreamTheme.dark()]),
       home: const AgentChatScreen(),
     ),
   );
@@ -187,7 +187,7 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 
 ## What else is in the box
 
-- **Custom UI at any depth.** Theme the widgets with `AITheme.brand(primary: ...)` and `VoiceTheme`, replace single slots with `topBarBuilder`, `emptyBuilder`, `messageComposerBuilder` and `errorBuilder`, or build your own with `AgentSessionBuilder` and `VoiceBuilder`.
+- **Custom UI at any depth.** Theme the widgets with Stream's design tokens (`StreamTheme`), adjust a component with `AITheme` and `VoiceTheme`, replace single slots with `topBarBuilder`, `emptyBuilder`, `messageComposerBuilder` and `errorBuilder`, or build your own with `AgentSessionBuilder` and `VoiceBuilder`.
 - **Attachments and dictation in the composer** come from your app: pass `onPickAttachments` and `onDictate`, so the package forces no permission plugins on you.
 - **Conversation history.** List past conversations with `AIConversationListController`, query, search, pin and fork sessions, and keep a guest with `FileGuestStore` until they sign up.
 - **One sign-in.** The user and token from `setUser` also sign in to Stream Chat and Stream Video; hand over clients your app already has with `useChat` and `useVideo`.

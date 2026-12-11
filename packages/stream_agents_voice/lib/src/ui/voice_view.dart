@@ -204,7 +204,7 @@ class _VoiceViewState extends State<VoiceView> {
   @override
   Widget build(BuildContext context) {
     final voice = widget.voice;
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final voiceTheme = VoiceTheme.of(context);
     final padding = voiceTheme.contentPadding ?? const EdgeInsets.all(16);
 
@@ -351,10 +351,7 @@ class _VoiceViewState extends State<VoiceView> {
       ),
     );
 
-    final effectiveBg =
-        widget.backgroundColor ??
-        aiTheme.backgroundColor ??
-        Theme.of(context).scaffoldBackgroundColor;
+    final effectiveBg = widget.backgroundColor ?? colors.backgroundApp;
     return ColoredBox(color: effectiveBg, child: content);
   }
 }
@@ -432,7 +429,6 @@ class VoiceIndicator extends StatelessWidget {
             ?.trim() ??
         '';
 
-    final aiTheme = AITheme.of(context);
     final voiceTheme = VoiceTheme.of(context);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final resolvedColors =
@@ -460,7 +456,7 @@ class VoiceIndicator extends StatelessWidget {
               label,
               key: ValueKey(label),
               style: TextStyle(
-                color: aiTheme.textSecondaryColor,
+                color: context.streamColorScheme.textSecondary,
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
               ),
