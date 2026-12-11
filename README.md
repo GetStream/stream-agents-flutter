@@ -142,7 +142,7 @@ Widget build(BuildContext context) => Scaffold(
   body: AgentSessionView(
     controller: _session,
     composerTrailingBuilder: (context) => IconButton.filled(
-      tooltip: AITranslations.of(context).startVoice,
+      tooltip: VoiceTranslations.of(context).talk,
       onPressed: _openVoice,
       icon: const Icon(Icons.graphic_eq_rounded),
     ),

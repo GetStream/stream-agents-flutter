@@ -49,7 +49,7 @@ void main() {
             controller: session,
             suggestions: const ['Where is order A-1042?', 'I need a refund'],
             composerTrailingBuilder: (context) => IconButton.filled(
-              tooltip: AITranslations.of(context).startVoice,
+              tooltip: VoiceTranslations.of(context).talk,
               icon: const Icon(Icons.graphic_eq_rounded),
               onPressed: () {
                 session.voice.start();
