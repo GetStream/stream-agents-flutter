@@ -8,7 +8,7 @@
   - The composer's colors moved to `AITheme.composerTheme`, a `ComposerThemeData`: `composerFillColor` is `backgroundColor`, `composerBorderColor` is `borderColor`, `composerIconColor` is `iconColor`, `composerSendColor` is `sendButtonBackgroundColor`, `composerActionForegroundColor` is `sendButtonIconColor` (which, left unset, is black or white to read on a `sendButtonBackgroundColor` of the app's own). `composerStopColor` is gone: the stop button takes the send button's colors, as in the Agent SDK design.
   - `AITheme.of` returns the registered theme, or an empty one, rather than one with every field filled in.
 - `VoiceTheme.of` derives its defaults from the Stream tokens: an app's own `accentPrimary` tints the voice orb, where `AITheme.brand` used to.
-- `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button, as on iOS and Android. Put the app's own button in `MessageComposer.trailing`, or in the new `AgentSessionView.composerTrailing`.
+- `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or in the new `AgentSessionView.composerTrailing`.
 
 Migrating:
 
@@ -47,7 +47,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
-- `MessageComposer`'s send button shows only when there is text or a photo to send, as on iOS, rather than faded.
+- `MessageComposer`'s send button shows only when there is text or a photo to send, rather than faded.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
 - Finished tool calls go once the agent writes; a reply keeps its failures.

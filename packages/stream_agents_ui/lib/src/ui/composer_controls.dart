@@ -6,8 +6,8 @@ import 'package:stream_core_flutter/core.dart' show StreamIconData, StreamThemeE
 
 /// The composer's send button, which turns into a stop button while the agent replies.
 ///
-/// Like the iOS and Android composers, it shows only when it does something: send once there is
-/// text or a photo, stop while the agent replies, and nothing otherwise.
+/// It shows only when it does something: send once there is text or a photo, stop while the agent
+/// replies, and nothing otherwise.
 @internal
 class ComposerActionButton extends StatelessWidget {
   const ComposerActionButton({

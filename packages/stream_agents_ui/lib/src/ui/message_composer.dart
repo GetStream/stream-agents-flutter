@@ -30,8 +30,8 @@ typedef AIComposerSendCallback =
 /// [onPickAttachments] and [onDictate] speech hooks (forcing zero native plugins), and optional
 /// [leading], [trailing], and [inputWrapper] slots.
 ///
-/// It draws no voice button of its own, as on iOS and Android: an app that offers voice puts its
-/// own button in [trailing].
+/// It draws no voice button of its own: an app that offers voice puts its own button in
+/// [trailing].
 class MessageComposer extends StatefulWidget {
   /// Creates a [MessageComposer] bound directly to an [AgentSessionController].
   const MessageComposer({
