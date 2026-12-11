@@ -23,10 +23,16 @@ void main() {
     expect(isChatServerAnswer(refused), isTrue);
   });
 
-  test('a Stream Chat failure is the server answering only when it came back with a refusal', () {
+  test('a Stream Chat failure is the server answering only when it came back with a status', () {
     expect(
       isChatServerAnswer(
         stream.StreamChatNetworkError.raw(code: 17, message: 'not allowed', statusCode: 403),
+      ),
+      isTrue,
+    );
+    expect(
+      isChatServerAnswer(
+        stream.StreamChatNetworkError.raw(code: -1, message: 'unavailable', statusCode: 503),
       ),
       isTrue,
     );
