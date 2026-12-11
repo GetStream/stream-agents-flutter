@@ -240,8 +240,8 @@ class SessionErrorState extends StatelessWidget {
   /// Label for the retry button. Defaults to [AITranslations.retry].
   final String? retryLabel;
 
-  /// Optional custom icon overriding [Icons.wifi_off_rounded] when offline, or the Stream icon set's
-  /// `exclamationCircle` otherwise.
+  /// Optional custom icon overriding [Icons.wifi_off_rounded] when offline, or the Stream icon
+  /// set's `exclamationCircle` otherwise.
   final IconData? icon;
 
   /// Outer padding around the centered error card.

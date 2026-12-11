@@ -17,7 +17,8 @@ class VoiceCaptionsTheme extends InheritedTheme {
   /// The voice captions theme for the widgets below.
   final VoiceCaptionsThemeData data;
 
-  /// Returns [VoiceTheme.captionsTheme] with the nearest [VoiceCaptionsTheme]'s fields laid over it.
+  /// Returns [VoiceTheme.captionsTheme] with the nearest [VoiceCaptionsTheme]'s fields laid over
+  /// it.
   static VoiceCaptionsThemeData of(BuildContext context) {
     final local = context.dependOnInheritedWidgetOfExactType<VoiceCaptionsTheme>();
     return VoiceTheme.of(context).captionsTheme.merge(local?.data);
