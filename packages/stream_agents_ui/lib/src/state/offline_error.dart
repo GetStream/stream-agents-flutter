@@ -28,7 +28,7 @@ const _offlineHints = <String>[
 /// Treats [TransportException], [SocketClosedException], and [TimeoutException] as offline
 /// failures, inspects [TransportException.cause], and checks lowercased messages of non-router
 /// errors for common network and socket failure phrases. A [RouterException], a
-/// [ReportedException], a [CallFailedException] and Stream Chat's server refusing a request are
+/// [ReportedException], a [CallFailedException] and Stream Chat's server answering with a status are
 /// answers that arrived, from the router, the agent, Stream Video and Stream Chat, so they are
 /// never offline, whatever their message says.
 bool isOfflineError(Object? error) {
