@@ -13,6 +13,7 @@ import 'ai_theme.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'session_empty_state.dart';
 import 'tool_calls_panel.dart';
 import 'user_message_item.dart';
 
@@ -96,7 +97,9 @@ class MessageList extends StatefulWidget {
   /// Optional footer widget displayed beneath the latest turn (or empty state).
   final Widget? footer;
 
-  /// Optional widget shown centered when the conversation has no messages or pending message.
+  /// Widget shown centered when the conversation has no messages or pending message.
+  ///
+  /// Defaults to [DefaultSessionEmptyState].
   final Widget? emptyContent;
 
   /// Space around the message turns.
@@ -480,7 +483,7 @@ class _MessageListState extends State<MessageList> {
                   builder: (context, constraints) => SingleChildScrollView(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                      child: Center(child: widget.emptyContent ?? const SizedBox.shrink()),
+                      child: Center(child: widget.emptyContent ?? const DefaultSessionEmptyState()),
                     ),
                   ),
                 ),

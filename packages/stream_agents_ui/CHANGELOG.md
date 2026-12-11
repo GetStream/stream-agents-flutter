@@ -9,6 +9,7 @@
 
 ✅ Added
 
+- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design and on iOS.
 - `AITheme.composerAttachmentBorderColor`, `composerAttachmentRemoveBackgroundColor`, `composerAttachmentRemoveBorderColor` and `composerAttachmentRemoveIconColor` color the edge of a queued photo and its remove control. They default to the design's values; an app with its own `composerFillColor` can match the control's ring to it.
 
 🐞 Fixed
