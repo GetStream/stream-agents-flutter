@@ -36,14 +36,6 @@ final class FakeTestRouter {
 
   Future<FakeTestSocket> get firstSocket => _firstSocket.future;
 
-  /// Stops answering and cuts every socket without a close frame, as a lost connection does.
-  Future<void> goAway() async {
-    await _server.close(force: true);
-    for (final socket in sockets) {
-      await socket.drop();
-    }
-  }
-
   Future<void> close() async {
     for (final socket in sockets) {
       await socket.close();

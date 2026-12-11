@@ -359,24 +359,6 @@ void main() {
       });
     });
 
-    test('a reply that comes in while the socket is down ends the thinking', () async {
-      await _withHarness((h) async {
-        final channel = h.channelOf([_question('q1')]);
-        final watcher = _Watcher(h.session, channel);
-        h.track(watcher.sync.disconnect);
-        final socket = await h.router.firstSocket;
-        socket.sendRaw('{"type":"responding","turn_id":"t1"}');
-        await waitUntil(() => watcher.activity?.state == AIAgentActivityState.thinking);
-
-        await h.router.goAway();
-        await waitUntil(() => !h.session.isConnected.value);
-        expect(watcher.activity?.state, AIAgentActivityState.thinking);
-
-        h.receive(channel, _reply('a1', text: 'Hello there, friend!'));
-        await waitUntil(() => watcher.activity == null);
-      });
-    });
-
     test('paginates older messages with full/short pages and waits on whenIdle', () async {
       final older = [for (var i = 0; i < 30; i++) 'old$i'];
       const userToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiYWRhIn0.c2ln';

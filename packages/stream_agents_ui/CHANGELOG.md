@@ -63,7 +63,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 ✅ Added
 
-- The error banner above the composer has a Dismiss button for a failed send or action. A
+- The error banner above the composer has a Dismiss button for a failed send or action, and for
+  a new conversation that failed to open, which the next send opens again. An existing
   conversation that failed to open keeps its failure until it is retried.
 - `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
   app's own banner to offer Dismiss.

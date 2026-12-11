@@ -329,16 +329,20 @@ final class AgentSessionController extends ChangeNotifier {
     await retryOpen();
   }
 
-  /// Whether [error] is a failed send or action, which [clearError] clears, so a banner can offer
-  /// to dismiss it. A failure to open the session stays until [retry] opens it.
-  bool get canClearError => _actionError != null || _sendError != null;
+  /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send or
+  /// action, or a new conversation that failed to open, which the next send opens again. An
+  /// existing conversation that failed to open cannot send, so its failure stays until [retryOpen].
+  bool get canClearError => _actionError != null || _sendError != null || _clearsOpenError;
 
-  /// Clears any transient send or action error.
+  bool get _clearsOpenError => _openError != null && !_isPreview && _sessionId == null;
+
+  /// Clears a failed send or action, and a new conversation's failure to open.
   void clearError() {
     if (_disposed) return;
     _sendError = null;
     _actionError = null;
     _lastFailedRequest = null;
+    if (_clearsOpenError) _openError = null;
     _syncDerivedState();
   }
 
