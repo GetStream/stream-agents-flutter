@@ -4,12 +4,16 @@ import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtensio
 import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
 
 import 'voice_theme.dart';
+import 'voice_visualization_driver.dart' show kVoiceMaxColors;
 
 part 'voice_visualization_theme.g.theme.dart';
 
 /// Overrides the [VoiceGlow], [VoiceWave] and [VoiceIndicator] theme for the widgets below it.
 ///
 /// What it sets is laid over [VoiceTheme.visualizationTheme].
+///
+/// A [VoiceVisualizationTheme] below another one replaces it rather than adding to it. To keep what
+/// the outer one set, build `data` from `VoiceVisualizationTheme.of(context).merge(...)`.
 class VoiceVisualizationTheme extends InheritedTheme {
   /// Creates a [VoiceVisualizationTheme].
   const VoiceVisualizationTheme({super.key, required this.data, required super.child});
@@ -25,12 +29,12 @@ class VoiceVisualizationTheme extends InheritedTheme {
 
   /// The palette a visualization takes: [VoiceVisualizationThemeData.listeningColors] while the
   /// person speaks ([listening]), [VoiceVisualizationThemeData.colors] otherwise, or their
-  /// defaults when they are unset or empty.
+  /// defaults when they are unset or empty. Colors past the fifth are left out.
   static List<Color> paletteOf(BuildContext context, {bool listening = false}) {
     final theme = of(context);
     final colors = context.streamColorScheme;
     return switch (listening ? theme.listeningColors : theme.colors) {
-      final palette? when palette.isNotEmpty => palette,
+      final palette? when palette.isNotEmpty => palette.take(kVoiceMaxColors).toList(),
       _ when listening => [colors.accentError, colors.accentWarning],
       _ => [colors.accentPrimary],
     };
@@ -44,7 +48,7 @@ class VoiceVisualizationTheme extends InheritedTheme {
   bool updateShouldNotify(VoiceVisualizationTheme oldWidget) => data != oldWidget.data;
 }
 
-/// Palettes of the voice visualizations, [VoiceGlow] and [VoiceWave], set through
+/// Palettes of the voice visualizations, [VoiceGlow], [VoiceWave] and [VoiceIndicator], set through
 /// [VoiceTheme.visualizationTheme] or a [VoiceVisualizationTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token it defaults to, from the
@@ -60,8 +64,9 @@ class VoiceVisualizationThemeData with _$VoiceVisualizationThemeData {
   /// ignored.
   final List<Color>? colors;
 
-  /// One to five colors the visualization takes while the person speaks. Defaults to
-  /// `[accentError, accentWarning]`; an empty list does too.
+  /// One to five colors [VoiceIndicator] and [VoiceView] take while the person speaks; a bare
+  /// [VoiceGlow] or [VoiceWave] always takes [colors]. Defaults to `[accentError, accentWarning]`;
+  /// an empty list does too. Colors past the fifth are ignored.
   final List<Color>? listeningColors;
 
   /// Linearly interpolates between two voice visualization themes, color by color when both

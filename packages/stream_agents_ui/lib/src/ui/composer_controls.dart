@@ -8,8 +8,7 @@ import 'ai_translations.dart';
 
 /// The composer's send button, which turns into a stop button while the agent replies.
 ///
-/// It shows only when it does something: send once there is text or a photo, stop while the agent
-/// replies, and nothing otherwise.
+/// Stop while [isGenerating], send when [canSend], and nothing otherwise.
 @internal
 class ComposerActionButton extends StatelessWidget {
   const ComposerActionButton({

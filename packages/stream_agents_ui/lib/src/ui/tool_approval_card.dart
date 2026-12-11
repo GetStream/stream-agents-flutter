@@ -18,7 +18,7 @@ import 'ai_translations.dart';
 import 'contrast.dart';
 import 'tool_approval_theme.dart';
 
-/// Interactive Material 3 card asking the user to allow or decline a pending tool call.
+/// Interactive card asking the user to allow or decline a pending tool call.
 ///
 /// Can be driven either from an inline message part's [AIToolApproval] payload via
 /// [ToolApprovalCard.new] or directly from a live session [ToolApprovalRequest] via

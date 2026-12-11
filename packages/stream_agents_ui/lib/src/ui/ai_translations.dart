@@ -107,7 +107,8 @@ abstract class AITranslations {
   /// What stops dictating a question.
   String get stopDictation;
 
-  /// What starts talking to the agent.
+  /// What starts talking to the agent: the label for the app's own voice button, such as one
+  /// built with `AgentSessionView.composerTrailingBuilder`.
   String get startVoice;
 
   /// What sends a question.
@@ -233,7 +234,7 @@ abstract class AITranslations {
   /// What the agent failing to answer the latest question says.
   String get agentCouldNotAnswer;
 
-  /// What tries connecting again.
+  /// What tries again on a failure: sending, loading or connecting.
   String get retry;
 
   /// What hides a failure that is done with.

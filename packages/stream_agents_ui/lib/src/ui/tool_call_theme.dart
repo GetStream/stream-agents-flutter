@@ -8,6 +8,9 @@ part 'tool_call_theme.g.theme.dart';
 /// Overrides the [AIToolCallView] and `ToolCallsPanel` theme for the widgets below it.
 ///
 /// What it sets is laid over [AITheme.toolCallTheme].
+///
+/// A [ToolCallTheme] below another one replaces it rather than adding to it. To keep what the outer
+/// one set, build `data` from `ToolCallTheme.of(context).merge(...)`.
 class ToolCallTheme extends InheritedTheme {
   /// Creates a [ToolCallTheme].
   const ToolCallTheme({super.key, required this.data, required super.child});

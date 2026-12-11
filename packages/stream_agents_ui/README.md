@@ -193,7 +193,10 @@ MaterialApp(
   theme: ThemeData(
     extensions: [
       StreamTheme(
-        colorScheme: StreamColorScheme.light().copyWith(accentPrimary: const Color(0xFF6C5CE7)),
+        colorScheme: StreamColorScheme.light(
+          brand: .fromColor(const Color(0xFF6C5CE7), brightness: .light),
+          accentPrimary: const Color(0xFF6C5CE7),
+        ),
       ),
       const AITheme(composerTheme: ComposerThemeData(borderColor: Color(0xFFE5E7EB))),
     ],
@@ -201,6 +204,10 @@ MaterialApp(
   home: myHome,
 );
 ```
+
+`stream_chat_flutter_ai` has theme classes of the same names, such as `AITheme`, `ComposerTheme`
+and `CodeBlockTheme`. An app that uses both imports one of them with a prefix:
+`import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart' as chat_ai;`.
 
 ---
 

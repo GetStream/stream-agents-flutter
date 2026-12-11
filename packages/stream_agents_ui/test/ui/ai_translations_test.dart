@@ -386,6 +386,11 @@ void main() {
       await tester.pumpAndSettle();
       sweep('the attach menu');
 
+      final empty = AgentSessionController.preview();
+      addTearDown(empty.dispose);
+      await show(AgentSessionView(controller: empty));
+      sweep('no messages yet');
+
       // An error the SDK did not raise, which says nothing a person can read.
       await show(SessionErrorState(error: StateError('internal'), onRetry: () {}));
       sweep('an error of the app');
@@ -414,6 +419,8 @@ void main() {
         'connectionFailed',
         'startDictation',
         'retry',
+        'emptyTitle',
+        'emptyMessage',
       ]) {
         expect(seen.any((shown) => shown.contains('Symbol("$text")')), isTrue, reason: text);
       }

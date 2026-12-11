@@ -63,7 +63,7 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
   name: 'Theme Tokens (StreamTheme, AITheme & VoiceTheme)',
   useCases: [
     WidgetbookUseCase(
-      name: 'Resolved Color Swatches',
+      name: 'Tokens and Theme Overrides',
       builder: (context) {
         final ai = AITheme.of(context);
         final voice = VoiceTheme.of(context);

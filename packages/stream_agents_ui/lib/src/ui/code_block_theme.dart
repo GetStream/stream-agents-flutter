@@ -8,6 +8,9 @@ part 'code_block_theme.g.theme.dart';
 /// Overrides the [CodeBlockView] theme for the widgets below it.
 ///
 /// What it sets is laid over [AITheme.codeBlockTheme].
+///
+/// A [CodeBlockTheme] below another one replaces it rather than adding to it. To keep what the
+/// outer one set, build `data` from `CodeBlockTheme.of(context).merge(...)`.
 class CodeBlockTheme extends InheritedTheme {
   /// Creates a [CodeBlockTheme].
   const CodeBlockTheme({super.key, required this.data, required super.child});

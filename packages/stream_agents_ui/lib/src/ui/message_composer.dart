@@ -27,7 +27,7 @@ typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildCon
 typedef AIComposerSendCallback =
     void Function(String text, List<ComposerAttachment> attachments, ChatOption? option);
 
-/// Self-contained Material 3 chat composer bound directly to an [AgentSessionController] (or a
+/// Self-contained chat composer bound directly to an [AgentSessionController] (or a
 /// standalone [MessageComposerController]).
 ///
 /// Supports multiline pill input, Send/Stop morphing, queued [ComposerAttachment] previews with
@@ -149,6 +149,10 @@ class MessageComposer extends StatefulWidget {
   final TextInputAction textInputAction;
 
   /// Whether sending is permitted while the agent is generating a reply.
+  ///
+  /// When it is, the composer shows no stop button: the send button shows whenever there is
+  /// something to send, and nothing shows for an empty field. The send button is hidden too while
+  /// the composer is disabled.
   final bool allowSendWhileGenerating;
 
   /// Optional explicit enabled override. Defaults to `session.canSend` or `true`.
@@ -160,10 +164,10 @@ class MessageComposer extends StatefulWidget {
   /// Outer padding around the composer bar.
   final EdgeInsetsGeometry padding;
 
-  /// Optional fill color override for the input pill.
+  /// Fill of the input pill, over [ComposerThemeData.backgroundColor].
   final Color? fillColor;
 
-  /// Optional border color override for the input pill.
+  /// Edge of the input pill, over [ComposerThemeData.borderColor].
   final Color? borderColor;
 
   @override

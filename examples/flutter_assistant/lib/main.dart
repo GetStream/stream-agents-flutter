@@ -32,11 +32,18 @@ class AssistantApp extends StatelessWidget {
     return ValueListenableBuilder<BrandProfile>(
       valueListenable: BrandProfile.active,
       builder: (context, brand, _) {
+        // The swatch shifts the seed onto its scale, so accentPrimary keeps the brand's exact color.
         final light = StreamTheme(
-          colorScheme: StreamColorScheme.light().copyWith(accentPrimary: brand.accent),
+          colorScheme: StreamColorScheme.light(
+            brand: .fromColor(brand.accent, brightness: .light),
+            accentPrimary: brand.accent,
+          ),
         );
         final dark = StreamTheme(
-          colorScheme: StreamColorScheme.dark().copyWith(accentPrimary: brand.accent),
+          colorScheme: StreamColorScheme.dark(
+            brand: .fromColor(brand.accent, brightness: .dark),
+            accentPrimary: brand.accent,
+          ),
         );
         return MaterialApp(
           title: 'Juno',

@@ -8,6 +8,9 @@ part 'suggestions_theme.g.theme.dart';
 /// Overrides the [SuggestionsView] theme for the widgets below it.
 ///
 /// What it sets is laid over [AITheme.suggestionsTheme].
+///
+/// A [SuggestionsTheme] below another one replaces it rather than adding to it. To keep what the
+/// outer one set, build `data` from `SuggestionsTheme.of(context).merge(...)`.
 class SuggestionsTheme extends InheritedTheme {
   /// Creates a [SuggestionsTheme].
   const SuggestionsTheme({super.key, required this.data, required super.child});

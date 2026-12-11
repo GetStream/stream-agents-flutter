@@ -10,6 +10,9 @@ part 'composer_theme.g.theme.dart';
 /// What it sets is laid over [AITheme.composerTheme], so a subtree can change one color and keep
 /// the app's others.
 ///
+/// A [ComposerTheme] below another one replaces it rather than adding to it. To keep what the outer
+/// one set, build `data` from `ComposerTheme.of(context).merge(...)`.
+///
 /// ```dart
 /// ComposerTheme(
 ///   data: const ComposerThemeData(sendButtonBackgroundColor: Colors.teal),
@@ -40,7 +43,11 @@ class ComposerTheme extends InheritedTheme {
 /// [ComposerTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token the Agent SDK design
-/// uses for it, from the ambient `StreamTheme`, so it follows the app's brightness and brand.
+/// uses for it, from the ambient `StreamTheme`, so it follows the app's brightness and brand. The
+/// dictation icon while listening always takes `accentError`.
+///
+/// [MessageComposer.fillColor] and [MessageComposer.borderColor] win over [backgroundColor] and
+/// [borderColor].
 @themeGen
 @immutable
 class ComposerThemeData with _$ComposerThemeData {

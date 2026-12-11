@@ -331,7 +331,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
     final titleStyle = textTheme.captionDefault
         .copyWith(color: colors.textSecondary, fontFeatures: const [FontFeature.tabularFigures()])
         .merge(theme.titleStyle);
-    final titleColor = titleStyle.color!;
+    final titleColor = titleStyle.color ?? colors.textSecondary;
     final bodyStyle = textTheme.captionDefault
         .copyWith(color: colors.textSecondary)
         .merge(theme.textStyle);
