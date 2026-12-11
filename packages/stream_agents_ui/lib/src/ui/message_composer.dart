@@ -7,6 +7,8 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
 import 'ai_theme.dart';
+import 'composer_attachments.dart';
+import 'composer_controls.dart';
 
 /// Callback invoked when the user taps the attachment button in [MessageComposer].
 ///
@@ -348,7 +350,7 @@ class _MessageComposerState extends State<MessageComposer> {
     final effectiveBorder =
         widget.borderColor ??
         aiTheme.composerBorderColor ??
-        (isDark ? const Color(0xFF323232) : const Color(0xFFD5DBE1));
+        (isDark ? const Color(0xFF565656) : const Color(0xFFD5DBE1));
     final iconColor = aiTheme.composerIconColor ?? aiTheme.textPrimaryColor ?? Colors.black87;
     final sendColor =
         aiTheme.composerSendColor ?? aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
@@ -356,115 +358,133 @@ class _MessageComposerState extends State<MessageComposer> {
         aiTheme.composerStopColor ?? aiTheme.errorColor ?? Theme.of(context).colorScheme.error;
     final actionFg = aiTheme.composerActionForegroundColor ?? Colors.white;
 
+    // The Agent SDK design's floating composer: a 24 corner, a hairline edge and a soft shadow.
+    // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
+    // and its edge rather than over them.
+    const pillRadius = BorderRadius.all(Radius.circular(24));
     Widget inputPill = DecoratedBox(
       decoration: BoxDecoration(
         color: effectiveFill,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: effectiveBorder),
+        borderRadius: pillRadius,
+        boxShadow: const [BoxShadow(color: Color(0x29000000), offset: Offset(0, 4), blurRadius: 6)],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ValueListenableBuilder<List<ComposerAttachment>>(
-            valueListenable: _attachmentsNotifier,
-            builder: (context, attachments, _) => attachments.isEmpty
-                ? const SizedBox.shrink()
-                : _AttachmentStrip(composer: composer, attachments: attachments),
+      child: ClipRRect(
+        borderRadius: pillRadius,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: pillRadius,
+            border: Border.all(color: effectiveBorder),
           ),
-          ValueListenableBuilder<ChatOption?>(
-            valueListenable: _selectedOptionNotifier,
-            builder: (context, option, _) => option == null
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: _SelectedOptionChip(
-                        option: option,
-                        onClear: () => composer.selectChatOption(null),
-                      ),
-                    ),
-                  ),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: _enabledNotifier,
-                  builder: (context, isEnabled, _) => Focus(
-                    onKeyEvent: _handleKeyEvent,
-                    child: TextField(
-                      controller: composer.textEditingController,
-                      focusNode: widget.focusNode,
-                      enabled: isEnabled,
-                      minLines: widget.minLines,
-                      maxLines: widget.maxLines,
-                      textInputAction: widget.textInputAction,
-                      textCapitalization: TextCapitalization.sentences,
-                      style: TextStyle(color: aiTheme.textPrimaryColor, fontSize: 15, height: 1.4),
-                      decoration: InputDecoration(
-                        hintText: widget.hintText ?? 'Ask anything…',
-                        hintStyle: TextStyle(color: aiTheme.textTertiaryColor),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                      ),
-                      onSubmitted: widget.textInputAction == TextInputAction.send
-                          ? (_) {
-                              final canSendNow =
-                                  composer.hasContent &&
-                                  (!composer.isGenerating || widget.allowSendWhileGenerating);
-                              if (canSendNow) _handleSend();
-                            }
-                          : null,
-                    ),
-                  ),
-                ),
+              ValueListenableBuilder<List<ComposerAttachment>>(
+                valueListenable: _attachmentsNotifier,
+                builder: (context, attachments, _) => attachments.isEmpty
+                    ? const SizedBox.shrink()
+                    : ComposerAttachmentStrip(composer: composer, attachments: attachments),
               ),
-              if (widget.onDictate case final dictate?)
-                ListenableBuilder(
-                  listenable: _controlsEnabledListenable,
-                  builder: (context, _) => Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: IconButton(
-                      tooltip: widget.isDictating ? 'Stop dictation' : 'Dictate',
-                      onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
-                          ? dictate
-                          : null,
-                      icon: Icon(
-                        widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
-                        color: widget.isDictating ? stopColor : iconColor,
-                        size: 20,
+              ValueListenableBuilder<ChatOption?>(
+                valueListenable: _selectedOptionNotifier,
+                builder: (context, option, _) => option == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: SelectedOptionChip(
+                            option: option,
+                            onClear: () => composer.selectChatOption(null),
+                          ),
+                        ),
+                      ),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _enabledNotifier,
+                      builder: (context, isEnabled, _) => Focus(
+                        onKeyEvent: _handleKeyEvent,
+                        child: TextField(
+                          controller: composer.textEditingController,
+                          focusNode: widget.focusNode,
+                          enabled: isEnabled,
+                          minLines: widget.minLines,
+                          maxLines: widget.maxLines,
+                          textInputAction: widget.textInputAction,
+                          textCapitalization: TextCapitalization.sentences,
+                          style: TextStyle(
+                            color: aiTheme.textPrimaryColor,
+                            fontSize: 15,
+                            height: 1.4,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: widget.hintText ?? 'Ask anything…',
+                            hintStyle: TextStyle(color: aiTheme.textTertiaryColor),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                          ),
+                          onSubmitted: widget.textInputAction == TextInputAction.send
+                              ? (_) {
+                                  final canSendNow =
+                                      composer.hasContent &&
+                                      (!composer.isGenerating || widget.allowSendWhileGenerating);
+                                  if (canSendNow) _handleSend();
+                                }
+                              : null,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(0, 4, 5, 5),
-                child: ListenableBuilder(
-                  listenable: _actionListenable,
-                  builder: (context, _) {
-                    final isGenerating = _isGeneratingNotifier.value;
-                    final canSendNow =
-                        _hasContentNotifier.value &&
-                        (!isGenerating || widget.allowSendWhileGenerating);
-                    return _ComposerActionButton(
-                      isGenerating: isGenerating && !widget.allowSendWhileGenerating,
-                      canSend: canSendNow && _enabledNotifier.value,
-                      sendColor: sendColor,
-                      stopColor: stopColor,
-                      foregroundColor: actionFg,
-                      onSend: _handleSend,
-                      onStop: _handleStop,
-                    );
-                  },
-                ),
+                  if (widget.onDictate case final dictate?)
+                    ListenableBuilder(
+                      listenable: _controlsEnabledListenable,
+                      builder: (context, _) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: IconButton(
+                          tooltip: widget.isDictating ? 'Stop dictation' : 'Dictate',
+                          onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
+                              ? dictate
+                              : null,
+                          icon: Icon(
+                            widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
+                            color: widget.isDictating ? stopColor : iconColor,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 4, 5, 5),
+                    child: ListenableBuilder(
+                      listenable: _actionListenable,
+                      builder: (context, _) {
+                        final isGenerating = _isGeneratingNotifier.value;
+                        final canSendNow =
+                            _hasContentNotifier.value &&
+                            (!isGenerating || widget.allowSendWhileGenerating);
+                        return ComposerActionButton(
+                          isGenerating: isGenerating && !widget.allowSendWhileGenerating,
+                          canSend: canSendNow && _enabledNotifier.value,
+                          sendColor: sendColor,
+                          stopColor: stopColor,
+                          foregroundColor: actionFg,
+                          onSend: _handleSend,
+                          onStop: _handleStop,
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
 
@@ -534,160 +554,5 @@ class _MessageComposerState extends State<MessageComposer> {
       content = SafeArea(top: false, child: content);
     }
     return content;
-  }
-}
-
-class _ComposerActionButton extends StatelessWidget {
-  const _ComposerActionButton({
-    required this.isGenerating,
-    required this.canSend,
-    required this.sendColor,
-    required this.stopColor,
-    required this.foregroundColor,
-    required this.onSend,
-    required this.onStop,
-  });
-
-  final bool isGenerating;
-  final bool canSend;
-  final Color sendColor;
-  final Color stopColor;
-  final Color foregroundColor;
-  final VoidCallback onSend;
-  final VoidCallback onStop;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = isGenerating
-        ? stopColor
-        : canSend
-        ? sendColor
-        : sendColor.withValues(alpha: 0.28);
-    final fg = isGenerating || canSend ? foregroundColor : foregroundColor.withValues(alpha: 0.65);
-
-    return Semantics(
-      button: true,
-      label: isGenerating ? 'Stop generating' : 'Send message',
-      child: Material(
-        color: bg,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: isGenerating
-              ? onStop
-              : canSend
-              ? onSend
-              : null,
-          child: SizedBox.square(
-            dimension: 36,
-            child: Center(
-              child: Icon(
-                isGenerating ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                size: 20,
-                color: fg,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SelectedOptionChip extends StatelessWidget {
-  const _SelectedOptionChip({required this.option, required this.onClear});
-
-  final ChatOption option;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final primary = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: primary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            if (option.icon case final icon?) Icon(icon, size: 14, color: primary),
-            Text(
-              option.text,
-              style: TextStyle(color: primary, fontSize: 12, fontWeight: FontWeight.w500),
-            ),
-            GestureDetector(
-              onTap: onClear,
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: Icon(Icons.close_rounded, size: 14, color: primary),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AttachmentStrip extends StatelessWidget {
-  const _AttachmentStrip({required this.composer, required this.attachments});
-
-  final MessageComposerController composer;
-  final List<ComposerAttachment> attachments;
-
-  @override
-  Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    return SizedBox(
-      height: 72,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
-        itemCount: attachments.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final item = attachments[index];
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: item.bytes != null
-                    ? Image.memory(item.bytes!, width: 58, height: 58, fit: BoxFit.cover)
-                    : Container(
-                        width: 58,
-                        height: 58,
-                        color: aiTheme.surfaceSubtleColor,
-                        alignment: Alignment.center,
-                        child: Icon(Icons.image_outlined, color: aiTheme.textSecondaryColor),
-                      ),
-              ),
-              Positioned(
-                top: -4,
-                right: -4,
-                child: GestureDetector(
-                  onTap: () => composer.removeAttachmentAt(index),
-                  child: Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.72),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
   }
 }

@@ -43,17 +43,44 @@ final class ComposerAttachment {
 
   final Future<Uint8List> Function()? _readBytes;
 
+  // What a loader has read, kept per attachment so its preview and its send read the file once.
+  // An attachment is immutable, so they live beside it rather than in it.
+  static final _reads = Expando<Future<Uint8List>>('ComposerAttachment reads');
+  static final _loaded = Expando<Uint8List>('ComposerAttachment loaded bytes');
+
   /// Reads the attachment bytes, returning [bytes] immediately if already in memory.
-  Future<Uint8List> readAsBytes() async {
-    if (bytes case final cached?) return cached;
-    if (_readBytes case final loader?) return loader();
-    return Uint8List(0);
+  ///
+  /// A loader runs once per attachment: later calls get what it read. A read that fails is
+  /// forgotten, so the next call tries again.
+  Future<Uint8List> readAsBytes() {
+    if (bytes case final cached?) return SynchronousFuture(cached);
+    final loader = _readBytes;
+    if (loader == null) return SynchronousFuture(Uint8List(0));
+    return _reads[this] ??= _read(loader);
   }
+
+  Future<Uint8List> _read(Future<Uint8List> Function() loader) async {
+    try {
+      final read = await loader();
+      if (read.isNotEmpty) _loaded[this] = read;
+      return read;
+    } on Object {
+      _reads[this] = null;
+      rethrow;
+    }
+  }
+
+  /// [bytes], or what [readAsBytes] has read so far: what a preview can show without waiting.
+  @internal
+  Uint8List? get loadedBytes => bytes ?? _loaded[this];
 
   /// Converts this queued attachment into an optimistic [MessageAttachment] for display while
   /// sending.
-  MessageAttachment toMessageAttachment() =>
-      MessageAttachment.image(bytes: bytes, name: name.isEmpty ? null : name, mimeType: mimeType);
+  MessageAttachment toMessageAttachment() => MessageAttachment.image(
+    bytes: loadedBytes,
+    name: name.isEmpty ? null : name,
+    mimeType: mimeType,
+  );
 
   @override
   bool operator ==(Object other) =>

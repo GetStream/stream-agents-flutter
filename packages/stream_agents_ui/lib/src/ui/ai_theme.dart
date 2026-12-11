@@ -34,6 +34,10 @@ class AITheme extends ThemeExtension<AITheme> {
     this.composerSendColor,
     this.composerStopColor,
     this.composerActionForegroundColor,
+    this.composerAttachmentBorderColor,
+    this.composerAttachmentRemoveBackgroundColor,
+    this.composerAttachmentRemoveBorderColor,
+    this.composerAttachmentRemoveIconColor,
     this.codeBlockBackgroundColor,
     this.codeBlockHeaderColor,
     this.codeBlockTextColor,
@@ -87,6 +91,10 @@ class AITheme extends ThemeExtension<AITheme> {
       composerSendColor: primary,
       composerStopColor: effectiveError,
       composerActionForegroundColor: _contrastOn(primary),
+      composerAttachmentBorderColor: const Color(0x1A1A1B25),
+      composerAttachmentRemoveBackgroundColor: const Color(0xFF000000),
+      composerAttachmentRemoveBorderColor: const Color(0xFFFFFFFF),
+      composerAttachmentRemoveIconColor: const Color(0xFFFFFFFF),
       codeBlockBackgroundColor: const Color(0xFF16181D),
       codeBlockHeaderColor: const Color(0xFF1E2028),
       codeBlockTextColor: const Color(0xFFE6EDF3),
@@ -140,11 +148,15 @@ class AITheme extends ThemeExtension<AITheme> {
         fontWeight: FontWeight.w400,
       ),
       composerFillColor: const Color(0xFF1C1C1C),
-      composerBorderColor: const Color(0xFF323232),
+      composerBorderColor: const Color(0xFF565656),
       composerIconColor: const Color(0xFFF8F8F8),
       composerSendColor: primary,
       composerStopColor: effectiveError,
       composerActionForegroundColor: _contrastOn(primary),
+      composerAttachmentBorderColor: const Color(0x33FFFFFF),
+      composerAttachmentRemoveBackgroundColor: const Color(0xFFFFFFFF),
+      composerAttachmentRemoveBorderColor: const Color(0xFF000000),
+      composerAttachmentRemoveIconColor: const Color(0xFF000000),
       codeBlockBackgroundColor: const Color(0xFF121418),
       codeBlockHeaderColor: const Color(0xFF1C1F26),
       codeBlockTextColor: const Color(0xFFE6EDF3),
@@ -240,6 +252,23 @@ class AITheme extends ThemeExtension<AITheme> {
   /// Icon color inside the send/stop button.
   final Color? composerActionForegroundColor;
 
+  /// Hairline edge around each photo queued in the composer (the Agent SDK design's
+  /// `core/border/core/opacity-subtle`).
+  final Color? composerAttachmentBorderColor;
+
+  /// Fill of the remove control on a queued photo (`chat/control/remove-control/bg`).
+  final Color? composerAttachmentRemoveBackgroundColor;
+
+  /// Ring around the remove control on a queued photo (`chat/control/remove-control/border`).
+  ///
+  /// It sets the control apart from the photo under it, and shows as a sliver where the control
+  /// stands past the photo's corner, so a composer with a custom [composerFillColor] may want it
+  /// to match.
+  final Color? composerAttachmentRemoveBorderColor;
+
+  /// Cross inside the remove control on a queued photo (`chat/control/remove-control/icon`).
+  final Color? composerAttachmentRemoveIconColor;
+
   /// Background color for fenced code blocks.
   final Color? codeBlockBackgroundColor;
 
@@ -317,6 +346,16 @@ class AITheme extends ThemeExtension<AITheme> {
       composerActionForegroundColor:
           override?.composerActionForegroundColor ??
           _contrastOn(override?.composerSendColor ?? primary),
+      composerAttachmentBorderColor:
+          override?.composerAttachmentBorderColor ?? defaults.composerAttachmentBorderColor,
+      composerAttachmentRemoveBackgroundColor:
+          override?.composerAttachmentRemoveBackgroundColor ??
+          defaults.composerAttachmentRemoveBackgroundColor,
+      composerAttachmentRemoveBorderColor:
+          override?.composerAttachmentRemoveBorderColor ??
+          defaults.composerAttachmentRemoveBorderColor,
+      composerAttachmentRemoveIconColor:
+          override?.composerAttachmentRemoveIconColor ?? defaults.composerAttachmentRemoveIconColor,
       codeBlockBackgroundColor:
           override?.codeBlockBackgroundColor ?? defaults.codeBlockBackgroundColor,
       codeBlockHeaderColor: override?.codeBlockHeaderColor ?? defaults.codeBlockHeaderColor,
@@ -444,6 +483,10 @@ class AITheme extends ThemeExtension<AITheme> {
     Color? composerSendColor,
     Color? composerStopColor,
     Color? composerActionForegroundColor,
+    Color? composerAttachmentBorderColor,
+    Color? composerAttachmentRemoveBackgroundColor,
+    Color? composerAttachmentRemoveBorderColor,
+    Color? composerAttachmentRemoveIconColor,
     Color? codeBlockBackgroundColor,
     Color? codeBlockHeaderColor,
     Color? codeBlockTextColor,
@@ -478,6 +521,14 @@ class AITheme extends ThemeExtension<AITheme> {
     composerStopColor: composerStopColor ?? this.composerStopColor,
     composerActionForegroundColor:
         composerActionForegroundColor ?? this.composerActionForegroundColor,
+    composerAttachmentBorderColor:
+        composerAttachmentBorderColor ?? this.composerAttachmentBorderColor,
+    composerAttachmentRemoveBackgroundColor:
+        composerAttachmentRemoveBackgroundColor ?? this.composerAttachmentRemoveBackgroundColor,
+    composerAttachmentRemoveBorderColor:
+        composerAttachmentRemoveBorderColor ?? this.composerAttachmentRemoveBorderColor,
+    composerAttachmentRemoveIconColor:
+        composerAttachmentRemoveIconColor ?? this.composerAttachmentRemoveIconColor,
     codeBlockBackgroundColor: codeBlockBackgroundColor ?? this.codeBlockBackgroundColor,
     codeBlockHeaderColor: codeBlockHeaderColor ?? this.codeBlockHeaderColor,
     codeBlockTextColor: codeBlockTextColor ?? this.codeBlockTextColor,
@@ -518,6 +569,26 @@ class AITheme extends ThemeExtension<AITheme> {
       composerActionForegroundColor: Color.lerp(
         composerActionForegroundColor,
         other.composerActionForegroundColor,
+        t,
+      ),
+      composerAttachmentBorderColor: Color.lerp(
+        composerAttachmentBorderColor,
+        other.composerAttachmentBorderColor,
+        t,
+      ),
+      composerAttachmentRemoveBackgroundColor: Color.lerp(
+        composerAttachmentRemoveBackgroundColor,
+        other.composerAttachmentRemoveBackgroundColor,
+        t,
+      ),
+      composerAttachmentRemoveBorderColor: Color.lerp(
+        composerAttachmentRemoveBorderColor,
+        other.composerAttachmentRemoveBorderColor,
+        t,
+      ),
+      composerAttachmentRemoveIconColor: Color.lerp(
+        composerAttachmentRemoveIconColor,
+        other.composerAttachmentRemoveIconColor,
         t,
       ),
       codeBlockBackgroundColor: Color.lerp(
@@ -571,6 +642,11 @@ class AITheme extends ThemeExtension<AITheme> {
           other.composerSendColor == composerSendColor &&
           other.composerStopColor == composerStopColor &&
           other.composerActionForegroundColor == composerActionForegroundColor &&
+          other.composerAttachmentBorderColor == composerAttachmentBorderColor &&
+          other.composerAttachmentRemoveBackgroundColor ==
+              composerAttachmentRemoveBackgroundColor &&
+          other.composerAttachmentRemoveBorderColor == composerAttachmentRemoveBorderColor &&
+          other.composerAttachmentRemoveIconColor == composerAttachmentRemoveIconColor &&
           other.codeBlockBackgroundColor == codeBlockBackgroundColor &&
           other.codeBlockHeaderColor == codeBlockHeaderColor &&
           other.codeBlockTextColor == codeBlockTextColor &&
@@ -606,6 +682,10 @@ class AITheme extends ThemeExtension<AITheme> {
     composerSendColor,
     composerStopColor,
     composerActionForegroundColor,
+    composerAttachmentBorderColor,
+    composerAttachmentRemoveBackgroundColor,
+    composerAttachmentRemoveBorderColor,
+    composerAttachmentRemoveIconColor,
     codeBlockBackgroundColor,
     codeBlockHeaderColor,
     codeBlockTextColor,

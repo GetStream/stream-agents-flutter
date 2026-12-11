@@ -1,0 +1,246 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_agents_ui/src/ui/ui.dart';
+
+// A valid 1x1 transparent PNG.
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==',
+);
+
+Future<void> _pumpComposer(
+  WidgetTester tester,
+  MessageComposerController composer, {
+  Brightness brightness = Brightness.light,
+}) => tester.pumpWidget(
+  MaterialApp(
+    theme: (brightness == Brightness.dark ? AITheme.dark() : AITheme.light()).toThemeData(),
+    home: Scaffold(
+      body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
+    ),
+  ),
+);
+
+bool _showsPhoto(WidgetTester tester) =>
+    tester.widgetList<Image>(find.byType(Image)).any((image) => image.image is ResizeImage);
+
+void main() {
+  test('a loader runs once, and the sent message shows what it read', () async {
+    var reads = 0;
+    final read = Completer<Uint8List>();
+    final attachment = ComposerAttachment.fromLoader(
+      name: 'photo.png',
+      readBytes: () {
+        reads++;
+        return read.future;
+      },
+    );
+    expect(attachment.toMessageAttachment().bytes, isNull);
+
+    final first = attachment.readAsBytes();
+    final second = attachment.readAsBytes();
+    read.complete(_png);
+    expect(await first, _png);
+    expect(await second, _png);
+    expect(await attachment.readAsBytes(), _png);
+    expect(reads, 1);
+    expect(attachment.toMessageAttachment().bytes, _png);
+  });
+
+  test('a read that fails is tried again', () async {
+    var reads = 0;
+    final attachment = ComposerAttachment.fromLoader(
+      name: 'photo.png',
+      readBytes: () async {
+        reads++;
+        if (reads == 1) throw StateError('gone');
+        return _png;
+      },
+    );
+
+    await expectLater(attachment.readAsBytes(), throwsA(isA<StateError>()));
+    expect(await attachment.readAsBytes(), _png);
+    expect(await attachment.readAsBytes(), _png);
+    expect(reads, 2);
+    expect(attachment.toMessageAttachment().bytes, _png);
+  });
+
+  testWidgets('the composer shows a photo picked as a file once it is read', (tester) async {
+    late Completer<Uint8List> read;
+    var reads = 0;
+    final attachment = ComposerAttachment.fromLoader(
+      name: 'photo.png',
+      mimeType: 'image/png',
+      readBytes: () {
+        reads++;
+        return (read = Completer<Uint8List>()).future;
+      },
+    );
+    final composer = MessageComposerController()..addAttachments([attachment]);
+    addTearDown(composer.dispose);
+
+    await _pumpComposer(tester, composer);
+    expect(_showsPhoto(tester), isFalse);
+    expect(find.byIcon(Icons.image_outlined), findsOneWidget);
+
+    read.complete(_png);
+    await tester.pump();
+    expect(_showsPhoto(tester), isTrue);
+    expect(find.byIcon(Icons.image_outlined), findsNothing);
+
+    // Typing rebuilds the composer; the photo is not read again.
+    composer.text = 'What is this?';
+    await tester.pump();
+    expect(_showsPhoto(tester), isTrue);
+    expect(reads, 1);
+
+    // The message sent with it carries the photo already read.
+    expect(composer.attachments.single.toMessageAttachment().bytes, _png);
+  });
+
+  testWidgets('a photo that cannot be read keeps its placeholder', (tester) async {
+    final composer = MessageComposerController()
+      ..addAttachments([
+        ComposerAttachment.fromLoader(
+          name: 'photo.png',
+          readBytes: () async => throw StateError('gone'),
+        ),
+      ]);
+    addTearDown(composer.dispose);
+
+    await _pumpComposer(tester, composer);
+    await tester.pump();
+    expect(_showsPhoto(tester), isFalse);
+    expect(find.byIcon(Icons.image_outlined), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('removing a photo keeps the others showing their own', (tester) async {
+    final red = Uint8List.fromList([..._png]);
+    final blue = Uint8List.fromList([..._png]);
+    final composer = MessageComposerController()
+      ..addAttachments([
+        ComposerAttachment.fromLoader(name: 'red.png', readBytes: () async => red),
+        ComposerAttachment.fromLoader(name: 'blue.png', readBytes: () async => blue),
+      ]);
+    addTearDown(composer.dispose);
+
+    await _pumpComposer(tester, composer);
+    await tester.pump();
+
+    composer.removeAttachmentAt(0);
+    await tester.pump();
+    final shown = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((image) => image.image)
+        .whereType<ResizeImage>()
+        .map((image) => (image.imageProvider as MemoryImage).bytes)
+        .toList();
+    expect(shown, hasLength(1));
+    expect(identical(shown.single, blue), isTrue);
+  });
+
+  testWidgets('a photo sits 4 inside an 80 slot with its remove control on the corner', (
+    tester,
+  ) async {
+    final composer = MessageComposerController()
+      ..addAttachments([ComposerAttachment.fromBytes(name: 'a.png', bytes: _png)]);
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+
+    final photo = tester.getRect(find.byType(Image));
+    expect(photo.size, const Size.square(72));
+    final target = tester.getRect(
+      find.byWidgetPredicate((w) => w is SizedBox && w.width == 48 && w.height == 48),
+    );
+    expect(target.size, const Size.square(48));
+    // The target's top right is the slot's: 4 past the photo's top and right edges.
+    expect(target.topRight, photo.topRight + const Offset(4, -4));
+
+    // A tap anywhere in the target removes the photo, not only on the 20 circle.
+    await tester.tapAt(target.bottomLeft + const Offset(2, -2));
+    await tester.pump();
+    expect(composer.attachments, isEmpty);
+  });
+
+  for (final (brightness, fill, ring) in [
+    (Brightness.light, const Color(0xFF000000), const Color(0xFFFFFFFF)),
+    (Brightness.dark, const Color(0xFFFFFFFF), const Color(0xFF000000)),
+  ]) {
+    testWidgets('the remove control is solid and inverts in ${brightness.name} mode', (
+      tester,
+    ) async {
+      final composer = MessageComposerController()
+        ..addAttachments([ComposerAttachment.fromBytes(name: 'a.png', bytes: _png)]);
+      addTearDown(composer.dispose);
+      await _pumpComposer(tester, composer, brightness: brightness);
+
+      final circle = tester
+          .widgetList<Container>(
+            find.descendant(
+              of: find.bySemanticsLabel('Remove attachment'),
+              matching: find.byType(Container),
+            ),
+          )
+          .map((container) => container.decoration)
+          .whereType<BoxDecoration>()
+          .single;
+      expect(circle.color, fill);
+      expect(circle.border, Border.all(color: ring, width: 2));
+    });
+  }
+
+  testWidgets('an app can recolor the photo edge and the remove control through AITheme', (
+    tester,
+  ) async {
+    const grey = Color(0xFFF2F3F5);
+    final theme = AITheme.light().copyWith(
+      composerFillColor: grey,
+      composerAttachmentBorderColor: const Color(0x14000000),
+      composerAttachmentRemoveBackgroundColor: const Color(0xFF1A1B25),
+      composerAttachmentRemoveBorderColor: grey,
+      composerAttachmentRemoveIconColor: const Color(0xFFFFFFFF),
+    );
+    expect(theme.lerp(AITheme.light(), 0), theme);
+    expect(theme.copyWith(), theme);
+
+    final composer = MessageComposerController()
+      ..addAttachments([ComposerAttachment.fromBytes(name: 'a.png', bytes: _png)]);
+    addTearDown(composer.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme.toThemeData(),
+        home: Scaffold(
+          body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
+        ),
+      ),
+    );
+
+    final decorations = tester
+        .widgetList<Container>(
+          find.descendant(
+            of: find.bySemanticsLabel('Remove attachment'),
+            matching: find.byType(Container),
+          ),
+        )
+        .map((container) => container.decoration)
+        .whereType<BoxDecoration>();
+    final circle = decorations.single;
+    expect(circle.color, const Color(0xFF1A1B25));
+    expect(circle.border, Border.all(color: grey, width: 2));
+
+    final edge = tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>()
+        .where((d) => d.borderRadius == const BorderRadius.all(Radius.circular(12)))
+        .single;
+    expect(edge.border, Border.all(color: const Color(0x14000000)));
+  });
+}

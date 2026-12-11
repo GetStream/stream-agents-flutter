@@ -3,6 +3,18 @@
 🔄 Changed
 
 - Finished tool calls go once the agent writes; a reply keeps its failures.
+- `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and in dark mode a `#565656` edge (`AITheme.dark().composerBorderColor`).
+- Photos queued in `MessageComposer` follow the Agent SDK design: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target.
+
+✅ Added
+
+- `AITheme.composerAttachmentBorderColor`, `composerAttachmentRemoveBackgroundColor`, `composerAttachmentRemoveBorderColor` and `composerAttachmentRemoveIconColor` color the edge of a queued photo and its remove control. They default to the design's values; an app with its own `composerFillColor` can match the control's ring to it.
+
+🐞 Fixed
+
+- `MessageList`'s `emptyContent` scrolls rather than overflowing when it is taller than the room left for it.
+- Photos scrolled to the side of `MessageComposer`'s field go under its rounded corners and edge, rather than over them.
+- `MessageComposer` shows a photo added with `ComposerAttachment.fromLoader`, rather than a placeholder, and reads it once for both the preview and the send.
 
 ## 0.9.0
 

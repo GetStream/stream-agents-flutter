@@ -473,7 +473,18 @@ class _MessageListState extends State<MessageList> {
           padding: widget.padding,
           child: Column(
             children: [
-              Expanded(child: Center(child: widget.emptyContent ?? const SizedBox.shrink())),
+              // Centered in the room left, and scrollable once it outgrows it, as when the
+              // composer grows taller than the room the empty state was laid out for.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                      child: Center(child: widget.emptyContent ?? const SizedBox.shrink()),
+                    ),
+                  ),
+                ),
+              ),
               ?widget.footer,
             ],
           ),
