@@ -153,8 +153,30 @@ final class Backend {
     return Uri.parse('https://accelerate-$region.gcp.stream-io-api.com');
   }
 
+  /// [named], a refusal's `Stream-Region-URL`, when it is exactly a URL [regionUrl] makes, and
+  /// null for anything else: the request sent there carries the user's token.
+  @internal
+  static Uri? regionNamed(String? named) {
+    const prefix = 'https://accelerate-';
+    const suffix = '.gcp.stream-io-api.com';
+    if (named == null || !named.startsWith(prefix) || !named.endsWith(suffix)) {
+      return null;
+    }
+    final name = named.substring(prefix.length, named.length - suffix.length);
+    return _region.hasMatch(name) ? regionUrl(name) : null;
+  }
+
   /// The router's base URL. Stream's hosted router unless another is named.
   final Uri url;
+
+  /// The app's region, once the hosted router refused a request for coming in through another
+  /// ([HttpWire.send]): every request and socket goes there from then on.
+  @internal
+  Uri? region;
+
+  /// Where requests and sockets go: the app's region once the router named it, [url] until then.
+  @internal
+  Uri get routerUrl => region ?? url;
 
   /// Which tenant's agents these are, for a router in `noauth` mode, named in an unsigned token.
   final String customerId;
@@ -359,14 +381,15 @@ final class Backend {
   /// The URL for a request path, with the query values that are set and the API key, the
   /// public half of the credential.
   @internal
-  Uri requestUri(String path, [Map<String, String?> query = const {}]) {
+  Uri requestUri(String path, [Map<String, String?> query = const {}, Uri? base]) {
     _requirePath(path);
     final present = {
       if (!_byCustomer) 'api_key': apiKey,
       for (final MapEntry(:key, :value) in query.entries) key: ?value,
     };
-    return url.replace(
-      path: _join(url.path, path),
+    final root = base ?? routerUrl;
+    return root.replace(
+      path: _join(root.path, path),
       queryParameters: present.isEmpty ? null : present,
     );
   }
@@ -387,9 +410,10 @@ final class Backend {
       if (!_byCustomer) 'api_key': apiKey,
       'X-Stream-Client': streamClient,
     };
-    return url.replace(
-      scheme: url.scheme == 'https' ? 'wss' : 'ws',
-      path: _join(url.path, path),
+    final root = routerUrl;
+    return root.replace(
+      scheme: root.scheme == 'https' ? 'wss' : 'ws',
+      path: _join(root.path, path),
       queryParameters: params,
     );
   }

@@ -52,6 +52,7 @@ final class HttpWire implements Wire {
     // Read before the first attempt, which takes its token for this same user before it
     // awaits anything: a refusal is sent again only while they are still the one set.
     final sentFor = backend.user?.id;
+    final base = backend.routerUrl;
     var response = await _attempt(
       method,
       path,
@@ -59,7 +60,29 @@ final class HttpWire implements Wire {
       query: query,
       body: encoded,
       anonymously: anonymously,
+      base: base,
     );
+    // An app kept in one geography whose request came in through another is refused before the
+    // router does anything, naming the app's region: the request is sent there once, and the
+    // region kept for every request and socket after it once it takes one. Only from the nearest
+    // region, and only to a region's URL, since the request carries the user's token.
+    if (base == Backend.defaultUrl && _wrongRegion(response)) {
+      final named = Backend.regionNamed(response.headers['stream-region-url']);
+      if (named != null) {
+        response = await _attempt(
+          method,
+          path,
+          operation: operation,
+          query: query,
+          body: encoded,
+          anonymously: anonymously,
+          base: named,
+        );
+        if (!_wrongRegion(response)) {
+          backend.region = named;
+        }
+      }
+    }
     if (anonymously && response.statusCode == 401) {
       throw const ConfigurationException(_anonymousGuestRefused);
     }
@@ -97,10 +120,12 @@ final class HttpWire implements Wire {
     required Map<String, String?> query,
     required String? body,
     required bool anonymously,
+    Uri? base,
   }) async {
     // A redirect is answered as the refusal it is rather than followed, so the credential
     // never goes to another origin.
-    final request = _Watched(method, backend.requestUri(path, query))..followRedirects = false;
+    final request = _Watched(method, backend.requestUri(path, query, base))
+      ..followRedirects = false;
     try {
       request.headers.addAll(
         anonymously
@@ -237,6 +262,10 @@ const _bodyLimit = 1000;
 /// its own text as the message, or the status phrase when it has none, and leaves the type,
 /// code and doc url null rather than failing to read. The request id and the wait in
 /// `Retry-After` are read either way, since a proxy may still pass them on.
+/// Whether [response] is the router's 403 `wrong_region`.
+bool _wrongRegion(http.Response response) =>
+    response.statusCode == 403 && _refusalOf(response, '').code == 'wrong_region';
+
 RouterException _refusalOf(http.Response response, String operation) {
   final requestId = _text(response.headers['x-request-id']);
   final retryAfterSeconds = int.tryParse(response.headers['retry-after']?.trim() ?? '');
