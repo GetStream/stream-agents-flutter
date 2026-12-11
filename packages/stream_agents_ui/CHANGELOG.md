@@ -11,7 +11,7 @@
   - The code blocks' styles moved to `AITheme.codeBlockTheme`, a `CodeBlockThemeData`: `codeBlockBackgroundColor` is `backgroundColor`, `codeBlockHeaderColor` is `headerBackgroundColor`, `codeBlockLabelColor` is the color of `headerTextStyle`, and `codeBlockTextColor` is the color of `textStyle`.
   - The suggestions' styles moved to `AITheme.suggestionsTheme`, a `SuggestionsThemeData`: `suggestionBackgroundColor` is `backgroundColor` and `suggestionTextStyle` is `textStyle`. `suggestionBorderColor` is gone: suggestions have no edge, as on iOS.
   - The messages' styles moved to `AITheme.conversationTheme`, a `ConversationThemeData`: `userBubbleColor` is `userMessageBackgroundColor`, `userBubbleTextStyle` is `userMessageTextStyle`, and `assistantTextStyle` is `assistantMessageTextStyle`.
-- `VoiceTheme.of` derives its defaults from the Stream tokens: an app's own `accentPrimary` tints the voice orb, where `AITheme.brand` used to.
+- The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or in the new `AgentSessionView.composerTrailing`.
 
 Migrating:

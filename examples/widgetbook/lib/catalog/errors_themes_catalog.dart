@@ -86,10 +86,10 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
           ),
           ('ai.composer.backgroundColor', ai.composerTheme.backgroundColor),
           ('ai.codeBlock.backgroundColor', ai.codeBlockTheme.backgroundColor),
-          ('voice.controlBackground', voice.controlBackgroundColor),
-          ('voice.activeControlBg', voice.activeControlBackgroundColor),
-          ('voice.endCallBg', voice.endCallBackgroundColor),
-          ('voice.captionBg', voice.captionBackgroundColor),
+          ('voice.controls.backgroundColor', voice.controlsTheme.backgroundColor),
+          ('voice.controls.activeBackgroundColor', voice.controlsTheme.activeBackgroundColor),
+          ('voice.controls.endCallBackgroundColor', voice.controlsTheme.endCallBackgroundColor),
+          ('voice.captions.backgroundColor', voice.captionsTheme.backgroundColor),
         ];
 
         return WidgetbookSurface(
@@ -122,8 +122,11 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              _PaletteRow(label: 'Agent colors', colors: voice.agentColors ?? const []),
-              _PaletteRow(label: 'User colors', colors: voice.userColors ?? const []),
+              _PaletteRow(label: 'Agent', colors: VoiceVisualizationTheme.paletteOf(context)),
+              _PaletteRow(
+                label: 'Listening',
+                colors: VoiceVisualizationTheme.paletteOf(context, listening: true),
+              ),
             ],
           ),
         );

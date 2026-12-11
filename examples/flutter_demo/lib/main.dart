@@ -18,8 +18,10 @@ class FlutterDemoApp extends StatelessWidget {
 
   // Stream's blue while the agent is talking or idle, and red while the person is talking.
   static const _voiceTheme = VoiceTheme(
-    agentColors: [Color(0xFF005FFF)],
-    userColors: [Color(0xFFFF2626)],
+    visualizationTheme: VoiceVisualizationThemeData(
+      colors: [Color(0xFF005FFF)],
+      listeningColors: [Color(0xFFFF2626)],
+    ),
   );
 
   @override

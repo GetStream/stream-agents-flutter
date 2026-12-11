@@ -139,7 +139,7 @@ WidgetbookComponent _buildVoiceGlowComponent() => WidgetbookComponent(
               state: state,
               expressivity: expressivity,
               audioLevel: audioLevel,
-              colors: _resolvePalette(palette) ?? VoiceTheme.of(context).agentColors,
+              colors: _resolvePalette(palette) ?? VoiceVisualizationTheme.paletteOf(context),
             ),
           ),
         );
@@ -189,7 +189,7 @@ WidgetbookComponent _buildVoiceWaveComponent() => WidgetbookComponent(
               state: state,
               expressivity: expressivity,
               audioLevel: audioLevel,
-              colors: _resolvePalette(palette) ?? VoiceTheme.of(context).agentColors,
+              colors: _resolvePalette(palette) ?? VoiceVisualizationTheme.paletteOf(context),
             ),
           ),
         );

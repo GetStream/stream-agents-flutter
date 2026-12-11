@@ -2,11 +2,13 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/state/state.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
 import 'voice_builder.dart';
-import 'voice_theme.dart';
+import 'voice_captions_theme.dart';
+import 'voice_controls_theme.dart';
 
 /// Displays the local camera preview for an active [VoiceController] call.
 class VoiceCameraPreview extends StatelessWidget {
@@ -42,7 +44,7 @@ class VoiceCameraPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolvedRadius = borderRadius ?? BorderRadius.circular(16);
-    final voiceTheme = VoiceTheme.of(context);
+    final colors = context.streamColorScheme;
 
     Widget buildFeed(
       BuildContext context, {
@@ -69,7 +71,11 @@ class VoiceCameraPreview extends StatelessWidget {
                 videoFit: fit,
                 placeholderBuilder: (_) =>
                     placeholder ??
-                    ColoredBox(color: voiceTheme.controlBackgroundColor ?? Colors.black12),
+                    ColoredBox(
+                      color:
+                          VoiceControlsTheme.of(context).backgroundColor ??
+                          colors.backgroundSurface,
+                    ),
               ),
               ?overlay,
             ],
@@ -96,7 +102,9 @@ class VoiceCameraPreview extends StatelessWidget {
             top: 8,
             right: 8,
             child: Material(
-              color: voiceTheme.captionBackgroundColor ?? Colors.black.withValues(alpha: 0.6),
+              color:
+                  VoiceCaptionsTheme.of(context).backgroundColor ??
+                  colors.backgroundOverlayDarkStrong,
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
               child: IconButton(

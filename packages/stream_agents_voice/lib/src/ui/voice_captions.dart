@@ -1,9 +1,10 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
-import 'voice_theme.dart';
+import 'voice_captions_theme.dart';
 
 /// Closed-caption overlay for spoken agent and user turns.
 ///
@@ -171,25 +172,25 @@ class _VoiceCaptionsState extends State<VoiceCaptions> {
       return const SizedBox.shrink();
     }
 
-    final voiceTheme = VoiceTheme.of(context);
+    final theme = VoiceCaptionsTheme.of(context);
+    final textTheme = context.streamTextTheme;
+    final spacing = context.streamSpacing;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     final baseTextStyle =
         widget.textStyle ??
-        voiceTheme.captionTextStyle ??
-        const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500);
+        textTheme.captionDefault.copyWith(color: Colors.white).merge(theme.textStyle);
     final effectiveTextStyle = widget.textStyle?.fontStyle != null
         ? baseTextStyle
         : baseTextStyle.copyWith(fontStyle: caption.isUser ? FontStyle.italic : FontStyle.normal);
     final effectiveSpeakerStyle =
         widget.speakerStyle ??
-        voiceTheme.captionSpeakerStyle ??
-        const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600);
+        textTheme.metadataEmphasis.copyWith(color: Colors.white70).merge(theme.speakerStyle);
     final speakerLabel = caption.isUser ? widget.userLabel : widget.agentLabel;
     final background =
         widget.backgroundColor ??
-        voiceTheme.captionBackgroundColor ??
-        Colors.black.withValues(alpha: 0.7);
+        theme.backgroundColor ??
+        context.streamColorScheme.backgroundOverlayDarkStrong;
 
     final content = LayoutBuilder(
       builder: (context, constraints) {
@@ -230,8 +231,11 @@ class _VoiceCaptionsState extends State<VoiceCaptions> {
     );
 
     final surface = Container(
-      padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(10)),
+      padding: widget.padding ?? EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.all(context.streamRadius.md),
+      ),
       child: content,
     );
 

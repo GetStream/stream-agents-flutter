@@ -1,248 +1,53 @@
-import 'dart:ui' show lerpDouble;
-
-import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:stream_agents_ui/internal.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
+import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
 
-/// Theme overrides for Stream Agents voice UI widgets such as `VoiceView` and `VoiceCaptions`.
+import 'voice_captions_theme.dart';
+import 'voice_controls_theme.dart';
+import 'voice_visualization_theme.dart';
+
+part 'voice_theme.g.theme.dart';
+
+/// The voice widgets' own styles, as a Material [ThemeExtension].
 ///
-/// Registering [VoiceTheme] on [ThemeData.extensions] is optional: [VoiceTheme.of] derives its
-/// defaults from the Stream design tokens of the ambient `StreamTheme`, so an app that sets its
-/// own `accentPrimary` gets voice screens in its brand. Add a [VoiceTheme] to
-/// `ThemeData(extensions: [...])` for a palette of its own.
+/// Colors, text and spacing come from the Stream design tokens: the `StreamTheme` the app
+/// registers on its [ThemeData], or its defaults for the app's brightness. [VoiceTheme] only holds
+/// what an app sets for a voice component on top of those tokens, so one theme serves light and
+/// dark.
+///
+/// ```dart
+/// MaterialApp(
+///   theme: ThemeData(
+///     extensions: [
+///       StreamTheme.light(),
+///       const VoiceTheme(
+///         visualizationTheme: VoiceVisualizationThemeData(colors: [Colors.teal]),
+///       ),
+///     ],
+///   ),
+/// )
+/// ```
 @immutable
-class VoiceTheme extends ThemeExtension<VoiceTheme> {
-  /// Creates an [VoiceTheme].
+@ThemeExtensions(buildContextExtension: false)
+class VoiceTheme extends ThemeExtension<VoiceTheme> with _$VoiceTheme {
+  /// Creates a [VoiceTheme].
   const VoiceTheme({
-    this.agentColors,
-    this.userColors,
-    this.captionBackgroundColor,
-    this.captionTextStyle,
-    this.captionSpeakerStyle,
-    this.controlBackgroundColor,
-    this.controlForegroundColor,
-    this.activeControlBackgroundColor,
-    this.activeControlForegroundColor,
-    this.endCallBackgroundColor,
-    this.endCallForegroundColor,
-    this.contentPadding,
-    this.controlSpacing,
+    this.visualizationTheme = const VoiceVisualizationThemeData(),
+    this.captionsTheme = const VoiceCaptionsThemeData(),
+    this.controlsTheme = const VoiceControlsThemeData(),
   });
 
-  /// Default visualizer palette when the local user is speaking in light mode.
-  static const defaultUserColors = <Color>[Color(0xFF142F63), Color(0xFF1B53BD), Color(0xFF4586FF)];
+  /// Palettes of [VoiceGlow] and [VoiceWave].
+  final VoiceVisualizationThemeData visualizationTheme;
 
-  /// Default visualizer palette when the local user is speaking in dark mode.
-  static const defaultDarkUserColors = <Color>[
-    Color(0xFF30313D),
-    Color(0xFF687385),
-    Color(0xFFA3ACBA),
-  ];
+  /// Colors and text styles of [VoiceCaptions].
+  final VoiceCaptionsThemeData captionsTheme;
 
-  /// Default multi-stop Stream Blue visualizer palette for the agent in light mode.
-  static const defaultAgentColors = <Color>[
-    Color(0xFF005FFF),
-    Color(0xFF4586FF),
-    Color(0xFFA5C5FF),
-  ];
+  /// Colors and spacing of [VoiceControls].
+  final VoiceControlsThemeData controlsTheme;
 
-  /// Default multi-stop Stream Blue visualizer palette for the agent in dark mode.
-  static const defaultDarkAgentColors = <Color>[
-    Color(0xFF4586FF),
-    Color(0xFF78A8FF),
-    Color(0xFFC3D9FF),
-  ];
-
-  /// One to five colors used by the voice visualizer while the agent is idle, listening, thinking,
-  /// or speaking.
-  final List<Color>? agentColors;
-
-  /// One to five colors used by the voice visualizer while the local user is speaking.
-  final List<Color>? userColors;
-
-  /// Background fill color of the closed-caption surface.
-  final Color? captionBackgroundColor;
-
-  /// Text style for closed-caption transcript lines.
-  final TextStyle? captionTextStyle;
-
-  /// Text style for the optional speaker label shown above the caption text.
-  final TextStyle? captionSpeakerStyle;
-
-  /// Background color for standard inactive voice control buttons.
-  final Color? controlBackgroundColor;
-
-  /// Icon/foreground color for standard inactive voice control buttons.
-  final Color? controlForegroundColor;
-
-  /// Background color for toggled-on / active voice control buttons.
-  final Color? activeControlBackgroundColor;
-
-  /// Icon/foreground color for toggled-on / active voice control buttons.
-  final Color? activeControlForegroundColor;
-
-  /// Background color for the destructive end/leave call button.
-  final Color? endCallBackgroundColor;
-
-  /// Icon/foreground color for the destructive end/leave call button.
-  final Color? endCallForegroundColor;
-
-  /// Outer content padding applied inside voice screens.
-  final EdgeInsetsGeometry? contentPadding;
-
-  /// Horizontal spacing between voice control buttons.
-  final double? controlSpacing;
-
-  /// Returns the registered [VoiceTheme] on the nearest [Theme], or `null` if none was
-  /// registered.
-  static VoiceTheme? maybeOf(BuildContext context) => Theme.of(context).extension<VoiceTheme>();
-
-  /// Returns a resolved [VoiceTheme] from the nearest [Theme], filling unset fields from the
-  /// Stream design tokens of the ambient `StreamTheme`.
-  static VoiceTheme of(BuildContext context) {
-    final colors = context.streamColorScheme;
-    final isDark = colors.brightness == Brightness.dark;
-    final override = Theme.of(context).extension<VoiceTheme>();
-
-    final accent = colors.accentPrimary;
-    final defaultAccent =
-        (colors.brightness == Brightness.dark
-                ? StreamColorScheme.dark()
-                : StreamColorScheme.light())
-            .accentPrimary;
-    final defaultAgent = accent != defaultAccent
-        ? [accent, Color.lerp(accent, Colors.white, 0.35)!, Color.lerp(accent, Colors.white, 0.65)!]
-        : (isDark ? defaultDarkAgentColors : defaultAgentColors);
-
-    final effectiveEndCallBg = override?.endCallBackgroundColor ?? colors.accentError;
-
-    return VoiceTheme(
-      agentColors: override?.agentColors ?? defaultAgent,
-      userColors: override?.userColors ?? (isDark ? defaultDarkUserColors : defaultUserColors),
-      captionBackgroundColor:
-          override?.captionBackgroundColor ??
-          (isDark ? const Color(0xE01C1C1C) : const Color(0xC71A1B25)),
-      captionTextStyle:
-          override?.captionTextStyle ??
-          const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w400),
-      captionSpeakerStyle:
-          override?.captionSpeakerStyle ??
-          const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500),
-      controlBackgroundColor: override?.controlBackgroundColor ?? colors.backgroundSurface,
-      controlForegroundColor: override?.controlForegroundColor ?? colors.textPrimary,
-      activeControlBackgroundColor: override?.activeControlBackgroundColor ?? colors.accentPrimary,
-      activeControlForegroundColor: override?.activeControlForegroundColor ?? colors.textOnAccent,
-      endCallBackgroundColor: effectiveEndCallBg,
-      endCallForegroundColor:
-          override?.endCallForegroundColor ??
-          // ignore: invalid_use_of_internal_member
-          contrastingForeground(effectiveEndCallBg),
-      contentPadding: override?.contentPadding ?? const EdgeInsets.all(16),
-      controlSpacing: override?.controlSpacing ?? 24,
-    );
-  }
-
-  @override
-  VoiceTheme copyWith({
-    List<Color>? agentColors,
-    List<Color>? userColors,
-    Color? captionBackgroundColor,
-    TextStyle? captionTextStyle,
-    TextStyle? captionSpeakerStyle,
-    Color? controlBackgroundColor,
-    Color? controlForegroundColor,
-    Color? activeControlBackgroundColor,
-    Color? activeControlForegroundColor,
-    Color? endCallBackgroundColor,
-    Color? endCallForegroundColor,
-    EdgeInsetsGeometry? contentPadding,
-    double? controlSpacing,
-  }) => VoiceTheme(
-    agentColors: agentColors ?? this.agentColors,
-    userColors: userColors ?? this.userColors,
-    captionBackgroundColor: captionBackgroundColor ?? this.captionBackgroundColor,
-    captionTextStyle: captionTextStyle ?? this.captionTextStyle,
-    captionSpeakerStyle: captionSpeakerStyle ?? this.captionSpeakerStyle,
-    controlBackgroundColor: controlBackgroundColor ?? this.controlBackgroundColor,
-    controlForegroundColor: controlForegroundColor ?? this.controlForegroundColor,
-    activeControlBackgroundColor: activeControlBackgroundColor ?? this.activeControlBackgroundColor,
-    activeControlForegroundColor: activeControlForegroundColor ?? this.activeControlForegroundColor,
-    endCallBackgroundColor: endCallBackgroundColor ?? this.endCallBackgroundColor,
-    endCallForegroundColor: endCallForegroundColor ?? this.endCallForegroundColor,
-    contentPadding: contentPadding ?? this.contentPadding,
-    controlSpacing: controlSpacing ?? this.controlSpacing,
-  );
-
-  @override
-  VoiceTheme lerp(covariant VoiceTheme? other, double t) {
-    if (other == null || identical(this, other)) return this;
-    return VoiceTheme(
-      agentColors: _lerpColorList(agentColors, other.agentColors, t),
-      userColors: _lerpColorList(userColors, other.userColors, t),
-      captionBackgroundColor: Color.lerp(captionBackgroundColor, other.captionBackgroundColor, t),
-      captionTextStyle: TextStyle.lerp(captionTextStyle, other.captionTextStyle, t),
-      captionSpeakerStyle: TextStyle.lerp(captionSpeakerStyle, other.captionSpeakerStyle, t),
-      controlBackgroundColor: Color.lerp(controlBackgroundColor, other.controlBackgroundColor, t),
-      controlForegroundColor: Color.lerp(controlForegroundColor, other.controlForegroundColor, t),
-      activeControlBackgroundColor: Color.lerp(
-        activeControlBackgroundColor,
-        other.activeControlBackgroundColor,
-        t,
-      ),
-      activeControlForegroundColor: Color.lerp(
-        activeControlForegroundColor,
-        other.activeControlForegroundColor,
-        t,
-      ),
-      endCallBackgroundColor: Color.lerp(endCallBackgroundColor, other.endCallBackgroundColor, t),
-      endCallForegroundColor: Color.lerp(endCallForegroundColor, other.endCallForegroundColor, t),
-      contentPadding: EdgeInsetsGeometry.lerp(contentPadding, other.contentPadding, t),
-      controlSpacing: lerpDouble(controlSpacing, other.controlSpacing, t),
-    );
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is VoiceTheme &&
-        listEquals(other.agentColors, agentColors) &&
-        listEquals(other.userColors, userColors) &&
-        other.captionBackgroundColor == captionBackgroundColor &&
-        other.captionTextStyle == captionTextStyle &&
-        other.captionSpeakerStyle == captionSpeakerStyle &&
-        other.controlBackgroundColor == controlBackgroundColor &&
-        other.controlForegroundColor == controlForegroundColor &&
-        other.activeControlBackgroundColor == activeControlBackgroundColor &&
-        other.activeControlForegroundColor == activeControlForegroundColor &&
-        other.endCallBackgroundColor == endCallBackgroundColor &&
-        other.endCallForegroundColor == endCallForegroundColor &&
-        other.contentPadding == contentPadding &&
-        other.controlSpacing == controlSpacing;
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    agentColors == null ? null : Object.hashAll(agentColors!),
-    userColors == null ? null : Object.hashAll(userColors!),
-    captionBackgroundColor,
-    captionTextStyle,
-    captionSpeakerStyle,
-    controlBackgroundColor,
-    controlForegroundColor,
-    activeControlBackgroundColor,
-    activeControlForegroundColor,
-    endCallBackgroundColor,
-    endCallForegroundColor,
-    contentPadding,
-    controlSpacing,
-  );
-}
-
-List<Color>? _lerpColorList(List<Color>? a, List<Color>? b, double t) {
-  if (a == null && b == null) return null;
-  if (a == null || b == null) return t < 0.5 ? a : b;
-  if (a.length != b.length) return t < 0.5 ? a : b;
-  return [for (var i = 0; i < a.length; i++) Color.lerp(a[i], b[i], t) ?? (t < 0.5 ? a[i] : b[i])];
+  /// Returns the [VoiceTheme] registered on the nearest [Theme], or an empty one, whose every
+  /// component falls back to the Stream design tokens.
+  static VoiceTheme of(BuildContext context) =>
+      Theme.of(context).extension<VoiceTheme>() ?? const VoiceTheme();
 }

@@ -76,6 +76,7 @@ void main() {
       },
       owned: const {
         'rtc': ['image'],
+        'ui': ['theme_extensions_builder_annotation'],
       },
       expectedTopLevelExports: const {
         'lib/stream_agents_voice.dart': [

@@ -12,9 +12,10 @@ import 'package:stream_agents_voice/src/state/state.dart';
 import 'voice_builder.dart';
 import 'voice_camera_preview.dart';
 import 'voice_captions.dart';
-import 'voice_theme.dart';
+import 'voice_controls_theme.dart';
 import 'voice_tool_approval_card.dart';
 import 'voice_tool_calls.dart';
+import 'voice_visualization_theme.dart';
 import 'voice_visualizations.dart';
 
 /// Visual style for the voice agent visualizer in [VoiceView] and [VoiceIndicator].
@@ -46,6 +47,7 @@ class VoiceView extends StatefulWidget {
     this.autoStart = false,
     this.onRequestPermission,
     this.backgroundColor,
+    this.padding,
     this.topBarBuilder,
     this.showCameraPreview = true,
     this.showCaptions = true,
@@ -76,6 +78,9 @@ class VoiceView extends StatefulWidget {
 
   /// Optional background color wrapping the voice view.
   final Color? backgroundColor;
+
+  /// Padding around the view's content. Defaults to `spacingMd`, 16.
+  final EdgeInsetsGeometry? padding;
 
   /// Optional top bar widget placed above the camera preview and visualizer.
   final Widget Function(BuildContext context, VoiceSnapshot snapshot)? topBarBuilder;
@@ -204,8 +209,7 @@ class _VoiceViewState extends State<VoiceView> {
   Widget build(BuildContext context) {
     final voice = widget.voice;
     final colors = context.streamColorScheme;
-    final voiceTheme = VoiceTheme.of(context);
-    final padding = voiceTheme.contentPadding ?? const EdgeInsets.all(16);
+    final padding = widget.padding ?? EdgeInsets.all(context.streamSpacing.md);
 
     final Widget? cameraWidget;
     if (!widget.showCameraPreview) {
@@ -405,10 +409,9 @@ class VoiceIndicator extends StatelessWidget {
     final effectiveLevel = rawLevel != null && rawLevel.isFinite ? rawLevel.clamp(0.0, 1.0) : null;
     final label = statusLabel?.trim() ?? '';
 
-    final voiceTheme = VoiceTheme.of(context);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final resolvedColors =
-        colors ?? (isUserSpeaking ? voiceTheme.userColors : voiceTheme.agentColors);
+        colors ?? VoiceVisualizationTheme.paletteOf(context, listening: isUserSpeaking);
 
     // VoiceVisualizationDriver smooths audioLevel internally at 60 Hz; pass directly without
     // spawning a redundant TweenAnimationBuilder.
@@ -504,15 +507,24 @@ class VoiceControls extends StatelessWidget {
     required bool isMuted,
     required bool isCameraEnabled,
   }) {
-    final voiceTheme = VoiceTheme.of(context);
-    final spacing = voiceTheme.controlSpacing ?? 24;
-    final defaultBg = voiceTheme.controlBackgroundColor ?? Colors.grey.shade200;
-    final defaultFg = voiceTheme.controlForegroundColor ?? Colors.black87;
-    final activeBg =
-        voiceTheme.activeControlBackgroundColor ?? context.streamColorScheme.accentPrimary;
-    final activeFg = voiceTheme.activeControlForegroundColor ?? Colors.white;
-    final endBg = voiceTheme.endCallBackgroundColor ?? Colors.red;
-    final endFg = voiceTheme.endCallForegroundColor ?? Colors.white;
+    final theme = VoiceControlsTheme.of(context);
+    final colors = context.streamColorScheme;
+    final spacing = theme.spacing ?? context.streamSpacing.xl;
+    final defaultBg = theme.backgroundColor ?? colors.backgroundSurface;
+    final defaultFg = theme.foregroundColor ?? colors.textPrimary;
+    final activeBg = theme.activeBackgroundColor ?? colors.accentPrimary;
+    final activeFg =
+        theme.activeForegroundColor ??
+        switch (theme.activeBackgroundColor) {
+          // ignore: invalid_use_of_internal_member
+          final background? => contrastingForeground(background),
+          null => colors.textOnAccent,
+        };
+    final endBg = theme.endCallBackgroundColor ?? colors.accentError;
+    final endFg =
+        theme.endCallForegroundColor ??
+        // ignore: invalid_use_of_internal_member
+        contrastingForeground(endBg);
 
     if (showStartWhenIdle && !isJoined && !isStarting) {
       final handleStart = onStart ?? () => unawaited(voice.start());

@@ -2,14 +2,23 @@
 
 💥 Breaking
 
-- `VoiceTheme.of` derives its defaults from the Stream design tokens of the ambient `StreamTheme`, rather than from `AITheme`'s colors, which are gone: an app's own `accentPrimary` tints the voice orb. See `stream_agents_ui`'s changelog to migrate.
+- The voice widgets take their colors from Stream's design tokens, the ambient `StreamTheme`, rather than from `AITheme`'s colors, which are gone. See `stream_agents_ui`'s changelog to migrate.
+- `VoiceTheme` holds the voice components' themes, and `VoiceTheme.of` returns the registered theme, or an empty one, rather than one with every field filled in:
+  - `visualizationTheme`, a `VoiceVisualizationThemeData`: `agentColors` is `colors` and `userColors` is `listeningColors`.
+  - `captionsTheme`, a `VoiceCaptionsThemeData`: `captionBackgroundColor` is `backgroundColor`, `captionTextStyle` is `textStyle` and `captionSpeakerStyle` is `speakerStyle`.
+  - `controlsTheme`, a `VoiceControlsThemeData`: `controlBackgroundColor` is `backgroundColor`, `controlForegroundColor` is `foregroundColor`, `activeControlBackgroundColor` is `activeBackgroundColor`, `activeControlForegroundColor` is `activeForegroundColor`, `endCallBackgroundColor` and `endCallForegroundColor` keep their names, and `controlSpacing` is `spacing`.
+  - `contentPadding` is `VoiceView.padding`.
+  - `VoiceTheme.maybeOf`, `defaultAgentColors`, `defaultDarkAgentColors`, `defaultUserColors` and `defaultDarkUserColors` are removed. `VoiceVisualizationTheme.paletteOf` gives the palette a visualization takes, for an app's own `VoiceGlow` or `VoiceWave`.
 
 ✅ Added
 
+- `VoiceVisualizationTheme`, `VoiceCaptionsTheme` and `VoiceControlsTheme` override the voice components' themes for the widgets below them.
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
 
 🔄 Changed
 
+- The voice palette follows iOS: `accentPrimary` while the agent idles, listens, thinks or speaks, and `accentError` with `accentWarning` while the person speaks, rather than Stream's blue gradients and navy.
+- Captions sit on `backgroundOverlayDarkStrong`, with `captionDefault` text.
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 
 🐞 Fixed

@@ -43,12 +43,12 @@ class AssistantApp extends StatelessWidget {
           theme: ThemeData(
             brightness: Brightness.light,
             scaffoldBackgroundColor: light.colorScheme.backgroundApp,
-            extensions: [light, brand.voiceTheme],
+            extensions: [light],
           ),
           darkTheme: ThemeData(
             brightness: Brightness.dark,
             scaffoldBackgroundColor: dark.colorScheme.backgroundApp,
-            extensions: [dark, brand.voiceTheme],
+            extensions: [dark],
           ),
           home: Assistant.streamApiKey.isEmpty
               ? const _NoKey()

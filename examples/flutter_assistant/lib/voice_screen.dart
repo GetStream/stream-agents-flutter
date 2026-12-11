@@ -185,7 +185,6 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
     final text = context.streamTextTheme;
-    final voiceTheme = VoiceTheme.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
@@ -242,9 +241,10 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
                                   aspectRatio: 1,
                                   child: VoiceGlow(
                                     state: snapshot.agentState,
-                                    colors: snapshot.isUserSpeaking
-                                        ? voiceTheme.userColors
-                                        : voiceTheme.agentColors,
+                                    colors: VoiceVisualizationTheme.paletteOf(
+                                      context,
+                                      listening: snapshot.isUserSpeaking,
+                                    ),
                                     audioLevel: snapshot.presence.audioLevel,
                                   ),
                                 ),

@@ -6,8 +6,8 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_captions.dart';
-import 'voice_theme.dart';
 import 'voice_view.dart';
+import 'voice_visualization_theme.dart';
 import 'voice_visualizations.dart';
 
 class _PreviewHost<T extends ChangeNotifier> extends StatefulWidget {
@@ -57,8 +57,7 @@ Widget _voiceStatePreview({
   return _previewFrame(
     child: Builder(
       builder: (context) {
-        final voiceTheme = VoiceTheme.of(context);
-        final colors = isUserSpeaking ? voiceTheme.userColors : voiceTheme.agentColors;
+        final colors = VoiceVisualizationTheme.paletteOf(context, listening: isUserSpeaking);
         return Column(
           mainAxisSize: MainAxisSize.min,
           spacing: 12,
