@@ -57,10 +57,10 @@ void main() {
     var reads = 0;
     final attachment = ComposerAttachment.fromLoader(
       name: 'photo.png',
-      readBytes: () async {
+      readBytes: () {
         reads++;
         if (reads == 1) throw StateError('gone');
-        return _png;
+        return Future.syncValue(_png);
       },
     );
 
@@ -69,6 +69,24 @@ void main() {
     expect(await attachment.readAsBytes(), _png);
     expect(reads, 2);
     expect(attachment.toMessageAttachment().bytes, _png);
+  });
+
+  testWidgets('a sent photo that cannot be decoded shows a broken image', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UserMessageItem(
+            text: '',
+            attachments: [
+              MessageAttachment.image(bytes: Uint8List.fromList([1, 2, 3])),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
   });
 
   testWidgets('the composer shows a photo picked as a file once it is read', (tester) async {

@@ -98,6 +98,9 @@ class MessageList extends StatefulWidget {
   final Widget? footer;
 
   /// Optional widget shown centered when the conversation has no messages or pending message.
+  ///
+  /// It scrolls once it is taller than the room it has, so it is laid out with unbounded height:
+  /// it cannot use [Expanded], [Spacer] or a [ListView] that is not shrink-wrapped.
   final Widget? emptyContent;
 
   /// Space around the message turns.
