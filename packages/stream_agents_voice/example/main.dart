@@ -61,7 +61,7 @@ class _ExampleState extends State<Example> {
       controller: _session,
       suggestions: const ['Where is order A-1042?'],
       composerTrailingBuilder: (context) => IconButton.filled(
-        tooltip: AITranslations.of(context).startVoice,
+        tooltip: VoiceTranslations.of(context).talk,
         onPressed: _openVoice,
         icon: const Icon(Icons.graphic_eq_rounded),
       ),
