@@ -194,7 +194,12 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
           controller: _voice,
           builder: (context, snapshot, _) {
             final failure = _failureText(snapshot.failure);
-            final statusLabel = snapshot.statusLabel.isEmpty ? ' ' : snapshot.statusLabel;
+            final status = voiceStatusLabel(
+              snapshot.presence,
+              VoiceTranslations.of(context),
+              isJoined: snapshot.isJoined,
+            );
+            final statusLabel = status.isEmpty ? ' ' : status;
 
             return Column(
               spacing: 16,

@@ -239,14 +239,6 @@ WidgetbookComponent _buildVoiceViewComponent() => WidgetbookComponent(
           audioLevel: audioLevel,
         );
 
-        final statusLabel = switch (agentState) {
-          VoiceAgentState.idle => 'Ready',
-          VoiceAgentState.connecting => 'Connecting',
-          VoiceAgentState.listening => 'Listening',
-          VoiceAgentState.thinking => 'Thinking',
-          VoiceAgentState.speaking => 'Speaking',
-        };
-
         return Scaffold(
           body: PreviewControllerHost<VoiceController, Object>(
             config: config,
@@ -258,7 +250,6 @@ WidgetbookComponent _buildVoiceViewComponent() => WidgetbookComponent(
               isCameraEnabled: isCameraEnabled,
               presence: VoicePresence(
                 agentState: agentState,
-                statusLabel: statusLabel,
                 speaker: audioLevel == null
                     ? null
                     : VoiceSpeaker(isUser: isUserSpeaking, level: audioLevel),
@@ -363,7 +354,6 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
             isJoined: true,
             presence: const VoicePresence(
               agentState: VoiceAgentState.listening,
-              statusLabel: 'Listening',
               speaker: VoiceSpeaker(isUser: true, level: 0.42),
             ),
           ),
@@ -391,7 +381,10 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      Text('agentState: ${snapshot.agentState.name} (${snapshot.statusLabel})'),
+                      Text(
+                        'agentState: ${snapshot.agentState.name} '
+                        '(${voiceStatusLabel(snapshot.presence, VoiceTranslations.of(context), isJoined: snapshot.isJoined)})',
+                      ),
                       Text('isJoined: ${snapshot.isJoined} · isMuted: ${snapshot.isMuted}'),
                       Text('audioLevel: ${snapshot.audioLevel.toStringAsFixed(2)}'),
                       const SizedBox(height: 6),
