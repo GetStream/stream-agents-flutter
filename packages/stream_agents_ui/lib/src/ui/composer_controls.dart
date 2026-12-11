@@ -33,7 +33,7 @@ class ComposerActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isGenerating && !canSend) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 4, 5, 5),
+      padding: const EdgeInsets.fromLTRB(0, 6, 6, 6),
       child: Semantics(
         button: true,
         label: isGenerating

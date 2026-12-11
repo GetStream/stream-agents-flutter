@@ -488,7 +488,7 @@ class _MessageComposerState extends State<MessageComposer> {
                               hintStyle: placeholderStyle,
                               border: InputBorder.none,
                               isDense: true,
-                              contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                              contentPadding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
                             ),
                             onSubmitted: widget.textInputAction == TextInputAction.send
                                 ? (_) {
@@ -506,20 +506,17 @@ class _MessageComposerState extends State<MessageComposer> {
                   if (widget.onDictate case final dictate?)
                     ListenableBuilder(
                       listenable: _controlsEnabledListenable,
-                      builder: (context, _) => Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: IconButton(
-                          tooltip: widget.isDictating
-                              ? AITranslations.of(context).stopDictation
-                              : AITranslations.of(context).startDictation,
-                          onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
-                              ? dictate
-                              : null,
-                          icon: Icon(
-                            widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
-                            color: widget.isDictating ? colors.accentError : iconColor,
-                            size: 20,
-                          ),
+                      builder: (context, _) => IconButton(
+                        tooltip: widget.isDictating
+                            ? AITranslations.of(context).stopDictation
+                            : AITranslations.of(context).startDictation,
+                        onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
+                            ? dictate
+                            : null,
+                        icon: Icon(
+                          widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
+                          color: widget.isDictating ? colors.accentError : iconColor,
+                          size: 20,
                         ),
                       ),
                     ),
@@ -566,24 +563,21 @@ class _MessageComposerState extends State<MessageComposer> {
               link: _menuLink,
               child: ListenableBuilder(
                 listenable: _controlsEnabledListenable,
-                builder: (context, _) => Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: const CircleBorder(),
-                      shadows: context.streamBoxShadow.elevation1,
-                    ),
-                    child: Material(
-                      color: attachmentButtonColor,
-                      shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
-                      clipBehavior: Clip.antiAlias,
-                      child: IconButton(
-                        tooltip: AITranslations.of(context).addAttachment,
-                        onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
-                            ? _toggleMenu
-                            : null,
-                        icon: Icon(context.streamIcons.plus, size: 20, color: iconColor),
-                      ),
+                builder: (context, _) => DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: const CircleBorder(),
+                    shadows: context.streamBoxShadow.elevation1,
+                  ),
+                  child: Material(
+                    color: attachmentButtonColor,
+                    shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
+                    clipBehavior: Clip.antiAlias,
+                    child: IconButton(
+                      tooltip: AITranslations.of(context).addAttachment,
+                      onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
+                          ? _toggleMenu
+                          : null,
+                      icon: Icon(context.streamIcons.plus, size: 20, color: iconColor),
                     ),
                   ),
                 ),
