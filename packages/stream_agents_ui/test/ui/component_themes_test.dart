@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 import 'package:stream_core_flutter/core.dart' show StreamColorScheme, StreamTheme;
@@ -66,6 +67,39 @@ void main() {
 
       await tester.pumpWidget(_app(aiTheme: global, child: build()));
       expect(fill(tester), _red);
+    });
+
+    testWidgets('a send color of its own gets an icon that reads on it', (tester) async {
+      composer.text = 'Hello';
+      await tester.pumpWidget(
+        _app(
+          aiTheme: const AITheme(
+            composerTheme: ComposerThemeData(sendButtonBackgroundColor: Color(0xFFFFEB3B)),
+          ),
+          child: build(),
+        ),
+      );
+      final icon = tester.widget<Icon>(
+        find.descendant(of: find.bySemanticsLabel('Send message'), matching: find.byType(Icon)),
+      );
+      expect(icon.color, Colors.black);
+    });
+
+    testWidgets("a local theme recolors the selected chat option's chip", (tester) async {
+      const option = ChatOption(id: 'think', text: 'Think harder');
+      composer.selectChatOption(option);
+      await tester.pumpWidget(
+        _app(
+          child: ComposerTheme(
+            data: const ComposerThemeData(chatOptionBackgroundColor: _green),
+            child: build(),
+          ),
+        ),
+      );
+      final chip = tester.widget<DecoratedBox>(
+        find.ancestor(of: find.text('Think harder'), matching: find.byType(DecoratedBox)).first,
+      );
+      expect((chip.decoration as ShapeDecoration).color, _green);
     });
 
     testWidgets('the default follows the StreamTheme', (tester) async {

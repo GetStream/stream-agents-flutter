@@ -36,7 +36,8 @@ class ComposerTheme extends InheritedTheme {
   bool updateShouldNotify(ComposerTheme oldWidget) => data != oldWidget.data;
 }
 
-/// Colors of [MessageComposer], set through [AITheme.composerTheme] or a [ComposerTheme].
+/// Colors and text styles of [MessageComposer], set through [AITheme.composerTheme] or a
+/// [ComposerTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token the Agent SDK design
 /// uses for it, from the ambient `StreamTheme`, so it follows the app's brightness and brand.
@@ -47,9 +48,14 @@ class ComposerThemeData with _$ComposerThemeData {
   const ComposerThemeData({
     this.backgroundColor,
     this.borderColor,
+    this.textStyle,
+    this.placeholderStyle,
     this.iconColor,
+    this.attachmentButtonBackgroundColor,
     this.sendButtonBackgroundColor,
     this.sendButtonIconColor,
+    this.chatOptionBackgroundColor,
+    this.chatOptionTextStyle,
   });
 
   /// Fill of the text field. Defaults to `backgroundElevation1`.
@@ -58,8 +64,17 @@ class ComposerThemeData with _$ComposerThemeData {
   /// Edge of the text field and of the `+` button. Defaults to `borderDefault`.
   final Color? borderColor;
 
+  /// What is typed in the text field. Laid over `bodyDefault` in `textPrimary`.
+  final TextStyle? textStyle;
+
+  /// The hint in the empty text field. Laid over `bodyDefault` in `textTertiary`.
+  final TextStyle? placeholderStyle;
+
   /// The `+` and dictation buttons. Defaults to `textPrimary`.
   final Color? iconColor;
+
+  /// Fill of the `+` button. Defaults to `backgroundElevation1`.
+  final Color? attachmentButtonBackgroundColor;
 
   /// Fill of the send button, and of the stop button it turns into while the agent replies.
   /// Defaults to `accentPrimary`.
@@ -68,6 +83,13 @@ class ComposerThemeData with _$ComposerThemeData {
   /// Icon of the send and stop buttons. Defaults to `textOnAccent`, or to black or white,
   /// whichever reads on [sendButtonBackgroundColor] when that is set.
   final Color? sendButtonIconColor;
+
+  /// Fill of the chip of the selected chat option. Defaults to `backgroundInverse`.
+  final Color? chatOptionBackgroundColor;
+
+  /// Label of the chip of the selected chat option. Laid over `metadataEmphasis` in
+  /// `textOnInverse`.
+  final TextStyle? chatOptionTextStyle;
 
   /// Linearly interpolates between two composer themes.
   static ComposerThemeData? lerp(ComposerThemeData? a, ComposerThemeData? b, double t) =>

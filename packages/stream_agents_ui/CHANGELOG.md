@@ -58,6 +58,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   filled error icon, the message in the primary text color at 13, and Retry and Dismiss as text
   buttons.
 - `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and an edge in `borderDefault`, `#565656` in dark mode.
+- `MessageComposer` follows the Agent SDK design further: its text is `bodyDefault` (17 on iOS) rather than 15, the `+` button sits on `backgroundElevation1`, the selected chat option is an inverse chip, and the field's shadow is the design's elevation-3.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 
@@ -71,6 +72,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design.
 - `ComposerTheme` overrides `MessageComposer`'s colors for the widgets below it, on top of `AITheme.composerTheme`.
+- `ComposerThemeData` gains `textStyle`, `placeholderStyle`, `attachmentButtonBackgroundColor`, `chatOptionBackgroundColor` and `chatOptionTextStyle`.
 
 🐞 Fixed
 

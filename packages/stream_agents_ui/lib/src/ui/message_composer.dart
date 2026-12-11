@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart'
-    show StreamColorScheme, StreamIconData, StreamThemeExtension;
+    show StreamColorScheme, StreamIconData, StreamTextTheme, StreamThemeExtension;
 
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
@@ -353,6 +353,10 @@ class _MessageComposerState extends State<MessageComposer> {
         widget.fillColor ?? composerTheme.backgroundColor ?? defaults.backgroundColor;
     final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? defaults.borderColor;
     final iconColor = composerTheme.iconColor ?? defaults.iconColor;
+    final textStyle = defaults.textStyle.merge(composerTheme.textStyle);
+    final placeholderStyle = defaults.placeholderStyle.merge(composerTheme.placeholderStyle);
+    final attachmentButtonColor =
+        composerTheme.attachmentButtonBackgroundColor ?? defaults.attachmentButtonBackgroundColor;
     final sendColor = composerTheme.sendButtonBackgroundColor ?? defaults.sendButtonBackgroundColor;
     final actionFg =
         composerTheme.sendButtonIconColor ??
@@ -363,12 +367,12 @@ class _MessageComposerState extends State<MessageComposer> {
 
     // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
     // and its edge rather than over them.
-    const pillRadius = BorderRadius.all(Radius.circular(24));
+    final pillRadius = BorderRadius.all(context.streamRadius.xxxl);
     Widget inputPill = DecoratedBox(
       decoration: BoxDecoration(
         color: effectiveFill,
         borderRadius: pillRadius,
-        boxShadow: const [BoxShadow(color: Color(0x29000000), offset: Offset(0, 4), blurRadius: 6)],
+        boxShadow: context.streamBoxShadow.elevation3,
       ),
       child: ClipRRect(
         borderRadius: pillRadius,
@@ -398,6 +402,12 @@ class _MessageComposerState extends State<MessageComposer> {
                           alignment: AlignmentDirectional.centerStart,
                           child: SelectedOptionChip(
                             option: option,
+                            backgroundColor:
+                                composerTheme.chatOptionBackgroundColor ??
+                                defaults.chatOptionBackgroundColor,
+                            textStyle: defaults.chatOptionTextStyle.merge(
+                              composerTheme.chatOptionTextStyle,
+                            ),
                             onClear: () => composer.selectChatOption(null),
                           ),
                         ),
@@ -420,10 +430,10 @@ class _MessageComposerState extends State<MessageComposer> {
                             maxLines: widget.maxLines,
                             textInputAction: widget.textInputAction,
                             textCapitalization: TextCapitalization.sentences,
-                            style: TextStyle(color: colors.textPrimary, fontSize: 15, height: 1.4),
+                            style: textStyle,
                             decoration: InputDecoration(
                               hintText: widget.hintText ?? 'Ask anything…',
-                              hintStyle: TextStyle(color: colors.textTertiary),
+                              hintStyle: placeholderStyle,
                               border: InputBorder.none,
                               isDense: true,
                               contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
@@ -500,7 +510,7 @@ class _MessageComposerState extends State<MessageComposer> {
             builder: (context, _) => Padding(
               padding: const EdgeInsets.only(bottom: 3),
               child: Material(
-                color: colors.backgroundSurfaceSubtle,
+                color: attachmentButtonColor,
                 shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
                 clipBehavior: Clip.antiAlias,
                 child: IconButton(
@@ -537,9 +547,12 @@ class _MessageComposerState extends State<MessageComposer> {
 }
 
 class _ComposerDefaults extends ComposerThemeData {
-  _ComposerDefaults(BuildContext context) : _colors = context.streamColorScheme;
+  _ComposerDefaults(BuildContext context)
+    : _colors = context.streamColorScheme,
+      _textTheme = context.streamTextTheme;
 
   final StreamColorScheme _colors;
+  final StreamTextTheme _textTheme;
 
   @override
   Color get backgroundColor => _colors.backgroundElevation1;
@@ -548,11 +561,27 @@ class _ComposerDefaults extends ComposerThemeData {
   Color get borderColor => _colors.borderDefault;
 
   @override
+  TextStyle get textStyle => _textTheme.bodyDefault.copyWith(color: _colors.textPrimary);
+
+  @override
+  TextStyle get placeholderStyle => _textTheme.bodyDefault.copyWith(color: _colors.textTertiary);
+
+  @override
   Color get iconColor => _colors.textPrimary;
+
+  @override
+  Color get attachmentButtonBackgroundColor => _colors.backgroundElevation1;
 
   @override
   Color get sendButtonBackgroundColor => _colors.accentPrimary;
 
   @override
   Color get sendButtonIconColor => _colors.textOnAccent;
+
+  @override
+  Color get chatOptionBackgroundColor => _colors.backgroundInverse;
+
+  @override
+  TextStyle get chatOptionTextStyle =>
+      _textTheme.metadataEmphasis.copyWith(color: _colors.textOnInverse);
 }

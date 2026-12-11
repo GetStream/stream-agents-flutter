@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart' show StreamIconData, StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart' show StreamIconData;
 
 /// The composer's send button, which turns into a stop button while the agent replies.
 ///
@@ -61,39 +61,37 @@ class ComposerActionButton extends StatelessWidget {
 /// The chip for the selected chat option above the composer's text, with a clear button.
 @internal
 class SelectedOptionChip extends StatelessWidget {
-  const SelectedOptionChip({super.key, required this.option, required this.onClear});
+  const SelectedOptionChip({
+    super.key,
+    required this.option,
+    required this.backgroundColor,
+    required this.textStyle,
+    required this.onClear,
+  });
 
   final ChatOption option;
+  final Color backgroundColor;
+  final TextStyle textStyle;
   final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.streamColorScheme;
+    final foreground = textStyle.color;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.accentPrimary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: ShapeDecoration(color: backgroundColor, shape: const StadiumBorder()),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            if (option.icon case final icon?) Icon(icon, size: 14, color: colors.accentPrimary),
-            Text(
-              option.text,
-              style: TextStyle(
-                color: colors.accentPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            if (option.icon case final icon?) Icon(icon, size: 14, color: foreground),
+            Text(option.text, style: textStyle),
             GestureDetector(
               onTap: onClear,
               child: Padding(
                 padding: const EdgeInsets.all(2),
-                child: Icon(Icons.close_rounded, size: 14, color: colors.accentPrimary),
+                child: Icon(Icons.close_rounded, size: 14, color: foreground),
               ),
             ),
           ],
