@@ -101,10 +101,6 @@ abstract class AITranslations {
   /// What stops dictating a question.
   String get stopDictation;
 
-  /// What starts talking to the agent: the label for the app's own voice button, such as one
-  /// built with `AgentSessionView.composerTrailingBuilder`.
-  String get startVoice;
-
   /// What sends a question.
   String get sendMessage;
 
@@ -278,9 +274,6 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get stopDictation => 'Stop dictation';
-
-  @override
-  String get startVoice => 'Start voice';
 
   @override
   String get sendMessage => 'Send';
