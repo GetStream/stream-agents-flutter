@@ -7,7 +7,7 @@
   - Removed its token fields (`backgroundColor`, `surfaceColor`, `surfaceSubtleColor`, `borderColor`, `borderSubtleColor`, `primaryColor`, `onPrimaryColor`, `textPrimaryColor`, `textSecondaryColor`, `textTertiaryColor`, `errorColor`, `successColor`, `warningColor`), its `AITheme.light()`, `AITheme.dark()` and `AITheme.brand()` factories, `AITheme.maybeOf` and `toThemeData()`.
   - The composer's colors moved to `AITheme.composerTheme`, a `ComposerThemeData`: `composerFillColor` is `backgroundColor`, `composerBorderColor` is `borderColor`, `composerIconColor` is `iconColor`, `composerSendColor` is `sendButtonBackgroundColor`, `composerActionForegroundColor` is `sendButtonIconColor` (which, left unset, is black or white to read on a `sendButtonBackgroundColor` of the app's own). `composerStopColor` is gone: the stop button takes the send button's colors, as in the Agent SDK design.
   - `AITheme.of` returns the registered theme, or an empty one, rather than one with every field filled in.
-- `VoiceTheme.of` derives its defaults from the Stream tokens: an app's own `accentPrimary` tints the voice orb, where `AITheme.brand` used to.
+- `VoiceTheme.of` derives its defaults from the Stream tokens: an `accentPrimary` that differs from the default one tints the voice orb, where `AITheme.brand` used to. The orb no longer takes a second color from a brand's `ColorScheme.secondary`: set `VoiceTheme.agentColors` for that.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or build it with the new `AgentSessionView.composerTrailingBuilder`.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
@@ -84,13 +84,18 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - A failed load of older messages shows in the error banner.
 - `AgentSessionView.composerTrailingBuilder`, which builds a widget placed after the default
   composer's field.
-- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
+- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
+  message when the app gives no empty content: "How can I help?" / "Ask anything to start the
+  conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
 
 🔄 Changed
 
-- `MessageComposer`'s send button shows only when there is text or a photo to send, rather than faded.
+- `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded. With `allowSendWhileGenerating`, there is no stop button.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
+- `MessageList` and `AgentSessionView` show `DefaultSessionEmptyState` before the first message,
+  where they were blank. To keep them blank, pass `emptyContent: const SizedBox.shrink()` to
+  `MessageList`, or `emptyBuilder: (_) => const SizedBox.shrink()` to `AgentSessionView`.
 - Finished tool calls go once the agent writes; a reply keeps its failures.
 - A Stream Chat failure reads as its own message instead of its fields:
   "could not get through: Connect failed with error: "api_key not valid"" rather than a

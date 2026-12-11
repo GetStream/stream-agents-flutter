@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+import 'package:stream_core_flutter/core.dart' show StreamColorScheme;
 
 // A valid 1x1 transparent PNG.
 final _png = base64Decode(
@@ -57,10 +58,10 @@ void main() {
     var reads = 0;
     final attachment = ComposerAttachment.fromLoader(
       name: 'photo.png',
-      readBytes: () async {
+      readBytes: () {
         reads++;
         if (reads == 1) throw StateError('gone');
-        return _png;
+        return Future.syncValue(_png);
       },
     );
 
@@ -69,6 +70,24 @@ void main() {
     expect(await attachment.readAsBytes(), _png);
     expect(reads, 2);
     expect(attachment.toMessageAttachment().bytes, _png);
+  });
+
+  testWidgets('a sent photo that cannot be decoded shows a broken image', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UserMessageItem(
+            text: '',
+            attachments: [
+              MessageAttachment.image(bytes: Uint8List.fromList([1, 2, 3])),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
   });
 
   testWidgets('the composer shows a photo picked as a file once it is read', (tester) async {
@@ -183,6 +202,40 @@ void main() {
       expect(circle.border, Border.all(color: ring, width: 2));
     });
   }
+
+  testWidgets('send shows only with something to send, and stop cancels the reply', (tester) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    var stops = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MessageComposer.standalone(
+            controller: composer,
+            onSend: (_, _, _) {},
+            onStop: () => stops++,
+          ),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Send'), findsNothing);
+
+    composer.text = 'Hello';
+    await tester.pump();
+    expect(find.bySemanticsLabel('Send'), findsOneWidget);
+
+    composer.setGenerating(true);
+    await tester.pump();
+    expect(find.bySemanticsLabel('Send'), findsNothing);
+    final stop = find.bySemanticsLabel('Stop generating');
+    final circle = tester.widget<Material>(
+      find.descendant(of: stop, matching: find.byType(Material)),
+    );
+    expect(circle.color, StreamColorScheme.light().accentPrimary);
+
+    await tester.tap(stop);
+    expect(stops, 1);
+  });
 }
 
 final _removeBadge = find.byWidgetPredicate(

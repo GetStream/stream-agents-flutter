@@ -48,22 +48,26 @@ void main() {
           body: AgentSessionView(
             controller: session,
             suggestions: const ['Where is order A-1042?', 'I need a refund'],
-            onVoicePressed: () {
-              session.voice.start();
-              Navigator.of(context)
-                  .push<void>(
-                    MaterialPageRoute(
-                      builder: (route) => Scaffold(
-                        body: VoiceView(
-                          voice: session.voice,
-                          visual: VoiceVisual.glow,
-                          onClose: () => Navigator.pop(route),
+            composerTrailingBuilder: (context) => IconButton.filled(
+              tooltip: AITranslations.of(context).startVoice,
+              icon: const Icon(Icons.graphic_eq_rounded),
+              onPressed: () {
+                session.voice.start();
+                Navigator.of(context)
+                    .push<void>(
+                      MaterialPageRoute(
+                        builder: (route) => Scaffold(
+                          body: VoiceView(
+                            voice: session.voice,
+                            visual: VoiceVisual.glow,
+                            onClose: () => Navigator.pop(route),
+                          ),
                         ),
                       ),
-                    ),
-                  )
-                  .whenComplete(session.voice.leave);
-            },
+                    )
+                    .whenComplete(session.voice.leave);
+              },
+            ),
           ),
         ),
       ),

@@ -54,16 +54,17 @@ class AITheme extends ThemeExtension<AITheme> {
   /// Text style of the assistant's replies. Its color defaults to `textPrimary`.
   final TextStyle? assistantTextStyle;
 
-  /// Background of fenced code blocks, which keep a dark frame in both appearances.
+  /// Background of fenced code blocks, which keep a dark frame in both appearances. Defaults to
+  /// `Color(0xFF16181D)`.
   final Color? codeBlockBackgroundColor;
 
-  /// Header bar of fenced code blocks.
+  /// Header bar of fenced code blocks. Defaults to `Color(0xFF1E2028)`.
   final Color? codeBlockHeaderColor;
 
-  /// Code inside fenced code blocks.
+  /// Code inside fenced code blocks. Defaults to `Color(0xFFE6EDF3)`.
   final Color? codeBlockTextColor;
 
-  /// Language label and copy icon in code block headers.
+  /// Language label and copy icon in code block headers. Defaults to `Color(0xFF9BA3B0)`.
   final Color? codeBlockLabelColor;
 
   /// Rail beside folded or finished reasoning. Defaults to `borderDefault`.

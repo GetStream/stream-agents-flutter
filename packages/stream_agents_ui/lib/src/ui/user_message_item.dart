@@ -134,7 +134,8 @@ class MessageAttachmentsView extends StatelessWidget {
           errorBuilder: (_, _, _) => _brokenImage(colors),
         );
       } else {
-        image = _brokenImage(colors);
+        // A photo that is still being read for sending has neither yet.
+        image = _photoTile(colors, Icons.image_outlined);
       }
 
       return GestureDetector(
@@ -190,11 +191,13 @@ class MessageAttachmentsView extends StatelessWidget {
 
   static const _photoSide = 140.0;
 
-  Widget _brokenImage(StreamColorScheme colors) => Container(
+  Widget _brokenImage(StreamColorScheme colors) => _photoTile(colors, Icons.broken_image_outlined);
+
+  Widget _photoTile(StreamColorScheme colors, IconData icon) => Container(
     width: _photoSide,
     height: _photoSide,
     color: colors.backgroundSurfaceSubtle,
     alignment: Alignment.center,
-    child: Icon(Icons.broken_image_outlined, color: colors.textTertiary),
+    child: Icon(icon, color: colors.textTertiary),
   );
 }
