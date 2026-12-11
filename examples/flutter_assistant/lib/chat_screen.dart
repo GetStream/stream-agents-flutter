@@ -153,7 +153,6 @@ class _ChatScreenState extends State<ChatScreen> {
                             footer: snapshot.status.isAnswering && activity?.text != null
                                 ? AITypingIndicatorView(text: activity!.text!)
                                 : null,
-                            // The list's own padding already keeps it clear of the composer.
                             emptyContent: const _Welcome(),
                             padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + _barHeight),
                           ),
@@ -272,8 +271,6 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 ),
               ),
-            // The composer floats over the conversation in the SDK's own look, the Agent SDK
-            // design's: opaque, with a hairline edge and a soft shadow.
             IgnorePointer(
               ignoring: !snapshot.canSend,
               child: Opacity(
