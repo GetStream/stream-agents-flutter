@@ -187,6 +187,7 @@ class _MenuItemTile extends StatelessWidget {
     );
 
     return Semantics(
+      button: true,
       selected: item.selected,
       child: item.onTap == null ? Opacity(opacity: 0.4, child: tile) : tile,
     );

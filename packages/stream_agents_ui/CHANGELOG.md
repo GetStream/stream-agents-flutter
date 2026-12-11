@@ -33,7 +33,7 @@
 
 - The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or build it with the new `AgentSessionView.composerTrailingBuilder`.
-- `MessageComposer`'s `+` button opens the attach menu of the Agent SDK design rather than a bottom sheet: Camera, where the device has one, then Photos, then the chat options, opening above the button with its first items nearest it. Tapping the button again or anywhere outside closes the menu.
+- `MessageComposer`'s `+` button opens the attach menu of the Agent SDK design rather than a bottom sheet: Camera, where the device has one, then Photos, then the chat options, opening above the button with its first items nearest it. Tapping the button again or anywhere outside, or going back, closes the menu.
 - The `+` button shows by default, and Photos opens the system photo picker for up to what the composer still takes, with no library permission, and Camera the camera, through `image_picker`. An app drops its own picker, or passes it as `onPickAttachments` to use it for Photos instead. Set `enableAttachments: false`, on `MessageComposer` or `AgentSessionView`, to show no `+` button.
 - `stream_agents_ui` depends on `image_picker` and `device_info_plus`. For Camera, an app sets `NSCameraUsageDescription` in its `Info.plist`.
 - `AITranslations.options` and `addPhotos` are gone, for `camera` and `photos`: the `+` button reads `addAttachment` whether or not there are chat options.

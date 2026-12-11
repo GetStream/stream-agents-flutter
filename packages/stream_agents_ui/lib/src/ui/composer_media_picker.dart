@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 
@@ -41,9 +42,15 @@ class ComposerMediaPicker {
   }
 
   /// Opens the camera and returns the photo taken, or `null` if none was.
+  ///
+  /// A camera that can't be opened, such as one the person denied access to, takes none.
   Future<ComposerAttachment?> takePhoto() async {
-    final file = await _picker.pickImage(source: ImageSource.camera);
-    return file == null ? null : _attachment(file);
+    try {
+      final file = await _picker.pickImage(source: ImageSource.camera);
+      return file == null ? null : _attachment(file);
+    } on PlatformException {
+      return null;
+    }
   }
 
   /// Opens the system photo picker for up to [limit] photos and returns them in the order it hands
@@ -52,10 +59,14 @@ class ComposerMediaPicker {
   /// The system photo picker needs no library permission.
   Future<List<ComposerAttachment>> pickPhotos({required int limit}) async {
     if (limit <= 0) return const [];
-    final files = limit == 1
-        ? [?await _picker.pickImage(source: ImageSource.gallery)]
-        : await _picker.pickMultiImage(limit: limit);
-    return [for (final file in files) _attachment(file)];
+    try {
+      final files = limit == 1
+          ? [?await _picker.pickImage(source: ImageSource.gallery)]
+          : await _picker.pickMultiImage(limit: limit);
+      return [for (final file in files) _attachment(file)];
+    } on PlatformException {
+      return const [];
+    }
   }
 
   // Each photo is read only when it is shown or sent, so picking many large ones stays quick.

@@ -2,6 +2,7 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
@@ -35,8 +36,8 @@ typedef AIComposerSendCallback =
 ///
 /// Its `+` button opens the attach menu above it, its first items nearest the button: Camera,
 /// where the device has one, then Photos, which opens the system photo picker, then the
-/// [MessageComposerController.chatOptions]. Tapping the button again or anywhere outside the menu
-/// closes it. Set [enableAttachments] to `false` to show no `+` button.
+/// [MessageComposerController.chatOptions]. Tapping the button again or anywhere outside the menu,
+/// or going back, closes it. Set [enableAttachments] to `false` to show no `+` button.
 ///
 /// It draws no voice button of its own: an app that offers voice puts its own button in
 /// [trailing].
@@ -107,6 +108,8 @@ class MessageComposer extends StatefulWidget {
   final VoidCallback? onStop;
 
   /// Whether the composer shows its `+` button and the attach menu it opens. Defaults to `true`.
+  ///
+  /// The chat options are chosen from that menu, so `false` hides them too.
   final bool enableAttachments;
 
   /// Picks the photos for the attach menu's Photos item in place of the system photo picker, such
@@ -226,7 +229,7 @@ class _MessageComposerState extends State<MessageComposer> {
 
   Future<void> _checkCamera() async {
     final hasCamera = await ComposerMediaPicker.instance.hasCamera();
-    if (mounted) _hasCamera = hasCamera;
+    if (mounted) setState(() => _hasCamera = hasCamera);
   }
 
   @override
@@ -288,7 +291,16 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _closeMenu() {
     if (!_menuOpenNotifier.value) return;
-    _menuController.hide();
+    // An overlay can't be hidden while the tree is building, as it is when a parent disables the
+    // composer.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _closeMenu();
+      });
+      return;
+    }
+    // A `+` button taken out of the tree has already hidden it.
+    if (_menuController.isShowing) _menuController.hide();
     _menuOpenNotifier.value = false;
   }
 
@@ -352,13 +364,7 @@ class _MessageComposerState extends State<MessageComposer> {
     return Stack(
       children: [
         // Catches taps outside the menu, the `+` button's too, which close it.
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _closeMenu,
-            child: const SizedBox.expand(),
-          ),
-        ),
+        ModalBarrier(onDismiss: _closeMenu, semanticsLabel: AITranslations.of(context).dismiss),
         CompositedTransformFollower(
           link: _menuLink,
           targetAnchor: AlignmentDirectional.topStart.resolve(direction),
@@ -603,7 +609,17 @@ class _MessageComposerState extends State<MessageComposer> {
     if (widget.safeArea) {
       content = SafeArea(top: false, child: content);
     }
-    return content;
+    return ValueListenableBuilder<bool>(
+      valueListenable: _menuOpenNotifier,
+      child: content,
+      builder: (context, isMenuOpen, child) => PopScope(
+        canPop: !isMenuOpen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _closeMenu();
+        },
+        child: child!,
+      ),
+    );
   }
 }
 
