@@ -66,8 +66,10 @@ Agents commit and the blob of each file:
 | `examples/flutter_assistant/assets/UIComponents.json` | `examples/voice_agents/assistant/UIComponents.json` | the sample |
 
 `scripts/sync-spec.sh <agents clone> [ref]` copies them again, rewrites `spec/SOURCE` and
-regenerates the client. The `Agents drift` workflow reads the same files from Agents' `main` every
-working day and fails when the SDK no longer agrees with them.
+regenerates the client. Edit the copies only that way: `melos run check:spec` fails on a copy that
+is not the blob `spec/SOURCE` records. The `Agents drift` workflow reads the same files from
+Agents' `main` every working day, all from one commit, and fails when the SDK or the sample no
+longer agrees with them. A failed run opens an `Agents drift` issue, or comments on the open one.
 
 ### Regenerating the OpenAPI Client
 
