@@ -120,7 +120,7 @@ class MessageComposer extends StatefulWidget {
   /// Whether [onDictate] is actively recording dictation (highlights the mic button).
   final bool isDictating;
 
-  /// Optional custom widget placed before the input pill.
+  /// Optional custom widget placed before the input pill, in place of the `+` button.
   final Widget? leading;
 
   /// Optional custom widget placed after the input pill, such as an app's button into voice.
@@ -370,6 +370,42 @@ class _MessageComposerState extends State<MessageComposer> {
     );
   }
 
+  // A 32 circle in a 48 wide cell as tall as a line of the field, at the field's start.
+  Widget _buildAddButton(Color iconColor) => ListenableBuilder(
+    listenable: Listenable.merge([_controlsEnabledListenable, _menuOpenNotifier]),
+    builder: (context, _) {
+      final isOpen = _menuOpenNotifier.value;
+      final enabled = _enabledNotifier.value && !_isGeneratingNotifier.value;
+      return Tooltip(
+        message: AITranslations.of(context).addAttachment,
+        child: InkResponse(
+          onTap: enabled ? _toggleMenu : null,
+          radius: 16,
+          child: SizedBox(
+            width: 48,
+            height: 44,
+            child: Center(
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: isOpen ? context.streamColorScheme.backgroundSelected : null,
+                  shape: const CircleBorder(),
+                ),
+                child: SizedBox.square(
+                  dimension: 32,
+                  child: Icon(
+                    isOpen ? context.streamIcons.xmark : context.streamIcons.plus,
+                    size: 20,
+                    color: iconColor,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey != LogicalKeyboardKey.enter &&
@@ -400,8 +436,6 @@ class _MessageComposerState extends State<MessageComposer> {
     final iconColor = composerTheme.iconColor ?? defaults.iconColor;
     final textStyle = defaults.textStyle.merge(composerTheme.textStyle);
     final placeholderStyle = defaults.placeholderStyle.merge(composerTheme.placeholderStyle);
-    final attachmentButtonColor =
-        composerTheme.attachmentButtonBackgroundColor ?? defaults.attachmentButtonBackgroundColor;
     final sendColor = composerTheme.sendButtonBackgroundColor ?? defaults.sendButtonBackgroundColor;
     final actionFg =
         composerTheme.sendButtonIconColor ??
@@ -461,6 +495,7 @@ class _MessageComposerState extends State<MessageComposer> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
+                  if (showAddButton) _buildAddButton(iconColor),
                   Expanded(
                     child: ValueListenableBuilder<bool>(
                       valueListenable: _enabledNotifier,
@@ -482,7 +517,12 @@ class _MessageComposerState extends State<MessageComposer> {
                               hintStyle: placeholderStyle,
                               border: InputBorder.none,
                               isDense: true,
-                              contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                              contentPadding: EdgeInsetsDirectional.fromSTEB(
+                                showAddButton ? 0 : 16,
+                                12,
+                                8,
+                                12,
+                              ),
                             ),
                             onSubmitted: widget.textInputAction == TextInputAction.send
                                 ? (_) {
@@ -545,48 +585,19 @@ class _MessageComposerState extends State<MessageComposer> {
     if (widget.inputWrapper case final wrap?) {
       inputPill = wrap(context, inputPill);
     }
+    if (showAddButton) {
+      inputPill = OverlayPortal(
+        controller: _menuController,
+        overlayChildBuilder: _buildMenuOverlay,
+        child: CompositedTransformTarget(link: _menuLink, child: inputPill),
+      );
+    }
 
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       spacing: 8,
       children: [
-        if (widget.leading case final customLeading?)
-          customLeading
-        else if (showAddButton)
-          OverlayPortal(
-            controller: _menuController,
-            overlayChildBuilder: _buildMenuOverlay,
-            child: CompositedTransformTarget(
-              link: _menuLink,
-              child: ListenableBuilder(
-                listenable: Listenable.merge([_controlsEnabledListenable, _menuOpenNotifier]),
-                builder: (context, _) {
-                  final isOpen = _menuOpenNotifier.value;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Material(
-                      color: isOpen
-                          ? Color.alphaBlend(colors.backgroundSelected, attachmentButtonColor)
-                          : attachmentButtonColor,
-                      shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
-                      clipBehavior: Clip.antiAlias,
-                      child: IconButton(
-                        tooltip: AITranslations.of(context).addAttachment,
-                        onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
-                            ? _toggleMenu
-                            : null,
-                        icon: Icon(
-                          isOpen ? context.streamIcons.xmark : context.streamIcons.plus,
-                          size: 20,
-                          color: iconColor,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
+        ?widget.leading,
         Expanded(child: inputPill),
         ?widget.trailing,
       ],
@@ -632,9 +643,6 @@ class _ComposerDefaults extends ComposerThemeData {
 
   @override
   Color get iconColor => _colors.textPrimary;
-
-  @override
-  Color get attachmentButtonBackgroundColor => _colors.backgroundElevation1;
 
   @override
   Color get sendButtonBackgroundColor => _colors.accentPrimary;

@@ -39,11 +39,6 @@ mixin _$ComposerThemeData {
         t,
       ),
       iconColor: Color.lerp(a.iconColor, b.iconColor, t),
-      attachmentButtonBackgroundColor: Color.lerp(
-        a.attachmentButtonBackgroundColor,
-        b.attachmentButtonBackgroundColor,
-        t,
-      ),
       sendButtonBackgroundColor: Color.lerp(
         a.sendButtonBackgroundColor,
         b.sendButtonBackgroundColor,
@@ -73,7 +68,6 @@ mixin _$ComposerThemeData {
     TextStyle? textStyle,
     TextStyle? placeholderStyle,
     Color? iconColor,
-    Color? attachmentButtonBackgroundColor,
     Color? sendButtonBackgroundColor,
     Color? sendButtonIconColor,
     Color? chatOptionBackgroundColor,
@@ -87,9 +81,6 @@ mixin _$ComposerThemeData {
       textStyle: textStyle ?? _this.textStyle,
       placeholderStyle: placeholderStyle ?? _this.placeholderStyle,
       iconColor: iconColor ?? _this.iconColor,
-      attachmentButtonBackgroundColor:
-          attachmentButtonBackgroundColor ??
-          _this.attachmentButtonBackgroundColor,
       sendButtonBackgroundColor:
           sendButtonBackgroundColor ?? _this.sendButtonBackgroundColor,
       sendButtonIconColor: sendButtonIconColor ?? _this.sendButtonIconColor,
@@ -118,7 +109,6 @@ mixin _$ComposerThemeData {
           _this.placeholderStyle?.merge(other.placeholderStyle) ??
           other.placeholderStyle,
       iconColor: other.iconColor,
-      attachmentButtonBackgroundColor: other.attachmentButtonBackgroundColor,
       sendButtonBackgroundColor: other.sendButtonBackgroundColor,
       sendButtonIconColor: other.sendButtonIconColor,
       chatOptionBackgroundColor: other.chatOptionBackgroundColor,
@@ -146,8 +136,6 @@ mixin _$ComposerThemeData {
         _other.textStyle == _this.textStyle &&
         _other.placeholderStyle == _this.placeholderStyle &&
         _other.iconColor == _this.iconColor &&
-        _other.attachmentButtonBackgroundColor ==
-            _this.attachmentButtonBackgroundColor &&
         _other.sendButtonBackgroundColor == _this.sendButtonBackgroundColor &&
         _other.sendButtonIconColor == _this.sendButtonIconColor &&
         _other.chatOptionBackgroundColor == _this.chatOptionBackgroundColor &&
@@ -165,7 +153,6 @@ mixin _$ComposerThemeData {
       _this.textStyle,
       _this.placeholderStyle,
       _this.iconColor,
-      _this.attachmentButtonBackgroundColor,
       _this.sendButtonBackgroundColor,
       _this.sendButtonIconColor,
       _this.chatOptionBackgroundColor,
