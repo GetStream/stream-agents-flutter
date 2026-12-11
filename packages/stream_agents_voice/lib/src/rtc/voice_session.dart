@@ -212,6 +212,10 @@ final class VoiceSession {
   VoiceSpeakerTracker? _speakerTracker;
   VoiceCaptionTracker? _captionTracker;
   VoiceSpeaker? _speaker;
+
+  /// The turns there were when the call was joined, written in a chat before it, which are not
+  /// captioned.
+  Set<String> _turnsBeforeCall = const {};
   Timer? _meter;
 
   /// Joins the call from this device.
@@ -291,6 +295,7 @@ final class VoiceSession {
       _isCameraEnabled.value = camera;
       _cameraFacing.value = facing;
       _setFailure(null);
+      _turnsBeforeCall = {for (final turn in session.turns) turn.id};
       _call.value = joined;
       _following = session.stopped.asStream().listen(_hangUpWhenEnded);
       published = joined;
@@ -618,8 +623,9 @@ final class VoiceSession {
 
       if (_caption case final caption?) {
         final tracker = _captionTracker ??= VoiceCaptionTracker(elapsed: () => _clock.elapsed);
+        final turn = session.turns.lastOrNull;
         caption.value = tracker.update(
-          turn: session.turns.lastOrNull,
+          turn: turn == null || _turnsBeforeCall.contains(turn.id) ? null : turn,
           agentIsAudible: agentIsAudible,
           agentIsAnswering: switch (session.state) {
             Responding() || Working() => true,

@@ -377,7 +377,7 @@ final class VoiceController extends ChangeNotifier {
       return null;
     }
     try {
-      await session.startVoice();
+      if (session.session.callId.isEmpty || !session.isOnCall) await session.startVoice();
     } on Object {
       if ((_disposed || generation != _generation) && _endRequested) {
         await session.close().then<void>((_) {}, onError: (Object _) {});
