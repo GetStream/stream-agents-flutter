@@ -4,6 +4,7 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart'
     show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType, StreamThemeExtension;
 
+import 'ai_translations.dart';
 import 'tool_approval_card.dart';
 import 'tool_approval_theme.dart';
 
@@ -62,10 +63,11 @@ class ToolAuthorizationCard extends StatelessWidget {
         authorization.status == AIToolAuthorizationStatus.failed ||
         state is AIToolAuthorizationFailed;
 
+    final translations = AITranslations.of(context);
     final connectLabel =
         authorization.providerName != null && authorization.providerName!.trim().isNotEmpty
-        ? 'Connect ${authorization.providerName!.trim()}'
-        : 'Connect';
+        ? translations.connectTo(authorization.providerName!.trim())
+        : translations.connect;
 
     return Semantics(
       container: true,
@@ -100,7 +102,7 @@ class ToolAuthorizationCard extends StatelessWidget {
                 Text(msg.trim(), style: defaults.messageStyle.merge(theme.messageStyle)),
               if (hasFailed)
                 Text(
-                  'Connection did not finish. Please try again.',
+                  translations.signInFailed,
                   style: defaults.failureStyle.merge(theme.failureStyle),
                 ),
               if (isConnected)
@@ -109,7 +111,7 @@ class ToolAuthorizationCard extends StatelessWidget {
                   children: [
                     Icon(context.streamIcons.checkmark, size: 15, color: colors.accentSuccess),
                     Text(
-                      'Connected',
+                      translations.connected,
                       style: context.streamTextTheme.metadataEmphasis.copyWith(
                         color: colors.accentSuccess,
                       ),
@@ -118,14 +120,14 @@ class ToolAuthorizationCard extends StatelessWidget {
                 )
               else if (isDeclined)
                 Text(
-                  'Declined',
+                  translations.declined,
                   style: context.streamTextTheme.metadataEmphasis.copyWith(
                     color: colors.textSecondary,
                   ),
                 )
               else if (expired)
                 Text(
-                  'This sign-in link has expired.',
+                  translations.signInExpired,
                   style: context.streamTextTheme.metadataDefault.copyWith(
                     color: colors.textSecondary,
                   ),
@@ -149,7 +151,7 @@ class ToolAuthorizationCard extends StatelessWidget {
                                   color: colors.textPrimary,
                                 ),
                               )
-                            : const Text('Not now'),
+                            : Text(translations.notNow),
                       ),
                     if (onConnect != null)
                       StreamButton(

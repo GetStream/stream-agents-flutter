@@ -55,14 +55,14 @@ void main() {
         expect(find.text('UI:voice-ui-turn:openui:root = Card("Flight")'), findsOneWidget);
         expect(find.byTooltip('Mute'), findsOneWidget);
         expect(find.byTooltip('Turn camera on'), findsOneWidget);
-        expect(find.byTooltip('End call'), findsOneWidget);
+        expect(find.byTooltip('Hang up'), findsOneWidget);
 
         await tester.tap(find.byTooltip('Mute'));
         await tester.pump();
         expect(voice.isMuted.value, isTrue);
         expect(find.byTooltip('Unmute'), findsOneWidget);
 
-        await tester.tap(find.byTooltip('End call'));
+        await tester.tap(find.byTooltip('Hang up'));
         await tester.pump();
         expect(closed, isTrue);
 
@@ -256,17 +256,17 @@ void main() {
       expect(permissionChecks, 1);
       expect(voice.isJoined.value, isFalse);
       expect(find.text('VoiceTop:false'), findsOneWidget);
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
 
       allowPermission = true;
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.text('Retry'));
       await tester.pump();
       await tester.pump();
 
       expect(permissionChecks, 2);
       expect(voice.isJoined.value, isTrue);
       expect(find.text('VoiceTop:true'), findsOneWidget);
-      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
 
       // autoStart without onRequestPermission joins immediately on mount.
       await tester.pumpWidget(
@@ -307,7 +307,7 @@ void main() {
       expect(idleVoice.isJoined.value, isTrue);
       expect(find.text('Talk'), findsNothing);
       expect(find.byTooltip('Mute'), findsOneWidget);
-      expect(find.byTooltip('End call'), findsOneWidget);
+      expect(find.byTooltip('Hang up'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -556,7 +556,6 @@ void main() {
       VoiceSnapshot snapshotWithLevel(double level) => VoiceSnapshot(
         presence: VoicePresence(
           agentState: VoiceAgentState.speaking,
-          statusLabel: 'Speaking',
           speaker: VoiceSpeaker(isUser: false, level: level),
         ),
         caption: null,

@@ -14,6 +14,7 @@ import 'package:stream_core_flutter/core.dart'
         StreamTextTheme,
         StreamThemeExtension;
 
+import 'ai_translations.dart';
 import 'contrast.dart';
 import 'tool_approval_theme.dart';
 
@@ -54,7 +55,10 @@ class ToolApprovalCard extends StatelessWidget {
   /// Approval payload when constructed directly.
   final AIToolApproval? approval;
 
-  /// Optional tool name fallback shown when [AIToolApproval.title] is omitted.
+  /// The tool's name, shown as the title when [AIToolApproval.title] is omitted, as Swift and
+  /// Kotlin do. Without either, the title is [AITranslations.approveAction].
+  ///
+  /// [ToolApprovalCard.fromRequest] names the tool by its call instead.
   final String? toolName;
 
   /// Live [ToolApprovalRequest] when constructed via [ToolApprovalCard.fromRequest].
@@ -78,13 +82,13 @@ class ToolApprovalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AIToolApproval data;
-    final String? resolvedName;
+    final String? name;
     final VoidCallback handleApprove;
     final VoidCallback handleDecline;
 
     if (approval case final direct?) {
       data = direct;
-      resolvedName = toolName;
+      name = toolName?.trim();
       handleApprove = () {
         onApprove?.call();
         onAnswer?.call(AIToolApprovalDecision.allowed);
@@ -94,7 +98,6 @@ class ToolApprovalCard extends StatelessWidget {
         onAnswer?.call(AIToolApprovalDecision.declined);
       };
     } else if (request case final activeRequest?) {
-      final formatted = activeRequest.call.name.replaceAll('_', ' ').trim();
       data = AIToolApproval(
         title: activeRequest.approval.title,
         message: activeRequest.approval.message,
@@ -102,7 +105,7 @@ class ToolApprovalCard extends StatelessWidget {
         allowTitle: activeRequest.approval.allowTitle,
         declineTitle: activeRequest.approval.declineTitle,
       );
-      resolvedName = formatted.isEmpty ? null : formatted;
+      name = activeRequest.call.name.replaceAll('_', ' ').trim();
       handleApprove = () => _onApproveRequest?.call(activeRequest);
       handleDecline = () => _onDeclineRequest?.call(activeRequest);
     } else {
@@ -113,17 +116,18 @@ class ToolApprovalCard extends StatelessWidget {
     final theme = ToolApprovalTheme.of(context);
     final defaults = ToolApprovalDefaults(context);
 
+    final translations = AITranslations.of(context);
     final title = (data.title != null && data.title!.trim().isNotEmpty)
         ? data.title!.trim()
-        : (resolvedName != null && resolvedName.isNotEmpty
-              ? 'Allow $resolvedName?'
-              : 'Allow tool call?');
+        : (name != null && name.isNotEmpty)
+        ? name
+        : translations.approveAction;
     final allowLabel = (data.allowTitle != null && data.allowTitle!.trim().isNotEmpty)
         ? data.allowTitle!.trim()
-        : 'Allow';
+        : translations.allow;
     final declineLabel = (data.declineTitle != null && data.declineTitle!.trim().isNotEmpty)
         ? data.declineTitle!.trim()
-        : 'Decline';
+        : translations.decline;
 
     final isSending = state is AIToolApprovalSending;
     final isSent = state is AIToolApprovalSent || data.isAnswered;
@@ -168,7 +172,7 @@ class ToolApprovalCard extends StatelessWidget {
                 ),
               if (failed != null)
                 Text(
-                  'Could not send your response. Please try again.',
+                  translations.approvalNotSent,
                   style: defaults.failureStyle.merge(theme.failureStyle),
                 ),
               if (isSent)
@@ -177,8 +181,8 @@ class ToolApprovalCard extends StatelessWidget {
                           (state is AIToolApprovalSent &&
                               (state as AIToolApprovalSent).decision ==
                                   AIToolApprovalDecision.declined))
-                      ? 'Declined'
-                      : 'Allowed',
+                      ? translations.declined
+                      : translations.allowed,
                   style: context.streamTextTheme.metadataEmphasis.copyWith(
                     color: colors.textSecondary,
                   ),

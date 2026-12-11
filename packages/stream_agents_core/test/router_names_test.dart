@@ -1,19 +1,13 @@
-@Skip(
-  'Reads the OpenAPI spec and router sources of GetStream/Agents, which are not in this repository.',
-)
-library;
-
 import 'dart:io';
 
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
-final _repo = Directory('../../..');
+final _repo = Directory('../../spec');
 
 final _schemas =
-    ((loadYaml(File('${_repo.path}/acceleration/api/openapi.yaml').readAsStringSync())
-                as YamlMap)['components']
+    ((loadYaml(File('${_repo.path}/openapi.yaml').readAsStringSync()) as YamlMap)['components']
             as YamlMap)['schemas']
         as YamlMap;
 
@@ -32,12 +26,12 @@ Set<String> _documented(String schema, String field) {
 void main() {
   // A frame the router stops writing keeps its constant, since older routers still send it.
   test('AgentEventKind names every frame the router writes', () {
-    final router = File('${_repo.path}/acceleration/internal/api/sessionws.go').readAsStringSync();
+    final router = File('${_repo.path}/router/sessionws.go').readAsStringSync();
     // `"tool_call." + phase` is written whole as each phase `tool_call_state.go` declares.
     final phases = {
-      for (final match in RegExp('ToolCallPhase = "([a-z_]+)"').allMatches(
-        File('${_repo.path}/acceleration/internal/session/tool_call_state.go').readAsStringSync(),
-      ))
+      for (final match in RegExp(
+        'ToolCallPhase = "([a-z_]+)"',
+      ).allMatches(File('${_repo.path}/router/tool_call_state.go').readAsStringSync()))
         'tool_call.${match[1]}',
     };
     final written = {

@@ -80,7 +80,7 @@ void main() {
         ),
       );
       final icon = tester.widget<Icon>(
-        find.descendant(of: find.bySemanticsLabel('Send message'), matching: find.byType(Icon)),
+        find.descendant(of: find.bySemanticsLabel(const DefaultAITranslations().sendMessage), matching: find.byType(Icon)),
       );
       expect(icon.color, Colors.black);
     });

@@ -46,6 +46,12 @@ jobs:
       - name: 🧱 Check Boundaries
         run: melos run check:boundaries
 
+      - name: 📜 Check Spec Copies
+        run: melos run check:spec
+
+      - name: 🧬 Check Generated Client
+        run: melos run check:generated
+
       - name: 🎨 Check Formatting
         run: melos run format:verify
 

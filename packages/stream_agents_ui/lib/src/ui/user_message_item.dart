@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart' show StreamNetworkImage, StreamThemeExtension;
 
+import 'ai_translations.dart';
 import 'conversation_theme.dart';
 import 'message_attachments_theme.dart';
 import 'token_text_selection.dart';
@@ -145,7 +146,9 @@ class MessageAttachmentsView extends StatelessWidget {
     final lastSegment = attachment.url?.pathSegments.lastOrNull?.trim();
     final label = attachment.name?.trim().isNotEmpty ?? false
         ? attachment.name!.trim()
-        : (lastSegment != null && lastSegment.isNotEmpty ? lastSegment : 'Attachment');
+        : (lastSegment != null && lastSegment.isNotEmpty
+              ? lastSegment
+              : AITranslations.of(context).attachment);
 
     final icons = context.streamIcons;
     final icon = switch (attachment.kind) {

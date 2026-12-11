@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 
+import 'voice_translations.dart';
 import 'voice_visualization_driver.dart';
 import 'voice_visualization_theme.dart';
 
@@ -236,12 +237,12 @@ class _VoiceVisualizationState extends State<_VoiceVisualization>
     return Offset((local.dx - size.width / 2) / m, (size.height / 2 - local.dy) / m);
   }
 
-  String _stateLabel() => switch (widget.state) {
-    VoiceAgentState.idle => 'Idle',
-    VoiceAgentState.connecting => 'Connecting',
-    VoiceAgentState.listening => 'Listening',
-    VoiceAgentState.thinking => 'Thinking',
-    VoiceAgentState.speaking => 'Speaking',
+  String _stateLabel(VoiceTranslations translations) => switch (widget.state) {
+    VoiceAgentState.idle => translations.ready,
+    VoiceAgentState.connecting => translations.connecting,
+    VoiceAgentState.listening => translations.listening,
+    VoiceAgentState.thinking => translations.thinking,
+    VoiceAgentState.speaking => translations.speaking,
   };
 
   @override
@@ -254,9 +255,10 @@ class _VoiceVisualizationState extends State<_VoiceVisualization>
     final dark = context.streamColorScheme.brightness == Brightness.dark;
     final pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
 
+    final translations = VoiceTranslations.of(context);
     return Semantics(
-      label: 'Voice agent',
-      value: _stateLabel(),
+      label: translations.voiceAgent,
+      value: _stateLabel(translations),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final size = _sizeIn(constraints);

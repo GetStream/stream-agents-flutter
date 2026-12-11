@@ -84,7 +84,6 @@ Widget aiVoiceViewSpeakingPreview() => _PreviewHost<VoiceController>(
     isJoined: true,
     presence: const VoicePresence(
       agentState: VoiceAgentState.speaking,
-      statusLabel: 'Speaking',
       speaker: VoiceSpeaker(isUser: false, level: 0.65),
     ),
     caption: const VoiceCaption(

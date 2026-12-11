@@ -6,6 +6,7 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_tool_call_view.dart';
+import 'ai_translations.dart';
 
 /// Inherited scope controlling whether descendant [ToolCallsPanel] and non-approval
 /// [AIToolCallView] widgets are visible.
@@ -162,7 +163,7 @@ class _ToolCallRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final elapsedStyle = ToolCallDefaults.durationStyleOf(context);
     Widget buildElapsed() => Text(
-      formatToolCallDuration(call.elapsedAt(clock()), isRunning: call.isRunning),
+      AITranslations.of(context).toolCallDuration(call.elapsedAt(clock()), running: call.isRunning),
       style: elapsedStyle,
     );
 

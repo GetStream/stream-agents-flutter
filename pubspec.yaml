@@ -76,6 +76,14 @@ melos:
       run: dart run tool/check_boundaries.dart
       description: Check the architecture and dependency boundaries between packages and their areas.
 
+    check:generated:
+      run: cd packages/stream_agents_core && dart run tool/generate.dart --check
+      description: Check that lib/src/generated/api.dart is what spec/openapi.yaml generates.
+
+    check:spec:
+      run: scripts/check-spec.sh
+      description: Check that the copies spec/SOURCE lists are the Agents files it records.
+
     format:
       # Only git-tracked Dart files, so `dart format` never descends into build artifacts.
       run: git ls-files '*.dart' | xargs dart format

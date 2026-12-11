@@ -10,17 +10,31 @@
   - `contentPadding` is `VoiceView.padding`.
   - `VoiceTheme.maybeOf`, `defaultAgentColors`, `defaultDarkAgentColors`, `defaultUserColors` and `defaultDarkUserColors` are removed. `VoiceGlow` and `VoiceWave` take the `VoiceVisualizationTheme`'s `colors` when given none, and `VoiceVisualizationTheme.paletteOf` gives the palette for a person speaking (`listening: true`) to an app that draws its own.
   - `VoiceTheme.copyWith` and `VoiceTheme.lerp` are generated and return `ThemeExtension<VoiceTheme>`.
+- `VoicePresence.statusLabel`, `VoiceSnapshot.statusLabel` and `describeAgentWork` are removed:
+  `voiceStatusLabel(presence, VoiceTranslations.of(context), isJoined: ...)` says the status in
+  the app's language.
+- `VoiceControls.startLabel`, `VoiceCaptions.userLabel` and `VoiceCaptions.agentLabel` are nullable
+  and default to the translations.
 
 ✅ Added
 
 - `VoiceVisualizationTheme`, `VoiceCaptionsTheme` and `VoiceControlsTheme` override the voice components' themes for the widgets below them.
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
+- `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
+  `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.
+- `VoicePresence.isOver`: whether the call is over for this device.
+- `voiceFailureMessage`: a failure the agent reported says which part failed (speech recognition,
+  the model, voice synthesis), or what to do when its code tells (say it differently after a
+  `prompt_injection`, wait when rate limited), and `VoiceView` shows it. `VoiceController` logs
+  each such report whole with `dart:developer`.
 
 🔄 Changed
 
 - The voice palette follows the Agent SDK design: `accentPrimary` while the agent idles, listens, thinks or speaks, and `accentError` with `accentWarning` while the person speaks, rather than Stream's blue gradients and navy.
 - Captions sit on `backgroundOverlayDarkStrong`, with `captionDefault` text.
 - The call's buttons take their icons from the `StreamTheme`'s icon set.
+- New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
+  visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 
 🐞 Fixed

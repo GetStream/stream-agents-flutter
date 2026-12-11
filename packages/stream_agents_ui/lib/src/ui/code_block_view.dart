@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
+import 'ai_translations.dart';
 import 'code_block_theme.dart';
 import 'token_text_selection.dart';
 
@@ -301,7 +302,7 @@ class _CopyCodeButtonState extends State<_CopyCodeButton> {
     final icons = context.streamIcons;
     return IconButton(
       onPressed: _onTap,
-      tooltip: _copied ? 'Copied' : 'Copy code',
+      tooltip: _copied ? AITranslations.of(context).copied : AITranslations.of(context).copyCode,
       visualDensity: VisualDensity.compact,
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       padding: const EdgeInsets.all(6),

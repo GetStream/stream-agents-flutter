@@ -11,6 +11,7 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_markdown_body.dart';
+import 'ai_translations.dart';
 import 'reasoning_text.dart';
 import 'reasoning_theme.dart';
 
@@ -298,23 +299,16 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 
-  String _formatSeconds(Duration d) {
-    final totalSeconds = math.max(1, d.inSeconds);
-    if (totalSeconds < 60) return '${totalSeconds}s';
-    final minutes = totalSeconds ~/ 60;
-    final rem = totalSeconds % 60;
-    return rem == 0 ? '${minutes}m' : '${minutes}m ${rem}s';
-  }
-
   String _title() {
+    final translations = AITranslations.of(context);
     if (widget.isThinking) {
       final elapsed = _elapsed;
-      if (elapsed < const Duration(seconds: 1)) return 'Thinking…';
-      return 'Thinking… ${_formatSeconds(elapsed)}';
+      if (elapsed < const Duration(seconds: 1)) return translations.thinking;
+      return translations.thinkingFor(elapsed);
     }
     final duration = widget.duration ?? _thoughtFor;
-    if (duration == null) return 'Reasoning';
-    return 'Thought for ${_formatSeconds(duration)}';
+    if (duration == null) return translations.reasoning;
+    return translations.thoughtFor(duration);
   }
 
   @override
@@ -398,6 +392,9 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
         button: true,
         expanded: _open,
         label: showsSummary ? '$title. $summary' : title,
+        hint: _open
+            ? AITranslations.of(context).hideReasoning
+            : AITranslations.of(context).showReasoning,
         onTap: _toggle,
         excludeSemantics: true,
         child: MouseRegion(

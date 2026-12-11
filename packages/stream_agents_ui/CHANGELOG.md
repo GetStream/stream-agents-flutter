@@ -33,6 +33,16 @@
 
 - The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or in the new `AgentSessionView.composerTrailing`.
+- `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
+  nullable and default to the translations.
+- `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the
+  skills instead. A view that showed `activity.text` shows
+  `activity.text ?? AITranslations.of(context).workingOn(activity.skills)`; the views show `text`
+  over `skills` when both are set.
+- `userFacingErrorMessage` requires the `translations` its texts come from: pass
+  `AITranslations.of(context)`.
+- Photos that could not be read fail the send with `UnreadablePhotosException`, said with
+  `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
 
 Migrating:
 
@@ -69,6 +79,25 @@ MaterialApp(
 
 A color read from `AITheme.of(context)` is read from `context.streamColorScheme`: `primaryColor` is `accentPrimary`, `onPrimaryColor` is `textOnAccent`, `backgroundColor` is `backgroundApp`, `surfaceColor` is `backgroundSurface`, `surfaceSubtleColor` is `backgroundSurfaceSubtle`, `borderColor` is `borderDefault`, `borderSubtleColor` is `borderSubtle`, `textPrimaryColor`, `textSecondaryColor` and `textTertiaryColor` are `textPrimary`, `textSecondary` and `textTertiary`, and `errorColor`, `successColor` and `warningColor` are `accentError`, `accentSuccess` and `accentWarning`. A component's own colors and text styles stay on `AITheme`'s component themes; a text style set there is laid over the token-colored default, so one that sets only a size keeps its color.
 
+✅ Added
+
+- `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
+  `DefaultAITranslations`: every text the chat views draw or read out, for an app to translate.
+- What screen readers say for a tool call's status, opening and closing a round of reasoning, an
+  attached photo, and older messages loading.
+- "Checking sources…" while the agent checks outside sources without naming a skill.
+- The error banner above the composer has a Dismiss button, `AITranslations.dismiss`, for a failed
+  send or action, and for a new conversation that failed to open, which the next send opens again.
+  An existing conversation that failed to open keeps its failure until it is retried.
+- `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
+  app's own banner to offer Dismiss.
+- `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
+- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
+- The error banner above the composer has a Dismiss button for a failed send or action, and for
+  a new conversation that failed to open, which the next send opens again. An existing
+  conversation that failed to open keeps its failure until it is retried.
+- Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`) and `messageAttachmentsTheme` (`MessageAttachmentsTheme`). Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, `+` button and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
+
 🔄 Changed
 
 - `MessageComposer`'s send button shows only when there is text or a photo to send, rather than faded.
@@ -94,17 +123,14 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - The widgets' icons come from the `StreamTheme`'s icon set (`context.streamIcons`) wherever it has one, so an app's own `StreamIcons` reach them. The thumbs of `AIReplyActionsView`, the offline and broken-photo icons, the reasoning icon and the dictation mic keep Material's, which the set lacks.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
-
-✅ Added
-
-- The error banner above the composer has a Dismiss button for a failed send or action, and for
-  a new conversation that failed to open, which the next send opens again. An existing
-  conversation that failed to open keeps its failure until it is retried.
-- `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
-  app's own banner to offer Dismiss.
-- `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
-- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design.
-- Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`) and `messageAttachmentsTheme` (`MessageAttachmentsTheme`). Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, `+` button and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
+- `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
+- A failure the agent reported, or Stream Video answered with, is never taken for being offline,
+  whatever its message says.
+- New wording: "Ask anything", "Add attachments", "Send", "Scroll to latest", "Thought process",
+  "Cancelled" for a declined tool call, "Your answer couldn't be sent. Try again." and
+  "Authorization didn't complete. Please try again."
+- An approval the agent gave no title reads the tool's name, or "Approve action" without one,
+  rather than "Allow … ?".
 
 🐞 Fixed
 

@@ -308,6 +308,23 @@ final class CallFailedException extends AgentsException {
   String toString() => 'CallFailedException: $message';
 }
 
+/// Photos attached to a message could not be read as photos, so the message was not sent.
+final class UnreadablePhotosException extends AgentsException {
+  /// Creates an exception naming the photos in [names] that could not be read.
+  const UnreadablePhotosException(this.names);
+
+  /// Each photo's file name or path, or empty for one that has neither.
+  final List<String> names;
+
+  @override
+  String get message =>
+      'could not read ${names.map((name) => name.isEmpty ? 'an attachment' : name).join(', ')} '
+      'as a photo';
+
+  @override
+  String toString() => 'UnreadablePhotosException: $message';
+}
+
 /// What was asked for cannot be done as things stand.
 ///
 /// Not a mistake in how the app calls this SDK, but something a correct app can meet: a session

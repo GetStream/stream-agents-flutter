@@ -52,6 +52,7 @@ void main() {
           'src/state/agent_session_controller.dart',
           'src/ui/contrast.dart',
           'src/ui/session_error_state.dart',
+          'src/ui/translations_for_locale.dart',
         ],
       },
       forbiddenCrossPackageSrcPrefixes: const ['package:stream_agents_core/src/'],

@@ -278,24 +278,32 @@ enum AIAgentActivityState {
 @immutable
 final class AIAgentActivity {
   /// Creates an [AIAgentActivity].
-  const AIAgentActivity({required this.state, this.text});
+  const AIAgentActivity({required this.state, this.text, this.skills = const []});
 
   /// High-level activity category.
   final AIAgentActivityState state;
 
-  /// Optional human-readable status message, e.g. `'Working on search'`.
+  /// Optional status message to show as it is, such as `'Checking courier updates…'`. The views
+  /// show it over [skills] when both are set.
   final String? text;
+
+  /// The skills the agent is using, as the agent names them, such as `web_search`. The views show
+  /// them with `AITranslations.workingOn`.
+  final List<String> skills;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is AIAgentActivity && other.state == state && other.text == text;
+      other is AIAgentActivity &&
+          other.state == state &&
+          other.text == text &&
+          listEquals(other.skills, skills);
 
   @override
-  int get hashCode => Object.hash(state, text);
+  int get hashCode => Object.hash(state, text, Object.hashAll(skills));
 
   @override
-  String toString() => 'AIAgentActivity(state: $state, text: $text)';
+  String toString() => 'AIAgentActivity(state: $state, text: $text, skills: $skills)';
 }
 
 /// Thrown when an in-flight session or send operation is cancelled because the user stopped it or

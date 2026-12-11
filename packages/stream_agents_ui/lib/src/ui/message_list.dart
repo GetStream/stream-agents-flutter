@@ -10,6 +10,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_markdown_body.dart';
+import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
@@ -549,11 +550,14 @@ class _MessageListState extends State<MessageList> {
                       child: Center(
                         child: SizedBox.square(
                           dimension: 18,
-                          child: CircularProgressIndicator.adaptive(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation(
-                              ConversationTheme.of(context).loadingIndicatorColor ??
-                                  colors.textSecondary,
+                          child: Semantics(
+                            label: AITranslations.of(context).loadingOlderMessages,
+                            child: CircularProgressIndicator.adaptive(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation(
+                                ConversationTheme.of(context).loadingIndicatorColor ??
+                                    colors.textSecondary,
+                              ),
                             ),
                           ),
                         ),
@@ -636,7 +640,7 @@ class _ScrollToEndButton extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: IconButton(
-          tooltip: 'Scroll to bottom',
+          tooltip: AITranslations.of(context).scrollToLatest,
           onPressed: onPressed,
           icon: Icon(icons.arrowDown, color: theme.scrollButtonIconColor ?? colors.textPrimary),
         ),
