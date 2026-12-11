@@ -10,8 +10,7 @@ part 'attachment_picker_theme.g.theme.dart';
 ///
 /// What it sets is laid over [AITheme.attachmentPickerTheme].
 ///
-/// An [AttachmentPickerTheme] below another one replaces it rather than adding to it. To keep
-/// what the outer one set, build `data` from `AttachmentPickerTheme.of(context).merge(...)`.
+/// An [AttachmentPickerTheme] below another one replaces it rather than adding to it.
 class AttachmentPickerTheme extends InheritedTheme {
   /// Creates an [AttachmentPickerTheme].
   const AttachmentPickerTheme({super.key, required this.data, required super.child});
