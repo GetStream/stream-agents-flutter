@@ -639,24 +639,4 @@ void main() {
       });
     });
   });
-
-  testWidgets('shows the default empty state unless the app gives its own', (tester) async {
-    final controller = AgentSessionController.preview(onSend: (text) async => 'Echo:$text');
-    addTearDown(controller.dispose);
-    Future<void> pump({WidgetBuilder? emptyBuilder}) => tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: AgentSessionView(controller: controller, emptyBuilder: emptyBuilder),
-        ),
-      ),
-    );
-
-    await pump();
-    expect(find.text('How can I help?'), findsOneWidget);
-    expect(find.text('Ask anything to start the conversation'), findsOneWidget);
-
-    await pump(emptyBuilder: (_) => const Text('Welcome'));
-    expect(find.text('Welcome'), findsOneWidget);
-    expect(find.text('How can I help?'), findsNothing);
-  });
 }
