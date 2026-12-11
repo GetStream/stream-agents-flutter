@@ -1,7 +1,14 @@
 ## Upcoming
 
+💥 Breaking
+
+- `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button, as on iOS and Android. Put the app's own button in `MessageComposer.trailing`, or in the new `AgentSessionView.composerTrailing`.
+
 🔄 Changed
 
+- `MessageComposer`'s send button shows only when there is text or a photo to send, as on iOS, rather than faded.
+- The stop button shown while the agent replies takes the send button's color, after the Agent SDK design: `AITheme.composerStopColor` now defaults to `composerSendColor` instead of `errorColor`.
+- `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
 - Finished tool calls go once the agent writes; a reply keeps its failures.
 - `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and in dark mode a `#565656` edge (`AITheme.dark().composerBorderColor`).
 - Photos queued in `MessageComposer` follow the Agent SDK design: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target.
@@ -9,6 +16,7 @@
 
 ✅ Added
 
+- `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
 - `AITheme.composerAttachmentBorderColor`, `composerAttachmentRemoveBackgroundColor`, `composerAttachmentRemoveBorderColor` and `composerAttachmentRemoveIconColor` color the edge of a queued photo and its remove control. They default to the design's values; an app with its own `composerFillColor` can match the control's ring to it.
 
 🐞 Fixed

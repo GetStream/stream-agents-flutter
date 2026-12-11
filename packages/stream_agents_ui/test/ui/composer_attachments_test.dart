@@ -258,6 +258,28 @@ void main() {
     expect(_decorationOf(tester, _removeBadge).color, const Color(0xFF000000));
     expect(_photoEdge(tester).color, AITheme.light().composerAttachmentBorderColor);
   });
+
+  testWidgets('send shows only with something to send, and stop takes its color', (tester) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+    expect(find.bySemanticsLabel('Send message'), findsNothing);
+
+    composer.text = 'Hello';
+    await tester.pump();
+    expect(find.bySemanticsLabel('Send message'), findsOneWidget);
+
+    composer.setGenerating(true);
+    await tester.pump();
+    expect(find.bySemanticsLabel('Send message'), findsNothing);
+    final stop = tester.widget<Material>(
+      find.descendant(
+        of: find.bySemanticsLabel('Stop generating'),
+        matching: find.byType(Material),
+      ),
+    );
+    expect(stop.color, AITheme.light().composerSendColor);
+  });
 }
 
 // The remove control's 20 circle.

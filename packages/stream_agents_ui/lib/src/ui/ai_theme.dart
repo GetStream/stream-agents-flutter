@@ -89,7 +89,7 @@ class AITheme extends ThemeExtension<AITheme> {
       composerBorderColor: const Color(0xFFD5DBE1),
       composerIconColor: const Color(0xFF1A1B25),
       composerSendColor: primary,
-      composerStopColor: effectiveError,
+      composerStopColor: primary,
       composerActionForegroundColor: _contrastOn(primary),
       composerAttachmentBorderColor: const Color(0x1A1A1B25),
       composerAttachmentRemoveBackgroundColor: const Color(0xFF000000),
@@ -151,7 +151,7 @@ class AITheme extends ThemeExtension<AITheme> {
       composerBorderColor: const Color(0xFF565656),
       composerIconColor: const Color(0xFFF8F8F8),
       composerSendColor: primary,
-      composerStopColor: effectiveError,
+      composerStopColor: primary,
       composerActionForegroundColor: _contrastOn(primary),
       composerAttachmentBorderColor: const Color(0x33FFFFFF),
       composerAttachmentRemoveBackgroundColor: const Color(0xFFFFFFFF),
@@ -246,7 +246,10 @@ class AITheme extends ThemeExtension<AITheme> {
   /// Fill color for the active send button.
   final Color? composerSendColor;
 
-  /// Fill color for the stop-generating button.
+  /// Fill color for the stop button shown while the agent replies.
+  ///
+  /// Defaults to the send button's color: the Agent SDK design keeps one button that turns from
+  /// send into stop.
   final Color? composerStopColor;
 
   /// Icon color inside the send/stop button.
@@ -342,7 +345,7 @@ class AITheme extends ThemeExtension<AITheme> {
       composerBorderColor: override?.composerBorderColor ?? defaults.composerBorderColor,
       composerIconColor: override?.composerIconColor ?? textPrimary,
       composerSendColor: override?.composerSendColor ?? primary,
-      composerStopColor: override?.composerStopColor ?? override?.errorColor ?? defaults.errorColor,
+      composerStopColor: override?.composerStopColor ?? override?.composerSendColor ?? primary,
       composerActionForegroundColor:
           override?.composerActionForegroundColor ??
           _contrastOn(override?.composerSendColor ?? primary),

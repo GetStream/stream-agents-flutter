@@ -2,10 +2,14 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core_flutter/core.dart' show StreamIconData;
 
 import 'ai_theme.dart';
 
 /// The composer's send button, which turns into a stop button while the agent replies.
+///
+/// Like the iOS and Android composers, it shows only when it does something: send once there is
+/// text or a photo, stop while the agent replies, and nothing otherwise.
 @internal
 class ComposerActionButton extends StatelessWidget {
   const ComposerActionButton({
@@ -29,33 +33,26 @@ class ComposerActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isGenerating
-        ? stopColor
-        : canSend
-        ? sendColor
-        : sendColor.withValues(alpha: 0.28);
-    final fg = isGenerating || canSend ? foregroundColor : foregroundColor.withValues(alpha: 0.65);
-
-    return Semantics(
-      button: true,
-      label: isGenerating ? 'Stop generating' : 'Send message',
-      child: Material(
-        color: bg,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: isGenerating
-              ? onStop
-              : canSend
-              ? onSend
-              : null,
-          child: SizedBox.square(
-            dimension: 36,
-            child: Center(
-              child: Icon(
-                isGenerating ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                size: 20,
-                color: fg,
+    if (!isGenerating && !canSend) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 4, 5, 5),
+      child: Semantics(
+        button: true,
+        label: isGenerating ? 'Stop generating' : 'Send message',
+        child: Material(
+          color: isGenerating ? stopColor : sendColor,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: isGenerating ? onStop : onSend,
+            child: SizedBox.square(
+              dimension: 36,
+              child: Center(
+                child: Icon(
+                  isGenerating ? StreamIconData.recordingStopFill : StreamIconData.arrowUp,
+                  size: 20,
+                  color: foregroundColor,
+                ),
               ),
             ),
           ),
