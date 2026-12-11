@@ -368,13 +368,7 @@ void main() {
       }
 
       for (final controller in [shown, answering, working, checking, offline, unreadPhoto]) {
-        await show(
-          AgentSessionView(
-            controller: controller,
-            onDictate: () {},
-            onShare: (_) {},
-          ),
-        );
+        await show(AgentSessionView(controller: controller, onDictate: () {}, onShare: (_) {}));
         sweep('$controller');
       }
 
