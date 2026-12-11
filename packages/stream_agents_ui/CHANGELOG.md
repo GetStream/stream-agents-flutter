@@ -9,6 +9,16 @@
   - `AITheme.of` returns the registered theme, or an empty one, rather than one with every field filled in.
 - `VoiceTheme.of` derives its defaults from the Stream tokens: an app's own `accentPrimary` tints the voice orb, where `AITheme.brand` used to.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or in the new `AgentSessionView.composerTrailing`.
+- `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
+  nullable and default to the translations.
+- `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the
+  skills instead. A view that showed `activity.text` shows
+  `activity.text ?? AITranslations.of(context).workingOn(activity.skills)`; the views show `text`
+  over `skills` when both are set.
+- `userFacingErrorMessage` requires the `translations` its texts come from: pass
+  `AITranslations.of(context)`.
+- Photos that could not be read fail the send with `UnreadablePhotosException`, said with
+  `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
 
 Migrating:
 
@@ -45,6 +55,14 @@ MaterialApp(
 
 A color read from `AITheme.of(context)` is read from `context.streamColorScheme`: `primaryColor` is `accentPrimary`, `onPrimaryColor` is `textOnAccent`, `backgroundColor` is `backgroundApp`, `surfaceColor` is `backgroundSurface`, `surfaceSubtleColor` is `backgroundSurfaceSubtle`, `borderColor` is `borderDefault`, `borderSubtleColor` is `borderSubtle`, `textPrimaryColor`, `textSecondaryColor` and `textTertiaryColor` are `textPrimary`, `textSecondary` and `textTertiary`, and `errorColor`, `successColor` and `warningColor` are `accentError`, `accentSuccess` and `accentWarning`. A component's own colors stay on `AITheme`, such as `composerTheme`, `userBubbleColor` and `codeBlockBackgroundColor`; a text style set there is laid over the token-colored default, so one that sets only a size keeps its color.
 
+✅ Added
+
+- `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
+  `DefaultAITranslations`: every text the chat views draw or read out, for an app to translate.
+- What screen readers say for a tool call's status, opening and closing a round of reasoning, an
+  attached photo, and older messages loading.
+- "Checking sources…" while the agent checks outside sources without naming a skill.
+
 🔄 Changed
 
 - `MessageComposer`'s send button shows only when there is text or a photo to send, rather than faded.
@@ -54,11 +72,19 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and an edge in `borderDefault`, `#565656` in dark mode.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
+- `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
+- A failure the agent reported, or Stream Video answered with, is never taken for being offline,
+  whatever its message says.
+- New wording: "Ask anything", "Add attachments", "Send", "Scroll to latest", "Thought process",
+  "Cancelled" for a declined tool call, "Your answer couldn't be sent. Try again." and
+  "Authorization didn't complete. Please try again."
+- An approval the agent gave no title reads the tool's name, or "Approve action" without one,
+  rather than "Allow … ?".
 
 ✅ Added
 
 - `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
-- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design.
+- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
 
 🐞 Fixed
 

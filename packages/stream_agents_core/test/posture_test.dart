@@ -1,8 +1,3 @@
-@Skip(
-  'Reads the OpenAPI spec and router sources of GetStream/Agents, which are not in this repository.',
-)
-library;
-
 import 'dart:io';
 
 import 'package:stream_agents_core/stream_agents_core.dart';
@@ -14,8 +9,7 @@ import 'support/router.dart';
 
 /// Every operation the spec marks `x-client-accessible: true`, as a method and a path pattern.
 List<(String, RegExp)> _clientAccessible() {
-  final spec =
-      loadYaml(File('../../../acceleration/api/openapi.yaml').readAsStringSync()) as YamlMap;
+  final spec = loadYaml(File('../../spec/openapi.yaml').readAsStringSync()) as YamlMap;
   return [
     for (final MapEntry(key: path as String, value: methods as YamlMap)
         in (spec['paths'] as YamlMap).entries)
