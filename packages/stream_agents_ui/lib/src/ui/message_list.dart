@@ -127,7 +127,7 @@ class _MessageListState extends State<MessageList> {
   /// Cached built widgets for completed turns and unchanged messages so streaming tokens only
   /// rebuild the actively generating message.
   final _turnCache = <String, ({AIMessage? user, List<AIMessage> replies, Widget widget})>{};
-  final _messageCache = <String, ({AIMessage message, Widget widget})>{};
+  final _messageCache = <String, ({AIMessage message, bool isPending, Widget widget})>{};
 
   String? _anchorTurnId;
   String? _lastTurnId;
@@ -318,9 +318,11 @@ class _MessageListState extends State<MessageList> {
     return turns;
   }
 
-  Widget _cachedUserMessage(BuildContext context, AIMessage userMsg) {
+  Widget _cachedUserMessage(BuildContext context, AIMessage userMsg, {required bool isPending}) {
     final cached = _messageCache[userMsg.id];
-    if (cached != null && cached.message == userMsg) return cached.widget;
+    if (cached != null && cached.message == userMsg && cached.isPending == isPending) {
+      return cached.widget;
+    }
 
     final built = KeyedSubtree(
       key: ValueKey<String>(userMsg.id),
@@ -329,10 +331,11 @@ class _MessageListState extends State<MessageList> {
           UserMessageItem(
             text: userMsg.text,
             attachments: userMsg.attachments,
+            isPending: isPending,
             onAttachmentTap: widget.onAttachmentTap,
           ),
     );
-    _messageCache[userMsg.id] = (message: userMsg, widget: built);
+    _messageCache[userMsg.id] = (message: userMsg, isPending: isPending, widget: built);
     return built;
   }
 
@@ -361,7 +364,7 @@ class _MessageListState extends State<MessageList> {
     );
     final inner = widget.assistantMessageBuilder?.call(context, reply, defaultView) ?? defaultView;
     final built = KeyedSubtree(key: ValueKey<String>(reply.id), child: inner);
-    _messageCache[reply.id] = (message: reply, widget: built);
+    _messageCache[reply.id] = (message: reply, isPending: false, widget: built);
     return built;
   }
 
@@ -391,7 +394,8 @@ class _MessageListState extends State<MessageList> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              if (turn.user case final userMsg?) _cachedUserMessage(context, userMsg),
+              if (turn.user case final userMsg?)
+                _cachedUserMessage(context, userMsg, isPending: turn.isPending),
               for (final reply in turn.replies)
                 if (reply.hasVisibleContent) _cachedAssistantMessage(context, reply, ctrl),
             ],
@@ -413,7 +417,8 @@ class _MessageListState extends State<MessageList> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          if (turn.user case final userMsg?) _cachedUserMessage(context, userMsg),
+          if (turn.user case final userMsg?)
+            _cachedUserMessage(context, userMsg, isPending: turn.isPending),
           for (final reply in turn.replies)
             if (reply.hasVisibleContent) _cachedAssistantMessage(context, reply, ctrl),
           if (showThinkingIndicator) const AITypingIndicatorView(),

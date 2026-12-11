@@ -16,6 +16,7 @@ class UserMessageItem extends StatelessWidget {
     super.key,
     required this.text,
     this.attachments = const [],
+    this.isPending = false,
     this.onAttachmentTap,
   });
 
@@ -24,6 +25,9 @@ class UserMessageItem extends StatelessWidget {
 
   /// Optional media and file attachments sent with the message.
   final List<MessageAttachment> attachments;
+
+  /// Whether the message is still being sent. See [MessageAttachmentsView.isPending].
+  final bool isPending;
 
   /// Optional tap handler for attachments.
   final ValueChanged<MessageAttachment>? onAttachmentTap;
@@ -49,7 +53,11 @@ class UserMessageItem extends StatelessWidget {
           spacing: 8,
           children: [
             if (attachments.isNotEmpty)
-              MessageAttachmentsView(attachments: attachments, onAttachmentTap: onAttachmentTap),
+              MessageAttachmentsView(
+                attachments: attachments,
+                isPending: isPending,
+                onAttachmentTap: onAttachmentTap,
+              ),
             if (text.trim().isNotEmpty)
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -75,10 +83,19 @@ class UserMessageItem extends StatelessWidget {
 /// Renders a list of [MessageAttachment] items (images, audio, video, and file chips).
 class MessageAttachmentsView extends StatelessWidget {
   /// Creates an [MessageAttachmentsView].
-  const MessageAttachmentsView({super.key, required this.attachments, this.onAttachmentTap});
+  const MessageAttachmentsView({
+    super.key,
+    required this.attachments,
+    this.isPending = false,
+    this.onAttachmentTap,
+  });
 
   /// Attachments to render.
   final List<MessageAttachment> attachments;
+
+  /// Whether the message is still being sent: a photo with neither bytes nor a URL is then still
+  /// being read, and shows a photo placeholder rather than a broken image.
+  final bool isPending;
 
   /// Optional tap callback for attachments.
   final ValueChanged<MessageAttachment>? onAttachmentTap;
@@ -136,6 +153,7 @@ class MessageAttachmentsView extends StatelessWidget {
       } else {
         // A photo that is still being read for sending has neither yet.
         image = _photoTile(style, Icons.image_outlined);
+        image = isPending ? _photoTile(colors, Icons.image_outlined) : _brokenImage(colors);
       }
 
       return GestureDetector(
