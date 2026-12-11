@@ -69,6 +69,16 @@ void main() {
       expect(fill(tester), _red);
     });
 
+    testWidgets('with no StreamTheme, the defaults follow Material dark mode', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: Scaffold(body: build()),
+        ),
+      );
+      expect(fill(tester)?.toARGB32(), StreamColorScheme.dark().backgroundElevation1.toARGB32());
+    });
+
     testWidgets('a send color of its own gets an icon that reads on it', (tester) async {
       composer.text = 'Hello';
       await tester.pumpWidget(
@@ -440,5 +450,79 @@ void main() {
       find.ancestor(of: find.text('Retry'), matching: find.byType(Material)).first,
     );
     expect(button.color, _blue);
+  });
+
+  testWidgets('a text style that does not inherit draws in the default color', (tester) async {
+    const plain = TextStyle(inherit: false, fontSize: 12);
+    await tester.pumpWidget(
+      _app(
+        aiTheme: const AITheme(
+          reasoningTheme: ReasoningThemeData(titleStyle: plain),
+          toolCallTheme: ToolCallThemeData(detailStyle: plain),
+          codeBlockTheme: CodeBlockThemeData(headerTextStyle: plain),
+        ),
+        child: const Column(
+          children: [
+            StreamingReasoningView(text: 'Hmm', isThinking: false),
+            AIToolCallView(
+              call: AIToolCallPart(id: '1', name: 'search', status: AIToolCallStatus.completed),
+            ),
+            CodeBlockView(code: 'print(1);', language: 'dart'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("a text style that sets only a size keeps the default's color", (tester) async {
+    Future<TextStyle> bubble(Widget child) async {
+      await tester.pumpWidget(child);
+      return tester.widget<SelectableText>(find.byType(SelectableText)).style!;
+    }
+
+    const item = UserMessageItem(text: 'Hello');
+    final global = await bubble(
+      _app(
+        aiTheme: const AITheme(
+          conversationTheme: ConversationThemeData(userMessageTextStyle: TextStyle(fontSize: 18)),
+        ),
+        child: item,
+      ),
+    );
+    expect(global.fontSize, 18);
+    expect(global.color, StreamColorScheme.light().brand.shade900);
+
+    final local = await bubble(
+      _app(
+        aiTheme: const AITheme(
+          conversationTheme: ConversationThemeData(userMessageTextStyle: TextStyle(fontSize: 18)),
+        ),
+        child: const ConversationTheme(
+          data: ConversationThemeData(userMessageTextStyle: TextStyle(fontStyle: FontStyle.italic)),
+          child: item,
+        ),
+      ),
+    );
+    expect(local.fontSize, 18);
+    expect(local.fontStyle, FontStyle.italic);
+    expect(local.color, StreamColorScheme.light().brand.shade900);
+  });
+
+  test('AITheme lerps between two themes, component by component', () {
+    const a = AITheme(
+      composerTheme: ComposerThemeData(backgroundColor: _red),
+      codeBlockTheme: CodeBlockThemeData(backgroundColor: _red),
+    );
+    const b = AITheme(
+      composerTheme: ComposerThemeData(backgroundColor: _blue),
+      reasoningTheme: ReasoningThemeData(maxExpandedHeight: 100),
+    );
+
+    final mid = a.lerp(b, 0.5) as AITheme;
+    expect(mid.composerTheme.backgroundColor, Color.lerp(_red, _blue, 0.5));
+    expect(mid.codeBlockTheme.backgroundColor, Color.lerp(_red, null, 0.5));
+    expect((a.lerp(b, 1) as AITheme).reasoningTheme.maxExpandedHeight, 100);
   });
 }

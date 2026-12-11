@@ -8,6 +8,9 @@ part 'message_attachments_theme.g.theme.dart';
 /// Overrides the [MessageAttachmentsView] theme for the widgets below it.
 ///
 /// What it sets is laid over [AITheme.messageAttachmentsTheme].
+///
+/// A [MessageAttachmentsTheme] below another one replaces it rather than adding to it. To keep what
+/// the outer one set, build `data` from `MessageAttachmentsTheme.of(context).merge(...)`.
 class MessageAttachmentsTheme extends InheritedTheme {
   /// Creates a [MessageAttachmentsTheme].
   const MessageAttachmentsTheme({super.key, required this.data, required super.child});

@@ -35,7 +35,7 @@ final class CodeHighlightRequest {
   /// Resolved monospace base style of the code block.
   final TextStyle baseStyle;
 
-  /// Surface brightness of the code block frame (`dark` by default).
+  /// Brightness of the code block's background, so the highlighter picks colors that read on it.
   final Brightness brightness;
 
   @override
@@ -84,7 +84,7 @@ class CodeBlockView extends StatefulWidget {
   /// Optional header bar background override.
   final Color? headerBackgroundColor;
 
-  /// Optional monospace text style override.
+  /// Text style of the code, laid over [CodeBlockThemeData.textStyle] and the default.
   final TextStyle? codeTextStyle;
 
   @override
@@ -158,7 +158,7 @@ class _CodeBlockViewState extends State<CodeBlockView> {
           theme.headerBackgroundColor ??
           defaults.headerBackgroundColor,
       headerTextStyle: defaults.headerTextStyle.merge(theme.headerTextStyle),
-      textStyle: widget.codeTextStyle ?? defaults.textStyle.merge(theme.textStyle),
+      textStyle: defaults.textStyle.merge(theme.textStyle).merge(widget.codeTextStyle),
     );
   }
 
@@ -244,7 +244,7 @@ class _CodeBlockViewState extends State<CodeBlockView> {
                   const Spacer(),
                   _CopyCodeButton(
                     code: widget.code,
-                    color: resolved.headerTextStyle.color!,
+                    color: resolved.headerTextStyle.color ?? context.streamColorScheme.textPrimary,
                     copiedColor: context.streamColorScheme.accentSuccess,
                   ),
                 ],

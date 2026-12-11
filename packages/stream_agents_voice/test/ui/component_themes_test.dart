@@ -115,6 +115,23 @@ void main() {
     });
   });
 
+  test('a lerp between palettes of different lengths switches halfway', () {
+    const one = VoiceTheme(visualizationTheme: VoiceVisualizationThemeData(colors: [_red]));
+    const two = VoiceTheme(
+      visualizationTheme: VoiceVisualizationThemeData(colors: [_green, _blue]),
+    );
+    expect((one.lerp(two, 0.4) as VoiceTheme).visualizationTheme.colors, [_red]);
+    expect((one.lerp(two, 0.6) as VoiceTheme).visualizationTheme.colors, [_green, _blue]);
+  });
+
+  testWidgets('with no StreamTheme, the palette follows Material dark mode', (tester) async {
+    await tester.pumpWidget(MaterialApp(theme: ThemeData.dark(), home: const SizedBox()));
+    expect(
+      VoiceVisualizationTheme.paletteOf(tester.element(find.byType(SizedBox))).single.toARGB32(),
+      StreamColorScheme.dark().accentPrimary.toARGB32(),
+    );
+  });
+
   group('controls', () {
     Material button(WidgetTester tester, String tooltip) => tester.widget<Material>(
       find
@@ -152,6 +169,25 @@ void main() {
         ),
       );
       expect(button(tester, 'Mute').color, _green);
+    });
+
+    testWidgets('the buttons are spacing apart, or spacingXl', (tester) async {
+      final voice = VoiceController.preview(isJoined: true);
+      addTearDown(voice.dispose);
+      double gap() => tester.widget<Row>(find.byType(Row).first).spacing;
+
+      await tester.pumpWidget(_app(child: VoiceControls(voice: voice)));
+      expect(gap(), 24);
+
+      await tester.pumpWidget(
+        _app(
+          child: VoiceControlsTheme(
+            data: const VoiceControlsThemeData(spacing: 40),
+            child: VoiceControls(voice: voice),
+          ),
+        ),
+      );
+      expect(gap(), 40);
     });
 
     testWidgets('an end-call color of its own gets an icon that reads on it', (tester) async {

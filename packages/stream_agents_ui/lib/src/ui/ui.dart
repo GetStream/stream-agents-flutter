@@ -1,5 +1,5 @@
-/// Drop-in self-contained Material 3 Flutter UI widgets, headless builders, and theming for
-/// Stream Agents.
+/// Drop-in self-contained Flutter UI widgets on Stream's design system, headless builders, and
+/// theming for Stream Agents.
 library;
 
 export 'package:flutter_markdown_plus/flutter_markdown_plus.dart' show MarkdownStyleSheet;

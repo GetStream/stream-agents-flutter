@@ -88,7 +88,7 @@ class ToolCallRowContent extends StatelessWidget {
     final failure = theme.failureColor ?? defaults.failureColor;
     final titleStyle = defaults.titleStyle.merge(theme.titleStyle);
     final detailStyle = defaults.detailStyle.merge(theme.detailStyle);
-    final detailColor = detailStyle.color!;
+    final detailColor = detailStyle.color ?? defaults.detailStyle.color!;
 
     final translations = AITranslations.of(context);
     final title = call.displayName.isEmpty ? translations.toolCall : call.displayName;

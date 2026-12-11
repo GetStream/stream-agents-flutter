@@ -71,7 +71,10 @@ MaterialApp(
   theme: ThemeData(
     extensions: [
       StreamTheme(
-        colorScheme: StreamColorScheme.light().copyWith(accentPrimary: brand),
+        colorScheme: StreamColorScheme.light(
+          brand: .fromColor(brand, brightness: .light),
+          accentPrimary: brand,
+        ),
       ),
     ],
   ),
@@ -79,14 +82,17 @@ MaterialApp(
     brightness: Brightness.dark,
     extensions: [
       StreamTheme(
-        colorScheme: StreamColorScheme.dark().copyWith(accentPrimary: brand),
+        colorScheme: StreamColorScheme.dark(
+          brand: .fromColor(brand, brightness: .dark),
+          accentPrimary: brand,
+        ),
       ),
     ],
   ),
 );
 ```
 
-`textOnAccent` is the color on `accentPrimary`, and stays white when only `accentPrimary` changes. An app whose accent is light sets `textOnAccent` too, such as `copyWith(accentPrimary: brand, textOnAccent: Colors.black)`.
+The `brand` swatch tints what follows the brand rather than the accent, such as the person's message bubble, and links and the subtle accents follow `accentPrimary`. `accentPrimary: brand` keeps the brand's exact color, which the swatch shifts onto its scale. `textOnAccent` is the color on `accentPrimary`, and stays white: an app whose accent is light sets `textOnAccent: Colors.black` too.
 
 `toThemeData()` also set Material's `colorScheme`, scaffold and app bar from those colors. An app whose own Material widgets relied on it sets them on its `ThemeData`, from the same `StreamColorScheme` (`examples/flutter_demo` shows one way).
 
@@ -118,6 +124,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
+- `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component
+  themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded. With `allowSendWhileGenerating`, there is no stop button.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.

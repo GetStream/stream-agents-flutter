@@ -8,6 +8,9 @@ part 'conversation_theme.g.theme.dart';
 /// Overrides the conversation theme for the widgets below it.
 ///
 /// What it sets is laid over [AITheme.conversationTheme].
+///
+/// A [ConversationTheme] below another one replaces it rather than adding to it. To keep what the
+/// outer one set, build `data` from `ConversationTheme.of(context).merge(...)`.
 class ConversationTheme extends InheritedTheme {
   /// Creates a [ConversationTheme].
   const ConversationTheme({super.key, required this.data, required super.child});

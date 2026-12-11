@@ -8,6 +8,9 @@ part 'tool_approval_theme.g.theme.dart';
 /// Overrides the [ToolApprovalCard] and [ToolAuthorizationCard] theme for the widgets below it.
 ///
 /// What it sets is laid over [AITheme.toolApprovalTheme].
+///
+/// A [ToolApprovalTheme] below another one replaces it rather than adding to it. To keep what the
+/// outer one set, build `data` from `ToolApprovalTheme.of(context).merge(...)`.
 class ToolApprovalTheme extends InheritedTheme {
   /// Creates a [ToolApprovalTheme].
   const ToolApprovalTheme({super.key, required this.data, required super.child});

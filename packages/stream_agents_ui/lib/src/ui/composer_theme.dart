@@ -10,6 +10,9 @@ part 'composer_theme.g.theme.dart';
 /// What it sets is laid over [AITheme.composerTheme], so a subtree can change one color and keep
 /// the app's others.
 ///
+/// A [ComposerTheme] below another one replaces it rather than adding to it. To keep what the outer
+/// one set, build `data` from `ComposerTheme.of(context).merge(...)`.
+///
 /// ```dart
 /// ComposerTheme(
 ///   data: const ComposerThemeData(sendButtonBackgroundColor: Colors.teal),

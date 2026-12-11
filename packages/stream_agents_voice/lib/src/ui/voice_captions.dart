@@ -52,10 +52,11 @@ class VoiceCaptions extends StatefulWidget {
   /// Maximum number of lines shown for the caption transcript. Defaults to `2`.
   final int maxLines;
 
-  /// Optional override for the caption transcript text style.
+  /// Text style of the caption, laid over [VoiceCaptionsThemeData.textStyle] and the default.
   final TextStyle? textStyle;
 
-  /// Optional override for the speaker label text style.
+  /// Text style of the speaker label, laid over [VoiceCaptionsThemeData.speakerStyle] and the
+  /// default.
   final TextStyle? speakerStyle;
 
   /// Optional override for the caption surface background color.
@@ -180,15 +181,17 @@ class _VoiceCaptionsState extends State<VoiceCaptions> {
     final spacing = context.streamSpacing;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    final baseTextStyle =
-        widget.textStyle ??
-        textTheme.captionDefault.copyWith(color: Colors.white).merge(theme.textStyle);
+    final baseTextStyle = textTheme.captionDefault
+        .copyWith(color: Colors.white)
+        .merge(theme.textStyle)
+        .merge(widget.textStyle);
     final effectiveTextStyle = widget.textStyle?.fontStyle != null
         ? baseTextStyle
         : baseTextStyle.copyWith(fontStyle: caption.isUser ? FontStyle.italic : FontStyle.normal);
-    final effectiveSpeakerStyle =
-        widget.speakerStyle ??
-        textTheme.metadataEmphasis.copyWith(color: Colors.white70).merge(theme.speakerStyle);
+    final effectiveSpeakerStyle = textTheme.metadataEmphasis
+        .copyWith(color: Colors.white70)
+        .merge(theme.speakerStyle)
+        .merge(widget.speakerStyle);
     final translations = VoiceTranslations.of(context);
     final speakerLabel = caption.isUser
         ? widget.userLabel ?? translations.you

@@ -15,6 +15,7 @@
   the app's language.
 - `VoiceControls.startLabel`, `VoiceCaptions.userLabel` and `VoiceCaptions.agentLabel` are nullable
   and default to the translations.
+- `VoiceCaptions.textStyle` and `speakerStyle` are laid over the theme's and the default style, rather than replacing them: one that sets only a size keeps the color.
 
 ✅ Added
 

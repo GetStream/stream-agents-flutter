@@ -25,7 +25,7 @@ typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildCon
 typedef AIComposerSendCallback =
     void Function(String text, List<ComposerAttachment> attachments, ChatOption? option);
 
-/// Self-contained Material 3 chat composer bound directly to an [AgentSessionController] (or a
+/// Self-contained chat composer bound directly to an [AgentSessionController] (or a
 /// standalone [MessageComposerController]).
 ///
 /// Supports multiline pill input, Send/Stop morphing, queued [ComposerAttachment] previews with
