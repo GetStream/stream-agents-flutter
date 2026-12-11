@@ -64,8 +64,9 @@ class VoiceVisualizationThemeData with _$VoiceVisualizationThemeData {
   final List<Color>? colors;
 
   /// One to five colors [VoiceIndicator] and [VoiceView] take while the agent listens
-  /// ([VoiceAgentState.listening]); a bare [VoiceGlow] or [VoiceWave] always takes [colors]. Defaults to `[accentError, accentWarning]`;
-  /// an empty list does too. Colors past the fifth are ignored.
+  /// ([VoiceAgentState.listening]); a bare [VoiceGlow] or [VoiceWave] always takes [colors].
+  /// Defaults to `[accentError, accentWarning]`; an empty list does too. Colors past the fifth
+  /// are ignored.
   final List<Color>? listeningColors;
 
   /// Linearly interpolates between two voice visualization themes, color by color when both
