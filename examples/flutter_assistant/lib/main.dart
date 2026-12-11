@@ -32,7 +32,8 @@ class AssistantApp extends StatelessWidget {
     return ValueListenableBuilder<BrandProfile>(
       valueListenable: BrandProfile.active,
       builder: (context, brand, _) {
-        // The swatch shifts the seed onto its scale, so accentPrimary keeps the brand's exact color.
+        // The swatch shifts the seed onto its scale, so accentPrimary keeps the brand's exact
+        // color.
         final light = StreamTheme(
           colorScheme: StreamColorScheme.light(
             brand: .fromColor(brand.accent, brightness: .light),
