@@ -2,11 +2,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:meta/meta.dart' show internal;
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'ai_math_view.dart';
-import 'ai_theme.dart';
 import 'code_block_view.dart';
+import 'conversation_theme.dart';
 import 'math_syntax.dart';
 import 'token_text_selection.dart';
 
@@ -125,34 +127,35 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
   }
 
   static MarkdownStyleSheet _defaultStyleSheet(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final theme = ConversationTheme.of(context);
+    final defaults = AssistantMessageDefaults(context);
     final colors = context.streamColorScheme;
-    final body = TextStyle(
-      color: colors.textPrimary,
-      fontSize: 15,
-      height: 1.5,
-    ).merge(aiTheme.assistantTextStyle);
+    final textTheme = context.streamTextTheme;
+    final body = defaults.textStyle.merge(theme.assistantMessageTextStyle);
 
     return MarkdownStyleSheet(
       p: body,
       pPadding: EdgeInsets.zero,
-      a: TextStyle(color: colors.accentPrimary, decoration: TextDecoration.underline),
+      a: TextStyle(
+        color: theme.assistantMessageLinkColor ?? defaults.linkColor,
+        decoration: TextDecoration.underline,
+      ),
       code: body.copyWith(
         fontFamily: 'monospace',
-        fontSize: (body.fontSize ?? 15) * 0.88,
+        fontSize: textTheme.metadataDefault.fontSize,
         backgroundColor: colors.backgroundSurfaceSubtle,
       ),
-      h1: body.copyWith(fontSize: 22, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h1: body.merge(textTheme.headingLg),
       h1Padding: EdgeInsets.zero,
-      h2: body.copyWith(fontSize: 19, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h2: body.merge(textTheme.headingMd),
       h2Padding: EdgeInsets.zero,
-      h3: body.copyWith(fontSize: 17, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h3: body.merge(textTheme.headingSm),
       h3Padding: EdgeInsets.zero,
-      h4: body.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h4: body.merge(textTheme.headingXs),
       h4Padding: EdgeInsets.zero,
-      h5: body.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h5: body.merge(textTheme.captionEmphasis),
       h5Padding: EdgeInsets.zero,
-      h6: body.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h6: body.merge(textTheme.metadataEmphasis),
       h6Padding: EdgeInsets.zero,
       em: const TextStyle(fontStyle: FontStyle.italic),
       strong: const TextStyle(fontWeight: FontWeight.bold),
@@ -163,11 +166,13 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
       listIndent: 24,
       listBullet: body,
       listBulletPadding: const EdgeInsets.only(right: 4),
-      tableHead: body.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
+      tableHead: body.copyWith(fontWeight: FontWeight.w600),
       tableBody: body,
       tableHeadAlign: TextAlign.center,
       tablePadding: const EdgeInsets.only(bottom: 4),
-      tableBorder: TableBorder.all(color: colors.borderDefault),
+      tableBorder: TableBorder.all(
+        color: theme.assistantMessageTableBorderColor ?? defaults.tableBorderColor,
+      ),
       tableColumnWidth: const FlexColumnWidth(),
       tableCellsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       tableCellsDecoration: const BoxDecoration(),
@@ -289,4 +294,21 @@ final class _LruCache<K, V> {
   }
 
   void clear() => _entries.clear();
+}
+
+/// Defaults of the agent's replies, shared by [AIMarkdownBody] and [AIMathView].
+@internal
+class AssistantMessageDefaults {
+  AssistantMessageDefaults(BuildContext context)
+    : _colors = context.streamColorScheme,
+      _textTheme = context.streamTextTheme;
+
+  final StreamColorScheme _colors;
+  final StreamTextTheme _textTheme;
+
+  TextStyle get textStyle => _textTheme.bodyDefault.copyWith(color: _colors.textPrimary);
+
+  Color get linkColor => _colors.textLink;
+
+  Color get tableBorderColor => _colors.borderDefault;
 }

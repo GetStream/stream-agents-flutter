@@ -13,9 +13,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
   @override
   ThemeExtension<AITheme> copyWith({
     ComposerThemeData? composerTheme,
-    Color? userBubbleColor,
-    TextStyle? userBubbleTextStyle,
-    TextStyle? assistantTextStyle,
+    ConversationThemeData? conversationTheme,
     Color? codeBlockBackgroundColor,
     Color? codeBlockHeaderColor,
     Color? codeBlockTextColor,
@@ -31,9 +29,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
 
     return AITheme(
       composerTheme: composerTheme ?? _this.composerTheme,
-      userBubbleColor: userBubbleColor ?? _this.userBubbleColor,
-      userBubbleTextStyle: userBubbleTextStyle ?? _this.userBubbleTextStyle,
-      assistantTextStyle: assistantTextStyle ?? _this.assistantTextStyle,
+      conversationTheme: conversationTheme ?? _this.conversationTheme,
       codeBlockBackgroundColor:
           codeBlockBackgroundColor ?? _this.codeBlockBackgroundColor,
       codeBlockHeaderColor: codeBlockHeaderColor ?? _this.codeBlockHeaderColor,
@@ -65,21 +61,11 @@ mixin _$AITheme on ThemeExtension<AITheme> {
         other.composerTheme,
         t,
       )!,
-      userBubbleColor: Color.lerp(
-        _this.userBubbleColor,
-        other.userBubbleColor,
+      conversationTheme: ConversationThemeData.lerp(
+        _this.conversationTheme,
+        other.conversationTheme,
         t,
-      ),
-      userBubbleTextStyle: TextStyle.lerp(
-        _this.userBubbleTextStyle,
-        other.userBubbleTextStyle,
-        t,
-      ),
-      assistantTextStyle: TextStyle.lerp(
-        _this.assistantTextStyle,
-        other.assistantTextStyle,
-        t,
-      ),
+      )!,
       codeBlockBackgroundColor: Color.lerp(
         _this.codeBlockBackgroundColor,
         other.codeBlockBackgroundColor,
@@ -147,9 +133,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
     final _other = (other as AITheme);
 
     return _other.composerTheme == _this.composerTheme &&
-        _other.userBubbleColor == _this.userBubbleColor &&
-        _other.userBubbleTextStyle == _this.userBubbleTextStyle &&
-        _other.assistantTextStyle == _this.assistantTextStyle &&
+        _other.conversationTheme == _this.conversationTheme &&
         _other.codeBlockBackgroundColor == _this.codeBlockBackgroundColor &&
         _other.codeBlockHeaderColor == _this.codeBlockHeaderColor &&
         _other.codeBlockTextColor == _this.codeBlockTextColor &&
@@ -169,9 +153,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
     return Object.hash(
       runtimeType,
       _this.composerTheme,
-      _this.userBubbleColor,
-      _this.userBubbleTextStyle,
-      _this.assistantTextStyle,
+      _this.conversationTheme,
       _this.codeBlockBackgroundColor,
       _this.codeBlockHeaderColor,
       _this.codeBlockTextColor,

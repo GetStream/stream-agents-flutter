@@ -7,6 +7,7 @@
   - Removed its token fields (`backgroundColor`, `surfaceColor`, `surfaceSubtleColor`, `borderColor`, `borderSubtleColor`, `primaryColor`, `onPrimaryColor`, `textPrimaryColor`, `textSecondaryColor`, `textTertiaryColor`, `errorColor`, `successColor`, `warningColor`), its `AITheme.light()`, `AITheme.dark()` and `AITheme.brand()` factories, `AITheme.maybeOf` and `toThemeData()`.
   - The composer's colors moved to `AITheme.composerTheme`, a `ComposerThemeData`: `composerFillColor` is `backgroundColor`, `composerBorderColor` is `borderColor`, `composerIconColor` is `iconColor`, `composerSendColor` is `sendButtonBackgroundColor`, `composerActionForegroundColor` is `sendButtonIconColor` (which, left unset, is black or white to read on a `sendButtonBackgroundColor` of the app's own). `composerStopColor` is gone: the stop button takes the send button's colors, as in the Agent SDK design.
   - `AITheme.of` returns the registered theme, or an empty one, rather than one with every field filled in.
+  - The messages' styles moved to `AITheme.conversationTheme`, a `ConversationThemeData`: `userBubbleColor` is `userMessageBackgroundColor`, `userBubbleTextStyle` is `userMessageTextStyle`, and `assistantTextStyle` is `assistantMessageTextStyle`.
 - `VoiceTheme.of` derives its defaults from the Stream tokens: an app's own `accentPrimary` tints the voice orb, where `AITheme.brand` used to.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or in the new `AgentSessionView.composerTrailing`.
 
@@ -43,7 +44,7 @@ MaterialApp(
 
 `toThemeData()` also set Material's `colorScheme`, scaffold and app bar from those colors. An app whose own Material widgets relied on it sets them on its `ThemeData`, from the same `StreamColorScheme` (`examples/flutter_demo` shows one way).
 
-A color read from `AITheme.of(context)` is read from `context.streamColorScheme`: `primaryColor` is `accentPrimary`, `onPrimaryColor` is `textOnAccent`, `backgroundColor` is `backgroundApp`, `surfaceColor` is `backgroundSurface`, `surfaceSubtleColor` is `backgroundSurfaceSubtle`, `borderColor` is `borderDefault`, `borderSubtleColor` is `borderSubtle`, `textPrimaryColor`, `textSecondaryColor` and `textTertiaryColor` are `textPrimary`, `textSecondary` and `textTertiary`, and `errorColor`, `successColor` and `warningColor` are `accentError`, `accentSuccess` and `accentWarning`. A component's own colors stay on `AITheme`, such as `composerTheme`, `userBubbleColor` and `codeBlockBackgroundColor`; a text style set there is laid over the token-colored default, so one that sets only a size keeps its color.
+A color read from `AITheme.of(context)` is read from `context.streamColorScheme`: `primaryColor` is `accentPrimary`, `onPrimaryColor` is `textOnAccent`, `backgroundColor` is `backgroundApp`, `surfaceColor` is `backgroundSurface`, `surfaceSubtleColor` is `backgroundSurfaceSubtle`, `borderColor` is `borderDefault`, `borderSubtleColor` is `borderSubtle`, `textPrimaryColor`, `textSecondaryColor` and `textTertiaryColor` are `textPrimary`, `textSecondary` and `textTertiary`, and `errorColor`, `successColor` and `warningColor` are `accentError`, `accentSuccess` and `accentWarning`. A component's own colors stay on `AITheme`, such as `composerTheme`, `conversationTheme` and `codeBlockBackgroundColor`; a text style set there is laid over the token-colored default, so one that sets only a size keeps its color.
 
 🔄 Changed
 
@@ -58,6 +59,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   filled error icon, the message in the primary text color at 13, and Retry and Dismiss as text
   buttons.
 - `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and an edge in `borderDefault`, `#565656` in dark mode.
+- The person's messages follow the Agent SDK design and iOS: the brand's tint (`brand.shade100`, with text in `shade900`), 20 corners with a square bottom-end one, and `bodyDefault` text. The agent's replies are `bodyDefault`, with links in `textLink` and headings on the Stream type scale.
 - `MessageComposer` follows the Agent SDK design further: its text is `bodyDefault` (17 on iOS) rather than 15, the `+` button sits on `backgroundElevation1`, the selected chat option is an inverse chip, and the field's shadow is the design's elevation-3.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
@@ -72,6 +74,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design.
 - `ComposerTheme` overrides `MessageComposer`'s colors for the widgets below it, on top of `AITheme.composerTheme`.
+- `ConversationTheme` overrides the messages' styles for the widgets below it. `ConversationThemeData` also sets the links (`assistantMessageLinkColor`) and table borders (`assistantMessageTableBorderColor`) of the agent's replies.
 - `ComposerThemeData` gains `textStyle`, `placeholderStyle`, `attachmentButtonBackgroundColor`, `chatOptionBackgroundColor` and `chatOptionTextStyle`.
 
 🐞 Fixed

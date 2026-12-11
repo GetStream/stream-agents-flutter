@@ -2,7 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
-import 'ai_theme.dart';
+import 'ai_markdown_body.dart';
+import 'conversation_theme.dart';
 
 /// Lightweight, zero-dependency LaTeX math renderer wired by default into `AIMarkdownBody`.
 ///
@@ -74,15 +75,13 @@ class AIMathView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
     final colors = context.streamColorScheme;
     final formatted = formatTeX(tex);
     final mathStyle =
         (style ??
-                TextStyle(
-                  color: colors.textPrimary,
-                  fontSize: 15,
-                ).merge(aiTheme.assistantTextStyle))
+                AssistantMessageDefaults(
+                  context,
+                ).textStyle.merge(ConversationTheme.of(context).assistantMessageTextStyle))
             .copyWith(
               fontFamilyFallback: const ['serif', 'Georgia', 'Times New Roman', 'monospace'],
               letterSpacing: 0.2,

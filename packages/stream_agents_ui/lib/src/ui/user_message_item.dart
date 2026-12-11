@@ -4,7 +4,7 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamNetworkImage, StreamThemeExtension;
 
-import 'ai_theme.dart';
+import 'conversation_theme.dart';
 import 'token_text_selection.dart';
 
 /// Displays a user message bubble aligned to the trailing edge, with automatic rendering for image,
@@ -29,20 +29,19 @@ class UserMessageItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final theme = ConversationTheme.of(context);
     final colors = context.streamColorScheme;
-    final bubbleColor = aiTheme.userBubbleColor ?? colors.backgroundSurfaceSubtle;
-    final textStyle = TextStyle(
-      color: colors.textPrimary,
-      fontSize: 15,
-      height: 1.45,
-    ).merge(aiTheme.userBubbleTextStyle);
-    final maxBubbleWidth = MediaQuery.sizeOf(context).width * 0.8;
+    final spacing = context.streamSpacing;
+    final radius = context.streamRadius.xxl;
+    final bubbleColor = theme.userMessageBackgroundColor ?? colors.brand.shade100;
+    final textStyle = context.streamTextTheme.bodyDefault
+        .copyWith(color: colors.brand.shade900)
+        .merge(theme.userMessageTextStyle);
 
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+    return Padding(
+      padding: EdgeInsetsDirectional.only(start: spacing.xxxl),
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -54,15 +53,14 @@ class UserMessageItem extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: bubbleColor,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(18),
-                    topRight: Radius.circular(18),
-                    bottomLeft: Radius.circular(18),
-                    bottomRight: Radius.circular(6),
+                  borderRadius: BorderRadiusDirectional.only(
+                    topStart: radius,
+                    topEnd: radius,
+                    bottomStart: radius,
                   ),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
                   child: TokenTextSelection(child: SelectableText(text, style: textStyle)),
                 ),
               ),

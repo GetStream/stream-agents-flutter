@@ -80,7 +80,10 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
           ('accentError', colors.accentError),
           ('accentSuccess', colors.accentSuccess),
           ('accentWarning', colors.accentWarning),
-          ('ai.userBubbleColor', ai.userBubbleColor),
+          (
+            'ai.conversation.userMessageBackground',
+            ai.conversationTheme.userMessageBackgroundColor,
+          ),
           ('ai.composer.backgroundColor', ai.composerTheme.backgroundColor),
           ('ai.codeBlockBackgroundColor', ai.codeBlockBackgroundColor),
           ('voice.controlBackground', voice.controlBackgroundColor),

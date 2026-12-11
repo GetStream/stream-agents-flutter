@@ -6,7 +6,7 @@ export 'package:flutter_markdown_plus/flutter_markdown_plus.dart' show MarkdownS
 
 export 'agent_session_builder.dart';
 export 'agent_session_view.dart';
-export 'ai_markdown_body.dart' hide debugClearFenceCaches;
+export 'ai_markdown_body.dart' hide AssistantMessageDefaults, debugClearFenceCaches;
 export 'ai_math_view.dart';
 export 'ai_message_parts_view.dart';
 export 'ai_reply_actions_view.dart';
@@ -16,6 +16,7 @@ export 'ai_typing_indicator_view.dart';
 export 'assistant_message_item.dart';
 export 'code_block_view.dart';
 export 'composer_theme.dart';
+export 'conversation_theme.dart';
 export 'message_composer.dart';
 export 'message_list.dart';
 export 'session_empty_state.dart';

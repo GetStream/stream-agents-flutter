@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
 
 import 'composer_theme.dart';
+import 'conversation_theme.dart';
 
 part 'ai_theme.g.theme.dart';
 
@@ -29,9 +30,7 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
   /// Creates an [AITheme].
   const AITheme({
     this.composerTheme = const ComposerThemeData(),
-    this.userBubbleColor,
-    this.userBubbleTextStyle,
-    this.assistantTextStyle,
+    this.conversationTheme = const ConversationThemeData(),
     this.codeBlockBackgroundColor,
     this.codeBlockHeaderColor,
     this.codeBlockTextColor,
@@ -44,17 +43,11 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
     this.suggestionTextStyle,
   });
 
-  /// Colors of [MessageComposer].
+  /// Colors and text styles of [MessageComposer].
   final ComposerThemeData composerTheme;
 
-  /// Fill of the user's message bubble. Defaults to `backgroundSurfaceSubtle`.
-  final Color? userBubbleColor;
-
-  /// Text style of the user's message. Its color defaults to `textPrimary`.
-  final TextStyle? userBubbleTextStyle;
-
-  /// Text style of the assistant's replies. Its color defaults to `textPrimary`.
-  final TextStyle? assistantTextStyle;
+  /// Colors and text styles of the messages in a conversation.
+  final ConversationThemeData conversationTheme;
 
   /// Background of fenced code blocks, which keep a dark frame in both appearances.
   final Color? codeBlockBackgroundColor;

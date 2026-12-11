@@ -113,6 +113,53 @@ void main() {
     });
   });
 
+  group('conversation', () {
+    Color? bubble(WidgetTester tester) =>
+        (tester
+                    .widget<DecoratedBox>(
+                      find.ancestor(of: find.text('Hi'), matching: find.byType(DecoratedBox)).first,
+                    )
+                    .decoration
+                as BoxDecoration)
+            .color;
+
+    testWidgets('a local theme beats AITheme, which beats the default', (tester) async {
+      const global = AITheme(
+        conversationTheme: ConversationThemeData(userMessageBackgroundColor: _red),
+      );
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: const ConversationTheme(
+            data: ConversationThemeData(userMessageBackgroundColor: _green),
+            child: UserMessageItem(text: 'Hi'),
+          ),
+        ),
+      );
+      expect(bubble(tester), _green);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: const UserMessageItem(text: 'Hi'),
+        ),
+      );
+      expect(bubble(tester), _red);
+    });
+
+    testWidgets("the user's messages take the brand's tint", (tester) async {
+      final scheme = StreamColorScheme.fromSeed(brand: _green);
+      await tester.pumpWidget(
+        _app(
+          colorScheme: scheme,
+          child: const UserMessageItem(text: 'Hi'),
+        ),
+      );
+      expect(bubble(tester), scheme.brand.shade100);
+    });
+  });
+
   testWidgets("the app's Material color scheme does not reach the SDK's buttons", (tester) async {
     await tester.pumpWidget(
       MaterialApp(
