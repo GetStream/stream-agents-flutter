@@ -4,6 +4,8 @@ import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
+import 'ai_translations.dart';
+
 /// The composer's send button, which turns into a plain stop button while the agent replies.
 @internal
 class ComposerActionButton extends StatelessWidget {
@@ -41,7 +43,9 @@ class ComposerActionButton extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: isGenerating ? 'Stop generating' : 'Send message',
+      label: isGenerating
+          ? AITranslations.of(context).stopGenerating
+          : AITranslations.of(context).sendMessage,
       child: Material(
         color: bg,
         shape: const CircleBorder(),

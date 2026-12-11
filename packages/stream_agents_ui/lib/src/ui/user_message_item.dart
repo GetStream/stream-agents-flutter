@@ -5,6 +5,7 @@ import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamNetworkImage, StreamThemeExtension;
 
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 
 /// Displays a user message bubble aligned to the trailing edge, with automatic rendering for image,
 /// audio, video, and file attachments.
@@ -145,7 +146,9 @@ class MessageAttachmentsView extends StatelessWidget {
     final lastSegment = attachment.url?.pathSegments.lastOrNull?.trim();
     final label = attachment.name?.trim().isNotEmpty ?? false
         ? attachment.name!.trim()
-        : (lastSegment != null && lastSegment.isNotEmpty ? lastSegment : 'Attachment');
+        : (lastSegment != null && lastSegment.isNotEmpty
+              ? lastSegment
+              : AITranslations.of(context).attachment);
 
     final icon = switch (attachment.kind) {
       MessageAttachmentKind.video => Icons.videocam_outlined,

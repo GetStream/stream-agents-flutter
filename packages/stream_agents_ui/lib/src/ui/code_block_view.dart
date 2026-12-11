@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 
 /// Builds a syntax-highlighted [TextSpan] for a fenced code block.
 ///
@@ -299,7 +300,7 @@ class _CopyCodeButtonState extends State<_CopyCodeButton> {
   Widget build(BuildContext context) {
     return IconButton(
       onPressed: _onTap,
-      tooltip: _copied ? 'Copied' : 'Copy code',
+      tooltip: _copied ? AITranslations.of(context).copied : AITranslations.of(context).copyCode,
       visualDensity: VisualDensity.compact,
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       padding: const EdgeInsets.all(6),

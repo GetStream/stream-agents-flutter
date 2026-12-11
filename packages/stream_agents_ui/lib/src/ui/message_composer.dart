@@ -8,6 +8,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
 import 'contrast.dart';
@@ -118,7 +119,8 @@ class MessageComposer extends StatefulWidget {
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
   final Widget Function(BuildContext context, Widget child)? inputWrapper;
 
-  /// Placeholder text shown when the field is empty. Defaults to `'Ask anything…'`.
+  /// Placeholder text shown when the field is empty. Defaults to
+  /// [AITranslations.composerPlaceholder].
   final String? hintText;
 
   /// Optional focus node for the text field.
@@ -287,7 +289,7 @@ class _MessageComposerState extends State<MessageComposer> {
                         Icons.add_photo_alternate_outlined,
                         color: colors.accentPrimary,
                       ),
-                      title: const Text('Add photos'),
+                      title: Text(AITranslations.of(sheetContext).addPhotos),
                       onTap: () {
                         Navigator.of(sheetContext).pop();
                         unawaited(_handlePickAttachments());
@@ -417,7 +419,8 @@ class _MessageComposerState extends State<MessageComposer> {
                           textCapitalization: TextCapitalization.sentences,
                           style: TextStyle(color: colors.textPrimary, fontSize: 15, height: 1.4),
                           decoration: InputDecoration(
-                            hintText: widget.hintText ?? 'Ask anything…',
+                            hintText:
+                                widget.hintText ?? AITranslations.of(context).composerPlaceholder,
                             hintStyle: TextStyle(color: colors.textTertiary),
                             border: InputBorder.none,
                             isDense: true,
@@ -441,7 +444,9 @@ class _MessageComposerState extends State<MessageComposer> {
                       builder: (context, _) => Padding(
                         padding: const EdgeInsets.only(bottom: 4),
                         child: IconButton(
-                          tooltip: widget.isDictating ? 'Stop dictation' : 'Dictate',
+                          tooltip: widget.isDictating
+                              ? AITranslations.of(context).stopDictation
+                              : AITranslations.of(context).startDictation,
                           onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
                               ? dictate
                               : null,
@@ -502,7 +507,9 @@ class _MessageComposerState extends State<MessageComposer> {
                 shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
                 clipBehavior: Clip.antiAlias,
                 child: IconButton(
-                  tooltip: composer.chatOptions.isNotEmpty ? 'Options' : 'Add attachment',
+                  tooltip: composer.chatOptions.isNotEmpty
+                      ? AITranslations.of(context).options
+                      : AITranslations.of(context).addAttachment,
                   onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
                       ? _showOptionsMenu
                       : null,
@@ -521,7 +528,7 @@ class _MessageComposerState extends State<MessageComposer> {
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
               child: IconButton(
-                tooltip: 'Start voice',
+                tooltip: AITranslations.of(context).startVoice,
                 icon: Icon(Icons.graphic_eq_rounded, color: colors.textOnInverse),
                 onPressed: voiceCallback,
               ),

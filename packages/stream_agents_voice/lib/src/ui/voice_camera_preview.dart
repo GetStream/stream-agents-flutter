@@ -7,6 +7,7 @@ import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
 import 'voice_builder.dart';
 import 'voice_theme.dart';
+import 'voice_translations.dart';
 
 /// Displays the local camera preview for an active [VoiceController] call.
 class VoiceCameraPreview extends StatelessWidget {
@@ -55,7 +56,7 @@ class VoiceCameraPreview extends StatelessWidget {
         return placeholder ?? const SizedBox.shrink();
       }
       return Semantics(
-        label: 'Camera preview',
+        label: VoiceTranslations.of(context).cameraPreview,
         child: ClipRRect(
           borderRadius: resolvedRadius,
           child: Stack(
@@ -100,7 +101,7 @@ class VoiceCameraPreview extends StatelessWidget {
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
               child: IconButton(
-                tooltip: 'Switch camera',
+                tooltip: VoiceTranslations.of(context).switchCamera,
                 icon: const Icon(Icons.cameraswitch_rounded, color: Colors.white, size: 20),
                 onPressed: () => unawaited(voice.switchCamera()),
               ),

@@ -9,6 +9,8 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/chat.dart' show StreamMessageComposerMediaAttachment;
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
+import 'ai_translations.dart';
+
 /// The row of photos queued in the composer, scrolling sideways, each with its remove control.
 @internal
 class ComposerAttachmentStrip extends StatelessWidget {
@@ -50,7 +52,7 @@ class _AttachmentThumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     return StreamMessageComposerMediaAttachment(
       onRemovePressed: onRemove,
-      semanticLabel: attachment.name,
+      semanticLabel: AITranslations.of(context).attachedPhoto,
       child: _AttachmentPreview(attachment: attachment),
     );
   }
