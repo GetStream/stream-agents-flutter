@@ -13,6 +13,8 @@
 
 ✅ Added
 
+- `TransportException.description`: the cause's own words, for a cause whose `toString` lists its
+  fields instead.
 - `Conversation.isOnCall`: whether the agent is on the session's call.
 - `AgentTool.timeout` and `SessionOptions.toolTimeout`, to give a tool, or a session's tools,
   longer than the router's 30 seconds, such as a tool that waits for a person's approval.

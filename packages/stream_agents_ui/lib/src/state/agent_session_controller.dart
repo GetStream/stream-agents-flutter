@@ -329,6 +329,10 @@ final class AgentSessionController extends ChangeNotifier {
     await retryOpen();
   }
 
+  /// Whether [error] is a failed send or action, which [clearError] clears.
+  @internal
+  bool get canClearError => _actionError != null || _sendError != null;
+
   /// Clears any transient send or action error.
   void clearError() {
     if (_disposed) return;
@@ -385,7 +389,7 @@ final class AgentSessionController extends ChangeNotifier {
       return;
     } on Object catch (error) {
       if (_closed || _disposed) return;
-      _actionError = AgentsException.reporting(error);
+      _actionError = reportingFailure(error);
       _syncDerivedState();
       rethrow;
     }
@@ -614,7 +618,7 @@ final class AgentSessionController extends ChangeNotifier {
       _awaitingReply = false;
       if (!_closed && !_disposed) {
         _lastFailedRequest = request;
-        _sendError = AgentsException.reporting(error);
+        _sendError = reportingFailure(error);
         _batchUpdate(() => _set(_pendingMessage, null));
         _syncDerivedState();
       }
@@ -677,7 +681,7 @@ final class AgentSessionController extends ChangeNotifier {
       _awaitingReply = false;
       if (!_closed && !_disposed) {
         _lastFailedRequest = request;
-        _sendError = AgentsException.reporting(error);
+        _sendError = reportingFailure(error);
         _batchUpdate(() => _set(_activity, null));
         _syncDerivedState();
       }
@@ -774,7 +778,7 @@ final class AgentSessionController extends ChangeNotifier {
         throw const AIConversationCancelledException();
       }
       if (!_disposed) {
-        _openError = AgentsException.reporting(error);
+        _openError = reportingFailure(error);
         _syncDerivedState();
       }
       rethrow;

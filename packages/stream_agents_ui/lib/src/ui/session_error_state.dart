@@ -14,6 +14,8 @@ class AIStatusBanner extends StatelessWidget {
     required this.message,
     required this.onAction,
     this.actionLabel = 'Retry',
+    this.onDismiss,
+    this.dismissLabel = 'Dismiss',
     this.isError = true,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
   });
@@ -29,6 +31,12 @@ class AIStatusBanner extends StatelessWidget {
 
   /// Action button label. Defaults to `'Retry'`.
   final String actionLabel;
+
+  /// Called when the user dismisses the banner. The banner shows no dismiss button when null.
+  final VoidCallback? onDismiss;
+
+  /// Dismiss button label. Defaults to `'Dismiss'`.
+  final String dismissLabel;
 
   /// When `true`, styles the border, icon, and text using the error accent color.
   final bool isError;
@@ -63,6 +71,12 @@ class AIStatusBanner extends StatelessWidget {
                   child: Text(message, style: TextStyle(color: textColor, fontSize: 12)),
                 ),
                 TextButton(onPressed: onAction, child: Text(actionLabel)),
+                if (onDismiss case final dismiss?)
+                  TextButton(
+                    onPressed: dismiss,
+                    style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
+                    child: Text(dismissLabel),
+                  ),
               ],
             ),
           ),

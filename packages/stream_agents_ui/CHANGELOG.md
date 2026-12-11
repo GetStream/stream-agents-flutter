@@ -51,12 +51,17 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
 - Finished tool calls go once the agent writes; a reply keeps its failures.
+- A Stream Chat failure reads as its own message instead of its fields:
+  "could not get through: Connect failed with error: "api_key not valid"" rather than a
+  `StreamWebSocketError(…, data: ErrorResponse(…))` dump.
 - `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and an edge in `borderDefault`, `#565656` in dark mode.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 
 ✅ Added
 
+- The error banner above the composer has a Dismiss button, for a failed send or
+  action. A conversation that failed to open keeps its failure until it is retried.
 - `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design.
 

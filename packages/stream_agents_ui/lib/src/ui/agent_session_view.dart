@@ -326,7 +326,9 @@ class AgentSessionView extends StatelessWidget {
             },
           ),
         if (showErrorBanner)
-          _SessionSelector<({bool suppressed, AgentsException? error, bool offline})>(
+          _SessionSelector<
+            ({bool suppressed, AgentsException? error, bool offline, bool dismissable})
+          >(
             controller: controller,
             select: (ctrl) {
               final suppressed = _isConnectionFailed(ctrl);
@@ -336,6 +338,7 @@ class AgentSessionView extends StatelessWidget {
                 suppressed: suppressed,
                 error: suppressed ? null : err,
                 offline: !suppressed && offline,
+                dismissable: ctrl.canClearError,
               );
             },
             builder: (context, state, _) {
@@ -352,6 +355,7 @@ class AgentSessionView extends StatelessWidget {
                   icon: Icons.error_outline_rounded,
                   message: activeError.message,
                   onAction: _retry,
+                  onDismiss: state.dismissable ? controller.clearError : null,
                 );
               }
               return const SizedBox.shrink();
