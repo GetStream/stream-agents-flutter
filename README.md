@@ -101,21 +101,6 @@ AgentSessionView(
 );
 ```
 
-## Requirements
-
-Dart 3.12 and Flutter 3.44 or later. Runs on iOS, Android, web, and desktop.
-
-## Packages
-
-Add only the packages your app needs. Each package re-exports the ones below it, and a chat-only app never downloads or links Stream Video / WebRTC.
-
-| Package | What it provides | Depends on |
-| --- | --- | --- |
-| [`stream_agents_core`](packages/stream_agents_core) | The client (`StreamAgents`), sessions (`AgentSession`), tools (`AgentTool`), and conversation state in pure Dart — no Flutter, so it runs in a CLI, on a server, or in tests. | Pure Dart |
-| [`stream_agents_ui`](packages/stream_agents_ui) | Drop-in Material 3 chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call, approval and OAuth cards, `AITheme`, and `AgentSessionController`. No WebRTC. | `stream_agents_core`, `stream_chat` |
-| [`stream_agents_voice`](packages/stream_agents_voice) | Real-time voice and camera vision over Stream Video: `VoiceSession`, `VoiceController` (`session.voice`), `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, and `VoiceTheme`. | `stream_agents_ui`, `stream_video_flutter` |
-
-For interactive Generative UI replies, pair `stream_agents_ui` with [`stream_chat_flutter_ai_openui`](https://pub.dev/packages/stream_chat_flutter_ai_openui) and/or [`stream_chat_flutter_ai_a2ui`](https://pub.dev/packages/stream_chat_flutter_ai_a2ui).
 
 ## Installation
 
@@ -306,6 +291,23 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 
 - **Full assistant ([`examples/flutter_assistant`](examples/flutter_assistant)):** Juno — chat, voice, camera vision, on-device Calendar/Reminders/Location tools, Gmail & Linear OAuth connectors, and OpenUI/A2UI generative UI. See [examples/flutter_assistant/README.md](examples/flutter_assistant/README.md) for backend and router setup.
 - **Compact chat & voice demo ([`examples/flutter_demo`](examples/flutter_demo)):** Chat, voice (`VoiceGlow` and `VoiceWave`), and on-device order/refund tools with zero external UI dependencies. See [examples/flutter_demo/README.md](examples/flutter_demo/README.md).
+
+
+## Requirements
+
+Dart 3.12 and Flutter 3.44 or later. Runs on iOS, Android, web, and desktop.
+
+## Packages
+
+Add only the packages your app needs. Each package re-exports the ones below it, and a chat-only app never downloads or links Stream Video / WebRTC.
+
+| Package | What it provides | Depends on |
+| --- | --- | --- |
+| [`stream_agents_core`](packages/stream_agents_core) | The client (`StreamAgents`), sessions (`AgentSession`), tools (`AgentTool`), and conversation state in pure Dart — no Flutter, so it runs in a CLI, on a server, or in tests. | Pure Dart |
+| [`stream_agents_ui`](packages/stream_agents_ui) | Drop-in Material 3 chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call, approval and OAuth cards, `AITheme`, and `AgentSessionController`. No WebRTC. | `stream_agents_core`, `stream_chat` |
+| [`stream_agents_voice`](packages/stream_agents_voice) | Real-time voice and camera vision over Stream Video: `VoiceSession`, `VoiceController` (`session.voice`), `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, and `VoiceTheme`. | `stream_agents_ui`, `stream_video_flutter` |
+
+For interactive Generative UI replies, pair `stream_agents_ui` with [`stream_chat_flutter_ai_openui`](https://pub.dev/packages/stream_chat_flutter_ai_openui) and/or [`stream_chat_flutter_ai_a2ui`](https://pub.dev/packages/stream_chat_flutter_ai_a2ui).
 
 ## Development
 
