@@ -151,6 +151,7 @@ final class AIRequestContext {
     required this.text,
     this.attachments = const [],
     this.chatOption,
+    this.uiAction,
     this.isRegenerate = false,
   });
 
@@ -162,6 +163,10 @@ final class AIRequestContext {
 
   /// Selected [ChatOption] active when the user sent the message, if any.
   final ChatOption? chatOption;
+
+  /// What the person did in the UI an earlier reply showed (such as [AIUIAction.toJson]), which
+  /// [text] says in words.
+  final Map<String, Object?>? uiAction;
 
   /// Whether this request was triggered by regenerating an earlier reply.
   final bool isRegenerate;

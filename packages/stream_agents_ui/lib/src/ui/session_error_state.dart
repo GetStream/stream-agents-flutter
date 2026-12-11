@@ -16,7 +16,7 @@ class AIStatusBanner extends StatelessWidget {
     super.key,
     required this.icon,
     required this.message,
-    required this.onAction,
+    this.onAction,
     this.actionLabel,
     this.onDismiss,
     this.dismissLabel,
@@ -30,8 +30,8 @@ class AIStatusBanner extends StatelessWidget {
   /// Single-line or wrapped status message.
   final String message;
 
-  /// Action button callback (typically retry).
-  final VoidCallback onAction;
+  /// Action button callback (typically retry). The banner shows no action button when null.
+  final VoidCallback? onAction;
 
   /// Action button label. Defaults to [AITranslations.retry].
   final String? actionLabel;
@@ -79,12 +79,13 @@ class AIStatusBanner extends StatelessWidget {
                     ),
                   ),
                 ),
-                StreamButton(
-                  onPressed: onAction,
-                  type: StreamButtonType.ghost,
-                  size: StreamButtonSize.small,
-                  child: Text(actionLabel ?? AITranslations.of(context).retry),
-                ),
+                if (onAction case final action?)
+                  StreamButton(
+                    onPressed: action,
+                    type: StreamButtonType.ghost,
+                    size: StreamButtonSize.small,
+                    child: Text(actionLabel ?? AITranslations.of(context).retry),
+                  ),
                 if (onDismiss case final dismiss?)
                   StreamButton(
                     onPressed: dismiss,
@@ -346,6 +347,9 @@ String userFacingErrorMessage(
       for (final name in error.names)
         if (name.isEmpty) translations.attachment else name,
     ]);
+  }
+  if (error is ReportedException && const {'llm', 'sts'}.contains(error.context)) {
+    return translations.agentCouldNotAnswer;
   }
   if (error is AgentsException) {
     final trimmed = error.message.trim();

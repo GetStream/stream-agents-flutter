@@ -154,7 +154,7 @@ void main() {
     );
 
     test(
-      'progressive attach supports retryOpen recovery and unreadable photos restore draft cleanly',
+      'progressive attach supports retryOpen recovery, and an unreadable photo fails the send',
       () async {
         router.failGet = true;
         final controller = AgentSessionController(agents: agents, sessionId: 'existing-42');
@@ -177,7 +177,6 @@ void main() {
         expect(router.createdBodies, isEmpty);
         expect(router.arrived, contains('GET /v1/agents/sessions/existing-42'));
 
-        // Unreadable photo restores draft to composer, reports error, and avoids retry-stuck state.
         final badFile = ComposerAttachment.fromBytes(
           bytes: Uint8List.fromList([1, 2, 3]),
           name: 'notes.pdf',
@@ -190,10 +189,14 @@ void main() {
           controller.error.value,
           isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
         );
-        expect(controller.composer.text, 'Please read this');
-        expect(controller.composer.attachments, isEmpty);
-        expect(controller.status.value, AIConversationStatus.ready);
+        expect(controller.pendingMessage.value?.text, 'Please read this');
+        expect(controller.status.value, AIConversationStatus.error);
+        expect(controller.canRetry, isTrue);
         expect(router.asked, isEmpty);
+
+        controller.clearError();
+        expect(controller.error.value, isNull);
+        expect(controller.pendingMessage.value, isNull);
 
         await controller.close();
         controller.dispose();

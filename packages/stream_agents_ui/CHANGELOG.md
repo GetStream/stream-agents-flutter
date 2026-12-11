@@ -42,7 +42,18 @@
 - `userFacingErrorMessage` requires the `translations` its texts come from: pass
   `AITranslations.of(context)`.
 - Photos that could not be read fail the send with `UnreadablePhotosException`, said with
-  `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
+  `AITranslations.photosNotRead`, rather than a `ConfigurationException`. Like any failed send, the
+  question stays shown with the error: Retry sends it again and Dismiss takes it back. The draft is
+  no longer put back in the composer.
+- `AgentSessionController.sendUIAction` sends the action as the person's next question, its label
+  with `uiAction`, as `send` does: it shows, fails and is retried like one, and no longer waits for
+  the agent to be idle or throws what failed.
+- `AgentSessionController.retry` asks the last question again, as after a failed send or a failed
+  load of older messages, unless the session failed to open, failed, or is offline with no error,
+  which it reopens. An error asking again cannot help is dismissed instead.
+- A send that failed while offline shows in the error banner, with Retry and Dismiss, rather than
+  in `OfflineBanner`.
+- `AIStatusBanner.onAction` is optional: the banner shows no action button without it.
 
 Migrating:
 
@@ -87,10 +98,14 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   attached photo, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
 - The error banner above the composer has a Dismiss button, `AITranslations.dismiss`, for a failed
-  send or action, and for a new conversation that failed to open, which the next send opens again.
-  An existing conversation that failed to open keeps its failure until it is retried.
+  send, the agent failing to answer, and a new conversation that failed to open, which the next send
+  opens again. An existing conversation that failed to open keeps its failure until it is retried.
+- The agent failing to answer shows in the error banner, "The agent couldn't answer."
+  (`AITranslations.agentCouldNotAnswer`), with Dismiss and no Retry.
 - `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
-  app's own banner to offer Dismiss.
+  app's own banner to offer Dismiss, and `canRetry`: whether `retry` can help with it.
+- `AgentSessionController.send(uiAction:)` and `AIRequestContext.uiAction`.
+- A failed load of older messages shows in the error banner.
 - `AgentSessionView.composerTrailingBuilder`, which builds a widget placed after the default
   composer's field.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
