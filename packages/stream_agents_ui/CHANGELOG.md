@@ -67,6 +67,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
+- `UserMessageItem.isPending` and `MessageAttachmentsView.isPending`: while the message is still
+  being sent, a photo with nothing to show yet shows a photo placeholder rather than a broken image.
 
 🔄 Changed
 
