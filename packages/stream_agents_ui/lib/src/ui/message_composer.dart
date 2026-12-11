@@ -147,10 +147,10 @@ class MessageComposer extends StatefulWidget {
   /// Outer padding around the composer bar.
   final EdgeInsetsGeometry padding;
 
-  /// Optional fill color override for the input pill.
+  /// Fill of the input pill, over [ComposerThemeData.backgroundColor].
   final Color? fillColor;
 
-  /// Optional border color override for the input pill.
+  /// Edge of the input pill, over [ComposerThemeData.borderColor].
   final Color? borderColor;
 
   @override

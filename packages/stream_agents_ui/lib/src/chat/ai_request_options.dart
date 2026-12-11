@@ -52,12 +52,13 @@ final class ComposerAttachment {
 
   /// Reads the attachment bytes, returning [bytes] immediately if already in memory.
   ///
-  /// A loader runs once per attachment: later calls get what it read. A read that fails is
-  /// forgotten, so the next call tries again.
+  /// A loader runs once per attachment instance, not per equal attachment: later calls on the
+  /// same instance get what it read. A read that fails or reads no bytes is forgotten, so the
+  /// next call tries again.
   Future<Uint8List> readAsBytes() {
-    if (bytes case final cached?) return SynchronousFuture(cached);
+    if (bytes case final cached?) return Future.syncValue(cached);
     final loader = _readBytes;
-    if (loader == null) return SynchronousFuture(Uint8List(0));
+    if (loader == null) return Future.syncValue(Uint8List(0));
     if (_reads[this] case final reading?) return reading;
     final reading = _read(loader);
     _reads[this] = reading;
@@ -75,7 +76,8 @@ final class ComposerAttachment {
 
   Future<Uint8List> _read(Future<Uint8List> Function() loader) async {
     final read = await loader();
-    if (read.isNotEmpty) _loaded[this] = read;
+    if (read.isEmpty) throw const FormatException('The attachment read no bytes');
+    _loaded[this] = read;
     return read;
   }
 

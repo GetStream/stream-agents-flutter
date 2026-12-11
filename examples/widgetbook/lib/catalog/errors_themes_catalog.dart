@@ -80,9 +80,13 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
           ('accentError', colors.accentError),
           ('accentSuccess', colors.accentSuccess),
           ('accentWarning', colors.accentWarning),
-          ('ai.userBubbleColor', ai.userBubbleColor),
-          ('ai.composer.backgroundColor', ai.composerTheme.backgroundColor),
-          ('ai.codeBlockBackgroundColor', ai.codeBlockBackgroundColor),
+          // AITheme holds only what the app sets, so the swatches show the default under it.
+          ('ai.userBubbleColor', ai.userBubbleColor ?? colors.backgroundSurfaceSubtle),
+          (
+            'ai.composer.backgroundColor',
+            ai.composerTheme.backgroundColor ?? colors.backgroundElevation1,
+          ),
+          ('ai.codeBlockBackgroundColor', ai.codeBlockBackgroundColor ?? const Color(0xFF16181D)),
           ('voice.controlBackground', voice.controlBackgroundColor),
           ('voice.activeControlBg', voice.activeControlBackgroundColor),
           ('voice.endCallBg', voice.endCallBackgroundColor),

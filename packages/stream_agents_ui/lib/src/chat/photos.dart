@@ -98,7 +98,7 @@ abstract final class Photos {
     final Uint8List bytes;
     try {
       bytes = await photo.readAsBytes();
-    } on Exception {
+    } on Object {
       throw ConfigurationException('${photo.name} could not be read');
     }
     final ui.Image image;
