@@ -78,4 +78,25 @@ void main() {
       expect(fill(tester), _blue);
     });
   });
+
+  testWidgets("the app's Material color scheme does not reach the SDK's buttons", (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.purple),
+          extensions: [
+            StreamTheme(colorScheme: StreamColorScheme.light().copyWith(accentPrimary: _blue)),
+          ],
+        ),
+        home: Scaffold(
+          body: SessionErrorState(error: Exception('down'), onRetry: () {}),
+        ),
+      ),
+    );
+
+    final button = tester.widget<Material>(
+      find.ancestor(of: find.text('Retry'), matching: find.byType(Material)).first,
+    );
+    expect(button.color, _blue);
+  });
 }

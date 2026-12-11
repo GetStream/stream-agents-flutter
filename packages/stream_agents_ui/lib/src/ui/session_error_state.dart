@@ -2,7 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType, StreamThemeExtension;
 
 /// Shared compact inline status/error banner used by `AgentSessionView` and `VoiceView`.
 @internal
@@ -49,13 +50,6 @@ class AIStatusBanner extends StatelessWidget {
     final colors = context.streamColorScheme;
     final iconColor = isError ? colors.accentError : colors.textSecondary;
     const textStyle = TextStyle(fontSize: 13, height: 18 / 13);
-    ButtonStyle buttonStyle(Color color) => TextButton.styleFrom(
-      foregroundColor: color,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      minimumSize: const Size(0, 32),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.compact,
-    );
 
     return Semantics(
       liveRegion: true,
@@ -80,16 +74,19 @@ class AIStatusBanner extends StatelessWidget {
                 Expanded(
                   child: Text(message, style: textStyle.copyWith(color: colors.textPrimary)),
                 ),
-                TextButton(
+                StreamButton(
                   onPressed: onAction,
-                  style: buttonStyle(colors.accentPrimary),
-                  child: Text(actionLabel, style: textStyle.copyWith(fontWeight: FontWeight.w600)),
+                  type: StreamButtonType.ghost,
+                  size: StreamButtonSize.small,
+                  child: Text(actionLabel),
                 ),
                 if (onDismiss case final dismiss?)
-                  TextButton(
+                  StreamButton(
                     onPressed: dismiss,
-                    style: buttonStyle(colors.textSecondary),
-                    child: Text(dismissLabel, style: textStyle),
+                    style: StreamButtonStyle.secondary,
+                    type: StreamButtonType.ghost,
+                    size: StreamButtonSize.small,
+                    child: Text(dismissLabel),
                   ),
               ],
             ),
@@ -189,14 +186,13 @@ class OfflineBanner extends StatelessWidget {
                     ],
                   ),
                 ),
-                FilledButton.tonalIcon(
+                StreamButton(
                   onPressed: onRetry,
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: Text(retryLabel),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    visualDensity: VisualDensity.compact,
-                  ),
+                  style: StreamButtonStyle.destructive,
+                  type: StreamButtonType.outline,
+                  size: StreamButtonSize.small,
+                  iconLeft: const Icon(Icons.refresh_rounded, size: 16),
+                  child: Text(retryLabel),
                 ),
               ],
             ),
@@ -304,14 +300,10 @@ class SessionErrorState extends StatelessWidget {
                       style: TextStyle(color: colors.textSecondary, fontSize: 14, height: 1.4),
                     ),
                     const SizedBox(height: 20),
-                    FilledButton.icon(
+                    StreamButton(
                       onPressed: onRetry,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: Text(retryLabel),
-                      style: FilledButton.styleFrom(
-                        shape: const StadiumBorder(),
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      ),
+                      iconLeft: const Icon(Icons.refresh_rounded, size: 18),
+                      child: Text(retryLabel),
                     ),
                   ],
                 ),

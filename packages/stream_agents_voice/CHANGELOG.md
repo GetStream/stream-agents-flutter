@@ -12,6 +12,10 @@
 
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 
+🐞 Fixed
+
+- The voice palette follows the `StreamTheme`'s brightness rather than the Material theme's.
+
 ## 0.9.0
 
 Released with the repository's `v0.9.0`. Initial release of `stream_agents_voice`, extracting

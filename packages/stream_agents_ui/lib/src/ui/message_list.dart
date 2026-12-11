@@ -542,13 +542,16 @@ class _MessageListState extends State<MessageList> {
                     ),
                   ),
                 if (isLoadingOlder)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Center(
                         child: SizedBox.square(
                           dimension: 18,
-                          child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                          child: CircularProgressIndicator.adaptive(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation(colors.textSecondary),
+                          ),
                         ),
                       ),
                     ),

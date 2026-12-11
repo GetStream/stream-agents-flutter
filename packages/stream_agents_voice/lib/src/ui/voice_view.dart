@@ -509,7 +509,7 @@ class VoiceControls extends StatelessWidget {
     final defaultBg = voiceTheme.controlBackgroundColor ?? Colors.grey.shade200;
     final defaultFg = voiceTheme.controlForegroundColor ?? Colors.black87;
     final activeBg =
-        voiceTheme.activeControlBackgroundColor ?? Theme.of(context).colorScheme.primary;
+        voiceTheme.activeControlBackgroundColor ?? context.streamColorScheme.accentPrimary;
     final activeFg = voiceTheme.activeControlForegroundColor ?? Colors.white;
     final endBg = voiceTheme.endCallBackgroundColor ?? Colors.red;
     final endFg = voiceTheme.endCallForegroundColor ?? Colors.white;

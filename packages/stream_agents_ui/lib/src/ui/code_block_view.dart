@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_theme.dart';
+import 'token_text_selection.dart';
 
 /// Builds a syntax-highlighted [TextSpan] for a fenced code block.
 ///
@@ -254,9 +255,11 @@ class _CodeBlockViewState extends State<CodeBlockView> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.all(12),
-            child: span == null
-                ? SelectableText(widget.code, style: baseStyle)
-                : SelectableText.rich(span, style: baseStyle),
+            child: TokenTextSelection(
+              child: span == null
+                  ? SelectableText(widget.code, style: baseStyle)
+                  : SelectableText.rich(span, style: baseStyle),
+            ),
           ),
         ],
       ),

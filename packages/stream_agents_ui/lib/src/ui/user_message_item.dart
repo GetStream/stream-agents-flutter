@@ -5,6 +5,7 @@ import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamNetworkImage, StreamThemeExtension;
 
 import 'ai_theme.dart';
+import 'token_text_selection.dart';
 
 /// Displays a user message bubble aligned to the trailing edge, with automatic rendering for image,
 /// audio, video, and file attachments.
@@ -62,7 +63,7 @@ class UserMessageItem extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: SelectableText(text, style: textStyle),
+                  child: TokenTextSelection(child: SelectableText(text, style: textStyle)),
                 ),
               ),
           ],

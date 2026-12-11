@@ -1,7 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType, StreamThemeExtension;
 
 /// Interactive Material 3 card prompting the user to connect an external OAuth provider for a tool
 /// call (e.g. `"Connect Gmail"` / `"Not now"`), with expiry awareness.
@@ -139,30 +140,25 @@ class ToolAuthorizationCard extends StatelessWidget {
                   spacing: 8,
                   children: [
                     if (onDecline != null)
-                      OutlinedButton(
+                      StreamButton(
                         onPressed: isBusy ? null : onDecline,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colors.textPrimary,
-                          side: BorderSide(color: colors.borderDefault),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                        style: StreamButtonStyle.secondary,
+                        type: StreamButtonType.outline,
+                        size: StreamButtonSize.small,
                         child: isDeclining
-                            ? const SizedBox.square(
+                            ? SizedBox.square(
                                 dimension: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colors.textPrimary,
+                                ),
                               )
                             : const Text('Not now'),
                       ),
                     if (onConnect != null)
-                      FilledButton(
+                      StreamButton(
                         onPressed: isBusy ? null : onConnect,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colors.accentPrimary,
-                          foregroundColor: colors.textOnAccent,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                        size: StreamButtonSize.small,
                         child: isConnecting
                             ? SizedBox.square(
                                 dimension: 14,

@@ -264,7 +264,11 @@ class AgentSessionView extends StatelessWidget {
           builder: (context, state, conversationChild) {
             if (state.loading) {
               return connectingBuilder?.call(context) ??
-                  const Center(child: CircularProgressIndicator.adaptive());
+                  Center(
+                    child: CircularProgressIndicator.adaptive(
+                      valueColor: AlwaysStoppedAnimation(context.streamColorScheme.textSecondary),
+                    ),
+                  );
             }
             if (state.failed && state.error != null) {
               return connectionFailedBuilder?.call(context, state.error!, _retry) ??
@@ -540,9 +544,12 @@ class _DefaultReconnectingBanner extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 8,
           children: [
-            const SizedBox.square(
+            SizedBox.square(
               dimension: 14,
-              child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+              child: CircularProgressIndicator.adaptive(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation(colors.textSecondary),
+              ),
             ),
             Text('Reconnecting…', style: TextStyle(color: colors.textSecondary, fontSize: 12)),
           ],

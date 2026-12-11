@@ -102,10 +102,9 @@ class VoiceTheme extends ThemeExtension<VoiceTheme> {
   /// Returns a resolved [VoiceTheme] from the nearest [Theme], filling unset fields from the
   /// Stream design tokens of the ambient `StreamTheme`.
   static VoiceTheme of(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final colors = context.streamColorScheme;
-    final override = theme.extension<VoiceTheme>();
+    final isDark = colors.brightness == Brightness.dark;
+    final override = Theme.of(context).extension<VoiceTheme>();
 
     final accent = colors.accentPrimary;
     final defaultAccent =

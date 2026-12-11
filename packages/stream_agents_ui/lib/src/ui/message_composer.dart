@@ -12,6 +12,7 @@ import 'composer_attachments.dart';
 import 'composer_controls.dart';
 import 'composer_theme.dart';
 import 'contrast.dart';
+import 'token_text_selection.dart';
 
 /// Callback invoked when the user taps the attachment button in [MessageComposer].
 ///
@@ -270,6 +271,7 @@ class _MessageComposerState extends State<MessageComposer> {
       showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
+        backgroundColor: context.streamColorScheme.backgroundElevation2,
         builder: (sheetContext) {
           final colors = sheetContext.streamColorScheme;
           return SafeArea(
@@ -282,6 +284,7 @@ class _MessageComposerState extends State<MessageComposer> {
                 children: [
                   if (widget.onPickAttachments != null && composer.canAddMoreAttachments)
                     ListTile(
+                      textColor: colors.textPrimary,
                       leading: Icon(
                         Icons.add_photo_alternate_outlined,
                         color: colors.accentPrimary,
@@ -294,6 +297,7 @@ class _MessageComposerState extends State<MessageComposer> {
                     ),
                   for (final option in options)
                     ListTile(
+                      textColor: colors.textPrimary,
                       leading: Icon(
                         option.icon ?? Icons.auto_awesome_outlined,
                         color: composer.selectedChatOption == option
@@ -407,30 +411,32 @@ class _MessageComposerState extends State<MessageComposer> {
                       valueListenable: _enabledNotifier,
                       builder: (context, isEnabled, _) => Focus(
                         onKeyEvent: _handleKeyEvent,
-                        child: TextField(
-                          controller: composer.textEditingController,
-                          focusNode: widget.focusNode,
-                          enabled: isEnabled,
-                          minLines: widget.minLines,
-                          maxLines: widget.maxLines,
-                          textInputAction: widget.textInputAction,
-                          textCapitalization: TextCapitalization.sentences,
-                          style: TextStyle(color: colors.textPrimary, fontSize: 15, height: 1.4),
-                          decoration: InputDecoration(
-                            hintText: widget.hintText ?? 'Ask anything…',
-                            hintStyle: TextStyle(color: colors.textTertiary),
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                        child: TokenTextSelection(
+                          child: TextField(
+                            controller: composer.textEditingController,
+                            focusNode: widget.focusNode,
+                            enabled: isEnabled,
+                            minLines: widget.minLines,
+                            maxLines: widget.maxLines,
+                            textInputAction: widget.textInputAction,
+                            textCapitalization: TextCapitalization.sentences,
+                            style: TextStyle(color: colors.textPrimary, fontSize: 15, height: 1.4),
+                            decoration: InputDecoration(
+                              hintText: widget.hintText ?? 'Ask anything…',
+                              hintStyle: TextStyle(color: colors.textTertiary),
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                            ),
+                            onSubmitted: widget.textInputAction == TextInputAction.send
+                                ? (_) {
+                                    final canSendNow =
+                                        composer.hasContent &&
+                                        (!composer.isGenerating || widget.allowSendWhileGenerating);
+                                    if (canSendNow) _handleSend();
+                                  }
+                                : null,
                           ),
-                          onSubmitted: widget.textInputAction == TextInputAction.send
-                              ? (_) {
-                                  final canSendNow =
-                                      composer.hasContent &&
-                                      (!composer.isGenerating || widget.allowSendWhileGenerating);
-                                  if (canSendNow) _handleSend();
-                                }
-                              : null,
                         ),
                       ),
                     ),

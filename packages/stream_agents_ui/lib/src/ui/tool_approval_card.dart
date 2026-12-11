@@ -2,7 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType, StreamThemeExtension;
 
 /// Interactive Material 3 card asking the user to allow or decline a pending tool call.
 ///
@@ -188,29 +189,24 @@ class ToolApprovalCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   spacing: 8,
                   children: [
-                    OutlinedButton(
+                    StreamButton(
                       onPressed: isSending ? null : handleDecline,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: colors.textPrimary,
-                        side: BorderSide(color: colors.borderDefault),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        visualDensity: VisualDensity.compact,
-                      ),
+                      style: StreamButtonStyle.secondary,
+                      type: StreamButtonType.outline,
+                      size: StreamButtonSize.small,
                       child: sendingDecision == AIToolApprovalDecision.declined
-                          ? const SizedBox.square(
+                          ? SizedBox.square(
                               dimension: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colors.textPrimary,
+                              ),
                             )
                           : Text(declineLabel),
                     ),
-                    FilledButton(
+                    StreamButton(
                       onPressed: isSending ? null : handleApprove,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: colors.accentPrimary,
-                        foregroundColor: colors.textOnAccent,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        visualDensity: VisualDensity.compact,
-                      ),
+                      size: StreamButtonSize.small,
                       child: sendingDecision == AIToolApprovalDecision.allowed
                           ? SizedBox.square(
                               dimension: 14,

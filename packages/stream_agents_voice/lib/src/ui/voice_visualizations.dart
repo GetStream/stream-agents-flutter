@@ -248,7 +248,7 @@ class _VoiceVisualizationState extends State<_VoiceVisualization>
       input,
       levelResponse: widget.style.levelResponse,
     ))..input = input;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final dark = context.streamColorScheme.brightness == Brightness.dark;
     final pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
 
     return Semantics(
