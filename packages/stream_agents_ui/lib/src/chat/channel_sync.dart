@@ -171,9 +171,11 @@ final class AIChannelSync {
           channel.state!.messagesStream.listen((_) {
             _checkIdle();
             _schedulePublish();
+            _tell();
           }),
         )
-        ..add(channel.client.on(stream.EventType.messageUpdated).listen(_onMessageUpdated));
+        ..add(channel.client.on(stream.EventType.messageUpdated).listen(_onMessageUpdated))
+        ..add(session.isConnected.stream.listen((_) => _tell()));
     } else {
       _subscriptions
         ..add(session.approvals.stream.listen((_) => _schedulePublish()))
@@ -276,10 +278,28 @@ final class AIChannelSync {
     if (_disconnected) return;
     final activity = _unanswered
         ? const AIAgentActivity(state: AIAgentActivityState.error)
+        : _answeredWhileAway
+        ? null
         : _activityOf(session.state);
     if (activity == _activity) return;
     _activity = activity;
     onActivity(activity);
+  }
+
+  /// Whether the channel's latest message is a finished reply while the session's socket is down.
+  ///
+  /// The socket is what says the agent is done, so while it is down the session still says it is
+  /// answering, though the reply has come in through the channel.
+  bool get _answeredWhileAway {
+    final channel = _channel;
+    if (channel == null || session.isConnected.value) return false;
+    final messages = channel.state?.messages ?? const <stream.Message>[];
+    for (var i = messages.length - 1; i >= 0; i--) {
+      final message = messages[i];
+      if (message.deletedAt != null) continue;
+      return isAssistantStreamMessage(message) && message.extraData['generating'] != true;
+    }
+    return false;
   }
 
   static AIAgentActivity? _activityOf(ConversationState state) => switch (state) {

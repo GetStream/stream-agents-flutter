@@ -54,19 +54,26 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - A Stream Chat failure reads as its own message instead of its fields:
   "could not get through: Connect failed with error: "api_key not valid"" rather than a
   `StreamWebSocketError(…, data: ErrorResponse(…))` dump.
+- The error banner above the composer is a tint of the error color with a hairline of it, with a
+  filled error icon, the message in the primary text color at 13, and Retry and Dismiss as text
+  buttons.
 - `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and an edge in `borderDefault`, `#565656` in dark mode.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 
 ✅ Added
 
-- The error banner above the composer has a Dismiss button, for a failed send or
-  action. A conversation that failed to open keeps its failure until it is retried.
+- The error banner above the composer has a Dismiss button for a failed send or action. A
+  conversation that failed to open keeps its failure until it is retried.
+- `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
+  app's own banner to offer Dismiss.
 - `AgentSessionView.composerTrailing`, a widget placed after the default composer's field.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first message when the app gives no empty content: "How can I help?" / "Ask anything to start the conversation", as in the Agent SDK design.
 
 🐞 Fixed
 
+- The composer no longer stays on stop when the reply comes in through Stream Chat while the
+  session's socket is down.
 - `MessageList`'s `emptyContent` scrolls rather than overflowing when it is taller than the room left for it.
 - Photos scrolled to the side of `MessageComposer`'s field go under its rounded corners and edge, rather than over them.
 - `MessageComposer` shows a photo added with `ComposerAttachment.fromLoader`, rather than a placeholder, and reads it once for both the preview and the send. A read that fails is tried again.

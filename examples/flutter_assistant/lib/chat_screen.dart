@@ -243,32 +243,10 @@ class _ChatScreenState extends State<ChatScreen> {
             if (failure != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _Frosted(
-                  shape: const StadiumBorder(),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 8,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            failure,
-                            style: context.streamTextTheme.captionDefault.copyWith(
-                              color: colors.accentError,
-                            ),
-                          ),
-                        ),
-                        if (retry != null)
-                          StreamButton(
-                            onPressed: retry,
-                            type: .ghost,
-                            size: .small,
-                            child: const Text('Try again'),
-                          ),
-                      ],
-                    ),
-                  ),
+                child: _FailureBanner(
+                  message: failure,
+                  onRetry: retry,
+                  onDismiss: _chat.controller.canClearError ? _chat.controller.clearError : null,
                 ),
               ),
             IgnorePointer(
@@ -376,5 +354,59 @@ class _RenderMeasured extends RenderProxyBox {
     if (height == _height) return;
     _height = height;
     WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(height));
+  }
+}
+
+/// A failure above the composer: a tint of the error color with a hairline of it, the message, and
+/// what can be done about it.
+class _FailureBanner extends StatelessWidget {
+  const _FailureBanner({required this.message, this.onRetry, this.onDismiss});
+
+  final String message;
+  final VoidCallback? onRetry;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.streamColorScheme;
+    const text = TextStyle(fontSize: 13, height: 18 / 13);
+    ButtonStyle action(Color color) => TextButton.styleFrom(
+      foregroundColor: color,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      minimumSize: const Size(0, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(colors.accentError.withValues(alpha: 0.08), colors.backgroundApp),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.accentError.withValues(alpha: 0.25)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          spacing: 8,
+          children: [
+            Icon(Icons.error_rounded, size: 16, color: colors.accentError),
+            Expanded(
+              child: Text(message, style: text.copyWith(color: colors.textPrimary)),
+            ),
+            if (onRetry case final retry?)
+              TextButton(
+                onPressed: retry,
+                style: action(colors.accentPrimary),
+                child: Text('Retry', style: text.copyWith(fontWeight: FontWeight.w600)),
+              ),
+            if (onDismiss case final dismiss?)
+              TextButton(
+                onPressed: dismiss,
+                style: action(colors.textSecondary),
+                child: const Text('Dismiss', style: text),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
