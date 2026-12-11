@@ -111,7 +111,7 @@ class _AgentChatScreenState extends State<AgentChatScreen> {
 
 ### 3. Add real-time voice
 
-`_session.voice` is a call on the same session, so chat and voice share one transcript. Pass `onVoicePressed` to show the composer's voice button, and open `VoiceView` from it:
+`_session.voice` is a call on the same session, so chat and voice share one transcript. Put your own voice button after the composer's field with `composerTrailingBuilder`, and open `VoiceView` from it:
 
 ```dart
 import 'dart:async'; // for unawaited
@@ -139,7 +139,14 @@ void _openVoice() {
 @override
 Widget build(BuildContext context) => Scaffold(
   appBar: AppBar(title: const Text('Agent')),
-  body: AgentSessionView(controller: _session, onVoicePressed: _openVoice),
+  body: AgentSessionView(
+    controller: _session,
+    composerTrailingBuilder: (context) => IconButton.filled(
+      tooltip: VoiceTranslations.of(context).talk,
+      onPressed: _openVoice,
+      icon: const Icon(Icons.graphic_eq_rounded),
+    ),
+  ),
 );
 ```
 
