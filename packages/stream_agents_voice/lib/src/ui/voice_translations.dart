@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:stream_agents_ui/internal.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 
@@ -29,8 +30,8 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 /// ```
 ///
 /// That way a text this package adds later is a compile error that points at something new to
-/// translate, instead of English showing up in the app. Adding a text is not considered a breaking
-/// change.
+/// translate, instead of English showing up in the app. That compile error is the point, so a
+/// release that adds a text is a minor one, not a breaking one, though it breaks such a build.
 ///
 /// **Consider a `const` constructor**, with the class constructed as
 /// `const DutchVoiceTranslations()`: a scope compares instances to decide whether to notify, so a
@@ -103,6 +104,12 @@ abstract class VoiceTranslations {
 
   /// What shows when another part of the agent failed.
   String get agentFailed;
+
+  /// What shows when the agent refused what was said as a possible prompt injection.
+  String get inputRefused;
+
+  /// What shows when the agent got too many requests and asks to wait.
+  String get tooManyRequests;
 
   /// What the camera's own preview reads as.
   String get cameraPreview;
@@ -188,6 +195,12 @@ class DefaultVoiceTranslations extends VoiceTranslations {
   String get agentFailed => "Something went wrong on the agent's side.";
 
   @override
+  String get inputRefused => 'Your message was refused. Try saying it differently.';
+
+  @override
+  String get tooManyRequests => 'Too many requests. Try again in a moment.';
+
+  @override
   String get cameraPreview => 'Camera preview';
 
   @override
@@ -221,12 +234,21 @@ class DefaultVoiceTranslations extends VoiceTranslations {
 
 /// What [failure] reads as on a call, in [translations].
 ///
-/// A failure the agent reported says which of its parts failed, such as its speech recognition
-/// ([ReportedException.context]), rather than the agent's own words. Being offline says so. Any
-/// other failure shows its [AgentsException.message].
+/// A failure the agent reported says what the person can do about it when its
+/// [ReportedException.code] tells: say it differently after a `prompt_injection`, wait after
+/// `rate_limited`, `user_limit_reached` or `concurrency_limited`. Otherwise it says which part of
+/// the agent failed, such as its speech recognition ([ReportedException.context]), rather than the
+/// agent's own words. Being offline says so. Any other failure shows its
+/// [AgentsException.message].
+///
+/// `VoiceController` logs each report whole, and it stays on `VoiceController.failure` for
+/// `VoiceView.errorBuilder`, for an app that tells other codes apart.
 String voiceFailureMessage(AgentsException failure, VoiceTranslations translations) {
   if (isOfflineError(failure)) return translations.offline;
   return switch (failure) {
+    ReportedException(code: 'prompt_injection') => translations.inputRefused,
+    ReportedException(code: 'rate_limited' || 'user_limit_reached' || 'concurrency_limited') =>
+      translations.tooManyRequests,
     ReportedException(context: 'stt') => translations.speechRecognitionFailed,
     ReportedException(context: 'llm' || 'sts') => translations.modelFailed,
     ReportedException(context: 'tts') => translations.voiceSynthesisFailed,
@@ -236,13 +258,13 @@ String voiceFailureMessage(AgentsException failure, VoiceTranslations translatio
 }
 
 /// What [presence] reads as beneath the visualizer, in [translations]: empty while this device
-/// [isJoined] no call, as before it starts and once it is over.
+/// [isJoined] no call, as before it starts, and once the call [VoicePresence.isOver].
 String voiceStatusLabel(
   VoicePresence presence,
   VoiceTranslations translations, {
   required bool isJoined,
 }) => switch (presence.agentState) {
-  VoiceAgentState.idle => isJoined ? translations.ready : '',
+  VoiceAgentState.idle => isJoined && !presence.isOver ? translations.ready : '',
   VoiceAgentState.connecting => translations.connecting,
   VoiceAgentState.listening => translations.listening,
   VoiceAgentState.speaking => translations.speaking,
@@ -322,9 +344,9 @@ class VoiceTranslationsDelegate extends LocalizationsDelegate<VoiceTranslations>
   ///
   /// A key equals `Locale.toString()` of an entry of the app's `supportedLocales`, such as
   /// `'pt_BR'`, or that entry's bare language code, such as `'pt'`. A locale with a script takes
-  /// the script in its key too, as `Locale.toString()` writes it: `'zh_Hant_TW'`. The hyphenated
-  /// BCP-47 form, such as `'pt-BR'`, never matches, and neither does a key in another case, as
-  /// [Locale] matches its subtags verbatim. A debug-only check rejects such a key rather than
+  /// the script in its key too, as `Locale.toString()` writes it: `'zh_Hant_TW'`. A key matches in
+  /// any case and in the hyphenated BCP-47 form too, so `'pt-BR'` serves `pt_BR`. A debug-only
+  /// check rejects a key that is no locale in any form, such as `'en_British'`, rather than
   /// leaving it to fall back to English unexplained.
   final Map<String, VoiceTranslations> translations;
 
@@ -336,29 +358,10 @@ class VoiceTranslationsDelegate extends LocalizationsDelegate<VoiceTranslations>
   /// Portuguese, and a `'zh_Hant'` entry serves `zh_Hant_TW` too. [load] turns the `null` case
   /// into [DefaultVoiceTranslations].
   ///
-  /// Throws a [FlutterError] in debug mode if [translations] holds a key that is not a locale key:
-  /// such a key can never match any locale.
-  VoiceTranslations? resolve(Locale locale) {
-    assert(() {
-      for (final key in translations.keys) {
-        if (!_localeKey.hasMatch(key)) {
-          throw FlutterError(
-            "VoiceTranslationsDelegate was given the key '$key', which is not a locale key.\n"
-            "Keys take Locale.toString()'s form, such as 'nl', 'pt_BR' and 'zh_Hant_TW'.",
-          );
-        }
-      }
-      return true;
-    }(), 'VoiceTranslationsDelegate keys must be locale keys.');
-    if (translations[locale.toString()] case final exact?) return exact;
-    if (locale.scriptCode case final script?) {
-      if (translations['${locale.languageCode}_$script'] case final scripted?) return scripted;
-    }
-    if (locale.countryCode case final country?) {
-      if (translations['${locale.languageCode}_$country'] case final regional?) return regional;
-    }
-    return translations[locale.languageCode];
-  }
+  /// Throws a [FlutterError] in debug mode if [translations] holds a key that is no locale key in
+  /// any form: such a key can never match any locale.
+  VoiceTranslations? resolve(Locale locale) =>
+      translationsForLocale(translations, locale, delegate: 'VoiceTranslationsDelegate');
 
   /// Always `true`: a locale without an entry gets the English defaults.
   ///
@@ -386,4 +389,3 @@ class VoiceTranslationsDelegate extends LocalizationsDelegate<VoiceTranslations>
 
 // The shape [VoiceTranslationsDelegate.translations]'s keys take: `nl`, `pt_BR`, `zh_Hant`,
 // `zh_Hant_TW`, `es_419`. Case counts, since [Locale] never normalizes it.
-final _localeKey = RegExp(r'^[a-z]{2,8}(_[A-Z][a-z]{3})?(_([A-Z]{2}|\d{3}))?$');

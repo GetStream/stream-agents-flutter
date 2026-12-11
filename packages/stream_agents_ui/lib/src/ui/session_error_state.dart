@@ -317,16 +317,24 @@ class SessionErrorState extends StatelessWidget {
 /// traces.
 ///
 /// When [isOffline] is `true` or [isOfflineError] matches [error], returns
-/// [AITranslations.offlineError]. For other [AgentsException] values, returns
+/// [AITranslations.offlineError]. For an [UnreadablePhotosException], returns
+/// [AITranslations.photosNotRead]. For other [AgentsException] values, returns
 /// [AgentsException.message] when non-empty. Otherwise falls back to
 /// [AITranslations.connectionFailed].
+///
+/// Pass `AITranslations.of(context)` as [translations], so the text is in the app's language.
 String userFacingErrorMessage(
   Object? error, {
   bool isOffline = false,
-  AITranslations translations = const DefaultAITranslations(),
+  required AITranslations translations,
 }) {
   if (isOffline || isOfflineError(error)) {
     return translations.offlineError;
+  }
+  if (error is UnreadablePhotosException) {
+    return translations.photosNotRead([
+      for (final name in error.names) name.isEmpty ? translations.attachment : name,
+    ]);
   }
   if (error is AgentsException) {
     final trimmed = error.message.trim();

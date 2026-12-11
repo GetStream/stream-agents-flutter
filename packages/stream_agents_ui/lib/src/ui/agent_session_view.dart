@@ -348,7 +348,10 @@ class AgentSessionView extends StatelessWidget {
               if (activeError != null) {
                 return AIStatusBanner(
                   icon: Icons.error_outline_rounded,
-                  message: activeError.message,
+                  message: userFacingErrorMessage(
+                    activeError,
+                    translations: AITranslations.of(context),
+                  ),
                   onAction: _retry,
                 );
               }

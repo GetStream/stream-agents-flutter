@@ -49,6 +49,7 @@ void main() {
         'lib/internal.dart': [
           'src/state/agent_session_controller.dart',
           'src/ui/session_error_state.dart',
+          'src/ui/translations_for_locale.dart',
         ],
       },
       forbiddenCrossPackageSrcPrefixes: const [

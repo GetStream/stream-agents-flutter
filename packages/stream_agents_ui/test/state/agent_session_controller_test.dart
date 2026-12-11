@@ -186,8 +186,10 @@ void main() {
         await controller.send('Please read this', attachments: [badFile]);
         await pumpEventQueue();
 
-        expect(controller.error.value, isA<ConfigurationException>());
-        expect(controller.error.value!.message, contains('notes.pdf'));
+        expect(
+          controller.error.value,
+          isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
+        );
         expect(controller.composer.text, 'Please read this');
         expect(controller.composer.attachments, isEmpty);
         expect(controller.status.value, AIConversationStatus.ready);
@@ -338,6 +340,11 @@ void main() {
       expect(isOfflineError(const RouterException(503, 'agent offline')), isFalse);
       expect(isOfflineError(const ConfigurationException('no user set')), isFalse);
       expect(isOfflineError(ReportedException(message: 'Rate limited')), isFalse);
+      expect(
+        isOfflineError(ReportedException(context: 'llm', message: 'llm request timed out')),
+        isFalse,
+      );
+      expect(isOfflineError(const CallFailedException('join timed out')), isFalse);
       expect(isOfflineError(StateError('unexpected internal state')), isFalse);
 
       // Tool name humanization, duration formatting, and AIToolCallPart.

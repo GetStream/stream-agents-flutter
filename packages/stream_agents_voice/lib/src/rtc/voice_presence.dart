@@ -9,7 +9,12 @@ import 'voice_speaker.dart';
 /// The views say it in words with `voiceStatusLabel`, in the app's `VoiceTranslations`.
 final class VoicePresence {
   /// Creates a voice presence snapshot from [agentState] and optional [speaker].
-  const VoicePresence({required this.agentState, this.speaker, this.activeSkills = const []});
+  const VoicePresence({
+    required this.agentState,
+    this.speaker,
+    this.activeSkills = const [],
+    this.isOver = false,
+  });
 
   /// The agent's state for Stream Chat's `VoiceGlow` or `VoiceWave`.
   final VoiceAgentState agentState;
@@ -19,6 +24,10 @@ final class VoicePresence {
 
   /// Skills the agent is currently working on, or empty when none are active.
   final List<String> activeSkills;
+
+  /// Whether the call is over for this device: leaving, ended, or failed. The agent is then
+  /// [VoiceAgentState.idle], though not ready.
+  final bool isOver;
 
   /// The active speaker's audio level, or null when nobody is speaking.
   double? get audioLevel => speaker?.level;
@@ -31,15 +40,16 @@ final class VoicePresence {
       other is VoicePresence &&
       other.agentState == agentState &&
       other.speaker == speaker &&
+      other.isOver == isOver &&
       _sameStrings(other.activeSkills, activeSkills);
 
   @override
-  int get hashCode => Object.hash(agentState, speaker, Object.hashAll(activeSkills));
+  int get hashCode => Object.hash(agentState, speaker, Object.hashAll(activeSkills), isOver);
 
   @override
   String toString() =>
       'VoicePresence(agentState: $agentState, '
-      'speaker: $speaker, activeSkills: $activeSkills)';
+      'speaker: $speaker, activeSkills: $activeSkills, isOver: $isOver)';
 }
 
 /// Computes the combined [VoicePresence] from call lifecycle, conversation state, and smoothed
@@ -55,7 +65,7 @@ VoicePresence computeVoicePresence({
   VoiceSpeaker? speaker,
 }) {
   if (over) {
-    return const VoicePresence(agentState: VoiceAgentState.idle);
+    return const VoicePresence(agentState: VoiceAgentState.idle, isOver: true);
   }
   if (!joined) {
     return const VoicePresence(agentState: VoiceAgentState.connecting);

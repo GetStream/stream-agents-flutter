@@ -181,7 +181,7 @@ void main() {
         await Future.wait(done.map((c) => c.future)).timeout(const Duration(seconds: 2));
 
         expect(agentStates.last, VoiceAgentState.idle);
-        expect(presences.last, const VoicePresence(agentState: VoiceAgentState.idle));
+        expect(presences.last, const VoicePresence(agentState: VoiceAgentState.idle, isOver: true));
         expect(voice.caption.value, isNull);
       });
 
@@ -208,7 +208,10 @@ void main() {
 
         await Future.wait(done.map((c) => c.future)).timeout(const Duration(seconds: 2));
         expect(voice.agentState.value, VoiceAgentState.idle);
-        expect(voice.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
+        expect(
+          voice.presence.value,
+          const VoicePresence(agentState: VoiceAgentState.idle, isOver: true),
+        );
         expect(voice.failure.value, isA<ConfigurationException>());
         await voice.session.detach();
       });

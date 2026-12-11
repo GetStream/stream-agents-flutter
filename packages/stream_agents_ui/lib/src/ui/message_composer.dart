@@ -285,7 +285,7 @@ class _MessageComposerState extends State<MessageComposer> {
                         Icons.add_photo_alternate_outlined,
                         color: aiTheme.primaryColor,
                       ),
-                      title: Text(AITranslations.of(context).addPhotos),
+                      title: Text(AITranslations.of(sheetContext).addPhotos),
                       onTap: () {
                         Navigator.of(sheetContext).pop();
                         unawaited(_handlePickAttachments());

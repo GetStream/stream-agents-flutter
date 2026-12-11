@@ -578,16 +578,9 @@ final class AgentSessionController extends ChangeNotifier {
         _awaitingReply = false;
         _batchUpdate(() => _set(_pendingMessage, null));
         _restoreDraft(request, without: encoded.failed);
-        final names = encoded.failed
-            .map(
-              (file) => file.name.isNotEmpty
-                  ? file.name
-                  : (file.path.isNotEmpty ? file.path : 'attachment'),
-            )
-            .join(', ');
-        _actionError = ConfigurationException(
-          'Could not read $names as a photo. Send again without it.',
-        );
+        _actionError = UnreadablePhotosException([
+          for (final file in encoded.failed) file.name.isNotEmpty ? file.name : file.path,
+        ]);
         _syncDerivedState();
         return;
       }

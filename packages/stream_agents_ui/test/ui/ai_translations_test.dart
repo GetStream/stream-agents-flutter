@@ -93,12 +93,23 @@ void main() {
       expect(find.byTooltip('Kopiëren'), findsOneWidget);
     });
 
-    test('a delegate refuses a key that is not a locale key', () {
-      expect(
-        () => const AITranslationsDelegate({'en-GB': _British()}).resolve(const Locale('en', 'GB')),
-        throwsFlutterError,
-      );
-    });
+    test(
+      'a delegate takes a key in any case or BCP-47 form, and refuses one that is no locale',
+      () {
+        for (final key in ['en-GB', 'en_gb', 'EN-gb']) {
+          expect(
+            AITranslationsDelegate({key: const _British()}).resolve(const Locale('en', 'GB')),
+            isA<_British>(),
+            reason: key,
+          );
+        }
+        expect(
+          () =>
+              const AITranslationsDelegate({'en_British': _British()}).resolve(const Locale('en')),
+          throwsFlutterError,
+        );
+      },
+    );
 
     testWidgets('every text the chat shows comes from the translations or the conversation', (
       tester,
@@ -115,6 +126,8 @@ void main() {
         'Linear',
         'Connect your Linear account',
         'Connect Gmail',
+        'receipt.jpg',
+        'Think harder',
       };
       final shown = AgentSessionController.preview(
         messages: [
@@ -240,6 +253,18 @@ void main() {
         isOffline: true,
         error: const TransportException('failed host lookup'),
       );
+      final unreadPhoto = AgentSessionController.preview(
+        messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
+        error: const UnreadablePhotosException(['receipt.jpg']),
+      );
+      addTearDown(unreadPhoto.dispose);
+      final withOptions = AgentSessionController.preview(
+        messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
+        composer: MessageComposerController(
+          chatOptions: const [ChatOption(id: 'think_harder', text: 'Think harder')],
+        ),
+      );
+      addTearDown(withOptions.dispose);
       addTearDown(shown.dispose);
       addTearDown(answering.dispose);
       addTearDown(working.dispose);
@@ -265,37 +290,76 @@ void main() {
         }
       }
 
+      // What is left of a text once the translations' markers and what the agent said are out:
+      // words there were not translated, as in '${t.retry} now'.
+      // A modal's barrier is named by Flutter's MaterialLocalizations, which the app translates.
+      const material = DefaultMaterialLocalizations();
+      final flutters = {
+        material.scrimLabel,
+        material.dialogLabel,
+        material.modalBarrierDismissLabel,
+      };
+      final longestFirst = [...said, ...flutters]..sort((a, b) => b.length.compareTo(a.length));
+      String withoutTranslated(String text) => longestFirst.fold(
+        text.replaceAll(RegExp('«[^»]*»'), ''),
+        (rest, words) => rest.replaceAll(words, ''),
+      );
+      bool hasWords(String text) => RegExp(r'\p{L}', unicode: true).hasMatch(text);
+
       // An icon is drawn as a glyph from a private use area.
       bool isIcon(String text) =>
           text.runes.every((rune) => (rune >= 0xE000 && rune <= 0xF8FF) || rune >= 0xF0000);
 
       final seen = <String>{};
-      for (final controller in [shown, answering, working, checking, offline]) {
+      void sweep(String what) {
+        final untranslated = texts()
+            .map((text) => text.trim())
+            .where((text) => !isIcon(text) && hasWords(withoutTranslated(text)))
+            .toSet();
+        expect(untranslated, isEmpty, reason: 'for $what');
+        seen.addAll(texts().where((text) => text.contains('«')));
+      }
+
+      Future<void> show(Widget child) async {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
-              body: AITranslationsScope(
-                translations: const _Marked(),
-                child: AgentSessionView(
-                  controller: controller,
-                  onVoicePressed: () {},
-                  onDictate: () {},
-                  onShare: (_) {},
-                ),
-              ),
+              body: AITranslationsScope(translations: const _Marked(), child: child),
             ),
           ),
         );
         await tester.pump();
-
-        final untranslated = texts()
-            .map((text) => text.trim())
-            .where((text) => text.isNotEmpty && !isIcon(text) && !text.contains('«'))
-            .where((text) => !said.contains(text))
-            .toSet();
-        expect(untranslated, isEmpty, reason: 'for $controller');
-        seen.addAll(texts().where((text) => text.contains('«')));
       }
+
+      for (final controller in [shown, answering, working, checking, offline, unreadPhoto]) {
+        await show(
+          AgentSessionView(
+            controller: controller,
+            onVoicePressed: () {},
+            onDictate: () {},
+            onShare: (_) {},
+          ),
+        );
+        sweep('$controller');
+      }
+
+      // Dictating, then the composer's options sheet.
+      await show(
+        AgentSessionView(
+          controller: withOptions,
+          onDictate: () {},
+          isDictating: true,
+          onPickAttachments: (_) async => null,
+        ),
+      );
+      sweep('dictating');
+      await tester.tap(find.byTooltip('«Symbol("options")»'));
+      await tester.pumpAndSettle();
+      sweep('the options sheet');
+
+      // An error the SDK did not raise, which says nothing a person can read.
+      await show(SessionErrorState(error: StateError('internal'), onRetry: () {}));
+      sweep('an error of the app');
       // So that the views above did show the conversation, its cards and its states.
       for (final text in [
         'copy',
@@ -315,6 +379,13 @@ void main() {
         'removeAttachment',
         'offlineTitle',
         'composerPlaceholder',
+        'photosNotRead',
+        'stopDictation',
+        'options',
+        'addPhotos',
+        'connectionFailed',
+        'startDictation',
+        'retry',
       ]) {
         expect(seen.any((shown) => shown.contains('Symbol("$text")')), isTrue, reason: text);
       }
@@ -322,13 +393,22 @@ void main() {
   });
 
   group('userFacingErrorMessage', () {
+    const english = DefaultAITranslations();
+
     test('says the device is offline when the failure is the network\'s', () {
       expect(
-        userFacingErrorMessage(const TransportException('SocketException: Failed host lookup')),
+        userFacingErrorMessage(
+          const TransportException('SocketException: Failed host lookup'),
+          translations: english,
+        ),
         "You're offline. Check your internet connection and try again.",
       );
       expect(
-        userFacingErrorMessage(const RouterException(500, 'internal'), isOffline: true),
+        userFacingErrorMessage(
+          const RouterException(500, 'internal'),
+          isOffline: true,
+          translations: english,
+        ),
         "You're offline. Check your internet connection and try again.",
       );
       expect(
@@ -342,7 +422,10 @@ void main() {
 
     test('shows what the router or the agent said as it was written', () {
       expect(
-        userFacingErrorMessage(const RouterException(404, 'no such session')),
+        userFacingErrorMessage(
+          const RouterException(404, 'no such session'),
+          translations: english,
+        ),
         'the router answered 404: no such session',
       );
       expect(
@@ -356,10 +439,10 @@ void main() {
 
     test('falls back to the translations when nothing can be shown', () {
       expect(
-        userFacingErrorMessage(StateError('raw trace details')),
+        userFacingErrorMessage(StateError('raw trace details'), translations: english),
         "Couldn't connect to the agent.",
       );
-      expect(userFacingErrorMessage(null), "Couldn't connect to the agent.");
+      expect(userFacingErrorMessage(null, translations: english), "Couldn't connect to the agent.");
       expect(
         userFacingErrorMessage(StateError('raw trace details'), translations: const _Dutch()),
         'Kon de agent niet bereiken.',
@@ -391,6 +474,20 @@ void main() {
 
       await pumpCard(tester);
       expect(find.text('Approve action'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ToolApprovalCard.fromRequest(
+              request: ToolApprovalRequest.preview(
+                call: const ToolCall(id: 'call-1', name: 'web_search', arguments: '{}'),
+                approval: const ToolApproval(title: ''),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('web search'), findsOneWidget);
     });
   });
 }

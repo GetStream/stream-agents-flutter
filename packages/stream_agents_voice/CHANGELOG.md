@@ -13,13 +13,16 @@
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.
+- `VoicePresence.isOver`: whether the call is over for this device.
 - `voiceFailureMessage`: a failure the agent reported says which part failed (speech recognition,
-  the model, voice synthesis), and `VoiceView` shows it.
+  the model, voice synthesis), or what to do when its code tells (say it differently after a
+  `prompt_injection`, wait when rate limited), and `VoiceView` shows it. `VoiceController` logs
+  each such report whole with `dart:developer`.
 
 🔄 Changed
 
 - New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
-  visualizer reads an idle agent as "Ready".
+  visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 
 ## 0.9.0

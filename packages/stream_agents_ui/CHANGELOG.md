@@ -4,6 +4,14 @@
 
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
+- `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the
+  skills instead. A view that showed `activity.text` shows
+  `activity.text ?? AITranslations.of(context).workingOn(activity.skills)`; the views show `text`
+  over `skills` when both are set.
+- `userFacingErrorMessage` requires the `translations` its texts come from: pass
+  `AITranslations.of(context)`.
+- Photos that could not be read fail the send with `UnreadablePhotosException`, said with
+  `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
 
 ✅ Added
 
@@ -16,9 +24,9 @@
 🔄 Changed
 
 - Finished tool calls go once the agent writes; a reply keeps its failures.
-- `AIAgentActivity.skills` names the skills the agent uses, and its `text` is no longer set to
-  "Working on …": the views say it with `AITranslations.workingOn`.
-- `userFacingErrorMessage` takes the `translations` its fallbacks come from.
+- `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
+- A failure the agent reported, or Stream Video answered with, is never taken for being offline,
+  whatever its message says.
 - New wording: "Ask anything", "Add attachments", "Send", "Scroll to latest", "Thought process",
   "Cancelled" for a declined tool call, "Your answer couldn't be sent. Try again." and
   "Authorization didn't complete. Please try again."

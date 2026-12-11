@@ -45,6 +45,8 @@ class ToolApprovalCard extends StatelessWidget {
 
   /// The tool's name, shown as the title when [AIToolApproval.title] is omitted, as Swift and
   /// Kotlin do. Without either, the title is [AITranslations.approveAction].
+  ///
+  /// [ToolApprovalCard.fromRequest] names the tool by its call instead.
   final String? toolName;
 
   /// Live [ToolApprovalRequest] when constructed via [ToolApprovalCard.fromRequest].
@@ -68,11 +70,13 @@ class ToolApprovalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AIToolApproval data;
+    final String? name;
     final VoidCallback handleApprove;
     final VoidCallback handleDecline;
 
     if (approval case final direct?) {
       data = direct;
+      name = toolName?.trim();
       handleApprove = () {
         onApprove?.call();
         onAnswer?.call(AIToolApprovalDecision.allowed);
@@ -89,6 +93,7 @@ class ToolApprovalCard extends StatelessWidget {
         allowTitle: activeRequest.approval.allowTitle,
         declineTitle: activeRequest.approval.declineTitle,
       );
+      name = activeRequest.call.name.replaceAll('_', ' ').trim();
       handleApprove = () => _onApproveRequest?.call(activeRequest);
       handleDecline = () => _onDeclineRequest?.call(activeRequest);
     } else {
@@ -106,8 +111,8 @@ class ToolApprovalCard extends StatelessWidget {
     final translations = AITranslations.of(context);
     final title = (data.title != null && data.title!.trim().isNotEmpty)
         ? data.title!.trim()
-        : (toolName?.trim().isNotEmpty ?? false)
-        ? toolName!.trim()
+        : (name != null && name.isNotEmpty)
+        ? name
         : translations.approveAction;
     final allowLabel = (data.allowTitle != null && data.allowTitle!.trim().isNotEmpty)
         ? data.allowTitle!.trim()

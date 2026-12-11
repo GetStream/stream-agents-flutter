@@ -247,7 +247,8 @@ final class AIAgentActivity {
   /// High-level activity category.
   final AIAgentActivityState state;
 
-  /// Optional status message to show as it is, such as `'Checking courier updates…'`.
+  /// Optional status message to show as it is, such as `'Checking courier updates…'`. The views
+  /// show it over [skills] when both are set.
   final String? text;
 
   /// The skills the agent is using, as the agent names them, such as `web_search`. The views show

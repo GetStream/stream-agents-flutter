@@ -86,7 +86,7 @@ void main() {
       () {
         expect(
           computeVoicePresence(over: true, joined: false, state: ConversationState.responding),
-          const VoicePresence(agentState: VoiceAgentState.idle),
+          const VoicePresence(agentState: VoiceAgentState.idle, isOver: true),
         );
         expect(
           computeVoicePresence(over: false, joined: false, state: ConversationState.idle),

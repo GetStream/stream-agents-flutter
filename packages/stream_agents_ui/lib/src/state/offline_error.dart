@@ -26,11 +26,14 @@ const _offlineHints = <String>[
 ///
 /// Treats [TransportException], [SocketClosedException], and [TimeoutException] as offline
 /// failures, inspects [TransportException.cause], and checks lowercased messages of non-router
-/// errors for common network and socket failure phrases. A [RouterException] represents an HTTP
-/// response received from the router and is never classified as offline.
+/// errors for common network and socket failure phrases. A [RouterException], a
+/// [ReportedException] and a [CallFailedException] are answers that arrived, from the router, the
+/// agent and Stream Video, so they are never offline, whatever their message says.
 bool isOfflineError(Object? error) {
   if (error == null) return false;
-  if (error is RouterException) return false;
+  if (error is RouterException || error is ReportedException || error is CallFailedException) {
+    return false;
+  }
   if (error is TransportException) {
     return true;
   }

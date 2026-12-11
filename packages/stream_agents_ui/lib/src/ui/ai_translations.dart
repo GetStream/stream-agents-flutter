@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 
+import 'translations_for_locale.dart';
+
 /// The texts the chat views draw or read out that the agent didn't write.
 ///
 /// Every such text resolves through an instance of this class: the tooltips of the composer's and
@@ -30,8 +32,8 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 /// ```
 ///
 /// That way a text this package adds later is a compile error that points at something new to
-/// translate, instead of English showing up in the app. Adding a text is not considered a breaking
-/// change.
+/// translate, instead of English showing up in the app. That compile error is the point, so a
+/// release that adds a text is a minor one, not a breaking one, though it breaks such a build.
 ///
 /// **Consider a `const` constructor**, with the class constructed as `const DutchAITranslations()`:
 /// a scope compares instances to decide whether to notify, so a new instance on every build
@@ -230,6 +232,9 @@ abstract class AITranslations {
 
   /// What an attachment without a name is called.
   String get attachment;
+
+  /// That the photos in [names] could not be read, so the message was not sent.
+  String photosNotRead(List<String> names);
 }
 
 /// The English [AITranslations], which the views use when no other is supplied.
@@ -410,6 +415,10 @@ class DefaultAITranslations extends AITranslations {
   @override
   String get attachment => 'Attachment';
 
+  @override
+  String photosNotRead(List<String> names) =>
+      'Could not read ${names.join(', ')} as a photo. Send again without it.';
+
   // Whole seconds, at least one: `3s`, `2m`, `2m 5s`.
   static String _seconds(Duration duration) {
     final total = duration.inSeconds < 1 ? 1 : duration.inSeconds;
@@ -489,9 +498,9 @@ class AITranslationsDelegate extends LocalizationsDelegate<AITranslations> {
   ///
   /// A key equals `Locale.toString()` of an entry of the app's `supportedLocales`, such as
   /// `'pt_BR'`, or that entry's bare language code, such as `'pt'`. A locale with a script takes
-  /// the script in its key too, as `Locale.toString()` writes it: `'zh_Hant_TW'`. The hyphenated
-  /// BCP-47 form, such as `'pt-BR'`, never matches, and neither does a key in another case, as
-  /// [Locale] matches its subtags verbatim. A debug-only check rejects such a key rather than
+  /// the script in its key too, as `Locale.toString()` writes it: `'zh_Hant_TW'`. A key matches in
+  /// any case and in the hyphenated BCP-47 form too, so `'pt-BR'` serves `pt_BR`. A debug-only
+  /// check rejects a key that is no locale in any form, such as `'en_British'`, rather than
   /// leaving it to fall back to English unexplained.
   final Map<String, AITranslations> translations;
 
@@ -503,29 +512,10 @@ class AITranslationsDelegate extends LocalizationsDelegate<AITranslations> {
   /// Portuguese, and a `'zh_Hant'` entry serves `zh_Hant_TW` too. [load] turns the `null` case
   /// into [DefaultAITranslations].
   ///
-  /// Throws a [FlutterError] in debug mode if [translations] holds a key that is not a locale key:
-  /// such a key can never match any locale.
-  AITranslations? resolve(Locale locale) {
-    assert(() {
-      for (final key in translations.keys) {
-        if (!_localeKey.hasMatch(key)) {
-          throw FlutterError(
-            "AITranslationsDelegate was given the key '$key', which is not a locale key.\n"
-            "Keys take Locale.toString()'s form, such as 'nl', 'pt_BR' and 'zh_Hant_TW'.",
-          );
-        }
-      }
-      return true;
-    }(), 'AITranslationsDelegate keys must be locale keys.');
-    if (translations[locale.toString()] case final exact?) return exact;
-    if (locale.scriptCode case final script?) {
-      if (translations['${locale.languageCode}_$script'] case final scripted?) return scripted;
-    }
-    if (locale.countryCode case final country?) {
-      if (translations['${locale.languageCode}_$country'] case final regional?) return regional;
-    }
-    return translations[locale.languageCode];
-  }
+  /// Throws a [FlutterError] in debug mode if [translations] holds a key that is no locale key in
+  /// any form: such a key can never match any locale.
+  AITranslations? resolve(Locale locale) =>
+      translationsForLocale(translations, locale, delegate: 'AITranslationsDelegate');
 
   /// Always `true`: a locale without an entry gets the English defaults.
   ///
@@ -551,4 +541,3 @@ class AITranslationsDelegate extends LocalizationsDelegate<AITranslations> {
 
 // The shape [AITranslationsDelegate.translations]'s keys take: `nl`, `pt_BR`, `zh_Hant`,
 // `zh_Hant_TW`, `es_419`. Case counts, since [Locale] never normalizes it.
-final _localeKey = RegExp(r'^[a-z]{2,8}(_[A-Z][a-z]{3})?(_([A-Z]{2}|\d{3}))?$');
