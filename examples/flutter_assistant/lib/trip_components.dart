@@ -158,7 +158,6 @@ class _PlaceCardState extends State<PlaceCard> {
                 // The photo's place is kept while it loads, and given up when there is none.
                 if (_isLoading || summary?.thumbnail != null) ...[
                   ClipRRect(
-                    // Nested in the card, as OpenUI's medium corner is.
                     borderRadius: BorderRadius.circular(brand.cornerRadius * 0.75),
                     child: SizedBox.square(
                       dimension: _photoSide,

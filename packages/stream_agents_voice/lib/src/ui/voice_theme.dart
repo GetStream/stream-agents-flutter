@@ -106,7 +106,6 @@ class VoiceTheme extends ThemeExtension<VoiceTheme> {
     final colors = context.streamColorScheme;
     final override = theme.extension<VoiceTheme>();
 
-    // An app that sets its own accent on its StreamTheme gets an orb in its brand.
     final accent = colors.accentPrimary;
     final defaultAccent =
         (isDark ? StreamColorScheme.dark() : StreamColorScheme.light()).accentPrimary;

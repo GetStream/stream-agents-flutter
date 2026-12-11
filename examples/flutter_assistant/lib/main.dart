@@ -32,8 +32,6 @@ class AssistantApp extends StatelessWidget {
     return ValueListenableBuilder<BrandProfile>(
       valueListenable: BrandProfile.active,
       builder: (context, brand, _) {
-        // Stream's design system, which the agent widgets are drawn with: its colors, text
-        // styles and icons, in light and dark, with the brand's accent.
         final light = StreamTheme(
           brightness: Brightness.light,
           colorScheme: StreamColorScheme.light().copyWith(accentPrimary: brand.accent),

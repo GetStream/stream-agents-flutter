@@ -159,7 +159,6 @@ void main() {
     expect(photo.size, const Size.square(72));
     final badge = tester.getRect(_removeBadge);
     expect(badge.size, const Size.square(20));
-    // The control sits on the slot's corner: 4 past the photo's top and right edges.
     expect(badge.topRight, photo.topRight + const Offset(4, -4));
 
     // A tap anywhere in its 48 target removes the photo, not only on the 20 circle.
@@ -252,7 +251,6 @@ void main() {
   });
 }
 
-// The composer field's fill: the decoration that carries its shadow.
 Color? _fieldFill(WidgetTester tester) => tester
     .widgetList<DecoratedBox>(find.byType(DecoratedBox))
     .map((box) => box.decoration)
@@ -260,7 +258,6 @@ Color? _fieldFill(WidgetTester tester) => tester
     .firstWhere((d) => d.boxShadow != null)
     .color;
 
-// The composer field's edge: the border drawn over its rounded corners.
 Color _fieldEdge(WidgetTester tester) =>
     (tester
                 .widgetList<DecoratedBox>(find.byType(DecoratedBox))
@@ -273,7 +270,6 @@ Color _fieldEdge(WidgetTester tester) =>
         .top
         .color;
 
-// The remove control's 20 circle.
 final _removeBadge = find.byWidgetPredicate(
   (widget) =>
       widget is Container &&
@@ -284,7 +280,6 @@ final _removeBadge = find.byWidgetPredicate(
 BoxDecoration _decorationOf(WidgetTester tester, Finder finder) =>
     tester.widget<Container>(finder).decoration! as BoxDecoration;
 
-// The hairline around the photo: the edge of the shape the photo is clipped to.
 BorderSide _photoEdge(WidgetTester tester) => tester
     .widgetList<Material>(find.ancestor(of: find.byType(Image), matching: find.byType(Material)))
     .map((material) => material.shape)

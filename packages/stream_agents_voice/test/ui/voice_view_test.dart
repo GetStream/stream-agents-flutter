@@ -729,7 +729,6 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        // An app's own accent tints the orb.
         expect(derived.agentColors, [
           accent,
           Color.lerp(accent, Colors.white, 0.35),

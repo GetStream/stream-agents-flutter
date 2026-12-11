@@ -25,8 +25,6 @@ void main() {
   testWidgets('AITheme sits beside StreamTheme: tokens from it, component overrides on top', (
     tester,
   ) async {
-    // With none registered, AITheme.of gives an empty theme, which every widget fills from the
-    // Stream design tokens.
     late AITheme fallback;
     await tester.pumpWidget(
       MaterialApp(
