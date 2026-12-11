@@ -17,7 +17,7 @@
 
 🔄 Changed
 
-- The voice palette follows iOS: `accentPrimary` while the agent idles, listens, thinks or speaks, and `accentError` with `accentWarning` while the person speaks, rather than Stream's blue gradients and navy.
+- The voice palette follows the Agent SDK design: `accentPrimary` while the agent idles, listens, thinks or speaks, and `accentError` with `accentWarning` while the person speaks, rather than Stream's blue gradients and navy.
 - Captions sit on `backgroundOverlayDarkStrong`, with `captionDefault` text.
 - The call's buttons take their icons from the `StreamTheme`'s icon set.
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
