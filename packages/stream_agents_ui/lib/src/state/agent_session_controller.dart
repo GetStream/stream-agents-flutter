@@ -460,6 +460,10 @@ final class AgentSessionController extends ChangeNotifier {
     _batchUpdate(() => _set(_isLoadingOlderMessages, true));
     try {
       await sync.loadOlderMessages();
+      if (!_disposed && _loadOlderError != null) {
+        _loadOlderError = null;
+        _syncDerivedState();
+      }
     } on Object catch (error) {
       if (!_disposed) {
         _loadOlderError = reportingFailure(error);
