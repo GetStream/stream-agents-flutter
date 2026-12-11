@@ -4,7 +4,7 @@ import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
-/// The composer's send button, which turns into a stop button while the agent replies.
+/// The composer's send button, which turns into a plain stop button while the agent replies.
 @internal
 class ComposerActionButton extends StatelessWidget {
   const ComposerActionButton({
@@ -29,11 +29,15 @@ class ComposerActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = isGenerating
-        ? stopColor
+        ? Colors.transparent
         : canSend
         ? sendColor
         : sendColor.withValues(alpha: 0.28);
-    final fg = isGenerating || canSend ? foregroundColor : foregroundColor.withValues(alpha: 0.65);
+    final fg = isGenerating
+        ? stopColor
+        : canSend
+        ? foregroundColor
+        : foregroundColor.withValues(alpha: 0.65);
 
     return Semantics(
       button: true,
@@ -52,7 +56,7 @@ class ComposerActionButton extends StatelessWidget {
             dimension: 36,
             child: Center(
               child: Icon(
-                isGenerating ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                isGenerating ? Icons.stop_circle_outlined : Icons.arrow_upward_rounded,
                 size: 20,
                 color: fg,
               ),

@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:stream_agents_ui/internal.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 /// Theme overrides for Stream Agents voice UI widgets such as `VoiceView` and `VoiceCaptions`.
@@ -136,7 +137,9 @@ class VoiceTheme extends ThemeExtension<VoiceTheme> {
       activeControlForegroundColor: override?.activeControlForegroundColor ?? colors.textOnAccent,
       endCallBackgroundColor: effectiveEndCallBg,
       endCallForegroundColor:
-          override?.endCallForegroundColor ?? _contrastColor(effectiveEndCallBg),
+          override?.endCallForegroundColor ??
+          // ignore: invalid_use_of_internal_member
+          contrastingForeground(effectiveEndCallBg),
       contentPadding: override?.contentPadding ?? const EdgeInsets.all(16),
       controlSpacing: override?.controlSpacing ?? 24,
     );
@@ -244,8 +247,3 @@ List<Color>? _lerpColorList(List<Color>? a, List<Color>? b, double t) {
   if (a.length != b.length) return t < 0.5 ? a : b;
   return [for (var i = 0; i < a.length; i++) Color.lerp(a[i], b[i], t) ?? (t < 0.5 ? a[i] : b[i])];
 }
-
-Color _contrastColor(Color background) =>
-    ThemeData.estimateBrightnessForColor(background) == Brightness.dark
-    ? Colors.white
-    : Colors.black;

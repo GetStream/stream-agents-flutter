@@ -14,7 +14,6 @@ class ComposerThemeData with Diagnosticable {
     this.iconColor,
     this.sendButtonBackgroundColor,
     this.sendButtonIconColor,
-    this.stopButtonBackgroundColor,
   });
 
   /// Fill of the text field. Defaults to `backgroundElevation1`.
@@ -23,18 +22,15 @@ class ComposerThemeData with Diagnosticable {
   /// Edge of the text field and of the `+` button. Defaults to `borderDefault`.
   final Color? borderColor;
 
-  /// The `+`, dictation and other secondary icons. Defaults to `textPrimary`.
+  /// The `+`, dictation and stop buttons. Defaults to `textPrimary`.
   final Color? iconColor;
 
   /// Fill of the send button. Defaults to `accentPrimary`.
   final Color? sendButtonBackgroundColor;
 
-  /// Icon of the send and stop buttons. Defaults to `textOnAccent`, or to black or white, whichever
-  /// reads on [sendButtonBackgroundColor] when that is set.
+  /// Icon of the send button. Defaults to `textOnAccent`, or to black or white, whichever reads on
+  /// [sendButtonBackgroundColor] when that is set.
   final Color? sendButtonIconColor;
-
-  /// Fill of the stop button shown while the agent replies. Defaults to `accentError`.
-  final Color? stopButtonBackgroundColor;
 
   /// Returns a copy with the given fields replaced.
   ComposerThemeData copyWith({
@@ -43,14 +39,12 @@ class ComposerThemeData with Diagnosticable {
     Color? iconColor,
     Color? sendButtonBackgroundColor,
     Color? sendButtonIconColor,
-    Color? stopButtonBackgroundColor,
   }) => ComposerThemeData(
     backgroundColor: backgroundColor ?? this.backgroundColor,
     borderColor: borderColor ?? this.borderColor,
     iconColor: iconColor ?? this.iconColor,
     sendButtonBackgroundColor: sendButtonBackgroundColor ?? this.sendButtonBackgroundColor,
     sendButtonIconColor: sendButtonIconColor ?? this.sendButtonIconColor,
-    stopButtonBackgroundColor: stopButtonBackgroundColor ?? this.stopButtonBackgroundColor,
   );
 
   /// Returns this theme with the fields [other] sets laid over it.
@@ -62,7 +56,6 @@ class ComposerThemeData with Diagnosticable {
       iconColor: other.iconColor,
       sendButtonBackgroundColor: other.sendButtonBackgroundColor,
       sendButtonIconColor: other.sendButtonIconColor,
-      stopButtonBackgroundColor: other.stopButtonBackgroundColor,
     );
   }
 
@@ -79,11 +72,6 @@ class ComposerThemeData with Diagnosticable {
         t,
       ),
       sendButtonIconColor: Color.lerp(a?.sendButtonIconColor, b?.sendButtonIconColor, t),
-      stopButtonBackgroundColor: Color.lerp(
-        a?.stopButtonBackgroundColor,
-        b?.stopButtonBackgroundColor,
-        t,
-      ),
     );
   }
 
@@ -95,8 +83,7 @@ class ComposerThemeData with Diagnosticable {
           other.borderColor == borderColor &&
           other.iconColor == iconColor &&
           other.sendButtonBackgroundColor == sendButtonBackgroundColor &&
-          other.sendButtonIconColor == sendButtonIconColor &&
-          other.stopButtonBackgroundColor == stopButtonBackgroundColor;
+          other.sendButtonIconColor == sendButtonIconColor;
 
   @override
   int get hashCode => Object.hash(
@@ -105,7 +92,6 @@ class ComposerThemeData with Diagnosticable {
     iconColor,
     sendButtonBackgroundColor,
     sendButtonIconColor,
-    stopButtonBackgroundColor,
   );
 
   @override
@@ -118,9 +104,6 @@ class ComposerThemeData with Diagnosticable {
       ..add(
         ColorProperty('sendButtonBackgroundColor', sendButtonBackgroundColor, defaultValue: null),
       )
-      ..add(ColorProperty('sendButtonIconColor', sendButtonIconColor, defaultValue: null))
-      ..add(
-        ColorProperty('stopButtonBackgroundColor', stopButtonBackgroundColor, defaultValue: null),
-      );
+      ..add(ColorProperty('sendButtonIconColor', sendButtonIconColor, defaultValue: null));
   }
 }

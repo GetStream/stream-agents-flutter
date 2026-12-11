@@ -10,6 +10,7 @@ import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'ai_theme.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
+import 'contrast.dart';
 
 /// Callback invoked when the user taps the attachment button in [MessageComposer].
 ///
@@ -349,14 +350,10 @@ class _MessageComposerState extends State<MessageComposer> {
     final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? colors.borderDefault;
     final iconColor = composerTheme.iconColor ?? colors.textPrimary;
     final sendColor = composerTheme.sendButtonBackgroundColor ?? colors.accentPrimary;
-    final stopColor = composerTheme.stopButtonBackgroundColor ?? colors.accentError;
     final actionFg =
         composerTheme.sendButtonIconColor ??
         switch (composerTheme.sendButtonBackgroundColor) {
-          final background? =>
-            ThemeData.estimateBrightnessForColor(background) == Brightness.dark
-                ? Colors.white
-                : Colors.black,
+          final background? => contrastingForeground(background),
           null => colors.textOnAccent,
         };
 
@@ -450,7 +447,7 @@ class _MessageComposerState extends State<MessageComposer> {
                               : null,
                           icon: Icon(
                             widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
-                            color: widget.isDictating ? stopColor : iconColor,
+                            color: widget.isDictating ? colors.accentError : iconColor,
                             size: 20,
                           ),
                         ),
@@ -469,7 +466,7 @@ class _MessageComposerState extends State<MessageComposer> {
                           isGenerating: isGenerating && !widget.allowSendWhileGenerating,
                           canSend: canSendNow && _enabledNotifier.value,
                           sendColor: sendColor,
-                          stopColor: stopColor,
+                          stopColor: iconColor,
                           foregroundColor: actionFg,
                           onSend: _handleSend,
                           onStop: _handleStop,
