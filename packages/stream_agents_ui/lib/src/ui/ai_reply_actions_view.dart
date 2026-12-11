@@ -8,8 +8,46 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'ai_theme.dart';
 import 'ai_translations.dart';
 
-/// Compact action bar rendered beneath a finished assistant reply (copy, optional share, thumbs
-/// up/down rating, and optional regenerate).
+/// What a reply offers besides copying and sharing it.
+final class AIReplyActions {
+  /// Creates the actions of a reply.
+  const AIReplyActions({this.rating, this.onRegenerate, this.onRate});
+
+  /// How the person rated the reply, if they did.
+  final AIMessageRating? rating;
+
+  /// Asks the agent for a new reply in its place.
+  final VoidCallback? onRegenerate;
+
+  /// Rates the reply, or takes the rating back with null.
+  final ValueChanged<AIMessageRating?>? onRate;
+}
+
+/// What a custom row of reply actions is built from.
+final class ReplyActionsOptions {
+  /// Creates the options for [message]'s actions, whose [text] is the message's own by default.
+  ReplyActionsOptions({
+    required this.message,
+    String? text,
+    this.isLatestReply = false,
+    this.actions,
+  }) : text = text ?? message.text;
+
+  /// The reply the actions are for.
+  final AIMessage message;
+
+  /// The text copying the reply copies.
+  final String text;
+
+  /// Whether this is the conversation's latest reply.
+  final bool isLatestReply;
+
+  /// What the reply offers besides copying and sharing it, or null when it offers nothing more.
+  final AIReplyActions? actions;
+}
+
+/// Compact action bar rendered beneath a finished assistant reply (copy, optional share, optional
+/// regenerate, and thumbs up/down rating).
 ///
 /// Uses Flutter's built-in [Clipboard] for copy and exposes a pluggable [onShare] hook so no
 /// native sharing plugin is required.
@@ -52,7 +90,7 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
     if (!mounted) return;
     setState(() => _copied = true);
     _resetTimer?.cancel();
-    _resetTimer = Timer(const Duration(seconds: 2), () {
+    _resetTimer = Timer(const Duration(milliseconds: 1500), () {
       if (mounted) setState(() => _copied = false);
     });
   }
@@ -89,6 +127,13 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
             color: iconColor,
             onPressed: share,
           ),
+        if (widget.onRegenerate case final regenerate?)
+          _ActionIcon(
+            icon: Icons.refresh_rounded,
+            tooltip: translations.regenerate,
+            color: iconColor,
+            onPressed: regenerate,
+          ),
         if (widget.onRate case final rate?) ...[
           _ActionIcon(
             icon: widget.rating == AIMessageRating.positive
@@ -109,13 +154,6 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
                 rate(widget.rating == AIMessageRating.negative ? null : AIMessageRating.negative),
           ),
         ],
-        if (widget.onRegenerate case final regenerate?)
-          _ActionIcon(
-            icon: Icons.refresh_rounded,
-            tooltip: translations.regenerate,
-            color: iconColor,
-            onPressed: regenerate,
-          ),
       ],
     );
   }

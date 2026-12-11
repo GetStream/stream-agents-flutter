@@ -9,6 +9,7 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'agent_session_builder.dart';
 import 'ai_markdown_body.dart';
+import 'ai_reply_actions_view.dart';
 import 'ai_theme.dart';
 import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
@@ -66,6 +67,7 @@ class AgentSessionView extends StatelessWidget {
     this.showErrorBanner = true,
     this.showToolCalls = true,
     this.showReplyActions = true,
+    this.actions = const {MessageListAction.rate},
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 16),
     this.onAttachmentTap,
     this.onTapLink,
@@ -159,7 +161,7 @@ class AgentSessionView extends StatelessWidget {
   assistantMessageBuilder;
 
   /// Optional custom reply actions builder forwarded to [MessageList].
-  final Widget Function(BuildContext context, AIMessage message)? replyActionsBuilder;
+  final Widget Function(BuildContext context, ReplyActionsOptions options)? replyActionsBuilder;
 
   /// Optional share callback forwarded to [MessageList].
   final ValueChanged<AIMessage>? onShare;
@@ -175,6 +177,9 @@ class AgentSessionView extends StatelessWidget {
 
   /// Whether to display reply action bars under finished assistant replies. Defaults to `true`.
   final bool showReplyActions;
+
+  /// What the replies offer besides copying and sharing them, forwarded to [MessageList].
+  final Set<MessageListAction> actions;
 
   /// Content padding forwarded to [MessageList].
   final EdgeInsets padding;
@@ -237,6 +242,7 @@ class AgentSessionView extends StatelessWidget {
             onShare: onShare,
             showToolCalls: showToolCalls,
             showReplyActions: showReplyActions,
+            actions: actions,
             footer: conversationFooter,
             emptyContent: emptyContent,
             padding: padding,

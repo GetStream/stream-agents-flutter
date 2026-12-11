@@ -12,6 +12,8 @@
   `AITranslations.of(context)`.
 - Photos that could not be read fail the send with `UnreadablePhotosException`, said with
   `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
+- `replyActionsBuilder` on `MessageList`, `AgentSessionView` and `AssistantMessageItem` builds from
+  `ReplyActionsOptions`: the reply, whether it is the latest, and its `AIReplyActions`.
 
 ✅ Added
 
@@ -20,9 +22,13 @@
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
   attached photo and its remove button, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
+- `actions` on `MessageList` and `AgentSessionView`: `MessageListAction.rate`, on by default, and
+  `MessageListAction.regenerate`, which asks the latest reply's question again while the agent is
+  not answering.
 
 🔄 Changed
 
+- `AIReplyActionsView` shows regenerate before the thumbs, and "Copied" for 1.5 seconds.
 - Finished tool calls go once the agent writes; a reply keeps its failures.
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
 - A failure the agent reported, or Stream Video answered with, is never taken for being offline,
