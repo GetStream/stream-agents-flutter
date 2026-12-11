@@ -4,7 +4,7 @@ import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_translations.dart';
 
-/// The empty state [MessageList] and `AgentSessionView` show before the first message, when the
+/// The empty state `MessageList` and `AgentSessionView` show before the first message, when the
 /// app gives none of its own.
 ///
 /// [AITranslations.emptyTitle] over [AITranslations.emptyMessage], as in the Agent SDK design.

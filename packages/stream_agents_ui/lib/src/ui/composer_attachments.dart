@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
@@ -32,6 +33,7 @@ class ComposerAttachmentStrip extends StatelessWidget {
         itemCount: attachments.length,
         separatorBuilder: (_, _) => const SizedBox(width: _slotGap),
         itemBuilder: (context, index) => _AttachmentThumbnail(
+          key: ObjectKey(attachments[index]),
           attachment: attachments[index],
           onRemove: () => composer.removeAttachmentAt(index),
         ),
@@ -41,7 +43,7 @@ class ComposerAttachmentStrip extends StatelessWidget {
 }
 
 class _AttachmentThumbnail extends StatelessWidget {
-  const _AttachmentThumbnail({required this.attachment, required this.onRemove});
+  const _AttachmentThumbnail({super.key, required this.attachment, required this.onRemove});
 
   static const slotSize = 80.0;
 
@@ -99,8 +101,10 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
           if (!mounted || !identical(widget.attachment, attachment) || bytes.isEmpty) return;
           setState(() => _bytes = bytes);
         },
-        // The placeholder already says there is a photo here that cannot be shown.
-        onError: (Object _) {},
+        // The placeholder stays and the send reports the photo; this tells the developer why.
+        onError: (Object error) {
+          if (kDebugMode) debugPrint('Could not read ${attachment.name} for its preview: $error');
+        },
       ),
     );
   }

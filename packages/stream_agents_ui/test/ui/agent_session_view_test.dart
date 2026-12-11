@@ -283,6 +283,45 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('a failed send can be retried or dismissed', (tester) async {
+      final preview = AgentSessionController.preview(
+        onSend: (_) async => throw const RouterException(500, 'something went wrong'),
+      );
+      addTearDown(preview.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AgentSessionView(controller: preview)),
+        ),
+      );
+
+      await preview.send('Hi');
+      await tester.pump();
+      expect(find.textContaining('something went wrong'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+
+      await tester.tap(find.text('Dismiss'));
+      await tester.pump();
+      expect(find.textContaining('something went wrong'), findsNothing);
+      expect(preview.error.value, isNull);
+    });
+
+    testWidgets('a conversation that failed to open cannot dismiss its failure', (tester) async {
+      final preview = AgentSessionController.preview(
+        messages: [AIMessage(id: 'm-user', role: MessageRole.user, text: 'Hi')],
+        error: const RouterException(503, 'agent unavailable'),
+      );
+      addTearDown(preview.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AgentSessionView(controller: preview)),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.textContaining('agent unavailable'), findsOneWidget);
+      expect(find.text('Dismiss'), findsNothing);
+    });
+
     testWidgets('supports preview slots, cited sources, audio attachments, SourcesRow, and '
         'AgentSessionBuilder swaps', (tester) async {
       final preview = AgentSessionController.preview(
