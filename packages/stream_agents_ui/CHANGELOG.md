@@ -23,6 +23,8 @@
 
 🔄 Changed
 
+- `StreamAgentsFlutter.ensureInitialized()` registers the device's IANA zone, read with
+  `flutter_timezone`, so sessions are opened in it unless the app names another.
 - Finished tool calls go once the agent writes; a reply keeps its failures.
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
 - A failure the agent reported, or Stream Video answered with, is never taken for being offline,

@@ -577,10 +577,11 @@ final class SessionOptions {
   final SessionMemory? memory;
 
   /// The user's IANA zone, such as `Europe/Amsterdam`, which the device knows and the router
-  /// does not. Dart's own `DateTime.timeZoneName` is an abbreviation such as `CET`, not a
-  /// zone, so read it with a plugin such as `flutter_timezone`. The agent reads dates in it,
-  /// and it is remembered as the user's for the scheduled tasks that follow. Null sends none,
-  /// and a zone the router does not know is refused.
+  /// does not. The agent reads dates in it, and it is remembered as the user's for the scheduled
+  /// tasks that follow. Null sends `StreamAgents.defaultTimezone`'s, or else the device's own
+  /// zone, which Flutter apps read once `StreamAgentsFlutter.ensureInitialized()` has run; a
+  /// device set to a bare offset, such as `GMT+05:30`, sends none, and so does an empty zone. A
+  /// zone the router does not know is refused.
   final String? timezone;
 
   /// Whether to follow the conversation over its socket, which is what answers [tools] and

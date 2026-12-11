@@ -2,6 +2,9 @@
 
 🔄 Changed
 
+- A session opened with no `SessionOptions.timezone` and no `StreamAgents.defaultTimezone` is
+  opened in the device's zone, once `StreamAgentsFlutter.ensureInitialized()` has run. Pass
+  `timezone: ''` to send none.
 - A reply whose tools are still running stays `Responding` until the agent continues it.
 - A model failure (`error` in `llm`) or voice stopping ends the open reply.
 - `Conversation.failure` clears only on a new question or reply.

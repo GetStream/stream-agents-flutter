@@ -95,7 +95,8 @@ final class StreamAgents {
       backend.onToolError = handler;
 
   /// Resolves the device's IANA timezone when a session is opened without an explicit
-  /// [SessionOptions.timezone], or null to send none.
+  /// [SessionOptions.timezone], or null to send none. Unset, the device's own zone is sent, once
+  /// `StreamAgentsFlutter.ensureInitialized()` has registered it.
   Future<String?> Function()? get defaultTimezone => backend.defaultTimezone;
   set defaultTimezone(Future<String?> Function()? provider) => backend.defaultTimezone = provider;
 

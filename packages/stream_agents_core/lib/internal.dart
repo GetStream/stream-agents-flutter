@@ -5,6 +5,7 @@
 library;
 
 export 'src/agent_session.dart' show CameraHandler, CameraPicture;
+export 'src/device_timezone.dart' show deviceTimezone, ianaZone, noDeviceTimezone;
 export 'src/device_watch.dart' show DeviceSignals, NoopDeviceSignals, deviceSignals;
 export 'src/live_value.dart' show LiveValueController;
 export 'src/recovery.dart'
