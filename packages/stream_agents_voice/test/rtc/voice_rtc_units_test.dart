@@ -81,72 +81,70 @@ void main() {
       }
     });
 
-    test('computeVoicePresence and describeAgentWork derive state, labels, and speakers', () {
-      expect(describeAgentWork(['refund_decision']), 'Working on refund decision');
-      expect(
-        describeAgentWork(['order_lookup', 'refund_decision']),
-        'Working on order lookup and refund decision',
-      );
-      expect(describeAgentWork(const []), 'Thinking');
+    test(
+      'computeVoicePresence derives state, whether this device is on the call, and speakers',
+      () {
+        expect(
+          computeVoicePresence(over: true, joined: false, state: ConversationState.responding),
+          const VoicePresence(agentState: VoiceAgentState.idle, isOver: true),
+        );
+        expect(
+          computeVoicePresence(over: false, joined: false, state: ConversationState.idle),
+          const VoicePresence(agentState: VoiceAgentState.connecting),
+        );
 
-      expect(
-        computeVoicePresence(over: true, joined: false, state: ConversationState.responding),
-        const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: ''),
-      );
-      expect(
-        computeVoicePresence(over: false, joined: false, state: ConversationState.idle),
-        const VoicePresence(agentState: VoiceAgentState.connecting, statusLabel: 'Connecting'),
-      );
+        final agentSpeaking = computeVoicePresence(
+          over: false,
+          joined: true,
+          state: ConversationState.idle,
+          speaker: const VoiceSpeaker(isUser: false, level: 0.9),
+        );
+        expect(agentSpeaking.agentState, VoiceAgentState.speaking);
+        expect(agentSpeaking.audioLevel, 0.9);
+        expect(agentSpeaking.isUserSpeaking, isFalse);
 
-      final agentSpeaking = computeVoicePresence(
-        over: false,
-        joined: true,
-        state: ConversationState.idle,
-        speaker: const VoiceSpeaker(isUser: false, level: 0.9),
-      );
-      expect(agentSpeaking.agentState, VoiceAgentState.speaking);
-      expect(agentSpeaking.statusLabel, 'Speaking');
-      expect(agentSpeaking.audioLevel, 0.9);
-      expect(agentSpeaking.isUserSpeaking, isFalse);
+        final userSpeaking = computeVoicePresence(
+          over: false,
+          joined: true,
+          state: const Working(['order_lookup']),
+          speaker: const VoiceSpeaker(isUser: true, level: 0.45),
+        );
+        expect(userSpeaking.agentState, VoiceAgentState.listening);
+        expect(userSpeaking.audioLevel, 0.45);
+        expect(userSpeaking.isUserSpeaking, isTrue);
+        expect(userSpeaking.activeSkills, ['order_lookup']);
+        expect(userSpeaking.toString(), contains('order_lookup'));
 
-      final userSpeaking = computeVoicePresence(
-        over: false,
-        joined: true,
-        state: const Working(['order_lookup']),
-        speaker: const VoiceSpeaker(isUser: true, level: 0.45),
-      );
-      expect(userSpeaking.agentState, VoiceAgentState.listening);
-      expect(userSpeaking.statusLabel, 'Listening');
-      expect(userSpeaking.audioLevel, 0.45);
-      expect(userSpeaking.isUserSpeaking, isTrue);
-      expect(userSpeaking.activeSkills, ['order_lookup']);
-      expect(userSpeaking.toString(), contains('order_lookup'));
-
-      expect(
-        computeVoicePresence(over: false, joined: true, state: ConversationState.listening),
-        const VoicePresence(agentState: VoiceAgentState.listening, statusLabel: 'Listening'),
-      );
-      expect(
-        computeVoicePresence(over: false, joined: true, state: ConversationState.responding),
-        const VoicePresence(agentState: VoiceAgentState.thinking, statusLabel: 'Thinking'),
-      );
-      expect(
-        computeVoicePresence(over: false, joined: true, state: const Working(['refund_decision'])),
-        const VoicePresence(
-          agentState: VoiceAgentState.thinking,
-          statusLabel: 'Working on refund decision',
-          activeSkills: ['refund_decision'],
-        ),
-      );
-      final ready = computeVoicePresence(over: false, joined: true, state: ConversationState.idle);
-      expect(ready, const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: 'Ready'));
-      expect(ready.audioLevel, isNull);
-      expect(ready.isUserSpeaking, isFalse);
-      expect(
-        ready.hashCode,
-        const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: 'Ready').hashCode,
-      );
-    });
+        expect(
+          computeVoicePresence(over: false, joined: true, state: ConversationState.listening),
+          const VoicePresence(agentState: VoiceAgentState.listening),
+        );
+        expect(
+          computeVoicePresence(over: false, joined: true, state: ConversationState.responding),
+          const VoicePresence(agentState: VoiceAgentState.thinking),
+        );
+        expect(
+          computeVoicePresence(
+            over: false,
+            joined: true,
+            state: const Working(['refund_decision']),
+          ),
+          const VoicePresence(
+            agentState: VoiceAgentState.thinking,
+            activeSkills: ['refund_decision'],
+          ),
+        );
+        final ready = computeVoicePresence(
+          over: false,
+          joined: true,
+          state: ConversationState.idle,
+        );
+        expect(ready, const VoicePresence(agentState: VoiceAgentState.idle));
+        expect(ready.audioLevel, isNull);
+        expect(ready.isUserSpeaking, isFalse);
+        expect(ready.hashCode, const VoicePresence(agentState: VoiceAgentState.idle).hashCode);
+      },
+    );
 
     test(
       'VoiceSpeakerTracker prioritizes agent, debounces user onset, and suppresses echo tail',

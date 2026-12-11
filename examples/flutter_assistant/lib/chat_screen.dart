@@ -150,8 +150,15 @@ class _ChatScreenState extends State<ChatScreen> {
                               animates: message.uiDocument != null && message.isGenerating,
                               child: defaultView,
                             ),
-                            footer: snapshot.status.isAnswering && activity?.text != null
-                                ? AITypingIndicatorView(text: activity!.text!)
+                            footer:
+                                snapshot.status.isAnswering &&
+                                    activity != null &&
+                                    (activity.text != null || activity.skills.isNotEmpty)
+                                ? AITypingIndicatorView(
+                                    text:
+                                        activity.text ??
+                                        AITranslations.of(context).workingOn(activity.skills),
+                                  )
                                 : null,
                             emptyContent: const _Welcome(),
                             padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + _barHeight),

@@ -186,8 +186,10 @@ void main() {
         await controller.send('Please read this', attachments: [badFile]);
         await pumpEventQueue();
 
-        expect(controller.error.value, isA<ConfigurationException>());
-        expect(controller.error.value!.message, contains('notes.pdf'));
+        expect(
+          controller.error.value,
+          isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
+        );
         expect(controller.composer.text, 'Please read this');
         expect(controller.composer.attachments, isEmpty);
         expect(controller.status.value, AIConversationStatus.ready);
@@ -313,7 +315,7 @@ void main() {
 
     test('supports preview mode, live tool call tracking, offline error classification, and '
         'tool-call formatting', () async {
-      // Offline classification & user-facing error formatting.
+      // Offline classification.
       expect(isOfflineError(const TransportException('failed host lookup')), isTrue);
       expect(isOfflineError(const SocketClosedException(1006, 'connection dropped')), isTrue);
       expect(isOfflineError(TimeoutException('timed out')), isTrue);
@@ -338,28 +340,12 @@ void main() {
       expect(isOfflineError(const RouterException(503, 'agent offline')), isFalse);
       expect(isOfflineError(const ConfigurationException('no user set')), isFalse);
       expect(isOfflineError(ReportedException(message: 'Rate limited')), isFalse);
+      expect(
+        isOfflineError(ReportedException(context: 'llm', message: 'llm request timed out')),
+        isFalse,
+      );
+      expect(isOfflineError(const CallFailedException('join timed out')), isFalse);
       expect(isOfflineError(StateError('unexpected internal state')), isFalse);
-
-      const offlineCopy = "You're offline. Check your internet connection and try again.";
-      const fallbackCopy = "Couldn't connect to the agent.";
-      expect(
-        userFacingErrorMessage(const TransportException('SocketException: Failed host lookup')),
-        offlineCopy,
-      );
-      expect(
-        userFacingErrorMessage(const RouterException(500, 'internal'), isOffline: true),
-        offlineCopy,
-      );
-      expect(
-        userFacingErrorMessage(const RouterException(404, 'no such session')),
-        'the router answered 404: no such session',
-      );
-      expect(
-        userFacingErrorMessage(ReportedException(message: 'Model overloaded')),
-        'Model overloaded',
-      );
-      expect(userFacingErrorMessage(StateError('raw trace details')), fallbackCopy);
-      expect(userFacingErrorMessage(null), fallbackCopy);
 
       // Tool name humanization, duration formatting, and AIToolCallPart.
       expect(const AIToolCallPart(id: '1', name: 'get_weather').displayName, 'Get weather');

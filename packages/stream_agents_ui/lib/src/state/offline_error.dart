@@ -2,13 +2,6 @@ import 'dart:async';
 
 import 'package:stream_agents_core/stream_agents_core.dart';
 
-/// User-facing copy shown when an operation fails because the device is offline or cannot reach
-/// the network.
-const _offlineMessage = "You're offline. Check your internet connection and try again.";
-
-/// Fallback user-facing copy shown when a failure has no safe display message.
-const _fallbackMessage = "Couldn't connect to the agent.";
-
 /// Substrings (lowercased) in exception messages that indicate an offline or unreachable network.
 const _offlineHints = <String>[
   'unable to resolve host',
@@ -33,11 +26,14 @@ const _offlineHints = <String>[
 ///
 /// Treats [TransportException], [SocketClosedException], and [TimeoutException] as offline
 /// failures, inspects [TransportException.cause], and checks lowercased messages of non-router
-/// errors for common network and socket failure phrases. A [RouterException] represents an HTTP
-/// response received from the router and is never classified as offline.
+/// errors for common network and socket failure phrases. A [RouterException], a
+/// [ReportedException] and a [CallFailedException] are answers that arrived, from the router, the
+/// agent and Stream Video, so they are never offline, whatever their message says.
 bool isOfflineError(Object? error) {
   if (error == null) return false;
-  if (error is RouterException) return false;
+  if (error is RouterException || error is ReportedException || error is CallFailedException) {
+    return false;
+  }
   if (error is TransportException) {
     return true;
   }
@@ -52,23 +48,4 @@ bool isOfflineError(Object? error) {
     if (text.contains(hint)) return true;
   }
   return false;
-}
-
-/// Formats [error] into concise, user-facing copy without exposing raw socket errors or stack
-/// traces.
-///
-/// When [isOffline] is `true` or [isOfflineError] matches [error], returns a standard offline
-/// message. For other [AgentsException] values, returns [AgentsException.message] when non-empty.
-/// Otherwise falls back to a generic connection error message.
-String userFacingErrorMessage(Object? error, {bool isOffline = false}) {
-  if (isOffline || isOfflineError(error)) {
-    return _offlineMessage;
-  }
-  if (error is AgentsException) {
-    final trimmed = error.message.trim();
-    if (trimmed.isNotEmpty) {
-      return trimmed;
-    }
-  }
-  return _fallbackMessage;
 }

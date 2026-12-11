@@ -315,7 +315,7 @@ void main() {
               watcher.activity ==
               const AIAgentActivity(
                 state: AIAgentActivityState.checkingExternalSources,
-                text: 'Working on refund decision',
+                skills: ['refund_decision'],
               ),
         );
       });
