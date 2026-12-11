@@ -24,6 +24,11 @@
 - New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
   visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
+- Moving a chat onto its call starts voice only when the agent is not on the call already.
+
+🐞 Fixed
+
+- `VoiceSession.caption` no longer captions the chat's last turn, written before the call.
 
 ## 0.9.0
 
