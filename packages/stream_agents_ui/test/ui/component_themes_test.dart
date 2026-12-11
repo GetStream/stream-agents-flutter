@@ -299,6 +299,39 @@ void main() {
     });
   });
 
+  group('tool calls', () {
+    const done = AIToolCallPart(id: '1', name: 'search', status: AIToolCallStatus.completed);
+
+    Color? mark(WidgetTester tester) => tester.widget<Icon>(find.byIcon(Icons.check_rounded)).color;
+
+    testWidgets('a local theme beats AITheme, which beats the default', (tester) async {
+      const global = AITheme(toolCallTheme: ToolCallThemeData(successColor: _red));
+
+      await tester.pumpWidget(_app(child: const AIToolCallView(call: done)));
+      expect(mark(tester), StreamColorScheme.light().accentSuccess);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: const AIToolCallView(call: done),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(mark(tester), _red);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: const ToolCallTheme(
+            data: ToolCallThemeData(successColor: _green),
+            child: AIToolCallView(call: done),
+          ),
+        ),
+      );
+      expect(mark(tester), _green);
+    });
+  });
+
   testWidgets("the app's Material color scheme does not reach the SDK's buttons", (tester) async {
     await tester.pumpWidget(
       MaterialApp(

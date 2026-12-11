@@ -30,5 +30,6 @@ export 'suggestions_theme.dart';
 export 'suggestions_view.dart';
 export 'tool_approval_card.dart';
 export 'tool_authorization_card.dart';
+export 'tool_call_theme.dart';
 export 'tool_calls_panel.dart';
 export 'user_message_item.dart';
