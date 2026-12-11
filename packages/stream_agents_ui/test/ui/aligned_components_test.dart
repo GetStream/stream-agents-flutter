@@ -671,4 +671,28 @@ void main() {
       expect(tappedAttachment, trailingSlashAudio);
     },
   );
+
+  testWidgets('an empty state taller than the room scrolls rather than overflows', (tester) async {
+    final session = AgentSessionController.preview();
+    addTearDown(session.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 200,
+            child: MessageList(
+              controller: session,
+              emptyContent: const SizedBox(height: 600, child: Text('Welcome')),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    final top = tester.getTopLeft(find.text('Welcome')).dy;
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -300));
+    await tester.pump();
+    expect(tester.getTopLeft(find.text('Welcome')).dy, lessThan(top));
+  });
 }

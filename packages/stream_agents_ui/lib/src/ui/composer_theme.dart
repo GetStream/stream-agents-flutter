@@ -1,10 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
-/// Colors of [MessageComposer], set through [AITheme.composerTheme].
+/// Colors of the text field and buttons of [MessageComposer], set through [AITheme.composerTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token the Agent SDK design
-/// uses for it, from the ambient `StreamTheme`, so it follows the app's brightness and brand.
+/// uses for it, from the ambient `StreamTheme`, so it follows the app's brightness and brand. The
+/// `+` button's fill and the dictation icon while listening always take their tokens: set those
+/// through the `StreamTheme`.
+///
+/// [MessageComposer.fillColor] and [MessageComposer.borderColor] win over [backgroundColor] and
+/// [borderColor].
 @immutable
 class ComposerThemeData with Diagnosticable {
   /// Creates a [ComposerThemeData].
