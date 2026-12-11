@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_theme.dart';
 
@@ -210,11 +211,12 @@ class _CodeBlockViewState extends State<CodeBlockView> {
   @override
   Widget build(BuildContext context) {
     final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final bg = _resolveBackground(context);
     final headerBg =
         widget.headerBackgroundColor ?? aiTheme.codeBlockHeaderColor ?? const Color(0xFF1E2028);
     final labelColor = aiTheme.codeBlockLabelColor ?? const Color(0xFF9BA3B0);
-    final copiedColor = aiTheme.successColor ?? const Color(0xFF22C55E);
+    final copiedColor = colors.accentSuccess;
     final baseStyle = _resolveBaseStyle(context);
     final span = _displaySpan(baseStyle);
 

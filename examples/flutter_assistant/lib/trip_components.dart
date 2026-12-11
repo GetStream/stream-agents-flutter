@@ -14,7 +14,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart'
     show AIUIArguments, AIUIComponent, AIUIComponentContext, AIUIComponentDefinition;
-import 'package:stream_core_flutter/core.dart';
 
 import 'agent_chat.dart';
 import 'assistant.dart';

@@ -6,17 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_core_flutter/chat.dart'
-    show
-        StreamMessageComposerAttachmentTheme,
-        StreamMessageComposerAttachmentThemeData,
-        StreamMessageComposerMediaAttachment,
-        StreamMessageComposerMediaAttachmentTheme,
-        StreamMessageComposerMediaAttachmentThemeData;
-import 'package:stream_core_flutter/core.dart'
-    show StreamColorScheme, StreamComponentBuilders, StreamComponentFactory, StreamTheme;
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/chat.dart' show StreamMessageComposerMediaAttachment;
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// The row of photos queued in the composer, scrolling sideways, each with its remove control.
 @internal
@@ -49,12 +40,9 @@ class ComposerAttachmentStrip extends StatelessWidget {
 }
 
 /// One queued photo as the Agent SDK design draws it ("Core / Mobile / Attachment / Media
-/// Thumbnail"): a 72 photo with a 12 corner and a hairline edge, 4 inside its 80 slot, and a
-/// remove control on the slot's corner.
-///
-/// stream_core_flutter's [StreamMessageComposerMediaAttachment] draws it, as an implementation
-/// detail: its colors come from [AITheme], and [_CoreTileScope] keeps the app's own Stream theme
-/// and component factory away from it, so nothing an app sets reaches it but [AITheme].
+/// Thumbnail"), with stream_core_flutter's [StreamMessageComposerMediaAttachment]: a 72 photo
+/// with a 12 corner and a hairline edge, 4 inside its 80 slot, and a remove control on the slot's
+/// corner. Its colors come from the ambient `StreamTheme`.
 class _AttachmentThumbnail extends StatelessWidget {
   const _AttachmentThumbnail({required this.attachment, required this.onRemove});
 
@@ -66,57 +54,10 @@ class _AttachmentThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _CoreTileScope(
-      child: StreamMessageComposerMediaAttachment(
-        onRemovePressed: onRemove,
-        semanticLabel: attachment.name,
-        child: _AttachmentPreview(attachment: attachment, size: _photoSize),
-      ),
-    );
-  }
-}
-
-/// Gives the stream_core_flutter widgets under it core's defaults for the app's brightness, with
-/// the photo edge and remove control colored from [AITheme].
-///
-/// It shadows any [StreamTheme], [StreamComponentFactory] and composer attachment themes an app
-/// has set, so core stays an implementation detail: dropping it for a widget of our own would
-/// change nothing an app can see or set.
-class _CoreTileScope extends StatelessWidget {
-  const _CoreTileScope({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final aiTheme = AITheme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final colorScheme = (isDark ? StreamColorScheme.dark() : StreamColorScheme.light()).copyWith(
-      borderOpacitySubtle: aiTheme.composerAttachmentBorderColor,
-      backgroundInverse: aiTheme.composerAttachmentRemoveBackgroundColor,
-      borderOnInverse: aiTheme.composerAttachmentRemoveBorderColor,
-      textOnInverse: aiTheme.composerAttachmentRemoveIconColor,
-    );
-    final streamTheme = StreamTheme(brightness: theme.brightness, colorScheme: colorScheme);
-    return Theme(
-      data: theme.copyWith(
-        extensions: [
-          for (final extension in theme.extensions.values)
-            if (extension is! StreamTheme) extension,
-          streamTheme,
-        ],
-      ),
-      child: StreamComponentFactory(
-        builders: StreamComponentBuilders(),
-        child: StreamMessageComposerAttachmentTheme(
-          data: const StreamMessageComposerAttachmentThemeData(),
-          child: StreamMessageComposerMediaAttachmentTheme(
-            data: const StreamMessageComposerMediaAttachmentThemeData(),
-            child: child,
-          ),
-        ),
-      ),
+    return StreamMessageComposerMediaAttachment(
+      onRemovePressed: onRemove,
+      semanticLabel: attachment.name,
+      child: _AttachmentPreview(attachment: attachment, size: _photoSize),
     );
   }
 }
@@ -169,13 +110,13 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final placeholder = Container(
       width: widget.size,
       height: widget.size,
-      color: aiTheme.surfaceSubtleColor,
+      color: colors.backgroundSurfaceSubtle,
       alignment: Alignment.center,
-      child: Icon(Icons.image_outlined, color: aiTheme.textSecondaryColor),
+      child: Icon(Icons.image_outlined, color: colors.textSecondary),
     );
     final bytes = _bytes;
     if (bytes == null) return placeholder;

@@ -1,9 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// Interactive Material 3 card asking the user to allow or decline a pending tool call.
 ///
@@ -97,13 +96,12 @@ class ToolApprovalCard extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final aiTheme = AITheme.of(context);
-    final primary = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
-    final onPrimary = aiTheme.onPrimaryColor ?? Theme.of(context).colorScheme.onPrimary;
-    final error = aiTheme.errorColor ?? Theme.of(context).colorScheme.error;
-    final textPrimary = aiTheme.textPrimaryColor ?? Theme.of(context).colorScheme.onSurface;
-    final textSecondary =
-        aiTheme.textSecondaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    final colors = context.streamColorScheme;
+    final primary = colors.accentPrimary;
+    final onPrimary = colors.textOnAccent;
+    final error = colors.accentError;
+    final textPrimary = colors.textPrimary;
+    final textSecondary = colors.textSecondary;
 
     final title = (data.title != null && data.title!.trim().isNotEmpty)
         ? data.title!.trim()
@@ -129,9 +127,9 @@ class ToolApprovalCard extends StatelessWidget {
       liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: aiTheme.surfaceSubtleColor,
+          color: colors.backgroundSurfaceSubtle,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: aiTheme.borderColor ?? Theme.of(context).colorScheme.outline),
+          border: Border.all(color: colors.borderDefault),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -163,7 +161,7 @@ class ToolApprovalCard extends StatelessWidget {
                 Text(
                   reason.trim(),
                   style: TextStyle(
-                    color: aiTheme.textTertiaryColor ?? textSecondary,
+                    color: colors.textTertiary,
                     fontSize: 12,
                     fontStyle: FontStyle.italic,
                   ),
@@ -192,7 +190,7 @@ class ToolApprovalCard extends StatelessWidget {
                       onPressed: isSending ? null : handleDecline,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: textPrimary,
-                        side: BorderSide(color: aiTheme.borderColor ?? Colors.grey.shade400),
+                        side: BorderSide(color: colors.borderDefault),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         visualDensity: VisualDensity.compact,
                       ),

@@ -707,11 +707,19 @@ void main() {
           a.agentColors,
         );
 
-        final brand = AITheme.brand(primary: const Color(0xFF6C5CE7), brightness: Brightness.dark);
+        const accent = Color(0xFF6C5CE7);
         late VoiceTheme derived;
         await tester.pumpWidget(
           MaterialApp(
-            theme: brand.toThemeData(secondary: const Color(0xFF00CEC9)),
+            theme: ThemeData(
+              brightness: Brightness.dark,
+              extensions: [
+                StreamTheme(
+                  brightness: Brightness.dark,
+                  colorScheme: StreamColorScheme.dark().copyWith(accentPrimary: accent),
+                ),
+              ],
+            ),
             home: Builder(
               builder: (context) {
                 derived = VoiceTheme.of(context);
@@ -721,11 +729,15 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(derived.agentColors, const [Color(0xFF6C5CE7), Color(0xFF00CEC9)]);
-        expect(derived.activeControlBackgroundColor, const Color(0xFF6C5CE7));
+        // An app's own accent tints the orb.
+        expect(derived.agentColors, [
+          accent,
+          Color.lerp(accent, Colors.white, 0.35),
+          Color.lerp(accent, Colors.white, 0.65),
+        ]);
+        expect(derived.activeControlBackgroundColor, accent);
 
-        final explicit = brand.toThemeData(
-          secondary: const Color(0xFF00CEC9),
+        final explicit = ThemeData(
           extensions: const [
             VoiceTheme(
               agentColors: [Color(0xFF6C5CE7), Color(0xFF00CEC9)],

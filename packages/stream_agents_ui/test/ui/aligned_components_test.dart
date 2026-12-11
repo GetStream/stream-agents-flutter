@@ -7,6 +7,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+import 'package:stream_core_flutter/core.dart' show StreamTheme;
 
 class _MarkerExtension extends ThemeExtension<_MarkerExtension> {
   const _MarkerExtension(this.tag);
@@ -21,55 +22,49 @@ class _MarkerExtension extends ThemeExtension<_MarkerExtension> {
 }
 
 void main() {
-  testWidgets(
-    'AITheme propagates light, dark, and brand themes via toThemeData while preserving extensions',
-    (tester) async {
-      // toThemeData preserves unrelated extensions and attaches extra extensions.
-      const marker = _MarkerExtension('keep-me');
-      final brand = AITheme.brand(primary: const Color(0xFF6C5CE7), brightness: Brightness.dark);
-      final merged = brand.toThemeData(
-        base: ThemeData(brightness: Brightness.dark, extensions: const [marker]),
-        secondary: const Color(0xFF00CEC9),
-      );
-      expect(merged.extension<_MarkerExtension>()?.tag, 'keep-me');
-      expect(merged.extension<AITheme>()?.primaryColor, const Color(0xFF6C5CE7));
-      expect(merged.colorScheme.primary, const Color(0xFF6C5CE7));
-      expect(merged.colorScheme.secondary, const Color(0xFF00CEC9));
-      expect(merged.brightness, Brightness.dark);
-
-      // light and dark factories expose Stream Monochrome + Blue Spark defaults cleanly.
-      final light = AITheme.light();
-      final dark = AITheme.dark();
-      expect(light.primaryColor, const Color(0xFF005FFF));
-      expect(light.userBubbleColor, const Color(0xFFF6F8FA));
-      expect(dark.primaryColor, const Color(0xFF4586FF));
-      expect(dark.backgroundColor, const Color(0xFF000000));
-      expect(dark.userBubbleColor, const Color(0xFF1C1C1C));
-      expect(light.toThemeData().brightness, Brightness.light);
-      expect(dark.toThemeData().brightness, Brightness.dark);
-
-      // Theme with AITheme.toThemeData propagates AITheme and extra extensions cleanly.
-      late AITheme readAiTheme;
-      late Color readPrimary;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: brand.toThemeData(secondary: const Color(0xFF00CEC9), extensions: const [marker]),
-          home: Builder(
-            builder: (context) {
-              readAiTheme = AITheme.of(context);
-              readPrimary = Theme.of(context).colorScheme.primary;
-              expect(Theme.of(context).extension<_MarkerExtension>()?.tag, 'keep-me');
-              return const SizedBox.shrink();
-            },
-          ),
+  testWidgets('AITheme sits beside StreamTheme: tokens from it, component overrides on top', (
+    tester,
+  ) async {
+    // With none registered, AITheme.of gives an empty theme, which every widget fills from the
+    // Stream design tokens.
+    late AITheme fallback;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            fallback = AITheme.of(context);
+            return const SizedBox.shrink();
+          },
         ),
-      );
+      ),
+    );
+    expect(fallback, const AITheme());
 
-      expect(readAiTheme, brand);
-      expect(readPrimary, const Color(0xFF6C5CE7));
-    },
-  );
+    const marker = _MarkerExtension('keep-me');
+    const teal = Color(0xFF14B8A6);
+    const custom = AITheme(composerTheme: ComposerThemeData(sendButtonBackgroundColor: teal));
+    expect(custom.copyWith(), custom);
+    expect(custom.lerp(const AITheme(), 0).composerTheme.sendButtonBackgroundColor, teal);
+
+    late AITheme registered;
+    String? markerTag;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [StreamTheme.light(), custom, marker]),
+        home: Builder(
+          builder: (context) {
+            registered = AITheme.of(context);
+            markerTag = Theme.of(context).extension<_MarkerExtension>()?.tag;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    // MaterialApp animates from the previous theme.
+    await tester.pumpAndSettle();
+    expect(registered, custom);
+    expect(markerTag, 'keep-me');
+  });
 
   testWidgets('OfflineBanner and SessionErrorState render offline vs generic errors and retry', (
     tester,
@@ -625,7 +620,7 @@ void main() {
   });
 
   testWidgets(
-    'AIToolCallPart elapsedAt, started_at parsing, authorization retry targeting, AITheme.toThemeData brightness, and trailing-slash attachments',
+    'AIToolCallPart elapsedAt, started_at parsing, authorization retry targeting, and trailing-slash attachments',
     (tester) async {
       final startedAt = DateTime.utc(2026, 12, 8, 12);
       final later = startedAt.add(const Duration(seconds: 5));
@@ -710,21 +705,6 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pump();
       expect(retriedFromParts?.id, 'tc-auth-retry');
-
-      // AITheme.dark().toThemeData preserves dark brightness even with default-light base ThemeData.
-      final darkWithBase = AITheme.dark(
-        background: const Color(0xFF101014),
-        surface: const Color(0xFF1A1A22),
-        error: const Color(0xFFFF4D4F),
-      ).toThemeData(base: ThemeData(fontFamily: 'Inter'));
-      expect(darkWithBase.brightness, Brightness.dark);
-      expect(darkWithBase.colorScheme.brightness, Brightness.dark);
-      expect(darkWithBase.scaffoldBackgroundColor, const Color(0xFF101014));
-      expect(darkWithBase.colorScheme.error, const Color(0xFFFF4D4F));
-
-      // Explicit brightness override wins.
-      final forcedLight = AITheme.dark().toThemeData(brightness: Brightness.light);
-      expect(forcedLight.brightness, Brightness.light);
 
       // Trailing-slash URL attachment falls back to 'Attachment' instead of empty string.
       MessageAttachment? tappedAttachment;

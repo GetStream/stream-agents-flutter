@@ -60,28 +60,29 @@ WidgetbookComponent _buildOfflineBannerComponent() => WidgetbookComponent(
 );
 
 WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
-  name: 'Theme Tokens (AITheme & VoiceTheme)',
+  name: 'Theme Tokens (StreamTheme, AITheme & VoiceTheme)',
   useCases: [
     WidgetbookUseCase(
       name: 'Resolved Color Swatches',
       builder: (context) {
         final ai = AITheme.of(context);
         final voice = VoiceTheme.of(context);
+        final colors = context.streamColorScheme;
         final tokens = <(String, Color?)>[
-          ('backgroundColor', ai.backgroundColor),
-          ('surfaceColor', ai.surfaceColor),
-          ('surfaceSubtleColor', ai.surfaceSubtleColor),
-          ('borderColor', ai.borderColor),
-          ('primaryColor', ai.primaryColor),
-          ('onPrimaryColor', ai.onPrimaryColor),
-          ('textPrimaryColor', ai.textPrimaryColor),
-          ('textSecondaryColor', ai.textSecondaryColor),
-          ('errorColor', ai.errorColor),
-          ('successColor', ai.successColor),
-          ('warningColor', ai.warningColor),
-          ('userBubbleColor', ai.userBubbleColor),
-          ('composerFillColor', ai.composerFillColor),
-          ('codeBlockBackgroundColor', ai.codeBlockBackgroundColor),
+          ('backgroundApp', colors.backgroundApp),
+          ('backgroundElevation1', colors.backgroundElevation1),
+          ('backgroundSurfaceSubtle', colors.backgroundSurfaceSubtle),
+          ('borderDefault', colors.borderDefault),
+          ('accentPrimary', colors.accentPrimary),
+          ('textOnAccent', colors.textOnAccent),
+          ('textPrimary', colors.textPrimary),
+          ('textSecondary', colors.textSecondary),
+          ('accentError', colors.accentError),
+          ('accentSuccess', colors.accentSuccess),
+          ('accentWarning', colors.accentWarning),
+          ('ai.userBubbleColor', ai.userBubbleColor),
+          ('ai.composer.backgroundColor', ai.composerTheme.backgroundColor),
+          ('ai.codeBlockBackgroundColor', ai.codeBlockBackgroundColor),
           ('voice.controlBackground', voice.controlBackgroundColor),
           ('voice.activeControlBg', voice.activeControlBackgroundColor),
           ('voice.endCallBg', voice.endCallBackgroundColor),
@@ -97,7 +98,7 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
               Text(
                 'Active Theme Tokens',
                 style: TextStyle(
-                  color: ai.textPrimaryColor,
+                  color: context.streamColorScheme.textPrimary,
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
                 ),
@@ -113,7 +114,7 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
               Text(
                 'Voice Visualizer Palettes',
                 style: TextStyle(
-                  color: ai.textPrimaryColor,
+                  color: context.streamColorScheme.textPrimary,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -136,15 +137,14 @@ class _TokenSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ai = AITheme.of(context);
     final hex = '#${color.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
     return SizedBox(
       width: 190,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: ai.surfaceSubtleColor,
+          color: context.streamColorScheme.backgroundSurfaceSubtle,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: ai.borderColor ?? Colors.grey),
+          border: Border.all(color: context.streamColorScheme.borderDefault),
         ),
         child: Padding(
           padding: const EdgeInsets.all(8),
@@ -157,7 +157,7 @@ class _TokenSwatch extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: ai.borderColor ?? Colors.grey),
+                  border: Border.all(color: context.streamColorScheme.borderDefault),
                 ),
               ),
               Expanded(
@@ -169,7 +169,7 @@ class _TokenSwatch extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: ai.textPrimaryColor,
+                        color: context.streamColorScheme.textPrimary,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -177,7 +177,7 @@ class _TokenSwatch extends StatelessWidget {
                     Text(
                       hex,
                       style: TextStyle(
-                        color: ai.textTertiaryColor,
+                        color: context.streamColorScheme.textTertiary,
                         fontSize: 10,
                         fontFamily: 'monospace',
                       ),
@@ -201,13 +201,15 @@ class _PaletteRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ai = AITheme.of(context);
     return Row(
       spacing: 8,
       children: [
         SizedBox(
           width: 100,
-          child: Text(label, style: TextStyle(color: ai.textSecondaryColor, fontSize: 12)),
+          child: Text(
+            label,
+            style: TextStyle(color: context.streamColorScheme.textSecondary, fontSize: 12),
+          ),
         ),
         for (final color in colors)
           Container(
@@ -216,7 +218,7 @@ class _PaletteRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: ai.borderColor ?? Colors.grey),
+              border: Border.all(color: context.streamColorScheme.borderDefault),
             ),
           ),
       ],

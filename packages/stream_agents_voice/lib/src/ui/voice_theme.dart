@@ -7,11 +7,10 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 /// Theme overrides for Stream Agents voice UI widgets such as `VoiceView` and `VoiceCaptions`.
 ///
-/// Registering [VoiceTheme] on [ThemeData.extensions] is completely optional: [VoiceTheme.of]
-/// derives defaults cleanly from the ambient [AITheme] and Material [ColorScheme] (so
-/// `AITheme.brand(primary: ...).toThemeData()` automatically tints voice screens). Pass an
-/// explicit [VoiceTheme] via `AITheme.light().toThemeData(extensions: const [VoiceTheme(...)])`
-/// or `ThemeData(extensions: [...])` for custom voice palettes.
+/// Registering [VoiceTheme] on [ThemeData.extensions] is optional: [VoiceTheme.of] derives its
+/// defaults from the Stream design tokens of the ambient `StreamTheme`, so an app that sets its
+/// own `accentPrimary` gets voice screens in its brand. Add a [VoiceTheme] to
+/// `ThemeData(extensions: [...])` for a palette of its own.
 @immutable
 class VoiceTheme extends ThemeExtension<VoiceTheme> {
   /// Creates an [VoiceTheme].
@@ -100,37 +99,22 @@ class VoiceTheme extends ThemeExtension<VoiceTheme> {
   static VoiceTheme? maybeOf(BuildContext context) => Theme.of(context).extension<VoiceTheme>();
 
   /// Returns a resolved [VoiceTheme] from the nearest [Theme], filling unset fields from the
-  /// ambient [AITheme] and Material [ColorScheme].
+  /// Stream design tokens of the ambient `StreamTheme`.
   static VoiceTheme of(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final cs = theme.colorScheme;
-    final aiThemeOverride = AITheme.maybeOf(context);
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final override = theme.extension<VoiceTheme>();
 
-    final defaultAccent = isDark ? const Color(0xFF4586FF) : const Color(0xFF005FFF);
-    final defaultSecondary = isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1A1B25);
-    final customPrimary = aiThemeOverride?.primaryColor;
-    final hasCustomPrimary = customPrimary != null && customPrimary != defaultAccent;
-    final hasBrandSecondary =
-        customPrimary != null && cs.primary == customPrimary && cs.secondary != defaultSecondary;
-    final defaultAgent = hasBrandSecondary
-        ? [customPrimary, cs.secondary]
-        : hasCustomPrimary
-        ? [
-            customPrimary,
-            Color.lerp(customPrimary, Colors.white, 0.35)!,
-            Color.lerp(customPrimary, Colors.white, 0.65)!,
-          ]
+    // An app that sets its own accent on its StreamTheme gets an orb in its brand.
+    final accent = colors.accentPrimary;
+    final defaultAccent =
+        (isDark ? StreamColorScheme.dark() : StreamColorScheme.light()).accentPrimary;
+    final defaultAgent = accent != defaultAccent
+        ? [accent, Color.lerp(accent, Colors.white, 0.35)!, Color.lerp(accent, Colors.white, 0.65)!]
         : (isDark ? defaultDarkAgentColors : defaultAgentColors);
 
-    final effectiveEndCallBg =
-        override?.endCallBackgroundColor ??
-        aiThemeOverride?.errorColor ??
-        (aiThemeOverride != null ? cs.error : null) ??
-        aiTheme.errorColor ??
-        (isDark ? const Color(0xFFFC526A) : const Color(0xFFD90D10));
+    final effectiveEndCallBg = override?.endCallBackgroundColor ?? colors.accentError;
 
     return VoiceTheme(
       agentColors: override?.agentColors ?? defaultAgent,
@@ -144,16 +128,10 @@ class VoiceTheme extends ThemeExtension<VoiceTheme> {
       captionSpeakerStyle:
           override?.captionSpeakerStyle ??
           const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500),
-      controlBackgroundColor:
-          override?.controlBackgroundColor ??
-          aiTheme.surfaceColor ??
-          (isDark ? const Color(0xFF323232) : const Color(0xFFEBEEF1)),
-      controlForegroundColor:
-          override?.controlForegroundColor ?? aiTheme.textPrimaryColor ?? cs.onSurface,
-      activeControlBackgroundColor:
-          override?.activeControlBackgroundColor ?? aiTheme.primaryColor ?? cs.primary,
-      activeControlForegroundColor:
-          override?.activeControlForegroundColor ?? aiTheme.onPrimaryColor ?? cs.onPrimary,
+      controlBackgroundColor: override?.controlBackgroundColor ?? colors.backgroundSurface,
+      controlForegroundColor: override?.controlForegroundColor ?? colors.textPrimary,
+      activeControlBackgroundColor: override?.activeControlBackgroundColor ?? colors.accentPrimary,
+      activeControlForegroundColor: override?.activeControlForegroundColor ?? colors.textOnAccent,
       endCallBackgroundColor: effectiveEndCallBg,
       endCallForegroundColor:
           override?.endCallForegroundColor ?? _contrastColor(effectiveEndCallBg),

@@ -2,8 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// Shared compact inline status/error banner used by `AgentSessionView` and `VoiceView`.
 @internal
@@ -39,13 +38,11 @@ class AIStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final errorColor = aiTheme.errorColor ?? Theme.of(context).colorScheme.error;
-    final accent = isError ? errorColor : aiTheme.textSecondaryColor;
-    final border = isError
-        ? errorColor.withValues(alpha: 0.4)
-        : (aiTheme.borderSubtleColor ?? Colors.transparent);
-    final textColor = isError ? errorColor : aiTheme.textPrimaryColor;
+    final colors = context.streamColorScheme;
+    final errorColor = colors.accentError;
+    final accent = isError ? errorColor : colors.textSecondary;
+    final border = isError ? errorColor.withValues(alpha: 0.4) : (colors.borderSubtle);
+    final textColor = isError ? errorColor : colors.textPrimary;
 
     return Semantics(
       liveRegion: true,
@@ -53,7 +50,7 @@ class AIStatusBanner extends StatelessWidget {
         padding: padding,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: aiTheme.surfaceSubtleColor,
+            color: colors.backgroundSurfaceSubtle,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: border),
           ),
@@ -113,8 +110,8 @@ class OfflineBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final errorColor = aiTheme.errorColor ?? Theme.of(context).colorScheme.error;
+    final colors = context.streamColorScheme;
+    final errorColor = colors.accentError;
     final effectiveTitle = title ?? _defaultTitle;
     final effectiveMessage = message ?? _defaultMessage;
 
@@ -154,14 +151,14 @@ class OfflineBanner extends StatelessWidget {
                       Text(
                         effectiveTitle,
                         style: TextStyle(
-                          color: aiTheme.textPrimaryColor,
+                          color: colors.textPrimary,
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                       Text(
                         effectiveMessage,
-                        style: TextStyle(color: aiTheme.textSecondaryColor, fontSize: 12),
+                        style: TextStyle(color: colors.textSecondary, fontSize: 12),
                       ),
                     ],
                   ),
@@ -225,8 +222,8 @@ class SessionErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final errorColor = aiTheme.errorColor ?? Theme.of(context).colorScheme.error;
+    final colors = context.streamColorScheme;
+    final errorColor = colors.accentError;
     final offline = isOffline ?? isOfflineError(error);
 
     final effectiveIcon = icon ?? (offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded);
@@ -246,9 +243,9 @@ class SessionErrorState extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 360),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: aiTheme.surfaceSubtleColor,
+                color: colors.backgroundSurfaceSubtle,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: aiTheme.borderSubtleColor ?? Colors.transparent),
+                border: Border.all(color: colors.borderSubtle),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
@@ -270,7 +267,7 @@ class SessionErrorState extends StatelessWidget {
                       effectiveTitle,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: aiTheme.textPrimaryColor,
+                        color: colors.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                       ),
@@ -279,11 +276,7 @@ class SessionErrorState extends StatelessWidget {
                     Text(
                       effectiveMessage,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: aiTheme.textSecondaryColor,
-                        fontSize: 14,
-                        height: 1.4,
-                      ),
+                      style: TextStyle(color: colors.textSecondary, fontSize: 14, height: 1.4),
                     ),
                     const SizedBox(height: 20),
                     FilledButton.icon(

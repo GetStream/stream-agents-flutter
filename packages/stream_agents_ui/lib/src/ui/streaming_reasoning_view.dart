@@ -8,6 +8,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_markdown_body.dart';
 import 'ai_theme.dart';
@@ -319,6 +320,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
   @override
   Widget build(BuildContext context) {
     final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final summary = widget.summary;
     final showsSummary = summary != null && summary.isNotEmpty && !widget.isThinking && !_open;
     final showsPanel = widget.text.isNotEmpty && (_open || !_fold.isDismissed);
@@ -327,14 +329,10 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
         !widget.isThinking &&
         ((_choice ?? false) || widget.expandedWhenDone);
 
-    final textSecondary =
-        aiTheme.textSecondaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
-    final textTertiary = aiTheme.textTertiaryColor ?? textSecondary.withValues(alpha: 0.75);
-    final accent =
-        aiTheme.reasoningAccentColor ??
-        aiTheme.primaryColor ??
-        Theme.of(context).colorScheme.primary;
-    final ruleColor = aiTheme.reasoningRuleColor ?? aiTheme.borderColor ?? Colors.grey.shade400;
+    final textSecondary = colors.textSecondary;
+    final textTertiary = colors.textTertiary;
+    final accent = aiTheme.reasoningAccentColor ?? colors.accentPrimary;
+    final ruleColor = aiTheme.reasoningRuleColor ?? colors.borderDefault;
     final maxHeight = widget.maxExpandedHeight ?? aiTheme.reasoningMaxExpandedHeight ?? 220;
 
     final titleStyle = TextStyle(
@@ -347,7 +345,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
     final codeStyle = bodyStyle.copyWith(
       fontFamily: 'monospace',
       fontSize: 12,
-      backgroundColor: aiTheme.surfaceSubtleColor,
+      backgroundColor: colors.backgroundSurfaceSubtle,
     );
     final linkStyle = bodyStyle.copyWith(color: accent, decoration: TextDecoration.underline);
     final rtl = Directionality.of(context) == TextDirection.rtl;

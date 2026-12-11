@@ -5,27 +5,38 @@ import 'package:widgetbook/widgetbook.dart';
 
 /// Curated themes wired into Widgetbook's [MaterialThemeAddon].
 ///
-/// Uses [AITheme.toThemeData] so both [AITheme] and [VoiceTheme] stay synchronized whenever a
-/// reviewer switches themes, plus a plain Material 3 theme that verifies the SDK's zero-wrapper
-/// fallback contract.
+/// The agent widgets take their colors from the `StreamTheme` on each, so a brand theme only sets
+/// the accent. The plain Material 3 theme has none, and checks the widgets fall back to Stream's
+/// defaults for its brightness.
 List<WidgetbookTheme<ThemeData>> buildWidgetbookThemes() => [
-  WidgetbookTheme(name: 'Stream Light', data: AITheme.light().toThemeData()),
-  WidgetbookTheme(name: 'Stream Dark', data: AITheme.dark().toThemeData()),
+  WidgetbookTheme(
+    name: 'Stream Light',
+    data: ThemeData(extensions: [StreamTheme.light()]),
+  ),
+  WidgetbookTheme(
+    name: 'Stream Dark',
+    data: ThemeData(brightness: Brightness.dark, extensions: [StreamTheme.dark()]),
+  ),
   WidgetbookTheme(
     name: 'Brand Emerald (Light)',
-    data: AITheme.brand(
-      primary: const Color(0xFF0F766E),
-    ).toThemeData(secondary: const Color(0xFF14B8A6)),
+    data: ThemeData(extensions: [_brand(const Color(0xFF0F766E), Brightness.light)]),
   ),
   WidgetbookTheme(
     name: 'Brand Violet (Dark)',
-    data: AITheme.brand(
-      primary: const Color(0xFF8B5CF6),
+    data: ThemeData(
       brightness: Brightness.dark,
-    ).toThemeData(secondary: const Color(0xFFC084FC)),
+      extensions: [_brand(const Color(0xFF8B5CF6), Brightness.dark)],
+    ),
   ),
   WidgetbookTheme(name: 'Plain Material 3 (Light)', data: ThemeData.light(useMaterial3: true)),
 ];
+
+StreamTheme _brand(Color accent, Brightness brightness) => StreamTheme(
+  brightness: brightness,
+  colorScheme:
+      (brightness == Brightness.dark ? StreamColorScheme.dark() : StreamColorScheme.light())
+          .copyWith(accentPrimary: accent),
+);
 
 /// Manages a preview [ChangeNotifier] controller across Widgetbook knob rebuilds.
 ///

@@ -21,7 +21,7 @@ Future<void> _pumpComposer(
   Brightness brightness = Brightness.light,
 }) => tester.pumpWidget(
   MaterialApp(
-    theme: (brightness == Brightness.dark ? AITheme.dark() : AITheme.light()).toThemeData(),
+    theme: ThemeData(brightness: brightness),
     home: Scaffold(
       body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
     ),
@@ -186,26 +186,27 @@ void main() {
     });
   }
 
-  testWidgets('an app can recolor the photo edge and the remove control through AITheme', (
-    tester,
-  ) async {
+  testWidgets("the photo tiles follow the app's StreamTheme", (tester) async {
+    const ink = Color(0xFF1A1B25);
     const grey = Color(0xFFF2F3F5);
-    final theme = AITheme.light().copyWith(
-      composerFillColor: grey,
-      composerAttachmentBorderColor: const Color(0x14000000),
-      composerAttachmentRemoveBackgroundColor: const Color(0xFF1A1B25),
-      composerAttachmentRemoveBorderColor: grey,
-      composerAttachmentRemoveIconColor: const Color(0xFFFFFFFF),
-    );
-    expect(theme.lerp(AITheme.light(), 0), theme);
-    expect(theme.copyWith(), theme);
-
+    const edge = Color(0x14000000);
     final composer = MessageComposerController()
       ..addAttachments([ComposerAttachment.fromBytes(name: 'a.png', bytes: _png)]);
     addTearDown(composer.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: theme.toThemeData(),
+        theme: ThemeData(
+          extensions: [
+            StreamTheme(
+              brightness: Brightness.light,
+              colorScheme: StreamColorScheme.light().copyWith(
+                backgroundInverse: ink,
+                borderOnInverse: grey,
+                borderOpacitySubtle: edge,
+              ),
+            ),
+          ],
+        ),
         home: Scaffold(
           body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
         ),
@@ -213,52 +214,64 @@ void main() {
     );
 
     final circle = _decorationOf(tester, _removeBadge);
-    expect(circle.color, const Color(0xFF1A1B25));
+    expect(circle.color, ink);
     expect(circle.border, Border.all(color: grey, width: 2));
-    expect(
-      tester.widget<Icon>(find.descendant(of: _removeBadge, matching: find.byType(Icon))).color,
-      const Color(0xFFFFFFFF),
-    );
-    expect(_photoEdge(tester).color, const Color(0x14000000));
+    expect(_photoEdge(tester).color, edge);
   });
-  testWidgets("an app's Stream theme and component factory do not reach the photo tiles", (
+
+  testWidgets('the field takes the design tokens, and AITheme.composerTheme overrides them', (
     tester,
   ) async {
-    const red = Color(0xFFFF0000);
-    final composer = MessageComposerController()
-      ..addAttachments([ComposerAttachment.fromBytes(name: 'a.png', bytes: _png)]);
+    final composer = MessageComposerController();
     addTearDown(composer.dispose);
-    final base = AITheme.light().toThemeData();
+
+    await _pumpComposer(tester, composer, brightness: Brightness.dark);
+    final dark = StreamColorScheme.dark();
+    expect(_fieldFill(tester), dark.backgroundElevation1);
+    expect(_fieldEdge(tester), dark.borderDefault);
+
+    const grey = Color(0xFFF2F3F5);
+    const line = Color(0xFF8A8F98);
     await tester.pumpWidget(
       MaterialApp(
-        theme: base.copyWith(
-          extensions: [
-            ...base.extensions.values,
-            StreamTheme(
-              brightness: Brightness.light,
-              colorScheme: StreamColorScheme.light().copyWith(
-                backgroundInverse: red,
-                borderOpacitySubtle: red,
-              ),
+        theme: ThemeData(
+          extensions: const [
+            AITheme(
+              composerTheme: ComposerThemeData(backgroundColor: grey, borderColor: line),
             ),
           ],
         ),
-        home: StreamComponentFactory(
-          builders: StreamComponentBuilders(
-            messageComposerMediaAttachment: (context, props) => const Text('custom tile'),
-          ),
-          child: Scaffold(
-            body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
-          ),
+        home: Scaffold(
+          body: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
         ),
       ),
     );
-
-    expect(find.text('custom tile'), findsNothing);
-    expect(_decorationOf(tester, _removeBadge).color, const Color(0xFF000000));
-    expect(_photoEdge(tester).color, AITheme.light().composerAttachmentBorderColor);
+    await tester.pumpAndSettle();
+    expect(_fieldFill(tester), grey);
+    expect(_fieldEdge(tester), line);
   });
 }
+
+// The composer field's fill: the decoration that carries its shadow.
+Color? _fieldFill(WidgetTester tester) => tester
+    .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+    .map((box) => box.decoration)
+    .whereType<BoxDecoration>()
+    .firstWhere((d) => d.boxShadow != null)
+    .color;
+
+// The composer field's edge: the border drawn over its rounded corners.
+Color _fieldEdge(WidgetTester tester) =>
+    (tester
+                .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+                .where((box) => box.position == DecorationPosition.foreground)
+                .map((box) => box.decoration)
+                .whereType<BoxDecoration>()
+                .firstWhere((d) => d.borderRadius == const BorderRadius.all(Radius.circular(24)))
+                .border!
+            as Border)
+        .top
+        .color;
 
 // The remove control's 20 circle.
 final _removeBadge = find.byWidgetPredicate(

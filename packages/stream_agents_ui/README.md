@@ -183,19 +183,22 @@ the screen:
   `AITypingIndicatorView`, `OfflineBanner`, and `SessionErrorState`.
 - **Zero-network previews & tests**: instantiate `AgentSessionController.preview(...)` to drive any
   chat widget in Flutter `@Preview` entries and widget tests without a backend.
-- **Unified theming (`AITheme`)**: register `AITheme` inside `ThemeData.extensions` or call
-  `AITheme.light()` / `.dark()` / `.brand(primary: ...)` with `.toThemeData()` to configure
-  Material 3 and `AITheme` in one place:
+- **Theming**: the widgets are drawn with Stream's design tokens, from the `StreamTheme` on
+  `ThemeData.extensions` (re-exported here), or its defaults for the app's brightness when there
+  is none. Set your brand on its color scheme, and adjust a component, such as the composer,
+  with `AITheme`:
 
 ```dart
 MaterialApp(
-  theme: AITheme.brand(
-    primary: const Color(0xFF005FFF),
-  ).toThemeData(),
-  darkTheme: AITheme.brand(
-    primary: const Color(0xFF4586FF),
-    brightness: Brightness.dark,
-  ).toThemeData(),
+  theme: ThemeData(
+    extensions: [
+      StreamTheme(
+        brightness: Brightness.light,
+        colorScheme: StreamColorScheme.light().copyWith(accentPrimary: const Color(0xFF6C5CE7)),
+      ),
+      const AITheme(composerTheme: ComposerThemeData(borderColor: Color(0xFFE5E7EB))),
+    ],
+  ),
   home: myHome,
 );
 ```

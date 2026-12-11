@@ -2,8 +2,7 @@ import 'dart:math' as math;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// Live-region status indicator shown while the agent is thinking or running skills.
 class AITypingIndicatorView extends StatefulWidget {
@@ -46,9 +45,9 @@ class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final color = aiTheme.textSecondaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
-    final accent = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
+    final colors = context.streamColorScheme;
+    final color = colors.textSecondary;
+    final accent = colors.accentPrimary;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Semantics(

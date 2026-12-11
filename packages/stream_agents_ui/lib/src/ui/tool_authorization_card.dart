@@ -1,8 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// Interactive Material 3 card prompting the user to connect an external OAuth provider for a tool
 /// call (e.g. `"Connect Gmail"` / `"Not now"`), with expiry awareness.
@@ -41,14 +40,13 @@ class ToolAuthorizationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final primary = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
-    final onPrimary = aiTheme.onPrimaryColor ?? Theme.of(context).colorScheme.onPrimary;
-    final error = aiTheme.errorColor ?? Theme.of(context).colorScheme.error;
-    final success = aiTheme.successColor ?? const Color(0xFF16A34A);
-    final textPrimary = aiTheme.textPrimaryColor ?? Theme.of(context).colorScheme.onSurface;
-    final textSecondary =
-        aiTheme.textSecondaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    final colors = context.streamColorScheme;
+    final primary = colors.accentPrimary;
+    final onPrimary = colors.textOnAccent;
+    final error = colors.accentError;
+    final success = colors.accentSuccess;
+    final textPrimary = colors.textPrimary;
+    final textSecondary = colors.textSecondary;
 
     final expired = _isExpired;
     final isConnecting = state is AIToolAuthorizationConnecting;
@@ -74,9 +72,9 @@ class ToolAuthorizationCard extends StatelessWidget {
       liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: aiTheme.surfaceSubtleColor,
+          color: colors.backgroundSurfaceSubtle,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: aiTheme.borderColor ?? Theme.of(context).colorScheme.outline),
+          border: Border.all(color: colors.borderDefault),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -140,7 +138,7 @@ class ToolAuthorizationCard extends StatelessWidget {
                         onPressed: isBusy ? null : onDecline,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: textPrimary,
-                          side: BorderSide(color: aiTheme.borderColor ?? Colors.grey.shade400),
+                          side: BorderSide(color: colors.borderDefault),
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           visualDensity: VisualDensity.compact,
                         ),

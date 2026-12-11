@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core_flutter/core.dart' show StreamColorScheme, StreamThemeExtension;
 
 import 'ai_theme.dart';
 
@@ -27,11 +28,13 @@ class UserMessageItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final aiTheme = AITheme.of(context);
-    final bubbleColor =
-        aiTheme.userBubbleColor ?? Theme.of(context).colorScheme.surfaceContainerLow;
-    final textStyle =
-        aiTheme.userBubbleTextStyle ??
-        TextStyle(color: aiTheme.textPrimaryColor, fontSize: 15, height: 1.45);
+    final colors = context.streamColorScheme;
+    final bubbleColor = aiTheme.userBubbleColor ?? colors.backgroundSurfaceSubtle;
+    final textStyle = TextStyle(
+      color: colors.textPrimary,
+      fontSize: 15,
+      height: 1.45,
+    ).merge(aiTheme.userBubbleTextStyle);
     final maxBubbleWidth = MediaQuery.sizeOf(context).width * 0.8;
 
     return Align(
@@ -83,17 +86,16 @@ class MessageAttachmentsView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (attachments.isEmpty) return const SizedBox.shrink();
 
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
+
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: [
-        for (final attachment in attachments) _buildAttachment(context, attachment, aiTheme),
-      ],
+      children: [for (final attachment in attachments) _buildAttachment(attachment, colors)],
     );
   }
 
-  Widget _buildAttachment(BuildContext context, MessageAttachment attachment, AITheme aiTheme) {
+  Widget _buildAttachment(MessageAttachment attachment, StreamColorScheme colors) {
     if (attachment.kind == MessageAttachmentKind.image) {
       final Widget image;
       if (attachment.bytes case final bytes?) {
@@ -104,10 +106,10 @@ class MessageAttachmentsView extends StatelessWidget {
           width: 140,
           height: 140,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _brokenImage(aiTheme),
+          errorBuilder: (_, _, _) => _brokenImage(colors),
         );
       } else {
-        image = _brokenImage(aiTheme);
+        image = _brokenImage(colors);
       }
 
       return GestureDetector(
@@ -128,10 +130,10 @@ class MessageAttachmentsView extends StatelessWidget {
     };
 
     return Material(
-      color: aiTheme.surfaceSubtleColor,
+      color: colors.backgroundSurfaceSubtle,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: aiTheme.borderSubtleColor ?? Colors.transparent),
+        side: BorderSide(color: colors.borderSubtle),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -142,14 +144,14 @@ class MessageAttachmentsView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 6,
             children: [
-              Icon(icon, size: 16, color: aiTheme.textSecondaryColor),
+              Icon(icon, size: 16, color: colors.textSecondary),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 180),
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: aiTheme.textPrimaryColor, fontSize: 13),
+                  style: TextStyle(color: colors.textPrimary, fontSize: 13),
                 ),
               ),
             ],
@@ -159,11 +161,11 @@ class MessageAttachmentsView extends StatelessWidget {
     );
   }
 
-  Widget _brokenImage(AITheme aiTheme) => Container(
+  Widget _brokenImage(StreamColorScheme colors) => Container(
     width: 140,
     height: 140,
-    color: aiTheme.surfaceSubtleColor,
+    color: colors.backgroundSurfaceSubtle,
     alignment: Alignment.center,
-    child: Icon(Icons.broken_image_outlined, color: aiTheme.textTertiaryColor),
+    child: Icon(Icons.broken_image_outlined, color: colors.textTertiary),
   );
 }

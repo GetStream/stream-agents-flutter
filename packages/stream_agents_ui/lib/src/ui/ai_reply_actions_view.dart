@@ -4,8 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// Compact action bar rendered beneath a finished assistant reply (copy, optional share, thumbs
 /// up/down rating, and optional regenerate).
@@ -64,10 +63,10 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final iconColor = aiTheme.textTertiaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
-    final activeColor = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
-    final successColor = aiTheme.successColor ?? const Color(0xFF16A34A);
+    final colors = context.streamColorScheme;
+    final iconColor = colors.textTertiary;
+    final activeColor = colors.accentPrimary;
+    final successColor = colors.accentSuccess;
 
     return Row(
       mainAxisSize: MainAxisSize.min,

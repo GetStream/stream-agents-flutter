@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_math_view.dart';
 import 'ai_theme.dart';
@@ -124,13 +125,16 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
 
   static MarkdownStyleSheet _defaultStyleSheet(BuildContext context) {
     final aiTheme = AITheme.of(context);
-    final body =
-        aiTheme.assistantTextStyle ??
-        TextStyle(color: aiTheme.textPrimaryColor, fontSize: 15, height: 1.5);
-    final textPrimary = aiTheme.textPrimaryColor ?? Theme.of(context).colorScheme.onSurface;
-    final border = aiTheme.borderColor ?? Theme.of(context).colorScheme.outline;
-    final subtle = aiTheme.surfaceSubtleColor ?? Theme.of(context).colorScheme.surfaceContainerLow;
-    final primary = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
+    final colors = context.streamColorScheme;
+    final body = TextStyle(
+      color: colors.textPrimary,
+      fontSize: 15,
+      height: 1.5,
+    ).merge(aiTheme.assistantTextStyle);
+    final textPrimary = colors.textPrimary;
+    final border = colors.borderDefault;
+    final subtle = colors.backgroundSurfaceSubtle;
+    final primary = colors.accentPrimary;
 
     return MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
       p: body,
@@ -150,7 +154,7 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
       tableHead: body.copyWith(fontWeight: FontWeight.w600, color: textPrimary),
       tableBody: body,
       tableBorder: TableBorder.all(color: border),
-      blockquote: body.copyWith(color: aiTheme.textSecondaryColor),
+      blockquote: body.copyWith(color: colors.textSecondary),
       blockquoteDecoration: BoxDecoration(
         color: subtle,
         border: BorderDirectional(start: BorderSide(color: border, width: 3)),

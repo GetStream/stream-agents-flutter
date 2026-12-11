@@ -2,8 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// Compact inline row displaying a single [AIToolCallPart] step inside an assistant message.
 class AIToolCallView extends StatelessWidget {
@@ -19,22 +18,21 @@ class AIToolCallView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final durationText = !call.isDeclined && call.duration != null
         ? formatToolCallDuration(call.duration!)
         : null;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: aiTheme.surfaceSubtleColor,
+        color: colors.backgroundSurfaceSubtle,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: aiTheme.borderSubtleColor ?? Colors.transparent),
+        border: Border.all(color: colors.borderSubtle),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         child: ToolCallRowContent(
           call: call,
-          theme: aiTheme,
           expandTitle: false,
           iconSize: 15,
           spacing: 8,
@@ -43,7 +41,7 @@ class AIToolCallView extends StatelessWidget {
               : Text(
                   durationText,
                   style: TextStyle(
-                    color: aiTheme.textTertiaryColor ?? aiTheme.textSecondaryColor,
+                    color: colors.textTertiary,
                     fontSize: 11,
                     fontFamily: 'monospace',
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -63,7 +61,6 @@ class ToolCallRowContent extends StatelessWidget {
   const ToolCallRowContent({
     super.key,
     required this.call,
-    required this.theme,
     required this.expandTitle,
     this.iconSize = 16,
     this.spacing = 10,
@@ -75,7 +72,6 @@ class ToolCallRowContent extends StatelessWidget {
   final AIToolCallPart call;
 
   /// Resolved [AITheme] tokens.
-  final AITheme theme;
 
   /// Whether the title column expands to fill available horizontal space.
   final bool expandTitle;
@@ -94,14 +90,14 @@ class ToolCallRowContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final primary = theme.primaryColor ?? cs.primary;
-    final success = theme.successColor ?? const Color(0xFF16A34A);
-    final warning = theme.warningColor ?? const Color(0xFFD97706);
-    final error = theme.errorColor ?? cs.error;
-    final textPrimary = theme.textPrimaryColor ?? cs.onSurface;
-    final textSecondary = theme.textSecondaryColor ?? cs.onSurfaceVariant;
-    final textTertiary = theme.textTertiaryColor ?? textSecondary;
+    final colors = context.streamColorScheme;
+    final primary = colors.accentPrimary;
+    final success = colors.accentSuccess;
+    final warning = colors.accentWarning;
+    final error = colors.accentError;
+    final textPrimary = colors.textPrimary;
+    final textSecondary = colors.textSecondary;
+    final textTertiary = colors.textTertiary;
 
     final title = call.displayName.isEmpty ? 'Tool call' : call.displayName;
     final summary = call.isDeclined ? 'Declined' : call.summaryText;

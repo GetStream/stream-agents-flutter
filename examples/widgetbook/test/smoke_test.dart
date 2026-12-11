@@ -44,8 +44,11 @@ void main() {
   });
 
   for (final themeEntry in <({String name, ThemeData data})>[
-    (name: 'Stream Light', data: AITheme.light().toThemeData()),
-    (name: 'Stream Dark', data: AITheme.dark().toThemeData()),
+    (name: 'Stream Light', data: ThemeData(extensions: [StreamTheme.light()])),
+    (
+      name: 'Stream Dark',
+      data: ThemeData(brightness: Brightness.dark, extensions: [StreamTheme.dark()]),
+    ),
   ]) {
     testWidgets('all ${useCases.length} use cases render cleanly in ${themeEntry.name}', (
       tester,

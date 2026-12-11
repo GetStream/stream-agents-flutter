@@ -36,6 +36,7 @@ void main() {
       expectedTopLevelExports: const {
         'lib/stream_agents_ui.dart': [
           'package:stream_agents_core/stream_agents_core.dart',
+          'package:stream_core_flutter/core.dart',
           'src/chat/chat.dart',
           'src/flutter/flutter.dart',
           'src/state/state.dart',

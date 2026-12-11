@@ -2,8 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// The composer's send button, which turns into a stop button while the agent replies.
 @internal
@@ -75,8 +74,8 @@ class SelectedOptionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final primary = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
+    final colors = context.streamColorScheme;
+    final primary = colors.accentPrimary;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: primary.withValues(alpha: 0.12),

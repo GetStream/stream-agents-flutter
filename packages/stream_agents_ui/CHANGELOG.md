@@ -1,15 +1,53 @@
 ## Upcoming
 
+💥 Breaking
+
+- The widgets take their colors from Stream's design tokens: the `StreamTheme` of `stream_core_flutter` on `ThemeData.extensions`, or its defaults for the app's brightness when there is none. `stream_agents_ui` depends on `stream_core_flutter` and re-exports `StreamTheme`, `StreamColorScheme` and `StreamThemeExtension`.
+- `AITheme` holds only what an app sets for a component, on top of those tokens:
+  - Removed its token fields (`backgroundColor`, `surfaceColor`, `surfaceSubtleColor`, `borderColor`, `borderSubtleColor`, `primaryColor`, `onPrimaryColor`, `textPrimaryColor`, `textSecondaryColor`, `textTertiaryColor`, `errorColor`, `successColor`, `warningColor`), its `AITheme.light()`, `AITheme.dark()` and `AITheme.brand()` factories, `AITheme.maybeOf` and `toThemeData()`.
+  - The composer's colors moved to `AITheme.composerTheme`, a `ComposerThemeData` named after the iOS SDK's: `composerFillColor` is `backgroundColor`, `composerBorderColor` is `borderColor`, `composerIconColor` is `iconColor`, `composerSendColor` is `sendButtonBackgroundColor`, `composerActionForegroundColor` is `sendButtonIconColor`, and `composerStopColor` is `stopButtonBackgroundColor`.
+  - `AITheme.of` returns the registered theme, or an empty one, rather than one with every field filled in.
+- `VoiceTheme.of` derives its defaults from the Stream tokens: an app's own `accentPrimary` tints the voice orb, where `AITheme.brand` used to.
+
+Migrating:
+
+```dart
+// Before
+MaterialApp(
+  theme: AITheme.brand(primary: brand).toThemeData(),
+  darkTheme: AITheme.brand(primary: brand, brightness: Brightness.dark).toThemeData(),
+);
+
+// After
+MaterialApp(
+  theme: ThemeData(
+    extensions: [
+      StreamTheme(
+        brightness: Brightness.light,
+        colorScheme: StreamColorScheme.light().copyWith(accentPrimary: brand),
+      ),
+    ],
+  ),
+  darkTheme: ThemeData(
+    brightness: Brightness.dark,
+    extensions: [
+      StreamTheme(
+        brightness: Brightness.dark,
+        colorScheme: StreamColorScheme.dark().copyWith(accentPrimary: brand),
+      ),
+    ],
+  ),
+);
+```
+
+A color read from `AITheme.of(context)` is read from `context.streamColorScheme`: `primaryColor` is `accentPrimary`, `onPrimaryColor` is `textOnAccent`, `backgroundColor` is `backgroundApp`, `surfaceColor` is `backgroundSurface`, `surfaceSubtleColor` is `backgroundSurfaceSubtle`, `borderColor` is `borderDefault`, `borderSubtleColor` is `borderSubtle`, `textPrimaryColor`, `textSecondaryColor` and `textTertiaryColor` are `textPrimary`, `textSecondary` and `textTertiary`, and `errorColor`, `successColor` and `warningColor` are `accentError`, `accentSuccess` and `accentWarning`. A component's own colors stay on `AITheme`, such as `composerTheme`, `userBubbleColor` and `codeBlockBackgroundColor`; a text style set there is laid over the token-colored default, so one that sets only a size keeps its color.
+
 🔄 Changed
 
 - Finished tool calls go once the agent writes; a reply keeps its failures.
-- `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and in dark mode a `#565656` edge (`AITheme.dark().composerBorderColor`).
-- Photos queued in `MessageComposer` follow the Agent SDK design: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target.
-- `stream_agents_ui` depends on `stream_core_flutter` again, and draws the photos queued in `MessageComposer` with its composer attachment tile. It is an implementation detail: nothing public takes or exposes a core type, the tiles take their colors from `AITheme` alone, and an app's own `StreamTheme` or `StreamComponentFactory` does not reach them.
-
-✅ Added
-
-- `AITheme.composerAttachmentBorderColor`, `composerAttachmentRemoveBackgroundColor`, `composerAttachmentRemoveBorderColor` and `composerAttachmentRemoveIconColor` color the edge of a queued photo and its remove control. They default to the design's values; an app with its own `composerFillColor` can match the control's ring to it.
+- `MessageComposer`'s field follows the Agent SDK design: a 24 corner, a soft shadow, and an edge in `borderDefault`, `#565656` in dark mode.
+- Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
+- In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 
 🐞 Fixed
 
