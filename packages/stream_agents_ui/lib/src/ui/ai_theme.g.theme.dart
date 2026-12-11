@@ -14,10 +14,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
   ThemeExtension<AITheme> copyWith({
     ComposerThemeData? composerTheme,
     ConversationThemeData? conversationTheme,
-    Color? codeBlockBackgroundColor,
-    Color? codeBlockHeaderColor,
-    Color? codeBlockTextColor,
-    Color? codeBlockLabelColor,
+    CodeBlockThemeData? codeBlockTheme,
     Color? reasoningRuleColor,
     Color? reasoningAccentColor,
     double? reasoningMaxExpandedHeight,
@@ -28,11 +25,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
     return AITheme(
       composerTheme: composerTheme ?? _this.composerTheme,
       conversationTheme: conversationTheme ?? _this.conversationTheme,
-      codeBlockBackgroundColor:
-          codeBlockBackgroundColor ?? _this.codeBlockBackgroundColor,
-      codeBlockHeaderColor: codeBlockHeaderColor ?? _this.codeBlockHeaderColor,
-      codeBlockTextColor: codeBlockTextColor ?? _this.codeBlockTextColor,
-      codeBlockLabelColor: codeBlockLabelColor ?? _this.codeBlockLabelColor,
+      codeBlockTheme: codeBlockTheme ?? _this.codeBlockTheme,
       reasoningRuleColor: reasoningRuleColor ?? _this.reasoningRuleColor,
       reasoningAccentColor: reasoningAccentColor ?? _this.reasoningAccentColor,
       reasoningMaxExpandedHeight:
@@ -60,26 +53,11 @@ mixin _$AITheme on ThemeExtension<AITheme> {
         other.conversationTheme,
         t,
       )!,
-      codeBlockBackgroundColor: Color.lerp(
-        _this.codeBlockBackgroundColor,
-        other.codeBlockBackgroundColor,
+      codeBlockTheme: CodeBlockThemeData.lerp(
+        _this.codeBlockTheme,
+        other.codeBlockTheme,
         t,
-      ),
-      codeBlockHeaderColor: Color.lerp(
-        _this.codeBlockHeaderColor,
-        other.codeBlockHeaderColor,
-        t,
-      ),
-      codeBlockTextColor: Color.lerp(
-        _this.codeBlockTextColor,
-        other.codeBlockTextColor,
-        t,
-      ),
-      codeBlockLabelColor: Color.lerp(
-        _this.codeBlockLabelColor,
-        other.codeBlockLabelColor,
-        t,
-      ),
+      )!,
       reasoningRuleColor: Color.lerp(
         _this.reasoningRuleColor,
         other.reasoningRuleColor,
@@ -118,10 +96,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
 
     return _other.composerTheme == _this.composerTheme &&
         _other.conversationTheme == _this.conversationTheme &&
-        _other.codeBlockBackgroundColor == _this.codeBlockBackgroundColor &&
-        _other.codeBlockHeaderColor == _this.codeBlockHeaderColor &&
-        _other.codeBlockTextColor == _this.codeBlockTextColor &&
-        _other.codeBlockLabelColor == _this.codeBlockLabelColor &&
+        _other.codeBlockTheme == _this.codeBlockTheme &&
         _other.reasoningRuleColor == _this.reasoningRuleColor &&
         _other.reasoningAccentColor == _this.reasoningAccentColor &&
         _other.reasoningMaxExpandedHeight == _this.reasoningMaxExpandedHeight &&
@@ -136,10 +111,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
       runtimeType,
       _this.composerTheme,
       _this.conversationTheme,
-      _this.codeBlockBackgroundColor,
-      _this.codeBlockHeaderColor,
-      _this.codeBlockTextColor,
-      _this.codeBlockLabelColor,
+      _this.codeBlockTheme,
       _this.reasoningRuleColor,
       _this.reasoningAccentColor,
       _this.reasoningMaxExpandedHeight,

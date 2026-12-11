@@ -85,7 +85,7 @@ WidgetbookComponent _buildThemeTokensComponent() => WidgetbookComponent(
             ai.conversationTheme.userMessageBackgroundColor,
           ),
           ('ai.composer.backgroundColor', ai.composerTheme.backgroundColor),
-          ('ai.codeBlockBackgroundColor', ai.codeBlockBackgroundColor),
+          ('ai.codeBlock.backgroundColor', ai.codeBlockTheme.backgroundColor),
           ('voice.controlBackground', voice.controlBackgroundColor),
           ('voice.activeControlBg', voice.activeControlBackgroundColor),
           ('voice.endCallBg', voice.endCallBackgroundColor),

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
 
+import 'code_block_theme.dart';
 import 'composer_theme.dart';
 import 'conversation_theme.dart';
 import 'suggestions_theme.dart';
@@ -32,10 +33,7 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
   const AITheme({
     this.composerTheme = const ComposerThemeData(),
     this.conversationTheme = const ConversationThemeData(),
-    this.codeBlockBackgroundColor,
-    this.codeBlockHeaderColor,
-    this.codeBlockTextColor,
-    this.codeBlockLabelColor,
+    this.codeBlockTheme = const CodeBlockThemeData(),
     this.reasoningRuleColor,
     this.reasoningAccentColor,
     this.reasoningMaxExpandedHeight,
@@ -48,17 +46,8 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
   /// Colors and text styles of the messages in a conversation.
   final ConversationThemeData conversationTheme;
 
-  /// Background of fenced code blocks, which keep a dark frame in both appearances.
-  final Color? codeBlockBackgroundColor;
-
-  /// Header bar of fenced code blocks.
-  final Color? codeBlockHeaderColor;
-
-  /// Code inside fenced code blocks.
-  final Color? codeBlockTextColor;
-
-  /// Language label and copy icon in code block headers.
-  final Color? codeBlockLabelColor;
+  /// Colors and text styles of [CodeBlockView].
+  final CodeBlockThemeData codeBlockTheme;
 
   /// Rail beside folded or finished reasoning. Defaults to `borderDefault`.
   final Color? reasoningRuleColor;

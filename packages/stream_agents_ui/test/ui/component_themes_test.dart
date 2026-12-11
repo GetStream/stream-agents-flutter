@@ -208,6 +208,66 @@ void main() {
     });
   });
 
+  group('code block', () {
+    Color? fill(WidgetTester tester) =>
+        (tester.widget<Container>(find.byType(Container).first).decoration! as BoxDecoration).color;
+
+    testWidgets('a parameter beats a local theme, which beats AITheme, which beats the default', (
+      tester,
+    ) async {
+      const global = AITheme(codeBlockTheme: CodeBlockThemeData(backgroundColor: _red));
+      const local = CodeBlockThemeData(backgroundColor: _green);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: const CodeBlockTheme(
+            data: local,
+            child: CodeBlockView(code: 'x', backgroundColor: _blue),
+          ),
+        ),
+      );
+      expect(fill(tester), _blue);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: const CodeBlockTheme(
+            data: local,
+            child: CodeBlockView(code: 'x'),
+          ),
+        ),
+      );
+      expect(fill(tester), _green);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: const CodeBlockView(code: 'x'),
+        ),
+      );
+      expect(fill(tester), _red);
+    });
+
+    testWidgets('the highlighter is told the brightness of the StreamTheme', (tester) async {
+      final seen = <Brightness>[];
+      Widget block() => CodeBlockView(
+        code: 'x',
+        language: 'dart',
+        highlighter: (request) {
+          seen.add(request.brightness);
+          return null;
+        },
+      );
+
+      await tester.pumpWidget(_app(child: block()));
+      await tester.pumpWidget(_app(colorScheme: StreamColorScheme.dark(), child: block()));
+      await tester.pumpAndSettle();
+      expect(seen.first, Brightness.light);
+      expect(seen.last, Brightness.dark);
+    });
+  });
+
   testWidgets("the app's Material color scheme does not reach the SDK's buttons", (tester) async {
     await tester.pumpWidget(
       MaterialApp(
