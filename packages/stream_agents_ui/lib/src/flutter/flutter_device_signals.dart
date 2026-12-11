@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_core/internal.dart';
 
+import 'flutter_device_timezone.dart';
+
 /// Registers Flutter's [AppAndNetwork] device signals if [deviceSignals] is still the pure-Dart
 /// [NoopDeviceSignals] default.
 ///
@@ -23,15 +25,17 @@ void ensureFlutterDeviceSignals() {
 /// `WidgetsFlutterBinding.ensureInitialized()`).
 void initStreamAgentsFlutter() {
   ensureFlutterDeviceSignals();
+  ensureFlutterDeviceTimezone();
 }
 
 /// Entrypoint for initializing Flutter platform integrations for Stream Agents.
 // ignore: avoid_classes_with_only_static_members, a namespace for the public API.
 abstract final class StreamAgentsFlutter {
-  /// Registers Flutter platform bridges (such as [AppAndNetwork] device signals) if not already
-  /// customized.
+  /// Registers Flutter platform bridges (such as [AppAndNetwork] device signals, and the
+  /// device's timezone for the sessions it opens) if not already customized.
   static void ensureInitialized() {
     ensureFlutterDeviceSignals();
+    ensureFlutterDeviceTimezone();
   }
 }
 

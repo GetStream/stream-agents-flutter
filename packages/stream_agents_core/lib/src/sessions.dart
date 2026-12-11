@@ -6,6 +6,7 @@ import 'agent_session.dart';
 import 'audio_notes.dart';
 import 'backend.dart';
 import 'convert.dart';
+import 'device_timezone.dart';
 import 'errors.dart';
 import 'generated/api.dart' as api;
 import 'models.dart';
@@ -176,12 +177,11 @@ final class Sessions {
     final tools = watched ? List.of(options.tools) : const <AgentTool>[];
     var timezone = options.timezone;
     if (timezone == null) {
-      if (_backend.defaultTimezone case final resolveTimezone?) {
-        try {
-          timezone = await resolveTimezone();
-        } catch (_) {
-          timezone = null;
-        }
+      final resolveTimezone = _backend.defaultTimezone ?? deviceTimezone;
+      try {
+        timezone = await resolveTimezone();
+      } catch (_) {
+        timezone = null;
       }
     }
     final request = createRequestOf(

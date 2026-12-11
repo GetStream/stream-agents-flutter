@@ -19,6 +19,8 @@ dependencies:
     sdk: flutter
   # ui: renders GFM markdown and LaTeX math in pure Dart.
   flutter_markdown_plus: ^1.0.7
+  # Reads the device's IANA zone, which a session is opened in.
+  flutter_timezone: ^5.1.1
   # Makes the photos a question is asked with (chat) into the JPEGs the agent is sent, in pure
   # Dart.
   image: ^4.12.0
