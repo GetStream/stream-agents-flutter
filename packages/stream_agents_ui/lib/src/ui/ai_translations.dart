@@ -86,6 +86,12 @@ abstract class AITranslations {
   /// What the composer shows while it is empty.
   String get composerPlaceholder;
 
+  /// The title of the conversation before its first message.
+  String get emptyTitle;
+
+  /// What the conversation says under [emptyTitle] before its first message.
+  String get emptyMessage;
+
   /// What adds an attachment to a question.
   String get addAttachment;
 
@@ -259,6 +265,12 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get composerPlaceholder => 'Ask anything';
+
+  @override
+  String get emptyTitle => 'How can I help?';
+
+  @override
+  String get emptyMessage => 'Ask anything to start the conversation';
 
   @override
   String get addAttachment => 'Add attachments';

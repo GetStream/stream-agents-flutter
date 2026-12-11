@@ -19,6 +19,7 @@ export 'code_block_view.dart';
 export 'composer_theme.dart';
 export 'message_composer.dart';
 export 'message_list.dart';
+export 'session_empty_state.dart';
 export 'session_error_state.dart' show OfflineBanner, SessionErrorState, userFacingErrorMessage;
 export 'sources_row.dart';
 export 'streaming_message_view.dart';

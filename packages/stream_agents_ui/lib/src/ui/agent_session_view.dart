@@ -16,6 +16,7 @@ import 'assistant_message_item.dart';
 import 'code_block_view.dart';
 import 'message_composer.dart';
 import 'message_list.dart';
+import 'session_empty_state.dart';
 import 'session_error_state.dart';
 import 'suggestions_view.dart';
 import 'tool_calls_panel.dart';
@@ -93,6 +94,8 @@ class AgentSessionView extends StatelessWidget {
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? topBarBuilder;
 
   /// Optional builder for the centered empty state when the conversation has no messages.
+  ///
+  /// Defaults to [DefaultSessionEmptyState].
   final WidgetBuilder? emptyBuilder;
 
   /// Optional header widget placed above the conversation list.
