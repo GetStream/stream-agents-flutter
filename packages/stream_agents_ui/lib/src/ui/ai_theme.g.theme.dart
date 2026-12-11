@@ -19,6 +19,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
     SuggestionsThemeData? suggestionsTheme,
     ToolCallThemeData? toolCallTheme,
     ToolApprovalThemeData? toolApprovalTheme,
+    MessageAttachmentsThemeData? messageAttachmentsTheme,
   }) {
     final _this = (this as AITheme);
 
@@ -30,6 +31,8 @@ mixin _$AITheme on ThemeExtension<AITheme> {
       suggestionsTheme: suggestionsTheme ?? _this.suggestionsTheme,
       toolCallTheme: toolCallTheme ?? _this.toolCallTheme,
       toolApprovalTheme: toolApprovalTheme ?? _this.toolApprovalTheme,
+      messageAttachmentsTheme:
+          messageAttachmentsTheme ?? _this.messageAttachmentsTheme,
     );
   }
 
@@ -77,6 +80,11 @@ mixin _$AITheme on ThemeExtension<AITheme> {
         other.toolApprovalTheme,
         t,
       )!,
+      messageAttachmentsTheme: MessageAttachmentsThemeData.lerp(
+        _this.messageAttachmentsTheme,
+        other.messageAttachmentsTheme,
+        t,
+      )!,
     );
   }
 
@@ -99,7 +107,8 @@ mixin _$AITheme on ThemeExtension<AITheme> {
         _other.reasoningTheme == _this.reasoningTheme &&
         _other.suggestionsTheme == _this.suggestionsTheme &&
         _other.toolCallTheme == _this.toolCallTheme &&
-        _other.toolApprovalTheme == _this.toolApprovalTheme;
+        _other.toolApprovalTheme == _this.toolApprovalTheme &&
+        _other.messageAttachmentsTheme == _this.messageAttachmentsTheme;
   }
 
   @override
@@ -115,6 +124,7 @@ mixin _$AITheme on ThemeExtension<AITheme> {
       _this.suggestionsTheme,
       _this.toolCallTheme,
       _this.toolApprovalTheme,
+      _this.messageAttachmentsTheme,
     );
   }
 }

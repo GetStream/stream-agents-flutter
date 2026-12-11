@@ -5,6 +5,7 @@ import 'package:theme_extensions_builder_annotation/theme_extensions_builder_ann
 import 'code_block_theme.dart';
 import 'composer_theme.dart';
 import 'conversation_theme.dart';
+import 'message_attachments_theme.dart';
 import 'reasoning_theme.dart';
 import 'suggestions_theme.dart';
 import 'tool_approval_theme.dart';
@@ -41,6 +42,7 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
     this.suggestionsTheme = const SuggestionsThemeData(),
     this.toolCallTheme = const ToolCallThemeData(),
     this.toolApprovalTheme = const ToolApprovalThemeData(),
+    this.messageAttachmentsTheme = const MessageAttachmentsThemeData(),
   });
 
   /// Colors and text styles of [MessageComposer].
@@ -63,6 +65,9 @@ class AITheme extends ThemeExtension<AITheme> with _$AITheme {
 
   /// Colors and text styles of the cards that ask to allow a tool call or to sign in.
   final ToolApprovalThemeData toolApprovalTheme;
+
+  /// Colors and text style of the photos and files in a sent message.
+  final MessageAttachmentsThemeData messageAttachmentsTheme;
 
   /// Returns the [AITheme] registered on the nearest [Theme], or an empty one, whose every
   /// component falls back to the Stream design tokens.

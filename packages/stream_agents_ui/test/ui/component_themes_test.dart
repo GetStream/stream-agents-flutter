@@ -382,6 +382,41 @@ void main() {
     });
   });
 
+  group('message attachments', () {
+    const file = MessageAttachment(kind: MessageAttachmentKind.file, name: 'report.pdf');
+
+    Color? fill(WidgetTester tester) => tester
+        .widget<Material>(
+          find.ancestor(of: find.text('report.pdf'), matching: find.byType(Material)).first,
+        )
+        .color;
+
+    testWidgets('a local theme beats AITheme, which beats the default', (tester) async {
+      const global = AITheme(
+        messageAttachmentsTheme: MessageAttachmentsThemeData(backgroundColor: _red),
+      );
+      Widget view() => const MessageAttachmentsView(attachments: [file]);
+
+      await tester.pumpWidget(_app(child: view()));
+      expect(fill(tester), StreamColorScheme.light().backgroundElevation1);
+
+      await tester.pumpWidget(_app(aiTheme: global, child: view()));
+      await tester.pumpAndSettle();
+      expect(fill(tester), _red);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: MessageAttachmentsTheme(
+            data: const MessageAttachmentsThemeData(backgroundColor: _green),
+            child: view(),
+          ),
+        ),
+      );
+      expect(fill(tester), _green);
+    });
+  });
+
   testWidgets("the app's Material color scheme does not reach the SDK's buttons", (tester) async {
     await tester.pumpWidget(
       MaterialApp(

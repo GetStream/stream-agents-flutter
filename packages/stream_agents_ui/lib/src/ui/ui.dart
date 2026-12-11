@@ -18,6 +18,7 @@ export 'code_block_theme.dart';
 export 'code_block_view.dart';
 export 'composer_theme.dart';
 export 'conversation_theme.dart';
+export 'message_attachments_theme.dart';
 export 'message_composer.dart';
 export 'message_list.dart';
 export 'reasoning_theme.dart';
