@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_core_flutter/core.dart' show StreamIconData, StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamIconData, StreamThemeExtension;
 
-import 'ai_theme.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
+import 'composer_theme.dart';
 import 'contrast.dart';
 
 /// Callback invoked when the user taps the attachment button in [MessageComposer].
@@ -342,17 +343,18 @@ class _MessageComposerState extends State<MessageComposer> {
         widget.leading == null &&
         (widget.onPickAttachments != null || composer.chatOptions.isNotEmpty);
 
-    final composerTheme = AITheme.of(context).composerTheme;
+    final composerTheme = ComposerTheme.of(context);
+    final defaults = _ComposerDefaults(context);
     final effectiveFill =
-        widget.fillColor ?? composerTheme.backgroundColor ?? colors.backgroundElevation1;
-    final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? colors.borderDefault;
-    final iconColor = composerTheme.iconColor ?? colors.textPrimary;
-    final sendColor = composerTheme.sendButtonBackgroundColor ?? colors.accentPrimary;
+        widget.fillColor ?? composerTheme.backgroundColor ?? defaults.backgroundColor;
+    final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? defaults.borderColor;
+    final iconColor = composerTheme.iconColor ?? defaults.iconColor;
+    final sendColor = composerTheme.sendButtonBackgroundColor ?? defaults.sendButtonBackgroundColor;
     final actionFg =
         composerTheme.sendButtonIconColor ??
         switch (composerTheme.sendButtonBackgroundColor) {
           final background? => contrastingForeground(background),
-          null => colors.textOnAccent,
+          null => defaults.sendButtonIconColor,
         };
 
     // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
@@ -526,4 +528,25 @@ class _MessageComposerState extends State<MessageComposer> {
     }
     return content;
   }
+}
+
+class _ComposerDefaults extends ComposerThemeData {
+  _ComposerDefaults(BuildContext context) : _colors = context.streamColorScheme;
+
+  final StreamColorScheme _colors;
+
+  @override
+  Color get backgroundColor => _colors.backgroundElevation1;
+
+  @override
+  Color get borderColor => _colors.borderDefault;
+
+  @override
+  Color get iconColor => _colors.textPrimary;
+
+  @override
+  Color get sendButtonBackgroundColor => _colors.accentPrimary;
+
+  @override
+  Color get sendButtonIconColor => _colors.textOnAccent;
 }

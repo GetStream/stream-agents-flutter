@@ -31,7 +31,13 @@ void main() {
       owned: const {
         'chat': ['stream_chat', 'image'],
         'flutter': ['connectivity_plus'],
-        'ui': ['flutter_markdown_plus', 'markdown', 'stream_core_flutter', 'url_launcher'],
+        'ui': [
+          'flutter_markdown_plus',
+          'markdown',
+          'stream_core_flutter',
+          'theme_extensions_builder_annotation',
+          'url_launcher',
+        ],
       },
       expectedTopLevelExports: const {
         'lib/stream_agents_ui.dart': [

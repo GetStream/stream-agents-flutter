@@ -1,0 +1,81 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_agents_ui/src/ui/ui.dart';
+import 'package:stream_core_flutter/core.dart' show StreamColorScheme, StreamTheme;
+
+const _red = Color(0xFFFF0000);
+const _green = Color(0xFF00FF00);
+const _blue = Color(0xFF0000FF);
+
+Widget _app({AITheme? aiTheme, StreamColorScheme? colorScheme, required Widget child}) =>
+    MaterialApp(
+      theme: ThemeData(
+        extensions: [
+          StreamTheme(colorScheme: colorScheme ?? StreamColorScheme.light()),
+          ?aiTheme,
+        ],
+      ),
+      home: Scaffold(body: child),
+    );
+
+void main() {
+  group('composer', () {
+    late MessageComposerController composer;
+    setUp(() => composer = MessageComposerController());
+    tearDown(() => composer.dispose());
+
+    Widget build({Color? fillColor}) => MessageComposer.standalone(
+      controller: composer,
+      onSend: (_, _, _) {},
+      fillColor: fillColor,
+    );
+
+    Color? fill(WidgetTester tester) => tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>()
+        .firstWhere((decoration) => decoration.boxShadow != null)
+        .color;
+
+    testWidgets('a parameter beats a local theme, which beats AITheme, which beats the default', (
+      tester,
+    ) async {
+      const global = AITheme(composerTheme: ComposerThemeData(backgroundColor: _red));
+      const local = ComposerThemeData(backgroundColor: _green);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: ComposerTheme(
+            data: local,
+            child: build(fillColor: _blue),
+          ),
+        ),
+      );
+      expect(fill(tester), _blue);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: ComposerTheme(data: local, child: build()),
+        ),
+      );
+      expect(fill(tester), _green);
+
+      await tester.pumpWidget(_app(aiTheme: global, child: build()));
+      expect(fill(tester), _red);
+    });
+
+    testWidgets('the default follows the StreamTheme', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          colorScheme: StreamColorScheme.light().copyWith(backgroundElevation1: _blue),
+          child: build(),
+        ),
+      );
+      expect(fill(tester), _blue);
+    });
+  });
+}

@@ -1,12 +1,48 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
+import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
 
-/// Colors of [MessageComposer], set through [AITheme.composerTheme].
+import 'ai_theme.dart';
+
+part 'composer_theme.g.theme.dart';
+
+/// Overrides the [MessageComposer] theme for the widgets below it.
+///
+/// What it sets is laid over [AITheme.composerTheme], so a subtree can change one color and keep
+/// the app's others.
+///
+/// ```dart
+/// ComposerTheme(
+///   data: const ComposerThemeData(sendButtonBackgroundColor: Colors.teal),
+///   child: MessageComposer(session: session),
+/// )
+/// ```
+class ComposerTheme extends InheritedTheme {
+  /// Creates a [ComposerTheme].
+  const ComposerTheme({super.key, required this.data, required super.child});
+
+  /// The composer theme for the widgets below.
+  final ComposerThemeData data;
+
+  /// Returns [AITheme.composerTheme] with the nearest [ComposerTheme]'s fields laid over it.
+  static ComposerThemeData of(BuildContext context) {
+    final local = context.dependOnInheritedWidgetOfExactType<ComposerTheme>();
+    return AITheme.of(context).composerTheme.merge(local?.data);
+  }
+
+  @override
+  Widget wrap(BuildContext context, Widget child) => ComposerTheme(data: data, child: child);
+
+  @override
+  bool updateShouldNotify(ComposerTheme oldWidget) => data != oldWidget.data;
+}
+
+/// Colors of [MessageComposer], set through [AITheme.composerTheme] or a [ComposerTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token the Agent SDK design
 /// uses for it, from the ambient `StreamTheme`, so it follows the app's brightness and brand.
+@themeGen
 @immutable
-class ComposerThemeData with Diagnosticable {
+class ComposerThemeData with _$ComposerThemeData {
   /// Creates a [ComposerThemeData].
   const ComposerThemeData({
     this.backgroundColor,
@@ -33,78 +69,7 @@ class ComposerThemeData with Diagnosticable {
   /// whichever reads on [sendButtonBackgroundColor] when that is set.
   final Color? sendButtonIconColor;
 
-  /// Returns a copy with the given fields replaced.
-  ComposerThemeData copyWith({
-    Color? backgroundColor,
-    Color? borderColor,
-    Color? iconColor,
-    Color? sendButtonBackgroundColor,
-    Color? sendButtonIconColor,
-  }) => ComposerThemeData(
-    backgroundColor: backgroundColor ?? this.backgroundColor,
-    borderColor: borderColor ?? this.borderColor,
-    iconColor: iconColor ?? this.iconColor,
-    sendButtonBackgroundColor: sendButtonBackgroundColor ?? this.sendButtonBackgroundColor,
-    sendButtonIconColor: sendButtonIconColor ?? this.sendButtonIconColor,
-  );
-
-  /// Returns this theme with the fields [other] sets laid over it.
-  ComposerThemeData merge(ComposerThemeData? other) {
-    if (other == null) return this;
-    return copyWith(
-      backgroundColor: other.backgroundColor,
-      borderColor: other.borderColor,
-      iconColor: other.iconColor,
-      sendButtonBackgroundColor: other.sendButtonBackgroundColor,
-      sendButtonIconColor: other.sendButtonIconColor,
-    );
-  }
-
   /// Linearly interpolates between two composer themes.
-  static ComposerThemeData lerp(ComposerThemeData? a, ComposerThemeData? b, double t) {
-    if (identical(a, b) && a != null) return a;
-    return ComposerThemeData(
-      backgroundColor: Color.lerp(a?.backgroundColor, b?.backgroundColor, t),
-      borderColor: Color.lerp(a?.borderColor, b?.borderColor, t),
-      iconColor: Color.lerp(a?.iconColor, b?.iconColor, t),
-      sendButtonBackgroundColor: Color.lerp(
-        a?.sendButtonBackgroundColor,
-        b?.sendButtonBackgroundColor,
-        t,
-      ),
-      sendButtonIconColor: Color.lerp(a?.sendButtonIconColor, b?.sendButtonIconColor, t),
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ComposerThemeData &&
-          other.backgroundColor == backgroundColor &&
-          other.borderColor == borderColor &&
-          other.iconColor == iconColor &&
-          other.sendButtonBackgroundColor == sendButtonBackgroundColor &&
-          other.sendButtonIconColor == sendButtonIconColor;
-
-  @override
-  int get hashCode => Object.hash(
-    backgroundColor,
-    borderColor,
-    iconColor,
-    sendButtonBackgroundColor,
-    sendButtonIconColor,
-  );
-
-  @override
-  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-    super.debugFillProperties(properties);
-    properties
-      ..add(ColorProperty('backgroundColor', backgroundColor, defaultValue: null))
-      ..add(ColorProperty('borderColor', borderColor, defaultValue: null))
-      ..add(ColorProperty('iconColor', iconColor, defaultValue: null))
-      ..add(
-        ColorProperty('sendButtonBackgroundColor', sendButtonBackgroundColor, defaultValue: null),
-      )
-      ..add(ColorProperty('sendButtonIconColor', sendButtonIconColor, defaultValue: null));
-  }
+  static ComposerThemeData? lerp(ComposerThemeData? a, ComposerThemeData? b, double t) =>
+      _$ComposerThemeData.lerp(a, b, t);
 }
