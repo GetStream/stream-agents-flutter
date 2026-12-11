@@ -1,5 +1,9 @@
 ## Upcoming
 
+💥 Breaking
+
+- `VoiceTheme.of` derives its defaults from the Stream design tokens of the ambient `StreamTheme`, rather than from `AITheme`'s colors, which are gone: an app's own `accentPrimary` tints the voice orb. See `stream_agents_ui`'s changelog to migrate.
+
 ✅ Added
 
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.

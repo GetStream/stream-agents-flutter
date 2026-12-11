@@ -186,11 +186,15 @@ WidgetbookComponent _buildConversationViewComponent() => WidgetbookComponent(
               mainAxisSize: MainAxisSize.min,
               spacing: 8,
               children: [
-                Icon(Icons.auto_awesome_rounded, size: 36, color: AITheme.of(context).primaryColor),
+                Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 36,
+                  color: context.streamColorScheme.accentPrimary,
+                ),
                 Text(
                   'Ask anything about your orders',
                   style: TextStyle(
-                    color: AITheme.of(context).textPrimaryColor,
+                    color: context.streamColorScheme.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
@@ -328,12 +332,12 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
           builder: (context, controller) => AgentSessionBuilder(
             controller: controller,
             builder: (context, snapshot, _) {
-              final aiTheme = AITheme.of(context);
+              final colors = context.streamColorScheme;
               return DecoratedBox(
                 decoration: BoxDecoration(
-                  color: aiTheme.surfaceSubtleColor,
+                  color: colors.backgroundSurfaceSubtle,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: aiTheme.borderColor ?? Colors.grey),
+                  border: Border.all(color: colors.borderDefault),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -344,10 +348,7 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
                     children: [
                       Text(
                         'AgentSessionBuilder · Live Snapshot',
-                        style: TextStyle(
-                          color: aiTheme.textPrimaryColor,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.w600),
                       ),
                       Text('status: ${snapshot.status.name}'),
                       Text('messages: ${snapshot.messages.length}'),
@@ -378,12 +379,12 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
           builder: (context, voice) => VoiceBuilder(
             controller: voice,
             builder: (context, snapshot, _) {
-              final aiTheme = AITheme.of(context);
+              final colors = context.streamColorScheme;
               return DecoratedBox(
                 decoration: BoxDecoration(
-                  color: aiTheme.surfaceSubtleColor,
+                  color: colors.backgroundSurfaceSubtle,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: aiTheme.borderColor ?? Colors.grey),
+                  border: Border.all(color: colors.borderDefault),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -394,10 +395,7 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
                     children: [
                       Text(
                         'VoiceBuilder · Live Snapshot',
-                        style: TextStyle(
-                          color: aiTheme.textPrimaryColor,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.w600),
                       ),
                       Text('agentState: ${snapshot.agentState.name} (${snapshot.statusLabel})'),
                       Text('isJoined: ${snapshot.isJoined} · isMuted: ${snapshot.isMuted}'),

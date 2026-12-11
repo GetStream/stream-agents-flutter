@@ -26,7 +26,7 @@ class VoiceGlow extends StatelessWidget {
   /// Current voice agent state driving motion.
   final VoiceAgentState state;
 
-  /// One to five colors to paint the orb with. Defaults to [AITheme.primaryColor].
+  /// One to five colors to paint the orb with. Defaults to the Stream theme's `accentPrimary`.
   final List<Color>? colors;
 
   /// Motion liveliness from `0` (calm) through `1` (default) to `2` (highly expressive).
@@ -60,7 +60,7 @@ class VoiceWave extends StatelessWidget {
   /// Current voice agent state driving motion.
   final VoiceAgentState state;
 
-  /// One to five colors to paint the wave with. Defaults to [AITheme.primaryColor].
+  /// One to five colors to paint the wave with. Defaults to the Stream theme's `accentPrimary`.
   final List<Color>? colors;
 
   /// Motion liveliness from `0` (calm) through `1` (default) to `2` (highly expressive).
@@ -205,10 +205,9 @@ class _VoiceVisualizationState extends State<_VoiceVisualization>
   }
 
   VoiceInput _input(BuildContext context) {
-    final aiTheme = AITheme.of(context);
     final colors = widget.colors;
     final palette = colors == null || colors.isEmpty
-        ? [aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary]
+        ? [context.streamColorScheme.accentPrimary]
         : colors;
     return VoiceInput(
       state: widget.state,

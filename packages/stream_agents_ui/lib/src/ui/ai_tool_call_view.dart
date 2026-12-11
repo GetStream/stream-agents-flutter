@@ -2,8 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// Compact inline row displaying a single [AIToolCallPart] step inside an assistant message.
 class AIToolCallView extends StatelessWidget {
@@ -19,22 +18,21 @@ class AIToolCallView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final durationText = !call.isDeclined && call.duration != null
         ? formatToolCallDuration(call.duration!)
         : null;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: aiTheme.surfaceSubtleColor,
+        color: colors.backgroundSurfaceSubtle,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: aiTheme.borderSubtleColor ?? Colors.transparent),
+        border: Border.all(color: colors.borderSubtle),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         child: ToolCallRowContent(
           call: call,
-          theme: aiTheme,
           expandTitle: false,
           iconSize: 15,
           spacing: 8,
@@ -43,7 +41,7 @@ class AIToolCallView extends StatelessWidget {
               : Text(
                   durationText,
                   style: TextStyle(
-                    color: aiTheme.textTertiaryColor ?? aiTheme.textSecondaryColor,
+                    color: colors.textTertiary,
                     fontSize: 11,
                     fontFamily: 'monospace',
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -63,7 +61,6 @@ class ToolCallRowContent extends StatelessWidget {
   const ToolCallRowContent({
     super.key,
     required this.call,
-    required this.theme,
     required this.expandTitle,
     this.iconSize = 16,
     this.spacing = 10,
@@ -75,7 +72,6 @@ class ToolCallRowContent extends StatelessWidget {
   final AIToolCallPart call;
 
   /// Resolved [AITheme] tokens.
-  final AITheme theme;
 
   /// Whether the title column expands to fill available horizontal space.
   final bool expandTitle;
@@ -94,32 +90,25 @@ class ToolCallRowContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final primary = theme.primaryColor ?? cs.primary;
-    final success = theme.successColor ?? const Color(0xFF16A34A);
-    final warning = theme.warningColor ?? const Color(0xFFD97706);
-    final error = theme.errorColor ?? cs.error;
-    final textPrimary = theme.textPrimaryColor ?? cs.onSurface;
-    final textSecondary = theme.textSecondaryColor ?? cs.onSurfaceVariant;
-    final textTertiary = theme.textTertiaryColor ?? textSecondary;
+    final colors = context.streamColorScheme;
 
     final title = call.displayName.isEmpty ? 'Tool call' : call.displayName;
     final summary = call.isDeclined ? 'Declined' : call.summaryText;
 
     final Widget indicator;
     if (call.isDeclined || call.status == AIToolCallStatus.cancelled) {
-      indicator = Icon(Icons.block_rounded, size: iconSize, color: textTertiary);
+      indicator = Icon(Icons.block_rounded, size: iconSize, color: colors.textTertiary);
     } else if (call.status == AIToolCallStatus.completed) {
-      indicator = Icon(Icons.check_rounded, size: iconSize, color: success);
+      indicator = Icon(Icons.check_rounded, size: iconSize, color: colors.accentSuccess);
     } else if (call.status == AIToolCallStatus.failed) {
-      indicator = Icon(Icons.close_rounded, size: iconSize, color: error);
+      indicator = Icon(Icons.close_rounded, size: iconSize, color: colors.accentError);
     } else if (call.status == AIToolCallStatus.awaitingApproval ||
         call.status == AIToolCallStatus.awaitingAuthorization) {
-      indicator = Icon(Icons.pending_actions_rounded, size: iconSize, color: warning);
+      indicator = Icon(Icons.pending_actions_rounded, size: iconSize, color: colors.accentWarning);
     } else {
       indicator = SizedBox.square(
         dimension: iconSize - 2,
-        child: CircularProgressIndicator(strokeWidth: 2, color: primary),
+        child: CircularProgressIndicator(strokeWidth: 2, color: colors.accentPrimary),
       );
     }
 
@@ -132,7 +121,7 @@ class ToolCallRowContent extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w500),
+          style: TextStyle(color: colors.textPrimary, fontSize: 13, fontWeight: FontWeight.w500),
         ),
         if (summary != null)
           Text(
@@ -141,8 +130,8 @@ class ToolCallRowContent extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: !call.isDeclined && call.status == AIToolCallStatus.failed
-                  ? error
-                  : textSecondary,
+                  ? colors.accentError
+                  : colors.textSecondary,
               fontSize: 12,
             ),
           ),
@@ -166,7 +155,7 @@ class ToolCallRowContent extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: primary,
+              foregroundColor: colors.accentPrimary,
               textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
             onPressed: () => onRetryAuthorization!(call),

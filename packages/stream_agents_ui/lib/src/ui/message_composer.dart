@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_core_flutter/core.dart' show StreamIconData;
+import 'package:stream_core_flutter/core.dart' show StreamIconData, StreamThemeExtension;
 
 import 'ai_theme.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
+import 'contrast.dart';
 
 /// Callback invoked when the user taps the attachment button in [MessageComposer].
 ///
@@ -269,7 +270,7 @@ class _MessageComposerState extends State<MessageComposer> {
         context: context,
         showDragHandle: true,
         builder: (sheetContext) {
-          final aiTheme = AITheme.of(sheetContext);
+          final colors = sheetContext.streamColorScheme;
           return SafeArea(
             top: false,
             child: Padding(
@@ -282,7 +283,7 @@ class _MessageComposerState extends State<MessageComposer> {
                     ListTile(
                       leading: Icon(
                         Icons.add_photo_alternate_outlined,
-                        color: aiTheme.primaryColor,
+                        color: colors.accentPrimary,
                       ),
                       title: const Text('Add photos'),
                       onTap: () {
@@ -295,13 +296,13 @@ class _MessageComposerState extends State<MessageComposer> {
                       leading: Icon(
                         option.icon ?? Icons.auto_awesome_outlined,
                         color: composer.selectedChatOption == option
-                            ? aiTheme.primaryColor
-                            : aiTheme.textSecondaryColor,
+                            ? colors.accentPrimary
+                            : colors.textSecondary,
                       ),
                       title: Text(option.text),
                       subtitle: option.description != null ? Text(option.description!) : null,
                       trailing: composer.selectedChatOption == option
-                          ? Icon(Icons.check_rounded, color: aiTheme.primaryColor)
+                          ? Icon(Icons.check_rounded, color: colors.accentPrimary)
                           : null,
                       onTap: () {
                         composer.toggleChatOption(option);
@@ -335,30 +336,25 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = context.streamColorScheme;
     final composer = _composer;
     final showAddButton =
         widget.leading == null &&
         (widget.onPickAttachments != null || composer.chatOptions.isNotEmpty);
 
+    final composerTheme = AITheme.of(context).composerTheme;
     final effectiveFill =
-        widget.fillColor ??
-        aiTheme.composerFillColor ??
-        (isDark ? const Color(0xFF1C1C1C) : const Color(0xFFFFFFFF));
-    final effectiveBorder =
-        widget.borderColor ??
-        aiTheme.composerBorderColor ??
-        (isDark ? const Color(0xFF565656) : const Color(0xFFD5DBE1));
-    final iconColor = aiTheme.composerIconColor ?? aiTheme.textPrimaryColor ?? Colors.black87;
-    final sendColor =
-        aiTheme.composerSendColor ?? aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
-    final stopColor = aiTheme.composerStopColor ?? sendColor;
-    // Dictation keeps its red until it is reworked with the rest of dictation.
-    final dictatingColor = aiTheme.errorColor ?? Theme.of(context).colorScheme.error;
-    final actionFg = aiTheme.composerActionForegroundColor ?? Colors.white;
+        widget.fillColor ?? composerTheme.backgroundColor ?? colors.backgroundElevation1;
+    final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? colors.borderDefault;
+    final iconColor = composerTheme.iconColor ?? colors.textPrimary;
+    final sendColor = composerTheme.sendButtonBackgroundColor ?? colors.accentPrimary;
+    final actionFg =
+        composerTheme.sendButtonIconColor ??
+        switch (composerTheme.sendButtonBackgroundColor) {
+          final background? => contrastingForeground(background),
+          null => colors.textOnAccent,
+        };
 
-    // The Agent SDK design's floating composer: a 24 corner, a hairline edge and a soft shadow.
     // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
     // and its edge rather than over them.
     const pillRadius = BorderRadius.all(Radius.circular(24));
@@ -417,14 +413,10 @@ class _MessageComposerState extends State<MessageComposer> {
                           maxLines: widget.maxLines,
                           textInputAction: widget.textInputAction,
                           textCapitalization: TextCapitalization.sentences,
-                          style: TextStyle(
-                            color: aiTheme.textPrimaryColor,
-                            fontSize: 15,
-                            height: 1.4,
-                          ),
+                          style: TextStyle(color: colors.textPrimary, fontSize: 15, height: 1.4),
                           decoration: InputDecoration(
                             hintText: widget.hintText ?? 'Ask anything…',
-                            hintStyle: TextStyle(color: aiTheme.textTertiaryColor),
+                            hintStyle: TextStyle(color: colors.textTertiary),
                             border: InputBorder.none,
                             isDense: true,
                             contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
@@ -453,7 +445,7 @@ class _MessageComposerState extends State<MessageComposer> {
                               : null,
                           icon: Icon(
                             widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
-                            color: widget.isDictating ? dictatingColor : iconColor,
+                            color: widget.isDictating ? colors.accentError : iconColor,
                             size: 20,
                           ),
                         ),
@@ -469,8 +461,7 @@ class _MessageComposerState extends State<MessageComposer> {
                       return ComposerActionButton(
                         isGenerating: isGenerating && !widget.allowSendWhileGenerating,
                         canSend: canSendNow && _enabledNotifier.value,
-                        sendColor: sendColor,
-                        stopColor: stopColor,
+                        color: sendColor,
                         foregroundColor: actionFg,
                         onSend: _handleSend,
                         onStop: _handleStop,
@@ -501,7 +492,7 @@ class _MessageComposerState extends State<MessageComposer> {
             builder: (context, _) => Padding(
               padding: const EdgeInsets.only(bottom: 3),
               child: Material(
-                color: aiTheme.surfaceSubtleColor,
+                color: colors.backgroundSurfaceSubtle,
                 shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
                 clipBehavior: Clip.antiAlias,
                 child: IconButton(

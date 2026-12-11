@@ -6,4 +6,5 @@
 library;
 
 export 'src/state/agent_session_controller.dart' show AgentSessionControllerInternal;
+export 'src/ui/contrast.dart' show contrastingForeground;
 export 'src/ui/session_error_state.dart' show AIStatusBanner;

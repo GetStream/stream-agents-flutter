@@ -1,8 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 /// Interactive Material 3 card prompting the user to connect an external OAuth provider for a tool
 /// call (e.g. `"Connect Gmail"` / `"Not now"`), with expiry awareness.
@@ -41,14 +40,7 @@ class ToolAuthorizationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final primary = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
-    final onPrimary = aiTheme.onPrimaryColor ?? Theme.of(context).colorScheme.onPrimary;
-    final error = aiTheme.errorColor ?? Theme.of(context).colorScheme.error;
-    final success = aiTheme.successColor ?? const Color(0xFF16A34A);
-    final textPrimary = aiTheme.textPrimaryColor ?? Theme.of(context).colorScheme.onSurface;
-    final textSecondary =
-        aiTheme.textSecondaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    final colors = context.streamColorScheme;
 
     final expired = _isExpired;
     final isConnecting = state is AIToolAuthorizationConnecting;
@@ -74,9 +66,9 @@ class ToolAuthorizationCard extends StatelessWidget {
       liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: aiTheme.surfaceSubtleColor,
+          color: colors.backgroundSurfaceSubtle,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: aiTheme.borderColor ?? Theme.of(context).colorScheme.outline),
+          border: Border.all(color: colors.borderDefault),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -89,12 +81,12 @@ class ToolAuthorizationCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(Icons.link_rounded, size: 18, color: primary),
+                  Icon(Icons.link_rounded, size: 18, color: colors.accentPrimary),
                   Expanded(
                     child: Text(
                       authorization.title,
                       style: TextStyle(
-                        color: textPrimary,
+                        color: colors.textPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -103,32 +95,43 @@ class ToolAuthorizationCard extends StatelessWidget {
                 ],
               ),
               if (authorization.message case final msg? when msg.trim().isNotEmpty)
-                Text(msg.trim(), style: TextStyle(color: textSecondary, fontSize: 13, height: 1.4)),
+                Text(
+                  msg.trim(),
+                  style: TextStyle(color: colors.textSecondary, fontSize: 13, height: 1.4),
+                ),
               if (hasFailed)
                 Text(
                   'Connection did not finish. Please try again.',
-                  style: TextStyle(color: error, fontSize: 12),
+                  style: TextStyle(color: colors.accentError, fontSize: 12),
                 ),
               if (isConnected)
                 Row(
                   spacing: 6,
                   children: [
-                    Icon(Icons.check_circle_rounded, size: 15, color: success),
+                    Icon(Icons.check_circle_rounded, size: 15, color: colors.accentSuccess),
                     Text(
                       'Connected',
-                      style: TextStyle(color: success, fontSize: 12, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        color: colors.accentSuccess,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 )
               else if (isDeclined)
                 Text(
                   'Declined',
-                  style: TextStyle(color: textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    color: colors.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 )
               else if (expired)
                 Text(
                   'This sign-in link has expired.',
-                  style: TextStyle(color: textSecondary, fontSize: 12),
+                  style: TextStyle(color: colors.textSecondary, fontSize: 12),
                 )
               else
                 Row(
@@ -139,8 +142,8 @@ class ToolAuthorizationCard extends StatelessWidget {
                       OutlinedButton(
                         onPressed: isBusy ? null : onDecline,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: textPrimary,
-                          side: BorderSide(color: aiTheme.borderColor ?? Colors.grey.shade400),
+                          foregroundColor: colors.textPrimary,
+                          side: BorderSide(color: colors.borderDefault),
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           visualDensity: VisualDensity.compact,
                         ),
@@ -155,15 +158,18 @@ class ToolAuthorizationCard extends StatelessWidget {
                       FilledButton(
                         onPressed: isBusy ? null : onConnect,
                         style: FilledButton.styleFrom(
-                          backgroundColor: primary,
-                          foregroundColor: onPrimary,
+                          backgroundColor: colors.accentPrimary,
+                          foregroundColor: colors.textOnAccent,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           visualDensity: VisualDensity.compact,
                         ),
                         child: isConnecting
                             ? SizedBox.square(
                                 dimension: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: onPrimary),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colors.textOnAccent,
+                                ),
                               )
                             : Text(connectLabel),
                       ),

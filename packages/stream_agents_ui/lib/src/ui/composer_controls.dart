@@ -2,9 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart' show StreamIconData;
-
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart' show StreamIconData, StreamThemeExtension;
 
 /// The composer's send button, which turns into a stop button while the agent replies.
 ///
@@ -16,8 +14,7 @@ class ComposerActionButton extends StatelessWidget {
     super.key,
     required this.isGenerating,
     required this.canSend,
-    required this.sendColor,
-    required this.stopColor,
+    required this.color,
     required this.foregroundColor,
     required this.onSend,
     required this.onStop,
@@ -25,8 +22,7 @@ class ComposerActionButton extends StatelessWidget {
 
   final bool isGenerating;
   final bool canSend;
-  final Color sendColor;
-  final Color stopColor;
+  final Color color;
   final Color foregroundColor;
   final VoidCallback onSend;
   final VoidCallback onStop;
@@ -40,7 +36,7 @@ class ComposerActionButton extends StatelessWidget {
         button: true,
         label: isGenerating ? 'Stop generating' : 'Send message',
         child: Material(
-          color: isGenerating ? stopColor : sendColor,
+          color: color,
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -72,11 +68,10 @@ class SelectedOptionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final primary = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
+    final colors = context.streamColorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: primary.withValues(alpha: 0.12),
+        color: colors.accentPrimary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Padding(
@@ -85,16 +80,20 @@ class SelectedOptionChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            if (option.icon case final icon?) Icon(icon, size: 14, color: primary),
+            if (option.icon case final icon?) Icon(icon, size: 14, color: colors.accentPrimary),
             Text(
               option.text,
-              style: TextStyle(color: primary, fontSize: 12, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                color: colors.accentPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
             ),
             GestureDetector(
               onTap: onClear,
               child: Padding(
                 padding: const EdgeInsets.all(2),
-                child: Icon(Icons.close_rounded, size: 14, color: primary),
+                child: Icon(Icons.close_rounded, size: 14, color: colors.accentPrimary),
               ),
             ),
           ],
