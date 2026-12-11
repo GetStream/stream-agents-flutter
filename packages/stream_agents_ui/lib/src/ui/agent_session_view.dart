@@ -328,7 +328,13 @@ class AgentSessionView extends StatelessWidget {
           ),
         if (showErrorBanner)
           _SessionSelector<
-            ({bool suppressed, AgentsException? error, bool offline, bool dismissable})
+            ({
+              bool suppressed,
+              AgentsException? error,
+              bool offline,
+              bool retryable,
+              bool dismissable,
+            })
           >(
             controller: controller,
             select: (ctrl) {
@@ -339,6 +345,7 @@ class AgentSessionView extends StatelessWidget {
                 suppressed: suppressed,
                 error: suppressed ? null : err,
                 offline: !suppressed && offline,
+                retryable: ctrl.canRetry,
                 dismissable: ctrl.canClearError,
               );
             },
@@ -348,7 +355,7 @@ class AgentSessionView extends StatelessWidget {
               if (activeError != null && errorBuilder != null) {
                 return errorBuilder!(context, activeError, _retry);
               }
-              if (errorBuilder == null && state.offline) {
+              if (errorBuilder == null && state.offline && !state.dismissable) {
                 return OfflineBanner(onRetry: _retry);
               }
               if (activeError != null) {
@@ -356,9 +363,10 @@ class AgentSessionView extends StatelessWidget {
                   icon: Icons.error_rounded,
                   message: userFacingErrorMessage(
                     activeError,
+                    isOffline: state.offline,
                     translations: AITranslations.of(context),
                   ),
-                  onAction: _retry,
+                  onAction: state.retryable ? _retry : null,
                   onDismiss: state.dismissable ? controller.clearError : null,
                 );
               }
