@@ -98,8 +98,8 @@ abstract final class Photos {
     final Uint8List bytes;
     try {
       bytes = await photo.readAsBytes();
-    } on Object {
-      throw ConfigurationException('${photo.name} could not be read');
+    } on Object catch (error) {
+      throw ConfigurationException('${photo.name} could not be read: $error');
     }
     final ui.Image image;
     ui.Codec? codec;
