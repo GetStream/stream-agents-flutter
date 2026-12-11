@@ -78,10 +78,13 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   String? _failureText(AgentSessionSnapshot snapshot, String? toolFailure) =>
-      snapshot.error?.message ?? toolFailure;
+      switch (snapshot.error) {
+        final error? => userFacingErrorMessage(error, translations: AITranslations.of(context)),
+        null => toolFailure,
+      };
 
   VoidCallback? _retryAction(AgentSessionSnapshot snapshot) {
-    if (snapshot.status == AIConversationStatus.error) {
+    if (snapshot.status == AIConversationStatus.error && _chat.controller.canRetry) {
       return () => unawaited(_chat.controller.retry());
     }
     if (snapshot.error != null && !snapshot.canSend) {

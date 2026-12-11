@@ -230,6 +230,9 @@ abstract class AITranslations {
   /// What a failure that has nothing to show reads as.
   String get connectionFailed;
 
+  /// What the agent failing to answer the latest question says.
+  String get agentCouldNotAnswer;
+
   /// What tries connecting again.
   String get retry;
 
@@ -417,6 +420,9 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get connectionFailed => "Couldn't connect to the agent.";
+
+  @override
+  String get agentCouldNotAnswer => "The agent couldn't answer.";
 
   @override
   String get retry => 'Retry';
