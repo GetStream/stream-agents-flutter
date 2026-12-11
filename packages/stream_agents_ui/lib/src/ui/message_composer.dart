@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart' show StreamIconData, StreamThemeExtension;
 
 import 'ai_theme.dart';
 import 'composer_attachments.dart';
@@ -28,13 +28,15 @@ typedef AIComposerSendCallback =
 /// Supports multiline pill input, Send/Stop morphing, queued [ComposerAttachment] previews with
 /// removal chips, selectable [ChatOption] chips (such as `"Think harder"`), pluggable
 /// [onPickAttachments] and [onDictate] speech hooks (forcing zero native plugins), and optional
-/// [leading], [trailing], [onVoicePressed], and [inputWrapper] slots.
+/// [leading], [trailing], and [inputWrapper] slots.
+///
+/// It draws no voice button of its own, as on iOS and Android: an app that offers voice puts its
+/// own button in [trailing].
 class MessageComposer extends StatefulWidget {
   /// Creates a [MessageComposer] bound directly to an [AgentSessionController].
   const MessageComposer({
     super.key,
     required AgentSessionController this.session,
-    this.onVoicePressed,
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
@@ -62,7 +64,6 @@ class MessageComposer extends StatefulWidget {
     required MessageComposerController this.controller,
     this.onSend,
     this.onStop,
-    this.onVoicePressed,
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
@@ -95,9 +96,6 @@ class MessageComposer extends StatefulWidget {
   /// Stop callback when constructed via [MessageComposer.standalone].
   final VoidCallback? onStop;
 
-  /// Optional voice handoff callback. Renders a circular waveform button when non-null.
-  final VoidCallback? onVoicePressed;
-
   /// Optional pluggable attachment picker callback. Renders an add-attachment `+` button when
   /// non-null (or when [MessageComposerController.chatOptions] is non-empty).
   final AIAttachmentPicker? onPickAttachments;
@@ -112,7 +110,7 @@ class MessageComposer extends StatefulWidget {
   /// Optional custom widget placed before the input pill.
   final Widget? leading;
 
-  /// Optional custom widget placed after the input pill and before the optional voice button.
+  /// Optional custom widget placed after the input pill, such as an app's button into voice.
   final Widget? trailing;
 
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
@@ -453,26 +451,22 @@ class _MessageComposerState extends State<MessageComposer> {
                         ),
                       ),
                     ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 4, 5, 5),
-                    child: ListenableBuilder(
-                      listenable: _actionListenable,
-                      builder: (context, _) {
-                        final isGenerating = _isGeneratingNotifier.value;
-                        final canSendNow =
-                            _hasContentNotifier.value &&
-                            (!isGenerating || widget.allowSendWhileGenerating);
-                        return ComposerActionButton(
-                          isGenerating: isGenerating && !widget.allowSendWhileGenerating,
-                          canSend: canSendNow && _enabledNotifier.value,
-                          sendColor: sendColor,
-                          stopColor: iconColor,
-                          foregroundColor: actionFg,
-                          onSend: _handleSend,
-                          onStop: _handleStop,
-                        );
-                      },
-                    ),
+                  ListenableBuilder(
+                    listenable: _actionListenable,
+                    builder: (context, _) {
+                      final isGenerating = _isGeneratingNotifier.value;
+                      final canSendNow =
+                          _hasContentNotifier.value &&
+                          (!isGenerating || widget.allowSendWhileGenerating);
+                      return ComposerActionButton(
+                        isGenerating: isGenerating && !widget.allowSendWhileGenerating,
+                        canSend: canSendNow && _enabledNotifier.value,
+                        color: sendColor,
+                        foregroundColor: actionFg,
+                        onSend: _handleSend,
+                        onStop: _handleStop,
+                      );
+                    },
                   ),
                 ],
               ),
@@ -506,27 +500,13 @@ class _MessageComposerState extends State<MessageComposer> {
                   onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
                       ? _showOptionsMenu
                       : null,
-                  icon: Icon(Icons.add_rounded, color: iconColor, size: 22),
+                  icon: Icon(StreamIconData.plus, size: 20, color: iconColor),
                 ),
               ),
             ),
           ),
         Expanded(child: inputPill),
         ?widget.trailing,
-        if (widget.onVoicePressed case final voiceCallback?)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 3),
-            child: Material(
-              color: colors.backgroundInverse,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: IconButton(
-                tooltip: 'Start voice',
-                icon: Icon(Icons.graphic_eq_rounded, color: colors.textOnInverse),
-                onPressed: voiceCallback,
-              ),
-            ),
-          ),
       ],
     );
 

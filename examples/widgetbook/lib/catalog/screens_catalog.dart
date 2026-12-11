@@ -77,8 +77,12 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
               showReplyActions: showReplyActions,
               useDollarDelimitersForMath: true,
               uiBuilder: (ctx, doc, _, _) => buildMockGenerativeUICard(ctx, doc),
-              onVoicePressed: showVoice
-                  ? () => showPreviewAction(context, 'Voice handoff tapped')
+              composerTrailing: showVoice
+                  ? IconButton.filled(
+                      tooltip: 'Start voice',
+                      onPressed: () => showPreviewAction(context, 'Voice handoff tapped'),
+                      icon: const Icon(Icons.graphic_eq_rounded),
+                    )
                   : null,
               onShare: (reply) => showPreviewAction(context, 'Shared reply (${reply.id})'),
             ),
@@ -97,7 +101,11 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
           builder: (context, controller) => AgentSessionView(
             controller: controller,
             suggestions: previewSuggestionChips,
-            onVoicePressed: () => showPreviewAction(context, 'Voice handoff tapped'),
+            composerTrailing: IconButton.filled(
+              tooltip: 'Start voice',
+              onPressed: () => showPreviewAction(context, 'Voice handoff tapped'),
+              icon: const Icon(Icons.graphic_eq_rounded),
+            ),
           ),
         ),
       ),

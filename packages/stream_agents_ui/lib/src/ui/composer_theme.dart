@@ -22,14 +22,15 @@ class ComposerThemeData with Diagnosticable {
   /// Edge of the text field and of the `+` button. Defaults to `borderDefault`.
   final Color? borderColor;
 
-  /// The `+`, dictation and stop buttons. Defaults to `textPrimary`.
+  /// The `+` and dictation buttons. Defaults to `textPrimary`.
   final Color? iconColor;
 
-  /// Fill of the send button. Defaults to `accentPrimary`.
+  /// Fill of the send button, and of the stop button it turns into while the agent replies.
+  /// Defaults to `accentPrimary`.
   final Color? sendButtonBackgroundColor;
 
-  /// Icon of the send button. Defaults to `textOnAccent`, or to black or white, whichever reads on
-  /// [sendButtonBackgroundColor] when that is set.
+  /// Icon of the send and stop buttons. Defaults to `textOnAccent`, or to black or white,
+  /// whichever reads on [sendButtonBackgroundColor] when that is set.
   final Color? sendButtonIconColor;
 
   /// Returns a copy with the given fields replaced.

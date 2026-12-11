@@ -49,7 +49,7 @@ class AgentSessionView extends StatelessWidget {
     this.messageListBuilder,
     this.messageComposerBuilder,
     this.reconnectingBuilder,
-    this.onVoicePressed,
+    this.composerTrailing,
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
@@ -125,9 +125,9 @@ class AgentSessionView extends StatelessWidget {
   /// Optional custom reconnecting banner builder.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
-  /// Optional voice handoff callback. Shows a circular waveform button beside the composer when
-  /// non-null.
-  final VoidCallback? onVoicePressed;
+  /// Optional widget placed after the default [MessageComposer]'s field, such as the app's own
+  /// button into voice. Forwarded to [MessageComposer.trailing].
+  final Widget? composerTrailing;
 
   /// Optional pluggable attachment picker callback forwarded to [MessageComposer].
   final AIAttachmentPicker? onPickAttachments;
@@ -365,7 +365,7 @@ class AgentSessionView extends StatelessWidget {
         else
           MessageComposer(
             session: controller,
-            onVoicePressed: onVoicePressed,
+            trailing: composerTrailing,
             onPickAttachments: onPickAttachments,
             onDictate: onDictate,
             isDictating: isDictating,
