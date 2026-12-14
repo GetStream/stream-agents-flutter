@@ -191,7 +191,8 @@ the screen:
   `UserMessageItem`, `AssistantMessageItem`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`,
   `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`,
   `ToolCallsPanel`, `AIReplyActionsView`, `SourcesRow`, `SuggestionsView`,
-  `AITypingIndicatorView`, `OfflineBanner`, and `SessionErrorState`.
+  `AITypingIndicatorView`, `OfflineBanner`, and `SessionErrorState`. `FloatingComposer` floats a
+  composer over the end of a `MessageList`, which scrolls on beneath it, as `AgentSessionView` does.
 - **Zero-network previews & tests**: instantiate `AgentSessionController.preview(...)` to drive any
   chat widget in Flutter `@Preview` entries and widget tests without a backend.
 - **Theming**: the widgets are drawn with Stream's design tokens, from the `StreamTheme` on

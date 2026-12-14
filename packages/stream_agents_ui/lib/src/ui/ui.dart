@@ -22,6 +22,7 @@ export 'composer_attach_button.dart' hide ComposerAttachMenuAnchor;
 export 'composer_dictation_button.dart';
 export 'composer_theme.dart';
 export 'conversation_theme.dart';
+export 'floating_composer.dart';
 export 'message_attachments_theme.dart';
 export 'message_composer.dart';
 export 'message_composer_props.dart';

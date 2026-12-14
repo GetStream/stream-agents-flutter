@@ -94,7 +94,7 @@ class MessageComposer extends StatefulWidget {
     this.allowSendWhileGenerating = false,
     this.enabled,
     this.safeArea = true,
-    this.padding = const EdgeInsets.fromLTRB(12, 8, 12, 12),
+    this.padding = const EdgeInsets.all(16),
     this.fillColor,
     this.borderColor,
   }) : controller = null,
@@ -122,7 +122,7 @@ class MessageComposer extends StatefulWidget {
     this.allowSendWhileGenerating = false,
     this.enabled = true,
     this.safeArea = true,
-    this.padding = const EdgeInsets.fromLTRB(12, 8, 12, 12),
+    this.padding = const EdgeInsets.all(16),
     this.fillColor,
     this.borderColor,
   }) : session = null;
@@ -215,9 +215,11 @@ class MessageComposer extends StatefulWidget {
   final bool? enabled;
 
   /// Whether to wrap the composer in a bottom [SafeArea]. Defaults to `true`.
+  ///
+  /// The fade behind the composer reaches down through the safe area either way.
   final bool safeArea;
 
-  /// Outer padding around the composer bar.
+  /// Space around the field, within the fade behind it.
   final EdgeInsetsGeometry padding;
 
   /// Fill of the input pill, over [ComposerThemeData.backgroundColor].
@@ -612,7 +614,54 @@ class _MessageComposerState extends State<MessageComposer> {
     if (widget.safeArea) {
       content = SafeArea(top: false, child: content);
     }
-    return content;
+    return Stack(
+      children: [
+        Positioned.fill(child: _Fade(color: context.streamColorScheme.backgroundElevation1)),
+        content,
+      ],
+    );
+  }
+}
+
+// What scrolls on beneath the composer, as in a FloatingComposer, fades out behind its field:
+// from transparent at the composer's top to opaque halfway down, and opaque on to the bottom of
+// the screen.
+class _Fade extends StatelessWidget {
+  const _Fade({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // One gradient rather than a gradient over a fill, which would leave a hairline of the
+        // conversation between the two.
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [color.withValues(alpha: 0), color],
+                stops: const [0, 0.5],
+              ),
+            ),
+          ),
+        ),
+        // Taps through the clear half reach the conversation, such as a link just above the
+        // field. The opaque half takes them, so nothing hidden behind it is tapped.
+        const Column(
+          children: [
+            Spacer(),
+            Expanded(
+              child: Listener(behavior: HitTestBehavior.opaque, child: SizedBox.expand()),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 

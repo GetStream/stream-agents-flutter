@@ -3,7 +3,6 @@ import 'dart:ui' show ImageFilter;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_core_flutter/core.dart';
 
@@ -55,10 +54,6 @@ class _ChatScreenState extends State<ChatScreen> {
     onSessionStarted: widget.sessionId == null ? widget.onStarted : null,
   );
 
-  /// How tall the composer floating over the bottom of the conversation is, which the
-  /// conversation keeps its latest message clear of.
-  var _barHeight = 0.0;
-
   @override
   void dispose() {
     _chat.dispose();
@@ -104,69 +99,55 @@ class _ChatScreenState extends State<ChatScreen> {
         final isWelcoming =
             snapshot.messages.isEmpty && snapshot.pendingMessage == null && !showInitialLoader;
 
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: showInitialLoader
-                  ? const Center(child: CircularProgressIndicator.adaptive())
-                  : NotificationListener<ScrollUpdateNotification>(
-                      onNotification: (notification) {
-                        if (notification.dragDetails != null) {
-                          FocusManager.instance.primaryFocus?.unfocus();
-                        }
-                        return false;
-                      },
-                      child: AgentChatScope(
-                        chat: _chat,
-                        child: BrandThemeScope(
-                          child: MessageList(
-                            controller: _chat.controller,
-                            uiBuilder: _chat.buildUI,
-                            // A reply's text gives way to its UI as the UI arrives, rather than
-                            // jumping. Only then: a text-only reply streams smoothly without
-                            // animation lag, and reopened history renders immediately.
-                            assistantMessageBuilder: (_, message, defaultView) => SmoothSize(
-                              duration: const Duration(milliseconds: 350),
-                              curve: Curves.easeInOut,
-                              animates: message.uiDocument != null && message.isGenerating,
-                              child: defaultView,
-                            ),
-                            footer:
-                                snapshot.status.isAnswering &&
-                                    activity != null &&
-                                    (activity.text != null || activity.skills.isNotEmpty)
-                                ? AITypingIndicatorView(
-                                    text:
-                                        activity.text ??
-                                        AITranslations.of(context).workingOn(activity.skills),
-                                  )
-                                : null,
-                            emptyContent: const _Welcome(),
-                            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + _barHeight),
-                          ),
+        return FloatingComposer(
+          composer: ValueListenableBuilder<String?>(
+            valueListenable: _chat.toolFailure,
+            builder: (context, toolFailure, _) => _composerBar(
+              snapshot: snapshot,
+              isWelcoming: isWelcoming,
+              toolFailure: toolFailure,
+            ),
+          ),
+          child: showInitialLoader
+              ? const Center(child: CircularProgressIndicator.adaptive())
+              : NotificationListener<ScrollUpdateNotification>(
+                  onNotification: (notification) {
+                    if (notification.dragDetails != null) {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                    }
+                    return false;
+                  },
+                  child: AgentChatScope(
+                    chat: _chat,
+                    child: BrandThemeScope(
+                      child: MessageList(
+                        controller: _chat.controller,
+                        uiBuilder: _chat.buildUI,
+                        // A reply's text gives way to its UI as the UI arrives, rather than
+                        // jumping. Only then: a text-only reply streams smoothly without
+                        // animation lag, and reopened history renders immediately.
+                        assistantMessageBuilder: (_, message, defaultView) => SmoothSize(
+                          duration: const Duration(milliseconds: 350),
+                          curve: Curves.easeInOut,
+                          animates: message.uiDocument != null && message.isGenerating,
+                          child: defaultView,
                         ),
+                        footer:
+                            snapshot.status.isAnswering &&
+                                activity != null &&
+                                (activity.text != null || activity.skills.isNotEmpty)
+                            ? AITypingIndicatorView(
+                                text:
+                                    activity.text ??
+                                    AITranslations.of(context).workingOn(activity.skills),
+                              )
+                            : null,
+                        emptyContent: const _Welcome(),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       ),
                     ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _Measured(
-                onHeight: (height) {
-                  if (mounted) setState(() => _barHeight = height);
-                },
-                child: ValueListenableBuilder<String?>(
-                  valueListenable: _chat.toolFailure,
-                  builder: (context, toolFailure, _) => _composerBar(
-                    snapshot: snapshot,
-                    isWelcoming: isWelcoming,
-                    toolFailure: toolFailure,
                   ),
                 ),
-              ),
-            ),
-          ],
         );
       },
     );
@@ -179,78 +160,57 @@ class _ChatScreenState extends State<ChatScreen> {
     required String? toolFailure,
   }) {
     final colors = context.streamColorScheme;
-    final surface = colors.backgroundApp;
     final failure = _failureText(snapshot, toolFailure);
     final retry = _retryAction(snapshot);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [surface.withValues(alpha: 0), surface.withValues(alpha: 0.85), surface],
-          stops: const [0, 0.4, 1],
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isWelcoming && snapshot.canSend)
-              SuggestionsView(
-                suggestions: _starters,
-                onSuggestionSelected: (text) => unawaited(_chat.controller.send(text)),
-              ),
-            if (snapshot.isReconnecting && failure == null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _Frosted(
-                  shape: const StadiumBorder(),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 8,
-                      children: [
-                        const SizedBox.square(
-                          dimension: 12,
-                          child: CircularProgressIndicator.adaptive(strokeWidth: 2),
-                        ),
-                        Text(
-                          'Reconnecting…',
-                          style: context.streamTextTheme.captionDefault.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (isWelcoming && snapshot.canSend)
+          SuggestionsView(
+            suggestions: _starters,
+            onSuggestionSelected: (text) => unawaited(_chat.controller.send(text)),
+          ),
+        if (snapshot.isReconnecting && failure == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _Frosted(
+              shape: const StadiumBorder(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    const SizedBox.square(
+                      dimension: 12,
+                      child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                     ),
-                  ),
-                ),
-              ),
-            if (failure != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _FailureBanner(
-                  message: failure,
-                  onRetry: retry,
-                  onDismiss: _chat.controller.canClearError ? _chat.controller.clearError : null,
-                ),
-              ),
-            IgnorePointer(
-              ignoring: !snapshot.canSend,
-              child: Opacity(
-                opacity: snapshot.canSend ? 1 : 0.5,
-                child: MessageComposer(
-                  session: _chat.controller,
-                  safeArea: false,
-                  trailingBuilder: (context, _) => _VoiceButton(onPressed: _talk),
+                    Text(
+                      'Reconnecting…',
+                      style: context.streamTextTheme.captionDefault.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
+        if (failure != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _FailureBanner(
+              message: failure,
+              onRetry: retry,
+              onDismiss: _chat.controller.canClearError ? _chat.controller.clearError : null,
+            ),
+          ),
+        MessageComposer(
+          session: _chat.controller,
+          trailingBuilder: (context, _) => _VoiceButton(onPressed: _talk),
         ),
-      ),
+      ],
     );
   }
 }
@@ -338,36 +298,6 @@ class _Welcome extends StatelessWidget {
     if (hour < 12) return 'morning';
     if (hour < 18) return 'afternoon';
     return 'evening';
-  }
-}
-
-/// A box that reports its child's height whenever it changes.
-class _Measured extends SingleChildRenderObjectWidget {
-  const _Measured({required this.onHeight, required super.child});
-
-  final ValueChanged<double> onHeight;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderMeasured(onHeight);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderMeasured renderObject) =>
-      renderObject.onHeight = onHeight;
-}
-
-class _RenderMeasured extends RenderProxyBox {
-  _RenderMeasured(this.onHeight);
-
-  ValueChanged<double> onHeight;
-  double? _height;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    final height = size.height;
-    if (height == _height) return;
-    _height = height;
-    WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(height));
   }
 }
 
