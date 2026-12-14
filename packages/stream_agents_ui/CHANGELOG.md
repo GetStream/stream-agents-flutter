@@ -32,24 +32,21 @@
 | `suggestionBorderColor` | gone: suggestions have no edge |
 
 - The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it, and no longer takes a second color from a brand's `ColorScheme.secondary`. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
-- `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Build the app's own button with `MessageComposer.inputTrailingBuilder`, or with `AgentSessionView.composerInputTrailingBuilder`.
+- `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Build the app's own button with `MessageComposer.trailingBuilder`, or with `AgentSessionView.composerTrailingBuilder`.
 - `MessageComposer`'s `+` button opens the attach menu of the Agent SDK design rather than a bottom sheet: from the top, Camera, where the device has one, then Photos, then the chat options, opening above the field. Its items read `AITranslations.camera` and `photos`. Tapping the button again or anywhere outside, or going back, closes the menu.
 - The `+` button shows by default, and Photos opens the system photo picker for up to what the composer still takes, with no library permission, and Camera the camera, through `image_picker`. An app drops its own picker, or passes it as `onPickAttachments` to use it for Photos instead. Set `enableAttachments: false`, on `MessageComposer` or `AgentSessionView`, to show no `+` button.
 - `stream_agents_ui` depends on `image_picker` and `device_info_plus`. For Camera, an app sets `NSCameraUsageDescription` in its `Info.plist`.
 - `MessageComposer` follows the Agent SDK design's field: the `+` button sits at its start and the send button at its end, inside it. The `+` is a 32 icon button with no fill or edge that shows a cross on `backgroundSelected` while its menu is open. Empty and unfocused, the field is one line; focused or holding something, its text spans it and the buttons sit in a row below. With no button to put in that row, the field stays a single row that grows with its text.
-- `MessageComposer.leading` and `trailing` are gone: the composer has no slots outside its field. A voice button goes in `inputTrailingBuilder`, which shows it in the send button's place while there is nothing to send and the agent isn't replying. To put the `+` outside the field, set `enableAttachments: false` and place a `MessageComposerAttachButton` beside the composer in a `Row`.
+- `MessageComposer.leading` and `trailing`, widgets placed before and after the field, are now `leadingBuilder` and `trailingBuilder`, which build their widget from the composer's props and place it inside the field. `leadingBuilder` builds what sits at the start of the field, in place of the `+` button. `trailingBuilder` builds what sits in the send button's place while there is nothing to send and the agent isn't replying, such as a voice button. To keep a widget outside the field, such as the `+` button, place it beside the composer in a `Row`.
 
 ```dart
 // Before
 MessageComposer(session: session, trailing: voiceButton)
 
 // After
-MessageComposer(session: session, inputTrailingBuilder: (context, props) => voiceButton)
+MessageComposer(session: session, trailingBuilder: (context, props) => voiceButton)
 
-// Before
-MessageComposer(session: session, leading: attachButton)
-
-// After
+// The `+` outside the field
 Row(
   crossAxisAlignment: CrossAxisAlignment.end,
   children: [
@@ -59,7 +56,7 @@ Row(
 )
 ```
 
-- `MessageComposer` dictates with the device's speech recognizer, through `speech_to_text`: a microphone button in its field, before the send button, starts and stops it. While it listens, the field shows a waveform of the microphone in place of the text, a button that cancels the dictation and puts the text back in place of the `+` button, and the stop and send buttons. What is heard goes after the text. Sending ends the dictation and sends what was heard; with nothing heard yet, it only stops the dictation, and the words land in the field. Set `enableVoiceDictation: false`, on `MessageComposer` or `AgentSessionView`, to show no microphone button. To move it into another slot, build `MessageComposerDictationButton.fromProps(props)` there and set `enableVoiceDictation: false` too, or the field keeps its own. It recognizes the device's language, or the `locale` it is built with, and stops after a pause of its `silenceTimeout`, or the platform's default. `DictationController.requestPermission()` asks for the permissions ahead of the first dictation.
+- `MessageComposer` dictates with the device's speech recognizer, through `speech_to_text`: a microphone button in its field, before the send button, starts and stops it. While it listens, the field shows a waveform of the microphone in place of the text, a button that cancels the dictation and puts the text back in place of the `+` button, and the stop and send buttons. What is heard goes after the text. Sending ends the dictation and sends what was heard; with nothing heard yet, it only stops the dictation, and the words land in the field. Set `enableVoiceDictation: false`, on `MessageComposer` or `AgentSessionView`, to show no microphone button. It recognizes the device's language and stops after the platform's default pause; to set a `locale` or a `silenceTimeout`, build `MessageComposerDictationButton.fromProps(props, locale: …, silenceTimeout: …)` in the new `inputTrailingBuilder`. `DictationController.requestPermission()` asks for the permissions ahead of the first dictation.
 - `MessageComposer.onDictate` and `isDictating`, and `AgentSessionView`'s, are gone with the built-in dictation.
 - An app declares why it dictates: `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in its iOS and macOS `Info.plist`, which iOS requires before it asks, plus the `com.apple.security.device.audio-input` entitlement on macOS, and `RECORD_AUDIO` and a `<queries>` entry for `android.speech.RecognitionService` in its Android manifest.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
@@ -142,10 +139,10 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   app's own banner to offer Dismiss, and `canRetry`: whether `retry` can help with it.
 - `AgentSessionController.send(uiAction:)` and `AIRequestContext.uiAction`.
 - A failed load of older messages shows in the error banner.
-- `AgentSessionView.composerInputTrailingBuilder`, which builds a widget in the default composer's field, in the send button's place while there is nothing to send.
-- `MessageComposer.inputLeadingBuilder` and `inputTrailingBuilder`, two slots in the field built from `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. `inputLeadingBuilder` builds what sits at the start of the field in place of the `+` button, from `MessageComposerInputLeadingProps`; `inputTrailingBuilder` builds what sits in the send button's place while there is nothing to send and the agent isn't replying, from `MessageComposerInputTrailingProps`, and is empty by default. The send and stop buttons always take that place when they show. The builders run again as the composer changes, so they can read `props.controller` directly; one that returns `null` leaves its slot empty.
+- `AgentSessionView.composerTrailingBuilder`, which builds a widget in the default composer's field, in the send button's place while there is nothing to send.
+- `MessageComposer.leadingBuilder` and `trailingBuilder`, two slots in the field built from `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. `leadingBuilder` builds what sits at the start of the field in place of the `+` button, from `MessageComposerLeadingProps`; `trailingBuilder` builds what sits in the send button's place while there is nothing to send and the agent isn't replying, from `MessageComposerTrailingProps`, and is empty by default. The send and stop buttons always take that place when they show. The builders run again as the composer changes, so they can read `props.controller` directly; one that returns `null` leaves its slot empty.
 - `MessageComposerAttachButton`, the `+` button, for an app to place outside the field.
-- Dictation in `MessageComposer`: `enableVoiceDictation` on `MessageComposer` and `AgentSessionView`; `MessageComposerDictationButton`, with `.fromProps`, `locale` and `silenceTimeout`; `DictationController`, to `start`, `stop` or `cancel` a dictation, `requestPermission` ahead of the first one, and read `isDictating`, `isStarting` and `isAvailable`; `MessageComposerComponentProps.dictation`, the composer's own, whose `canSend` is also true while it dictates; and `AITranslations.cancelDictation`.
+- Dictation in `MessageComposer`: `enableVoiceDictation` on `MessageComposer` and `AgentSessionView`; `MessageComposer.inputTrailingBuilder`, a slot after the text and before the send button's place, from `MessageComposerInputTrailingProps`, in place of the dictation button; `MessageComposerDictationButton`, with `.fromProps`, `locale` and `silenceTimeout`; `DictationController`, to `start`, `stop` or `cancel` a dictation, `requestPermission` ahead of the first one, and read `isDictating`, `isStarting` and `isAvailable`; `MessageComposerComponentProps.dictation`, the composer's own, whose `canSend` is also true while it dictates; and `AITranslations.cancelDictation`.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.

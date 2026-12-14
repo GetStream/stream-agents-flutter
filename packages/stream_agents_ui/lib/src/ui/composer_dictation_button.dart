@@ -13,21 +13,22 @@ import 'message_composer_props.dart';
 /// The microphone button that dictates into [MessageComposer]'s text with the device's speech
 /// recognizer, and stops the dictation while it runs.
 ///
-/// [MessageComposer] shows one in its field, before the send button. To put it elsewhere, build
-/// one in a slot and set [MessageComposer.enableVoiceDictation] to `false` so the field shows
-/// none:
+/// [MessageComposer] shows one in its field, before the send button, unless
+/// [MessageComposer.enableVoiceDictation] is `false`.
+///
+/// It recognizes the device's language, or its [locale]'s, and stops after a pause of
+/// [silenceTimeout]. To set either, build it in [MessageComposer.inputTrailingBuilder]:
 ///
 /// ```dart
 /// MessageComposer(
 ///   session: session,
-///   enableVoiceDictation: false,
-///   trailingBuilder: (context, props) => MessageComposerDictationButton.fromProps(props),
+///   inputTrailingBuilder: (context, props) => MessageComposerDictationButton.fromProps(
+///     props,
+///     locale: const Locale('de', 'DE'),
+///     silenceTimeout: const Duration(seconds: 2),
+///   ),
 /// )
 /// ```
-///
-/// It recognizes the device's language, or its [locale]'s, and stops after a pause of
-/// [silenceTimeout]. To set either, build it in a slot with them, and set
-/// [MessageComposer.enableVoiceDictation] to `false`.
 ///
 /// The first dictation asks for the microphone and speech recognition. The app declares why in
 /// `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` on iOS and macOS, and

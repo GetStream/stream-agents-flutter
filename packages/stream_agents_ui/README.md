@@ -179,8 +179,8 @@ the screen:
   `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `enableAttachments`, `onPickAttachments`,
   `enableVoiceDictation`, `onShare`, plus `suggestions`, `suggestionsBuilder`, `showToolCalls`,
   `backgroundColor`, `onAttachmentTap`, and `onTapLink`.
-- **`MessageComposer` slots**: two slots in its field. `inputLeadingBuilder` builds what sits at
-  its start, in place of the `+` (`MessageComposerAttachButton`); `inputTrailingBuilder` builds
+- **`MessageComposer` slots**: two slots in its field. `leadingBuilder` builds what sits at
+  its start, in place of the `+` (`MessageComposerAttachButton`); `trailingBuilder` builds
   what sits in the send button's place while there's nothing to send and the agent isn't
   replying, such as your voice button. Send and stop always take that place when they show. Each
   gets the composer's props: its controller, send and stop actions, photo picker and state, and

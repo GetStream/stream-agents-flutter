@@ -65,8 +65,8 @@ class MessageComposerComponentProps {
 }
 
 /// What a [MessageComposer] hands the widget at the start of its field.
-class MessageComposerInputLeadingProps extends MessageComposerComponentProps {
-  const MessageComposerInputLeadingProps._({
+class MessageComposerLeadingProps extends MessageComposerComponentProps {
+  const MessageComposerLeadingProps._({
     required super.controller,
     required super.onSendPressed,
     required super.onStopPressed,
@@ -77,9 +77,9 @@ class MessageComposerInputLeadingProps extends MessageComposerComponentProps {
     required super.allowSendWhileGenerating,
   });
 
-  /// Creates a [MessageComposerInputLeadingProps] from [props].
-  factory MessageComposerInputLeadingProps.from(MessageComposerComponentProps props) =>
-      MessageComposerInputLeadingProps._(
+  /// Creates a [MessageComposerLeadingProps] from [props].
+  factory MessageComposerLeadingProps.from(MessageComposerComponentProps props) =>
+      MessageComposerLeadingProps._(
         controller: props.controller,
         onSendPressed: props.onSendPressed,
         onStopPressed: props.onStopPressed,
@@ -91,7 +91,7 @@ class MessageComposerInputLeadingProps extends MessageComposerComponentProps {
       );
 }
 
-/// What a [MessageComposer] hands the widget in its send button's place.
+/// What a [MessageComposer] hands the widget after its text, before the send button's place.
 class MessageComposerInputTrailingProps extends MessageComposerComponentProps {
   const MessageComposerInputTrailingProps._({
     required super.controller,
@@ -107,6 +107,33 @@ class MessageComposerInputTrailingProps extends MessageComposerComponentProps {
   /// Creates a [MessageComposerInputTrailingProps] from [props].
   factory MessageComposerInputTrailingProps.from(MessageComposerComponentProps props) =>
       MessageComposerInputTrailingProps._(
+        controller: props.controller,
+        onSendPressed: props.onSendPressed,
+        onStopPressed: props.onStopPressed,
+        onPickAttachments: props.onPickAttachments,
+        focusNode: props.focusNode,
+        dictation: props.dictation,
+        isEnabled: props.isEnabled,
+        allowSendWhileGenerating: props.allowSendWhileGenerating,
+      );
+}
+
+/// What a [MessageComposer] hands the widget in its send button's place.
+class MessageComposerTrailingProps extends MessageComposerComponentProps {
+  const MessageComposerTrailingProps._({
+    required super.controller,
+    required super.onSendPressed,
+    required super.onStopPressed,
+    required super.onPickAttachments,
+    required super.focusNode,
+    required super.dictation,
+    required super.isEnabled,
+    required super.allowSendWhileGenerating,
+  });
+
+  /// Creates a [MessageComposerTrailingProps] from [props].
+  factory MessageComposerTrailingProps.from(MessageComposerComponentProps props) =>
+      MessageComposerTrailingProps._(
         controller: props.controller,
         onSendPressed: props.onSendPressed,
         onStopPressed: props.onStopPressed,
