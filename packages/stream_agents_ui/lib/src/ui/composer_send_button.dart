@@ -5,6 +5,7 @@ import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'composer_controls.dart';
 import 'composer_theme.dart';
 import 'contrast.dart';
+import 'message_composer.dart';
 import 'message_composer_props.dart';
 
 /// The send button at the end of [MessageComposer]'s field, which turns into a stop button while
@@ -36,13 +37,9 @@ class MessageComposerSendButton extends StatelessWidget {
       builder: (context, _) {
         final controller = props.controller;
         final isGenerating = controller.isGenerating && !props.allowSendWhileGenerating;
-        final canSend =
-            props.isEnabled &&
-            controller.hasContent &&
-            (!controller.isGenerating || props.allowSendWhileGenerating);
         return ComposerActionButton(
           isGenerating: isGenerating,
-          canSend: canSend,
+          canSend: props.canSend,
           color: background,
           foregroundColor: foreground,
           onSend: props.onSendPressed,

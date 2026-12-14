@@ -35,7 +35,7 @@ class ComposerActionButton extends StatelessWidget {
         ? AITranslations.of(context).stopGenerating
         : AITranslations.of(context).sendMessage;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 6, 6, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(0, 6, 6, 6),
       child: Semantics(
         button: true,
         label: label,

@@ -180,7 +180,9 @@ the screen:
   after its field; `inputLeadingBuilder` and `inputTrailingBuilder` build what sits at its start
   and end, in place of the `+` (`MessageComposerAttachButton`) and send
   (`MessageComposerSendButton`) buttons. Each gets the composer's props: its controller, send and
-  stop actions, photo picker and state. Return `null` to leave a slot empty.
+  stop actions, photo picker and state, and runs again as the composer changes. Return `null` to
+  leave a slot empty. To move the `+` out of the field, build `MessageComposerAttachButton.fromProps`
+  in `leadingBuilder` and set `enableAttachments: false`.
 - **Composable widgets**: assemble custom screens from `MessageList`, `MessageComposer`,
   `UserMessageItem`, `AssistantMessageItem`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`,
   `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`,

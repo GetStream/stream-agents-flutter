@@ -40,14 +40,16 @@ typedef AIComposerSendCallback =
 /// * [inputLeadingBuilder] and [inputTrailingBuilder] build what sits at the start and end of the
 ///   field, in place of the attach button and the send button.
 ///
-/// A builder that returns `null` leaves its slot empty. To move the attach button out of the
-/// field:
+/// The builders run again whenever the composer's controller changes, so they can read
+/// `props.controller` directly. A builder that returns `null` leaves its slot empty.
+///
+/// To move the attach button out of the field:
 ///
 /// ```dart
 /// MessageComposer(
 ///   session: session,
+///   enableAttachments: false,
 ///   leadingBuilder: (context, props) => MessageComposerAttachButton.fromProps(props),
-///   inputLeadingBuilder: (context, props) => null,
 /// )
 /// ```
 class MessageComposer extends StatefulWidget {
@@ -120,11 +122,12 @@ class MessageComposer extends StatefulWidget {
   /// Stop callback when constructed via [MessageComposer.standalone].
   final VoidCallback? onStop;
 
-  /// Whether the field shows its [MessageComposerAttachButton] when there is no
-  /// [inputLeadingBuilder]. Defaults to `true`.
+  /// Whether the field shows its [MessageComposerAttachButton]. Defaults to `true`.
   ///
-  /// The chat options are chosen from that button's menu, so `false` hides them too, unless the
-  /// app places the button elsewhere.
+  /// An [inputLeadingBuilder] replaces the button whatever this says. The chat options are
+  /// chosen from that button's menu, so with no button anywhere an app lists
+  /// [MessageComposerController.chatOptions] itself and calls
+  /// [MessageComposerController.toggleChatOption].
   final bool enableAttachments;
 
   /// Picks the photos for the attach menu's Photos item in place of the system photo picker, such
@@ -149,6 +152,16 @@ class MessageComposer extends StatefulWidget {
   final MessageComposerSlotBuilder<MessageComposerInputLeadingProps>? inputLeadingBuilder;
 
   /// Builds what sits at the end of the field, in place of its [MessageComposerSendButton].
+  ///
+  /// ```dart
+  /// inputTrailingBuilder: (context, props) {
+  ///   if (props.controller.isGenerating) {
+  ///     return IconButton(icon: const Icon(Icons.stop), onPressed: props.onStopPressed);
+  ///   }
+  ///   if (!props.canSend) return null;
+  ///   return IconButton(icon: const Icon(Icons.send), onPressed: props.onSendPressed);
+  /// },
+  /// ```
   final MessageComposerSlotBuilder<MessageComposerInputTrailingProps>? inputTrailingBuilder;
 
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
@@ -475,44 +488,49 @@ class _MessageComposerState extends State<MessageComposer> {
             borderRadius: pillRadius,
             border: Border.all(color: effectiveBorder),
           ),
-          child: ComposerAttachMenuAnchor(
-            link: _pillLink,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ValueListenableBuilder<List<ComposerAttachment>>(
-                  valueListenable: _attachmentsNotifier,
-                  builder: (context, attachments, _) => attachments.isEmpty
-                      ? const SizedBox.shrink()
-                      : ComposerAttachmentStrip(composer: composer, attachments: attachments),
-                ),
-                ValueListenableBuilder<ChatOption?>(
-                  valueListenable: _selectedOptionNotifier,
-                  builder: (context, option, _) => option == null
-                      ? const SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: SelectedOptionChip(
-                              option: option,
-                              backgroundColor:
-                                  composerTheme.chatOptionBackgroundColor ??
-                                  defaults.chatOptionBackgroundColor,
-                              textStyle: defaults.chatOptionTextStyle.merge(
-                                composerTheme.chatOptionTextStyle,
+          // Taps on the field's buttons don't take focus off its text, which would fold it to
+          // one line under them.
+          child: TextFieldTapRegion(
+            child: ComposerAttachMenuAnchor(
+              link: _pillLink,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ValueListenableBuilder<List<ComposerAttachment>>(
+                    valueListenable: _attachmentsNotifier,
+                    builder: (context, attachments, _) => attachments.isEmpty
+                        ? const SizedBox.shrink()
+                        : ComposerAttachmentStrip(composer: composer, attachments: attachments),
+                  ),
+                  ValueListenableBuilder<ChatOption?>(
+                    valueListenable: _selectedOptionNotifier,
+                    builder: (context, option, _) => option == null
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: SelectedOptionChip(
+                                option: option,
+                                backgroundColor:
+                                    composerTheme.chatOptionBackgroundColor ??
+                                    defaults.chatOptionBackgroundColor,
+                                textStyle: defaults.chatOptionTextStyle.merge(
+                                  composerTheme.chatOptionTextStyle,
+                                ),
+                                onClear: () => composer.selectChatOption(null),
                               ),
-                              onClear: () => composer.selectChatOption(null),
                             ),
                           ),
-                        ),
-                ),
-                ListenableBuilder(
-                  listenable: Listenable.merge([_expandedNotifier, _enabledNotifier]),
-                  builder: (context, _) => _expandedNotifier.value ? twoRows() : oneLine(),
-                ),
-              ],
+                  ),
+                  // The slots' builders read the composer, so they run again as it changes.
+                  ListenableBuilder(
+                    listenable: Listenable.merge([_expandedNotifier, _enabledNotifier, composer]),
+                    builder: (context, _) => _expandedNotifier.value ? twoRows() : oneLine(),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -527,24 +545,30 @@ class _MessageComposerState extends State<MessageComposer> {
 
     Widget content = Padding(
       padding: widget.padding,
-      child: ValueListenableBuilder<bool>(
-        valueListenable: _enabledNotifier,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([_enabledNotifier, composer]),
         child: inputPill,
-        builder: (context, isEnabled, inputPill) => IgnorePointer(
-          ignoring: !isEnabled,
-          child: Opacity(
-            opacity: isEnabled ? 1 : 0.5,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 8,
-              children: [
-                ?widget.leadingBuilder?.call(context, MessageComposerLeadingProps.from(props())),
-                Expanded(child: inputPill!),
-                ?widget.trailingBuilder?.call(context, MessageComposerTrailingProps.from(props())),
-              ],
+        builder: (context, inputPill) {
+          final isEnabled = _enabledNotifier.value;
+          return IgnorePointer(
+            ignoring: !isEnabled,
+            child: Opacity(
+              opacity: isEnabled ? 1 : 0.5,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 8,
+                children: [
+                  ?widget.leadingBuilder?.call(context, MessageComposerLeadingProps.from(props())),
+                  Expanded(child: inputPill!),
+                  ?widget.trailingBuilder?.call(
+                    context,
+                    MessageComposerTrailingProps.from(props()),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
     if (widget.safeArea) {

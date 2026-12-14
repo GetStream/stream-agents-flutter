@@ -133,9 +133,10 @@ class AgentSessionView extends StatelessWidget {
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
   /// Builds a widget placed after the default [MessageComposer]'s field, such as the app's own
-  /// button into voice. Forwarded to [MessageComposer.trailing].
+  /// button into voice. Forwarded to [MessageComposer.trailingBuilder], without its props; build the
+  /// whole composer with [messageComposerBuilder] for those.
   ///
-  /// Built once each time the view builds, not on each session change. Ignored when
+  /// Built again as the composer's text, photos and state change. Ignored when
   /// [messageComposerBuilder] is set.
   final WidgetBuilder? composerTrailingBuilder;
 

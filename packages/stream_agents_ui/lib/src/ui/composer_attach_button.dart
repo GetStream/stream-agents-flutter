@@ -23,9 +23,17 @@ typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildCon
 /// The `+` button that opens the composer's attach menu: Camera, where the device has one, then
 /// Photos, which opens the system photo picker, then the [MessageComposerController.chatOptions].
 ///
-/// [MessageComposer] shows one at the start of its field. Place one anywhere else, such as in
-/// [MessageComposer.leading], to put the button outside the field, and set
-/// [MessageComposer.enableAttachments] to `false` so the field shows none.
+/// [MessageComposer] shows one at the start of its field. To put it outside the field, build one
+/// in [MessageComposer.leadingBuilder] and set [MessageComposer.enableAttachments] to `false` so
+/// the field shows none:
+///
+/// ```dart
+/// MessageComposer(
+///   session: session,
+///   enableAttachments: false,
+///   leadingBuilder: (context, props) => MessageComposerAttachButton.fromProps(props),
+/// )
+/// ```
 ///
 /// The menu opens above the button, or above the field when the button is inside it. Tapping
 /// the button again or anywhere outside the menu, or going back, closes it.
@@ -62,7 +70,7 @@ class MessageComposerAttachButton extends StatefulWidget {
   State<MessageComposerAttachButton> createState() => _MessageComposerAttachButtonState();
 }
 
-/// Anchors the attach menu of a [MessageComposerAttachButton] below it to [link], such as the
+/// Anchors the attach menu of a [MessageComposerAttachButton] inside it to [link], such as the
 /// field the button sits in, rather than to the button.
 @internal
 class ComposerAttachMenuAnchor extends InheritedWidget {
@@ -202,7 +210,9 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
     return Stack(
       children: [
         // Catches taps outside the menu, the button's too, which close it.
-        ModalBarrier(onDismiss: _close, semanticsLabel: AITranslations.of(context).dismiss),
+        // The button reads Dismiss while the menu is open, so the barrier stays out of the
+        // semantics tree rather than adding a second one.
+        ModalBarrier(onDismiss: _close, barrierSemanticsDismissible: false),
         CompositedTransformFollower(
           link: link,
           targetAnchor: AlignmentDirectional.topStart.resolve(direction),

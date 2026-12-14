@@ -344,8 +344,7 @@ void main() {
   );
 
   testWidgets(
-    'AIMarkdownBody caches highlighted code fences, StreamingMessageView honors reduce-motion, '
-    'and MessageComposer isolates keystroke rebuilds',
+    'AIMarkdownBody caches highlighted code fences, and StreamingMessageView honors reduce-motion',
     (tester) async {
       // 1. AIMarkdownBody caches highlighted CodeBlockView across streaming updates.
       var highlightCalls = 0;
@@ -395,34 +394,6 @@ void main() {
         ),
       );
       expect(find.text('Revealed immediately under reduce motion'), findsOneWidget);
-
-      // 3. MessageComposer isolates keystrokes so typing does not rebuild leading/trailing slots.
-      final composerCtrl = MessageComposerController();
-      addTearDown(composerCtrl.dispose);
-      var slotBuilds = 0;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: MessageComposer.standalone(
-              controller: composerCtrl,
-              trailingBuilder: (_, _) => Builder(
-                builder: (_) {
-                  slotBuilds++;
-                  return const Icon(Icons.bolt_rounded);
-                },
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(slotBuilds, 1);
-
-      composerCtrl.text = 'H';
-      await tester.pump();
-      composerCtrl.text = 'Hello world';
-      await tester.pump();
-      expect(slotBuilds, 1);
     },
   );
 

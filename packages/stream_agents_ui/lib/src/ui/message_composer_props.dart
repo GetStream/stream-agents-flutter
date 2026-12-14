@@ -2,10 +2,13 @@ import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
 import 'composer_attach_button.dart';
+import 'composer_send_button.dart';
+import 'message_composer.dart';
 
 /// Builds the widget in one of [MessageComposer]'s slots from what the composer hands it.
 ///
-/// Return `null` to leave the slot empty.
+/// It runs again whenever the composer's controller changes, so it can read `props.controller`
+/// directly. Return `null` to leave the slot empty.
 typedef MessageComposerSlotBuilder<T extends MessageComposerComponentProps> =
     Widget? Function(BuildContext context, T props);
 
@@ -29,7 +32,7 @@ class MessageComposerComponentProps {
   /// The composer's text, photos and chosen chat option, and whether the agent is replying.
   final MessageComposerController controller;
 
-  /// Sends what the composer holds and clears it.
+  /// Sends what the composer holds and clears it. It doesn't check [canSend].
   final VoidCallback onSendPressed;
 
   /// Stops the reply the agent is writing.
@@ -45,8 +48,13 @@ class MessageComposerComponentProps {
   final bool isEnabled;
 
   /// Whether a message can be sent while the agent is replying, in which case the composer shows
-  /// no stop button.
+  /// no stop button. The attach menu stays closed while the agent replies either way.
   final bool allowSendWhileGenerating;
+
+  /// Whether sending now would send something: the composer is enabled, holds text or a photo,
+  /// and the agent isn't replying, unless [allowSendWhileGenerating].
+  bool get canSend =>
+      isEnabled && controller.hasContent && (!controller.isGenerating || allowSendWhileGenerating);
 }
 
 /// What a [MessageComposer] hands the widget before its field.

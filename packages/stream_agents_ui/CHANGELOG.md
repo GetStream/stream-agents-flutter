@@ -37,7 +37,7 @@
 - The `+` button shows by default, and Photos opens the system photo picker for up to what the composer still takes, with no library permission, and Camera the camera, through `image_picker`. An app drops its own picker, or passes it as `onPickAttachments` to use it for Photos instead. Set `enableAttachments: false`, on `MessageComposer` or `AgentSessionView`, to show no `+` button.
 - `stream_agents_ui` depends on `image_picker` and `device_info_plus`. For Camera, an app sets `NSCameraUsageDescription` in its `Info.plist`.
 - `MessageComposer` follows the Agent SDK design's field: the `+` button sits at its start and the send button at its end, inside it. The `+` is a 32 icon button with no fill or edge that shows a cross on `backgroundSelected` while its menu is open; `ComposerThemeData.attachmentButtonBackgroundColor` is gone with its fill. Empty and unfocused, the field is one line; focused or holding something, its text spans it and the buttons sit in a row below.
-- `MessageComposer.leading` and `trailing` are now `leadingBuilder` and `trailingBuilder`, which build their widget from the composer's `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node and whether it is enabled. `leadingBuilder` sits before the field next to the `+` button rather than in its place. A builder that returns `null` leaves its slot empty.
+- `MessageComposer.leading` and `trailing` are now `leadingBuilder` and `trailingBuilder`, which build their widget from the composer's `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. They run again as the composer changes, so they can read `props.controller` directly. `leadingBuilder` no longer replaces the `+` button, which now sits inside the field. A builder that returns `null` leaves its slot empty.
 
 ```dart
 // Before
@@ -46,6 +46,7 @@ MessageComposer(session: session, trailing: voiceButton)
 // After
 MessageComposer(session: session, trailingBuilder: (context, props) => voiceButton)
 ```
+
 - `AITranslations.options` and `addPhotos` are gone, for `camera` and `photos`: the `+` button reads `addAttachment` whether or not there are chat options.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
@@ -136,10 +137,11 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 ```dart
 MessageComposer(
   session: session,
+  enableAttachments: false,
   leadingBuilder: (context, props) => MessageComposerAttachButton.fromProps(props),
-  inputLeadingBuilder: (context, props) => null,
 )
 ```
+
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
