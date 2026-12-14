@@ -74,7 +74,9 @@ void main() {
     final picked = <SuggestionCard>[];
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: SuggestionCardDeck(cards: cards, onSelect: picked.add)),
+        home: Scaffold(
+          body: SuggestionCardDeck(cards: cards, onSelect: picked.add),
+        ),
       ),
     );
 
