@@ -216,10 +216,10 @@ class MessageComposer extends StatefulWidget {
 
   /// Whether to wrap the composer in a bottom [SafeArea]. Defaults to `true`.
   ///
-  /// The fade behind the composer reaches down through the safe area with it.
+  /// The fade behind a floating composer reaches down through the safe area with it.
   final bool safeArea;
 
-  /// Space around the field, within the fade behind it.
+  /// Space around the field, within the fade behind it when it floats.
   final EdgeInsetsGeometry padding;
 
   /// Fill of the input pill, over [ComposerThemeData.backgroundColor].
@@ -614,6 +614,7 @@ class _MessageComposerState extends State<MessageComposer> {
     if (widget.safeArea) {
       content = SafeArea(top: false, child: content);
     }
+    if (!ComposerFloats.of(context)) return content;
     return Stack(
       fit: StackFit.passthrough,
       children: [
@@ -628,8 +629,22 @@ class _MessageComposerState extends State<MessageComposer> {
   }
 }
 
-/// The color of the page below a [MessageComposer], which what scrolls beneath it fades into, for
-/// a page that isn't `backgroundApp`.
+/// Marks the [MessageComposer]s below as floating over the conversation, which they then fade out
+/// behind their field. Set by `FloatingComposer`.
+class ComposerFloats extends InheritedWidget {
+  /// Marks the [MessageComposer]s in [child] as floating.
+  const ComposerFloats({super.key, required super.child});
+
+  /// Whether a [ComposerFloats] is above [context].
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ComposerFloats>() != null;
+
+  @override
+  bool updateShouldNotify(ComposerFloats oldWidget) => false;
+}
+
+/// The color of the page below a floating [MessageComposer], which what scrolls beneath it fades
+/// into, for a page that isn't `backgroundApp`.
 class ComposerFadeColor extends InheritedWidget {
   /// Fades the [MessageComposer]s below into [color].
   const ComposerFadeColor({super.key, required this.color, required super.child});

@@ -30,8 +30,8 @@ import 'message_list.dart';
 /// Give it the area the conversation and the composer share, such as a [Scaffold]'s body: the
 /// composer sits at its bottom, so with the [Scaffold]'s default `resizeToAvoidBottomInset` it
 /// rides on the keyboard. The composer keeps clear of the bottom safe area itself, as
-/// [MessageComposer] does by default, and paints what lies behind it: [MessageComposer] fades the
-/// conversation out behind its field.
+/// [MessageComposer] does by default, and paints what lies behind it: a [MessageComposer] in it
+/// fades the conversation out under its field, which it doesn't do outside one.
 ///
 /// [child] fills the whole area, under [composer], and sees [composer]'s height as the bottom of
 /// [MediaQueryData.padding], as the body of a [Scaffold] with `extendBody` sees its bottom bar's.
@@ -77,7 +77,10 @@ class FloatingComposer extends StatelessWidget {
             },
           ),
         ),
-        LayoutId(id: _Slot.composer, child: composer),
+        LayoutId(
+          id: _Slot.composer,
+          child: ComposerFloats(child: composer),
+        ),
       ],
     );
   }
