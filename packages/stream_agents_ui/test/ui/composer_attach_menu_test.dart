@@ -56,7 +56,9 @@ void main() {
   setUp(() => ComposerMediaPicker.instance = picker = _FakePicker());
   tearDown(() => ComposerMediaPicker.instance = realPicker);
 
-  testWidgets('the menu opens above the button, its first items nearest it', (tester) async {
+  testWidgets('the menu opens above the button: Camera, then Photos, then the chat options', (
+    tester,
+  ) async {
     final composer = MessageComposerController(chatOptions: const [_thinkHarder]);
     addTearDown(composer.dispose);
     await _pumpComposer(tester, composer);
@@ -66,9 +68,9 @@ void main() {
     final camera = tester.getRect(find.text('Camera'));
     final photos = tester.getRect(find.text('Photos'));
     final option = tester.getRect(find.text('Think harder'));
-    expect(camera.bottom, lessThan(button.top));
-    expect(photos.bottom, lessThanOrEqualTo(camera.top));
-    expect(option.bottom, lessThanOrEqualTo(photos.top));
+    expect(camera.bottom, lessThanOrEqualTo(photos.top));
+    expect(photos.bottom, lessThanOrEqualTo(option.top));
+    expect(option.bottom, lessThan(button.top));
   });
 
   testWidgets('tapping outside the menu closes it', (tester) async {

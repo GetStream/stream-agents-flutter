@@ -20,8 +20,9 @@ import 'message_composer_props.dart';
 /// Return the attachments picked, or an empty list / `null` if cancelled.
 typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildContext context);
 
-/// The `+` button that opens the composer's attach menu: Camera, where the device has one, then
-/// Photos, which opens the system photo picker, then the [MessageComposerController.chatOptions].
+/// The `+` button that opens the composer's attach menu: from the top, Camera, where the device
+/// has one, then Photos, which opens the system photo picker, then the
+/// [MessageComposerController.chatOptions].
 ///
 /// [MessageComposer] shows one at the start of its field. To put it outside the field, build one
 /// in [MessageComposer.leadingBuilder] and set [MessageComposer.enableAttachments] to `false` so
@@ -170,7 +171,6 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
     _composer.addAttachments(picked);
   }
 
-  // Listed top to bottom, so its first items, Camera then Photos, are nearest the button below it.
   Widget _buildMenu(BuildContext context) {
     final composer = _composer;
     final translations = AITranslations.of(context);
@@ -202,7 +202,7 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
           },
         ),
     ];
-    return ComposerAttachMenu(sections: [options.reversed.toList(), media.reversed.toList()]);
+    return ComposerAttachMenu(sections: [media, options]);
   }
 
   Widget _buildOverlay(BuildContext context, LayerLink link) {
