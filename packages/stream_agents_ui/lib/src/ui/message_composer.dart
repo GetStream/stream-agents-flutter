@@ -32,7 +32,7 @@ typedef AIComposerSendCallback =
 /// at its end. Empty and unfocused, the field is one line with the buttons beside the text;
 /// focused or holding something, the text spans the field and the buttons sit in a row below it.
 /// With no button to put in that row, such as with the attach button moved out of the field and
-/// nothing to send yet, the field stays one line.
+/// nothing to send yet, the field stays a single row that grows with its text.
 ///
 /// Four slots build a widget of the app's own from what the composer hands them, its
 /// [MessageComposerComponentProps]:
@@ -234,6 +234,7 @@ class _MessageComposerState extends State<MessageComposer> {
   final _fieldKey = GlobalKey();
   final _inputLeadingKey = GlobalKey();
   final _inputTrailingKey = GlobalKey();
+  final _dictationKey = GlobalKey();
 
   bool get _isExpanded {
     final composer = _composer;
@@ -395,17 +396,20 @@ class _MessageComposerState extends State<MessageComposer> {
     }
 
     final dictation = switch (widget.onDictate) {
-      final dictate? => ListenableBuilder(
-        listenable: _controlsEnabledListenable,
-        builder: (context, _) => IconButton(
-          tooltip: widget.isDictating
-              ? AITranslations.of(context).stopDictation
-              : AITranslations.of(context).startDictation,
-          onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value ? dictate : null,
-          icon: Icon(
-            widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
-            color: widget.isDictating ? colors.accentError : iconColor,
-            size: 20,
+      final dictate? => KeyedSubtree(
+        key: _dictationKey,
+        child: ListenableBuilder(
+          listenable: _controlsEnabledListenable,
+          builder: (context, _) => IconButton(
+            tooltip: widget.isDictating
+                ? AITranslations.of(context).stopDictation
+                : AITranslations.of(context).startDictation,
+            onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value ? dictate : null,
+            icon: Icon(
+              widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
+              color: widget.isDictating ? colors.accentError : iconColor,
+              size: 20,
+            ),
           ),
         ),
       ),
@@ -544,8 +548,8 @@ class _MessageComposerState extends State<MessageComposer> {
                     builder: (context, _) {
                       final leading = inputLeading();
                       final trailing = inputTrailing();
-                      // With no button to put in the second row, the field stays one line rather
-                      // than showing an empty row.
+                      // With no button to put in the second row, the field stays a single row
+                      // rather than showing an empty one.
                       final hasButtons = leading != null || dictation != null || trailing != null;
                       return _expandedNotifier.value && hasButtons
                           ? twoRows(leading, trailing)

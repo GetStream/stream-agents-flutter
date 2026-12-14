@@ -209,16 +209,22 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
     final direction = Directionality.of(context);
     return Stack(
       children: [
-        // Catches taps outside the menu, the button's too, which close it.
-        // The button reads Dismiss while the menu is open, so the barrier stays out of the
-        // semantics tree rather than adding a second one.
-        ModalBarrier(onDismiss: _close, barrierSemanticsDismissible: false),
+        // Catches taps outside the menu, the button's too, which close it. Unlike a modal barrier
+        // it leaves the button in the semantics tree, where it reads Dismiss.
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: _close,
+          ),
+        ),
         CompositedTransformFollower(
           link: link,
           targetAnchor: AlignmentDirectional.topStart.resolve(direction),
           followerAnchor: AlignmentDirectional.bottomStart.resolve(direction),
           offset: Offset(0, -context.streamSpacing.xs),
-          child: _buildMenu(context),
+          // Picking an item keeps focus on the field the menu belongs to.
+          child: TextFieldTapRegion(child: _buildMenu(context)),
         ),
       ],
     );
