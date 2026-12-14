@@ -25,23 +25,38 @@ import 'message_composer_props.dart';
 /// )
 /// ```
 ///
+/// It recognizes the device's language, or its [locale]'s, which is how an app dictates in a
+/// language of its choice: build it with one in a slot, and set
+/// [MessageComposer.enableVoiceDictation] to `false`.
+///
 /// The first dictation asks for the microphone and speech recognition. The app declares why in
 /// `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` on iOS and macOS, and
 /// `RECORD_AUDIO` on Android.
 class MessageComposerDictationButton extends StatelessWidget {
   /// Creates a [MessageComposerDictationButton] that starts and stops [dictation].
-  const MessageComposerDictationButton({super.key, required this.dictation, this.enabled = true});
+  const MessageComposerDictationButton({
+    super.key,
+    required this.dictation,
+    this.enabled = true,
+    this.locale,
+  });
 
   /// Creates a [MessageComposerDictationButton] for the composer [props] describe, as
   /// [MessageComposer] does for its field.
-  MessageComposerDictationButton.fromProps(MessageComposerComponentProps props, {Key? key})
-    : this(key: key, dictation: props.dictation, enabled: props.isEnabled);
+  MessageComposerDictationButton.fromProps(
+    MessageComposerComponentProps props, {
+    Key? key,
+    Locale? locale,
+  }) : this(key: key, dictation: props.dictation, enabled: props.isEnabled, locale: locale);
 
   /// The dictation the button starts and stops.
   final DictationController dictation;
 
   /// Whether the button starts a dictation. It always stops a running one.
   final bool enabled;
+
+  /// The language to recognize, or `null` for the device's.
+  final Locale? locale;
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +82,7 @@ class MessageComposerDictationButton extends StatelessWidget {
           type: .ghost,
           size: .small,
           tooltip: translations.startDictation,
-          onPressed: canStart ? () => unawaited(dictation.start()) : null,
+          onPressed: canStart ? () => unawaited(dictation.start(locale: locale)) : null,
           themeStyle: StreamButtonThemeStyle(
             foregroundColor: .resolveWith(
               (states) => states.contains(WidgetState.disabled) ? colors.textDisabled : iconColor,

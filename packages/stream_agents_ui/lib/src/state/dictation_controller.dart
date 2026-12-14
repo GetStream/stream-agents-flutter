@@ -48,18 +48,24 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
   @internal
   ValueListenable<double> get level => _recognizer.level;
 
-  /// Starts a dictation if none is running, or stops this composer's.
-  Future<void> toggle() => isDictating ? stop() : start();
+  /// Starts a dictation in [locale] if none is running, or stops this composer's.
+  Future<void> toggle({Locale? locale}) => isDictating ? stop() : start(locale: locale);
 
   /// Starts a dictation after the composer's text, asking for the permissions the first time.
-  Future<void> start() async {
+  ///
+  /// It recognizes [locale]'s language, or the device's when it is `null`.
+  Future<void> start({Locale? locale}) async {
     if (_disposed || _recognizer.isListening || _recognizer.isStarting) return;
     _draft = composer.text;
     _written = null;
     composer.textEditingController
       ..removeListener(_onTextEdited)
       ..addListener(_onTextEdited);
-    final started = await _recognizer.start(owner: this, onResult: _onResult);
+    final started = await _recognizer.start(
+      owner: this,
+      onResult: _onResult,
+      localeId: locale?.toLanguageTag(),
+    );
     // The text may have changed while the permission prompt was up.
     if (started && _written == null && !_disposed) _draft = composer.text;
   }

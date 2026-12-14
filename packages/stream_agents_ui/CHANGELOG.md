@@ -48,7 +48,7 @@ MessageComposer(session: session, trailingBuilder: (context, props) => voiceButt
 ```
 
 - `AITranslations.options` and `addPhotos` are gone, for `camera` and `photos`: the `+` button reads `addAttachment` whether or not there are chat options.
-- `MessageComposer` dictates with the device's speech recognizer, through `speech_to_text`: a microphone button in its field, before the send button, starts and stops it. While it listens, the field shows a waveform of the microphone in place of the text, a button that cancels the dictation and puts the text back in place of the `+` button, and the stop and send buttons. What is heard goes after the text, and sending stops the dictation and sends it. Set `enableVoiceDictation: false`, on `MessageComposer` or `AgentSessionView`, to show no microphone button, or move it into another slot with `MessageComposerDictationButton.fromProps(props)`.
+- `MessageComposer` dictates with the device's speech recognizer, through `speech_to_text`: a microphone button in its field, before the send button, starts and stops it. While it listens, the field shows a waveform of the microphone in place of the text, a button that cancels the dictation and puts the text back in place of the `+` button, and the stop and send buttons. What is heard goes after the text. Sending ends the dictation and sends what was heard; with nothing heard yet, it only stops the dictation, and the words land in the field. Set `enableVoiceDictation: false`, on `MessageComposer` or `AgentSessionView`, to show no microphone button. To move it into another slot, build `MessageComposerDictationButton.fromProps(props)` there and set `enableVoiceDictation: false` too, or the field keeps its own. It recognizes the device's language, or the `locale` it is built with.
 - `MessageComposer.onDictate` and `isDictating`, and `AgentSessionView`'s, are gone with the built-in dictation.
 - An app declares why it dictates: `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in its iOS and macOS `Info.plist`, which iOS requires before it asks, plus the `com.apple.security.device.audio-input` entitlement on macOS, and `RECORD_AUDIO` and a `<queries>` entry for `android.speech.RecognitionService` in its Android manifest.
 - `MessageComposerComponentProps` takes the composer's `DictationController` as `dictation`, and its `canSend` is also true while it dictates.
@@ -136,7 +136,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionController.send(uiAction:)` and `AIRequestContext.uiAction`.
 - A failed load of older messages shows in the error banner.
 - `AgentSessionView.composerTrailingBuilder`, which builds a widget placed after the default
-  composer's field.
+  composer's field from the composer's `MessageComposerTrailingProps`, as
+  `MessageComposer.trailingBuilder` does.
 - `MessageComposer.inputLeadingBuilder` and `inputTrailingBuilder`, which build what sits at the start and end of the field in place of the `+` and send buttons, from `MessageComposerInputLeadingProps` and `MessageComposerInputTrailingProps`. The default buttons are public, `MessageComposerAttachButton` and `MessageComposerSendButton`, for an app to place where it wants. To put the `+` outside the field:
 
 ```dart
