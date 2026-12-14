@@ -6,14 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart'
-    show StreamButton, StreamColorScheme, StreamTextTheme, StreamThemeExtension;
+    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'ai_translations.dart';
 import 'composer_attach_button.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
 import 'composer_dictation_button.dart';
-import 'composer_dictation_waveform.dart';
+import 'composer_dictation_field.dart';
 import 'composer_send_button.dart';
 import 'composer_theme.dart';
 import 'message_composer_props.dart';
@@ -31,10 +31,11 @@ typedef AIComposerSendCallback =
 /// device's speech recognizer, and an optional [inputWrapper].
 ///
 /// Its field holds a [MessageComposerAttachButton] at its start, and a
-/// [MessageComposerDictationButton] and a [MessageComposerSendButton] at its end. Empty and unfocused, the field is one line with the buttons beside the text;
-/// focused or holding something, the text spans the field and the buttons sit in a row below it.
-/// With no button to put in that row, such as with the attach button moved out of the field and
-/// nothing to send yet, the field stays a single row that grows with its text.
+/// [MessageComposerDictationButton] and a [MessageComposerSendButton] at its end. Empty and
+/// unfocused, the field is one line with the buttons beside the text; focused or holding something,
+/// the text spans the field and the buttons sit in a row below it. With no button to put in that
+/// row, such as with the attach button moved out of the field and nothing to send yet, the field
+/// stays a single row that grows with its text.
 ///
 /// Four slots build a widget of the app's own from what the composer hands them, its
 /// [MessageComposerComponentProps]:
@@ -480,25 +481,6 @@ class _MessageComposerState extends State<MessageComposer> {
       ],
     );
 
-    // Figma's dictating field: cancel in the `+` button's place, then the waveform 12 from the
-    // buttons' circles on either side, which their 48 cells already put 8 from it.
-    Widget dictating(Widget? dictation, Widget? trailing) => Row(
-      children: [
-        StreamButton.icon(
-          icon: Icon(context.streamIcons.xmark),
-          style: .secondary,
-          size: .small,
-          tooltip: AITranslations.of(context).cancelDictation,
-          onPressed: () => unawaited(_dictation.cancel()),
-        ),
-        const SizedBox(width: 4),
-        Expanded(child: ComposerDictationWaveform(level: _dictation.level)),
-        SizedBox(width: dictation == null && trailing == null ? 16 : 4),
-        ?dictation,
-        ?trailing,
-      ],
-    );
-
     // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
     // and its edge rather than over them.
     final pillRadius = BorderRadius.all(context.streamRadius.xxxl);
@@ -563,7 +545,13 @@ class _MessageComposerState extends State<MessageComposer> {
                     builder: (context, _) {
                       final dictation = dictationButton();
                       final trailing = inputTrailing();
-                      if (_dictation.isDictating) return dictating(dictation, trailing);
+                      if (_dictation.isDictating) {
+                        return ComposerDictationField(
+                          dictation: _dictation,
+                          dictationButton: dictation,
+                          trailing: trailing,
+                        );
+                      }
                       final leading = inputLeading();
                       // With no button to put in the second row, the field stays a single row
                       // rather than showing an empty one.
