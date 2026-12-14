@@ -54,7 +54,7 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                 enabled: enabled,
                 hintText: hintText,
                 isDictating: isDictating,
-                trailingBuilder: showVoice
+                inputTrailingBuilder: showVoice
                     ? (context, _) => IconButton.filled(
                         tooltip: 'Start voice',
                         onPressed: () => showPreviewAction(context, 'Start voice tapped'),
@@ -108,7 +108,7 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                 'Sent "${text.trim()}" (${attachments.length} attachment, option: ${option?.id})',
               ),
               onStop: () => showPreviewAction(context, 'Stop generating tapped'),
-              trailingBuilder: (context, _) => IconButton.filled(
+              inputTrailingBuilder: (context, _) => IconButton.filled(
                 tooltip: 'Start voice',
                 onPressed: () => showPreviewAction(context, 'Voice tapped'),
                 icon: const Icon(Icons.graphic_eq_rounded),

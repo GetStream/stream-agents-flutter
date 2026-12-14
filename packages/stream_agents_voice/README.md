@@ -48,7 +48,7 @@ void main() {
           body: AgentSessionView(
             controller: session,
             suggestions: const ['Where is order A-1042?', 'I need a refund'],
-            composerTrailingBuilder: (context) => IconButton.filled(
+            composerInputTrailingBuilder: (context) => IconButton.filled(
               tooltip: VoiceTranslations.of(context).talk,
               icon: const Icon(Icons.graphic_eq_rounded),
               onPressed: () {

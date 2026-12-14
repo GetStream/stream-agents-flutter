@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:meta/meta.dart' show internal;
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'composer_controls.dart';
@@ -11,8 +12,9 @@ import 'message_composer_props.dart';
 /// The send button at the end of [MessageComposer]'s field, which turns into a stop button while
 /// the agent replies.
 ///
-/// It shows only when it does something: send once the composer holds text or a photo, stop
-/// while the agent replies, and nothing otherwise. Its colors come from [ComposerThemeData].
+/// The composer shows it only when it does something: send once the composer holds text or a
+/// photo, and stop while the agent replies. Its colors come from [ComposerThemeData].
+@internal
 class MessageComposerSendButton extends StatelessWidget {
   /// Creates a [MessageComposerSendButton] for the composer [props] describe.
   const MessageComposerSendButton({super.key, required this.props});

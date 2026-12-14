@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
 import 'composer_attach_button.dart';
-import 'composer_send_button.dart';
 import 'message_composer.dart';
 
 /// Builds the widget in one of [MessageComposer]'s slots from what the composer hands it.
@@ -16,8 +15,7 @@ typedef MessageComposerSlotBuilder<T extends MessageComposerComponentProps> =
 /// What a [MessageComposer] hands the widgets in its slots: its controller and the actions behind
 /// its own buttons, so a slot's widget can read the composer and act on it as the default ones do.
 ///
-/// The default widgets take these as they are, such as `MessageComposerAttachButton.fromProps` and
-/// [MessageComposerSendButton].
+/// The default widgets take these as they are, such as [MessageComposerAttachButton.fromProps].
 class MessageComposerComponentProps {
   /// Creates a [MessageComposerComponentProps].
   const MessageComposerComponentProps({
@@ -58,56 +56,6 @@ class MessageComposerComponentProps {
       isEnabled && controller.hasContent && (!controller.isGenerating || allowSendWhileGenerating);
 }
 
-/// What a [MessageComposer] hands the widget before its field.
-class MessageComposerLeadingProps extends MessageComposerComponentProps {
-  const MessageComposerLeadingProps._({
-    required super.controller,
-    required super.onSendPressed,
-    required super.onStopPressed,
-    required super.onPickAttachments,
-    required super.focusNode,
-    required super.isEnabled,
-    required super.allowSendWhileGenerating,
-  });
-
-  /// Creates a [MessageComposerLeadingProps] from [props].
-  factory MessageComposerLeadingProps.from(MessageComposerComponentProps props) =>
-      MessageComposerLeadingProps._(
-        controller: props.controller,
-        onSendPressed: props.onSendPressed,
-        onStopPressed: props.onStopPressed,
-        onPickAttachments: props.onPickAttachments,
-        focusNode: props.focusNode,
-        isEnabled: props.isEnabled,
-        allowSendWhileGenerating: props.allowSendWhileGenerating,
-      );
-}
-
-/// What a [MessageComposer] hands the widget after its field.
-class MessageComposerTrailingProps extends MessageComposerComponentProps {
-  const MessageComposerTrailingProps._({
-    required super.controller,
-    required super.onSendPressed,
-    required super.onStopPressed,
-    required super.onPickAttachments,
-    required super.focusNode,
-    required super.isEnabled,
-    required super.allowSendWhileGenerating,
-  });
-
-  /// Creates a [MessageComposerTrailingProps] from [props].
-  factory MessageComposerTrailingProps.from(MessageComposerComponentProps props) =>
-      MessageComposerTrailingProps._(
-        controller: props.controller,
-        onSendPressed: props.onSendPressed,
-        onStopPressed: props.onStopPressed,
-        onPickAttachments: props.onPickAttachments,
-        focusNode: props.focusNode,
-        isEnabled: props.isEnabled,
-        allowSendWhileGenerating: props.allowSendWhileGenerating,
-      );
-}
-
 /// What a [MessageComposer] hands the widget at the start of its field.
 class MessageComposerInputLeadingProps extends MessageComposerComponentProps {
   const MessageComposerInputLeadingProps._({
@@ -133,7 +81,7 @@ class MessageComposerInputLeadingProps extends MessageComposerComponentProps {
       );
 }
 
-/// What a [MessageComposer] hands the widget at the end of its field.
+/// What a [MessageComposer] hands the widget in its send button's place.
 class MessageComposerInputTrailingProps extends MessageComposerComponentProps {
   const MessageComposerInputTrailingProps._({
     required super.controller,
