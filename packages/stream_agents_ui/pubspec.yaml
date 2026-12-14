@@ -29,6 +29,8 @@ dependencies:
   # ui: custom LaTeX and code-fence AST parsing in pure Dart.
   markdown: ^7.3.1
   meta: ^1.16.0
+  # flutter: the device's speech recognizer, which the composer dictates with.
+  speech_to_text: ^7.5.0
   # Pure-Dart client, socket, and conversation state layer.
   stream_agents_core: ^0.9.0
   # chat: the channel a conversation is kept in.
@@ -49,6 +51,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   http: ^1.6.0
+  # The fake speech recognizer the tests put behind the composer's dictation.
+  plugin_platform_interface: ^2.1.8
+  speech_to_text_platform_interface: ^2.5.0
   # 1.31 is the one that resolves beside Flutter 3.44's flutter_test, which pins test_api.
   test: ^1.31.0
   theme_extensions_builder: ^7.3.0

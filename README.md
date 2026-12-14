@@ -195,7 +195,7 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 ## What else is in the box
 
 - **Custom UI at any depth.** Theme the widgets with Stream's design tokens (`StreamTheme`), adjust a component with `AITheme` and `VoiceTheme`, replace single slots with `topBarBuilder`, `emptyBuilder`, `messageComposerBuilder` and `errorBuilder`, or build your own with `AgentSessionBuilder` and `VoiceBuilder`.
-- **Photos in the composer.** Its `+` menu takes a photo with the camera or picks photos from the system photo picker, which needs no library permission; pass `onPickAttachments` to use a picker of your own. Dictation comes from your app through `onDictate`.
+- **Photos in the composer.** Its `+` menu takes a photo with the camera or picks photos from the system photo picker, which needs no library permission; pass `onPickAttachments` to use a picker of your own. Dictation uses the device's speech recognizer: declare `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` on iOS, and `RECORD_AUDIO` with a `<queries>` entry for `android.speech.RecognitionService` on Android, or turn it off with `enableVoiceDictation: false`.
 - **Conversation history.** List past conversations with `AIConversationListController`, query, search, pin and fork sessions, and keep a guest with `FileGuestStore` until they sign up.
 - **One sign-in.** The user and token from `setUser` also sign in to Stream Chat and Stream Video; hand over clients your app already has with `useChat` and `useVideo`.
 

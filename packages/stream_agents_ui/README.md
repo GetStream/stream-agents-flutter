@@ -68,8 +68,11 @@ void main() {
 
 ### Platform setup
 
-A text-only conversation requires no extra permissions and pulls in no WebRTC binaries or Android
-foreground-service permissions. For voice calls and camera vision, install `stream_agents_voice`
+A text-only conversation pulls in no WebRTC binaries or Android foreground-service permissions.
+The composer's dictation needs the microphone and speech recognition: declare
+`NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in `Info.plist`, and
+`RECORD_AUDIO` with a `<queries>` entry for `android.speech.RecognitionService` in the Android
+manifest, or pass `enableVoiceDictation: false`. For voice calls and camera vision, install `stream_agents_voice`
 and see its README for microphone/camera permissions.
 
 ---
@@ -174,7 +177,7 @@ the screen:
 - **`AgentSessionView` slots**: `topBarBuilder`, `emptyBuilder`, `connectingBuilder`,
   `connectionFailedBuilder`, `headerBuilder`, `footerBuilder`, `errorBuilder`, `messageListBuilder`, `messageComposerBuilder`,
   `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `enableAttachments`, `onPickAttachments`,
-  `onDictate`, `onShare`, plus `suggestions`, `suggestionsBuilder`, `showToolCalls`,
+  `enableVoiceDictation`, `onShare`, plus `suggestions`, `suggestionsBuilder`, `showToolCalls`,
   `backgroundColor`, `onAttachmentTap`, and `onTapLink`.
 - **`MessageComposer` slots**: `leadingBuilder` and `trailingBuilder` build what sits before and
   after its field; `inputLeadingBuilder` and `inputTrailingBuilder` build what sits at its start

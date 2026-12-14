@@ -48,6 +48,11 @@ MessageComposer(session: session, trailingBuilder: (context, props) => voiceButt
 ```
 
 - `AITranslations.options` and `addPhotos` are gone, for `camera` and `photos`: the `+` button reads `addAttachment` whether or not there are chat options.
+- `MessageComposer` dictates with the device's speech recognizer, through `speech_to_text`: a microphone button in its field, before the send button, starts and stops it. While it listens, the field shows a waveform of the microphone in place of the text, a button that cancels the dictation and puts the text back in place of the `+` button, and the stop and send buttons. What is heard goes after the text, and sending stops the dictation and sends it. Set `enableVoiceDictation: false`, on `MessageComposer` or `AgentSessionView`, to show no microphone button, or move it into another slot with `MessageComposerDictationButton.fromProps(props)`.
+- `MessageComposer.onDictate` and `isDictating`, and `AgentSessionView`'s, are gone with the built-in dictation.
+- An app declares why it dictates: `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in its iOS and macOS `Info.plist`, which iOS requires before it asks, plus the `com.apple.security.device.audio-input` entitlement on macOS, and `RECORD_AUDIO` and a `<queries>` entry for `android.speech.RecognitionService` in its Android manifest.
+- `MessageComposerComponentProps` takes the composer's `DictationController` as `dictation`, and its `canSend` is also true while it dictates.
+- `AITranslations` has a new text to supply: `cancelDictation`.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
 - `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the

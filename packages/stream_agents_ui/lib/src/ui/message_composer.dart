@@ -6,12 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart'
-    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
+    show StreamButton, StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'ai_translations.dart';
 import 'composer_attach_button.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
+import 'composer_dictation_button.dart';
+import 'composer_dictation_waveform.dart';
 import 'composer_send_button.dart';
 import 'composer_theme.dart';
 import 'message_composer_props.dart';
@@ -25,11 +27,11 @@ typedef AIComposerSendCallback =
 /// standalone [MessageComposerController]).
 ///
 /// Supports multiline pill input, Send/Stop morphing, queued [ComposerAttachment] previews with
-/// removal chips, selectable [ChatOption] chips (such as `"Think harder"`), a pluggable
-/// [onDictate] speech hook, and an optional [inputWrapper].
+/// removal chips, selectable [ChatOption] chips (such as `"Think harder"`), dictation with the
+/// device's speech recognizer, and an optional [inputWrapper].
 ///
-/// Its field holds a [MessageComposerAttachButton] at its start and a [MessageComposerSendButton]
-/// at its end. Empty and unfocused, the field is one line with the buttons beside the text;
+/// Its field holds a [MessageComposerAttachButton] at its start, and a
+/// [MessageComposerDictationButton] and a [MessageComposerSendButton] at its end. Empty and unfocused, the field is one line with the buttons beside the text;
 /// focused or holding something, the text spans the field and the buttons sit in a row below it.
 /// With no button to put in that row, such as with the attach button moved out of the field and
 /// nothing to send yet, the field stays a single row that grows with its text.
@@ -62,8 +64,7 @@ class MessageComposer extends StatefulWidget {
     required AgentSessionController this.session,
     this.enableAttachments = true,
     this.onPickAttachments,
-    this.onDictate,
-    this.isDictating = false,
+    this.enableVoiceDictation = true,
     this.leadingBuilder,
     this.trailingBuilder,
     this.inputLeadingBuilder,
@@ -92,8 +93,7 @@ class MessageComposer extends StatefulWidget {
     this.onStop,
     this.enableAttachments = true,
     this.onPickAttachments,
-    this.onDictate,
-    this.isDictating = false,
+    this.enableVoiceDictation = true,
     this.leadingBuilder,
     this.trailingBuilder,
     this.inputLeadingBuilder,
@@ -137,12 +137,13 @@ class MessageComposer extends StatefulWidget {
   /// as a picker of the app's own. The slots get it as [MessageComposerComponentProps.onPickAttachments].
   final AIAttachmentPicker? onPickAttachments;
 
-  /// Optional pluggable speech-to-text dictation callback. Renders a microphone button when
-  /// non-null.
-  final VoidCallback? onDictate;
-
-  /// Whether [onDictate] is actively recording dictation (highlights the mic button).
-  final bool isDictating;
+  /// Whether the field shows a [MessageComposerDictationButton] before the send button.
+  /// Defaults to `true`.
+  ///
+  /// While the composer dictates, its field shows a button that cancels the dictation in place of
+  /// the `+` button, and a waveform of the microphone in place of the text, whichever button
+  /// started it.
+  final bool enableVoiceDictation;
 
   /// Builds what sits before the field, such as a [MessageComposerAttachButton] moved out of it.
   /// Empty by default.
@@ -218,11 +219,10 @@ class _MessageComposerState extends State<MessageComposer> {
   bool get _isEnabled => widget.enabled ?? widget.session?.canSend ?? true;
 
   late final ValueNotifier<bool> _enabledNotifier;
-  late final ValueNotifier<bool> _isGeneratingNotifier;
   late final ValueNotifier<bool> _expandedNotifier;
   late final ValueNotifier<List<ComposerAttachment>> _attachmentsNotifier;
   late final ValueNotifier<ChatOption?> _selectedOptionNotifier;
-  late final Listenable _controlsEnabledListenable;
+  late DictationController _dictation;
 
   FocusNode? _ownFocusNode;
   FocusNode get _focusNode => widget.focusNode ?? (_ownFocusNode ??= FocusNode());
@@ -248,11 +248,10 @@ class _MessageComposerState extends State<MessageComposer> {
     super.initState();
     final composer = _composer;
     _enabledNotifier = ValueNotifier<bool>(_isEnabled);
-    _isGeneratingNotifier = ValueNotifier<bool>(composer.isGenerating);
     _expandedNotifier = ValueNotifier<bool>(_isExpanded);
     _attachmentsNotifier = ValueNotifier<List<ComposerAttachment>>(composer.attachments);
     _selectedOptionNotifier = ValueNotifier<ChatOption?>(composer.selectedChatOption);
-    _controlsEnabledListenable = Listenable.merge([_isGeneratingNotifier, _enabledNotifier]);
+    _dictation = DictationController(composer: composer);
     composer.addListener(_syncComposerState);
     widget.session?.addListener(_syncSessionState);
     _focusNode.addListener(_syncExpanded);
@@ -266,6 +265,9 @@ class _MessageComposerState extends State<MessageComposer> {
     if (!identical(oldComposer, newComposer)) {
       oldComposer.removeListener(_syncComposerState);
       newComposer.addListener(_syncComposerState);
+      // What is heard belongs in the draft it started in, not another conversation's.
+      _dictation.dispose();
+      _dictation = DictationController(composer: newComposer);
     }
     if (!identical(oldWidget.session, widget.session)) {
       oldWidget.session?.removeListener(_syncSessionState);
@@ -281,12 +283,12 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   void dispose() {
+    _dictation.dispose();
     _composer.removeListener(_syncComposerState);
     widget.session?.removeListener(_syncSessionState);
     _focusNode.removeListener(_syncExpanded);
     _ownFocusNode?.dispose();
     _enabledNotifier.dispose();
-    _isGeneratingNotifier.dispose();
     _expandedNotifier.dispose();
     _attachmentsNotifier.dispose();
     _selectedOptionNotifier.dispose();
@@ -295,7 +297,6 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _syncComposerState() {
     final composer = _composer;
-    _isGeneratingNotifier.value = composer.isGenerating;
     _attachmentsNotifier.value = composer.attachments;
     _selectedOptionNotifier.value = composer.selectedChatOption;
     _syncExpanded();
@@ -311,6 +312,9 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _handleSend() {
     final composer = _composer;
+    // Ended first, so nothing it still hears comes back into the emptied composer. With nothing
+    // heard, sending only ends it.
+    if (_dictation.isDictating) unawaited(_dictation.endForSend());
     if (!composer.hasContent) return;
     final text = composer.text;
     final attachments = composer.attachments;
@@ -350,7 +354,6 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.streamColorScheme;
     final composer = _composer;
 
     final composerTheme = ComposerTheme.of(context);
@@ -358,7 +361,6 @@ class _MessageComposerState extends State<MessageComposer> {
     final effectiveFill =
         widget.fillColor ?? composerTheme.backgroundColor ?? defaults.backgroundColor;
     final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? defaults.borderColor;
-    final iconColor = composerTheme.iconColor ?? defaults.iconColor;
     final textStyle = defaults.textStyle.merge(composerTheme.textStyle);
     final placeholderStyle = defaults.placeholderStyle.merge(composerTheme.placeholderStyle);
     MessageComposerComponentProps props() => MessageComposerComponentProps(
@@ -367,6 +369,7 @@ class _MessageComposerState extends State<MessageComposer> {
       onStopPressed: _handleStop,
       onPickAttachments: widget.onPickAttachments,
       focusNode: _focusNode,
+      dictation: _dictation,
       isEnabled: _enabledNotifier.value,
       allowSendWhileGenerating: widget.allowSendWhileGenerating,
     );
@@ -395,26 +398,14 @@ class _MessageComposerState extends State<MessageComposer> {
       return child == null ? null : KeyedSubtree(key: _inputTrailingKey, child: child);
     }
 
-    final dictation = switch (widget.onDictate) {
-      final dictate? => KeyedSubtree(
-        key: _dictationKey,
-        child: ListenableBuilder(
-          listenable: _controlsEnabledListenable,
-          builder: (context, _) => IconButton(
-            tooltip: widget.isDictating
-                ? AITranslations.of(context).stopDictation
-                : AITranslations.of(context).startDictation,
-            onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value ? dictate : null,
-            icon: Icon(
-              widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
-              color: widget.isDictating ? colors.accentError : iconColor,
-              size: 20,
+    Widget? dictationButton() => widget.enableVoiceDictation
+        ? KeyedSubtree(
+            key: _dictationKey,
+            child: MessageComposerDictationButton.fromProps(
+              MessageComposerInputTrailingProps.from(props()),
             ),
-          ),
-        ),
-      ),
-      null => null,
-    };
+          )
+        : null;
 
     Widget field(EdgeInsetsGeometry contentPadding) => KeyedSubtree(
       key: _fieldKey,
@@ -455,7 +446,7 @@ class _MessageComposerState extends State<MessageComposer> {
       ),
     );
 
-    Widget oneLine(Widget? leading, Widget? trailing) {
+    Widget oneLine(Widget? leading, Widget? dictation, Widget? trailing) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -477,7 +468,7 @@ class _MessageComposerState extends State<MessageComposer> {
     }
 
     // Figma's text area is 12 above a line padded by 2, so the text sits 14 from the top.
-    Widget twoRows(Widget? leading, Widget? trailing) => Column(
+    Widget twoRows(Widget? leading, Widget? dictation, Widget? trailing) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -486,6 +477,25 @@ class _MessageComposerState extends State<MessageComposer> {
           constraints: const BoxConstraints(minHeight: 48),
           child: Row(children: [?leading, const Spacer(), ?dictation, ?trailing]),
         ),
+      ],
+    );
+
+    // Figma's dictating field: cancel in the `+` button's place, then the waveform 12 from the
+    // buttons' circles on either side, which their 48 cells already put 8 from it.
+    Widget dictating(Widget? dictation, Widget? trailing) => Row(
+      children: [
+        StreamButton.icon(
+          icon: Icon(context.streamIcons.xmark),
+          style: .secondary,
+          size: .small,
+          tooltip: AITranslations.of(context).cancelDictation,
+          onPressed: () => unawaited(_dictation.cancel()),
+        ),
+        const SizedBox(width: 4),
+        Expanded(child: ComposerDictationWaveform(level: _dictation.level)),
+        SizedBox(width: dictation == null && trailing == null ? 16 : 4),
+        ?dictation,
+        ?trailing,
       ],
     );
 
@@ -544,16 +554,23 @@ class _MessageComposerState extends State<MessageComposer> {
                   ),
                   // The slots' builders read the composer, so they run again as it changes.
                   ListenableBuilder(
-                    listenable: Listenable.merge([_expandedNotifier, _enabledNotifier, composer]),
+                    listenable: Listenable.merge([
+                      _expandedNotifier,
+                      _enabledNotifier,
+                      composer,
+                      _dictation,
+                    ]),
                     builder: (context, _) {
-                      final leading = inputLeading();
+                      final dictation = dictationButton();
                       final trailing = inputTrailing();
+                      if (_dictation.isDictating) return dictating(dictation, trailing);
+                      final leading = inputLeading();
                       // With no button to put in the second row, the field stays a single row
                       // rather than showing an empty one.
                       final hasButtons = leading != null || dictation != null || trailing != null;
                       return _expandedNotifier.value && hasButtons
-                          ? twoRows(leading, trailing)
-                          : oneLine(leading, trailing);
+                          ? twoRows(leading, dictation, trailing)
+                          : oneLine(leading, dictation, trailing);
                     },
                   ),
                 ],

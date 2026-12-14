@@ -55,8 +55,7 @@ class AgentSessionView extends StatelessWidget {
     this.composerTrailingBuilder,
     this.enableAttachments = true,
     this.onPickAttachments,
-    this.onDictate,
-    this.isDictating = false,
+    this.enableVoiceDictation = true,
     this.uiBuilder,
     this.fenceBuilder,
     this.mathBuilder,
@@ -147,11 +146,9 @@ class AgentSessionView extends StatelessWidget {
   /// forwarded to [MessageComposer].
   final AIAttachmentPicker? onPickAttachments;
 
-  /// Optional pluggable speech dictation callback forwarded to [MessageComposer].
-  final VoidCallback? onDictate;
-
-  /// Whether [onDictate] is actively recording dictation.
-  final bool isDictating;
+  /// Whether the composer's field shows its dictation button, forwarded to
+  /// [MessageComposer.enableVoiceDictation]. Defaults to `true`.
+  final bool enableVoiceDictation;
 
   /// Optional format-agnostic Generative UI builder forwarded to [MessageList].
   final AIUIBuilder? uiBuilder;
@@ -407,8 +404,7 @@ class AgentSessionView extends StatelessWidget {
                 : (context, _) => composerTrailingBuilder!(context),
             enableAttachments: enableAttachments,
             onPickAttachments: onPickAttachments,
-            onDictate: onDictate,
-            isDictating: isDictating,
+            enableVoiceDictation: enableVoiceDictation,
           ),
       ],
     );

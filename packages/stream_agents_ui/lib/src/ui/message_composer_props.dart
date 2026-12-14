@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
 import 'composer_attach_button.dart';
+import 'composer_dictation_button.dart';
 import 'composer_send_button.dart';
 import 'message_composer.dart';
 
@@ -25,6 +26,7 @@ class MessageComposerComponentProps {
     required this.onSendPressed,
     required this.onStopPressed,
     this.onPickAttachments,
+    required this.dictation,
     this.focusNode,
     this.isEnabled = true,
     this.allowSendWhileGenerating = false,
@@ -45,6 +47,9 @@ class MessageComposerComponentProps {
   /// The focus node of the composer's text field.
   final FocusNode? focusNode;
 
+  /// The composer's dictation, which [MessageComposerDictationButton] starts and stops.
+  final DictationController dictation;
+
   /// Whether the composer takes input, such as while its session can send.
   final bool isEnabled;
 
@@ -52,10 +57,13 @@ class MessageComposerComponentProps {
   /// no stop button. The attach menu stays closed while the agent replies either way.
   final bool allowSendWhileGenerating;
 
-  /// Whether sending now would send something: the composer is enabled, holds text or a photo,
-  /// and the agent isn't replying, unless [allowSendWhileGenerating].
+  /// Whether the send button does something: the composer is enabled, the agent isn't replying,
+  /// unless [allowSendWhileGenerating], and the composer holds text or a photo or is dictating.
+  /// Sending while dictating stops the dictation, then sends what was heard, if anything.
   bool get canSend =>
-      isEnabled && controller.hasContent && (!controller.isGenerating || allowSendWhileGenerating);
+      isEnabled &&
+      (controller.hasContent || dictation.isDictating) &&
+      (!controller.isGenerating || allowSendWhileGenerating);
 }
 
 /// What a [MessageComposer] hands the widget before its field.
@@ -66,6 +74,7 @@ class MessageComposerLeadingProps extends MessageComposerComponentProps {
     required super.onStopPressed,
     required super.onPickAttachments,
     required super.focusNode,
+    required super.dictation,
     required super.isEnabled,
     required super.allowSendWhileGenerating,
   });
@@ -78,6 +87,7 @@ class MessageComposerLeadingProps extends MessageComposerComponentProps {
         onStopPressed: props.onStopPressed,
         onPickAttachments: props.onPickAttachments,
         focusNode: props.focusNode,
+        dictation: props.dictation,
         isEnabled: props.isEnabled,
         allowSendWhileGenerating: props.allowSendWhileGenerating,
       );
@@ -91,6 +101,7 @@ class MessageComposerTrailingProps extends MessageComposerComponentProps {
     required super.onStopPressed,
     required super.onPickAttachments,
     required super.focusNode,
+    required super.dictation,
     required super.isEnabled,
     required super.allowSendWhileGenerating,
   });
@@ -103,6 +114,7 @@ class MessageComposerTrailingProps extends MessageComposerComponentProps {
         onStopPressed: props.onStopPressed,
         onPickAttachments: props.onPickAttachments,
         focusNode: props.focusNode,
+        dictation: props.dictation,
         isEnabled: props.isEnabled,
         allowSendWhileGenerating: props.allowSendWhileGenerating,
       );
@@ -116,6 +128,7 @@ class MessageComposerInputLeadingProps extends MessageComposerComponentProps {
     required super.onStopPressed,
     required super.onPickAttachments,
     required super.focusNode,
+    required super.dictation,
     required super.isEnabled,
     required super.allowSendWhileGenerating,
   });
@@ -128,6 +141,7 @@ class MessageComposerInputLeadingProps extends MessageComposerComponentProps {
         onStopPressed: props.onStopPressed,
         onPickAttachments: props.onPickAttachments,
         focusNode: props.focusNode,
+        dictation: props.dictation,
         isEnabled: props.isEnabled,
         allowSendWhileGenerating: props.allowSendWhileGenerating,
       );
@@ -141,6 +155,7 @@ class MessageComposerInputTrailingProps extends MessageComposerComponentProps {
     required super.onStopPressed,
     required super.onPickAttachments,
     required super.focusNode,
+    required super.dictation,
     required super.isEnabled,
     required super.allowSendWhileGenerating,
   });
@@ -153,6 +168,7 @@ class MessageComposerInputTrailingProps extends MessageComposerComponentProps {
         onStopPressed: props.onStopPressed,
         onPickAttachments: props.onPickAttachments,
         focusNode: props.focusNode,
+        dictation: props.dictation,
         isEnabled: props.isEnabled,
         allowSendWhileGenerating: props.allowSendWhileGenerating,
       );

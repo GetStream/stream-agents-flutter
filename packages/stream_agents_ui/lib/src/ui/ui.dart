@@ -19,6 +19,7 @@ export 'attachment_picker_theme.dart';
 export 'code_block_theme.dart';
 export 'code_block_view.dart';
 export 'composer_attach_button.dart' hide ComposerAttachMenuAnchor;
+export 'composer_dictation_button.dart';
 export 'composer_send_button.dart';
 export 'composer_theme.dart';
 export 'conversation_theme.dart';
