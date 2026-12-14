@@ -17,6 +17,7 @@ import 'code_block_view.dart';
 import 'composer_attach_button.dart';
 import 'conversation_theme.dart';
 import 'message_composer.dart';
+import 'message_composer_props.dart';
 import 'message_list.dart';
 import 'session_empty_state.dart';
 import 'session_error_state.dart';
@@ -132,12 +133,11 @@ class AgentSessionView extends StatelessWidget {
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
   /// Builds a widget placed after the default [MessageComposer]'s field, such as the app's own
-  /// button into voice. Forwarded to [MessageComposer.trailingBuilder], without its props; build the
-  /// whole composer with [messageComposerBuilder] for those.
+  /// button into voice, from the composer's props. Forwarded to [MessageComposer.trailingBuilder].
   ///
   /// Built again as the composer's text, photos and state change. Ignored when
   /// [messageComposerBuilder] is set.
-  final WidgetBuilder? composerTrailingBuilder;
+  final MessageComposerSlotBuilder<MessageComposerTrailingProps>? composerTrailingBuilder;
 
   /// Whether the composer shows its `+` button and attach menu, forwarded to [MessageComposer].
   final bool enableAttachments;
@@ -399,9 +399,7 @@ class AgentSessionView extends StatelessWidget {
         else
           MessageComposer(
             session: controller,
-            trailingBuilder: composerTrailingBuilder == null
-                ? null
-                : (context, _) => composerTrailingBuilder!(context),
+            trailingBuilder: composerTrailingBuilder,
             enableAttachments: enableAttachments,
             onPickAttachments: onPickAttachments,
             enableVoiceDictation: enableVoiceDictation,

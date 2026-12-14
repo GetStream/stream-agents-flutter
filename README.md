@@ -141,7 +141,7 @@ Widget build(BuildContext context) => Scaffold(
   appBar: AppBar(title: const Text('Agent')),
   body: AgentSessionView(
     controller: _session,
-    composerTrailingBuilder: (context) => IconButton.filled(
+    composerTrailingBuilder: (context, props) => IconButton.filled(
       tooltip: VoiceTranslations.of(context).talk,
       onPressed: _openVoice,
       icon: const Icon(Icons.graphic_eq_rounded),
