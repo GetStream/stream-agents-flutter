@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'ai_markdown_body.dart';
@@ -169,44 +170,53 @@ class AssistantMessageItem extends StatelessWidget {
       );
     }
 
+    final spacing = context.streamSpacing;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
+      spacing: spacing.xs,
       children: [
-        if (parts.isNotEmpty)
-          AIMessagePartsView(
-            parts: parts,
-            canAsk: message.canAsk,
-            controller: controller,
-            reasoningText: message.reasoningText,
-            showToolCalls: showToolCalls,
-            onTapLink: _handleLink,
-          ),
-        if (generatedUI != null)
-          generatedUI
-        else if (message.text.isNotEmpty)
-          StreamingMessageView(
-            text: message.text,
-            expectMoreText: message.isGenerating,
-            onTapLink: _handleLink,
-            mathBuilder: mathBuilder,
-            fenceBuilder: fenceBuilder,
-            useDollarDelimitersForMath: useDollarDelimitersForMath,
-            codeHighlighter: codeHighlighter,
-          ),
-        if (message.attachments.isNotEmpty)
-          MessageAttachmentsView(
-            attachments: message.attachments,
-            onAttachmentTap: onAttachmentTap,
-          ),
-        if (message.sources.isNotEmpty)
-          SourcesRow(
-            sources: message.sources,
-            onSourceTap: onTapLink == null
-                ? null
-                : (source) => onTapLink!(source.title, source.url, source.citation ?? source.title),
-          ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: spacing.md,
+          children: [
+            if (parts.isNotEmpty)
+              AIMessagePartsView(
+                parts: parts,
+                canAsk: message.canAsk,
+                controller: controller,
+                reasoningText: message.reasoningText,
+                showToolCalls: showToolCalls,
+                onTapLink: _handleLink,
+              ),
+            if (generatedUI != null)
+              generatedUI
+            else if (message.text.isNotEmpty)
+              StreamingMessageView(
+                text: message.text,
+                expectMoreText: message.isGenerating,
+                onTapLink: _handleLink,
+                mathBuilder: mathBuilder,
+                fenceBuilder: fenceBuilder,
+                useDollarDelimitersForMath: useDollarDelimitersForMath,
+                codeHighlighter: codeHighlighter,
+              ),
+            if (message.attachments.isNotEmpty)
+              MessageAttachmentsView(
+                attachments: message.attachments,
+                onAttachmentTap: onAttachmentTap,
+              ),
+            if (message.sources.isNotEmpty)
+              SourcesRow(
+                sources: message.sources,
+                onSourceTap: onTapLink == null
+                    ? null
+                    : (source) =>
+                          onTapLink!(source.title, source.url, source.citation ?? source.title),
+              ),
+          ],
+        ),
         if (showActions) buildActions(),
       ],
     );

@@ -316,6 +316,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
     final theme = ReasoningTheme.of(context);
     final colors = context.streamColorScheme;
     final textTheme = context.streamTextTheme;
+    final spacing = context.streamSpacing;
     final summary = widget.summary;
     final showsSummary = summary != null && summary.isNotEmpty && !widget.isThinking && !_open;
     final showsPanel = widget.text.isNotEmpty && (_open || !_fold.isDismissed);
@@ -328,7 +329,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
     final ruleColor = theme.ruleColor ?? colors.borderDefault;
     final maxHeight = widget.maxExpandedHeight ?? theme.maxExpandedHeight ?? 220;
 
-    final titleStyle = textTheme.captionDefault
+    final titleStyle = textTheme.captionEmphasis
         .copyWith(color: colors.textSecondary, fontFeatures: const [FontFeature.tabularFigures()])
         .merge(theme.titleStyle);
     final titleColor = titleStyle.color ?? colors.textSecondary;
@@ -367,7 +368,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
         overflow: TextOverflow.ellipsis,
       );
 
-      Widget icon = Icon(Icons.psychology_outlined, size: 16, color: titleColor);
+      Widget icon = Icon(context.streamIcons.sparkleFill, size: 16, color: titleColor);
       if (widget.isThinking && !_reduceMotion && _activity != null) {
         titleWidget = RepaintBoundary(
           child: _ShimmerText(
@@ -406,12 +407,16 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
               mainAxisSize: MainAxisSize.min,
               children: [
                 icon,
-                const SizedBox(width: 6),
+                SizedBox(width: spacing.xs),
                 Flexible(child: titleWidget),
-                const SizedBox(width: 4),
+                SizedBox(width: spacing.xs),
                 RotationTransition(
                   turns: Tween<double>(begin: 0, end: rtl ? -0.25 : 0.25).animate(_fold),
-                  child: Icon(context.streamIcons.chevronRight, size: 16, color: titleColor),
+                  child: Icon(
+                    context.streamIcons.chevronRight,
+                    size: 16,
+                    color: colors.textTertiary,
+                  ),
                 ),
               ],
             ),
@@ -424,70 +429,59 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
         ? ValueListenableBuilder<int>(valueListenable: _clockTick, builder: buildHeader)
         : buildHeader(context, 0, null);
 
-    return Stack(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              header,
-              if (showsPanel)
-                ExcludeSemantics(
-                  excluding: !_open,
-                  child: AnimatedBuilder(
-                    animation: _fold,
-                    builder: (context, child) => ClipRect(
-                      child: Align(
-                        alignment: AlignmentDirectional.topStart,
-                        heightFactor: math.max(_fold.value, 0),
-                        child: child,
-                      ),
-                    ),
-                    child: FadeTransition(
-                      opacity: _fold,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 6,
-                          children: [
-                            _ReasoningPanel(
-                              text: widget.text,
-                              isLive: widget.isThinking,
-                              revealFromStart:
-                                  _revealFromStart && widget.text.length < _kRevealFromStartLimit,
-                              reduceMotion: _reduceMotion,
-                              maxHeight: maxHeight,
-                              bodyStyle: bodyStyle,
-                              codeStyle: codeStyle,
-                              linkStyle: linkStyle,
-                              onTapLink: widget.onTapLink,
-                            ),
-                            if (showsFootnote) Text(widget.footnote!, style: footnoteStyle),
-                          ],
-                        ),
-                      ),
+        header,
+        if (showsPanel)
+          ExcludeSemantics(
+            excluding: !_open,
+            child: AnimatedBuilder(
+              animation: _fold,
+              builder: (context, child) => ClipRect(
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  heightFactor: math.max(_fold.value, 0),
+                  child: child,
+                ),
+              ),
+              child: FadeTransition(
+                opacity: _fold,
+                // The rule runs beside the open reasoning only, so the header lines up with
+                // the reply below it.
+                child: Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsetsDirectional.only(start: 10),
+                  decoration: BoxDecoration(
+                    border: BorderDirectional(
+                      start: BorderSide(color: widget.isThinking ? shimmer : ruleColor, width: 2),
                     ),
                   ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      _ReasoningPanel(
+                        text: widget.text,
+                        isLive: widget.isThinking,
+                        revealFromStart:
+                            _revealFromStart && widget.text.length < _kRevealFromStartLimit,
+                        reduceMotion: _reduceMotion,
+                        maxHeight: maxHeight,
+                        bodyStyle: bodyStyle,
+                        codeStyle: codeStyle,
+                        linkStyle: linkStyle,
+                        onTapLink: widget.onTapLink,
+                      ),
+                      if (showsFootnote) Text(widget.footnote!, style: footnoteStyle),
+                    ],
+                  ),
                 ),
-            ],
-          ),
-        ),
-        PositionedDirectional(
-          start: 0,
-          top: 0,
-          bottom: 0,
-          width: 2,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: widget.isThinking ? shimmer : ruleColor,
-              borderRadius: BorderRadius.circular(1),
+              ),
             ),
           ),
-        ),
       ],
     );
   }

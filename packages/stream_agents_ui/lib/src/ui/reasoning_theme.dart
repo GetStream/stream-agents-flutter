@@ -48,8 +48,8 @@ class ReasoningThemeData with _$ReasoningThemeData {
     this.maxExpandedHeight,
   });
 
-  /// The header, such as "Thinking…" and "Thought for 12s", whose color its icons take too. Laid
-  /// over `captionDefault` in `textSecondary`.
+  /// The header, such as "Thinking…" and "Thought for 12s", whose color its sparkle takes too.
+  /// Laid over `captionEmphasis` in `textSecondary`. The chevron beside it is `textTertiary`.
   final TextStyle? titleStyle;
 
   /// The reasoning itself. Laid over `captionDefault` in `textSecondary`.

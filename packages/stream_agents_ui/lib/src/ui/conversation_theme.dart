@@ -69,7 +69,8 @@ class ConversationThemeData with _$ConversationThemeData {
   /// Borders of the tables in the agent's replies. Defaults to `borderDefault`.
   final Color? assistantMessageTableBorderColor;
 
-  /// The buttons under a reply, such as copy and regenerate. Defaults to `textSecondary`.
+  /// The buttons under a reply, such as copy and regenerate. Defaults to the text of a secondary
+  /// `StreamButton`, `textPrimary`.
   final Color? messageActionColor;
 
   /// The spinners shown while the conversation or older messages load. Defaults to

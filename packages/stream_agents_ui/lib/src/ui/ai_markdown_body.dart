@@ -144,27 +144,27 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
         fontSize: textTheme.metadataDefault.fontSize,
         backgroundColor: colors.backgroundSurfaceSubtle,
       ),
-      h1: body.merge(textTheme.headingLg),
+      h1: body.merge(textTheme.headingSm),
       h1Padding: EdgeInsets.zero,
-      h2: body.merge(textTheme.headingMd),
+      h2: body.merge(textTheme.headingXs),
       h2Padding: EdgeInsets.zero,
-      h3: body.merge(textTheme.headingSm),
+      h3: body.merge(textTheme.headingXs),
       h3Padding: EdgeInsets.zero,
       h4: body.merge(textTheme.headingXs),
       h4Padding: EdgeInsets.zero,
-      h5: body.merge(textTheme.captionEmphasis),
+      h5: body.merge(textTheme.headingXs),
       h5Padding: EdgeInsets.zero,
-      h6: body.merge(textTheme.metadataEmphasis),
+      h6: body.merge(textTheme.headingXs),
       h6Padding: EdgeInsets.zero,
       em: const TextStyle(fontStyle: FontStyle.italic),
       strong: const TextStyle(fontWeight: FontWeight.bold),
       del: const TextStyle(decoration: TextDecoration.lineThrough),
       img: body,
       checkbox: body.copyWith(color: colors.accentPrimary),
-      blockSpacing: 8,
+      blockSpacing: context.streamSpacing.sm,
       listIndent: 24,
       listBullet: body,
-      listBulletPadding: const EdgeInsets.only(right: 4),
+      listBulletPadding: EdgeInsets.zero,
       tableHead: body.copyWith(fontWeight: FontWeight.w600),
       tableBody: body,
       tableHeadAlign: TextAlign.center,
@@ -191,11 +191,15 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
   Widget build(BuildContext context) {
     final sheet = widget.styleSheet ?? _defaultStyleSheet(context);
     return TokenTextSelection(
-      child: MarkdownBody(
+      child: _ReplyMarkdown(
         key: ValueKey(_configGeneration),
         data: widget.data,
         selectable: widget.selectable,
         styleSheet: sheet.copyWith(codeblockDecoration: const BoxDecoration()),
+        bulletBuilder: (parameters) => _bullet(
+          parameters,
+          sheet.listBullet ?? MarkdownStyleSheet.fromTheme(Theme.of(context)).listBullet,
+        ),
         builders: _builders,
         blockSyntaxes: _blockSyntaxes,
         inlineSyntaxes: _inlineSyntaxes,
@@ -203,6 +207,88 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
       ),
     );
   }
+}
+
+const _bullets = ['•', '◦', '⁃'];
+
+Widget _bullet(MarkdownBulletParameters parameters, TextStyle? style) {
+  final ordered = parameters.style == BulletStyle.orderedList;
+  return Padding(
+    padding: const EdgeInsetsDirectional.only(end: 4),
+    child: Text(
+      ordered
+          ? '${parameters.index + 1}.'
+          : _bullets[parameters.nestLevel.clamp(0, _bullets.length - 1)],
+      textAlign: ordered ? TextAlign.end : TextAlign.center,
+      // A long number grows toward the edge rather than wrapping in its column.
+      softWrap: false,
+      overflow: TextOverflow.visible,
+      style: style,
+    ),
+  );
+}
+
+// The package spaces the items of a list as it spaces blocks, where the design sets them tight.
+// A list is a column of item rows, each a bullet beside its item.
+class _ReplyMarkdown extends MarkdownWidget {
+  const _ReplyMarkdown({
+    super.key,
+    required super.data,
+    super.selectable,
+    super.styleSheet,
+    super.bulletBuilder,
+    super.builders,
+    super.blockSyntaxes,
+    super.inlineSyntaxes,
+    super.onTapLink,
+  }) : super(styleSheetTheme: null, fitContent: true);
+
+  @override
+  Widget build(BuildContext context, List<Widget>? children) {
+    final blocks = [for (final child in children ?? const <Widget>[]) _tightenLists(child)];
+    if (blocks.length == 1) return blocks.single;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: blocks,
+    );
+  }
+
+  // Within an item, a list nested in it sits tight under the item's text too.
+  static Widget _tightenLists(Widget widget, {bool inItem = false}) => switch (widget) {
+    Column(:final children) => Column(
+      mainAxisSize: widget.mainAxisSize,
+      crossAxisAlignment: widget.crossAxisAlignment,
+      children: [
+        for (var i = 0; i < children.length; i++)
+          if (!_isSpacer(children[i]) ||
+              !(_isList(children) ||
+                  (inItem && i + 1 < children.length && _isListColumn(children[i + 1]))))
+            _tightenLists(children[i]),
+      ],
+    ),
+    Row() => Row(
+      mainAxisSize: widget.mainAxisSize,
+      crossAxisAlignment: widget.crossAxisAlignment,
+      textBaseline: widget.textBaseline,
+      children: [for (final child in widget.children) _tightenLists(child, inItem: true)],
+    ),
+    Flexible() => Flexible(
+      flex: widget.flex,
+      fit: widget.fit,
+      child: _tightenLists(widget.child, inItem: inItem),
+    ),
+    _ => widget,
+  };
+
+  static bool _isListColumn(Widget widget) => widget is Column && _isList(widget.children);
+
+  static bool _isSpacer(Widget widget) =>
+      widget is SizedBox && widget.child == null && widget.width == null;
+
+  static bool _isList(List<Widget> children) =>
+      children.any((child) => child is Row) &&
+      children.every((child) => child is Row || _isSpacer(child));
 }
 
 class _CodeFenceElementBuilder extends MarkdownElementBuilder {
