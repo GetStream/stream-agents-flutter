@@ -14,11 +14,15 @@ import 'message_composer_controller.dart';
 ///
 /// `MessageComposer` makes one for its composer and hands it to the widgets in its slots, such as
 /// `MessageComposerDictationButton`.
-class DictationController extends ChangeNotifier with WidgetsBindingObserver {
+class DictationController extends ChangeNotifier {
   /// Creates a [DictationController] that dictates into [composer].
   DictationController({required this.composer}) {
     _recognizer.addListener(_onRecognizerChanged);
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(
+      // Coming back from the system settings is how a refused permission gets granted.
+      onResume: _recognizer.invalidateAvailability,
+      onHide: () => unawaited(stop()),
+    );
   }
 
   /// The composer the dictation is written into.
@@ -30,6 +34,7 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
   String _draft = '';
   String? _written;
   bool _disposed = false;
+  late final AppLifecycleListener _lifecycle;
   // What listeners last heard, so another composer's dictation doesn't rebuild this one's.
   (bool, bool, bool) _notified = (false, false, true);
 
@@ -48,13 +53,16 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
   @internal
   ValueListenable<double> get level => _recognizer.level;
 
-  /// Starts a dictation in [locale] if none is running, or stops this composer's.
-  Future<void> toggle({Locale? locale}) => isDictating ? stop() : start(locale: locale);
+  /// Asks for the microphone and speech recognition, such as on an onboarding screen, rather than
+  /// on the first dictation. Returns whether the device can dictate.
+  Future<bool> requestPermission() => _recognizer.ensureInitialized();
 
   /// Starts a dictation after the composer's text, asking for the permissions the first time.
   ///
-  /// It recognizes [locale]'s language, or the device's when it is `null`.
-  Future<void> start({Locale? locale}) async {
+  /// It recognizes [locale]'s language, or the device's when it is `null`. A pause of
+  /// [silenceTimeout] in what it hears ends it; when `null`, three seconds on iOS and macOS, and
+  /// the recognizer's own end of speech on Android.
+  Future<void> start({Locale? locale, Duration? silenceTimeout}) async {
     if (_disposed || _recognizer.isListening || _recognizer.isStarting) return;
     _draft = composer.text;
     _written = null;
@@ -65,6 +73,7 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
       owner: this,
       onResult: _onResult,
       localeId: locale?.toLanguageTag(),
+      pauseFor: silenceTimeout,
     );
     // The text may have changed while the permission prompt was up.
     if (started && _written == null && !_disposed) _draft = composer.text;
@@ -141,19 +150,6 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.resumed:
-        // Coming back from the system settings is how a refused permission gets granted.
-        _recognizer.invalidateAvailability();
-      case AppLifecycleState.paused || AppLifecycleState.hidden:
-        unawaited(stop());
-      case AppLifecycleState.inactive || AppLifecycleState.detached:
-        break;
-    }
-  }
-
-  @override
   void dispose() {
     if (_disposed) return;
     // Detached first: cancelling notifies the recognizer's listeners while the widget tree may
@@ -161,7 +157,7 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
     _disposed = true;
     composer.textEditingController.removeListener(_onTextEdited);
     _recognizer.removeListener(_onRecognizerChanged);
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     if (_owns) unawaited(_recognizer.cancel());
     super.dispose();
   }

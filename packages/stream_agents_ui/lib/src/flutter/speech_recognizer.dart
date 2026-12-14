@@ -60,7 +60,9 @@ class SpeechRecognizer extends ChangeNotifier {
   /// How loud the microphone is while listening, from `0` to `1`.
   ValueListenable<double> get level => _level;
 
-  Future<bool> _ensureInitialized() {
+  /// Asks for the microphone and speech recognition, if not asked yet, and returns whether the
+  /// device can recognize speech.
+  Future<bool> ensureInitialized() {
     if (_isAvailable ?? false) return Future.syncValue(true);
     // Taps during the permission prompt share the one platform call.
     return _initializing ??= _initialize();
@@ -103,6 +105,7 @@ class SpeechRecognizer extends ChangeNotifier {
     required Object owner,
     required ValueChanged<String> onResult,
     String? localeId,
+    Duration? pauseFor,
   }) async {
     if (_isListening || _starting) return false;
     _starting = true;
@@ -110,7 +113,7 @@ class SpeechRecognizer extends ChangeNotifier {
     _owner = owner;
     notifyListeners();
     try {
-      if (!await _ensureInitialized() || _cancelledWhileStarting) return false;
+      if (!await ensureInitialized() || _cancelledWhileStarting) return false;
       _detach();
       _onResult = onResult;
       // Set now rather than on the recognizer's listening status, which can come late or not at
@@ -124,7 +127,7 @@ class SpeechRecognizer extends ChangeNotifier {
             listenMode: ListenMode.dictation,
             cancelOnError: true,
             localeId: localeId,
-            pauseFor: _pauseFor,
+            pauseFor: pauseFor ?? _pauseFor,
           ),
         );
       } on Object catch (error, stack) {
