@@ -92,6 +92,9 @@ abstract class AITranslations {
   /// What the conversation says under [emptyTitle] before its first message.
   String get emptyMessage;
 
+  /// What opening the folded stack of a `SuggestionCardDeck` does, as read out.
+  String get showSuggestions;
+
   /// What adds an attachment to a question.
   String get addAttachment;
 
@@ -280,6 +283,9 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get emptyMessage => 'Ask anything to start the conversation';
+
+  @override
+  String get showSuggestions => 'Show suggestions';
 
   @override
   String get addAttachment => 'Add attachments';
