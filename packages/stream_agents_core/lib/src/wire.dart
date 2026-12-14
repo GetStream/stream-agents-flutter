@@ -255,6 +255,10 @@ const _anonymousGuestRefused =
 /// run to pages, and a message is for a log line.
 const _bodyLimit = 1000;
 
+/// Whether [response] is the router's 403 `wrong_region`.
+bool _wrongRegion(http.Response response) =>
+    response.statusCode == 403 && _refusalOf(response, '').code == 'wrong_region';
+
 /// The error a response that was not a success reports.
 ///
 /// Every failure the router answers is `{"error": {"message", "type", "code", "doc_url"}}`.
@@ -262,10 +266,6 @@ const _bodyLimit = 1000;
 /// its own text as the message, or the status phrase when it has none, and leaves the type,
 /// code and doc url null rather than failing to read. The request id and the wait in
 /// `Retry-After` are read either way, since a proxy may still pass them on.
-/// Whether [response] is the router's 403 `wrong_region`.
-bool _wrongRegion(http.Response response) =>
-    response.statusCode == 403 && _refusalOf(response, '').code == 'wrong_region';
-
 RouterException _refusalOf(http.Response response, String operation) {
   final requestId = _text(response.headers['x-request-id']);
   final retryAfterSeconds = int.tryParse(response.headers['retry-after']?.trim() ?? '');
