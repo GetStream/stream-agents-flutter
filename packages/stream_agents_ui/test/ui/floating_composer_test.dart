@@ -70,7 +70,8 @@ void main() {
     expect(conversationTaps, 1);
   });
 
-  testWidgets('MessageList keeps its last message above the composer as it grows', (tester) async {
+  testWidgets('MessageList keeps its last message above the composer as it grows and the keyboard '
+      'comes up', (tester) async {
     final session = AgentSessionController.preview(
       messages: [
         for (var i = 0; i < 6; i++) ...[
@@ -89,13 +90,22 @@ void main() {
     addTearDown(session.dispose);
     final height = ValueNotifier<double>(120);
     addTearDown(height.dispose);
+    final keyboard = ValueNotifier<double>(0);
+    addTearDown(keyboard.dispose);
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: FloatingComposer(
-            composer: composerOfHeight(height),
-            child: MessageList(controller: session),
+          body: ValueListenableBuilder<double>(
+            valueListenable: keyboard,
+            builder: (_, inset, child) => Padding(
+              padding: EdgeInsets.only(bottom: inset),
+              child: child,
+            ),
+            child: FloatingComposer(
+              composer: composerOfHeight(height),
+              child: MessageList(controller: session),
+            ),
           ),
         ),
       ),
@@ -112,6 +122,17 @@ void main() {
     expect(
       tester.getRect(find.textContaining('The last reply')).bottom,
       lessThanOrEqualTo(screenBottom - 300),
+    );
+
+    // The keyboard comes up over a few frames, as the body above it shrinks.
+    for (var inset = 30.0; inset <= 240; inset += 30) {
+      keyboard.value = inset;
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.textContaining('The last reply')).bottom,
+      lessThanOrEqualTo(screenBottom - 240 - 300),
     );
   });
 }

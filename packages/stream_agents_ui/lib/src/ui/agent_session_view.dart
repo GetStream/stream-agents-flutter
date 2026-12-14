@@ -298,10 +298,19 @@ class AgentSessionView extends StatelessWidget {
             if (state.failed && state.error != null) {
               return clearOfComposer(
                 connectionFailedBuilder?.call(context, state.error!, _retry) ??
-                    SessionErrorState(
-                      error: state.error!,
-                      isOffline: state.offline ? true : null,
-                      onRetry: _retry,
+                    // Centred in the room left, and scrollable once it outgrows it, as when the
+                    // keyboard is up.
+                    LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                          child: SessionErrorState(
+                            error: state.error!,
+                            isOffline: state.offline ? true : null,
+                            onRetry: _retry,
+                          ),
+                        ),
+                      ),
                     ),
               );
             }

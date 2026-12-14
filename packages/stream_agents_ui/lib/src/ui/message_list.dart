@@ -135,7 +135,7 @@ class _MessageListState extends State<MessageList> {
   String? _anchorTurnId;
   String? _lastTurnId;
   var _scrollGeneration = 0;
-  double? _lastBottomPadding;
+  ({double bottom, double height})? _lastRoom;
 
   Listenable _buildTranscriptListenable(AgentSessionController ctrl) => Listenable.merge([
     ctrl.messages,
@@ -185,18 +185,19 @@ class _MessageListState extends State<MessageList> {
 
   // The padding with the bottom inset added. Read from the context of a builder below the state,
   // so an inset that changes, as a floating composer grows, doesn't clear the state's caches.
-  EdgeInsets _effectivePadding(BuildContext context) {
-    final padding = widget.padding.copyWith(
-      bottom: widget.padding.bottom + MediaQuery.paddingOf(context).bottom,
-    );
-    if (padding.bottom != _lastBottomPadding) {
-      final atEnd =
-          _scrollController.hasClients &&
-          _scrollController.position.maxScrollExtent - _scrollController.position.pixels <= 1;
-      if (_lastBottomPadding != null && atEnd) _jumpToEnd();
-      _lastBottomPadding = padding.bottom;
-    }
-    return padding;
+  EdgeInsets _effectivePadding(BuildContext context) =>
+      widget.padding.copyWith(bottom: widget.padding.bottom + MediaQuery.paddingOf(context).bottom);
+
+  // A list at its end stays there as its room changes: the composer over it grows or shrinks, or
+  // the keyboard comes up under it. The position read here is still the last frame's.
+  void _stayAtEnd({required double bottom, required double height}) {
+    final room = (bottom: bottom, height: height);
+    if (room == _lastRoom) return;
+    final atEnd =
+        _scrollController.hasClients &&
+        _scrollController.position.maxScrollExtent - _scrollController.position.pixels <= 1;
+    if (_lastRoom != null && atEnd) _jumpToEnd(1);
+    _lastRoom = room;
   }
 
   bool _configChanged(MessageList oldWidget) =>
@@ -543,6 +544,7 @@ class _MessageListState extends State<MessageList> {
         builder: (context, constraints) {
           final padding = _effectivePadding(context);
           final viewportHeight = constraints.maxHeight.isFinite ? constraints.maxHeight : 0.0;
+          _stayAtEnd(bottom: padding.bottom, height: viewportHeight);
           final minLatestHeight = turns.length > 1
               ? math.max<double>(0, viewportHeight - padding.top - padding.bottom)
               : 0.0;
