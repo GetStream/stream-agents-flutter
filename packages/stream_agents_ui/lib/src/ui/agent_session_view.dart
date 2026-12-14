@@ -14,6 +14,7 @@ import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'composer_attach_button.dart';
 import 'conversation_theme.dart';
 import 'message_composer.dart';
 import 'message_list.dart';

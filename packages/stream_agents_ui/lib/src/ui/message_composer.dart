@@ -2,7 +2,6 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
@@ -10,18 +9,12 @@ import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'ai_translations.dart';
-import 'composer_attach_menu.dart';
+import 'composer_attach_button.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
-import 'composer_media_picker.dart';
 import 'composer_theme.dart';
 import 'contrast.dart';
 import 'token_text_selection.dart';
-
-/// Picks the photos for [MessageComposer]'s Photos item in place of the system photo picker.
-///
-/// Return the attachments picked, or an empty list / `null` if cancelled.
-typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildContext context);
 
 /// Callback invoked when the user submits a message from a standalone [MessageComposer].
 typedef AIComposerSendCallback =
@@ -32,15 +25,20 @@ typedef AIComposerSendCallback =
 ///
 /// Supports multiline pill input, Send/Stop morphing, queued [ComposerAttachment] previews with
 /// removal chips, selectable [ChatOption] chips (such as `"Think harder"`), a pluggable
-/// [onDictate] speech hook, and optional [leading], [trailing], and [inputWrapper] slots.
+/// [onDictate] speech hook, and an optional [inputWrapper].
 ///
-/// Its `+` button opens the attach menu above it, its first items nearest the button: Camera,
-/// where the device has one, then Photos, which opens the system photo picker, then the
-/// [MessageComposerController.chatOptions]. Tapping the button again or anywhere outside the menu,
-/// or going back, closes it. Set [enableAttachments] to `false` to show no `+` button.
+/// Its field holds a [MessageComposerAttachButton] at its start and the send button at its end.
+/// Empty and unfocused, the field is one line with the buttons beside the text; focused or
+/// holding something, the text spans the field and the buttons sit in a row below it.
 ///
-/// It draws no voice button of its own: an app that offers voice puts its own button in
-/// [trailing].
+/// Four slots take a widget of the app's own:
+///
+/// * [leading] and [trailing] sit before and after the field, such as an app's button into voice;
+/// * [inputLeading] and [inputTrailing] replace the attach button and the send button inside the
+///   field.
+///
+/// To move the attach button out of the field, put a [MessageComposerAttachButton] in [leading]
+/// and set [enableAttachments] to `false`.
 class MessageComposer extends StatefulWidget {
   /// Creates a [MessageComposer] bound directly to an [AgentSessionController].
   const MessageComposer({
@@ -52,6 +50,8 @@ class MessageComposer extends StatefulWidget {
     this.isDictating = false,
     this.leading,
     this.trailing,
+    this.inputLeading,
+    this.inputTrailing,
     this.inputWrapper,
     this.hintText,
     this.focusNode,
@@ -80,6 +80,8 @@ class MessageComposer extends StatefulWidget {
     this.isDictating = false,
     this.leading,
     this.trailing,
+    this.inputLeading,
+    this.inputTrailing,
     this.inputWrapper,
     this.hintText,
     this.focusNode,
@@ -107,9 +109,11 @@ class MessageComposer extends StatefulWidget {
   /// Stop callback when constructed via [MessageComposer.standalone].
   final VoidCallback? onStop;
 
-  /// Whether the composer shows its `+` button and the attach menu it opens. Defaults to `true`.
+  /// Whether the field shows its [MessageComposerAttachButton] when there is no [inputLeading].
+  /// Defaults to `true`.
   ///
-  /// The chat options are chosen from that menu, so `false` hides them too.
+  /// The chat options are chosen from that button's menu, so `false` hides them too, unless the
+  /// app places the button elsewhere.
   final bool enableAttachments;
 
   /// Picks the photos for the attach menu's Photos item in place of the system photo picker, such
@@ -123,11 +127,18 @@ class MessageComposer extends StatefulWidget {
   /// Whether [onDictate] is actively recording dictation (highlights the mic button).
   final bool isDictating;
 
-  /// Optional custom widget placed before the input pill.
+  /// A widget before the field, such as a [MessageComposerAttachButton] moved out of it.
   final Widget? leading;
 
-  /// Optional custom widget placed after the input pill, such as an app's button into voice.
+  /// A widget after the field, such as an app's button into voice.
   final Widget? trailing;
+
+  /// The widget at the start of the field, in place of its [MessageComposerAttachButton].
+  final Widget? inputLeading;
+
+  /// The widget at the end of the field, in place of its send button, which turns into a stop
+  /// button while the agent replies.
+  final Widget? inputTrailing;
 
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
   final Widget Function(BuildContext context, Widget child)? inputWrapper;
@@ -182,24 +193,38 @@ class _MessageComposerState extends State<MessageComposer> {
   late final ValueNotifier<bool> _enabledNotifier;
   late final ValueNotifier<bool> _hasContentNotifier;
   late final ValueNotifier<bool> _isGeneratingNotifier;
+  late final ValueNotifier<bool> _expandedNotifier;
   late final ValueNotifier<List<ComposerAttachment>> _attachmentsNotifier;
   late final ValueNotifier<ChatOption?> _selectedOptionNotifier;
   late final Listenable _actionListenable;
   late final Listenable _controlsEnabledListenable;
 
-  final _menuController = OverlayPortalController();
-  final _menuLink = LayerLink();
-  final _menuOpenNotifier = ValueNotifier<bool>(false);
-  bool _hasCamera = false;
+  FocusNode? _ownFocusNode;
+  FocusNode get _focusNode => widget.focusNode ?? (_ownFocusNode ??= FocusNode());
+
+  final _pillLink = LayerLink();
+
+  // The field and the buttons move between the one-line and the two-row layout, and keep their
+  // state, such as the text field's focus and an open attach menu, as they do.
+  final _fieldKey = GlobalKey();
+  final _inputLeadingKey = GlobalKey();
+  final _inputTrailingKey = GlobalKey();
+
+  bool get _isExpanded {
+    final composer = _composer;
+    return _focusNode.hasFocus ||
+        composer.textEditingController.text.isNotEmpty ||
+        composer.attachments.isNotEmpty;
+  }
 
   @override
   void initState() {
     super.initState();
-    if (widget.enableAttachments) unawaited(_checkCamera());
     final composer = _composer;
     _enabledNotifier = ValueNotifier<bool>(_isEnabled);
     _hasContentNotifier = ValueNotifier<bool>(composer.hasContent);
     _isGeneratingNotifier = ValueNotifier<bool>(composer.isGenerating);
+    _expandedNotifier = ValueNotifier<bool>(_isExpanded);
     _attachmentsNotifier = ValueNotifier<List<ComposerAttachment>>(composer.attachments);
     _selectedOptionNotifier = ValueNotifier<ChatOption?>(composer.selectedChatOption);
     _actionListenable = Listenable.merge([
@@ -210,6 +235,7 @@ class _MessageComposerState extends State<MessageComposer> {
     _controlsEnabledListenable = Listenable.merge([_isGeneratingNotifier, _enabledNotifier]);
     composer.addListener(_syncComposerState);
     widget.session?.addListener(_syncSessionState);
+    _focusNode.addListener(_syncExpanded);
   }
 
   @override
@@ -225,27 +251,26 @@ class _MessageComposerState extends State<MessageComposer> {
       oldWidget.session?.removeListener(_syncSessionState);
       widget.session?.addListener(_syncSessionState);
     }
-    if (widget.enableAttachments && !oldWidget.enableAttachments) unawaited(_checkCamera());
-    if (!widget.enableAttachments) _closeMenu();
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _ownFocusNode)?.removeListener(_syncExpanded);
+      _focusNode.addListener(_syncExpanded);
+    }
     _syncComposerState();
     _syncSessionState();
-  }
-
-  Future<void> _checkCamera() async {
-    final hasCamera = await ComposerMediaPicker.instance.hasCamera();
-    if (mounted) setState(() => _hasCamera = hasCamera);
   }
 
   @override
   void dispose() {
     _composer.removeListener(_syncComposerState);
     widget.session?.removeListener(_syncSessionState);
+    _focusNode.removeListener(_syncExpanded);
+    _ownFocusNode?.dispose();
     _enabledNotifier.dispose();
     _hasContentNotifier.dispose();
     _isGeneratingNotifier.dispose();
+    _expandedNotifier.dispose();
     _attachmentsNotifier.dispose();
     _selectedOptionNotifier.dispose();
-    _menuOpenNotifier.dispose();
     super.dispose();
   }
 
@@ -255,12 +280,15 @@ class _MessageComposerState extends State<MessageComposer> {
     _isGeneratingNotifier.value = composer.isGenerating;
     _attachmentsNotifier.value = composer.attachments;
     _selectedOptionNotifier.value = composer.selectedChatOption;
-    if (composer.isGenerating) _closeMenu();
+    _syncExpanded();
   }
 
   void _syncSessionState() {
     _enabledNotifier.value = _isEnabled;
-    if (!_isEnabled) _closeMenu();
+  }
+
+  void _syncExpanded() {
+    _expandedNotifier.value = _isExpanded;
   }
 
   void _handleSend() {
@@ -286,100 +314,6 @@ class _MessageComposerState extends State<MessageComposer> {
     }
   }
 
-  void _toggleMenu() => _menuOpenNotifier.value ? _closeMenu() : _openMenu();
-
-  void _openMenu() {
-    _menuController.show();
-    _menuOpenNotifier.value = true;
-  }
-
-  void _closeMenu() {
-    if (!_menuOpenNotifier.value) return;
-    // An overlay can't be hidden while the tree is building, as it is when a parent disables the
-    // composer.
-    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _closeMenu();
-      });
-      return;
-    }
-    // A `+` button taken out of the tree has already hidden it.
-    if (_menuController.isShowing) _menuController.hide();
-    _menuOpenNotifier.value = false;
-  }
-
-  Future<void> _takePhoto() async {
-    _closeMenu();
-    final photo = await ComposerMediaPicker.instance.takePhoto();
-    if (!mounted || photo == null) return;
-    _composer.addAttachments([photo]);
-  }
-
-  Future<void> _pickPhotos() async {
-    _closeMenu();
-    final composer = _composer;
-    final picked = switch (widget.onPickAttachments) {
-      final picker? => await picker(context),
-      null => await ComposerMediaPicker.instance.pickPhotos(
-        limit: composer.maxAttachments - composer.attachments.length,
-      ),
-    };
-    if (!mounted || picked == null || picked.isEmpty) return;
-    _composer.addAttachments(picked);
-  }
-
-  // Listed top to bottom, so its first items, Camera then Photos, are nearest the button below it.
-  Widget _buildMenu(BuildContext context) {
-    final composer = _composer;
-    final translations = AITranslations.of(context);
-    final icons = context.streamIcons;
-    final canAdd = composer.canAddMoreAttachments;
-    final media = [
-      if (_hasCamera)
-        ComposerAttachMenuItem(
-          icon: icons.camera,
-          title: translations.camera,
-          onTap: canAdd ? () => unawaited(_takePhoto()) : null,
-        ),
-      ComposerAttachMenuItem(
-        icon: icons.image,
-        title: translations.photos,
-        onTap: canAdd ? () => unawaited(_pickPhotos()) : null,
-      ),
-    ];
-    final options = [
-      for (final option in composer.chatOptions)
-        ComposerAttachMenuItem(
-          icon: option.icon ?? icons.sparkle,
-          title: option.text,
-          description: option.description,
-          selected: composer.selectedChatOption == option,
-          onTap: () {
-            _closeMenu();
-            composer.toggleChatOption(option);
-          },
-        ),
-    ];
-    return ComposerAttachMenu(sections: [options.reversed.toList(), media.reversed.toList()]);
-  }
-
-  Widget _buildMenuOverlay(BuildContext context) {
-    final direction = Directionality.of(context);
-    return Stack(
-      children: [
-        // Catches taps outside the menu, the `+` button's too, which close it.
-        ModalBarrier(onDismiss: _closeMenu, semanticsLabel: AITranslations.of(context).dismiss),
-        CompositedTransformFollower(
-          link: _menuLink,
-          targetAnchor: AlignmentDirectional.topStart.resolve(direction),
-          followerAnchor: AlignmentDirectional.bottomStart.resolve(direction),
-          offset: Offset(0, -context.streamSpacing.xs),
-          child: _buildMenu(context),
-        ),
-      ],
-    );
-  }
-
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey != LogicalKeyboardKey.enter &&
@@ -400,7 +334,6 @@ class _MessageComposerState extends State<MessageComposer> {
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
     final composer = _composer;
-    final showAddButton = widget.leading == null && widget.enableAttachments;
 
     final composerTheme = ComposerTheme.of(context);
     final defaults = _ComposerDefaults(context);
@@ -410,8 +343,6 @@ class _MessageComposerState extends State<MessageComposer> {
     final iconColor = composerTheme.iconColor ?? defaults.iconColor;
     final textStyle = defaults.textStyle.merge(composerTheme.textStyle);
     final placeholderStyle = defaults.placeholderStyle.merge(composerTheme.placeholderStyle);
-    final attachmentButtonColor =
-        composerTheme.attachmentButtonBackgroundColor ?? defaults.attachmentButtonBackgroundColor;
     final sendColor = composerTheme.sendButtonBackgroundColor ?? defaults.sendButtonBackgroundColor;
     final actionFg =
         composerTheme.sendButtonIconColor ??
@@ -419,6 +350,127 @@ class _MessageComposerState extends State<MessageComposer> {
           final background? => contrastingForeground(background),
           null => defaults.sendButtonIconColor,
         };
+
+    final inputLeading = switch (widget.inputLeading) {
+      final custom? => custom,
+      null when widget.enableAttachments => ValueListenableBuilder<bool>(
+        valueListenable: _enabledNotifier,
+        builder: (context, isEnabled, _) => MessageComposerAttachButton(
+          controller: composer,
+          onPickAttachments: widget.onPickAttachments,
+          enabled: isEnabled,
+        ),
+      ),
+      null => null,
+    };
+    final keyedInputLeading = inputLeading == null
+        ? null
+        : KeyedSubtree(key: _inputLeadingKey, child: inputLeading);
+
+    final inputTrailing = KeyedSubtree(
+      key: _inputTrailingKey,
+      child:
+          widget.inputTrailing ??
+          ListenableBuilder(
+            listenable: _actionListenable,
+            builder: (context, _) {
+              final isGenerating = _isGeneratingNotifier.value;
+              final canSendNow =
+                  _hasContentNotifier.value && (!isGenerating || widget.allowSendWhileGenerating);
+              return ComposerActionButton(
+                isGenerating: isGenerating && !widget.allowSendWhileGenerating,
+                canSend: canSendNow && _enabledNotifier.value,
+                color: sendColor,
+                foregroundColor: actionFg,
+                onSend: _handleSend,
+                onStop: _handleStop,
+              );
+            },
+          ),
+    );
+
+    final dictation = switch (widget.onDictate) {
+      final dictate? => ListenableBuilder(
+        listenable: _controlsEnabledListenable,
+        builder: (context, _) => IconButton(
+          tooltip: widget.isDictating
+              ? AITranslations.of(context).stopDictation
+              : AITranslations.of(context).startDictation,
+          onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value ? dictate : null,
+          icon: Icon(
+            widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
+            color: widget.isDictating ? colors.accentError : iconColor,
+            size: 20,
+          ),
+        ),
+      ),
+      null => null,
+    };
+
+    Widget field(EdgeInsetsGeometry contentPadding) => KeyedSubtree(
+      key: _fieldKey,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _enabledNotifier,
+        builder: (context, isEnabled, _) => Focus(
+          onKeyEvent: _handleKeyEvent,
+          child: TokenTextSelection(
+            child: TextField(
+              controller: composer.textEditingController,
+              focusNode: _focusNode,
+              enabled: isEnabled,
+              minLines: widget.minLines,
+              maxLines: widget.maxLines,
+              textInputAction: widget.textInputAction,
+              textCapitalization: TextCapitalization.sentences,
+              style: textStyle,
+              decoration: InputDecoration(
+                hintText: widget.hintText ?? AITranslations.of(context).composerPlaceholder,
+                hintStyle: placeholderStyle,
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: contentPadding,
+              ),
+              onSubmitted: widget.textInputAction == TextInputAction.send
+                  ? (_) {
+                      final canSendNow =
+                          composer.hasContent &&
+                          (!composer.isGenerating || widget.allowSendWhileGenerating);
+                      if (canSendNow) _handleSend();
+                    }
+                  : null,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Figma's one-line field: the text 14 from its top and bottom, beside the buttons.
+    Widget oneLine() => Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        ?keyedInputLeading,
+        Expanded(
+          child: field(
+            EdgeInsetsDirectional.fromSTEB(keyedInputLeading == null ? 16 : 0, 14, 8, 14),
+          ),
+        ),
+        ?dictation,
+        inputTrailing,
+      ],
+    );
+
+    // Figma's two-row field: the text 12 from the top, the buttons in a 48 high row below it.
+    Widget twoRows() => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        field(const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 2)),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(children: [?keyedInputLeading, const Spacer(), ?dictation, inputTrailing]),
+        ),
+      ],
+    );
 
     // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
     // and its edge rather than over them.
@@ -437,113 +489,45 @@ class _MessageComposerState extends State<MessageComposer> {
             borderRadius: pillRadius,
             border: Border.all(color: effectiveBorder),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ValueListenableBuilder<List<ComposerAttachment>>(
-                valueListenable: _attachmentsNotifier,
-                builder: (context, attachments, _) => attachments.isEmpty
-                    ? const SizedBox.shrink()
-                    : ComposerAttachmentStrip(composer: composer, attachments: attachments),
-              ),
-              ValueListenableBuilder<ChatOption?>(
-                valueListenable: _selectedOptionNotifier,
-                builder: (context, option, _) => option == null
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: SelectedOptionChip(
-                            option: option,
-                            backgroundColor:
-                                composerTheme.chatOptionBackgroundColor ??
-                                defaults.chatOptionBackgroundColor,
-                            textStyle: defaults.chatOptionTextStyle.merge(
-                              composerTheme.chatOptionTextStyle,
+          child: ComposerAttachMenuAnchor(
+            link: _pillLink,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ValueListenableBuilder<List<ComposerAttachment>>(
+                  valueListenable: _attachmentsNotifier,
+                  builder: (context, attachments, _) => attachments.isEmpty
+                      ? const SizedBox.shrink()
+                      : ComposerAttachmentStrip(composer: composer, attachments: attachments),
+                ),
+                ValueListenableBuilder<ChatOption?>(
+                  valueListenable: _selectedOptionNotifier,
+                  builder: (context, option, _) => option == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: SelectedOptionChip(
+                              option: option,
+                              backgroundColor:
+                                  composerTheme.chatOptionBackgroundColor ??
+                                  defaults.chatOptionBackgroundColor,
+                              textStyle: defaults.chatOptionTextStyle.merge(
+                                composerTheme.chatOptionTextStyle,
+                              ),
+                              onClear: () => composer.selectChatOption(null),
                             ),
-                            onClear: () => composer.selectChatOption(null),
                           ),
                         ),
-                      ),
-              ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: ValueListenableBuilder<bool>(
-                      valueListenable: _enabledNotifier,
-                      builder: (context, isEnabled, _) => Focus(
-                        onKeyEvent: _handleKeyEvent,
-                        child: TokenTextSelection(
-                          child: TextField(
-                            controller: composer.textEditingController,
-                            focusNode: widget.focusNode,
-                            enabled: isEnabled,
-                            minLines: widget.minLines,
-                            maxLines: widget.maxLines,
-                            textInputAction: widget.textInputAction,
-                            textCapitalization: TextCapitalization.sentences,
-                            style: textStyle,
-                            decoration: InputDecoration(
-                              hintText:
-                                  widget.hintText ?? AITranslations.of(context).composerPlaceholder,
-                              hintStyle: placeholderStyle,
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-                            ),
-                            onSubmitted: widget.textInputAction == TextInputAction.send
-                                ? (_) {
-                                    final canSendNow =
-                                        composer.hasContent &&
-                                        (!composer.isGenerating || widget.allowSendWhileGenerating);
-                                    if (canSendNow) _handleSend();
-                                  }
-                                : null,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (widget.onDictate case final dictate?)
-                    ListenableBuilder(
-                      listenable: _controlsEnabledListenable,
-                      builder: (context, _) => IconButton(
-                        tooltip: widget.isDictating
-                            ? AITranslations.of(context).stopDictation
-                            : AITranslations.of(context).startDictation,
-                        onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
-                            ? dictate
-                            : null,
-                        icon: Icon(
-                          widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
-                          color: widget.isDictating ? colors.accentError : iconColor,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ListenableBuilder(
-                    listenable: _actionListenable,
-                    builder: (context, _) {
-                      final isGenerating = _isGeneratingNotifier.value;
-                      final canSendNow =
-                          _hasContentNotifier.value &&
-                          (!isGenerating || widget.allowSendWhileGenerating);
-                      return ComposerActionButton(
-                        isGenerating: isGenerating && !widget.allowSendWhileGenerating,
-                        canSend: canSendNow && _enabledNotifier.value,
-                        color: sendColor,
-                        foregroundColor: actionFg,
-                        onSend: _handleSend,
-                        onStop: _handleStop,
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ],
+                ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: _expandedNotifier,
+                  builder: (context, isExpanded, _) => isExpanded ? twoRows() : oneLine(),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -552,42 +536,13 @@ class _MessageComposerState extends State<MessageComposer> {
     if (widget.inputWrapper case final wrap?) {
       inputPill = wrap(context, inputPill);
     }
+    inputPill = CompositedTransformTarget(link: _pillLink, child: inputPill);
 
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       spacing: 8,
       children: [
-        if (widget.leading case final customLeading?)
-          customLeading
-        else if (showAddButton)
-          OverlayPortal(
-            controller: _menuController,
-            overlayChildBuilder: _buildMenuOverlay,
-            child: CompositedTransformTarget(
-              link: _menuLink,
-              child: ListenableBuilder(
-                listenable: _controlsEnabledListenable,
-                builder: (context, _) => DecoratedBox(
-                  decoration: ShapeDecoration(
-                    shape: const CircleBorder(),
-                    shadows: context.streamBoxShadow.elevation1,
-                  ),
-                  child: Material(
-                    color: attachmentButtonColor,
-                    shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
-                    clipBehavior: Clip.antiAlias,
-                    child: IconButton(
-                      tooltip: AITranslations.of(context).addAttachment,
-                      onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
-                          ? _toggleMenu
-                          : null,
-                      icon: Icon(context.streamIcons.plus, size: 20, color: iconColor),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+        ?widget.leading,
         Expanded(child: inputPill),
         ?widget.trailing,
       ],
@@ -607,17 +562,7 @@ class _MessageComposerState extends State<MessageComposer> {
     if (widget.safeArea) {
       content = SafeArea(top: false, child: content);
     }
-    return ValueListenableBuilder<bool>(
-      valueListenable: _menuOpenNotifier,
-      child: content,
-      builder: (context, isMenuOpen, child) => PopScope(
-        canPop: !isMenuOpen,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _closeMenu();
-        },
-        child: child!,
-      ),
-    );
+    return content;
   }
 }
 
@@ -643,9 +588,6 @@ class _ComposerDefaults extends ComposerThemeData {
 
   @override
   Color get iconColor => _colors.textPrimary;
-
-  @override
-  Color get attachmentButtonBackgroundColor => _colors.backgroundElevation1;
 
   @override
   Color get sendButtonBackgroundColor => _colors.accentPrimary;

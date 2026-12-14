@@ -18,6 +18,7 @@ export 'assistant_message_item.dart';
 export 'attachment_picker_theme.dart';
 export 'code_block_theme.dart';
 export 'code_block_view.dart';
+export 'composer_attach_button.dart' hide ComposerAttachMenuAnchor;
 export 'composer_theme.dart';
 export 'conversation_theme.dart';
 export 'message_attachments_theme.dart';

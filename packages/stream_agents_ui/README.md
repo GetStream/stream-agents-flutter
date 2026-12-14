@@ -176,6 +176,10 @@ the screen:
   `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `enableAttachments`, `onPickAttachments`,
   `onDictate`, `onShare`, plus `suggestions`, `suggestionsBuilder`, `showToolCalls`,
   `backgroundColor`, `onAttachmentTap`, and `onTapLink`.
+- **`MessageComposer` slots**: `leading` and `trailing` sit before and after its field;
+  `inputLeading` and `inputTrailing` replace the `+` and send buttons inside it. Put a
+  `MessageComposerAttachButton` in `leading`, with `enableAttachments: false`, to move the `+` out
+  of the field.
 - **Composable widgets**: assemble custom screens from `MessageList`, `MessageComposer`,
   `UserMessageItem`, `AssistantMessageItem`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`,
   `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`,
