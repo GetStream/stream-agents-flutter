@@ -7,8 +7,38 @@
   <a href="https://getstream.io/agents/docs/"><img src="https://img.shields.io/badge/Platforms-iOS%20%7C%20Android%20%7C%20Web%20%7C%20Desktop-lightblue" alt="iOS | Android | Web | Desktop" /></a>
 </p>
 
-The official Flutter SDK for [Stream Agents](https://getstream.io/agents/docs/). Build AI chat, real-time voice, vision and interactive generative UI into your Flutter apps. Start with polished drop-in widgets, customise them or bring your own. Powered by our open-source GO based agent stack, [GetStream/Agents ⭐](https://github.com/GetStream/Agents).  
+Flutter & Dart SDK for the open-source [Stream Agents Go framework](https://github.com/getstream/agents) — one codebase across iOS, Android, web, and desktop. You probably want to star the main repo.
 
+* **Build quickly.** Build complex text, voice, and vision agents for support, legal, healthcare, and more (be sure to get the skills at [getstream.io/SKILL.md](https://getstream.io/SKILL.md)).
+* **Sovereign AI.** No lock-in to specific model persistence or memory. Swap instantly when better models come out, or when you want a cheaper open model (or your own).
+* **Performance and edge.** Fast Go backend — the hosted version runs on an edge network around the world for optimal performance, with WARP for fast audio.
+* **Built for Flutter.** Drop-in Material 3 widgets with GLSL voice visualizers, streaming Generative UI (OpenUI & A2UI), chat + voice + camera in one continuous session, zero WebRTC in chat-only apps (`stream_agents_ui`), and a pure-Dart core (`stream_agents_core`).
+
+**Features:** Material 3 widgets, ChangeNotifier state, Generative UI (OpenUI & A2UI), Voice & Telephony, Vision, On-device tools, Connectors (Slack, Linear, Gmail...), Sandboxes, Routing, Search, Cost controls, Progressive tool loading, Memory & knowledge, Video
+
+Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, customize any slot with builders and `AITheme` / `VoiceTheme`, or build your own UI on top of `AgentSessionController` and `VoiceController`:
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/images/chat.png" alt="Chat UI with live reasoning, Markdown tables, and syntax-highlighted Dart code blocks" width="260" /><br />
+      <strong>Chat, Reasoning &amp; Markdown</strong><br />
+      <sub>Streaming text, collapsible reasoning, tables, LaTeX math, code blocks, dictation &amp; attachments</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/images/tools.png" alt="On-device tool calls, OAuth connector sign-in card, and human-in-the-loop approval card" width="260" /><br />
+      <strong>Tools, Approvals &amp; OAuth</strong><br />
+      <sub>Device tools, human-in-the-loop approval cards, and in-chat connector sign-in</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/images/voice.png" alt="Real-time VoiceView with GLSL VoiceGlow visualization, live captions, tool activity, and call controls" width="260" /><br />
+      <strong>Real-Time Voice &amp; Vision</strong><br />
+      <sub>GLSL-backed <code>VoiceGlow</code> / <code>VoiceWave</code>, live captions, tool activity &amp; camera vision</sub>
+    </td>
+  </tr>
+</table>
+
+Explore every public widget interactively — across light, dark, and custom brand themes with zero backend or WebRTC setup — in [`examples/widgetbook`](examples/widgetbook).
 
 ## Quick Links
 
@@ -19,41 +49,6 @@ The official Flutter SDK for [Stream Agents](https://getstream.io/agents/docs/).
 - Sample apps: [`flutter_assistant`](examples/flutter_assistant) (Juno, a complete assistant with chat, voice, device tools, connectors, and generative UI), [`flutter_demo`](examples/flutter_demo) (a compact chat and voice demo with device tools), and [`widgetbook`](examples/widgetbook) (an interactive catalog of every UI widget)
 - [`stream-flutter` agent skill](https://getstream.io/agent-skills/docs/skills/stream-flutter/): teaches Claude Code, Cursor or Codex to build with this SDK. Add it with `getstream skills stream-flutter`, or start from [getstream.io/SKILL.md](https://getstream.io/SKILL.md)
 - [MCP server](https://getstream.io/cli/docs/mcp/): gives your coding agent access to your Stream apps
-
-
-## Why Stream Agents on Flutter?
-
-- **AI-native Material 3 widgets.** Streaming Markdown, math, code blocks, collapsible reasoning, tool approvals, OAuth prompts, and GLSL voice visualizers out of the box.
-- **Chat, voice, and camera in one session.** Switch between typing and a live voice + vision call with one continuous transcript and shared tools.
-- **Streaming Generative UI.** Stream interactive OpenUI and A2UI cards, charts, forms, and your own Flutter widgets directly into chat or voice.
-- **On-device tools & OAuth connectors.** Run local Dart tools for private device data with built-in approval cards, and sign in to third-party connectors while tokens stay sealed on your backend.
-- **Modular & production-ready.** Automatic WebSocket resumption, conversation history, zero WebRTC in chat-only apps (`stream_agents_ui`), and a pure-Dart core (`stream_agents_core`) running across iOS, Android, web, and desktop.
-
-## UI Components
-
-Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, or customize any slot with builders and `AITheme` / `VoiceTheme`:
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/images/chat.png" alt="Chat UI with live reasoning, Markdown tables, and syntax-highlighted Dart code blocks" width="260" /><br />
-      <strong>Chat, Reasoning &amp; Markdown</strong><br />
-      <sub>Streaming text, collapsible reasoning, tables, LaTeX math, code blocks, dictation &amp; attachments</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/images/tools.png" alt="On-device tool calls, OAuth connector sign-in card, and human-in-the-loop approval card" width="260" /><br />
-      <strong>Tools, Approvals &amp; OAuth</strong><br />
-      <sub>Device tools, human-in-the-loop approval cards, and in-chat connector sign-in</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/images/voice.png" alt="Real-time VoiceView with GLSL VoiceGlow visualization, live captions, tool activity, and call controls" width="260" /><br />
-      <strong>Real-Time Voice &amp; Vision</strong><br />
-      <sub>GLSL-backed <code>VoiceGlow</code> / <code>VoiceWave</code>, live captions, tool activity &amp; camera vision</sub>
-    </td>
-  </tr>
-</table>
-
-Explore every public widget interactively — with zero network or WebRTC setup — in [`examples/widgetbook`](examples/widgetbook).
 
 ## Generative UI
 
