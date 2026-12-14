@@ -28,10 +28,8 @@
 - `AgentSessionController.retry` acts on the error shown: it sends again a question that failed to
   send, loads again older messages that failed to load, and otherwise opens the session again. An
   error trying again cannot help with (`canRetry` false) is dismissed instead.
-- `AITranslations` has two new texts to supply: `agentCouldNotAnswer` and `dismiss`.
 - A send that failed while offline shows in the error banner, with Retry and Dismiss, rather than
   in `OfflineBanner`.
-- `AIStatusBanner.onAction` is optional: the banner shows no action button without it.
 
 Migrating:
 
@@ -95,6 +93,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
+- `AIStatusBanner.onAction` is optional: the banner shows no action button without it.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded. With `allowSendWhileGenerating`, there is no stop button.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
