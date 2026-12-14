@@ -21,6 +21,8 @@
   geography that came in through another, is sent once more to the region the router names, and
   every request and socket after it goes straight there. Only a backend on `Backend.defaultUrl`
   moves; one set to `Backend.regionUrl` gets the error back.
+- `maxDurationSeconds` on the generated session requests and `Session`, the router's cap on a voice
+  call's length, and the `alone`, `max_duration` and `idle` reasons a session can end for.
 
 ## 0.9.0
 
