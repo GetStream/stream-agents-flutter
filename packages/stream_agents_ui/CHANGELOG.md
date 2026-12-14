@@ -15,6 +15,8 @@
 
 ✅ Added
 
+- Direct `tools:` parameter on `AgentSessionController`, merged with `SessionOptions.tools` so
+  registering client tools no longer requires wrapping them in `SessionOptions`.
 - `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
   `DefaultAITranslations`: every text the chat views draw or read out, for an app to translate.
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an

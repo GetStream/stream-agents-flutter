@@ -1,5 +1,15 @@
 ## Upcoming
 
+💥 Breaking
+
+- `AgentTool` parameters now use typed `ToolParam` maps (`ToolParam.string`, `.integer`, `.number`,
+  `.boolean`, `.list`, `.object`, and `.raw`), replacing `AgentTool.strings(...)` and raw schema
+  maps; `ToolParam` marks parameters required by default.
+- `ToolApproval` now takes `title` as a positional parameter (`const ToolApproval('...')`).
+- `StreamAgents.chat`, `StreamAgents.voice`, `Agent.chat`, `Agent.voice`, and `Sessions.create`
+  now take named `{List<AgentTool> tools, SessionOptions options}` parameters instead of a single
+  positional `SessionOptions`.
+
 🔄 Changed
 
 - A reply whose tools are still running stays `Responding` until the agent continues it.
@@ -13,6 +23,8 @@
 
 ✅ Added
 
+- `ToolParam` and `ToolArguments` (with typed accessors like `string`, `integer`, `number`,
+  `boolean`, `strings`, and `object`), plus synchronous `FutureOr` support for `AgentTool` handlers.
 - `UnreadablePhotosException`: photos attached to a message that could not be read.
 - `Conversation.isOnCall`: whether the agent is on the session's call.
 - `AgentTool.timeout` and `SessionOptions.toolTimeout`, to give a tool, or a session's tools,
