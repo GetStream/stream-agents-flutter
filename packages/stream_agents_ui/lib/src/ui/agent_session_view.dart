@@ -429,7 +429,10 @@ class AgentSessionView extends StatelessWidget {
     );
 
     final effectiveBg = backgroundColor ?? colors.backgroundApp;
-    return ColoredBox(color: effectiveBg, child: layout);
+    return ColoredBox(
+      color: effectiveBg,
+      child: ComposerFadeColor(color: effectiveBg, child: layout),
+    );
   }
 }
 

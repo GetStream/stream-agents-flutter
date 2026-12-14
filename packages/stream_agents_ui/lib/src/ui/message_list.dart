@@ -499,24 +499,29 @@ class _MessageListState extends State<MessageList> {
         child: Builder(
           builder: (context) => Padding(
             padding: _effectivePadding(context),
-            child: Column(
-              children: [
-                // Centered in the room left, and scrollable once it outgrows it, as when the
-                // composer grows taller than the room the empty state was laid out for.
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => SingleChildScrollView(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                        child: Center(
-                          child: widget.emptyContent ?? const DefaultSessionEmptyState(),
+            // The inset is taken as padding, so what's inside doesn't take it again.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: Column(
+                children: [
+                  // Centered in the room left, and scrollable once it outgrows it, as when the
+                  // composer grows taller than the room the empty state was laid out for.
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                          child: Center(
+                            child: widget.emptyContent ?? const DefaultSessionEmptyState(),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                ?widget.footer,
-              ],
+                  ?widget.footer,
+                ],
+              ),
             ),
           ),
         ),
@@ -616,7 +621,8 @@ class _MessageListState extends State<MessageList> {
 
           return Stack(
             children: [
-              scrollView,
+              // The inset is taken as padding, so the turns don't take it again.
+              MediaQuery.removePadding(context: context, removeBottom: true, child: scrollView),
               ValueListenableBuilder<bool>(
                 valueListenable: _endInView,
                 builder: (context, endInView, _) {

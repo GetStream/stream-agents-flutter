@@ -12,7 +12,7 @@ import 'brand_theme.dart';
 import 'smooth_size.dart';
 import 'voice_screen.dart';
 
-/// One conversation: the messages, the frosted composer, and the way into voice mode.
+/// One conversation: the messages, the composer floating over them, and the way into voice mode.
 ///
 /// Backed by [AgentSessionController] (via [AgentChat]), which opens a new session lazily on draft
 /// and deletes it if left unsent, attaches progressively to existing sessions so history renders
@@ -109,7 +109,10 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           child: showInitialLoader
-              ? const Center(child: CircularProgressIndicator.adaptive())
+              ? const SafeArea(
+                  top: false,
+                  child: Center(child: CircularProgressIndicator.adaptive()),
+                )
               : NotificationListener<ScrollUpdateNotification>(
                   onNotification: (notification) {
                     if (notification.dragDetails != null) {
@@ -153,7 +156,7 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  /// The starters, status/error pills, and frosted composer over the bottom of the conversation.
+  /// The starters, status/error pills, and composer over the bottom of the conversation.
   Widget _composerBar({
     required AgentSessionSnapshot snapshot,
     required bool isWelcoming,

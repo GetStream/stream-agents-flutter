@@ -216,7 +216,7 @@ class MessageComposer extends StatefulWidget {
 
   /// Whether to wrap the composer in a bottom [SafeArea]. Defaults to `true`.
   ///
-  /// The fade behind the composer reaches down through the safe area either way.
+  /// The fade behind the composer reaches down through the safe area with it.
   final bool safeArea;
 
   /// Space around the field, within the fade behind it.
@@ -615,17 +615,39 @@ class _MessageComposerState extends State<MessageComposer> {
       content = SafeArea(top: false, child: content);
     }
     return Stack(
+      fit: StackFit.passthrough,
       children: [
-        Positioned.fill(child: _Fade(color: context.streamColorScheme.backgroundElevation1)),
+        Positioned.fill(
+          child: _Fade(
+            color: ComposerFadeColor.maybeOf(context) ?? context.streamColorScheme.backgroundApp,
+          ),
+        ),
         content,
       ],
     );
   }
 }
 
-// What scrolls on beneath the composer, as in a FloatingComposer, fades out behind its field:
-// from transparent at the composer's top to opaque halfway down, and opaque on to the bottom of
-// the screen.
+/// The color of the page below a [MessageComposer], which what scrolls beneath it fades into, for
+/// a page that isn't `backgroundApp`.
+class ComposerFadeColor extends InheritedWidget {
+  /// Fades the [MessageComposer]s below into [color].
+  const ComposerFadeColor({super.key, required this.color, required super.child});
+
+  /// The color of the page.
+  final Color color;
+
+  /// The color of the closest [ComposerFadeColor] above [context], if any.
+  static Color? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ComposerFadeColor>()?.color;
+
+  @override
+  bool updateShouldNotify(ComposerFadeColor oldWidget) => color != oldWidget.color;
+}
+
+// What scrolls on beneath the composer, as in a FloatingComposer, goes on under its field and
+// fades out into the page there: clear at the composer's top, mostly hidden by 40% of the way
+// down and gone at the bottom of the screen.
 class _Fade extends StatelessWidget {
   const _Fade({required this.color});
 
@@ -644,8 +666,8 @@ class _Fade extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [color.withValues(alpha: 0), color],
-                stops: const [0, 0.5],
+                colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.85), color],
+                stops: const [0, 0.4, 1],
               ),
             ),
           ),
