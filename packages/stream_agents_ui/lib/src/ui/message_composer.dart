@@ -457,7 +457,14 @@ class _MessageComposerState extends State<MessageComposer> {
         children: [
           ?leading,
           Expanded(
-            child: field(EdgeInsetsDirectional.fromSTEB(leading == null ? 16 : 0, 14, 8, 14)),
+            child: field(
+              EdgeInsetsDirectional.fromSTEB(
+                leading == null ? 16 : 0,
+                14,
+                trailing == null && dictation == null ? 16 : 8,
+                14,
+              ),
+            ),
           ),
           ?dictation,
           ?trailing,
