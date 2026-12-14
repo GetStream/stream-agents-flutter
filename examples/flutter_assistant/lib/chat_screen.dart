@@ -244,7 +244,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: MessageComposer(
                   session: _chat.controller,
                   safeArea: false,
-                  trailing: StreamButton.icon(
+                  trailingBuilder: (context, _) => StreamButton.icon(
                     tooltip: 'Talk to Juno',
                     onPressed: _talk,
                     icon: const Icon(Icons.graphic_eq),

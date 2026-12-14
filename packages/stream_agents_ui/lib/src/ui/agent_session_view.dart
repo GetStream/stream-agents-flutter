@@ -401,7 +401,9 @@ class AgentSessionView extends StatelessWidget {
         else
           MessageComposer(
             session: controller,
-            trailing: composerTrailingBuilder?.call(context),
+            trailingBuilder: composerTrailingBuilder == null
+                ? null
+                : (context, _) => composerTrailingBuilder!(context),
             enableAttachments: enableAttachments,
             onPickAttachments: onPickAttachments,
             onDictate: onDictate,

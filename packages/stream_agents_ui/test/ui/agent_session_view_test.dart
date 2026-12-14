@@ -436,8 +436,8 @@ void main() {
                     ),
                     messageComposerBuilder: (_, _) => MessageComposer(
                       session: slotPreview,
-                      leading: const Icon(Icons.attach_file_rounded),
-                      trailing: IconButton(
+                      leadingBuilder: (_, _) => const Icon(Icons.attach_file_rounded),
+                      trailingBuilder: (_, _) => IconButton(
                         tooltip: 'Start voice',
                         onPressed: () => voiceTapped = true,
                         icon: const Icon(Icons.bolt_rounded),

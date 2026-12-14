@@ -12,6 +12,7 @@ import 'ai_translations.dart';
 import 'composer_attach_menu.dart';
 import 'composer_media_picker.dart';
 import 'composer_theme.dart';
+import 'message_composer_props.dart';
 
 /// Picks the photos for [MessageComposerAttachButton]'s Photos item in place of the system photo
 /// picker.
@@ -36,6 +37,16 @@ class MessageComposerAttachButton extends StatefulWidget {
     this.onPickAttachments,
     this.enabled = true,
   });
+
+  /// Creates a [MessageComposerAttachButton] for the composer [props] describe, as
+  /// [MessageComposer] does for its field.
+  MessageComposerAttachButton.fromProps(MessageComposerComponentProps props, {Key? key})
+    : this(
+        key: key,
+        controller: props.controller,
+        onPickAttachments: props.onPickAttachments,
+        enabled: props.isEnabled,
+      );
 
   /// The composer the photos and the chosen chat option go to.
   final MessageComposerController controller;
@@ -209,25 +220,30 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
     final link = anchor ?? _ownLink;
     final iconColor = ComposerTheme.of(context).iconColor ?? context.streamColorScheme.textPrimary;
 
-    Widget button = Tooltip(
-      message: AITranslations.of(context).addAttachment,
-      child: InkResponse(
-        onTap: _canOpen ? _toggle : null,
-        radius: 16,
-        child: SizedBox.square(
-          dimension: 48,
-          child: Center(
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: _isOpen ? context.streamColorScheme.backgroundSelected : null,
-                shape: const CircleBorder(),
-              ),
-              child: SizedBox.square(
-                dimension: 32,
-                child: Icon(
-                  _isOpen ? context.streamIcons.xmark : context.streamIcons.plus,
-                  size: 20,
-                  color: iconColor,
+    final translations = AITranslations.of(context);
+    Widget button = Semantics(
+      button: true,
+      enabled: _canOpen,
+      child: Tooltip(
+        message: _isOpen ? translations.dismiss : translations.addAttachment,
+        child: InkResponse(
+          onTap: _canOpen ? _toggle : null,
+          radius: 16,
+          child: SizedBox.square(
+            dimension: 48,
+            child: Center(
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: _isOpen ? context.streamColorScheme.backgroundSelected : null,
+                  shape: const CircleBorder(),
+                ),
+                child: SizedBox.square(
+                  dimension: 32,
+                  child: Icon(
+                    _isOpen ? context.streamIcons.xmark : context.streamIcons.plus,
+                    size: 20,
+                    color: iconColor,
+                  ),
                 ),
               ),
             ),

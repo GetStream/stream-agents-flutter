@@ -12,8 +12,9 @@ import 'ai_translations.dart';
 import 'composer_attach_button.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
+import 'composer_send_button.dart';
 import 'composer_theme.dart';
-import 'contrast.dart';
+import 'message_composer_props.dart';
 import 'token_text_selection.dart';
 
 /// Callback invoked when the user submits a message from a standalone [MessageComposer].
@@ -27,18 +28,28 @@ typedef AIComposerSendCallback =
 /// removal chips, selectable [ChatOption] chips (such as `"Think harder"`), a pluggable
 /// [onDictate] speech hook, and an optional [inputWrapper].
 ///
-/// Its field holds a [MessageComposerAttachButton] at its start and the send button at its end.
-/// Empty and unfocused, the field is one line with the buttons beside the text; focused or
-/// holding something, the text spans the field and the buttons sit in a row below it.
+/// Its field holds a [MessageComposerAttachButton] at its start and a [MessageComposerSendButton]
+/// at its end. Empty and unfocused, the field is one line with the buttons beside the text;
+/// focused or holding something, the text spans the field and the buttons sit in a row below it.
 ///
-/// Four slots take a widget of the app's own:
+/// Four slots build a widget of the app's own from what the composer hands them, its
+/// [MessageComposerComponentProps]:
 ///
-/// * [leading] and [trailing] sit before and after the field, such as an app's button into voice;
-/// * [inputLeading] and [inputTrailing] replace the attach button and the send button inside the
-///   field.
+/// * [leadingBuilder] and [trailingBuilder] build what sits before and after the field, such as an
+///   app's button into voice, and are empty by default;
+/// * [inputLeadingBuilder] and [inputTrailingBuilder] build what sits at the start and end of the
+///   field, in place of the attach button and the send button.
 ///
-/// To move the attach button out of the field, put a [MessageComposerAttachButton] in [leading]
-/// and set [enableAttachments] to `false`.
+/// A builder that returns `null` leaves its slot empty. To move the attach button out of the
+/// field:
+///
+/// ```dart
+/// MessageComposer(
+///   session: session,
+///   leadingBuilder: (context, props) => MessageComposerAttachButton.fromProps(props),
+///   inputLeadingBuilder: (context, props) => null,
+/// )
+/// ```
 class MessageComposer extends StatefulWidget {
   /// Creates a [MessageComposer] bound directly to an [AgentSessionController].
   const MessageComposer({
@@ -48,10 +59,10 @@ class MessageComposer extends StatefulWidget {
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
-    this.leading,
-    this.trailing,
-    this.inputLeading,
-    this.inputTrailing,
+    this.leadingBuilder,
+    this.trailingBuilder,
+    this.inputLeadingBuilder,
+    this.inputTrailingBuilder,
     this.inputWrapper,
     this.hintText,
     this.focusNode,
@@ -78,10 +89,10 @@ class MessageComposer extends StatefulWidget {
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
-    this.leading,
-    this.trailing,
-    this.inputLeading,
-    this.inputTrailing,
+    this.leadingBuilder,
+    this.trailingBuilder,
+    this.inputLeadingBuilder,
+    this.inputTrailingBuilder,
     this.inputWrapper,
     this.hintText,
     this.focusNode,
@@ -109,15 +120,15 @@ class MessageComposer extends StatefulWidget {
   /// Stop callback when constructed via [MessageComposer.standalone].
   final VoidCallback? onStop;
 
-  /// Whether the field shows its [MessageComposerAttachButton] when there is no [inputLeading].
-  /// Defaults to `true`.
+  /// Whether the field shows its [MessageComposerAttachButton] when there is no
+  /// [inputLeadingBuilder]. Defaults to `true`.
   ///
   /// The chat options are chosen from that button's menu, so `false` hides them too, unless the
   /// app places the button elsewhere.
   final bool enableAttachments;
 
   /// Picks the photos for the attach menu's Photos item in place of the system photo picker, such
-  /// as a picker of the app's own.
+  /// as a picker of the app's own. The slots get it as [MessageComposerComponentProps.onPickAttachments].
   final AIAttachmentPicker? onPickAttachments;
 
   /// Optional pluggable speech-to-text dictation callback. Renders a microphone button when
@@ -127,18 +138,18 @@ class MessageComposer extends StatefulWidget {
   /// Whether [onDictate] is actively recording dictation (highlights the mic button).
   final bool isDictating;
 
-  /// A widget before the field, such as a [MessageComposerAttachButton] moved out of it.
-  final Widget? leading;
+  /// Builds what sits before the field, such as a [MessageComposerAttachButton] moved out of it.
+  /// Empty by default.
+  final MessageComposerSlotBuilder<MessageComposerLeadingProps>? leadingBuilder;
 
-  /// A widget after the field, such as an app's button into voice.
-  final Widget? trailing;
+  /// Builds what sits after the field, such as an app's button into voice. Empty by default.
+  final MessageComposerSlotBuilder<MessageComposerTrailingProps>? trailingBuilder;
 
-  /// The widget at the start of the field, in place of its [MessageComposerAttachButton].
-  final Widget? inputLeading;
+  /// Builds what sits at the start of the field, in place of its [MessageComposerAttachButton].
+  final MessageComposerSlotBuilder<MessageComposerInputLeadingProps>? inputLeadingBuilder;
 
-  /// The widget at the end of the field, in place of its send button, which turns into a stop
-  /// button while the agent replies.
-  final Widget? inputTrailing;
+  /// Builds what sits at the end of the field, in place of its [MessageComposerSendButton].
+  final MessageComposerSlotBuilder<MessageComposerInputTrailingProps>? inputTrailingBuilder;
 
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
   final Widget Function(BuildContext context, Widget child)? inputWrapper;
@@ -191,12 +202,10 @@ class _MessageComposerState extends State<MessageComposer> {
   bool get _isEnabled => widget.enabled ?? widget.session?.canSend ?? true;
 
   late final ValueNotifier<bool> _enabledNotifier;
-  late final ValueNotifier<bool> _hasContentNotifier;
   late final ValueNotifier<bool> _isGeneratingNotifier;
   late final ValueNotifier<bool> _expandedNotifier;
   late final ValueNotifier<List<ComposerAttachment>> _attachmentsNotifier;
   late final ValueNotifier<ChatOption?> _selectedOptionNotifier;
-  late final Listenable _actionListenable;
   late final Listenable _controlsEnabledListenable;
 
   FocusNode? _ownFocusNode;
@@ -222,16 +231,10 @@ class _MessageComposerState extends State<MessageComposer> {
     super.initState();
     final composer = _composer;
     _enabledNotifier = ValueNotifier<bool>(_isEnabled);
-    _hasContentNotifier = ValueNotifier<bool>(composer.hasContent);
     _isGeneratingNotifier = ValueNotifier<bool>(composer.isGenerating);
     _expandedNotifier = ValueNotifier<bool>(_isExpanded);
     _attachmentsNotifier = ValueNotifier<List<ComposerAttachment>>(composer.attachments);
     _selectedOptionNotifier = ValueNotifier<ChatOption?>(composer.selectedChatOption);
-    _actionListenable = Listenable.merge([
-      _hasContentNotifier,
-      _isGeneratingNotifier,
-      _enabledNotifier,
-    ]);
     _controlsEnabledListenable = Listenable.merge([_isGeneratingNotifier, _enabledNotifier]);
     composer.addListener(_syncComposerState);
     widget.session?.addListener(_syncSessionState);
@@ -266,7 +269,6 @@ class _MessageComposerState extends State<MessageComposer> {
     _focusNode.removeListener(_syncExpanded);
     _ownFocusNode?.dispose();
     _enabledNotifier.dispose();
-    _hasContentNotifier.dispose();
     _isGeneratingNotifier.dispose();
     _expandedNotifier.dispose();
     _attachmentsNotifier.dispose();
@@ -276,7 +278,6 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _syncComposerState() {
     final composer = _composer;
-    _hasContentNotifier.value = composer.hasContent;
     _isGeneratingNotifier.value = composer.isGenerating;
     _attachmentsNotifier.value = composer.attachments;
     _selectedOptionNotifier.value = composer.selectedChatOption;
@@ -343,51 +344,34 @@ class _MessageComposerState extends State<MessageComposer> {
     final iconColor = composerTheme.iconColor ?? defaults.iconColor;
     final textStyle = defaults.textStyle.merge(composerTheme.textStyle);
     final placeholderStyle = defaults.placeholderStyle.merge(composerTheme.placeholderStyle);
-    final sendColor = composerTheme.sendButtonBackgroundColor ?? defaults.sendButtonBackgroundColor;
-    final actionFg =
-        composerTheme.sendButtonIconColor ??
-        switch (composerTheme.sendButtonBackgroundColor) {
-          final background? => contrastingForeground(background),
-          null => defaults.sendButtonIconColor,
-        };
-
-    final inputLeading = switch (widget.inputLeading) {
-      final custom? => custom,
-      null when widget.enableAttachments => ValueListenableBuilder<bool>(
-        valueListenable: _enabledNotifier,
-        builder: (context, isEnabled, _) => MessageComposerAttachButton(
-          controller: composer,
-          onPickAttachments: widget.onPickAttachments,
-          enabled: isEnabled,
-        ),
-      ),
-      null => null,
-    };
-    final keyedInputLeading = inputLeading == null
-        ? null
-        : KeyedSubtree(key: _inputLeadingKey, child: inputLeading);
-
-    final inputTrailing = KeyedSubtree(
-      key: _inputTrailingKey,
-      child:
-          widget.inputTrailing ??
-          ListenableBuilder(
-            listenable: _actionListenable,
-            builder: (context, _) {
-              final isGenerating = _isGeneratingNotifier.value;
-              final canSendNow =
-                  _hasContentNotifier.value && (!isGenerating || widget.allowSendWhileGenerating);
-              return ComposerActionButton(
-                isGenerating: isGenerating && !widget.allowSendWhileGenerating,
-                canSend: canSendNow && _enabledNotifier.value,
-                color: sendColor,
-                foregroundColor: actionFg,
-                onSend: _handleSend,
-                onStop: _handleStop,
-              );
-            },
-          ),
+    MessageComposerComponentProps props() => MessageComposerComponentProps(
+      controller: composer,
+      onSendPressed: _handleSend,
+      onStopPressed: _handleStop,
+      onPickAttachments: widget.onPickAttachments,
+      focusNode: _focusNode,
+      isEnabled: _enabledNotifier.value,
+      allowSendWhileGenerating: widget.allowSendWhileGenerating,
     );
+
+    Widget? inputLeading() {
+      final slotProps = MessageComposerInputLeadingProps.from(props());
+      final child = switch (widget.inputLeadingBuilder) {
+        final build? => build(context, slotProps),
+        null when widget.enableAttachments => MessageComposerAttachButton.fromProps(slotProps),
+        null => null,
+      };
+      return child == null ? null : KeyedSubtree(key: _inputLeadingKey, child: child);
+    }
+
+    Widget inputTrailing() {
+      final slotProps = MessageComposerInputTrailingProps.from(props());
+      final child = switch (widget.inputTrailingBuilder) {
+        final build? => build(context, slotProps),
+        null => MessageComposerSendButton(props: slotProps),
+      };
+      return KeyedSubtree(key: _inputTrailingKey, child: child ?? const SizedBox.shrink());
+    }
 
     final dictation = switch (widget.onDictate) {
       final dictate? => ListenableBuilder(
@@ -428,6 +412,8 @@ class _MessageComposerState extends State<MessageComposer> {
                 hintStyle: placeholderStyle,
                 border: InputBorder.none,
                 isDense: true,
+                // Desktop's compact density would take 8 off the field's height.
+                visualDensity: VisualDensity.standard,
                 contentPadding: contentPadding,
               ),
               onSubmitted: widget.textInputAction == TextInputAction.send
@@ -444,22 +430,22 @@ class _MessageComposerState extends State<MessageComposer> {
       ),
     );
 
-    // Figma's one-line field: the text 14 from its top and bottom, beside the buttons.
-    Widget oneLine() => Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        ?keyedInputLeading,
-        Expanded(
-          child: field(
-            EdgeInsetsDirectional.fromSTEB(keyedInputLeading == null ? 16 : 0, 14, 8, 14),
+    Widget oneLine() {
+      final leading = inputLeading();
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          ?leading,
+          Expanded(
+            child: field(EdgeInsetsDirectional.fromSTEB(leading == null ? 16 : 0, 14, 8, 14)),
           ),
-        ),
-        ?dictation,
-        inputTrailing,
-      ],
-    );
+          ?dictation,
+          inputTrailing(),
+        ],
+      );
+    }
 
-    // Figma's two-row field: the text 12 from the top, the buttons in a 48 high row below it.
+    // Figma's text area is 12 above a line padded by 2, so the text sits 14 from the top.
     Widget twoRows() => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -467,7 +453,7 @@ class _MessageComposerState extends State<MessageComposer> {
         field(const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 2)),
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
-          child: Row(children: [?keyedInputLeading, const Spacer(), ?dictation, inputTrailing]),
+          child: Row(children: [?inputLeading(), const Spacer(), ?dictation, inputTrailing()]),
         ),
       ],
     );
@@ -522,9 +508,9 @@ class _MessageComposerState extends State<MessageComposer> {
                           ),
                         ),
                 ),
-                ValueListenableBuilder<bool>(
-                  valueListenable: _expandedNotifier,
-                  builder: (context, isExpanded, _) => isExpanded ? twoRows() : oneLine(),
+                ListenableBuilder(
+                  listenable: Listenable.merge([_expandedNotifier, _enabledNotifier]),
+                  builder: (context, _) => _expandedNotifier.value ? twoRows() : oneLine(),
                 ),
               ],
             ),
@@ -533,29 +519,31 @@ class _MessageComposerState extends State<MessageComposer> {
       ),
     );
 
+    // The menu anchors to the field itself, inside any wrapper's own padding.
+    inputPill = CompositedTransformTarget(link: _pillLink, child: inputPill);
     if (widget.inputWrapper case final wrap?) {
       inputPill = wrap(context, inputPill);
     }
-    inputPill = CompositedTransformTarget(link: _pillLink, child: inputPill);
-
-    final row = Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: 8,
-      children: [
-        ?widget.leading,
-        Expanded(child: inputPill),
-        ?widget.trailing,
-      ],
-    );
 
     Widget content = Padding(
       padding: widget.padding,
       child: ValueListenableBuilder<bool>(
         valueListenable: _enabledNotifier,
-        child: row,
-        builder: (context, isEnabled, child) => IgnorePointer(
+        child: inputPill,
+        builder: (context, isEnabled, inputPill) => IgnorePointer(
           ignoring: !isEnabled,
-          child: Opacity(opacity: isEnabled ? 1 : 0.5, child: child),
+          child: Opacity(
+            opacity: isEnabled ? 1 : 0.5,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 8,
+              children: [
+                ?widget.leadingBuilder?.call(context, MessageComposerLeadingProps.from(props())),
+                Expanded(child: inputPill!),
+                ?widget.trailingBuilder?.call(context, MessageComposerTrailingProps.from(props())),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -588,12 +576,6 @@ class _ComposerDefaults extends ComposerThemeData {
 
   @override
   Color get iconColor => _colors.textPrimary;
-
-  @override
-  Color get sendButtonBackgroundColor => _colors.accentPrimary;
-
-  @override
-  Color get sendButtonIconColor => _colors.textOnAccent;
 
   @override
   Color get chatOptionBackgroundColor => _colors.backgroundInverse;

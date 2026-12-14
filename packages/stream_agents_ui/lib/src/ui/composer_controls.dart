@@ -31,28 +31,33 @@ class ComposerActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!isGenerating && !canSend) return const SizedBox.shrink();
+    final label = isGenerating
+        ? AITranslations.of(context).stopGenerating
+        : AITranslations.of(context).sendMessage;
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 6, 6, 6),
       child: Semantics(
         button: true,
-        label: isGenerating
-            ? AITranslations.of(context).stopGenerating
-            : AITranslations.of(context).sendMessage,
-        child: Material(
-          color: color,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: isGenerating ? onStop : onSend,
-            child: SizedBox.square(
-              dimension: 36,
-              child: Center(
-                child: Icon(
-                  isGenerating
-                      ? context.streamIcons.recordingStopFill
-                      : context.streamIcons.arrowUp,
-                  size: 20,
-                  color: foregroundColor,
+        label: label,
+        child: Tooltip(
+          message: label,
+          excludeFromSemantics: true,
+          child: Material(
+            color: color,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: isGenerating ? onStop : onSend,
+              child: SizedBox.square(
+                dimension: 36,
+                child: Center(
+                  child: Icon(
+                    isGenerating
+                        ? context.streamIcons.recordingStopFill
+                        : context.streamIcons.arrowUp,
+                    size: 20,
+                    color: foregroundColor,
+                  ),
                 ),
               ),
             ),

@@ -62,7 +62,7 @@ void main() {
     await _pumpComposer(tester, composer);
     await _openMenu(tester);
 
-    final button = tester.getRect(find.byTooltip('Add attachments'));
+    final button = tester.getRect(find.byTooltip('Dismiss'));
     final camera = tester.getRect(find.text('Camera'));
     final photos = tester.getRect(find.text('Photos'));
     final option = tester.getRect(find.text('Think harder'));

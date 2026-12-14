@@ -406,7 +406,7 @@ void main() {
           home: Scaffold(
             body: MessageComposer.standalone(
               controller: composerCtrl,
-              trailing: Builder(
+              trailingBuilder: (_, _) => Builder(
                 builder: (_) {
                   slotBuilds++;
                   return const Icon(Icons.bolt_rounded);

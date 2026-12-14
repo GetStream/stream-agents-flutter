@@ -32,12 +32,20 @@
 | `suggestionBorderColor` | gone: suggestions have no edge |
 
 - The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it, and no longer takes a second color from a brand's `ColorScheme.secondary`. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
-- `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Put the app's own button in `MessageComposer.trailing`, or build it with the new `AgentSessionView.composerTrailingBuilder`.
+- `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Build the app's own button with `MessageComposer.trailingBuilder`, or with the new `AgentSessionView.composerTrailingBuilder`.
 - `MessageComposer`'s `+` button opens the attach menu of the Agent SDK design rather than a bottom sheet: Camera, where the device has one, then Photos, then the chat options, opening above the field with its first items nearest the button. Tapping the button again or anywhere outside, or going back, closes the menu.
 - The `+` button shows by default, and Photos opens the system photo picker for up to what the composer still takes, with no library permission, and Camera the camera, through `image_picker`. An app drops its own picker, or passes it as `onPickAttachments` to use it for Photos instead. Set `enableAttachments: false`, on `MessageComposer` or `AgentSessionView`, to show no `+` button.
 - `stream_agents_ui` depends on `image_picker` and `device_info_plus`. For Camera, an app sets `NSCameraUsageDescription` in its `Info.plist`.
 - `MessageComposer` follows the Agent SDK design's field: the `+` button sits at its start and the send button at its end, inside it. The `+` is a 32 icon button with no fill or edge that shows a cross on `backgroundSelected` while its menu is open; `ComposerThemeData.attachmentButtonBackgroundColor` is gone with its fill. Empty and unfocused, the field is one line; focused or holding something, its text spans it and the buttons sit in a row below.
-- `MessageComposer.leading` sits before the field next to the `+` button rather than in its place. Its new `inputLeading` and `inputTrailing` replace the `+` and the send button inside the field. To put the `+` outside the field, place a `MessageComposerAttachButton` in `leading` and set `enableAttachments: false`.
+- `MessageComposer.leading` and `trailing` are now `leadingBuilder` and `trailingBuilder`, which build their widget from the composer's `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node and whether it is enabled. `leadingBuilder` sits before the field next to the `+` button rather than in its place. A builder that returns `null` leaves its slot empty.
+
+```dart
+// Before
+MessageComposer(session: session, trailing: voiceButton)
+
+// After
+MessageComposer(session: session, trailingBuilder: (context, props) => voiceButton)
+```
 - `AITranslations.options` and `addPhotos` are gone, for `camera` and `photos`: the `+` button reads `addAttachment` whether or not there are chat options.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
@@ -123,9 +131,15 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - A failed load of older messages shows in the error banner.
 - `AgentSessionView.composerTrailingBuilder`, which builds a widget placed after the default
   composer's field.
-- `MessageComposerAttachButton`, the composer's `+` button with its attach menu, for an app to
-  place where it wants, and `MessageComposer.inputLeading` and `inputTrailing`, the widgets at the
-  start and end of the field.
+- `MessageComposer.inputLeadingBuilder` and `inputTrailingBuilder`, which build what sits at the start and end of the field in place of the `+` and send buttons, from `MessageComposerInputLeadingProps` and `MessageComposerInputTrailingProps`. The default buttons are public, `MessageComposerAttachButton` and `MessageComposerSendButton`, for an app to place where it wants. To put the `+` outside the field:
+
+```dart
+MessageComposer(
+  session: session,
+  leadingBuilder: (context, props) => MessageComposerAttachButton.fromProps(props),
+  inputLeadingBuilder: (context, props) => null,
+)
+```
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
