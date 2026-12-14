@@ -8,7 +8,8 @@ import 'message_composer.dart';
 /// Builds the widget in one of [MessageComposer]'s slots from what the composer hands it.
 ///
 /// It runs again whenever the composer's controller changes, so it can read `props.controller`
-/// directly. Return `null` to leave the slot empty.
+/// directly. That includes every keystroke, so keep it light: build widgets, and leave work such
+/// as loading data to them. Return `null` to leave the slot empty.
 typedef MessageComposerSlotBuilder<T extends MessageComposerComponentProps> =
     Widget? Function(BuildContext context, T props);
 

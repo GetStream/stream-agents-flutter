@@ -40,8 +40,9 @@ typedef AIComposerSendCallback =
 /// * [inputLeadingBuilder] and [inputTrailingBuilder] build what sits at the start and end of the
 ///   field, in place of the attach button and the send button.
 ///
-/// The builders run again whenever the composer's controller changes, so they can read
-/// `props.controller` directly. A builder that returns `null` leaves its slot empty.
+/// The builders run again whenever the composer's controller changes, every keystroke included,
+/// so they can read `props.controller` directly and should stay light. A builder that returns
+/// `null` leaves its slot empty.
 ///
 /// To move the attach button out of the field:
 ///
