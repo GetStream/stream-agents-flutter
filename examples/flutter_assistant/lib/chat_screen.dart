@@ -244,7 +244,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: MessageComposer(
                   session: _chat.controller,
                   safeArea: false,
-                  inputTrailingBuilder: (context, _) => _VoiceButton(onPressed: _talk),
+                  trailingBuilder: (context, _) => _VoiceButton(onPressed: _talk),
                 ),
               ),
             ),

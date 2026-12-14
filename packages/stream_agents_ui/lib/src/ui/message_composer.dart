@@ -38,9 +38,9 @@ typedef AIComposerSendCallback =
 /// Two slots in the field build a widget of the app's own from what the composer hands them, its
 /// [MessageComposerComponentProps]:
 ///
-/// * [inputLeadingBuilder] builds what sits at the start of the field, in place of the attach
+/// * [leadingBuilder] builds what sits at the start of the field, in place of the attach
 ///   button;
-/// * [inputTrailingBuilder] builds what sits in the send button's place while there is nothing to
+/// * [trailingBuilder] builds what sits in the send button's place while there is nothing to
 ///   send and the agent isn't replying, such as an app's button into voice. It is empty by
 ///   default, and the send and stop buttons always take its place when they show.
 ///
@@ -53,7 +53,7 @@ typedef AIComposerSendCallback =
 /// ```dart
 /// MessageComposer(
 ///   session: session,
-///   inputTrailingBuilder: (context, props) => IconButton(
+///   trailingBuilder: (context, props) => IconButton(
 ///     icon: const Icon(Icons.graphic_eq),
 ///     onPressed: openVoiceMode,
 ///   ),
@@ -80,8 +80,8 @@ class MessageComposer extends StatefulWidget {
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
-    this.inputLeadingBuilder,
-    this.inputTrailingBuilder,
+    this.leadingBuilder,
+    this.trailingBuilder,
     this.inputWrapper,
     this.hintText,
     this.focusNode,
@@ -108,8 +108,8 @@ class MessageComposer extends StatefulWidget {
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
-    this.inputLeadingBuilder,
-    this.inputTrailingBuilder,
+    this.leadingBuilder,
+    this.trailingBuilder,
     this.inputWrapper,
     this.hintText,
     this.focusNode,
@@ -139,7 +139,7 @@ class MessageComposer extends StatefulWidget {
 
   /// Whether the field shows its [MessageComposerAttachButton]. Defaults to `true`.
   ///
-  /// An [inputLeadingBuilder] replaces the button whatever this says. The chat options are
+  /// An [leadingBuilder] replaces the button whatever this says. The chat options are
   /// chosen from that button's menu, so with no button anywhere an app lists
   /// [MessageComposerController.chatOptions] itself and calls
   /// [MessageComposerController.toggleChatOption].
@@ -157,14 +157,14 @@ class MessageComposer extends StatefulWidget {
   final bool isDictating;
 
   /// Builds what sits at the start of the field, in place of its [MessageComposerAttachButton].
-  final MessageComposerSlotBuilder<MessageComposerInputLeadingProps>? inputLeadingBuilder;
+  final MessageComposerSlotBuilder<MessageComposerLeadingProps>? leadingBuilder;
 
   /// Builds what sits at the end of the field, in the send button's place, while there is nothing
   /// to send and the agent isn't replying, such as an app's button into voice. Empty by default.
   ///
   /// The send button takes its place once there is something to send, and the stop button while
   /// the agent replies.
-  final MessageComposerSlotBuilder<MessageComposerInputTrailingProps>? inputTrailingBuilder;
+  final MessageComposerSlotBuilder<MessageComposerTrailingProps>? trailingBuilder;
 
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
   final Widget Function(BuildContext context, Widget child)? inputWrapper;
@@ -231,8 +231,8 @@ class _MessageComposerState extends State<MessageComposer> {
   // The field and the buttons move between the one-line and the two-row layout, and keep their
   // state, such as the text field's focus and an open attach menu, as they do.
   final _fieldKey = GlobalKey();
-  final _inputLeadingKey = GlobalKey();
-  final _inputTrailingKey = GlobalKey();
+  final _leadingKey = GlobalKey();
+  final _trailingKey = GlobalKey();
   final _dictationKey = GlobalKey();
 
   bool get _isExpanded {
@@ -370,24 +370,24 @@ class _MessageComposerState extends State<MessageComposer> {
       allowSendWhileGenerating: widget.allowSendWhileGenerating,
     );
 
-    Widget? inputLeading() {
-      final slotProps = MessageComposerInputLeadingProps.from(props());
-      final child = switch (widget.inputLeadingBuilder) {
+    Widget? buildLeading() {
+      final slotProps = MessageComposerLeadingProps.from(props());
+      final child = switch (widget.leadingBuilder) {
         final build? => build(context, slotProps),
         null when widget.enableAttachments => MessageComposerAttachButton.fromProps(slotProps),
         null => null,
       };
-      return child == null ? null : KeyedSubtree(key: _inputLeadingKey, child: child);
+      return child == null ? null : KeyedSubtree(key: _leadingKey, child: child);
     }
 
-    Widget? inputTrailing() {
-      final slotProps = MessageComposerInputTrailingProps.from(props());
+    Widget? buildTrailing() {
+      final slotProps = MessageComposerTrailingProps.from(props());
       final showsSendButton =
           slotProps.canSend || (composer.isGenerating && !slotProps.allowSendWhileGenerating);
       final child = showsSendButton
           ? MessageComposerSendButton(props: slotProps)
-          : widget.inputTrailingBuilder?.call(context, slotProps);
-      return child == null ? null : KeyedSubtree(key: _inputTrailingKey, child: child);
+          : widget.trailingBuilder?.call(context, slotProps);
+      return child == null ? null : KeyedSubtree(key: _trailingKey, child: child);
     }
 
     final dictation = switch (widget.onDictate) {
@@ -541,8 +541,8 @@ class _MessageComposerState extends State<MessageComposer> {
                   ListenableBuilder(
                     listenable: Listenable.merge([_expandedNotifier, _enabledNotifier, composer]),
                     builder: (context, _) {
-                      final leading = inputLeading();
-                      final trailing = inputTrailing();
+                      final leading = buildLeading();
+                      final trailing = buildTrailing();
                       // With no button to put in the second row, the field stays a single row
                       // rather than showing an empty one.
                       final hasButtons = leading != null || dictation != null || trailing != null;

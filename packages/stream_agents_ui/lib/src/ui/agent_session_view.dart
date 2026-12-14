@@ -52,7 +52,7 @@ class AgentSessionView extends StatelessWidget {
     this.messageListBuilder,
     this.messageComposerBuilder,
     this.reconnectingBuilder,
-    this.composerInputTrailingBuilder,
+    this.composerTrailingBuilder,
     this.enableAttachments = true,
     this.onPickAttachments,
     this.onDictate,
@@ -134,12 +134,12 @@ class AgentSessionView extends StatelessWidget {
 
   /// Builds a widget in the default [MessageComposer]'s field, in the send button's place while
   /// there is nothing to send and the agent isn't replying, such as the app's own button into
-  /// voice. Forwarded to [MessageComposer.inputTrailingBuilder], without its props; build the whole
+  /// voice. Forwarded to [MessageComposer.trailingBuilder], without its props; build the whole
   /// composer with [messageComposerBuilder] for those.
   ///
   /// Built again as the composer's text, photos and state change. Ignored when
   /// [messageComposerBuilder] is set.
-  final WidgetBuilder? composerInputTrailingBuilder;
+  final WidgetBuilder? composerTrailingBuilder;
 
   /// Whether the composer shows its `+` button and attach menu, forwarded to [MessageComposer].
   final bool enableAttachments;
@@ -403,9 +403,9 @@ class AgentSessionView extends StatelessWidget {
         else
           MessageComposer(
             session: controller,
-            inputTrailingBuilder: composerInputTrailingBuilder == null
+            trailingBuilder: composerTrailingBuilder == null
                 ? null
-                : (context, _) => composerInputTrailingBuilder!(context),
+                : (context, _) => composerTrailingBuilder!(context),
             enableAttachments: enableAttachments,
             onPickAttachments: onPickAttachments,
             onDictate: onDictate,
