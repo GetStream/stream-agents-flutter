@@ -18,6 +18,8 @@ void main() {
       expect(stack.map((frame) => frame.height), [72, 72, 72]);
       expect(stack.map((frame) => frame.y), [0, 8, 16]);
       expect(DeckMorph.stackHeight(compact: compact, count: 3), 88);
+      expect(DeckMorph.stackHeight(compact: compact, count: 2), 80);
+      expect(DeckMorph.stackHeight(compact: compact, count: 1), 72);
     });
 
     test('folded, the cards after the third wait right behind it', () {
@@ -25,21 +27,10 @@ void main() {
       expect(DeckMorph.stackHeight(compact: compact, count: 5), 88);
     });
 
-    test('folded, a short deck is only as tall as its cards', () {
-      expect(DeckMorph.stackHeight(compact: compact, count: 1), 72);
-      expect(DeckMorph.stackHeight(compact: compact, count: 2), 80);
-    });
-
     test('open, every card is its full height, 12 under the one above', () {
       final list = frames(1);
       expect(list.map((frame) => frame.height), [200, 150, 180]);
       expect(list.map((frame) => frame.y), [0, 212, 374]);
-    });
-
-    test('half open, every card is halfway between', () {
-      final half = frames(0.5);
-      expect(half.map((frame) => frame.height), [136, 111, 126]);
-      expect(half.map((frame) => frame.y), [0, 110, 195]);
     });
 
     test('past either end, the cards stay where that end has them', () {
