@@ -121,6 +121,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
   bool _held = false;
   // How far the folded stack's finger has gone up.
   double _lift = 0;
+  bool _pullSyncScheduled = false;
   // How far the content was scrolled when the deck started to close, so it scrolls back up as
   // the list folds.
   double? _foldFrom;
@@ -142,14 +143,16 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
       _onExpansionChanged();
     }
     if (oldWidget.isComposing != widget.isComposing) {
-      _composing.animateWith(
-        SpringSimulation(
-          _composingSpring,
-          _composing.value,
-          widget.isComposing ? 1 : 0,
-          _composing.velocity,
-        ),
+      final target = widget.isComposing ? 1.0 : 0.0;
+      unawaited(
+        _composing
+            .animateWith(
+              SpringSimulation(_composingSpring, _composing.value, target, _composing.velocity),
+            )
+            .whenComplete(() => _composing.value = target),
       );
+      // Writing takes the deck from under a finger, which never lets it go.
+      if (widget.isComposing && _held) _animate(open: _controller.isExpanded);
       if (widget.isComposing && _scroll.hasClients && _scroll.offset > 0) {
         _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
       }
@@ -232,6 +235,19 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     _settle(open: opens, velocity: -details.velocity.pixelsPerSecond.dy / travel);
   }
 
+  // A scroll view moves its content back within range without a notification, such as once the
+  // folded deck takes the open list's place, so the pull is read again after each frame.
+  void _syncPullAfterFrame() {
+    if (_pullSyncScheduled) return;
+    _pullSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pullSyncScheduled = false;
+      if (mounted && _scroll.hasClients) {
+        _pull.value = math.max<double>(0, -_scroll.position.pixels);
+      }
+    });
+  }
+
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0) return false;
     final pull = math.max<double>(0, -notification.metrics.pixels);
@@ -282,22 +298,28 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
             onVerticalDragStart: expanded || widget.isComposing ? null : _onLiftStart,
             onVerticalDragUpdate: expanded || widget.isComposing ? null : _onLiftUpdate,
             onVerticalDragEnd: expanded || widget.isComposing ? null : _onLiftEnd,
-            child: SingleChildScrollView(
+            // Slivers rather than a SingleChildScrollView, which puts its content back in range
+            // each time it is laid out: the deck relays out as a pull closes it.
+            child: CustomScrollView(
               controller: _scroll,
               physics: expanded && !widget.isComposing
                   ? _PullToFoldPhysics(onRelease: _onListRelease)
                   : const NeverScrollableScrollPhysics(),
-              child: AnimatedBuilder(
-                animation: Listenable.merge([_progress, _composing, _pull]),
-                builder: (context, _) => _deck(
-                  context,
-                  cards: cards,
-                  expanded: expanded,
-                  visible: visible,
-                  insetTop: insetTop,
-                  insetBottom: insetBottom,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([_progress, _composing, _pull]),
+                    builder: (context, _) => _deck(
+                      context,
+                      cards: cards,
+                      expanded: expanded,
+                      visible: visible,
+                      insetTop: insetTop,
+                      insetBottom: insetBottom,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         );
@@ -316,6 +338,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     final progress = _progress.value.clamp(0.0, 1.0);
     final composing = _composing.value.clamp(0.0, 1.0);
     final isOpen = progress > 0.999 && expanded;
+    _syncPullAfterFrame();
     return _DeckLayout(
       progress: _progress.value,
       composing: composing,
@@ -347,7 +370,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
               ),
             ),
           ),
-        if (!expanded)
+        if (!expanded && !widget.isComposing)
           Semantics(
             button: true,
             label: AITranslations.of(context).showSuggestions,
@@ -392,6 +415,10 @@ class _PullToFoldPhysics extends ScrollPhysics {
   _PullToFoldPhysics applyTo(ScrollPhysics? ancestor) =>
       _PullToFoldPhysics(onRelease: onRelease, parent: buildParent(ancestor));
 
+  // A list short enough to fit still folds under a finger.
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) => true;
+
   bool _pastTop(ScrollMetrics position, double offset) =>
       position.pixels < position.minScrollExtent ||
       (position.pixels <= position.minScrollExtent && offset > 0);
@@ -403,6 +430,23 @@ class _PullToFoldPhysics extends ScrollPhysics {
   @override
   double applyBoundaryConditions(ScrollMetrics position, double value) =>
       value < position.minScrollExtent ? 0 : super.applyBoundaryConditions(position, value);
+
+  // The list grows shorter as the deck closes under the finger, and the default physics would
+  // put it back at its top each time, out from under the finger.
+  @override
+  double adjustPositionForNewDimensions({
+    required ScrollMetrics oldPosition,
+    required ScrollMetrics newPosition,
+    required bool isScrolling,
+    required double velocity,
+  }) => newPosition.pixels < newPosition.minScrollExtent
+      ? newPosition.pixels
+      : super.adjustPositionForNewDimensions(
+          oldPosition: oldPosition,
+          newPosition: newPosition,
+          isScrolling: isScrolling,
+          velocity: velocity,
+        );
 
   @override
   Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {

@@ -100,7 +100,22 @@ class _ChatScreenState extends State<ChatScreen> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _chat.controller.addListener(_foldStartersOnceStarted);
+  }
+
+  // The starters give way to the conversation, which the app bar's ✕ has no business closing.
+  void _foldStartersOnceStarted() {
+    final session = _chat.controller;
+    if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
+      widget.starters.collapse();
+    }
+  }
+
+  @override
   void dispose() {
+    _chat.controller.removeListener(_foldStartersOnceStarted);
     _chat.dispose();
     _composer.dispose();
     _composerFocus.dispose();

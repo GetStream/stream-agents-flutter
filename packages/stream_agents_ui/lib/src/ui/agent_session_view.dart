@@ -94,8 +94,9 @@ class AgentSessionView extends StatelessWidget {
   /// message, instead of [suggestions].
   ///
   /// The deck's header is the empty state, from [emptyBuilder]. Picking a card folds the deck
-  /// and sends its [SuggestionCard.prompt]. The cards blur away while the person writes in the
-  /// composer.
+  /// and sends its [SuggestionCard.prompt]. The cards blur away while the composer holds text or
+  /// photos, and while the default [MessageComposer] has focus: one from [messageComposerBuilder]
+  /// hides them only once it holds something.
   final List<SuggestionCard> suggestionCards;
 
   /// Optional builder replacing the default [SuggestionsView] strip for [suggestions].
@@ -238,7 +239,7 @@ class AgentSessionView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => _SessionViewState(builder: _build);
+  Widget build(BuildContext context) => _SessionViewState(controller: controller, builder: _build);
 
   Widget _build(BuildContext context, FocusNode composerFocus, ExpansibleController deck) {
     final colors = context.streamColorScheme;
@@ -496,8 +497,9 @@ class AgentSessionView extends StatelessWidget {
 // What the view keeps between builds: the composer's focus, which hides the suggestion cards, and
 // whether the deck is open.
 class _SessionViewState extends StatefulWidget {
-  const _SessionViewState({required this.builder});
+  const _SessionViewState({required this.controller, required this.builder});
 
+  final AgentSessionController controller;
   final Widget Function(BuildContext context, FocusNode composerFocus, ExpansibleController deck)
   builder;
 
@@ -510,7 +512,31 @@ class _SessionViewStateState extends State<_SessionViewState> {
   final _deck = ExpansibleController();
 
   @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_foldOnceStarted);
+  }
+
+  @override
+  void didUpdateWidget(_SessionViewState oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      oldWidget.controller.removeListener(_foldOnceStarted);
+      widget.controller.addListener(_foldOnceStarted);
+    }
+  }
+
+  // The deck gives way to the conversation, so it is folded for when it shows again.
+  void _foldOnceStarted() {
+    final session = widget.controller;
+    if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
+      _deck.collapse();
+    }
+  }
+
+  @override
   void dispose() {
+    widget.controller.removeListener(_foldOnceStarted);
     _composerFocus.dispose();
     _deck.dispose();
     super.dispose();
