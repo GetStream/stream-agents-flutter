@@ -31,6 +31,8 @@ typedef AIComposerSendCallback =
 /// Its field holds a [MessageComposerAttachButton] at its start and a [MessageComposerSendButton]
 /// at its end. Empty and unfocused, the field is one line with the buttons beside the text;
 /// focused or holding something, the text spans the field and the buttons sit in a row below it.
+/// With no button to put in that row, such as with the attach button moved out of the field and
+/// nothing to send yet, the field stays one line.
 ///
 /// Four slots build a widget of the app's own from what the composer hands them, its
 /// [MessageComposerComponentProps]:
@@ -378,13 +380,18 @@ class _MessageComposerState extends State<MessageComposer> {
       return child == null ? null : KeyedSubtree(key: _inputLeadingKey, child: child);
     }
 
-    Widget inputTrailing() {
+    // Null when the slot shows nothing, as the send button does with nothing to send.
+    Widget? inputTrailing() {
       final slotProps = MessageComposerInputTrailingProps.from(props());
       final child = switch (widget.inputTrailingBuilder) {
         final build? => build(context, slotProps),
-        null => MessageComposerSendButton(props: slotProps),
+        null
+            when slotProps.canSend ||
+                (composer.isGenerating && !slotProps.allowSendWhileGenerating) =>
+          MessageComposerSendButton(props: slotProps),
+        null => null,
       };
-      return KeyedSubtree(key: _inputTrailingKey, child: child ?? const SizedBox.shrink());
+      return child == null ? null : KeyedSubtree(key: _inputTrailingKey, child: child);
     }
 
     final dictation = switch (widget.onDictate) {
@@ -444,8 +451,7 @@ class _MessageComposerState extends State<MessageComposer> {
       ),
     );
 
-    Widget oneLine() {
-      final leading = inputLeading();
+    Widget oneLine(Widget? leading, Widget? trailing) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -454,20 +460,20 @@ class _MessageComposerState extends State<MessageComposer> {
             child: field(EdgeInsetsDirectional.fromSTEB(leading == null ? 16 : 0, 14, 8, 14)),
           ),
           ?dictation,
-          inputTrailing(),
+          ?trailing,
         ],
       );
     }
 
     // Figma's text area is 12 above a line padded by 2, so the text sits 14 from the top.
-    Widget twoRows() => Column(
+    Widget twoRows(Widget? leading, Widget? trailing) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         field(const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 2)),
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
-          child: Row(children: [?inputLeading(), const Spacer(), ?dictation, inputTrailing()]),
+          child: Row(children: [?leading, const Spacer(), ?dictation, ?trailing]),
         ),
       ],
     );
@@ -528,7 +534,16 @@ class _MessageComposerState extends State<MessageComposer> {
                   // The slots' builders read the composer, so they run again as it changes.
                   ListenableBuilder(
                     listenable: Listenable.merge([_expandedNotifier, _enabledNotifier, composer]),
-                    builder: (context, _) => _expandedNotifier.value ? twoRows() : oneLine(),
+                    builder: (context, _) {
+                      final leading = inputLeading();
+                      final trailing = inputTrailing();
+                      // With no button to put in the second row, the field stays one line rather
+                      // than showing an empty row.
+                      final hasButtons = leading != null || dictation != null || trailing != null;
+                      return _expandedNotifier.value && hasButtons
+                          ? twoRows(leading, trailing)
+                          : oneLine(leading, trailing);
+                    },
                   ),
                 ],
               ),
