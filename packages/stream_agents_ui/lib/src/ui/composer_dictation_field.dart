@@ -56,8 +56,8 @@ class ComposerDictationField extends StatelessWidget {
   }
 }
 
-// How loud the microphone is, as 2 wide bars that come in at the trailing edge and move toward the leading one. Where
-// nothing has been heard yet, each bar is a dot.
+// How loud the microphone is, as 2 wide bars that come in at the trailing edge and move toward
+// the leading one. Where nothing has been heard yet, each bar is a dot.
 class _DictationWaveform extends StatefulWidget {
   const _DictationWaveform({required this.level});
 

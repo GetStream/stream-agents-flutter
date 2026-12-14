@@ -90,7 +90,6 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
     await _abandon();
   }
 
-  // Ends the dictation and drops anything still to come, keeping the text as it is.
   Future<void> _abandon() async {
     if (!_owns) return;
     _written = null;
