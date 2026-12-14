@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -196,16 +197,17 @@ class SpeechRecognizer extends ChangeNotifier {
 
   /// The plugin's sound level as `0` (a quiet room) to `1` (a raised voice).
   ///
-  /// Apple platforms report the input's power in decibels, Android the recognizer's RMS in
-  /// decibels.
+  /// Apple platforms report the input's power in decibels: -50 is a quiet room and -10 a raised
+  /// voice. Android reports the recognizer's RMS in decibels from -2 to 10, where up to 0 is
+  /// silence and a voice at a normal distance stays in the low single digits, so its range is
+  /// spread out with a square root, or speech would barely rise above the silent dots.
   @visibleForTesting
   static double normalizeLevel(double level, [TargetPlatform? platform]) {
-    final (quiet, loud) = switch (platform ?? defaultTargetPlatform) {
-      TargetPlatform.iOS || TargetPlatform.macOS => (-50.0, -10.0),
-      _ => (-2.0, 10.0),
-    };
     if (level.isNaN) return 0;
-    return ((level - quiet) / (loud - quiet)).clamp(0.0, 1.0);
+    return switch (platform ?? defaultTargetPlatform) {
+      TargetPlatform.iOS || TargetPlatform.macOS => ((level + 50) / 40).clamp(0.0, 1.0),
+      _ => math.sqrt((level / 10).clamp(0.0, 1.0)),
+    };
   }
 
   void _setListening(bool listening) {

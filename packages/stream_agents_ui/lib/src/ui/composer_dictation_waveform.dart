@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -27,7 +29,7 @@ class _ComposerDictationWaveformState extends State<ComposerDictationWaveform>
   // Enough bars for the widest field.
   static const _kept = 512;
 
-  // The newest level first, as the waveform draws from the trailing edge.
+  // The oldest level first: the waveform draws the last of them at its trailing edge.
   var _levels = const <double>[];
   late final Ticker _ticker;
   Duration _lastBar = Duration.zero;
@@ -42,7 +44,10 @@ class _ComposerDictationWaveformState extends State<ComposerDictationWaveform>
     if (elapsed - _lastBar < _barDuration) return;
     _lastBar = elapsed;
     // A new list each time, as the waveform repaints when its list changes.
-    setState(() => _levels = [widget.level.value, ..._levels.take(_kept - 1)]);
+    setState(
+      () =>
+          _levels = [..._levels.skip(math.max(0, _levels.length - _kept + 1)), widget.level.value],
+    );
   }
 
   @override
