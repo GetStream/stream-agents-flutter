@@ -756,30 +756,34 @@ class SeatSelectorComponent extends AIUIComponent<List<DiningTableItem>> {
     description:
         "Reserves a table from the seat selector on the person's screen. Call it when they "
         "chose a table, such as by tapping one, with that table's id and zone.",
-    parameters: AgentTool.strings(
-      {
-        'table_id': 'the id of the table, as the seat selector shows it, such as T4',
-        'zone': 'the zone of the table, as the seat selector shows it, such as Terrace',
-        'when': 'the day and time of the booking as they would read it, such as tomorrow at 8pm',
-        'summary':
-            'the table by its id, the party and the time as they would read it, such as T4 on '
-            'the Terrace, for 4, tomorrow at 8pm',
-      },
-      required: ['table_id', 'zone', 'when', 'summary'],
-    ),
+    parameters: const {
+      'table_id': ToolParam.string(
+        'the id of the table, as the seat selector shows it, such as T4',
+      ),
+      'zone': ToolParam.string(
+        'the zone of the table, as the seat selector shows it, such as Terrace',
+      ),
+      'when': ToolParam.string(
+        'the day and time of the booking as they would read it, such as tomorrow at 8pm',
+      ),
+      'summary': ToolParam.string(
+        'the table by its id, the party and the time as they would read it, such as T4 on '
+        'the Terrace, for 4, tomorrow at 8pm',
+      ),
+    },
     displayTitle: 'Reserving your table',
     approval: const ToolApproval(
-      title: 'Reserve this table?',
+      'Reserve this table?',
       message: 'Juno books it under your name.',
       reasonArgument: 'summary',
       allowTitle: 'Reserve',
       declineTitle: 'Not now',
     ),
-    run: (arguments) async {
-      final id = '${arguments['table_id'] ?? ''}';
-      final zone = '${arguments['zone'] ?? ''}';
-      final when = '${arguments['when'] ?? ''}';
-      final summary = '${arguments['summary'] ?? ''}';
+    run: (args) {
+      final id = args.stringOrNull('table_id') ?? '';
+      final zone = args.stringOrNull('zone') ?? '';
+      final when = args.stringOrNull('when') ?? '';
+      final summary = args.stringOrNull('summary') ?? '';
       if (when.isEmpty) throw const ToolFailure('Say when the table is for.');
       // What the person allows is the summary, so it has to name the table that is booked.
       // The id as a whole word, so a summary about T10 does not pass for T1.

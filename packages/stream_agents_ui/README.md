@@ -217,23 +217,23 @@ class OrderLookup {
 final lookupOrder = AgentTool.typed<OrderLookup>(
   name: 'lookup_order',
   description: "Look up one of the caller's orders by order number.",
-  parameters: AgentTool.strings({'order_id': 'The order number'}, required: ['order_id']),
+  parameters: const {'order_id': ToolParam.string('The order number')},
   displayTitle: 'Checking order status',
   executor: ToolExecutor.client,
   approval: const ToolApproval(
-    title: 'Look up your order?',
+    'Look up your order?',
     message: 'Shares order details from this device with the assistant.',
     allowTitle: 'Allow',
     declineTitle: 'Not now',
   ),
   fromJson: OrderLookup.fromJson,
-  run: (args) async => orders.find(args.orderId),
+  run: (args) => orders.find(args.orderId),
 );
 
 final inspectReceipt = AgentTool.typedWithPictures<OrderLookup>(
   name: 'inspect_receipt',
   description: 'Capture and send a photo of the paper receipt.',
-  parameters: AgentTool.strings({'order_id': 'The order number'}, required: ['order_id']),
+  parameters: const {'order_id': ToolParam.string('The order number')},
   fromJson: OrderLookup.fromJson,
   run: (args) async => ToolOutput(
     text: 'Receipt for ${args.orderId}',

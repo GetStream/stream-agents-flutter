@@ -241,16 +241,16 @@ A tool you register in the app runs on the device, so it can use what only the p
 final lookupOrder = AgentTool(
   name: 'lookup_order',
   description: "Look up one of the user's orders by order number.",
-  parameters: AgentTool.strings({'order_id': 'The order number'}, required: ['order_id']),
+  parameters: const {'order_id': ToolParam.string('The order number')},
   displayTitle: 'Looking up your order',
-  run: (arguments) async => orders.find('${arguments['order_id'] ?? ''}'),
+  run: (args) => orders.find(args.string('order_id')),
 );
 
 // In _AgentChatScreenState
 late final _session = AgentSessionController(
   agents: agents,
   agent: 'my-agent',
-  options: SessionOptions(tools: [lookupOrder]),
+  tools: [lookupOrder],
 );
 ```
 

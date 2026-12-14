@@ -206,13 +206,10 @@ void main() {
         final tool = AgentTool(
           name: 'send_email',
           description: 'Send an email',
-          approval: const ToolApproval(title: 'Send email?'),
-          run: (_) async => 'sent',
+          approval: const ToolApproval('Send email?'),
+          run: (_) => 'sent',
         );
-        final controller = AgentSessionController(
-          agents: agents,
-          options: SessionOptions(tools: [tool]),
-        );
+        final controller = AgentSessionController(agents: agents, tools: [tool]);
         await controller.open();
 
         // Tool approval arrives on socket.
@@ -658,5 +655,35 @@ void main() {
         expect(router.deletedIds, [unusedId]);
       },
     );
+
+    test('direct tools parameter registers tools and merges with SessionOptions', () async {
+      final saveReminder = AgentTool(
+        name: 'save_reminder',
+        description: 'Save a reminder.',
+        parameters: const {'title': ToolParam.string('Reminder title')},
+        run: (args) => 'Saved ${args.string('title')}',
+      );
+      final fromOptions = AgentTool(name: 'ping', description: 'Ping.', run: (_) => 'pong');
+
+      final controller = AgentSessionController(
+        agents: agents,
+        agent: 'support',
+        tools: [saveReminder],
+        options: SessionOptions(incognito: true, tools: [fromOptions]),
+      );
+
+      await controller.open();
+
+      final created = router.createdBodies.single;
+      expect(created['incognito'], isTrue);
+      final declaredTools = created['tools']! as List<Object?>;
+      expect(declaredTools.map((tool) => (tool! as Map<String, Object?>)['name']), [
+        'ping',
+        'save_reminder',
+      ]);
+
+      await controller.close();
+      controller.dispose();
+    });
   });
 }
