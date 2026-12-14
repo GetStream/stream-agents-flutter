@@ -179,13 +179,14 @@ the screen:
   `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `enableAttachments`, `onPickAttachments`,
   `enableVoiceDictation`, `onShare`, plus `suggestions`, `suggestionsBuilder`, `showToolCalls`,
   `backgroundColor`, `onAttachmentTap`, and `onTapLink`.
-- **`MessageComposer` slots**: `leadingBuilder` and `trailingBuilder` build what sits before and
-  after its field; `inputLeadingBuilder` and `inputTrailingBuilder` build what sits at its start
-  and end, in place of the `+` (`MessageComposerAttachButton`) and send
-  (`MessageComposerSendButton`) buttons. Each gets the composer's props: its controller, send and
-  stop actions, photo picker and state, and runs again as the composer changes. Return `null` to
-  leave a slot empty. To move the `+` out of the field, build `MessageComposerAttachButton.fromProps`
-  in `leadingBuilder` and set `enableAttachments: false`.
+- **`MessageComposer` slots**: two slots in its field. `inputLeadingBuilder` builds what sits at
+  its start, in place of the `+` (`MessageComposerAttachButton`); `inputTrailingBuilder` builds
+  what sits in the send button's place while there's nothing to send and the agent isn't
+  replying, such as your voice button. Send and stop always take that place when they show. Each
+  gets the composer's props: its controller, send and stop actions, photo picker and state, and
+  runs again as the composer changes. Return `null` to leave a slot empty. To put the `+` outside
+  the field, set `enableAttachments: false` and place a
+  `MessageComposerAttachButton(controller: session.composer)` beside the composer in a `Row`.
 - **Composable widgets**: assemble custom screens from `MessageList`, `MessageComposer`,
   `UserMessageItem`, `AssistantMessageItem`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`,
   `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`,

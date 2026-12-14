@@ -30,8 +30,8 @@ import 'tool_calls_panel.dart';
 /// Handles initial connection loading, full-screen connection failure and offline banners,
 /// reconnecting status banners, quick-reply suggestion chips, live [ToolCallsPanel] and
 /// [AITypingIndicatorView] footers, optional generative UI via [uiBuilder], custom code fences via
-/// [fenceBuilder], pluggable attachment/dictation hooks, and a slot for the app's own widget
-/// after the composer's field — working out of the box inside any plain [MaterialApp].
+/// [fenceBuilder], pluggable attachment/dictation hooks, and a slot for the app's own widget in
+/// the composer's field — working out of the box inside any plain [MaterialApp].
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -53,7 +53,7 @@ class AgentSessionView extends StatelessWidget {
     this.messageListBuilder,
     this.messageComposerBuilder,
     this.reconnectingBuilder,
-    this.composerTrailingBuilder,
+    this.composerInputTrailingBuilder,
     this.enableAttachments = true,
     this.onPickAttachments,
     this.enableVoiceDictation = true,
@@ -132,12 +132,13 @@ class AgentSessionView extends StatelessWidget {
   /// Optional custom reconnecting banner builder.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
-  /// Builds a widget placed after the default [MessageComposer]'s field, such as the app's own
-  /// button into voice, from the composer's props. Forwarded to [MessageComposer.trailingBuilder].
+  /// Builds a widget in the default [MessageComposer]'s field, in the send button's place while
+  /// there is nothing to send and the agent isn't replying, such as the app's own button into
+  /// voice, from the composer's props. Forwarded to [MessageComposer.inputTrailingBuilder].
   ///
   /// Built again as the composer's text, photos and state change. Ignored when
   /// [messageComposerBuilder] is set.
-  final MessageComposerSlotBuilder<MessageComposerTrailingProps>? composerTrailingBuilder;
+  final MessageComposerSlotBuilder<MessageComposerInputTrailingProps>? composerInputTrailingBuilder;
 
   /// Whether the composer shows its `+` button and attach menu, forwarded to [MessageComposer].
   final bool enableAttachments;
@@ -399,7 +400,7 @@ class AgentSessionView extends StatelessWidget {
         else
           MessageComposer(
             session: controller,
-            trailingBuilder: composerTrailingBuilder,
+            inputTrailingBuilder: composerInputTrailingBuilder,
             enableAttachments: enableAttachments,
             onPickAttachments: onPickAttachments,
             enableVoiceDictation: enableVoiceDictation,

@@ -244,15 +244,42 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: MessageComposer(
                   session: _chat.controller,
                   safeArea: false,
-                  trailingBuilder: (context, _) => StreamButton.icon(
-                    tooltip: 'Talk to Juno',
-                    onPressed: _talk,
-                    icon: const Icon(Icons.graphic_eq),
-                  ),
+                  inputTrailingBuilder: (context, _) => _VoiceButton(onPressed: _talk),
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The button into voice, in the send button's place while there is nothing to send, and in its
+/// size and colors so the two swap without a jump.
+class _VoiceButton extends StatelessWidget {
+  const _VoiceButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.streamColorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(0, 6, 6, 6),
+      child: Tooltip(
+        message: 'Talk to Juno',
+        child: Material(
+          color: colors.accentPrimary,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox.square(
+              dimension: 36,
+              child: Icon(Icons.graphic_eq, size: 20, color: colors.textOnAccent),
+            ),
+          ),
         ),
       ),
     );

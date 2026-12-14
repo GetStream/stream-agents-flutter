@@ -42,7 +42,7 @@ void main() {
                 emptyBuilder: (_) => const Text('Welcome to Support'),
                 headerBuilder: (_, snapshot) => Text('Header:${snapshot.messages.length}'),
                 footerBuilder: (_, snapshot) => Text('Footer:${snapshot.status.name}'),
-                composerTrailingBuilder: (_, _) => IconButton(
+                composerInputTrailingBuilder: (_, _) => IconButton(
                   tooltip: 'Start voice',
                   onPressed: () => voiceTapped = true,
                   icon: const Icon(Icons.graphic_eq_rounded),
@@ -436,8 +436,8 @@ void main() {
                     ),
                     messageComposerBuilder: (_, _) => MessageComposer(
                       session: slotPreview,
-                      leadingBuilder: (_, _) => const Icon(Icons.attach_file_rounded),
-                      trailingBuilder: (_, _) => IconButton(
+                      inputLeadingBuilder: (_, _) => const Icon(Icons.attach_file_rounded),
+                      inputTrailingBuilder: (_, _) => IconButton(
                         tooltip: 'Start voice',
                         onPressed: () => voiceTapped = true,
                         icon: const Icon(Icons.bolt_rounded),

@@ -24,15 +24,17 @@ typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildCon
 /// has one, then Photos, which opens the system photo picker, then the
 /// [MessageComposerController.chatOptions].
 ///
-/// [MessageComposer] shows one at the start of its field. To put it outside the field, build one
-/// in [MessageComposer.leadingBuilder] and set [MessageComposer.enableAttachments] to `false` so
-/// the field shows none:
+/// [MessageComposer] shows one at the start of its field. To put it outside the field, set
+/// [MessageComposer.enableAttachments] to `false` so the field shows none, and place one beside
+/// the composer:
 ///
 /// ```dart
-/// MessageComposer(
-///   session: session,
-///   enableAttachments: false,
-///   leadingBuilder: (context, props) => MessageComposerAttachButton.fromProps(props),
+/// Row(
+///   crossAxisAlignment: CrossAxisAlignment.end,
+///   children: [
+///     MessageComposerAttachButton(controller: session.composer),
+///     Expanded(child: MessageComposer(session: session, enableAttachments: false)),
+///   ],
 /// )
 /// ```
 ///

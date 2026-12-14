@@ -30,32 +30,46 @@ typedef AIComposerSendCallback =
 /// removal chips, selectable [ChatOption] chips (such as `"Think harder"`), dictation with the
 /// device's speech recognizer, and an optional [inputWrapper].
 ///
-/// Its field holds a [MessageComposerAttachButton] at its start, and a
-/// [MessageComposerDictationButton] and a [MessageComposerSendButton] at its end. Empty and
-/// unfocused, the field is one line with the buttons beside the text; focused or holding something,
-/// the text spans the field and the buttons sit in a row below it. With no button to put in that
-/// row, such as with the attach button moved out of the field and nothing to send yet, the field
-/// stays a single row that grows with its text.
+/// The field holds a [MessageComposerAttachButton] at its start and, at its end, a
+/// [MessageComposerDictationButton] and a send button that turns into a stop button while the
+/// agent replies. Empty and unfocused, the field is one line with the buttons beside the text;
+/// focused or holding something, the text spans the field and the buttons sit in a row below it.
+/// With no button to put in that row, the field stays a single row that grows with its text.
 ///
-/// Four slots build a widget of the app's own from what the composer hands them, its
+/// Two slots in the field build a widget of the app's own from what the composer hands them, its
 /// [MessageComposerComponentProps]:
 ///
-/// * [leadingBuilder] and [trailingBuilder] build what sits before and after the field, such as an
-///   app's button into voice, and are empty by default;
-/// * [inputLeadingBuilder] and [inputTrailingBuilder] build what sits at the start and end of the
-///   field, in place of the attach button and the send button.
+/// * [inputLeadingBuilder] builds what sits at the start of the field, in place of the attach
+///   button;
+/// * [inputTrailingBuilder] builds what sits in the send button's place while there is nothing to
+///   send and the agent isn't replying, such as an app's button into voice. It is empty by
+///   default, and the send and stop buttons always take its place when they show.
 ///
 /// The builders run again whenever the composer's controller changes, every keystroke included,
 /// so they can read `props.controller` directly and should stay light. A builder that returns
 /// `null` leaves its slot empty.
 ///
-/// To move the attach button out of the field:
+/// To offer voice from the field while it is empty:
 ///
 /// ```dart
 /// MessageComposer(
 ///   session: session,
-///   enableAttachments: false,
-///   leadingBuilder: (context, props) => MessageComposerAttachButton.fromProps(props),
+///   inputTrailingBuilder: (context, props) => IconButton(
+///     icon: const Icon(Icons.graphic_eq),
+///     onPressed: openVoiceMode,
+///   ),
+/// )
+/// ```
+///
+/// To put the attach button outside the field:
+///
+/// ```dart
+/// Row(
+///   crossAxisAlignment: CrossAxisAlignment.end,
+///   children: [
+///     MessageComposerAttachButton(controller: session.composer),
+///     Expanded(child: MessageComposer(session: session, enableAttachments: false)),
+///   ],
 /// )
 /// ```
 class MessageComposer extends StatefulWidget {
@@ -66,8 +80,6 @@ class MessageComposer extends StatefulWidget {
     this.enableAttachments = true,
     this.onPickAttachments,
     this.enableVoiceDictation = true,
-    this.leadingBuilder,
-    this.trailingBuilder,
     this.inputLeadingBuilder,
     this.inputTrailingBuilder,
     this.inputWrapper,
@@ -95,8 +107,6 @@ class MessageComposer extends StatefulWidget {
     this.enableAttachments = true,
     this.onPickAttachments,
     this.enableVoiceDictation = true,
-    this.leadingBuilder,
-    this.trailingBuilder,
     this.inputLeadingBuilder,
     this.inputTrailingBuilder,
     this.inputWrapper,
@@ -146,27 +156,14 @@ class MessageComposer extends StatefulWidget {
   /// started it.
   final bool enableVoiceDictation;
 
-  /// Builds what sits before the field, such as a [MessageComposerAttachButton] moved out of it.
-  /// Empty by default.
-  final MessageComposerSlotBuilder<MessageComposerLeadingProps>? leadingBuilder;
-
-  /// Builds what sits after the field, such as an app's button into voice. Empty by default.
-  final MessageComposerSlotBuilder<MessageComposerTrailingProps>? trailingBuilder;
-
   /// Builds what sits at the start of the field, in place of its [MessageComposerAttachButton].
   final MessageComposerSlotBuilder<MessageComposerInputLeadingProps>? inputLeadingBuilder;
 
-  /// Builds what sits at the end of the field, in place of its [MessageComposerSendButton].
+  /// Builds what sits at the end of the field, in the send button's place, while there is nothing
+  /// to send and the agent isn't replying, such as an app's button into voice. Empty by default.
   ///
-  /// ```dart
-  /// inputTrailingBuilder: (context, props) {
-  ///   if (props.controller.isGenerating) {
-  ///     return IconButton(icon: const Icon(Icons.stop), onPressed: props.onStopPressed);
-  ///   }
-  ///   if (!props.canSend) return null;
-  ///   return IconButton(icon: const Icon(Icons.send), onPressed: props.onSendPressed);
-  /// },
-  /// ```
+  /// The send button takes its place once there is something to send, and the stop button while
+  /// the agent replies.
   final MessageComposerSlotBuilder<MessageComposerInputTrailingProps>? inputTrailingBuilder;
 
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
@@ -392,17 +389,13 @@ class _MessageComposerState extends State<MessageComposer> {
       return child == null ? null : KeyedSubtree(key: _inputLeadingKey, child: child);
     }
 
-    // Null when the slot shows nothing, as the send button does with nothing to send.
     Widget? inputTrailing() {
       final slotProps = MessageComposerInputTrailingProps.from(props());
-      final child = switch (widget.inputTrailingBuilder) {
-        final build? => build(context, slotProps),
-        null
-            when slotProps.canSend ||
-                (composer.isGenerating && !slotProps.allowSendWhileGenerating) =>
-          MessageComposerSendButton(props: slotProps),
-        null => null,
-      };
+      final showsSendButton =
+          slotProps.canSend || (composer.isGenerating && !slotProps.allowSendWhileGenerating);
+      final child = showsSendButton
+          ? MessageComposerSendButton(props: slotProps)
+          : widget.inputTrailingBuilder?.call(context, slotProps);
       return child == null ? null : KeyedSubtree(key: _inputTrailingKey, child: child);
     }
 
@@ -584,30 +577,13 @@ class _MessageComposerState extends State<MessageComposer> {
 
     Widget content = Padding(
       padding: widget.padding,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([_enabledNotifier, composer, _dictation]),
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _enabledNotifier,
         child: inputPill,
-        builder: (context, inputPill) {
-          final isEnabled = _enabledNotifier.value;
-          return IgnorePointer(
-            ignoring: !isEnabled,
-            child: Opacity(
-              opacity: isEnabled ? 1 : 0.5,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: 8,
-                children: [
-                  ?widget.leadingBuilder?.call(context, MessageComposerLeadingProps.from(props())),
-                  Expanded(child: inputPill!),
-                  ?widget.trailingBuilder?.call(
-                    context,
-                    MessageComposerTrailingProps.from(props()),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+        builder: (context, isEnabled, inputPill) => IgnorePointer(
+          ignoring: !isEnabled,
+          child: Opacity(opacity: isEnabled ? 1 : 0.5, child: inputPill),
+        ),
       ),
     );
     if (widget.safeArea) {
