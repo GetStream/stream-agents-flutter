@@ -629,7 +629,10 @@ class _FullCardContent extends StatelessWidget {
               ),
             ],
           ),
-          Text(card.body, style: text.bodyDefault.copyWith(color: colors.textSecondary)),
+          Text.rich(
+            _highlighted(card.body, card.highlight, colors.textSecondary),
+            style: text.bodyDefault.copyWith(color: colors.textSecondary),
+          ),
           StreamButton(
             style: StreamButtonStyle.secondary,
             type: StreamButtonType.outline,
@@ -640,6 +643,27 @@ class _FullCardContent extends StatelessWidget {
       ),
     );
   }
+}
+
+// [body], with the first [highlight] in it underlined with dots.
+TextSpan _highlighted(String body, String? highlight, Color underline) {
+  final start = highlight == null || highlight.isEmpty ? -1 : body.indexOf(highlight);
+  if (start < 0) return TextSpan(text: body);
+  final end = start + highlight!.length;
+  return TextSpan(
+    children: [
+      TextSpan(text: body.substring(0, start)),
+      TextSpan(
+        text: body.substring(start, end),
+        style: TextStyle(
+          decoration: TextDecoration.underline,
+          decorationStyle: TextDecorationStyle.dotted,
+          decorationColor: underline,
+        ),
+      ),
+      TextSpan(text: body.substring(end)),
+    ],
+  );
 }
 
 // A card's icon, in the accent color on a tile of its subtle shade.
