@@ -305,6 +305,15 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _syncSessionState() {
     _enabledNotifier.value = _isEnabled;
+    // A disabled composer takes no taps, so nothing could stop it.
+    if (!_isEnabled) unawaited(_dictation.stop());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Off screen, such as under another route, nothing could stop it either.
+    if (!TickerMode.valuesOf(context).enabled) unawaited(_dictation.stop());
   }
 
   void _syncExpanded() {
@@ -313,9 +322,7 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _handleSend() {
     final composer = _composer;
-    // Ended first, so nothing it still hears comes back into the emptied composer. With nothing
-    // heard, sending only ends it.
-    if (_dictation.isDictating) unawaited(_dictation.endForSend());
+    if (!_dictation.endForSend()) return;
     if (!composer.hasContent) return;
     final text = composer.text;
     final attachments = composer.attachments;
@@ -578,7 +585,7 @@ class _MessageComposerState extends State<MessageComposer> {
     Widget content = Padding(
       padding: widget.padding,
       child: ListenableBuilder(
-        listenable: Listenable.merge([_enabledNotifier, composer]),
+        listenable: Listenable.merge([_enabledNotifier, composer, _dictation]),
         child: inputPill,
         builder: (context, inputPill) {
           final isEnabled = _enabledNotifier.value;

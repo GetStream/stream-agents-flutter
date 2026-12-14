@@ -35,8 +35,8 @@ class ComposerDictationField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasEnd = dictationButton != null || trailing != null;
-    // The waveform keeps 12 from the buttons' circles on either side, which their 48 cells
-    // already keep 8 from it.
+    // The waveform keeps 20 from the cancel button's circle and 12 from the circles after it,
+    // whose 48 cells already keep 8.
     return Row(
       children: [
         StreamButton.icon(
@@ -46,7 +46,7 @@ class ComposerDictationField extends StatelessWidget {
           tooltip: AITranslations.of(context).cancelDictation,
           onPressed: () => unawaited(dictation.cancel()),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 12),
         Expanded(child: _DictationWaveform(level: dictation.level)),
         SizedBox(width: hasEnd ? 4 : 16),
         ?dictationButton,

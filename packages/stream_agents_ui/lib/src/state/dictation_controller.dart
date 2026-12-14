@@ -30,6 +30,8 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
   String _draft = '';
   String? _written;
   bool _disposed = false;
+  // What listeners last heard, so another composer's dictation doesn't rebuild this one's.
+  (bool, bool, bool) _notified = (false, false, true);
 
   /// Whether the recognizer is listening for this composer.
   bool get isDictating => _owns && _recognizer.isListening;
@@ -57,7 +59,9 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
     composer.textEditingController
       ..removeListener(_onTextEdited)
       ..addListener(_onTextEdited);
-    await _recognizer.start(owner: this, onResult: _onResult);
+    final started = await _recognizer.start(owner: this, onResult: _onResult);
+    // The text may have changed while the permission prompt was up.
+    if (started && _written == null && !_disposed) _draft = composer.text;
   }
 
   /// Stops listening; what was heard stays in the composer. A dictation still asking for
@@ -71,9 +75,13 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
   /// Stops listening and puts back the composer's text from before the dictation.
   Future<void> cancel() async {
     if (!isDictating && !isStarting) return;
+    // Put back before the recognizer's round trip, so nothing typed once the field shows again
+    // is overwritten.
+    final draft = _draft;
     final dictated = _written != null && composer.text == _written;
+    _written = null;
+    if (dictated) composer.text = draft;
     await _abandon();
-    if (dictated && !_disposed) composer.text = _draft;
   }
 
   // Ends the dictation and drops anything still to come, keeping the text as it is.
@@ -104,13 +112,28 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _onRecognizerChanged() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    final state = (isDictating, isStarting, isAvailable);
+    if (state == _notified) return;
+    _notified = state;
+    notifyListeners();
   }
 
-  /// Sending: ends the dictation without waiting for its final result, so nothing it hears comes
-  /// back into the emptied composer.
+  /// Ends the dictation as the composer sends, and returns whether to go on sending.
+  ///
+  /// With nothing heard yet and nothing else to send, it only stops, and what the recognizer
+  /// still delivers lands in the composer. Otherwise it drops anything still to come, also after
+  /// a stop, so nothing comes back into the emptied composer.
   @internal
-  Future<void> endForSend() => _abandon();
+  bool endForSend() {
+    if (isDictating && _written == null && !composer.hasContent) {
+      unawaited(stop());
+      return false;
+    }
+    _written = null;
+    unawaited(_abandon());
+    return true;
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -128,11 +151,13 @@ class DictationController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     if (_disposed) return;
-    if (_owns) unawaited(_abandon());
+    // Detached first: cancelling notifies the recognizer's listeners while the widget tree may
+    // be locked.
     _disposed = true;
     composer.textEditingController.removeListener(_onTextEdited);
     _recognizer.removeListener(_onRecognizerChanged);
     WidgetsBinding.instance.removeObserver(this);
+    if (_owns) unawaited(_recognizer.cancel());
     super.dispose();
   }
 }
