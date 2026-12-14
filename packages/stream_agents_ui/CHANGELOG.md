@@ -33,10 +33,10 @@
 
 - The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it, and no longer takes a second color from a brand's `ColorScheme.secondary`. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Build the app's own button with `MessageComposer.inputTrailingBuilder`, or with `AgentSessionView.composerInputTrailingBuilder`.
-- `MessageComposer`'s `+` button opens the attach menu of the Agent SDK design rather than a bottom sheet: from the top, Camera, where the device has one, then Photos, then the chat options, opening above the field. Tapping the button again or anywhere outside, or going back, closes the menu.
+- `MessageComposer`'s `+` button opens the attach menu of the Agent SDK design rather than a bottom sheet: from the top, Camera, where the device has one, then Photos, then the chat options, opening above the field. Its items read `AITranslations.camera` and `photos`. Tapping the button again or anywhere outside, or going back, closes the menu.
 - The `+` button shows by default, and Photos opens the system photo picker for up to what the composer still takes, with no library permission, and Camera the camera, through `image_picker`. An app drops its own picker, or passes it as `onPickAttachments` to use it for Photos instead. Set `enableAttachments: false`, on `MessageComposer` or `AgentSessionView`, to show no `+` button.
 - `stream_agents_ui` depends on `image_picker` and `device_info_plus`. For Camera, an app sets `NSCameraUsageDescription` in its `Info.plist`.
-- `MessageComposer` follows the Agent SDK design's field: the `+` button sits at its start and the send button at its end, inside it. The `+` is a 32 icon button with no fill or edge that shows a cross on `backgroundSelected` while its menu is open; `ComposerThemeData.attachmentButtonBackgroundColor` is gone with its fill. Empty and unfocused, the field is one line; focused or holding something, its text spans it and the buttons sit in a row below. With no button to put in that row, the field stays a single row that grows with its text.
+- `MessageComposer` follows the Agent SDK design's field: the `+` button sits at its start and the send button at its end, inside it. The `+` is a 32 icon button with no fill or edge that shows a cross on `backgroundSelected` while its menu is open. Empty and unfocused, the field is one line; focused or holding something, its text spans it and the buttons sit in a row below. With no button to put in that row, the field stays a single row that grows with its text.
 - `MessageComposer.leading` and `trailing` are gone: the composer has no slots outside its field. A voice button goes in `inputTrailingBuilder`, which shows it in the send button's place while there is nothing to send and the agent isn't replying. To put the `+` outside the field, set `enableAttachments: false` and place a `MessageComposerAttachButton` beside the composer in a `Row`.
 
 ```dart
@@ -59,7 +59,6 @@ Row(
 )
 ```
 
-- `AITranslations.options` and `addPhotos` are gone, for `camera` and `photos`: the `+` button reads `addAttachment` whether or not there are chat options.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
 - `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the
