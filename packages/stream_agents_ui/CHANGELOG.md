@@ -33,10 +33,10 @@
 
 - The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it, and no longer takes a second color from a brand's `ColorScheme.secondary`. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Build the app's own button with `MessageComposer.inputTrailingBuilder`, or with `AgentSessionView.composerInputTrailingBuilder`.
-- `MessageComposer`'s `+` button opens the attach menu of the Agent SDK design rather than a bottom sheet: from the top, Camera, where the device has one, then Photos, then the chat options, opening above the field. Tapping the button again or anywhere outside, or going back, closes the menu.
+- `MessageComposer`'s `+` button opens the attach menu of the Agent SDK design rather than a bottom sheet: from the top, Camera, where the device has one, then Photos, then the chat options, opening above the field. Its items read `AITranslations.camera` and `photos`. Tapping the button again or anywhere outside, or going back, closes the menu.
 - The `+` button shows by default, and Photos opens the system photo picker for up to what the composer still takes, with no library permission, and Camera the camera, through `image_picker`. An app drops its own picker, or passes it as `onPickAttachments` to use it for Photos instead. Set `enableAttachments: false`, on `MessageComposer` or `AgentSessionView`, to show no `+` button.
 - `stream_agents_ui` depends on `image_picker` and `device_info_plus`. For Camera, an app sets `NSCameraUsageDescription` in its `Info.plist`.
-- `MessageComposer` follows the Agent SDK design's field: the `+` button sits at its start and the send button at its end, inside it. The `+` is a 32 icon button with no fill or edge that shows a cross on `backgroundSelected` while its menu is open; `ComposerThemeData.attachmentButtonBackgroundColor` is gone with its fill. Empty and unfocused, the field is one line; focused or holding something, its text spans it and the buttons sit in a row below. With no button to put in that row, the field stays a single row that grows with its text.
+- `MessageComposer` follows the Agent SDK design's field: the `+` button sits at its start and the send button at its end, inside it. The `+` is a 32 icon button with no fill or edge that shows a cross on `backgroundSelected` while its menu is open. Empty and unfocused, the field is one line; focused or holding something, its text spans it and the buttons sit in a row below. With no button to put in that row, the field stays a single row that grows with its text.
 - `MessageComposer.leading` and `trailing` are gone: the composer has no slots outside its field. A voice button goes in `inputTrailingBuilder`, which shows it in the send button's place while there is nothing to send and the agent isn't replying. To put the `+` outside the field, set `enableAttachments: false` and place a `MessageComposerAttachButton` beside the composer in a `Row`.
 
 ```dart
@@ -59,12 +59,9 @@ Row(
 )
 ```
 
-- `AITranslations.options` and `addPhotos` are gone, for `camera` and `photos`: the `+` button reads `addAttachment` whether or not there are chat options.
 - `MessageComposer` dictates with the device's speech recognizer, through `speech_to_text`: a microphone button in its field, before the send button, starts and stops it. While it listens, the field shows a waveform of the microphone in place of the text, a button that cancels the dictation and puts the text back in place of the `+` button, and the stop and send buttons. What is heard goes after the text. Sending ends the dictation and sends what was heard; with nothing heard yet, it only stops the dictation, and the words land in the field. Set `enableVoiceDictation: false`, on `MessageComposer` or `AgentSessionView`, to show no microphone button. To move it into another slot, build `MessageComposerDictationButton.fromProps(props)` there and set `enableVoiceDictation: false` too, or the field keeps its own. It recognizes the device's language, or the `locale` it is built with, and stops after a pause of its `silenceTimeout`, or the platform's default. `DictationController.requestPermission()` asks for the permissions ahead of the first dictation.
 - `MessageComposer.onDictate` and `isDictating`, and `AgentSessionView`'s, are gone with the built-in dictation.
 - An app declares why it dictates: `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in its iOS and macOS `Info.plist`, which iOS requires before it asks, plus the `com.apple.security.device.audio-input` entitlement on macOS, and `RECORD_AUDIO` and a `<queries>` entry for `android.speech.RecognitionService` in its Android manifest.
-- `MessageComposerComponentProps` takes the composer's `DictationController` as `dictation`, and its `canSend` is also true while it dictates.
-- `AITranslations` has a new text to supply: `cancelDictation`.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
 - `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the
@@ -84,10 +81,8 @@ Row(
 - `AgentSessionController.retry` acts on the error shown: it sends again a question that failed to
   send, loads again older messages that failed to load, and otherwise opens the session again. An
   error trying again cannot help with (`canRetry` false) is dismissed instead.
-- `AITranslations` has two new texts to supply: `agentCouldNotAnswer` and `dismiss`.
 - A send that failed while offline shows in the error banner, with Retry and Dismiss, rather than
   in `OfflineBanner`.
-- `AIStatusBanner.onAction` is optional: the banner shows no action button without it.
 
 Migrating:
 
@@ -150,6 +145,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionView.composerInputTrailingBuilder`, which builds a widget in the default composer's field, in the send button's place while there is nothing to send.
 - `MessageComposer.inputLeadingBuilder` and `inputTrailingBuilder`, two slots in the field built from `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. `inputLeadingBuilder` builds what sits at the start of the field in place of the `+` button, from `MessageComposerInputLeadingProps`; `inputTrailingBuilder` builds what sits in the send button's place while there is nothing to send and the agent isn't replying, from `MessageComposerInputTrailingProps`, and is empty by default. The send and stop buttons always take that place when they show. The builders run again as the composer changes, so they can read `props.controller` directly; one that returns `null` leaves its slot empty.
 - `MessageComposerAttachButton`, the `+` button, for an app to place outside the field.
+- Dictation in `MessageComposer`: `enableVoiceDictation` on `MessageComposer` and `AgentSessionView`; `MessageComposerDictationButton`, with `.fromProps`, `locale` and `silenceTimeout`; `DictationController`, to `start`, `stop` or `cancel` a dictation, `requestPermission` ahead of the first one, and read `isDictating`, `isStarting` and `isAvailable`; `MessageComposerComponentProps.dictation`, the composer's own, whose `canSend` is also true while it dictates; and `AITranslations.cancelDictation`.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
@@ -159,6 +155,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
+- `AIStatusBanner.onAction` is optional: the banner shows no action button without it.
 - `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded. With `allowSendWhileGenerating`, there is no stop button.
