@@ -55,9 +55,10 @@ class ComposerMediaPicker {
   /// A camera that can't be opened, such as one the person denied access to, takes none.
   Future<ComposerAttachment?> takePhoto() async {
     try {
-      final file = await _picker.pickImage(source: ImageSource.camera);
+      final file = await _picker.pickImage(source: ImageSource.camera, requestFullMetadata: false);
       return file == null ? null : _attachment(file);
-    } on PlatformException {
+    } on PlatformException catch (error) {
+      if (kDebugMode) debugPrint('Could not take a photo: ${error.code} ${error.message}');
       return null;
     }
   }
@@ -70,10 +71,11 @@ class ComposerMediaPicker {
     if (limit <= 0) return const [];
     try {
       final files = limit == 1
-          ? [?await _picker.pickImage(source: ImageSource.gallery)]
-          : await _picker.pickMultiImage(limit: limit);
+          ? [?await _picker.pickImage(source: ImageSource.gallery, requestFullMetadata: false)]
+          : await _picker.pickMultiImage(limit: limit, requestFullMetadata: false);
       return [for (final file in files) _attachment(file)];
-    } on PlatformException {
+    } on PlatformException catch (error) {
+      if (kDebugMode) debugPrint('Could not pick photos: ${error.code} ${error.message}');
       return const [];
     }
   }
