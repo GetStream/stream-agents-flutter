@@ -13,6 +13,9 @@ import 'message_composer.dart';
 /// What [MessageComposer]'s field shows while it dictates, following the Agent SDK design: a
 /// button that cancels the dictation in place of the `+` button, a waveform of the microphone in
 /// place of the text, then [dictationButton] and [trailing], the field's own end buttons.
+///
+/// While the last of what was heard comes, it shows that it transcribes in place of the waveform,
+/// and no [dictationButton], as there is nothing left to stop.
 @internal
 class ComposerDictationField extends StatelessWidget {
   /// Creates a [ComposerDictationField] for [dictation].
@@ -34,6 +37,8 @@ class ComposerDictationField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final transcribing = dictation.status == DictationStatus.transcribing;
+    final dictationButton = transcribing ? null : this.dictationButton;
     final hasEnd = dictationButton != null || trailing != null;
     // The waveform keeps 20 from the cancel button's circle and 12 from the circles after it,
     // whose 48 cells already keep 8.
@@ -47,10 +52,38 @@ class ComposerDictationField extends StatelessWidget {
           onPressed: () => unawaited(dictation.cancel()),
         ),
         const SizedBox(width: 12),
-        Expanded(child: _DictationWaveform(level: dictation.level)),
+        Expanded(
+          child: transcribing ? const _Transcribing() : _DictationWaveform(level: dictation.level),
+        ),
         SizedBox(width: hasEnd ? 4 : 16),
         ?dictationButton,
         ?trailing,
+      ],
+    );
+  }
+}
+
+class _Transcribing extends StatelessWidget {
+  const _Transcribing();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        // On the field's own fill, as the spinner's disc would stand out from it in dark mode.
+        StreamLoadingSpinner(size: .md, backgroundColor: const Color(0x00000000)),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            AITranslations.of(context).transcribing,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.streamTextTheme.bodyDefault.copyWith(
+              color: context.streamColorScheme.textTertiary,
+            ),
+          ),
+        ),
       ],
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,11 +46,13 @@ void main() {
   });
 
   test('a start during the permission prompt shares it', () async {
-    final first = start();
-    final second = start();
+    final gate = speech.initGate = Completer();
+    final asked = SpeechRecognizer.instance.ensureInitialized();
+    final started = start();
+    gate.complete(true);
 
-    expect(await first, isTrue);
-    expect(await second, isFalse);
+    expect(await asked, isTrue);
+    expect(await started, isTrue);
     expect(speech.initializes, 1);
     expect(speech.listens, 1);
   });
@@ -71,6 +75,6 @@ void main() {
     addTearDown(() => FlutterError.onError = FlutterError.presentError);
 
     expect(await start(), isFalse);
-    expect(SpeechRecognizer.instance.isListening, isFalse);
+    expect(SpeechRecognizer.instance.phase, SpeechPhase.idle);
   });
 }

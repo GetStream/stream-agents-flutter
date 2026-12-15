@@ -374,12 +374,15 @@ void main() {
         sweep('$controller');
       }
 
-      // Dictating, then the composer's attach menu.
+      // Dictating, transcribing, then the composer's attach menu.
       installFakeSpeech();
       await show(AgentSessionView(controller: withOptions, onPickAttachments: (_) async => null));
       await tester.tap(find.byTooltip('«Symbol("startDictation")»'));
       await tester.pump();
       sweep('dictating');
+      await tester.tap(find.byTooltip('«Symbol("stopDictation")»'));
+      await tester.pump();
+      sweep('transcribing');
       await tester.tap(find.byTooltip('«Symbol("cancelDictation")»'));
       await tester.pump();
       await tester.tap(find.byTooltip('«Symbol("addAttachment")»'));
@@ -415,6 +418,7 @@ void main() {
         'photosNotRead',
         'stopDictation',
         'cancelDictation',
+        'transcribing',
         'addAttachment',
         'photos',
         'connectionFailed',

@@ -31,8 +31,11 @@ import 'message_composer_props.dart';
 /// ```
 ///
 /// The first dictation asks for the microphone and speech recognition. The app declares why in
-/// `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` on iOS and macOS, and
-/// `RECORD_AUDIO` on Android.
+/// `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` on iOS and macOS, with
+/// the `com.apple.security.device.audio-input` entitlement on macOS, and declares `RECORD_AUDIO`
+/// and a `<queries>` entry for `android.speech.RecognitionService` on Android.
+///
+/// It is disabled while another composer dictates and on a device with no speech recognizer.
 class MessageComposerDictationButton extends StatelessWidget {
   /// Creates a [MessageComposerDictationButton] that starts and stops [dictation].
   const MessageComposerDictationButton({
@@ -88,7 +91,7 @@ class MessageComposerDictationButton extends StatelessWidget {
             onPressed: () => unawaited(dictation.stop()),
           );
         }
-        final canStart = enabled && dictation.isAvailable && !dictation.isStarting;
+        final canStart = enabled && dictation.isAvailable;
         return StreamButton.icon(
           icon: Icon(context.streamIcons.voice),
           style: .secondary,

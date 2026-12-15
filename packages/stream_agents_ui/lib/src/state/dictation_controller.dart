@@ -6,11 +6,34 @@ import 'package:stream_agents_ui/src/flutter/flutter.dart';
 
 import 'message_composer_controller.dart';
 
+/// What a [DictationController] is doing, or why it can't dictate.
+enum DictationStatus {
+  /// Nothing: a dictation can start.
+  idle,
+
+  /// Asking for the microphone and speech recognition, or getting the recognizer going.
+  starting,
+
+  /// Listening.
+  dictating,
+
+  /// Done listening, and waiting for the last of what was heard, which can take a moment.
+  transcribing,
+
+  /// The last attempt found the microphone or speech recognition refused. The next dictation
+  /// asks again, though a platform that won't show its prompt again refuses at once: the person
+  /// grants it in the system settings.
+  permissionDenied,
+
+  /// The device has no speech recognizer, or the platform no speech recognition.
+  unavailable,
+}
+
 /// Dictates into a [MessageComposerController] with the device's speech recognizer.
 ///
 /// What is heard is written after the text the composer had when the dictation started. [stop]
-/// keeps it, [cancel] puts the text back as it was. Editing the text another way, or sending it,
-/// ends the dictation and keeps the text.
+/// keeps it, [cancel] puts the text back as it was. Editing the text another way ends the
+/// dictation and keeps the text.
 ///
 /// `MessageComposer` makes one for its composer and hands it to the widgets in its slots, such as
 /// `MessageComposerDictationButton`.
@@ -25,10 +48,17 @@ class DictationController extends ChangeNotifier {
     );
   }
 
+  /// Asks for the microphone and speech recognition, such as on an onboarding screen, rather than
+  /// on the first dictation.
+  ///
+  /// Returns whether the device can dictate: `false` when the permission is refused or the device
+  /// has no recognizer, which [status] tells apart.
+  static Future<bool> requestPermission() => SpeechRecognizer.instance.ensureInitialized();
+
   /// The composer the dictation is written into.
   final MessageComposerController composer;
 
-  SpeechRecognizer get _recognizer => SpeechRecognizer.instance;
+  final SpeechRecognizer _recognizer = SpeechRecognizer.instance;
 
   bool get _owns => identical(_recognizer.owner, this);
   String _draft = '';
@@ -36,26 +66,44 @@ class DictationController extends ChangeNotifier {
   bool _disposed = false;
   late final AppLifecycleListener _lifecycle;
   // What listeners last heard, so another composer's dictation doesn't rebuild this one's.
-  (bool, bool, bool) _notified = (false, false, true);
+  (DictationStatus, bool)? _notified;
+
+  /// What this composer's dictation is doing, or why it can't dictate.
+  DictationStatus get status {
+    if (_owns) {
+      switch (_recognizer.phase) {
+        case SpeechPhase.starting:
+          return DictationStatus.starting;
+        case SpeechPhase.listening:
+          return DictationStatus.dictating;
+        case SpeechPhase.transcribing:
+          return DictationStatus.transcribing;
+        case SpeechPhase.idle:
+          break;
+      }
+    }
+    if (_recognizer.isAvailable ?? true) return DictationStatus.idle;
+    return _recognizer.isPermissionDenied
+        ? DictationStatus.permissionDenied
+        : DictationStatus.unavailable;
+  }
 
   /// Whether the recognizer is listening for this composer.
-  bool get isDictating => _owns && _recognizer.isListening;
+  bool get isDictating => status == DictationStatus.dictating;
 
   /// Whether a dictation is starting for this composer, such as while the permission prompt is
   /// up.
-  bool get isStarting => _owns && _recognizer.isStarting;
+  bool get isStarting => status == DictationStatus.starting;
 
-  /// Whether a dictation can start: `false` only once the device turned out to have no speech
-  /// recognizer. A refused permission still lets the next tap ask again.
-  bool get isAvailable => (_recognizer.isAvailable ?? true) || _recognizer.isPermissionDenied;
+  /// Whether a dictation can start now: `false` while any composer dictates, and once the device
+  /// turned out to have no speech recognizer. A refused permission still lets the next dictation
+  /// ask again.
+  bool get isAvailable =>
+      _recognizer.phase == SpeechPhase.idle && status != DictationStatus.unavailable;
 
   /// How loud the microphone is while dictating, from `0` to `1`.
   @internal
   ValueListenable<double> get level => _recognizer.level;
-
-  /// Asks for the microphone and speech recognition, such as on an onboarding screen, rather than
-  /// on the first dictation. Returns whether the device can dictate.
-  Future<bool> requestPermission() => _recognizer.ensureInitialized();
 
   /// Starts a dictation after the composer's text, asking for the permissions the first time.
   ///
@@ -63,7 +111,7 @@ class DictationController extends ChangeNotifier {
   /// [silenceTimeout] in what it hears ends it; when `null`, three seconds on iOS and macOS, and
   /// the recognizer's own end of speech on Android.
   Future<void> start({Locale? locale, Duration? silenceTimeout}) async {
-    if (_disposed || _recognizer.isListening || _recognizer.isStarting) return;
+    if (_disposed || !isAvailable) return;
     _draft = composer.text;
     _written = null;
     composer.textEditingController
@@ -79,35 +127,27 @@ class DictationController extends ChangeNotifier {
     if (started && _written == null && !_disposed) _draft = composer.text;
   }
 
-  /// Stops listening; what was heard stays in the composer. A dictation still asking for
-  /// permission doesn't start.
+  /// Stops listening; what was heard stays in the composer, the last of it once
+  /// [DictationStatus.transcribing] is over. A dictation still asking for permission doesn't
+  /// start.
   Future<void> stop() async {
-    if (isStarting) return _recognizer.cancel();
-    if (!isDictating) return;
-    await _recognizer.stop();
+    if (_owns) await _recognizer.stop();
   }
 
   /// Stops listening and puts back the composer's text from before the dictation.
   Future<void> cancel() async {
-    if (!isDictating && !isStarting) return;
-    // Put back before the recognizer's round trip, so nothing typed once the field shows again
-    // is overwritten.
-    final draft = _draft;
+    if (!_owns || _recognizer.phase == SpeechPhase.idle) return;
     final dictated = _written != null && composer.text == _written;
     _written = null;
-    if (dictated) composer.text = draft;
-    await _abandon();
-  }
-
-  Future<void> _abandon() async {
-    if (!_owns) return;
-    _written = null;
-    await _recognizer.cancel();
+    // The recognizer is idle before its round trip, so putting the text back doesn't read as an
+    // edit, and nothing typed once the field shows again is overwritten.
+    final cancelling = _recognizer.cancel();
+    if (dictated) composer.text = _draft;
+    await cancelling;
   }
 
   void _onResult(String words) {
-    // The final result can come after the dictation stopped; it only replaces the dictation's
-    // own text.
+    // Only the dictation's own text is replaced, never what was typed over it.
     if (_disposed || !_owns) return;
     if (composer.text != (_written ?? _draft)) return;
     final heard = words.trim();
@@ -121,32 +161,37 @@ class DictationController extends ChangeNotifier {
   }
 
   void _onTextEdited() {
-    if (!isDictating) return;
-    if (composer.text != (_written ?? _draft)) unawaited(_abandon());
+    // Text typed while the permission prompt is up is what the dictation goes after.
+    if (status != DictationStatus.dictating && status != DictationStatus.transcribing) return;
+    if (composer.text != (_written ?? _draft)) unawaited(_recognizer.cancel());
   }
 
   void _onRecognizerChanged() {
     if (_disposed) return;
-    final state = (isDictating, isStarting, isAvailable);
+    final state = (status, isAvailable);
     if (state == _notified) return;
     _notified = state;
     notifyListeners();
   }
 
-  /// Ends the dictation as the composer sends, and returns whether to go on sending.
+  /// Ends the dictation as the composer sends, and completes with whether to go on sending.
   ///
-  /// With nothing heard yet and nothing else to send, it only stops, and what the recognizer
-  /// still delivers lands in the composer. Otherwise it drops anything still to come, also after
-  /// a stop, so nothing comes back into the emptied composer.
+  /// It stops listening and waits for the last of what was heard, so the send has all of it; a
+  /// [cancel] meanwhile completes it with `false`.
   @internal
-  bool endForSend() {
-    if (isDictating && _written == null && !composer.hasContent) {
-      unawaited(stop());
-      return false;
+  Future<bool> endForSend() async {
+    if (!_owns) return true;
+    switch (_recognizer.phase) {
+      case SpeechPhase.idle:
+        return true;
+      case SpeechPhase.starting:
+        await _recognizer.cancel();
+        return true;
+      case SpeechPhase.listening || SpeechPhase.transcribing:
+        await _recognizer.stop();
+        final transcribed = await _recognizer.transcription;
+        return transcribed && !_disposed;
     }
-    _written = null;
-    unawaited(_abandon());
-    return true;
   }
 
   @override

@@ -1,16 +1,33 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+/// What the [SpeechRecognizer] is doing.
+@internal
+enum SpeechPhase {
+  /// Nothing: a dictation can start.
+  idle,
+
+  /// Asking for the microphone and speech recognition before it listens.
+  starting,
+
+  /// Listening.
+  listening,
+
+  /// Done listening, and waiting for the last of what it heard.
+  transcribing,
+}
+
 /// The device's speech recognizer, which the composer dictates with.
 ///
-/// One instance lives for the whole process: the plugin's recognizer is itself a singleton, and
-/// keeps the status and error handlers of the first `initialize` only, so they are registered once
-/// here and handed on to whichever dictation is running.
+/// One instance lives for the whole process, as the plugin's recognizer is itself a singleton,
+/// and one dictation runs at a time.
 @internal
 class SpeechRecognizer extends ChangeNotifier {
   SpeechRecognizer._(this._speech);
@@ -24,29 +41,30 @@ class SpeechRecognizer extends ChangeNotifier {
 
   final SpeechToText _speech;
 
+  SpeechPhase _phase = SpeechPhase.idle;
   bool? _isAvailable;
   bool _isPermissionDenied = false;
-  bool _isListening = false;
-  bool _starting = false;
-  bool _cancelledWhileStarting = false;
   Object? _owner;
   Future<bool>? _initializing;
-
-  // A dictation's final result arrives after it stops, so its callback stays attached for a
-  // while after; cancelling, or the next start, drops it at once.
+  // Bumped by a cancel, so a start or a permission prompt it overtook doesn't go on.
+  int _attempt = 0;
+  bool _listenInFlight = false;
+  // A stop or cancel that came while the platform was still starting to listen, which it would
+  // miss, so it is sent once the platform answers.
+  Future<void> Function()? _afterListen;
   ValueChanged<String>? _onResult;
-  Timer? _detachTimer;
-  static final _detachDelay = SpeechToText.defaultFinalTimeout + const Duration(milliseconds: 500);
+  Timer? _transcribeTimer;
+  Completer<bool>? _transcription;
+  // The plugin turns the last partial result into the final one after its own timeout, so
+  // anything still to come comes by then.
+  static final _finalWait = SpeechToText.defaultFinalTimeout + const Duration(milliseconds: 500);
 
   final _level = ValueNotifier<double>(0);
 
-  /// Whether a dictation is running.
-  bool get isListening => _isListening;
+  /// What it is doing.
+  SpeechPhase get phase => _phase;
 
-  /// Whether a dictation is starting, which can take as long as the permission prompt is up.
-  bool get isStarting => _starting;
-
-  /// Who started the dictation that is running or starting, or last ran.
+  /// Who started the dictation that is running, or last ran.
   Object? get owner => _owner;
 
   /// Whether the device can recognize speech: `null` until the first dictation asked, then the
@@ -60,15 +78,19 @@ class SpeechRecognizer extends ChangeNotifier {
   /// How loud the microphone is while listening, from `0` to `1`.
   ValueListenable<double> get level => _level;
 
+  /// Completes once the dictation is transcribed: `true` with all of it delivered, `false` when
+  /// it was cancelled. Completes at once with `true` when it isn't transcribing.
+  Future<bool> get transcription => _transcription?.future ?? Future.syncValue(true);
+
   /// Asks for the microphone and speech recognition, if not asked yet, and returns whether the
   /// device can recognize speech.
   Future<bool> ensureInitialized() {
     if (_isAvailable ?? false) return Future.syncValue(true);
     // Taps during the permission prompt share the one platform call.
-    return _initializing ??= _initialize();
+    return _initializing ??= _initialize(_attempt);
   }
 
-  Future<bool> _initialize() async {
+  Future<bool> _initialize(int attempt) async {
     _isPermissionDenied = false;
     try {
       final available = await _speech.initialize(onError: _onError, onStatus: _onStatus);
@@ -78,12 +100,16 @@ class SpeechRecognizer extends ChangeNotifier {
       return available;
     } on Object catch (error, stack) {
       // Android 12 and later throw on a device with no recognizer, and a platform without the
-      // plugin throws a MissingPluginException.
-      _report(error, stack, 'while initializing speech recognition');
+      // plugin throws a MissingPluginException: what the device can't do, not a fault.
+      if (error is PlatformException || error is MissingPluginException) {
+        _log('speech recognition is not available', error, stack);
+      } else {
+        _report(error, stack, 'while initializing speech recognition');
+      }
       _isAvailable = false;
       return false;
     } finally {
-      _initializing = null;
+      if (attempt == _attempt) _initializing = null;
       notifyListeners();
     }
   }
@@ -91,15 +117,17 @@ class SpeechRecognizer extends ChangeNotifier {
   Future<bool> _hasPermission() async {
     try {
       return await _speech.hasPermission;
-    } on Object {
-      return true;
+    } on Object catch (error, stack) {
+      // Taken as refused, so the next tap asks again rather than the button turning off.
+      _log('could not read the speech recognition permission', error, stack);
+      return false;
     }
   }
 
   /// Starts a dictation for [owner], asking for permission the first time, and reports what is
   /// heard so far to [onResult].
   ///
-  /// Returns whether it started. It doesn't while one is running or starting, when the device
+  /// Returns whether it started. It doesn't unless it is [SpeechPhase.idle], when the device
   /// can't recognize speech, or when [cancel] was called while it asked for permission.
   Future<bool> start({
     required Object owner,
@@ -107,74 +135,97 @@ class SpeechRecognizer extends ChangeNotifier {
     String? localeId,
     Duration? pauseFor,
   }) async {
-    if (_isListening || _starting) return false;
-    _starting = true;
-    _cancelledWhileStarting = false;
+    if (_phase != SpeechPhase.idle) return false;
+    final attempt = _attempt;
     _owner = owner;
-    notifyListeners();
-    try {
-      if (!await ensureInitialized() || _cancelledWhileStarting) return false;
-      _detach();
-      _onResult = onResult;
-      // Set now rather than on the recognizer's listening status, which can come late or not at
-      // all and would leave a dictation running with no way to stop it.
-      _setListening(true);
-      try {
-        await _speech.listen(
-          onResult: _deliver,
-          onSoundLevelChange: _onSoundLevel,
-          listenOptions: SpeechListenOptions(
-            listenMode: ListenMode.dictation,
-            cancelOnError: true,
-            localeId: localeId,
-            pauseFor: pauseFor ?? _pauseFor,
-          ),
-        );
-      } on Object catch (error, stack) {
-        // Such as another app holding the microphone.
-        _setListening(false);
-        _report(error, stack, 'while starting speech recognition');
-        return false;
-      }
-      return true;
-    } finally {
-      _starting = false;
-      notifyListeners();
+    _setPhase(SpeechPhase.starting);
+    final available = await ensureInitialized();
+    if (attempt != _attempt) return false;
+    if (!available) {
+      _setPhase(SpeechPhase.idle);
+      return false;
     }
+    _onResult = onResult;
+    // The plugin keeps the handlers of its first initialize only, which may have been the app's
+    // own, so they are set again for each dictation.
+    _speech
+      ..statusListener = _onStatus
+      ..errorListener = _onError;
+    // Listening from now rather than from the recognizer's listening status, which can come late
+    // or not at all and would leave a dictation running with no way to stop it.
+    _setPhase(SpeechPhase.listening);
+    _listenInFlight = true;
+    try {
+      await _speech.listen(
+        onResult: _deliver,
+        onSoundLevelChange: _onSoundLevel,
+        listenOptions: SpeechListenOptions(
+          listenMode: ListenMode.dictation,
+          cancelOnError: true,
+          localeId: localeId,
+          pauseFor: pauseFor ?? _pauseFor,
+        ),
+      );
+    } on Object catch (error, stack) {
+      _listenInFlight = false;
+      _afterListen = null;
+      if (attempt == _attempt) _end(transcribed: false);
+      // Such as another app holding the microphone.
+      if (error is ListenFailedException) {
+        _log('could not start speech recognition', error, stack);
+      } else {
+        _report(error, stack, 'while starting speech recognition');
+      }
+      return false;
+    }
+    _listenInFlight = false;
+    if (_afterListen case final end?) {
+      _afterListen = null;
+      await end();
+    }
+    return attempt == _attempt;
   }
 
-  /// Stops listening; what was heard, including the final result that comes after, is kept.
+  /// Stops listening, then delivers the last of what was heard while [SpeechPhase.transcribing].
+  /// A dictation still asking for permission doesn't start.
   Future<void> stop() async {
-    if (!_isListening) return;
-    _setListening(false);
-    try {
-      await _speech.stop();
-    } on Object catch (error, stack) {
-      _report(error, stack, 'while stopping speech recognition');
-    } finally {
-      _scheduleDetach();
+    switch (_phase) {
+      case SpeechPhase.starting:
+        return cancel();
+      case SpeechPhase.listening:
+        _beginTranscribing();
+        if (_listenInFlight) {
+          _afterListen = _stopPlatform;
+          return;
+        }
+        await _stopPlatform();
+      case SpeechPhase.idle || SpeechPhase.transcribing:
+        return;
     }
   }
 
   /// Stops listening and drops anything not delivered yet; a dictation still asking for
   /// permission doesn't start.
   Future<void> cancel() async {
-    if (_starting) _cancelledWhileStarting = true;
-    final wasListening = _isListening;
-    _detach();
-    if (!wasListening) return;
-    _setListening(false);
-    try {
-      await _speech.cancel();
-    } on Object catch (error, stack) {
-      _report(error, stack, 'while cancelling speech recognition');
+    final phase = _phase;
+    if (phase == SpeechPhase.idle) return;
+    _attempt++;
+    // A permission prompt that never answers, as on an Android activity recreated under it,
+    // would otherwise hold every later start.
+    if (phase == SpeechPhase.starting) _initializing = null;
+    _end(transcribed: false);
+    if (phase == SpeechPhase.starting) return;
+    if (_listenInFlight) {
+      _afterListen = _cancelPlatform;
+      return;
     }
+    await _cancelPlatform();
   }
 
   /// Forgets a failed attempt, so the next dictation asks the platform again, such as after the
   /// person granted the permission in the system settings.
   void invalidateAvailability() {
-    if (_isListening || (_isAvailable ?? true)) return;
+    if (_phase != SpeechPhase.idle || (_isAvailable ?? true)) return;
     _isAvailable = null;
     _isPermissionDenied = false;
     notifyListeners();
@@ -188,14 +239,41 @@ class SpeechRecognizer extends ChangeNotifier {
     _ => null,
   };
 
-  void _deliver(SpeechRecognitionResult result) => _onResult?.call(result.recognizedWords);
+  void _deliver(SpeechRecognitionResult result) {
+    _onResult?.call(result.recognizedWords);
+    if (result.finalResult && _phase == SpeechPhase.transcribing) _end(transcribed: true);
+  }
 
-  void _onStatus(String status) => _setListening(status == SpeechToText.listeningStatus);
+  void _onStatus(String status) {
+    switch (status) {
+      // The recognizer ended by itself, such as after a pause; what it heard last still comes.
+      case SpeechToText.notListeningStatus when _phase == SpeechPhase.listening:
+        _beginTranscribing();
+      // The plugin holds this back until the final result is delivered.
+      case SpeechToText.doneStatus
+          when _phase == SpeechPhase.listening || _phase == SpeechPhase.transcribing:
+        _end(transcribed: true);
+    }
+  }
 
-  void _onError(SpeechRecognitionError error) => _setListening(false);
+  void _onError(SpeechRecognitionError error) {
+    _log('speech recognition failed: ${error.errorMsg}', error);
+    if (error.errorMsg == 'error_permission') {
+      _isAvailable = false;
+      _isPermissionDenied = true;
+    }
+    // After any other error the recognizer's status says whether it goes on.
+    if (!error.permanent) return;
+    // The plugin cancels on a permanent error, so nothing more comes.
+    if (_phase == SpeechPhase.listening || _phase == SpeechPhase.transcribing) {
+      _end(transcribed: true);
+    } else {
+      notifyListeners();
+    }
+  }
 
   void _onSoundLevel(double level) {
-    if (_isListening) _level.value = normalizeLevel(level);
+    if (_phase == SpeechPhase.listening) _level.value = normalizeLevel(level);
   }
 
   /// The plugin's sound level as `0` (a quiet room) to `1` (a raised voice).
@@ -213,27 +291,50 @@ class SpeechRecognizer extends ChangeNotifier {
     };
   }
 
-  void _setListening(bool listening) {
-    if (listening == _isListening) return;
-    _isListening = listening;
-    if (!listening) {
-      _level.value = 0;
-      _scheduleDetach();
-    }
+  void _beginTranscribing() {
+    _transcription ??= Completer<bool>();
+    _transcribeTimer?.cancel();
+    _transcribeTimer = Timer(_finalWait, () => _end(transcribed: true));
+    _setPhase(SpeechPhase.transcribing);
+  }
+
+  void _end({required bool transcribed}) {
+    _transcribeTimer?.cancel();
+    _transcribeTimer = null;
+    _onResult = null;
+    final transcription = _transcription;
+    _transcription = null;
+    _setPhase(SpeechPhase.idle);
+    transcription?.complete(transcribed);
+  }
+
+  void _setPhase(SpeechPhase phase) {
+    if (phase == _phase) return;
+    _phase = phase;
+    if (phase != SpeechPhase.listening) _level.value = 0;
     notifyListeners();
   }
 
-  void _scheduleDetach() {
-    if (_onResult == null) return;
-    _detachTimer?.cancel();
-    _detachTimer = Timer(_detachDelay, _detach);
+  Future<void> _stopPlatform() async {
+    try {
+      await _speech.stop();
+    } on Object catch (error, stack) {
+      _report(error, stack, 'while stopping speech recognition');
+    }
   }
 
-  void _detach() {
-    _detachTimer?.cancel();
-    _detachTimer = null;
-    _onResult = null;
+  Future<void> _cancelPlatform() async {
+    try {
+      await _speech.cancel();
+    } on Object catch (error, stack) {
+      _report(error, stack, 'while cancelling speech recognition');
+    }
   }
+
+  // What the device can't do, rather than a fault of the app's, so it is logged rather than
+  // reported to FlutterError.onError, which many apps send to their crash reports.
+  static void _log(String message, Object error, [StackTrace? stack]) =>
+      developer.log(message, name: 'stream_agents_ui', error: error, stackTrace: stack);
 
   static void _report(Object error, StackTrace stack, String context) {
     FlutterError.reportError(

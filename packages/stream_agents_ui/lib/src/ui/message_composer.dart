@@ -155,7 +155,9 @@ class MessageComposer extends StatefulWidget {
   /// Whether the field shows a [MessageComposerDictationButton] before the send button.
   /// Defaults to `true`.
   ///
-  /// An [inputTrailingBuilder] replaces the button whatever this says.
+  /// An [inputTrailingBuilder] replaces the button whatever this says. The app declares the
+  /// microphone and speech recognition permissions either way, as the speech recognizer is still
+  /// linked.
   ///
   /// While the composer dictates, its field shows a button that cancels the dictation in place of
   /// the `+` button, and a waveform of the microphone in place of the text, whichever button
@@ -336,9 +338,16 @@ class _MessageComposerState extends State<MessageComposer> {
     _expandedNotifier.value = _isExpanded;
   }
 
-  void _handleSend() {
+  void _handleSend() => unawaited(_send());
+
+  Future<void> _send() async {
     final composer = _composer;
-    if (!_dictation.endForSend()) return;
+    // A send while the dictation is transcribed is already waiting for it.
+    if (_dictation.status == DictationStatus.transcribing) return;
+    final dictation = _dictation;
+    if (!await dictation.endForSend()) return;
+    // The composer may have moved to another conversation meanwhile.
+    if (!mounted || !identical(dictation, _dictation)) return;
     if (!composer.hasContent) return;
     final text = composer.text;
     final attachments = composer.attachments;
@@ -411,7 +420,9 @@ class _MessageComposerState extends State<MessageComposer> {
     Widget? buildTrailing() {
       final slotProps = MessageComposerTrailingProps.from(props());
       final showsSendButton =
-          slotProps.canSend || (composer.isGenerating && !slotProps.allowSendWhileGenerating);
+          slotProps.canSend ||
+          _dictation.status == DictationStatus.transcribing ||
+          (composer.isGenerating && !slotProps.allowSendWhileGenerating);
       final child = showsSendButton
           ? MessageComposerSendButton(props: slotProps)
           : widget.trailingBuilder?.call(context, slotProps);
@@ -567,7 +578,8 @@ class _MessageComposerState extends State<MessageComposer> {
                     builder: (context, _) {
                       final inputTrailing = buildInputTrailing();
                       final trailing = buildTrailing();
-                      if (_dictation.isDictating) {
+                      if (_dictation.status
+                          case DictationStatus.dictating || DictationStatus.transcribing) {
                         return ComposerDictationField(
                           dictation: _dictation,
                           dictationButton: inputTrailing,

@@ -23,8 +23,8 @@ class MessageComposerComponentProps {
     required this.controller,
     required this.onSendPressed,
     required this.onStopPressed,
-    this.onPickAttachments,
     required this.dictation,
+    this.onPickAttachments,
     this.focusNode,
     this.isEnabled = true,
     this.allowSendWhileGenerating = false,
@@ -56,10 +56,12 @@ class MessageComposerComponentProps {
   final bool allowSendWhileGenerating;
 
   /// Whether the send button does something: the composer is enabled, the agent isn't replying,
-  /// unless [allowSendWhileGenerating], and the composer holds text or a photo or is dictating.
-  /// Sending while dictating stops the dictation, then sends what was heard, if anything.
+  /// unless [allowSendWhileGenerating], it isn't transcribing a dictation, and it holds text or a
+  /// photo or is dictating. Sending while dictating stops the dictation, waits for the last of
+  /// what was heard, then sends it with the rest.
   bool get canSend =>
       isEnabled &&
+      dictation.status != DictationStatus.transcribing &&
       (controller.hasContent || dictation.isDictating) &&
       (!controller.isGenerating || allowSendWhileGenerating);
 }
