@@ -378,7 +378,7 @@ void main() {
           controller: withOptions,
           onDictate: () {},
           isDictating: true,
-          onPickAttachments: (_) async => null,
+          onPickAttachments: (_, _) async => null,
         ),
       );
       sweep('dictating');

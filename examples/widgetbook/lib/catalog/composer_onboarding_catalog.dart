@@ -64,7 +64,7 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                 onDictate: () => showPreviewAction(context, 'Dictate toggled'),
                 enableAttachments: showAttachments,
                 onPickAttachments: showAttachments
-                    ? (_) async => [
+                    ? (_, _) async => [
                         ComposerAttachment.fromBytes(
                           name: 'parcel-photo.png',
                           bytes: previewSamplePngBytes,

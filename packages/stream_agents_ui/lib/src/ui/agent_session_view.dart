@@ -18,6 +18,7 @@ import 'code_block_view.dart';
 import 'composer_attach_button.dart';
 import 'conversation_theme.dart';
 import 'message_composer.dart';
+import 'message_composer_props.dart';
 import 'message_list.dart';
 import 'session_empty_state.dart';
 import 'session_error_state.dart';
@@ -134,14 +135,13 @@ class AgentSessionView extends StatelessWidget {
   /// Optional custom reconnecting banner builder.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
-  /// Builds a widget in the default [MessageComposer]'s field, in the send button's place while
-  /// there is nothing to send and the agent isn't replying, such as the app's own button into
-  /// voice. Forwarded to [MessageComposer.trailingBuilder], without its props; build the whole
-  /// composer with [messageComposerBuilder] for those.
+  /// Builds a widget in the default [MessageComposer]'s field, in the send button's place
+  /// whenever neither the send nor the stop button shows, such as the app's own button into
+  /// voice. Forwarded to [MessageComposer.trailingBuilder].
   ///
   /// Built again as the composer's text, photos and state change. Ignored when
   /// [messageComposerBuilder] is set.
-  final WidgetBuilder? composerTrailingBuilder;
+  final MessageComposerSlotBuilder<MessageComposerTrailingProps>? composerTrailingBuilder;
 
   /// Whether the composer shows its `+` button and attach menu, forwarded to [MessageComposer].
   final bool enableAttachments;
@@ -410,9 +410,7 @@ class AgentSessionView extends StatelessWidget {
         else
           MessageComposer(
             session: controller,
-            trailingBuilder: composerTrailingBuilder == null
-                ? null
-                : (context, _) => composerTrailingBuilder!(context),
+            trailingBuilder: composerTrailingBuilder,
             enableAttachments: enableAttachments,
             onPickAttachments: onPickAttachments,
             onDictate: onDictate,

@@ -33,11 +33,21 @@ class _FakePicker extends ComposerMediaPicker {
 
 const _thinkHarder = ChatOption(id: 'think', text: 'Think harder', description: 'Takes longer');
 
-Future<void> _pumpComposer(WidgetTester tester, MessageComposerController composer) async {
+Future<void> _pumpComposer(
+  WidgetTester tester,
+  MessageComposerController composer, {
+  bool enabled = true,
+  AIAttachmentPicker? onPickAttachments,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        bottomNavigationBar: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
+        bottomNavigationBar: MessageComposer.standalone(
+          controller: composer,
+          onSend: (_, _, _) {},
+          enabled: enabled,
+          onPickAttachments: onPickAttachments,
+        ),
       ),
     ),
   );
@@ -118,5 +128,131 @@ void main() {
     await _pumpComposer(tester, withoutCamera);
     await _openMenu(tester);
     expect(find.text('Camera'), findsNothing);
+  });
+
+  testWidgets('the menu closes when the agent starts replying or the composer is disabled', (
+    tester,
+  ) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+
+    await _openMenu(tester);
+    composer.setGenerating(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Photos'), findsNothing);
+
+    composer.setGenerating(false);
+    await tester.pumpAndSettle();
+    await _openMenu(tester);
+    await _pumpComposer(tester, composer, enabled: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Photos'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with the composer full, Photos and Camera add nothing', (tester) async {
+    final composer = MessageComposerController(maxAttachments: 1)
+      ..addAttachments([ComposerAttachment.fromBytes(name: 'first.jpg', bytes: Uint8List(0))]);
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+
+    await _openMenu(tester);
+    await tester.tap(find.text('Photos'));
+    await tester.tap(find.text('Camera'));
+    await tester.pumpAndSettle();
+
+    expect(picker.pickLimits, isEmpty);
+    expect(composer.attachments.map((a) => a.name), ['first.jpg']);
+  });
+
+  testWidgets('back closes the menu, and a second back leaves the screen', (tester) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey: navigator, home: const SizedBox()));
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          bottomNavigationBar: MessageComposer.standalone(
+            controller: composer,
+            onSend: (_, _, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openMenu(tester);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Photos'), findsNothing);
+    expect(find.byTooltip('Add attachments'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Add attachments'), findsNothing);
+  });
+
+  testWidgets('an app picker gets the room left, and one that picks nothing adds nothing', (
+    tester,
+  ) async {
+    final composer = MessageComposerController(maxAttachments: 3);
+    addTearDown(composer.dispose);
+    final limits = <int>[];
+    for (final result in [null, const <ComposerAttachment>[]]) {
+      await _pumpComposer(
+        tester,
+        composer,
+        onPickAttachments: (_, limit) async {
+          limits.add(limit);
+          return result;
+        },
+      );
+      await _openMenu(tester);
+      await tester.tap(find.text('Photos'));
+      await tester.pumpAndSettle();
+    }
+
+    expect(limits, [3, 3]);
+    expect(composer.attachments, isEmpty);
+  });
+
+  testWidgets("the send button's place shows the slot, send, or stop", (tester) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    Future<void> pump({bool allowSendWhileGenerating = false}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            bottomNavigationBar: MessageComposer.standalone(
+              controller: composer,
+              onSend: (_, _, _) {},
+              onStop: () {},
+              allowSendWhileGenerating: allowSendWhileGenerating,
+              trailingBuilder: (_, _) => const Icon(Icons.graphic_eq, key: Key('voice')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await pump();
+    expect(find.byKey(const Key('voice')), findsOneWidget);
+
+    composer.text = 'Hi';
+    await tester.pump();
+    expect(find.byKey(const Key('voice')), findsNothing);
+    expect(find.byTooltip('Send'), findsOneWidget);
+
+    composer
+      ..text = ''
+      ..setGenerating(true);
+    await tester.pump();
+    expect(find.byTooltip('Stop generating'), findsOneWidget);
+
+    await pump(allowSendWhileGenerating: true);
+    expect(find.byKey(const Key('voice')), findsOneWidget);
   });
 }

@@ -15,10 +15,12 @@ import 'composer_theme.dart';
 import 'message_composer_props.dart';
 
 /// Picks the photos for [MessageComposerAttachButton]'s Photos item in place of the system photo
-/// picker.
+/// picker, up to [limit], the room left in the composer.
 ///
-/// Return the attachments picked, or an empty list / `null` if cancelled.
-typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildContext context);
+/// Return the attachments picked, or an empty list / `null` if cancelled. Those past [limit] are
+/// not added.
+typedef AIAttachmentPicker =
+    Future<List<ComposerAttachment>?> Function(BuildContext context, int limit);
 
 /// The `+` button that opens the composer's attach menu: from the top, Camera, where the device
 /// has one, then Photos, which opens the system photo picker, then the
@@ -32,7 +34,7 @@ typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildCon
 /// Row(
 ///   crossAxisAlignment: CrossAxisAlignment.end,
 ///   children: [
-///     MessageComposerAttachButton(controller: session.composer),
+///     MessageComposerAttachButton(controller: session.composer, enabled: session.canSend),
 ///     Expanded(child: MessageComposer(session: session, enableAttachments: false)),
 ///   ],
 /// )
@@ -56,7 +58,7 @@ class MessageComposerAttachButton extends StatefulWidget {
         key: key,
         controller: props.controller,
         onPickAttachments: props.onPickAttachments,
-        enabled: props.isEnabled,
+        enabled: props.enabled,
       );
 
   /// The composer the photos and the chosen chat option go to.
@@ -153,24 +155,24 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
     setState(() => _isOpen = false);
   }
 
+  // The controller outlives this button, so a photo taken or picked while the button was replaced
+  // still lands in it.
   Future<void> _takePhoto() async {
     _close();
+    final composer = _composer;
     final photo = await ComposerMediaPicker.instance.takePhoto();
-    if (!mounted || photo == null) return;
-    _composer.addAttachments([photo]);
+    if (photo != null) composer.addAttachments([photo]);
   }
 
   Future<void> _pickPhotos() async {
     _close();
     final composer = _composer;
+    final limit = composer.maxAttachments - composer.attachments.length;
     final picked = switch (widget.onPickAttachments) {
-      final picker? => await picker(context),
-      null => await ComposerMediaPicker.instance.pickPhotos(
-        limit: composer.maxAttachments - composer.attachments.length,
-      ),
+      final picker? => await picker(context, limit),
+      null => await ComposerMediaPicker.instance.pickPhotos(limit: limit),
     };
-    if (!mounted || picked == null || picked.isEmpty) return;
-    _composer.addAttachments(picked);
+    if (picked != null) composer.addAttachments(picked);
   }
 
   Widget _buildMenu(BuildContext context) {

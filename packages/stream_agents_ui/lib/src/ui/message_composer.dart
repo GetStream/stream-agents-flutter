@@ -40,9 +40,8 @@ typedef AIComposerSendCallback =
 ///
 /// * [leadingBuilder] builds what sits at the start of the field, in place of the attach
 ///   button;
-/// * [trailingBuilder] builds what sits in the send button's place while there is nothing to
-///   send and the agent isn't replying, such as an app's button into voice. It is empty by
-///   default, and the send and stop buttons always take its place when they show.
+/// * [trailingBuilder] builds what sits in the send button's place whenever neither the send
+///   nor the stop button shows, such as an app's button into voice. It is empty by default.
 ///
 /// The builders run again whenever the composer's controller changes, every keystroke included,
 /// so they can read `props.controller` directly and should stay light. A builder that returns
@@ -66,7 +65,7 @@ typedef AIComposerSendCallback =
 /// Row(
 ///   crossAxisAlignment: CrossAxisAlignment.end,
 ///   children: [
-///     MessageComposerAttachButton(controller: session.composer),
+///     MessageComposerAttachButton(controller: session.composer, enabled: session.canSend),
 ///     Expanded(child: MessageComposer(session: session, enableAttachments: false)),
 ///   ],
 /// )
@@ -139,7 +138,7 @@ class MessageComposer extends StatefulWidget {
 
   /// Whether the field shows its [MessageComposerAttachButton]. Defaults to `true`.
   ///
-  /// An [leadingBuilder] replaces the button whatever this says. The chat options are
+  /// A [leadingBuilder] replaces the button whatever this says. The chat options are
   /// chosen from that button's menu, so with no button anywhere an app lists
   /// [MessageComposerController.chatOptions] itself and calls
   /// [MessageComposerController.toggleChatOption].
@@ -159,11 +158,8 @@ class MessageComposer extends StatefulWidget {
   /// Builds what sits at the start of the field, in place of its [MessageComposerAttachButton].
   final MessageComposerSlotBuilder<MessageComposerLeadingProps>? leadingBuilder;
 
-  /// Builds what sits at the end of the field, in the send button's place, while there is nothing
-  /// to send and the agent isn't replying, such as an app's button into voice. Empty by default.
-  ///
-  /// The send button takes its place once there is something to send, and the stop button while
-  /// the agent replies.
+  /// Builds what sits at the end of the field, in the send button's place whenever neither the
+  /// send nor the stop button shows, such as an app's button into voice. Empty by default.
   final MessageComposerSlotBuilder<MessageComposerTrailingProps>? trailingBuilder;
 
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
@@ -188,8 +184,8 @@ class MessageComposer extends StatefulWidget {
   /// Whether sending is permitted while the agent is generating a reply.
   ///
   /// When it is, the composer shows no stop button: the send button shows whenever there is
-  /// something to send, and nothing shows for an empty field. The send button is hidden too while
-  /// the composer is disabled.
+  /// something to send, and [trailingBuilder]'s widget otherwise. The send button is hidden too
+  /// while the composer is disabled.
   final bool allowSendWhileGenerating;
 
   /// Optional explicit enabled override. Defaults to `session.canSend` or `true`.
@@ -308,9 +304,14 @@ class _MessageComposerState extends State<MessageComposer> {
     _expandedNotifier.value = _isExpanded;
   }
 
+  bool get _canSend =>
+      _isEnabled &&
+      _composer.hasContent &&
+      (!_composer.isGenerating || widget.allowSendWhileGenerating);
+
   void _handleSend() {
+    if (!_canSend) return;
     final composer = _composer;
-    if (!composer.hasContent) return;
     final text = composer.text;
     final attachments = composer.attachments;
     final option = composer.selectedChatOption;
@@ -366,7 +367,7 @@ class _MessageComposerState extends State<MessageComposer> {
       onStopPressed: _handleStop,
       onPickAttachments: widget.onPickAttachments,
       focusNode: _focusNode,
-      isEnabled: _enabledNotifier.value,
+      enabled: _enabledNotifier.value,
       allowSendWhileGenerating: widget.allowSendWhileGenerating,
     );
 
@@ -437,12 +438,7 @@ class _MessageComposerState extends State<MessageComposer> {
                 contentPadding: contentPadding,
               ),
               onSubmitted: widget.textInputAction == TextInputAction.send
-                  ? (_) {
-                      final canSendNow =
-                          composer.hasContent &&
-                          (!composer.isGenerating || widget.allowSendWhileGenerating);
-                      if (canSendNow) _handleSend();
-                    }
+                  ? (_) => _handleSend()
                   : null,
             ),
           ),

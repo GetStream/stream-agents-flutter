@@ -34,10 +34,10 @@
 - The voice palette follows the `StreamTheme`'s `accentPrimary`, where `AITheme.brand` used to tint it, and no longer takes a second color from a brand's `ColorScheme.secondary`. `VoiceTheme` changed too: see `stream_agents_voice`'s changelog.
 - `MessageComposer.onVoicePressed` and `AgentSessionView.onVoicePressed` are gone: the SDK no longer draws a voice button. Build the app's own button with `MessageComposer.trailingBuilder`, or with `AgentSessionView.composerTrailingBuilder`.
 - `MessageComposer`'s `+` button opens the attach menu of the Agent SDK design rather than a bottom sheet: from the top, Camera, where the device has one, then Photos, then the chat options, opening above the field. Its items read `AITranslations.camera` and `photos`. Tapping the button again or anywhere outside, or going back, closes the menu.
-- The `+` button shows by default, and Photos opens the system photo picker for up to what the composer still takes, with no library permission, and Camera the camera, through `image_picker`. An app drops its own picker, or passes it as `onPickAttachments` to use it for Photos instead. Set `enableAttachments: false`, on `MessageComposer` or `AgentSessionView`, to show no `+` button.
-- `stream_agents_ui` depends on `image_picker` and `device_info_plus`. For Camera, an app sets `NSCameraUsageDescription` in its `Info.plist`.
+- The `+` button shows by default, and Photos opens the system photo picker for up to what the composer still takes, with no library permission, and Camera the camera, through `image_picker`. An app drops its own picker, or passes it as `onPickAttachments` to use it for Photos instead. `AIAttachmentPicker`, the type of `onPickAttachments`, takes the room left in the composer as a second argument, `limit`; photos past it are not added. Set `enableAttachments: false`, on `MessageComposer` or `AgentSessionView`, to show no `+` button.
+- `stream_agents_ui` depends on `image_picker` and `device_info_plus`. Every iOS app sets `NSPhotoLibraryUsageDescription` and `NSCameraUsageDescription` in its `Info.plist`, even one that hides the `+` button: App Store review asks for both from any app that includes `image_picker`. Photos still asks for no library access while the app runs.
 - `MessageComposer` follows the Agent SDK design's field: the `+` button sits at its start and the send button at its end, inside it. The `+` is a 32 icon button with no fill or edge that shows a cross on `backgroundSelected` while its menu is open. Empty and unfocused, the field is one line; focused or holding something, its text spans it and the buttons sit in a row below. With no button to put in that row, the field stays a single row that grows with its text.
-- `MessageComposer.leading` and `trailing`, widgets placed before and after the field, are now `leadingBuilder` and `trailingBuilder`, which build their widget from the composer's props and place it inside the field. `leadingBuilder` builds what sits at the start of the field, in place of the `+` button. `trailingBuilder` builds what sits in the send button's place while there is nothing to send and the agent isn't replying, such as a voice button. To keep a widget outside the field, such as the `+` button, place it beside the composer in a `Row`.
+- `MessageComposer.leading` and `trailing`, widgets placed before and after the field, are now `leadingBuilder` and `trailingBuilder`, which build their widget from the composer's props and place it inside the field. `leadingBuilder` builds what sits at the start of the field, in place of the `+` button. `trailingBuilder` builds what sits in the send button's place whenever neither the send nor the stop button shows, such as a voice button. To keep a widget outside the field, such as the `+` button, place it beside the composer in a `Row`.
 
 ```dart
 // Before
@@ -50,7 +50,7 @@ MessageComposer(session: session, trailingBuilder: (context, props) => voiceButt
 Row(
   crossAxisAlignment: CrossAxisAlignment.end,
   children: [
-    MessageComposerAttachButton(controller: session.composer),
+    MessageComposerAttachButton(controller: session.composer, enabled: session.canSend),
     Expanded(child: MessageComposer(session: session, enableAttachments: false)),
   ],
 )
@@ -133,7 +133,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   `StreamingMessageView` and `AIMarkdownBody`.
 - `UserMessageItem.isPending` and `MessageAttachmentsView.isPending`: while the message is still
   being sent, a photo with nothing to show yet shows a photo placeholder rather than a broken image.
-- `AgentSessionView.composerTrailingBuilder`, which builds a widget in the default composer's field, in the send button's place while there is nothing to send.
+- `AgentSessionView.composerTrailingBuilder`, which builds a widget in the default composer's field from `MessageComposerTrailingProps`, in the send button's place whenever neither the send nor the stop button shows.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
@@ -147,7 +147,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   app's own banner to offer Dismiss, and `canRetry`: whether `retry` can help with it.
 - `AgentSessionController.send(uiAction:)` and `AIRequestContext.uiAction`.
 - A failed load of older messages shows in the error banner.
-- `MessageComposer.leadingBuilder` and `trailingBuilder`, two slots in the field built from `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. `leadingBuilder` builds what sits at the start of the field in place of the `+` button, from `MessageComposerLeadingProps`; `trailingBuilder` builds what sits in the send button's place while there is nothing to send and the agent isn't replying, from `MessageComposerTrailingProps`, and is empty by default. The send and stop buttons always take that place when they show. The builders run again as the composer changes, so they can read `props.controller` directly; one that returns `null` leaves its slot empty.
+- `MessageComposer.leadingBuilder` and `trailingBuilder`, two slots in the field built from `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. `leadingBuilder` builds what sits at the start of the field in place of the `+` button, from `MessageComposerLeadingProps`; `trailingBuilder` builds what sits in the send button's place whenever neither the send nor the stop button shows, from `MessageComposerTrailingProps`, and is empty by default. The builders run again as the composer changes, so they can read `props.controller` directly; one that returns `null` leaves its slot empty.
 - `MessageComposerAttachButton`, the `+` button, for an app to place outside the field.
 - Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`), `messageAttachmentsTheme` (`MessageAttachmentsTheme`) and `attachmentPickerTheme` (`AttachmentPickerTheme`), the menu the composer's `+` button opens. Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, icons and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
 
