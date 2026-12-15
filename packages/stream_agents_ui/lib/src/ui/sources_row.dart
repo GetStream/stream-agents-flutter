@@ -46,13 +46,11 @@ class SourcesRow extends StatelessWidget {
     if (sources.isEmpty) return const SizedBox.shrink();
 
     final colors = context.streamColorScheme;
-    final radius = BorderRadius.circular(10);
+    final radius = BorderRadius.all(context.streamRadius.md);
     final bg = colors.backgroundSurfaceSubtle;
     final border = colors.borderSubtle;
-    final textStyle = TextStyle(
+    final textStyle = context.streamTextTheme.metadataEmphasis.copyWith(
       color: colors.textSecondary,
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
     );
 
     return SingleChildScrollView(
@@ -60,7 +58,7 @@ class SourcesRow extends StatelessWidget {
       padding: padding,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 8,
+        spacing: context.streamSpacing.xs,
         children: [
           for (final source in sources)
             _SourceChip(
@@ -116,7 +114,10 @@ class _SourceChip extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: context.streamSpacing.sm,
+              vertical: context.streamSpacing.xs,
+            ),
             child: Text(
               source.title,
               maxLines: 1,
