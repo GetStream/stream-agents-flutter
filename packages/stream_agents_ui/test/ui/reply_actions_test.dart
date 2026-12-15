@@ -3,15 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
-List<AIMessage> _conversation({List<MessageAttachment> secondAttachments = const []}) => [
+List<AIMessage> _conversation({
+  String second = 'Second question',
+  List<MessageAttachment> secondAttachments = const [],
+}) => [
   AIMessage(id: 'q1', role: MessageRole.user, text: 'First question'),
   AIMessage(id: 'r1', role: MessageRole.assistant, text: 'First reply'),
-  AIMessage(
-    id: 'q2',
-    role: MessageRole.user,
-    text: 'Second question',
-    attachments: secondAttachments,
-  ),
+  AIMessage(id: 'q2', role: MessageRole.user, text: second, attachments: secondAttachments),
   AIMessage(id: 'r2', role: MessageRole.assistant, text: 'Second reply'),
 ];
 
@@ -46,6 +44,7 @@ void main() {
         status: AIConversationStatus.streaming,
       ),
       AgentSessionController.preview(messages: _conversation(), isOpening: true),
+      AgentSessionController.preview(messages: _conversation(second: '  ')),
       AgentSessionController.preview(
         messages: _conversation(
           secondAttachments: [MessageAttachment.image(url: Uri.parse('https://cdn/photo.jpg'))],

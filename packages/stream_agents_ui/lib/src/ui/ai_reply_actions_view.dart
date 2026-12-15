@@ -37,7 +37,7 @@ final class ReplyActionsOptions {
   final AIMessage message;
 
   /// The text copying and sharing the reply hand on: the reply's own, unless whoever made the
-  /// options named other text, such as the words of a reply whose answer is generated UI.
+  /// options named other text.
   final String text;
 
   /// Whether this is the conversation's latest reply: the last reply of the latest turn. While the

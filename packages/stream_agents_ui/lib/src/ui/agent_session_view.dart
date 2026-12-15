@@ -12,7 +12,6 @@ import 'agent_session_builder.dart';
 import 'ai_markdown_body.dart';
 import 'ai_markdown_image_loading.dart';
 import 'ai_reply_actions_view.dart';
-import 'ai_theme.dart';
 import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
