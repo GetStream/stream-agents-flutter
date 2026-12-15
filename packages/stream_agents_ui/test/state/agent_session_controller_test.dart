@@ -28,6 +28,47 @@ void main() {
       await router.close();
     });
 
+    test('the agent failing to answer keeps its details, and Retry dismisses it', () async {
+      final controller = AgentSessionController(agents: agents, agent: 'support');
+      addTearDown(controller.dispose);
+      await controller.open();
+      (await router.firstSocket).sendRaw(
+        '{"type":"error","context":"llm","code":"rate_limit_exceeded","error":"too many requests"}',
+      );
+      await waitUntil(() => controller.error.value != null);
+
+      expect(
+        controller.error.value,
+        isA<ReportedException>()
+            .having((e) => e.code, 'code', 'rate_limit_exceeded')
+            .having((e) => e.message, 'message', 'too many requests'),
+      );
+      expect(controller.canRetry, isFalse);
+      await controller.retry();
+      expect(controller.error.value, isNull);
+      expect(router.asked, isEmpty);
+      await controller.close();
+    });
+
+    test('Retry after a failed preview send shows the question once', () async {
+      var attempts = 0;
+      final controller = AgentSessionController.preview(
+        onSend: (_) async {
+          if (++attempts == 1) throw const RouterException(500, 'something went wrong');
+          return 'Hello!';
+        },
+      );
+      addTearDown(controller.dispose);
+
+      await controller.send('Hi');
+      expect(controller.pendingMessage.value?.text, 'Hi');
+      await controller.retry();
+
+      expect(controller.pendingMessage.value, isNull);
+      expect([for (final m in controller.messages.value) m.text], ['Hi', 'Hello!']);
+      expect(controller.status.value, AIConversationStatus.ready);
+    });
+
     test(
       'eager open streams replies and keeps session on close, and sendUIAction sends payloads',
       () async {
@@ -154,7 +195,7 @@ void main() {
     );
 
     test(
-      'progressive attach supports retryOpen recovery and unreadable photos restore draft cleanly',
+      'progressive attach supports retryOpen recovery, and an unreadable photo fails the send',
       () async {
         router.failGet = true;
         final controller = AgentSessionController(agents: agents, sessionId: 'existing-42');
@@ -177,7 +218,6 @@ void main() {
         expect(router.createdBodies, isEmpty);
         expect(router.arrived, contains('GET /v1/agents/sessions/existing-42'));
 
-        // Unreadable photo restores draft to composer, reports error, and avoids retry-stuck state.
         final badFile = ComposerAttachment.fromBytes(
           bytes: Uint8List.fromList([1, 2, 3]),
           name: 'notes.pdf',
@@ -190,10 +230,16 @@ void main() {
           controller.error.value,
           isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
         );
+        expect(controller.pendingMessage.value?.text, 'Please read this');
+        expect(controller.status.value, AIConversationStatus.error);
+        expect(controller.canRetry, isFalse);
+        expect(router.asked, isEmpty);
+
+        controller.clearError();
+        expect(controller.error.value, isNull);
+        expect(controller.pendingMessage.value, isNull);
         expect(controller.composer.text, 'Please read this');
         expect(controller.composer.attachments, isEmpty);
-        expect(controller.status.value, AIConversationStatus.ready);
-        expect(router.asked, isEmpty);
 
         await controller.close();
         controller.dispose();

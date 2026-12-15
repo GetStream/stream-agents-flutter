@@ -3,10 +3,12 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
-import 'ai_theme.dart';
 import 'ai_translations.dart';
+import 'code_block_theme.dart';
+import 'token_text_selection.dart';
 
 /// Builds a syntax-highlighted [TextSpan] for a fenced code block.
 ///
@@ -33,7 +35,7 @@ final class CodeHighlightRequest {
   /// Resolved monospace base style of the code block.
   final TextStyle baseStyle;
 
-  /// Surface brightness of the code block frame (`dark` by default).
+  /// Brightness of the code block's background, so the highlighter picks colors that read on it.
   final Brightness brightness;
 
   @override
@@ -52,7 +54,6 @@ final class CodeHighlightRequest {
 const _kMaxHighlightChars = 20000;
 const _kHighlightGrowthThreshold = 64;
 const _kHighlightSettleDelay = Duration(milliseconds: 120);
-const _kCornerRadius = Radius.circular(10);
 
 /// Renders a fenced code block with a language label, copy-to-clipboard button, horizontal scroll,
 /// and optional throttled syntax highlighting via [highlighter].
@@ -83,7 +84,7 @@ class CodeBlockView extends StatefulWidget {
   /// Optional header bar background override.
   final Color? headerBackgroundColor;
 
-  /// Optional monospace text style override.
+  /// Text style of the code, laid over [CodeBlockThemeData.textStyle] and the default.
   final TextStyle? codeTextStyle;
 
   @override
@@ -100,8 +101,9 @@ class _CodeBlockViewState extends State<CodeBlockView> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final style = _resolveBaseStyle(context);
-    final brightness = _resolveBrightness(context);
+    final resolved = _resolve(context);
+    final style = resolved.textStyle;
+    final brightness = resolved.brightness;
     if (style != _lastBaseStyle || brightness != _lastBrightness) {
       _lastBaseStyle = style;
       _lastBrightness = brightness;
@@ -112,8 +114,9 @@ class _CodeBlockViewState extends State<CodeBlockView> {
   @override
   void didUpdateWidget(covariant CodeBlockView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final style = _resolveBaseStyle(context);
-    final brightness = _resolveBrightness(context);
+    final resolved = _resolve(context);
+    final style = resolved.textStyle;
+    final brightness = resolved.brightness;
     final structuralChange =
         widget.language != oldWidget.language ||
         widget.highlighter != oldWidget.highlighter ||
@@ -131,7 +134,8 @@ class _CodeBlockViewState extends State<CodeBlockView> {
       _settleTimer?.cancel();
       _settleTimer = Timer(_kHighlightSettleDelay, () {
         if (!mounted) return;
-        setState(() => _highlight(_resolveBaseStyle(context), _resolveBrightness(context)));
+        final resolved = _resolve(context);
+        setState(() => _highlight(resolved.textStyle, resolved.brightness));
       });
     }
   }
@@ -142,23 +146,20 @@ class _CodeBlockViewState extends State<CodeBlockView> {
     super.dispose();
   }
 
-  Color _resolveBackground(BuildContext context) =>
-      widget.backgroundColor ??
-      AITheme.of(context).codeBlockBackgroundColor ??
-      const Color(0xFF16181D);
-
-  Brightness _resolveBrightness(BuildContext context) =>
-      ThemeData.estimateBrightnessForColor(_resolveBackground(context));
-
-  TextStyle _resolveBaseStyle(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    return widget.codeTextStyle ??
-        TextStyle(
-          fontFamily: 'monospace',
-          fontSize: 13,
-          height: 1.5,
-          color: aiTheme.codeBlockTextColor ?? const Color(0xFFE6EDF3),
-        );
+  _CodeBlockStyle _resolve(BuildContext context) {
+    final theme = CodeBlockTheme.of(context);
+    final defaults = _CodeBlockDefaults(context);
+    final background = widget.backgroundColor ?? theme.backgroundColor ?? defaults.backgroundColor;
+    return (
+      background: background,
+      brightness: ThemeData.estimateBrightnessForColor(background),
+      headerBackground:
+          widget.headerBackgroundColor ??
+          theme.headerBackgroundColor ??
+          defaults.headerBackgroundColor,
+      headerTextStyle: defaults.headerTextStyle.merge(theme.headerTextStyle),
+      textStyle: defaults.textStyle.merge(theme.textStyle).merge(widget.codeTextStyle),
+    );
   }
 
   void _highlight(TextStyle baseStyle, Brightness brightness) {
@@ -211,41 +212,39 @@ class _CodeBlockViewState extends State<CodeBlockView> {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final bg = _resolveBackground(context);
-    final headerBg =
-        widget.headerBackgroundColor ?? aiTheme.codeBlockHeaderColor ?? const Color(0xFF1E2028);
-    final labelColor = aiTheme.codeBlockLabelColor ?? const Color(0xFF9BA3B0);
-    final baseStyle = _resolveBaseStyle(context);
+    final resolved = _resolve(context);
+    final spacing = context.streamSpacing;
+    final baseStyle = resolved.textStyle;
     final span = _displaySpan(baseStyle);
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(color: bg, borderRadius: const BorderRadius.all(_kCornerRadius)),
+      margin: EdgeInsets.symmetric(vertical: spacing.xs),
+      decoration: BoxDecoration(
+        color: resolved.background,
+        borderRadius: BorderRadius.all(context.streamRadius.md),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
           ColoredBox(
-            color: headerBg,
+            color: resolved.headerBackground,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                spacing.md,
+                spacing.xxs,
+                spacing.xxs,
+                spacing.xxs,
+              ),
               child: Row(
                 children: [
                   if (widget.language case final lang? when lang.isNotEmpty)
-                    Text(
-                      lang,
-                      style: TextStyle(
-                        color: labelColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
+                    Text(lang, style: resolved.headerTextStyle),
                   const Spacer(),
                   _CopyCodeButton(
                     code: widget.code,
-                    color: labelColor,
+                    color: resolved.headerTextStyle.color ?? context.streamColorScheme.textPrimary,
                     copiedColor: context.streamColorScheme.accentSuccess,
                   ),
                 ],
@@ -254,10 +253,12 @@ class _CodeBlockViewState extends State<CodeBlockView> {
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(12),
-            child: span == null
-                ? SelectableText(widget.code, style: baseStyle)
-                : SelectableText.rich(span, style: baseStyle),
+            padding: EdgeInsets.all(spacing.md),
+            child: TokenTextSelection(
+              child: span == null
+                  ? SelectableText(widget.code, style: baseStyle)
+                  : SelectableText.rich(span, style: baseStyle),
+            ),
           ),
         ],
       ),
@@ -298,6 +299,7 @@ class _CopyCodeButtonState extends State<_CopyCodeButton> {
 
   @override
   Widget build(BuildContext context) {
+    final icons = context.streamIcons;
     return IconButton(
       onPressed: _onTap,
       tooltip: _copied ? AITranslations.of(context).copied : AITranslations.of(context).copyCode,
@@ -305,10 +307,44 @@ class _CopyCodeButtonState extends State<_CopyCodeButton> {
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       padding: const EdgeInsets.all(6),
       icon: Icon(
-        _copied ? Icons.check_rounded : Icons.copy_rounded,
+        _copied ? icons.checkmark : icons.copy,
         size: 16,
         color: _copied ? widget.copiedColor : widget.color,
       ),
     );
   }
+}
+
+typedef _CodeBlockStyle = ({
+  Color background,
+  Brightness brightness,
+  Color headerBackground,
+  TextStyle headerTextStyle,
+  TextStyle textStyle,
+});
+
+class _CodeBlockDefaults extends CodeBlockThemeData {
+  _CodeBlockDefaults(BuildContext context)
+    : _colors = context.streamColorScheme,
+      _textTheme = context.streamTextTheme;
+
+  final StreamColorScheme _colors;
+  final StreamTextTheme _textTheme;
+
+  @override
+  Color get backgroundColor => _colors.backgroundSurfaceSubtle;
+
+  @override
+  Color get headerBackgroundColor => _colors.backgroundSurface;
+
+  @override
+  TextStyle get headerTextStyle =>
+      _textTheme.metadataDefault.copyWith(fontFamily: 'monospace', color: _colors.textPrimary);
+
+  @override
+  TextStyle get textStyle => _textTheme.metadataDefault.copyWith(
+    fontFamily: 'monospace',
+    height: 1.5,
+    color: _colors.textPrimary,
+  );
 }

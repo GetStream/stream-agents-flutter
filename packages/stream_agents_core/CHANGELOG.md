@@ -12,6 +12,9 @@
 
 🔄 Changed
 
+- A session opened with no `SessionOptions.timezone` and no `StreamAgents.defaultTimezone` is
+  opened in the device's zone, once `StreamAgentsFlutter.ensureInitialized()` has run. Pass
+  `timezone: ''` to send none.
 - A reply whose tools are still running stays `Responding` until the agent continues it.
 - A model failure (`error` in `llm`) or voice stopping ends the open reply.
 - `Conversation.failure` clears only on a new question or reply.
@@ -25,6 +28,8 @@
 
 - `ToolParam` and `ToolArguments` (with typed accessors like `string`, `integer`, `number`,
   `boolean`, `strings`, and `object`), plus synchronous `FutureOr` support for `AgentTool` handlers.
+- `TransportException.description`: the cause's own words, for a cause whose `toString` lists its
+  fields instead.
 - `UnreadablePhotosException`: photos attached to a message that could not be read.
 - `Conversation.isOnCall`: whether the agent is on the session's call.
 - `AgentTool.timeout` and `SessionOptions.toolTimeout`, to give a tool, or a session's tools,

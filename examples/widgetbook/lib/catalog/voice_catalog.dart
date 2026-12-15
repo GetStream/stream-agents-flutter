@@ -58,7 +58,6 @@ WidgetbookComponent _buildVoiceIndicatorComponent() => WidgetbookComponent(
           initialOption: VoiceVisual.glow,
           labelBuilder: (value) => value.name,
         );
-        final isUserSpeaking = context.knobs.boolean(label: 'User Speaking Palette');
         final showStatusLabel = context.knobs.boolean(
           label: 'Show Status Label',
           initialValue: true,
@@ -89,7 +88,6 @@ WidgetbookComponent _buildVoiceIndicatorComponent() => WidgetbookComponent(
             visual: style,
             audioLevel: audioLevel,
             statusLabel: statusLabel,
-            isUserSpeaking: isUserSpeaking,
             showStatusLabel: showStatusLabel,
             size: size,
           ),
@@ -139,7 +137,7 @@ WidgetbookComponent _buildVoiceGlowComponent() => WidgetbookComponent(
               state: state,
               expressivity: expressivity,
               audioLevel: audioLevel,
-              colors: _resolvePalette(palette) ?? VoiceTheme.of(context).agentColors,
+              colors: _resolvePalette(palette),
             ),
           ),
         );
@@ -189,7 +187,7 @@ WidgetbookComponent _buildVoiceWaveComponent() => WidgetbookComponent(
               state: state,
               expressivity: expressivity,
               audioLevel: audioLevel,
-              colors: _resolvePalette(palette) ?? VoiceTheme.of(context).agentColors,
+              colors: _resolvePalette(palette),
             ),
           ),
         );

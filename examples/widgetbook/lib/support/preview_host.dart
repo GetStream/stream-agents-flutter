@@ -13,17 +13,26 @@ List<WidgetbookTheme<ThemeData>> buildWidgetbookThemes() => [
   WidgetbookTheme(name: 'Stream Dark', data: _materialTheme(StreamTheme.dark())),
   WidgetbookTheme(
     name: 'Brand Emerald (Light)',
-    data: _materialTheme(_brand(StreamColorScheme.light(), const Color(0xFF0F766E))),
+    data: _materialTheme(_brand(Brightness.light, const Color(0xFF0F766E))),
   ),
   WidgetbookTheme(
     name: 'Brand Violet (Dark)',
-    data: _materialTheme(_brand(StreamColorScheme.dark(), const Color(0xFF8B5CF6))),
+    data: _materialTheme(_brand(Brightness.dark, const Color(0xFF8B5CF6))),
   ),
   WidgetbookTheme(name: 'Plain Material 3 (Light)', data: ThemeData.light(useMaterial3: true)),
 ];
 
-StreamTheme _brand(StreamColorScheme colors, Color accent) =>
-    StreamTheme(colorScheme: colors.copyWith(accentPrimary: accent));
+StreamTheme _brand(Brightness brightness, Color accent) => StreamTheme(
+  colorScheme: brightness == Brightness.dark
+      ? StreamColorScheme.dark(
+          brand: .fromColor(accent, brightness: .dark),
+          accentPrimary: accent,
+        )
+      : StreamColorScheme.light(
+          brand: .fromColor(accent, brightness: .light),
+          accentPrimary: accent,
+        ),
+);
 
 ThemeData _materialTheme(
   StreamTheme stream, {
