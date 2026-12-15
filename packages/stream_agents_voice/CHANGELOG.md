@@ -47,6 +47,11 @@
 - `VoiceSession.caption` no longer captions the chat's last turn, written before the call.
 - The voice palette follows the `StreamTheme`'s brightness rather than the Material theme's.
 
+🐞 Fixed
+
+- A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
+  showing the router's own text.
+
 ## 0.9.0
 
 Released with the repository's `v0.9.0`. Initial release of `stream_agents_voice`, extracting
