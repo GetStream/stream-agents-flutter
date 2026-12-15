@@ -479,8 +479,9 @@ class _ComposingFade extends StatelessWidget {
   }
 }
 
-// One card, as far open as the deck: it holds both its compact and its full content, cut to the
-// height the deck's progress gives it, and fades from one to the other as it grows.
+// One card, as far open as the deck: its icon and title move from where the compact card has
+// them to where the full card does, its one-line body gives way to the whole body and the
+// button, and it is cut to the height the deck's progress gives it.
 class _DeckCard extends StatelessWidget {
   const _DeckCard({
     required this.card,
@@ -502,17 +503,18 @@ class _DeckCard extends StatelessWidget {
 
   bool get _isFront => index == 0;
 
-  // The front card's full content comes in while its compact content goes, so the card is never
-  // empty, which would flash in the few frames the opening takes; the cards below show theirs
-  // faintly at first, darkening evenly.
-  double get _fullOpacity =>
-      _isFront ? DeckMorph.ramp(progress, 0.1, 0.38) : DeckMorph.ramp(progress, 0.24, 0.95);
-
-  // The cards below show only a trace of their compact content, where they come out from under
-  // the card above.
+  // The front card's one-line body goes as it starts to open, and the whole body and the button
+  // come in after it, under the icon and title, which stay. The cards below show only a trace
+  // of their compact content, where they come out from under the card above, and their full
+  // content faintly at first, darkening evenly.
   double get _compactOpacity => _isFront
-      ? 1 - DeckMorph.ramp(progress, 0.02, 0.28)
+      ? 1 - DeckMorph.ramp(progress, 0.02, 0.25)
       : 0.12 * (1 - DeckMorph.ramp(progress, 0.18, 0.25));
+
+  double get _fullOpacity =>
+      _isFront ? DeckMorph.ramp(progress, 0.2, 0.55) : DeckMorph.ramp(progress, 0.24, 0.95);
+
+  double get _headerOpacity => _isFront ? 1 : math.max(_compactOpacity, _fullOpacity);
 
   // The two cards behind the first show faintly in the stack and come up to full as soon as the
   // deck starts to open. The rest are right behind the third, and come in once it is half open.
@@ -529,22 +531,18 @@ class _DeckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
+    final text = context.streamTextTheme;
+    final spacing = context.streamSpacing;
     final radius = BorderRadius.all(
       Radius.lerp(context.streamRadius.xxxl, context.streamRadius.xxxxl, progress)!,
     );
     final inset = DeckMorph.stackDepth(index) * DeckMorph.narrowing * (1 - progress);
+    final title = text.bodyEmphasis.copyWith(color: colors.textPrimary);
 
-    Widget faded(double opacity, Widget child) {
-      final blur = _isFront ? (1 - opacity) * 2 : 0.0;
-      return Opacity(
-        opacity: opacity,
-        child: ImageFiltered(
-          enabled: blur > 0,
-          imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: child,
-        ),
-      );
-    }
+    Widget full(Widget child) => ExcludeSemantics(
+      excluding: !isOpen,
+      child: Opacity(opacity: _fullOpacity, child: child),
+    );
 
     final face = DecoratedBox(
       decoration: BoxDecoration(
@@ -560,18 +558,70 @@ class _DeckCard extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: radius,
-          child: _MorphBox(
+          child: _CardBody(
             progress: progress,
             measure: measure,
+            compactPadding: spacing.md,
+            fullPadding: spacing.lg,
+            compactGap: spacing.md,
+            fullGap: spacing.sm,
+            fullSpacing: spacing.md,
             children: [
-              IgnorePointer(
-                ignoring: !isOpen,
-                child: ExcludeSemantics(
-                  excluding: !isOpen,
-                  child: faded(_fullOpacity, _FullCardContent(card: card, onSelect: onSelect)),
+              Opacity(
+                opacity: _headerOpacity,
+                child: _IconTile(icon: card.icon),
+              ),
+              ExcludeSemantics(
+                child: Opacity(
+                  opacity: _headerOpacity,
+                  child: Text(
+                    card.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: title,
+                  ),
                 ),
               ),
-              ExcludeSemantics(child: faded(_compactOpacity, _CompactCardContent(card: card))),
+              ExcludeSemantics(
+                excluding: !isOpen,
+                child: Opacity(
+                  opacity: _headerOpacity,
+                  child: Text(
+                    card.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: title,
+                  ),
+                ),
+              ),
+              ExcludeSemantics(
+                child: Opacity(
+                  opacity: _compactOpacity,
+                  child: Text(
+                    card.body,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.metadataDefault.copyWith(color: colors.textSecondary),
+                  ),
+                ),
+              ),
+              full(
+                Text.rich(
+                  _highlighted(card.body, card.highlight, colors.textSecondary),
+                  style: text.bodyDefault.copyWith(color: colors.textSecondary),
+                ),
+              ),
+              full(
+                IgnorePointer(
+                  ignoring: !isOpen,
+                  child: StreamButton(
+                    style: StreamButtonStyle.secondary,
+                    type: StreamButtonType.outline,
+                    onPressed: onSelect,
+                    child: Text(card.actionTitle),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -592,99 +642,6 @@ class _DeckCard extends StatelessWidget {
             child: face,
           ),
         ),
-      ),
-    );
-  }
-}
-
-// The front card of the stack: the icon, the title, and the start of the body on one line.
-class _CompactCardContent extends StatelessWidget {
-  const _CompactCardContent({required this.card});
-
-  final SuggestionCard card;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.streamColorScheme;
-    final text = context.streamTextTheme;
-    final spacing = context.streamSpacing;
-    return Padding(
-      padding: EdgeInsets.all(spacing.md),
-      child: Row(
-        spacing: spacing.md,
-        children: [
-          _IconTile(icon: card.icon),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  card.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodyEmphasis.copyWith(color: colors.textPrimary),
-                ),
-                Text(
-                  card.body,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.metadataDefault.copyWith(color: colors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// A card of the open list: the icon beside the title, the whole body, and the button that picks
-// it.
-class _FullCardContent extends StatelessWidget {
-  const _FullCardContent({required this.card, required this.onSelect});
-
-  final SuggestionCard card;
-  final VoidCallback onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.streamColorScheme;
-    final text = context.streamTextTheme;
-    final spacing = context.streamSpacing;
-    return Padding(
-      padding: EdgeInsets.all(spacing.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: spacing.md,
-        children: [
-          Row(
-            spacing: spacing.sm,
-            children: [
-              _IconTile(icon: card.icon),
-              Expanded(
-                child: Text(
-                  card.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodyEmphasis.copyWith(color: colors.textPrimary),
-                ),
-              ),
-            ],
-          ),
-          Text.rich(
-            _highlighted(card.body, card.highlight, colors.textSecondary),
-            style: text.bodyDefault.copyWith(color: colors.textSecondary),
-          ),
-          StreamButton(
-            style: StreamButtonStyle.secondary,
-            type: StreamButtonType.outline,
-            onPressed: onSelect,
-            child: Text(card.actionTitle),
-          ),
-        ],
       ),
     );
   }
@@ -722,8 +679,8 @@ class _IconTile extends StatelessWidget {
     final colors = context.streamColorScheme;
     return ExcludeSemantics(
       child: Container(
-        width: 40,
-        height: 40,
+        width: _tileSize,
+        height: _tileSize,
         decoration: BoxDecoration(
           color: colors.accentPrimarySubtle,
           borderRadius: BorderRadius.all(context.streamRadius.xl),
@@ -734,71 +691,147 @@ class _IconTile extends StatelessWidget {
   }
 }
 
-// A card's two contents, the full one under the compact one, as tall as the deck's progress makes
-// it between the two. Both run on below it, cut off by the card's clip.
-class _MorphBox extends MultiChildRenderObjectWidget {
-  const _MorphBox({required this.progress, required this.measure, required super.children});
+const _tileSize = 40.0;
+
+// The inside of a card, laid out as the compact card and as the full one, and placed between the
+// two at the deck's progress. Its children are the icon tile, the title on one line and on two,
+// the one-line body, the whole body and the button. The title shows on one line for the first
+// half of the way and on two after, in the same place, so a title that fits on one line never
+// changes.
+class _CardBody extends MultiChildRenderObjectWidget {
+  const _CardBody({
+    required this.progress,
+    required this.measure,
+    required this.compactPadding,
+    required this.fullPadding,
+    required this.compactGap,
+    required this.fullGap,
+    required this.fullSpacing,
+    required super.children,
+  });
 
   final double progress;
   final _CardMeasure measure;
+  final double compactPadding;
+  final double fullPadding;
+  // Between the icon and the title.
+  final double compactGap;
+  final double fullGap;
+  // Between the full card's header, body and button.
+  final double fullSpacing;
 
   @override
-  _RenderMorphBox createRenderObject(BuildContext context) => _RenderMorphBox(progress, measure);
+  _RenderCardBody createRenderObject(BuildContext context) => _RenderCardBody()..update(this);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderMorphBox renderObject) {
-    renderObject
-      ..progress = progress
-      ..measure = measure;
-  }
+  void updateRenderObject(BuildContext context, _RenderCardBody renderObject) =>
+      renderObject.update(this);
 }
 
-class _MorphParentData extends ContainerBoxParentData<RenderBox> {}
+class _CardBodyParentData extends ContainerBoxParentData<RenderBox> {}
 
-class _RenderMorphBox extends RenderBox
+class _RenderCardBody extends RenderBox
     with
-        ContainerRenderObjectMixin<RenderBox, _MorphParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _MorphParentData> {
-  _RenderMorphBox(this._progress, this._measure);
+        ContainerRenderObjectMixin<RenderBox, _CardBodyParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _CardBodyParentData> {
+  late _CardBody _config;
 
-  double get progress => _progress;
-  double _progress;
-  set progress(double value) {
-    if (value == _progress) return;
-    _progress = value;
+  void update(_CardBody config) {
+    _config = config;
     markNeedsLayout();
   }
 
-  _CardMeasure get measure => _measure;
-  _CardMeasure _measure;
-  set measure(_CardMeasure value) {
-    if (identical(value, _measure)) return;
-    _measure = value;
-    markNeedsLayout();
-  }
+  double get _progress => _config.progress.clamp(0.0, 1.0);
 
   @override
   void setupParentData(RenderBox child) {
-    if (child.parentData is! _MorphParentData) child.parentData = _MorphParentData();
+    if (child.parentData is! _CardBodyParentData) child.parentData = _CardBodyParentData();
   }
 
   @override
   void performLayout() {
-    final full = firstChild!;
-    final compact = childAfter(full)!;
+    final c = _config;
+    final p = _progress;
     final width = constraints.maxWidth;
-    final contents = BoxConstraints.tightFor(width: width);
-    full.layout(contents, parentUsesSize: true);
-    compact.layout(contents, parentUsesSize: true);
-    _measure
-      ..compact = compact.size.height
-      ..full = math.max(full.size.height, compact.size.height);
-    final height = lerpDouble(_measure.compact, _measure.full, _progress)!;
-    size = constraints.constrain(Size(width, height));
+    final tile = firstChild!;
+    final compactTitle = childAfter(tile)!;
+    final fullTitle = childAfter(compactTitle)!;
+    final compactBody = childAfter(fullTitle)!;
+    final fullBody = childAfter(compactBody)!;
+    final button = childAfter(fullBody)!;
+
+    double layout(RenderBox child, double maxWidth) {
+      child.layout(BoxConstraints(maxWidth: math.max(0, maxWidth)), parentUsesSize: true);
+      return child.size.height;
+    }
+
+    layout(tile, _tileSize);
+    final compactTitleX = c.compactPadding + _tileSize + c.compactGap;
+    final fullTitleX = c.fullPadding + _tileSize + c.fullGap;
+    final compactTitleHeight = layout(compactTitle, width - compactTitleX - c.compactPadding);
+    final fullTitleHeight = layout(fullTitle, width - fullTitleX - c.fullPadding);
+    final compactBodyHeight = layout(compactBody, width - compactTitleX - c.compactPadding);
+    final fullBodyHeight = layout(fullBody, width - 2 * c.fullPadding);
+    button.layout(
+      BoxConstraints.tightFor(width: math.max(0, width - 2 * c.fullPadding)),
+      parentUsesSize: true,
+    );
+
+    // The compact card: the icon beside the title over the one-line body, centred together.
+    final column = compactTitleHeight + compactBodyHeight;
+    final compactHeader = math.max(_tileSize, column);
+    final compactTileY = c.compactPadding + (compactHeader - _tileSize) / 2;
+    final compactTitleY = c.compactPadding + (compactHeader - column) / 2;
+    final compactHeight = 2 * c.compactPadding + compactHeader;
+
+    // The full card: the icon beside the title, then the body and the button.
+    final fullHeader = math.max(_tileSize, fullTitleHeight);
+    final fullTileY = c.fullPadding + (fullHeader - _tileSize) / 2;
+    final fullTitleY = c.fullPadding + (fullHeader - fullTitleHeight) / 2;
+    final fullBodyY = c.fullPadding + fullHeader + c.fullSpacing;
+    final buttonY = fullBodyY + fullBodyHeight + c.fullSpacing;
+    final fullHeight = buttonY + button.size.height + c.fullPadding;
+
+    double at(double compact, double full) => compact + (full - compact) * p;
+    void place(RenderBox child, double x, double y) =>
+        (child.parentData! as _CardBodyParentData).offset = Offset(x, y);
+
+    final tileY = at(compactTileY, fullTileY);
+    final titleX = at(compactTitleX, fullTitleX);
+    final titleY = at(compactTitleY, fullTitleY);
+    // The body and the button keep their place under the header as it moves.
+    final follow = tileY - fullTileY;
+    place(tile, at(c.compactPadding, c.fullPadding), tileY);
+    place(compactTitle, titleX, titleY);
+    place(fullTitle, titleX, titleY);
+    place(compactBody, titleX, titleY + compactTitleHeight);
+    place(fullBody, c.fullPadding, fullBodyY + follow);
+    place(button, c.fullPadding, buttonY + follow);
+
+    c.measure
+      ..compact = compactHeight
+      ..full = math.max(fullHeight, compactHeight);
+    size = constraints.constrain(Size(width, at(compactHeight, c.measure.full)));
+  }
+
+  bool _shows(RenderBox child) {
+    final tile = firstChild!;
+    final compactTitle = childAfter(tile)!;
+    final fullTitle = childAfter(compactTitle)!;
+    if (identical(child, compactTitle)) return _progress < 0.5;
+    if (identical(child, fullTitle)) return _progress >= 0.5;
+    return true;
   }
 
   @override
-  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+  void paint(PaintingContext context, Offset offset) {
+    var child = firstChild;
+    while (child != null) {
+      final parentData = child.parentData! as _CardBodyParentData;
+      if (_shows(child)) context.paintChild(child, offset + parentData.offset);
+      child = parentData.nextSibling;
+    }
+  }
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
