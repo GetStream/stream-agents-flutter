@@ -3446,8 +3446,10 @@ void main() {
           agents.setUser(const StreamUser(id: 'ada'), token: () async => 'unused');
           var socketIndex = 0;
 
-          // 1. defaultTimezone resolves when options.timezone is null, is skipped on explicit
-          //    timezone, and swallows hook errors.
+          // 1. defaultTimezone resolves when options.timezone is null, over the device's zone, is
+          //    skipped on explicit timezone, and swallows hook errors.
+          deviceTimezone = () async => 'Asia/Tokyo';
+          addTearDown(() => deviceTimezone = noDeviceTimezone);
           agents.defaultTimezone = () async => 'Europe/Amsterdam';
           final tz1 = await agents.chat();
           socketIndex++;
@@ -3482,6 +3484,19 @@ void main() {
           );
           await tz3.close();
           agents.defaultTimezone = null;
+
+          Future<Object?> sentZone([SessionOptions options = const SessionOptions()]) async {
+            final session = await agents.chat(options: options);
+            socketIndex++;
+            await session.close();
+            return (router.last('POST /v1/agents/sessions').json!
+                as Map<String, Object?>)['timezone'];
+          }
+
+          expect(await sentZone(), 'Asia/Tokyo');
+          expect(await sentZone(const SessionOptions(timezone: '')), isNull);
+          deviceTimezone = () async => throw StateError('no tz');
+          expect(await sentZone(), isNull);
 
           // 2. onToolError formats failures, handles empty/throwing hooks, and clips output.
           final failingTool = AgentTool(
