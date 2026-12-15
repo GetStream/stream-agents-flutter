@@ -15,6 +15,7 @@ import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'conversation_theme.dart';
 import 'message_composer.dart';
 import 'message_list.dart';
 import 'session_empty_state.dart';
@@ -115,6 +116,9 @@ class AgentSessionView extends StatelessWidget {
   connectionFailedBuilder;
 
   /// Optional inline error banner builder.
+  ///
+  /// `retry` is [AgentSessionController.retry], which only dismisses an error trying again cannot
+  /// help with: read [AgentSessionController.canRetry] to leave Retry out for one.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
@@ -275,7 +279,14 @@ class AgentSessionView extends StatelessWidget {
           builder: (context, state, conversationChild) {
             if (state.loading) {
               return connectingBuilder?.call(context) ??
-                  const Center(child: CircularProgressIndicator.adaptive());
+                  Center(
+                    child: CircularProgressIndicator.adaptive(
+                      valueColor: AlwaysStoppedAnimation(
+                        ConversationTheme.of(context).loadingIndicatorColor ??
+                            context.streamColorScheme.textSecondary,
+                      ),
+                    ),
+                  );
             }
             if (state.failed && state.error != null) {
               return connectionFailedBuilder?.call(context, state.error!, _retry) ??
@@ -337,7 +348,15 @@ class AgentSessionView extends StatelessWidget {
             },
           ),
         if (showErrorBanner)
-          _SessionSelector<({bool suppressed, AgentsException? error, bool offline})>(
+          _SessionSelector<
+            ({
+              bool suppressed,
+              AgentsException? error,
+              bool offline,
+              bool retryable,
+              bool dismissable,
+            })
+          >(
             controller: controller,
             select: (ctrl) {
               final suppressed = _isConnectionFailed(ctrl);
@@ -347,6 +366,8 @@ class AgentSessionView extends StatelessWidget {
                 suppressed: suppressed,
                 error: suppressed ? null : err,
                 offline: !suppressed && offline,
+                retryable: ctrl.canRetry,
+                dismissable: ctrl.canClearError,
               );
             },
             builder: (context, state, _) {
@@ -355,17 +376,19 @@ class AgentSessionView extends StatelessWidget {
               if (activeError != null && errorBuilder != null) {
                 return errorBuilder!(context, activeError, _retry);
               }
-              if (errorBuilder == null && state.offline) {
+              if (errorBuilder == null && state.offline && !state.dismissable) {
                 return OfflineBanner(onRetry: _retry);
               }
               if (activeError != null) {
                 return AIStatusBanner(
-                  icon: Icons.error_outline_rounded,
+                  icon: context.streamIcons.exclamationCircleFill,
                   message: userFacingErrorMessage(
                     activeError,
+                    isOffline: state.offline,
                     translations: AITranslations.of(context),
                   ),
-                  onAction: _retry,
+                  onAction: state.retryable ? _retry : null,
+                  onDismiss: state.dismissable ? controller.clearError : null,
                 );
               }
               return const SizedBox.shrink();
@@ -571,13 +594,18 @@ class _DefaultReconnectingBanner extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 8,
           children: [
-            const SizedBox.square(
+            SizedBox.square(
               dimension: 14,
-              child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+              child: CircularProgressIndicator.adaptive(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation(
+                  ConversationTheme.of(context).loadingIndicatorColor ?? colors.textSecondary,
+                ),
+              ),
             ),
             Text(
               AITranslations.of(context).reconnecting,
-              style: TextStyle(color: colors.textSecondary, fontSize: 12),
+              style: context.streamTextTheme.metadataDefault.copyWith(color: colors.textSecondary),
             ),
           ],
         ),

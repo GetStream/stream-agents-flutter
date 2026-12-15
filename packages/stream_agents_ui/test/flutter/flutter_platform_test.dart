@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/flutter/flutter.dart';
+import 'package:stream_agents_ui/src/flutter/flutter_device_timezone.dart';
 
 void main() {
   group('FileGuestStore', () {
@@ -72,10 +73,13 @@ void main() {
 
   group('FlutterDeviceSignals', () {
     setUp(() => deviceSignals = NoopDeviceSignals.new);
-    tearDown(() => deviceSignals = NoopDeviceSignals.new);
+    tearDown(() {
+      deviceSignals = NoopDeviceSignals.new;
+      deviceTimezone = noDeviceTimezone;
+    });
 
     test(
-      'registers AppAndNetwork idempotently without clobbering overrides and cancels safely',
+      'registers AppAndNetwork and the device zone once, keeps overrides, and cancels safely',
       () {
         final defaultSignals = deviceSignals();
         expect(defaultSignals, isA<NoopDeviceSignals>());
@@ -102,6 +106,23 @@ void main() {
           expect(deviceSignals(), isA<_FakeDeviceSignals>());
         }
 
+        for (final register in [
+          ensureFlutterDeviceTimezone,
+          initStreamAgentsFlutter,
+          StreamAgentsFlutter.ensureInitialized,
+        ]) {
+          deviceTimezone = noDeviceTimezone;
+          register();
+          final registered = deviceTimezone;
+          expect(registered, isNot(noDeviceTimezone));
+          register();
+          expect(deviceTimezone, registered);
+
+          deviceTimezone = _appTimezone;
+          register();
+          expect(deviceTimezone, _appTimezone);
+        }
+
         // AppAndNetwork gracefully handles missing WidgetsBinding and early/repeated cancel.
         expect(AppAndNetwork().cancel, returnsNormally);
         final signals = AppAndNetwork();
@@ -121,3 +142,5 @@ final class _FakeDeviceSignals implements DeviceSignals {
   @override
   void cancel() {}
 }
+
+Future<String?> _appTimezone() async => 'Europe/Paris';

@@ -7,6 +7,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+import 'package:stream_core_flutter/core.dart' show StreamIconData;
 
 void main() {
   testWidgets('OfflineBanner and SessionErrorState render offline vs generic errors and retry', (
@@ -55,7 +56,7 @@ void main() {
 
     expect(find.text("Couldn't connect"), findsOneWidget);
     expect(find.textContaining('service unavailable'), findsOneWidget);
-    expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+    expect(find.byIcon(StreamIconData.exclamationCircle), findsOneWidget);
     await tester.tap(find.text('Retry'));
     expect(viewRetries, 2);
   });
@@ -109,8 +110,8 @@ void main() {
     expect(find.text('Send webhook'), findsOneWidget);
     expect(find.text('HTTP 500'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    expect(find.byIcon(StreamIconData.checkmark), findsOneWidget);
+    expect(find.byIcon(StreamIconData.exclamationCircle), findsOneWidget);
     expect(find.text('0.0s'), findsOneWidget);
     expect(find.text('0.3s'), findsOneWidget);
     expect(find.text('42ms'), findsOneWidget);
