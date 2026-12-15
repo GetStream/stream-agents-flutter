@@ -11,6 +11,8 @@
 
 ✅ Added
 
+- Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
+  `SessionOptions.tools`.
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.

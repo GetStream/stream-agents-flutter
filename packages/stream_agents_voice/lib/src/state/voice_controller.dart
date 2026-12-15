@@ -71,8 +71,10 @@ final class VoiceController extends ChangeNotifier {
   VoiceController.standalone({
     required StreamAgents this._agents,
     this._agent,
-    this._options = const SessionOptions(),
-  }) : _openSession = null,
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) : _options = options.withTools(tools),
+       _openSession = null,
        _ownsSession = true,
        _isPreview = false;
 

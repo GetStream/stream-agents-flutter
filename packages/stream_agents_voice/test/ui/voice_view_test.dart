@@ -328,13 +328,13 @@ void main() {
             name: 'book_flight',
             description: 'Book a flight',
             approval: const ToolApproval(
-              title: 'Book flight to Ohrid?',
+              'Book flight to Ohrid?',
               allowTitle: 'Book now',
               declineTitle: 'Cancel',
             ),
-            run: (_) async => 'booked',
+            run: (_) => 'booked',
           );
-          session = await agents.chat(SessionOptions(tools: [tool]));
+          session = await agents.chat(tools: [tool]);
           voice = VoiceController.attached(openSession: () async => session);
           await voice.start();
         });
