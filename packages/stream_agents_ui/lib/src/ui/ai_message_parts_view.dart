@@ -167,10 +167,11 @@ class AIMessagePartsView extends StatelessWidget {
           continue;
         }
 
-        final failedSignIn = canAsk && call.canRetryAuthorization(userId: userId);
-        if (effectiveShowToolCalls || failedSignIn) {
-          final canRetryAuth =
-              failedSignIn && (onAuthorizeTool != null || (controller?.hasSignInHandler ?? false));
+        final canRetryAuth =
+            canAsk &&
+            call.canRetryAuthorization(userId: userId) &&
+            (onAuthorizeTool != null || (controller?.hasSignInHandler ?? false));
+        if (effectiveShowToolCalls || canRetryAuth) {
           children.add(
             AIToolCallView(
               key: partKey,
