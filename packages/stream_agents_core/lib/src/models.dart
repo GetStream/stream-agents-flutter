@@ -600,6 +600,30 @@ final class SessionOptions {
   /// reply. Null leaves them in. Reopening or forking the session keeps it.
   final bool? ui;
 
+  /// Returns a copy of these options with [extraTools] appended to [tools].
+  @internal
+  SessionOptions withTools(List<AgentTool> extraTools) {
+    if (extraTools.isEmpty) return this;
+    return SessionOptions(
+      id: id,
+      agent: agent,
+      configId: configId,
+      startVoice: startVoice,
+      title: title,
+      description: description,
+      projectId: projectId,
+      custom: custom,
+      incognito: incognito,
+      tools: [...tools, ...extraTools],
+      toolTimeout: toolTimeout,
+      returnUrl: returnUrl,
+      memory: memory,
+      timezone: timezone,
+      watch: watch,
+      ui: ui,
+    );
+  }
+
   List<Object?> get _props => [
     id,
     agent,
