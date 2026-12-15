@@ -282,16 +282,22 @@ void main() {
   });
 
   group('reasoning', () {
+    Finder rule() => find.descendant(
+      of: find.byType(StreamingReasoningView),
+      matching: find.byType(PositionedDirectional),
+    );
+
     Color? rail(WidgetTester tester) {
-      final rule = tester
-          .widgetList<Container>(find.byType(Container))
-          .map((container) => container.decoration)
-          .whereType<BoxDecoration>()
-          .map((decoration) => decoration.border)
-          .whereType<BorderDirectional>()
-          .single;
-      return rule.start.color;
+      final box = tester.widget<PositionedDirectional>(rule()).child as DecoratedBox;
+      return (box.decoration as BoxDecoration).color;
     }
+
+    testWidgets('folded reasoning shows no rule', (tester) async {
+      await tester.pumpWidget(
+        _app(child: const StreamingReasoningView(text: 'Hmm', isThinking: false)),
+      );
+      expect(rule(), findsNothing);
+    });
 
     testWidgets('the rail while thinking takes shimmerColor, or textPrimary', (tester) async {
       const thinking = StreamingReasoningView(text: 'Hmm', isThinking: true);

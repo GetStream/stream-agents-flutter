@@ -128,10 +128,11 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
       ],
     );
 
-    // The buttons are wider than their icons: the row starts before its leading edge so the
-    // first icon lines up with the reply's text above it.
+    // A small button is a 32 square around a 20 icon, so the row starts that inset before its
+    // leading edge, and the first icon lines up with the reply's text above it.
+    const inset = (32 - 20) / 2;
     return Transform.translate(
-      offset: Offset(rtl ? spacing.xs : -spacing.xs, 0),
+      offset: Offset(rtl ? inset : -inset, 0),
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: spacing.xxs),
         child: row,

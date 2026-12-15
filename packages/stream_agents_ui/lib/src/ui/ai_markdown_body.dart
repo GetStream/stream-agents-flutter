@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:stream_core_flutter/core.dart'
@@ -199,6 +200,9 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
         bulletBuilder: (parameters) => _bullet(
           parameters,
           sheet.listBullet ?? MarkdownStyleSheet.fromTheme(Theme.of(context)).listBullet,
+          // The package pads the bullet with the sheet's own padding, so the 4 is only for a
+          // sheet that sets none.
+          gap: (sheet.listBulletPadding ?? EdgeInsets.zero) == EdgeInsets.zero ? 4 : 0,
         ),
         builders: _builders,
         blockSyntaxes: _blockSyntaxes,
@@ -211,20 +215,32 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
 
 const _bullets = ['•', '◦', '⁃'];
 
-Widget _bullet(MarkdownBulletParameters parameters, TextStyle? style) {
+Widget _bullet(MarkdownBulletParameters parameters, TextStyle? style, {required double gap}) {
   final ordered = parameters.style == BulletStyle.orderedList;
+  final mark = Text(
+    ordered
+        ? '${parameters.index + 1}.'
+        : _bullets[parameters.nestLevel.clamp(0, _bullets.length - 1)],
+    textAlign: ordered ? TextAlign.end : TextAlign.center,
+    softWrap: false,
+    style: style,
+  );
   return Padding(
-    padding: const EdgeInsetsDirectional.only(end: 4),
-    child: Text(
-      ordered
-          ? '${parameters.index + 1}.'
-          : _bullets[parameters.nestLevel.clamp(0, _bullets.length - 1)],
-      textAlign: ordered ? TextAlign.end : TextAlign.center,
-      // A long number grows toward the edge rather than wrapping in its column.
-      softWrap: false,
-      overflow: TextOverflow.visible,
-      style: style,
-    ),
+    padding: EdgeInsetsDirectional.only(end: gap),
+    child: ordered
+        // A number wider than its column, such as 10 and up, grows toward the edge rather than
+        // into the item's text.
+        ? Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: OverflowBox(
+              maxWidth: double.infinity,
+              // Its row lets it be any height, so it takes the number's.
+              fit: OverflowBoxFit.deferToChild,
+              alignment: AlignmentDirectional.centerEnd,
+              child: mark,
+            ),
+          )
+        : mark,
   );
 }
 
@@ -254,11 +270,19 @@ class _ReplyMarkdown extends MarkdownWidget {
     );
   }
 
-  // Within an item, a list nested in it sits tight under the item's text too.
+  // Within an item, a list nested in it sits tight under the item's text too. A quote is a
+  // decorated, padded column, so its lists are walked into as well. What is rebuilt keeps every
+  // setting, as an app's builder can return a column or a row of its own.
   static Widget _tightenLists(Widget widget, {bool inItem = false}) => switch (widget) {
     Column(:final children) => Column(
+      key: widget.key,
+      mainAxisAlignment: widget.mainAxisAlignment,
       mainAxisSize: widget.mainAxisSize,
       crossAxisAlignment: widget.crossAxisAlignment,
+      textDirection: widget.textDirection,
+      verticalDirection: widget.verticalDirection,
+      textBaseline: widget.textBaseline,
+      spacing: widget.spacing,
       children: [
         for (var i = 0; i < children.length; i++)
           if (!_isSpacer(children[i]) ||
@@ -268,15 +292,32 @@ class _ReplyMarkdown extends MarkdownWidget {
       ],
     ),
     Row() => Row(
+      key: widget.key,
+      mainAxisAlignment: widget.mainAxisAlignment,
       mainAxisSize: widget.mainAxisSize,
       crossAxisAlignment: widget.crossAxisAlignment,
+      textDirection: widget.textDirection,
+      verticalDirection: widget.verticalDirection,
       textBaseline: widget.textBaseline,
+      spacing: widget.spacing,
       children: [for (final child in widget.children) _tightenLists(child, inItem: true)],
     ),
-    Flexible() => Flexible(
+    Flexible(:final child) => Flexible(
+      key: widget.key,
       flex: widget.flex,
       fit: widget.fit,
-      child: _tightenLists(widget.child, inItem: inItem),
+      child: _tightenLists(child, inItem: inItem),
+    ),
+    DecoratedBox(:final child?) => DecoratedBox(
+      key: widget.key,
+      decoration: widget.decoration,
+      position: widget.position,
+      child: _tightenLists(child, inItem: inItem),
+    ),
+    Padding(:final child?) => Padding(
+      key: widget.key,
+      padding: widget.padding,
+      child: _tightenLists(child, inItem: inItem),
     ),
     _ => widget,
   };

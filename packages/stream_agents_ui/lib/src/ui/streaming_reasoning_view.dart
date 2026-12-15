@@ -450,32 +450,45 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
                 opacity: _fold,
                 // The rule runs beside the open reasoning only, so the header lines up with
                 // the reply below it.
-                child: Container(
-                  margin: const EdgeInsets.only(top: 6),
-                  padding: const EdgeInsetsDirectional.only(start: 10),
-                  decoration: BoxDecoration(
-                    border: BorderDirectional(
-                      start: BorderSide(color: widget.isThinking ? shimmer : ruleColor, width: 2),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 6,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Stack(
                     children: [
-                      _ReasoningPanel(
-                        text: widget.text,
-                        isLive: widget.isThinking,
-                        revealFromStart:
-                            _revealFromStart && widget.text.length < _kRevealFromStartLimit,
-                        reduceMotion: _reduceMotion,
-                        maxHeight: maxHeight,
-                        bodyStyle: bodyStyle,
-                        codeStyle: codeStyle,
-                        linkStyle: linkStyle,
-                        onTapLink: widget.onTapLink,
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 6,
+                          children: [
+                            _ReasoningPanel(
+                              text: widget.text,
+                              isLive: widget.isThinking,
+                              revealFromStart:
+                                  _revealFromStart && widget.text.length < _kRevealFromStartLimit,
+                              reduceMotion: _reduceMotion,
+                              maxHeight: maxHeight,
+                              bodyStyle: bodyStyle,
+                              codeStyle: codeStyle,
+                              linkStyle: linkStyle,
+                              onTapLink: widget.onTapLink,
+                            ),
+                            if (showsFootnote) Text(widget.footnote!, style: footnoteStyle),
+                          ],
+                        ),
                       ),
-                      if (showsFootnote) Text(widget.footnote!, style: footnoteStyle),
+                      PositionedDirectional(
+                        start: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: 2,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: widget.isThinking ? shimmer : ruleColor,
+                            borderRadius: BorderRadius.circular(1),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
