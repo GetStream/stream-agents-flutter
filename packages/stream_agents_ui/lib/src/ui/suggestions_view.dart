@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_theme.dart';
 
@@ -27,11 +28,14 @@ class SuggestionsView extends StatelessWidget {
     if (suggestions.isEmpty) return const SizedBox.shrink();
 
     final aiTheme = AITheme.of(context);
-    final bg = aiTheme.suggestionBackgroundColor ?? aiTheme.backgroundColor ?? Colors.transparent;
-    final border = aiTheme.suggestionBorderColor ?? aiTheme.borderColor ?? Colors.grey.shade300;
-    final style =
-        aiTheme.suggestionTextStyle ??
-        TextStyle(color: aiTheme.textSecondaryColor, fontSize: 13, fontWeight: FontWeight.w400);
+    final colors = context.streamColorScheme;
+    final bg = aiTheme.suggestionBackgroundColor ?? colors.backgroundApp;
+    final border = aiTheme.suggestionBorderColor ?? colors.borderDefault;
+    final style = TextStyle(
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: FontWeight.w400,
+    ).merge(aiTheme.suggestionTextStyle);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

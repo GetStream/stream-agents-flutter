@@ -113,13 +113,12 @@ abstract final class Demo {
     name: 'lookup_order',
     description:
         "Look up one of the caller's orders by its order number, such as A-1042.",
-    parameters: AgentTool.strings(
-      {'order_id': 'the order number, such as A-1042'},
-      required: ['order_id'],
-    ),
+    parameters: const {
+      'order_id': ToolParam.string('the order number, such as A-1042'),
+    },
     displayTitle: 'Looking up your order',
-    run: (arguments) async {
-      final id = '${arguments['order_id'] ?? ''}'.toUpperCase();
+    run: (args) {
+      final id = args.string('order_id').toUpperCase();
       final order = _orders[id];
       return order == null
           ? 'There is no order $id on this account.'
@@ -134,29 +133,27 @@ abstract final class Demo {
     description:
         "Refund one of the caller's orders to the card it was paid with, once the refund skill "
         'has said they are owed it.',
-    parameters: AgentTool.strings(
-      {
-        'order_id': 'the order number, such as A-1042',
-        'amount': 'how much to refund, such as 78.00',
-        'reason':
-            'why the caller is owed it, in a few words they would recognize',
-      },
-      required: ['order_id', 'amount', 'reason'],
-    ),
+    parameters: const {
+      'order_id': ToolParam.string('the order number, such as A-1042'),
+      'amount': ToolParam.string('how much to refund, such as 78.00'),
+      'reason': ToolParam.string(
+        'why the caller is owed it, in a few words they would recognize',
+      ),
+    },
     displayTitle: 'Refunding your order',
     approval: const ToolApproval(
-      title: 'Refund this order?',
+      'Refund this order?',
       message: 'The money goes back to the card the order was paid with.',
       reasonArgument: 'reason',
       allowTitle: 'Refund',
       declineTitle: 'Not now',
     ),
-    run: (arguments) async {
-      final id = '${arguments['order_id'] ?? ''}'.toUpperCase();
+    run: (args) {
+      final id = args.string('order_id').toUpperCase();
       if (!_orders.containsKey(id)) {
         return 'There is no order $id on this account.';
       }
-      return 'Refunded ${arguments['amount']} for order $id to the card ending 4242. It shows within five '
+      return 'Refunded ${args.string('amount')} for order $id to the card ending 4242. It shows within five '
           'working days.';
     },
   );

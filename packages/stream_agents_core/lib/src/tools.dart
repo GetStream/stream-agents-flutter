@@ -7,12 +7,226 @@ import 'equality.dart';
 import 'errors.dart';
 import 'models.dart';
 
+/// Typed accessors over a tool call's decoded JSON arguments.
+///
+/// Implements [Map<String, Object?>] with zero runtime overhead so existing map lookups keep
+/// working alongside null-safe typed helpers like [string] and [integer].
+extension type const ToolArguments(Map<String, Object?> raw) implements Map<String, Object?> {
+  /// Returns the required string argument named [name].
+  String string(String name) =>
+      stringOrNull(name) ?? (throw ArgumentError('Missing required string argument "$name".'));
+
+  /// Returns the optional string argument named [name], or null when absent.
+  String? stringOrNull(String name) => switch (raw[name]) {
+    null => null,
+    final String value => value,
+    _ => throw ArgumentError('Argument "$name" must be a string.'),
+  };
+
+  /// Returns the required integer argument named [name].
+  int integer(String name) =>
+      integerOrNull(name) ?? (throw ArgumentError('Missing required integer argument "$name".'));
+
+  /// Returns the optional integer argument named [name], or null when absent.
+  int? integerOrNull(String name) => switch (raw[name]) {
+    null => null,
+    final int value => value,
+    final double value when value.isFinite && value == value.truncateToDouble() => value.toInt(),
+    _ => throw ArgumentError('Argument "$name" must be an integer.'),
+  };
+
+  /// Returns the required numeric argument named [name].
+  double number(String name) =>
+      numberOrNull(name) ?? (throw ArgumentError('Missing required number argument "$name".'));
+
+  /// Returns the optional numeric argument named [name], or null when absent.
+  double? numberOrNull(String name) => switch (raw[name]) {
+    null => null,
+    final num value => value.toDouble(),
+    _ => throw ArgumentError('Argument "$name" must be a number.'),
+  };
+
+  /// Returns the required boolean argument named [name].
+  bool boolean(String name) =>
+      booleanOrNull(name) ?? (throw ArgumentError('Missing required boolean argument "$name".'));
+
+  /// Returns the optional boolean argument named [name], or null when absent.
+  bool? booleanOrNull(String name) => switch (raw[name]) {
+    null => null,
+    final bool value => value,
+    _ => throw ArgumentError('Argument "$name" must be a boolean.'),
+  };
+
+  /// Returns the required list-of-strings argument named [name].
+  List<String> strings(String name) =>
+      stringsOrNull(name) ?? (throw ArgumentError('Missing required list argument "$name".'));
+
+  /// Returns the optional list-of-strings argument named [name], or null when absent.
+  List<String>? stringsOrNull(String name) => switch (raw[name]) {
+    null => null,
+    final List<Object?> value => [
+      for (final item in value)
+        if (item is String)
+          item
+        else
+          throw ArgumentError('Argument "$name" must be a list of strings.'),
+    ],
+    _ => throw ArgumentError('Argument "$name" must be a list of strings.'),
+  };
+
+  /// Returns the required nested object argument named [name].
+  ToolArguments object(String name) =>
+      objectOrNull(name) ?? (throw ArgumentError('Missing required object argument "$name".'));
+
+  /// Returns the optional nested object argument named [name], or null when absent.
+  ToolArguments? objectOrNull(String name) => switch (raw[name]) {
+    null => null,
+    final Map<String, Object?> value => ToolArguments(value),
+    final Map<Object?, Object?> value => ToolArguments({
+      for (final entry in value.entries) '${entry.key}': entry.value,
+    }),
+    _ => throw ArgumentError('Argument "$name" must be an object.'),
+  };
+}
+
+/// Declarative JSON Schema entry for one [AgentTool] parameter.
+///
+/// Parameters are required by default; pass `required: false` for optional ones.
+@immutable
+final class ToolParam {
+  /// A string parameter, optionally restricted to [values].
+  const ToolParam.string(this.description, {this.required = true, this.values})
+    : _type = 'string',
+      items = null,
+      properties = null,
+      rawSchema = null;
+
+  /// An integer parameter.
+  const ToolParam.integer(this.description, {this.required = true})
+    : _type = 'integer',
+      values = null,
+      items = null,
+      properties = null,
+      rawSchema = null;
+
+  /// A floating-point number parameter.
+  const ToolParam.number(this.description, {this.required = true})
+    : _type = 'number',
+      values = null,
+      items = null,
+      properties = null,
+      rawSchema = null;
+
+  /// A boolean parameter.
+  const ToolParam.boolean(this.description, {this.required = true})
+    : _type = 'boolean',
+      values = null,
+      items = null,
+      properties = null,
+      rawSchema = null;
+
+  /// An array parameter whose elements match [items].
+  const ToolParam.list(this.description, {required ToolParam this.items, this.required = true})
+    : _type = 'array',
+      values = null,
+      properties = null,
+      rawSchema = null;
+
+  /// A nested object parameter with typed [properties].
+  const ToolParam.object(
+    this.description, {
+    required Map<String, ToolParam> this.properties,
+    this.required = true,
+  }) : _type = 'object',
+       values = null,
+       items = null,
+       rawSchema = null;
+
+  /// Escape hatch for arbitrary JSON Schema property keywords such as `minimum`, `pattern`, or
+  /// `oneOf`.
+  const ToolParam.raw(Map<String, Object?> this.rawSchema, {this.required = true})
+    : description = '',
+      _type = 'raw',
+      values = null,
+      items = null,
+      properties = null;
+
+  /// Human-readable description read by the model, or empty when omitted.
+  final String description;
+
+  /// Whether the model must supply this parameter. Defaults to `true`.
+  final bool required;
+
+  /// Allowed string values for enum-constrained string parameters, or null.
+  final List<String>? values;
+
+  /// Element schema for list parameters, or null.
+  final ToolParam? items;
+
+  /// Nested property schemas for object parameters, or null.
+  final Map<String, ToolParam>? properties;
+
+  /// Raw JSON Schema property map for [ToolParam.raw], or null.
+  final Map<String, Object?>? rawSchema;
+
+  final String _type;
+
+  /// Converts this parameter into its JSON Schema property map.
+  Map<String, Object?> toJsonSchema() {
+    if (rawSchema case final raw?) {
+      return Map<String, Object?>.of(raw);
+    }
+    return {
+      'type': _type,
+      if (description.isNotEmpty) 'description': description,
+      if (values case final allowed?) 'enum': List<String>.of(allowed),
+      if (items case final element?) 'items': element.toJsonSchema(),
+      if (properties case final nested?) ...{
+        'properties': {
+          for (final MapEntry(:key, :value) in nested.entries) key: value.toJsonSchema(),
+        },
+        'required': [
+          for (final MapEntry(:key, :value) in nested.entries)
+            if (value.required) key,
+        ],
+      },
+    };
+  }
+
+  /// Converts a map of named [parameters] into a top-level JSON Schema object.
+  static Map<String, Object?> toSchema(Map<String, ToolParam> parameters) => {
+    'type': 'object',
+    'properties': {
+      for (final MapEntry(:key, :value) in parameters.entries) key: value.toJsonSchema(),
+    },
+    'required': [
+      for (final MapEntry(:key, :value) in parameters.entries)
+        if (value.required) key,
+    ],
+  };
+
+  List<Object?> get _props => [_type, description, required, values, items, properties, rawSchema];
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || (other is ToolParam && deepEquals(_props, other._props));
+
+  @override
+  int get hashCode => deepHash(_props);
+
+  @override
+  String toString() => 'ToolParam($_type, required: $required, description: $description)';
+}
+
 /// Runs a tool. What it returns is given to the model as the result; throwing tells the model
 /// the tool failed, and why, in the error's message.
-typedef ToolHandler = Future<String> Function(Map<String, Object?> arguments);
+typedef ToolHandler = FutureOr<String> Function(ToolArguments arguments);
 
 /// Runs a tool that shows pictures as well as words, as [ToolHandler] does.
 typedef ToolOutputHandler = Future<ToolOutput> Function(Map<String, Object?> arguments);
+
+/// Runs a tool that shows pictures as well as words, with typed [ToolArguments].
+typedef ToolPictureHandler = FutureOr<ToolOutput> Function(ToolArguments arguments);
 
 /// Who runs a tool, as a persistent conversation shows it.
 enum ToolExecutor {
@@ -37,31 +251,34 @@ final class AgentTool {
     required this.name,
     required this.description,
     required ToolHandler run,
-    this.parameters,
+    Map<String, ToolParam>? parameters,
     this.displayTitle,
     this.executor,
     this.approval,
     this.timeout,
-  }) : run = ((arguments) async => ToolOutput(text: await run(arguments)));
+  }) : parameters = parameters == null ? null : ToolParam.toSchema(parameters),
+       run = ((arguments) =>
+           Future.sync(() async => ToolOutput(text: await run(ToolArguments(arguments)))));
 
   /// A tool that answers with pictures as well as words, such as a frame from the camera.
   ///
   ///     AgentTool.withPictures(
   ///       name: 'photograph_room',
   ///       description: 'Take a photo of the room.',
-  ///       run: (_) async =>
-  ///           ToolOutput(text: 'the room', images: [AgentImage('data:image/jpeg;base64,...')]),
+  ///       run: (_) =>
+  ///           const ToolOutput(text: 'the room', images: [AgentImage('data:image/jpeg;base64,...')]),
   ///     )
-  const AgentTool.withPictures({
+  AgentTool.withPictures({
     required this.name,
     required this.description,
-    required this.run,
-    this.parameters,
+    required ToolPictureHandler run,
+    Map<String, ToolParam>? parameters,
     this.displayTitle,
     this.executor,
     this.approval,
     this.timeout,
-  });
+  }) : parameters = parameters == null ? null : ToolParam.toSchema(parameters),
+       run = ((arguments) => Future.sync(() => run(ToolArguments(arguments))));
 
   /// What the model calls it. Must be unique within a session.
   final String name;
@@ -126,23 +343,19 @@ final class AgentTool {
 
   /// A tool whose arguments [fromJson] reads into a [T] before [run] gets them.
   ///
-  /// [parameters] is still what the model is shown; [fromJson] only reads what it sends. One
-  /// that throws, such as on a missing argument, tells the model the tool failed, as [run]
-  /// throwing does.
-  ///
   ///     AgentTool.typed<WeatherLookup>(
   ///       name: 'weather_lookup',
   ///       description: 'Look up the current weather for a location',
-  ///       parameters: AgentTool.strings({'location': 'a city or region'}, required: ['location']),
+  ///       parameters: const {'location': ToolParam.string('a city or region')},
   ///       fromJson: WeatherLookup.fromJson,
   ///       run: (lookup) => weather.today(lookup.location),
   ///     )
   static AgentTool typed<T>({
     required String name,
     required String description,
-    required T Function(Map<String, Object?> json) fromJson,
-    required Future<String> Function(T arguments) run,
-    Map<String, Object?>? parameters,
+    required T Function(ToolArguments arguments) fromJson,
+    required FutureOr<String> Function(T arguments) run,
+    Map<String, ToolParam>? parameters,
     String? displayTitle,
     ToolExecutor? executor,
     ToolApproval? approval,
@@ -163,9 +376,9 @@ final class AgentTool {
   static AgentTool typedWithPictures<T>({
     required String name,
     required String description,
-    required T Function(Map<String, Object?> json) fromJson,
-    required Future<ToolOutput> Function(T arguments) run,
-    Map<String, Object?>? parameters,
+    required T Function(ToolArguments arguments) fromJson,
+    required FutureOr<ToolOutput> Function(T arguments) run,
+    Map<String, ToolParam>? parameters,
     String? displayTitle,
     ToolExecutor? executor,
     ToolApproval? approval,
@@ -180,23 +393,6 @@ final class AgentTool {
     approval: approval,
     timeout: timeout,
   );
-
-  /// A JSON Schema object for a tool whose arguments are all strings.
-  ///
-  /// A convenience for the common shape; for anything else, write the object yourself.
-  ///
-  ///     AgentTool.strings({'location': 'the city, e.g. Boulder, CO'}, required: ['location'])
-  static Map<String, Object?> strings(
-    Map<String, String> properties, {
-    List<String> required = const [],
-  }) => {
-    'type': 'object',
-    'properties': {
-      for (final MapEntry(key: name, value: description) in properties.entries)
-        name: {'type': 'string', 'description': description},
-    },
-    'required': required,
-  };
 }
 
 /// The cancellation of the call whose `run` the current code runs in, null outside one.
@@ -308,8 +504,8 @@ final class ToolOutput {
 @immutable
 final class ToolApproval {
   /// Creates a tool approval prompt with [title] and optional supporting copy.
-  const ToolApproval({
-    required this.title,
+  const ToolApproval(
+    this.title, {
     this.message,
     this.reasonArgument,
     this.allowTitle,

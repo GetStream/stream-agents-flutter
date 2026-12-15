@@ -29,36 +29,40 @@ class AssistantApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Stream's design system, which Stream's AI components are built on: its colors, text
-    // styles and icons, in light and dark.
-    final light = StreamTheme.light();
-    final dark = StreamTheme.dark();
     return ValueListenableBuilder<BrandProfile>(
       valueListenable: BrandProfile.active,
-      builder: (context, brand, _) => MaterialApp(
-        title: 'Juno',
-        theme: ThemeData(
-          brightness: Brightness.light,
-          scaffoldBackgroundColor: light.colorScheme.backgroundApp,
-          extensions: [
-            light,
-            AITheme.light(primary: brand.accent),
-            brand.voiceTheme,
-          ],
-        ),
-        darkTheme: ThemeData(
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: dark.colorScheme.backgroundApp,
-          extensions: [
-            dark,
-            AITheme.dark(primary: brand.accent),
-            brand.voiceTheme,
-          ],
-        ),
-        home: Assistant.streamApiKey.isEmpty
-            ? const _NoKey()
-            : const _LocalNetwork(child: RootScreen()),
-      ),
+      builder: (context, brand, _) {
+        // The swatch shifts the seed onto its scale, so accentPrimary keeps the brand's exact
+        // color.
+        final light = StreamTheme(
+          colorScheme: StreamColorScheme.light(
+            brand: .fromColor(brand.accent, brightness: .light),
+            accentPrimary: brand.accent,
+          ),
+        );
+        final dark = StreamTheme(
+          colorScheme: StreamColorScheme.dark(
+            brand: .fromColor(brand.accent, brightness: .dark),
+            accentPrimary: brand.accent,
+          ),
+        );
+        return MaterialApp(
+          title: 'Juno',
+          theme: ThemeData(
+            brightness: Brightness.light,
+            scaffoldBackgroundColor: light.colorScheme.backgroundApp,
+            extensions: [light, brand.voiceTheme],
+          ),
+          darkTheme: ThemeData(
+            brightness: Brightness.dark,
+            scaffoldBackgroundColor: dark.colorScheme.backgroundApp,
+            extensions: [dark, brand.voiceTheme],
+          ),
+          home: Assistant.streamApiKey.isEmpty
+              ? const _NoKey()
+              : const _LocalNetwork(child: RootScreen()),
+        );
+      },
     );
   }
 }

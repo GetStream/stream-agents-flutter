@@ -4,18 +4,20 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+
 import 'agent_session_builder.dart';
 import 'ai_markdown_body.dart';
-import 'ai_theme.dart';
+import 'ai_markdown_image_loading.dart';
 import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
 import 'message_composer.dart';
 import 'message_list.dart';
+import 'session_empty_state.dart';
 import 'session_error_state.dart';
 import 'suggestions_view.dart';
 import 'tool_calls_panel.dart';
@@ -26,8 +28,8 @@ import 'tool_calls_panel.dart';
 /// Handles initial connection loading, full-screen connection failure and offline banners,
 /// reconnecting status banners, quick-reply suggestion chips, live [ToolCallsPanel] and
 /// [AITypingIndicatorView] footers, optional generative UI via [uiBuilder], custom code fences via
-/// [fenceBuilder], pluggable attachment/dictation hooks, and an optional voice handoff button —
-/// working out of the box inside any plain [MaterialApp].
+/// [fenceBuilder], pluggable attachment/dictation hooks, and a slot for the app's own widget
+/// after the composer's field — working out of the box inside any plain [MaterialApp].
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -49,7 +51,7 @@ class AgentSessionView extends StatelessWidget {
     this.messageListBuilder,
     this.messageComposerBuilder,
     this.reconnectingBuilder,
-    this.onVoicePressed,
+    this.composerTrailingBuilder,
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
@@ -57,6 +59,7 @@ class AgentSessionView extends StatelessWidget {
     this.fenceBuilder,
     this.mathBuilder,
     this.codeHighlighter,
+    this.imageLoading = AIMarkdownImageLoading.never,
     this.useDollarDelimitersForMath = false,
     this.userMessageBuilder,
     this.assistantMessageBuilder,
@@ -93,6 +96,8 @@ class AgentSessionView extends StatelessWidget {
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? topBarBuilder;
 
   /// Optional builder for the centered empty state when the conversation has no messages.
+  ///
+  /// Defaults to [DefaultSessionEmptyState].
   final WidgetBuilder? emptyBuilder;
 
   /// Optional header widget placed above the conversation list.
@@ -123,9 +128,12 @@ class AgentSessionView extends StatelessWidget {
   /// Optional custom reconnecting banner builder.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
-  /// Optional voice handoff callback. Shows a circular waveform button beside the composer when
-  /// non-null.
-  final VoidCallback? onVoicePressed;
+  /// Builds a widget placed after the default [MessageComposer]'s field, such as the app's own
+  /// button into voice. Forwarded to [MessageComposer.trailing].
+  ///
+  /// Built once each time the view builds, not on each session change. Ignored when
+  /// [messageComposerBuilder] is set.
+  final WidgetBuilder? composerTrailingBuilder;
 
   /// Optional pluggable attachment picker callback forwarded to [MessageComposer].
   final AIAttachmentPicker? onPickAttachments;
@@ -147,6 +155,10 @@ class AgentSessionView extends StatelessWidget {
 
   /// Optional syntax highlighter forwarded to [MessageList].
   final CodeHighlighter? codeHighlighter;
+
+  /// Which images in replies load, forwarded to [MessageList]. Defaults to
+  /// [AIMarkdownImageLoading.never].
+  final AIMarkdownImageLoading imageLoading;
 
   /// Whether `$…$` and `$$…$$` are recognized as math delimiters.
   final bool useDollarDelimitersForMath;
@@ -208,7 +220,7 @@ class AgentSessionView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final effectiveSuggestions = suggestions;
     final emptyContent = emptyBuilder?.call(context);
 
@@ -230,6 +242,7 @@ class AgentSessionView extends StatelessWidget {
             fenceBuilder: fenceBuilder,
             mathBuilder: mathBuilder,
             codeHighlighter: codeHighlighter,
+            imageLoading: imageLoading,
             useDollarDelimitersForMath: useDollarDelimitersForMath,
             userMessageBuilder: userMessageBuilder,
             assistantMessageBuilder: assistantMessageBuilder,
@@ -366,7 +379,7 @@ class AgentSessionView extends StatelessWidget {
         else
           MessageComposer(
             session: controller,
-            onVoicePressed: onVoicePressed,
+            trailing: composerTrailingBuilder?.call(context),
             onPickAttachments: onPickAttachments,
             onDictate: onDictate,
             isDictating: isDictating,
@@ -374,8 +387,7 @@ class AgentSessionView extends StatelessWidget {
       ],
     );
 
-    final effectiveBg =
-        backgroundColor ?? aiTheme.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor;
+    final effectiveBg = backgroundColor ?? colors.backgroundApp;
     return ColoredBox(color: effectiveBg, child: layout);
   }
 }
@@ -548,12 +560,12 @@ class _DefaultReconnectingBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     return Semantics(
       liveRegion: true,
       child: Container(
         width: double.infinity,
-        color: aiTheme.surfaceSubtleColor,
+        color: colors.backgroundSurfaceSubtle,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -565,7 +577,7 @@ class _DefaultReconnectingBanner extends StatelessWidget {
             ),
             Text(
               AITranslations.of(context).reconnecting,
-              style: TextStyle(color: aiTheme.textSecondaryColor, fontSize: 12),
+              style: TextStyle(color: colors.textSecondary, fontSize: 12),
             ),
           ],
         ),
