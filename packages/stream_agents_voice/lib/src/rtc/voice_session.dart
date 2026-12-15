@@ -48,11 +48,13 @@ final class VoiceSession {
   static Future<VoiceSession> start(
     StreamAgents agents, {
     String? agent,
+    List<AgentTool> tools = const [],
     SessionOptions options = const SessionOptions(),
   }) async {
+    final resolved = options.withTools(tools);
     final session = await (agent == null
-        ? agents.voice(options)
-        : agents.agent(agent).voice(options));
+        ? agents.voice(options: resolved)
+        : agents.agent(agent).voice(options: resolved));
     return VoiceSession._(session, _Holding.owned);
   }
 

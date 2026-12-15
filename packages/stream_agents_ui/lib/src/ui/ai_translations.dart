@@ -86,6 +86,12 @@ abstract class AITranslations {
   /// What the composer shows while it is empty.
   String get composerPlaceholder;
 
+  /// The title of the conversation before its first message.
+  String get emptyTitle;
+
+  /// What the conversation says under [emptyTitle] before its first message.
+  String get emptyMessage;
+
   /// What adds an attachment to a question.
   String get addAttachment;
 
@@ -101,9 +107,6 @@ abstract class AITranslations {
   /// What stops dictating a question.
   String get stopDictation;
 
-  /// What starts talking to the agent.
-  String get startVoice;
-
   /// What sends a question.
   String get sendMessage;
 
@@ -118,9 +121,6 @@ abstract class AITranslations {
 
   /// What a photo attached to the question being written reads as.
   String get attachedPhoto;
-
-  /// What removes an attachment from the question being written.
-  String get removeAttachment;
 
   /// What shows while the agent thinks, before it says how long for.
   String get thinking;
@@ -267,6 +267,12 @@ class DefaultAITranslations extends AITranslations {
   String get composerPlaceholder => 'Ask anything';
 
   @override
+  String get emptyTitle => 'How can I help?';
+
+  @override
+  String get emptyMessage => 'Ask anything to start the conversation';
+
+  @override
   String get addAttachment => 'Add attachments';
 
   @override
@@ -282,9 +288,6 @@ class DefaultAITranslations extends AITranslations {
   String get stopDictation => 'Stop dictation';
 
   @override
-  String get startVoice => 'Start voice';
-
-  @override
   String get sendMessage => 'Send';
 
   @override
@@ -298,9 +301,6 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get attachedPhoto => 'Attached photo';
-
-  @override
-  String get removeAttachment => 'Remove attachment';
 
   @override
   String get thinking => 'Thinking…';

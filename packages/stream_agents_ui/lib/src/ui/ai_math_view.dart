@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_theme.dart';
 
@@ -74,11 +75,14 @@ class AIMathView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final formatted = formatTeX(tex);
     final mathStyle =
         (style ??
-                aiTheme.assistantTextStyle ??
-                TextStyle(color: aiTheme.textPrimaryColor, fontSize: 15))
+                TextStyle(
+                  color: colors.textPrimary,
+                  fontSize: 15,
+                ).merge(aiTheme.assistantTextStyle))
             .copyWith(
               fontFamilyFallback: const ['serif', 'Georgia', 'Times New Roman', 'monospace'],
               letterSpacing: 0.2,
@@ -91,9 +95,9 @@ class AIMathView extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: aiTheme.surfaceSubtleColor,
+        color: colors.backgroundSurfaceSubtle,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: aiTheme.borderSubtleColor ?? Colors.transparent),
+        border: Border.all(color: colors.borderSubtle),
       ),
       child: Center(
         child: SingleChildScrollView(

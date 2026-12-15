@@ -2,6 +2,7 @@
 
 💥 Breaking
 
+- `VoiceTheme.of` derives its defaults from the Stream design tokens of the ambient `StreamTheme`, rather than from `AITheme`'s colors, which are gone: an `accentPrimary` that differs from the default one tints the voice orb, which no longer takes a second color from a brand's `ColorScheme.secondary`. See `stream_agents_ui`'s changelog to migrate.
 - `VoicePresence.statusLabel`, `VoiceSnapshot.statusLabel` and `describeAgentWork` are removed:
   `voiceStatusLabel(presence, VoiceTranslations.of(context), isJoined: ...)` says the status in
   the app's language.
@@ -10,6 +11,8 @@
 
 ✅ Added
 
+- Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
+  `SessionOptions.tools`.
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.
