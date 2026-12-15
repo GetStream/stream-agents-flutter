@@ -167,6 +167,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   rather than "Allow … ?".
 - A reply's Markdown loads no image unless `imageLoading` allows it: each other one shows as an
   "Image: …" link to its address, or as text when that is not a web address.
+- `StreamAgentsFlutter.ensureInitialized()` registers the device's IANA zone, read with
+  `flutter_timezone`, so sessions are opened in it unless the app names another.
 
 🐞 Fixed
 
