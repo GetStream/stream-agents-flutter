@@ -60,7 +60,11 @@ class _ExampleState extends State<Example> {
     body: AgentSessionView(
       controller: _session,
       suggestions: const ['Where is order A-1042?'],
-      onVoicePressed: _openVoice,
+      composerTrailingBuilder: (context) => IconButton.filled(
+        tooltip: VoiceTranslations.of(context).talk,
+        onPressed: _openVoice,
+        icon: const Icon(Icons.graphic_eq_rounded),
+      ),
     ),
   );
 }

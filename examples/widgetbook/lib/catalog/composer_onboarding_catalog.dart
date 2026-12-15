@@ -54,8 +54,12 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                 enabled: enabled,
                 hintText: hintText,
                 isDictating: isDictating,
-                onVoicePressed: showVoice
-                    ? () => showPreviewAction(context, 'Start voice tapped')
+                trailing: showVoice
+                    ? IconButton.filled(
+                        tooltip: 'Start voice',
+                        onPressed: () => showPreviewAction(context, 'Start voice tapped'),
+                        icon: const Icon(Icons.graphic_eq_rounded),
+                      )
                     : null,
                 onDictate: () => showPreviewAction(context, 'Dictate toggled'),
                 onPickAttachments: showAttachments
@@ -103,7 +107,11 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                 'Sent "${text.trim()}" (${attachments.length} attachment, option: ${option?.id})',
               ),
               onStop: () => showPreviewAction(context, 'Stop generating tapped'),
-              onVoicePressed: () => showPreviewAction(context, 'Voice tapped'),
+              trailing: IconButton.filled(
+                tooltip: 'Start voice',
+                onPressed: () => showPreviewAction(context, 'Voice tapped'),
+                icon: const Icon(Icons.graphic_eq_rounded),
+              ),
             ),
           ),
         ),

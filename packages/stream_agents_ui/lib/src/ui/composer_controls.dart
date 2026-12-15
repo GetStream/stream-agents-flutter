@@ -2,19 +2,20 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart' show StreamIconData, StreamThemeExtension;
 
 import 'ai_translations.dart';
 
-/// The composer's send button, which turns into a plain stop button while the agent replies.
+/// The composer's send button, which turns into a stop button while the agent replies.
+///
+/// Stop while [isGenerating], send when [canSend], and nothing otherwise.
 @internal
 class ComposerActionButton extends StatelessWidget {
   const ComposerActionButton({
     super.key,
     required this.isGenerating,
     required this.canSend,
-    required this.sendColor,
-    required this.stopColor,
+    required this.color,
     required this.foregroundColor,
     required this.onSend,
     required this.onStop,
@@ -22,47 +23,35 @@ class ComposerActionButton extends StatelessWidget {
 
   final bool isGenerating;
   final bool canSend;
-  final Color sendColor;
-  final Color stopColor;
+  final Color color;
   final Color foregroundColor;
   final VoidCallback onSend;
   final VoidCallback onStop;
 
   @override
   Widget build(BuildContext context) {
-    final bg = isGenerating
-        ? Colors.transparent
-        : canSend
-        ? sendColor
-        : sendColor.withValues(alpha: 0.28);
-    final fg = isGenerating
-        ? stopColor
-        : canSend
-        ? foregroundColor
-        : foregroundColor.withValues(alpha: 0.65);
-
-    return Semantics(
-      button: true,
-      label: isGenerating
-          ? AITranslations.of(context).stopGenerating
-          : AITranslations.of(context).sendMessage,
-      child: Material(
-        color: bg,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: isGenerating
-              ? onStop
-              : canSend
-              ? onSend
-              : null,
-          child: SizedBox.square(
-            dimension: 36,
-            child: Center(
-              child: Icon(
-                isGenerating ? Icons.stop_circle_outlined : Icons.arrow_upward_rounded,
-                size: 20,
-                color: fg,
+    if (!isGenerating && !canSend) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 4, 5, 5),
+      child: Semantics(
+        button: true,
+        label: isGenerating
+            ? AITranslations.of(context).stopGenerating
+            : AITranslations.of(context).sendMessage,
+        child: Material(
+          color: color,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: isGenerating ? onStop : onSend,
+            child: SizedBox.square(
+              dimension: 36,
+              child: Center(
+                child: Icon(
+                  isGenerating ? StreamIconData.recordingStopFill : StreamIconData.arrowUp,
+                  size: 20,
+                  color: foregroundColor,
+                ),
               ),
             ),
           ),

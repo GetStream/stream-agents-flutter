@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+import 'package:stream_core_flutter/core.dart' show StreamColorScheme;
 
 // A valid 1x1 transparent PNG.
 final _png = base64Decode(
@@ -201,6 +202,40 @@ void main() {
       expect(circle.border, Border.all(color: ring, width: 2));
     });
   }
+
+  testWidgets('send shows only with something to send, and stop cancels the reply', (tester) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    var stops = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MessageComposer.standalone(
+            controller: composer,
+            onSend: (_, _, _) {},
+            onStop: () => stops++,
+          ),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Send'), findsNothing);
+
+    composer.text = 'Hello';
+    await tester.pump();
+    expect(find.bySemanticsLabel('Send'), findsOneWidget);
+
+    composer.setGenerating(true);
+    await tester.pump();
+    expect(find.bySemanticsLabel('Send'), findsNothing);
+    final stop = find.bySemanticsLabel('Stop generating');
+    final circle = tester.widget<Material>(
+      find.descendant(of: stop, matching: find.byType(Material)),
+    );
+    expect(circle.color, StreamColorScheme.light().accentPrimary);
+
+    await tester.tap(stop);
+    expect(stops, 1);
+  });
 }
 
 final _removeBadge = find.byWidgetPredicate(

@@ -259,7 +259,11 @@ Widget buildSupportChat(AgentSessionController session) {
     child: AgentSessionView(
       controller: session,
       suggestions: const ['Track my order', 'Start a return'],
-      onVoicePressed: () => session.voice.start(),
+      composerTrailingBuilder: (_) => IconButton.filled(
+        tooltip: 'Talk',
+        onPressed: () => session.voice.start(),
+        icon: const Icon(Icons.graphic_eq_rounded),
+      ),
     ),
   );
 }
