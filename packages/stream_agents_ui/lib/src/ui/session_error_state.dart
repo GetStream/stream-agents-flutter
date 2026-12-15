@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType, StreamThemeExtension;
 
 import 'ai_translations.dart';
 
@@ -51,14 +52,6 @@ class AIStatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
     final iconColor = isError ? colors.accentError : colors.textSecondary;
-    const textStyle = TextStyle(fontSize: 13, height: 18 / 13);
-    ButtonStyle buttonStyle(Color color) => TextButton.styleFrom(
-      foregroundColor: color,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      minimumSize: const Size(0, 32),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.compact,
-    );
 
     return Semantics(
       liveRegion: true,
@@ -66,10 +59,8 @@ class AIStatusBanner extends StatelessWidget {
         padding: padding,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: isError
-                ? colors.accentError.withValues(alpha: 0.08)
-                : colors.backgroundSurfaceSubtle,
-            borderRadius: BorderRadius.circular(12),
+            color: isError ? colors.backgroundErrorSubtle : colors.backgroundSurfaceSubtle,
+            borderRadius: BorderRadius.all(context.streamRadius.lg),
             border: Border.all(
               color: isError ? colors.accentError.withValues(alpha: 0.25) : colors.borderSubtle,
             ),
@@ -81,25 +72,27 @@ class AIStatusBanner extends StatelessWidget {
               children: [
                 Icon(icon, size: 16, color: iconColor),
                 Expanded(
-                  child: Text(message, style: textStyle.copyWith(color: colors.textPrimary)),
-                ),
-                if (onAction case final action?)
-                  TextButton(
-                    onPressed: action,
-                    style: buttonStyle(colors.accentPrimary),
-                    child: Text(
-                      actionLabel ?? AITranslations.of(context).retry,
-                      style: textStyle.copyWith(fontWeight: FontWeight.w600),
+                  child: Text(
+                    message,
+                    style: context.streamTextTheme.metadataDefault.copyWith(
+                      color: colors.textPrimary,
                     ),
                   ),
+                ),
+                if (onAction case final action?)
+                  StreamButton(
+                    onPressed: action,
+                    type: StreamButtonType.ghost,
+                    size: StreamButtonSize.small,
+                    child: Text(actionLabel ?? AITranslations.of(context).retry),
+                  ),
                 if (onDismiss case final dismiss?)
-                  TextButton(
+                  StreamButton(
                     onPressed: dismiss,
-                    style: buttonStyle(colors.textSecondary),
-                    child: Text(
-                      dismissLabel ?? AITranslations.of(context).dismiss,
-                      style: textStyle,
-                    ),
+                    style: StreamButtonStyle.secondary,
+                    type: StreamButtonType.ghost,
+                    size: StreamButtonSize.small,
+                    child: Text(dismissLabel ?? AITranslations.of(context).dismiss),
                   ),
               ],
             ),
@@ -157,9 +150,9 @@ class OfflineBanner extends StatelessWidget {
         padding: padding,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: colors.accentError.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: colors.accentError.withValues(alpha: 0.3)),
+            color: colors.backgroundErrorSubtle,
+            borderRadius: BorderRadius.all(context.streamRadius.lg),
+            border: Border.all(color: colors.borderError),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -170,7 +163,7 @@ class OfflineBanner extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: colors.accentError.withValues(alpha: 0.14),
+                    color: colors.accentErrorSubtle,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
@@ -184,27 +177,26 @@ class OfflineBanner extends StatelessWidget {
                     children: [
                       Text(
                         effectiveTitle,
-                        style: TextStyle(
+                        style: context.streamTextTheme.captionEmphasis.copyWith(
                           color: colors.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       Text(
                         effectiveMessage,
-                        style: TextStyle(color: colors.textSecondary, fontSize: 12),
+                        style: context.streamTextTheme.metadataDefault.copyWith(
+                          color: colors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                FilledButton.tonalIcon(
+                StreamButton(
                   onPressed: onRetry,
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: Text(retryLabel ?? translations.retry),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    visualDensity: VisualDensity.compact,
-                  ),
+                  style: StreamButtonStyle.destructive,
+                  type: StreamButtonType.outline,
+                  size: StreamButtonSize.small,
+                  iconLeft: Icon(context.streamIcons.refresh, size: 16),
+                  child: Text(retryLabel ?? translations.retry),
                 ),
               ],
             ),
@@ -248,7 +240,8 @@ class SessionErrorState extends StatelessWidget {
   /// Label for the retry button. Defaults to [AITranslations.retry].
   final String? retryLabel;
 
-  /// Optional custom icon overriding [Icons.wifi_off_rounded] / [Icons.error_outline_rounded].
+  /// Optional custom icon overriding [Icons.wifi_off_rounded] when offline, or the Stream icon
+  /// set's `exclamationCircle` otherwise.
   final IconData? icon;
 
   /// Outer padding around the centered error card.
@@ -259,7 +252,8 @@ class SessionErrorState extends StatelessWidget {
     final colors = context.streamColorScheme;
     final offline = isOffline ?? isOfflineError(error);
 
-    final effectiveIcon = icon ?? (offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded);
+    final effectiveIcon =
+        icon ?? (offline ? Icons.wifi_off_rounded : context.streamIcons.exclamationCircle);
     final translations = AITranslations.of(context);
     final effectiveTitle =
         title ?? (offline ? translations.offlineTitle : translations.connectionFailedTitle);
@@ -281,7 +275,7 @@ class SessionErrorState extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: colors.backgroundSurfaceSubtle,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.all(context.streamRadius.lg),
                 border: Border.all(color: colors.borderSubtle),
               ),
               child: Padding(
@@ -293,37 +287,31 @@ class SessionErrorState extends StatelessWidget {
                       width: 56,
                       height: 56,
                       decoration: BoxDecoration(
-                        color: colors.accentError.withValues(alpha: 0.12),
+                        color: colors.accentErrorSubtle,
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
                       child: Icon(effectiveIcon, size: 28, color: colors.accentError),
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: context.streamSpacing.md),
                     Text(
                       effectiveTitle,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: context.streamTextTheme.headingSm.copyWith(color: colors.textPrimary),
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: context.streamSpacing.xs),
                     Text(
                       effectiveMessage,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: colors.textSecondary, fontSize: 14, height: 1.4),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: onRetry,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: Text(retryLabel ?? translations.retry),
-                      style: FilledButton.styleFrom(
-                        shape: const StadiumBorder(),
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      style: context.streamTextTheme.captionDefault.copyWith(
+                        color: colors.textSecondary,
                       ),
+                    ),
+                    SizedBox(height: context.streamSpacing.lg),
+                    StreamButton(
+                      onPressed: onRetry,
+                      iconLeft: Icon(context.streamIcons.refresh, size: 18),
+                      child: Text(retryLabel ?? translations.retry),
                     ),
                   ],
                 ),

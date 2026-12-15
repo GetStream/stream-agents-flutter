@@ -68,6 +68,10 @@ melos:
         done
       description: Run the tests of every app under examples/ that has them.
 
+    generate:
+      run: melos exec -c 1 --depends-on=build_runner -- dart run build_runner build -d
+      description: Generate the component themes' copyWith, merge, lerp, == and hashCode.
+
     check:boundaries:
       run: dart run tool/check_boundaries.dart
       description: Check the architecture and dependency boundaries between packages and their areas.
