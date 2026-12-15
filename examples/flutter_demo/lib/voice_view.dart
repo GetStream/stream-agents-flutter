@@ -29,7 +29,7 @@ class _DemoVoiceViewState extends State<DemoVoiceView> {
       VoiceController.standalone(
         agents: Demo.agents,
         agent: Demo.agentName,
-        options: SessionOptions(tools: Demo.tools),
+        tools: Demo.tools,
       );
 
   String? _permissionFailure;

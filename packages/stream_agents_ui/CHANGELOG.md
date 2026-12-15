@@ -56,11 +56,16 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 ✅ Added
 
+- Direct `tools:` parameter on `AgentSessionController`, merged with `SessionOptions.tools` so
+  registering client tools no longer requires wrapping them in `SessionOptions`.
 - `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
   `DefaultAITranslations`: every text the chat views draw or read out, for an app to translate.
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
   attached photo, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
+- `AIMarkdownImageLoading` (`never`, the default, `hosts`, `custom`; HTTPS only) and an
+  `imageLoading` parameter on `AgentSessionView`, `MessageList`, `AssistantMessageItem`,
+  `StreamingMessageView` and `AIMarkdownBody`.
 - `UserMessageItem.isPending` and `MessageAttachmentsView.isPending`: while the message is still
   being sent, a photo with nothing to show yet shows a photo placeholder rather than a broken image.
 
@@ -79,6 +84,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   "Authorization didn't complete. Please try again."
 - An approval the agent gave no title reads the tool's name, or "Approve action" without one,
   rather than "Allow … ?".
+- A reply's Markdown loads no image unless `imageLoading` allows it: each other one shows as an
+  "Image: …" link to its address, or as text when that is not a web address.
 
 🐞 Fixed
 
