@@ -14,7 +14,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart'
     show AIUIArguments, AIUIComponent, AIUIComponentContext, AIUIComponentDefinition;
-import 'package:stream_core_flutter/core.dart';
 
 import 'agent_chat.dart';
 import 'assistant.dart';
@@ -140,13 +139,14 @@ class _PlaceCardState extends State<PlaceCard> {
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
     final text = context.streamTextTheme;
+    final brand = BrandThemeData.of(context);
     final summary = _summary;
     return Semantics(
       button: true,
       hint: 'Asks Juno about it',
       child: Material(
         color: colors.backgroundSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(brand.cornerRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onAsk,
@@ -158,7 +158,7 @@ class _PlaceCardState extends State<PlaceCard> {
                 // The photo's place is kept while it loads, and given up when there is none.
                 if (_isLoading || summary?.thumbnail != null) ...[
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(brand.cornerRadius * 0.75),
                     child: SizedBox.square(
                       dimension: _photoSide,
                       child: AnimatedSwitcher(
@@ -371,7 +371,7 @@ class _TripMapState extends State<TripMap> {
     final colors = context.streamColorScheme;
     final places = widget.places;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(BrandThemeData.of(context).cornerRadius),
       child: SizedBox(
         height: 220,
         // A2UI's rows and columns measure their children by dry layout, which the map's
@@ -509,7 +509,7 @@ class _CalendarCheckState extends State<CalendarCheck> {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.backgroundSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BrandThemeData.of(context).cornerRadius),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),

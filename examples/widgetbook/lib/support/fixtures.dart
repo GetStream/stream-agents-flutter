@@ -255,7 +255,7 @@ const String previewCodeDart = '''
 
 Widget buildSupportChat(AgentSessionController session) {
   return Theme(
-    data: AITheme.light().toThemeData(),
+    data: ThemeData(extensions: [StreamTheme.light()]),
     child: AgentSessionView(
       controller: session,
       suggestions: const ['Track my order', 'Start a return'],
@@ -334,12 +334,12 @@ final Turn previewVoiceLiveUITurn = Turn(
 
 /// Sample custom Generative UI card demonstrating `uiBuilder` slots in chat and voice views.
 Widget buildMockGenerativeUICard(BuildContext context, AIUIDocument document) {
-  final aiTheme = AITheme.of(context);
+  final colors = context.streamColorScheme;
   return DecoratedBox(
     decoration: BoxDecoration(
-      color: aiTheme.surfaceSubtleColor,
+      color: colors.backgroundSurfaceSubtle,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: aiTheme.borderColor ?? Theme.of(context).colorScheme.outline),
+      border: Border.all(color: colors.borderDefault),
     ),
     child: Padding(
       padding: const EdgeInsets.all(14),
@@ -351,12 +351,12 @@ Widget buildMockGenerativeUICard(BuildContext context, AIUIDocument document) {
           Row(
             spacing: 8,
             children: [
-              Icon(Icons.local_shipping_rounded, size: 18, color: aiTheme.primaryColor),
+              Icon(Icons.local_shipping_rounded, size: 18, color: colors.accentPrimary),
               Expanded(
                 child: Text(
                   'Order A-1042 · Live Courier',
                   style: TextStyle(
-                    color: aiTheme.textPrimaryColor,
+                    color: colors.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -365,13 +365,13 @@ Widget buildMockGenerativeUICard(BuildContext context, AIUIDocument document) {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: (aiTheme.primaryColor ?? Colors.blue).withValues(alpha: 0.14),
+                  color: (colors.accentPrimary).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   document.format,
                   style: TextStyle(
-                    color: aiTheme.primaryColor,
+                    color: colors.accentPrimary,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -381,12 +381,12 @@ Widget buildMockGenerativeUICard(BuildContext context, AIUIDocument document) {
           ),
           Text(
             '3 stops away · Arriving between 4:15 PM and 4:45 PM',
-            style: TextStyle(color: aiTheme.textSecondaryColor, fontSize: 13),
+            style: TextStyle(color: colors.textSecondary, fontSize: 13),
           ),
           LinearProgressIndicator(
             value: 0.78,
             borderRadius: BorderRadius.circular(999),
-            color: aiTheme.primaryColor,
+            color: colors.accentPrimary,
           ),
         ],
       ),

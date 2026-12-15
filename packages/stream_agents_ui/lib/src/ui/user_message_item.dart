@@ -1,6 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamNetworkImage, StreamThemeExtension;
 
 import 'ai_theme.dart';
 import 'ai_translations.dart';
@@ -13,6 +15,7 @@ class UserMessageItem extends StatelessWidget {
     super.key,
     required this.text,
     this.attachments = const [],
+    this.isPending = false,
     this.onAttachmentTap,
   });
 
@@ -22,17 +25,22 @@ class UserMessageItem extends StatelessWidget {
   /// Optional media and file attachments sent with the message.
   final List<MessageAttachment> attachments;
 
+  /// Whether the message is still being sent. See [MessageAttachmentsView.isPending].
+  final bool isPending;
+
   /// Optional tap handler for attachments.
   final ValueChanged<MessageAttachment>? onAttachmentTap;
 
   @override
   Widget build(BuildContext context) {
     final aiTheme = AITheme.of(context);
-    final bubbleColor =
-        aiTheme.userBubbleColor ?? Theme.of(context).colorScheme.surfaceContainerLow;
-    final textStyle =
-        aiTheme.userBubbleTextStyle ??
-        TextStyle(color: aiTheme.textPrimaryColor, fontSize: 15, height: 1.45);
+    final colors = context.streamColorScheme;
+    final bubbleColor = aiTheme.userBubbleColor ?? colors.backgroundSurfaceSubtle;
+    final textStyle = TextStyle(
+      color: colors.textPrimary,
+      fontSize: 15,
+      height: 1.45,
+    ).merge(aiTheme.userBubbleTextStyle);
     final maxBubbleWidth = MediaQuery.sizeOf(context).width * 0.8;
 
     return Align(
@@ -45,7 +53,11 @@ class UserMessageItem extends StatelessWidget {
           spacing: 8,
           children: [
             if (attachments.isNotEmpty)
-              MessageAttachmentsView(attachments: attachments, onAttachmentTap: onAttachmentTap),
+              MessageAttachmentsView(
+                attachments: attachments,
+                isPending: isPending,
+                onAttachmentTap: onAttachmentTap,
+              ),
             if (text.trim().isNotEmpty)
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -72,10 +84,19 @@ class UserMessageItem extends StatelessWidget {
 /// Renders a list of [MessageAttachment] items (images, audio, video, and file chips).
 class MessageAttachmentsView extends StatelessWidget {
   /// Creates an [MessageAttachmentsView].
-  const MessageAttachmentsView({super.key, required this.attachments, this.onAttachmentTap});
+  const MessageAttachmentsView({
+    super.key,
+    required this.attachments,
+    this.isPending = false,
+    this.onAttachmentTap,
+  });
 
   /// Attachments to render.
   final List<MessageAttachment> attachments;
+
+  /// Whether the message is still being sent: a photo with neither bytes nor a URL is then still
+  /// being read, and shows a photo placeholder rather than a broken image.
+  final bool isPending;
 
   /// Optional tap callback for attachments.
   final ValueChanged<MessageAttachment>? onAttachmentTap;
@@ -84,31 +105,53 @@ class MessageAttachmentsView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (attachments.isEmpty) return const SizedBox.shrink();
 
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
+
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final attachment in attachments) _buildAttachment(context, attachment, aiTheme),
+        for (final attachment in attachments) _buildAttachment(context, attachment, colors),
       ],
     );
   }
 
-  Widget _buildAttachment(BuildContext context, MessageAttachment attachment, AITheme aiTheme) {
+  Widget _buildAttachment(
+    BuildContext context,
+    MessageAttachment attachment,
+    StreamColorScheme colors,
+  ) {
     if (attachment.kind == MessageAttachmentKind.image) {
+      // Decoded near the size it is shown rather than at the camera's. The tile crops the photo
+      // to a square, so its shorter side has to cover it: three tiles' worth keeps a 3:1
+      // panorama sharp.
+      final decodeSize = (_photoSide * MediaQuery.devicePixelRatioOf(context) * 3).round();
       final Widget image;
       if (attachment.bytes case final bytes?) {
-        image = Image.memory(bytes, width: 140, height: 140, fit: BoxFit.cover);
-      } else if (attachment.url case final url?) {
-        image = Image.network(
-          url.toString(),
-          width: 140,
-          height: 140,
+        image = Image(
+          image: ResizeImage(
+            MemoryImage(bytes),
+            width: decodeSize,
+            height: decodeSize,
+            policy: ResizeImagePolicy.fit,
+          ),
+          width: _photoSide,
+          height: _photoSide,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _brokenImage(aiTheme),
+          errorBuilder: (_, _, _) => _brokenImage(colors),
+        );
+      } else if (attachment.url case final url?) {
+        image = StreamNetworkImage(
+          url.toString(),
+          width: _photoSide,
+          height: _photoSide,
+          cacheWidth: decodeSize,
+          cacheHeight: decodeSize,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _brokenImage(colors),
         );
       } else {
-        image = _brokenImage(aiTheme);
+        image = isPending ? _photoTile(colors, Icons.image_outlined) : _brokenImage(colors);
       }
 
       return GestureDetector(
@@ -131,10 +174,10 @@ class MessageAttachmentsView extends StatelessWidget {
     };
 
     return Material(
-      color: aiTheme.surfaceSubtleColor,
+      color: colors.backgroundSurfaceSubtle,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: aiTheme.borderSubtleColor ?? Colors.transparent),
+        side: BorderSide(color: colors.borderSubtle),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -145,14 +188,14 @@ class MessageAttachmentsView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 6,
             children: [
-              Icon(icon, size: 16, color: aiTheme.textSecondaryColor),
+              Icon(icon, size: 16, color: colors.textSecondary),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 180),
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: aiTheme.textPrimaryColor, fontSize: 13),
+                  style: TextStyle(color: colors.textPrimary, fontSize: 13),
                 ),
               ),
             ],
@@ -162,11 +205,15 @@ class MessageAttachmentsView extends StatelessWidget {
     );
   }
 
-  Widget _brokenImage(AITheme aiTheme) => Container(
-    width: 140,
-    height: 140,
-    color: aiTheme.surfaceSubtleColor,
+  static const _photoSide = 140.0;
+
+  Widget _brokenImage(StreamColorScheme colors) => _photoTile(colors, Icons.broken_image_outlined);
+
+  Widget _photoTile(StreamColorScheme colors, IconData icon) => Container(
+    width: _photoSide,
+    height: _photoSide,
+    color: colors.backgroundSurfaceSubtle,
     alignment: Alignment.center,
-    child: Icon(Icons.broken_image_outlined, color: aiTheme.textTertiaryColor),
+    child: Icon(icon, color: colors.textTertiary),
   );
 }

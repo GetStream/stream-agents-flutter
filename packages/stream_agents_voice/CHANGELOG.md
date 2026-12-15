@@ -2,6 +2,7 @@
 
 💥 Breaking
 
+- `VoiceTheme.of` derives its defaults from the Stream design tokens of the ambient `StreamTheme`, rather than from `AITheme`'s colors, which are gone: an `accentPrimary` that differs from the default one tints the voice orb, which no longer takes a second color from a brand's `ColorScheme.secondary`. See `stream_agents_ui`'s changelog to migrate.
 - `VoicePresence.statusLabel`, `VoiceSnapshot.statusLabel` and `describeAgentWork` are removed:
   `voiceStatusLabel(presence, VoiceTranslations.of(context), isJoined: ...)` says the status in
   the app's language.

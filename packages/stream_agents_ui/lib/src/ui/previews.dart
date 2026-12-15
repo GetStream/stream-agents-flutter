@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_core_flutter/core.dart' show StreamTheme;
 
 import 'agent_session_view.dart';
-import 'ai_theme.dart';
 import 'tool_approval_card.dart';
 
 class _PreviewHost<T extends ChangeNotifier> extends StatefulWidget {
@@ -30,14 +30,14 @@ class _PreviewHostState<T extends ChangeNotifier> extends State<_PreviewHost<T>>
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: AITheme.light().toThemeData(),
+      data: ThemeData(extensions: [StreamTheme.light()]),
       child: Material(child: widget.builder(context, _controller)),
     );
   }
 }
 
 Widget _previewFrame({required Widget child}) => Theme(
-  data: AITheme.light().toThemeData(),
+  data: ThemeData(extensions: [StreamTheme.light()]),
   child: Material(
     child: Padding(
       padding: const EdgeInsets.all(16),
@@ -52,7 +52,7 @@ const _previewSuggestions = <String>[
   'Compare the Starter and Pro plans',
 ];
 
-/// Widget preview of a full [AgentSessionView] with seeded messages and [AITheme.light].
+/// Widget preview of a full [AgentSessionView] with seeded messages, in the light Stream theme.
 @Preview(group: 'Chat View', name: 'Seeded Conversation', size: Size(390, 680))
 Widget aiChatViewSeededPreview() => _PreviewHost<AgentSessionController>(
   create: () => AgentSessionController.preview(
