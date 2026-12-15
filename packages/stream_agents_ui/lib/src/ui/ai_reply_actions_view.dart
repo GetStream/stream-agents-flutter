@@ -15,7 +15,7 @@ final class AIReplyActions {
   /// How the person rated the reply, if they did.
   final AIMessageRating? rating;
 
-  /// Asks the agent for a new reply in its place.
+  /// Asks the reply's question again, which the agent answers after the latest reply.
   final VoidCallback? onRegenerate;
 
   /// Rates the reply, or takes the rating back with null.
@@ -30,19 +30,26 @@ final class ReplyActionsOptions {
     String? text,
     this.isLatestReply = false,
     this.actions,
+    this.onShare,
   }) : text = text ?? message.text;
 
   /// The reply the actions are for.
   final AIMessage message;
 
-  /// The text copying the reply copies.
+  /// The text copying and sharing the reply hand on: the reply's own, unless whoever made the
+  /// options named other text, such as the words of a reply whose answer is generated UI.
   final String text;
 
-  /// Whether this is the conversation's latest reply.
+  /// Whether this is the conversation's latest reply: the last reply of the latest turn. While the
+  /// newest question has no reply yet, no reply is. `MessageList` sets it, and
+  /// `AssistantMessageItem` leaves it false, since it does not know the conversation.
   final bool isLatestReply;
 
   /// What the reply offers besides copying and sharing it, or null when it offers nothing more.
   final AIReplyActions? actions;
+
+  /// Shares the reply, or null when the app shares nothing: `MessageList.onShare` for the reply.
+  final VoidCallback? onShare;
 }
 
 /// Compact action bar rendered beneath a finished assistant reply (copy, optional share, optional

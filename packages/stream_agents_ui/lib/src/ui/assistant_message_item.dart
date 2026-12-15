@@ -157,11 +157,14 @@ class AssistantMessageItem extends StatelessWidget {
             context,
             ReplyActionsOptions(
               message: message,
-              actions: AIReplyActions(
-                rating: rating,
-                onRegenerate: onRegenerate,
-                onRate: effectiveOnRate,
-              ),
+              actions: onRegenerate == null && effectiveOnRate == null
+                  ? null
+                  : AIReplyActions(
+                      rating: rating,
+                      onRegenerate: onRegenerate,
+                      onRate: effectiveOnRate,
+                    ),
+              onShare: onShare,
             ),
           );
         }

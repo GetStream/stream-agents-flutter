@@ -28,8 +28,9 @@ import 'user_message_item.dart';
 /// MessageList(controller: controller, actions: {MessageListAction.rate})
 /// ```
 enum MessageListAction {
-  /// Asking the latest reply's question again. The router writes no reply in place of another, so
-  /// the agent answers it after the latest.
+  /// Asking the latest reply's question again, which the agent answers after the latest reply.
+  /// Offered while the session can send and the agent is not answering, and not for a question with
+  /// attachments, which asking again would leave out.
   regenerate,
 
   /// Rating replies, on this device: the router keeps no ratings.
@@ -172,6 +173,7 @@ class _MessageListState extends State<MessageList> {
     ctrl.messages,
     ctrl.pendingMessage,
     ctrl.status,
+    ctrl.isOpening,
     ctrl.isLoadingOlderMessages,
   ]);
 
@@ -408,8 +410,14 @@ class _MessageListState extends State<MessageList> {
       useDollarDelimitersForMath: widget.useDollarDelimitersForMath,
       showToolCalls: widget.showToolCalls,
       showReplyActions: widget.showReplyActions,
-      replyActionsBuilder: (context, _) =>
-          _replyActions(context, reply, ctrl, isLatest: isLatest, regenerates: regenerates),
+      replyActionsBuilder: (context, options) => _replyActions(
+        context,
+        reply,
+        ctrl,
+        rating: options.actions?.rating,
+        isLatest: isLatest,
+        regenerates: regenerates,
+      ),
       onShare: widget.onShare == null ? null : () => widget.onShare!(reply),
       onAttachmentTap: widget.onAttachmentTap,
       onTapLink: widget.onTapLink,
@@ -430,39 +438,43 @@ class _MessageListState extends State<MessageList> {
     BuildContext context,
     AIMessage reply,
     AgentSessionController ctrl, {
+    required AIMessageRating? rating,
     required bool isLatest,
     required bool regenerates,
   }) {
     final rates = widget.actions.contains(MessageListAction.rate);
-    Widget actions(AIMessageRating? rating) {
-      final replyActions = rates || regenerates
-          ? AIReplyActions(
-              rating: rating,
-              onRegenerate: regenerates ? () => unawaited(ctrl.regenerate(reply)) : null,
-              onRate: rates ? (rating) => unawaited(ctrl.rate(reply, rating)) : null,
-            )
-          : null;
-      if (widget.replyActionsBuilder case final custom?) {
-        return custom(
-          context,
-          ReplyActionsOptions(message: reply, isLatestReply: isLatest, actions: replyActions),
-        );
-      }
-      return AIReplyActionsView(
-        text: reply.text,
-        rating: replyActions?.rating,
-        onRate: replyActions?.onRate,
-        onShare: widget.onShare == null ? null : () => widget.onShare!(reply),
-        onRegenerate: replyActions?.onRegenerate,
+    final replyActions = rates || regenerates
+        ? AIReplyActions(
+            rating: rates ? rating : null,
+            onRegenerate: regenerates ? () => unawaited(ctrl.regenerate(reply)) : null,
+            onRate: rates ? (rating) => unawaited(ctrl.rate(reply, rating)) : null,
+          )
+        : null;
+    final onShare = widget.onShare == null ? null : () => widget.onShare!(reply);
+    if (widget.replyActionsBuilder case final custom?) {
+      return custom(
+        context,
+        ReplyActionsOptions(
+          message: reply,
+          isLatestReply: isLatest,
+          actions: replyActions,
+          onShare: onShare,
+        ),
       );
     }
-
-    if (!rates) return actions(null);
-    return ValueListenableBuilder<Map<String, AIMessageRating>>(
-      valueListenable: ctrl.ratings,
-      builder: (context, ratings, _) => actions(ratings[reply.id]),
+    return AIReplyActionsView(
+      text: reply.text,
+      rating: replyActions?.rating,
+      onRate: replyActions?.onRate,
+      onShare: onShare,
+      onRegenerate: replyActions?.onRegenerate,
     );
   }
+
+  /// Whether [question] can be asked again: it has text, and nothing attached, which asking again
+  /// would not send.
+  static bool _asksAgain(AIMessage? question) =>
+      question != null && question.text.trim().isNotEmpty && question.attachments.isEmpty;
 
   Widget _buildTurnWidget(
     BuildContext context,
@@ -527,7 +539,8 @@ class _MessageListState extends State<MessageList> {
                 regenerates:
                     widget.actions.contains(MessageListAction.regenerate) &&
                     !isAnswering &&
-                    (turn.user?.text.trim().isNotEmpty ?? false) &&
+                    ctrl.canSend &&
+                    _asksAgain(turn.user) &&
                     reply == lastReply,
               ),
           if (showThinkingIndicator) const AITypingIndicatorView(),

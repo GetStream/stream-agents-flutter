@@ -20,7 +20,8 @@
 - Photos that could not be read fail the send with `UnreadablePhotosException`, said with
   `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
 - `replyActionsBuilder` on `MessageList`, `AgentSessionView` and `AssistantMessageItem` builds from
-  `ReplyActionsOptions`: the reply, whether it is the latest, and its `AIReplyActions`.
+  `ReplyActionsOptions`: the reply, whether it is the latest, its `AIReplyActions`, and how to
+  share it.
 
 Migrating:
 
@@ -77,8 +78,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
 - `actions` on `MessageList` and `AgentSessionView`: `MessageListAction.rate`, on by default, and
-  `MessageListAction.regenerate`, which asks the latest reply's question again while the agent is
-  not answering.
+  `MessageListAction.regenerate`, which asks the latest reply's question again while the session
+  can send and the agent is not answering, for a question with no attachments.
 
 🔄 Changed
 
