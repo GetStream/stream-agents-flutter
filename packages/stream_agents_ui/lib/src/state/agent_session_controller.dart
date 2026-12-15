@@ -354,9 +354,9 @@ final class AgentSessionController extends ChangeNotifier {
       _sendError is! UnreadablePhotosException && (_sendError != null || _agentFailure == null);
 
   /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
-  /// agent failing to answer, or a new conversation that failed to open, which the next send opens
-  /// again. An existing conversation that failed to open cannot send, so its failure stays until
-  /// [retryOpen].
+  /// agent failing to answer, a failed load of older messages, or a new conversation that failed to
+  /// open, which the next send opens again. An existing conversation that failed to open cannot
+  /// send, so its failure stays until [retryOpen].
   bool get canClearError =>
       _sendError != null || _agentFailure != null || _loadOlderError != null || _clearsOpenError;
 
