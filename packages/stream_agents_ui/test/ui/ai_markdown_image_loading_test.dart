@@ -117,9 +117,7 @@ void main() {
       expect(find.text('Image: hostless', findRichText: true), findsOneWidget);
     });
 
-    testWidgets("does not print an inline image's data when it has no description", (
-      tester,
-    ) async {
+    testWidgets("does not print an inline image's data when it has no description", (tester) async {
       const payload = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk';
       await pumpReply(tester, '![](data:image/png;base64,$payload)');
 
