@@ -390,7 +390,7 @@ final class AgentError {
   const AgentError({
     this.code = '',
     this.type = '',
-    @Deprecated('The router no longer sends it.') this.docUrl = '',
+    @Deprecated('Always empty') this.docUrl = '',
     this.context = const AgentErrorContext(''),
     this.message = '',
   });
@@ -404,7 +404,7 @@ final class AgentError {
   final String type;
 
   /// Always empty: the router no longer sends it.
-  @Deprecated('The router no longer sends it.')
+  @Deprecated('Always empty')
   final String docUrl;
 
   /// The part of the agent that failed, such as [AgentErrorContext.llm], or empty when the

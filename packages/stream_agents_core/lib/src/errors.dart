@@ -37,7 +37,7 @@ final class RouterException extends AgentsException {
     this.operation = '',
     this.type,
     this.code,
-    @Deprecated('The router no longer sends it.') this.docUrl,
+    @Deprecated('Always empty') this.docUrl,
     this.requestId,
     this.retryAfterSeconds,
   });
@@ -71,7 +71,7 @@ final class RouterException extends AgentsException {
   final String? code;
 
   /// Always null: the router no longer sends it.
-  @Deprecated('The router no longer sends it.')
+  @Deprecated('Always empty')
   final String? docUrl;
 
   /// The response's `X-Request-Id`, which is what to quote to support: a 500 says only
@@ -239,7 +239,7 @@ final class ReportedException extends AgentsException {
   ReportedException({
     this.code = '',
     this.type = '',
-    @Deprecated('The router no longer sends it.') this.docUrl = '',
+    @Deprecated('Always empty') this.docUrl = '',
     this.context = '',
     String message = '',
   }) : message = message.isNotEmpty
@@ -256,7 +256,7 @@ final class ReportedException extends AgentsException {
   final String type;
 
   /// Always empty: the router no longer sends it.
-  @Deprecated('The router no longer sends it.')
+  @Deprecated('Always empty')
   final String docUrl;
 
   /// The part of the agent that failed, such as `stt`, `llm`, `tts` or `edge`, or empty when
