@@ -98,10 +98,8 @@ void main() {
           // Voice always follows its socket and declares its tools even with watch: false.
           await _withRouter((router, agents) async {
             final call = await agents.voice(
-              SessionOptions(
-                watch: false,
-                tools: [AgentTool(name: 'now', description: 'The time.', run: (_) async => 'noon')],
-              ),
+              options: const SessionOptions(watch: false),
+              tools: [AgentTool(name: 'now', description: 'The time.', run: (_) => 'noon')],
             );
             final created = jsonDecode(router.last('POST /v1/agents/sessions').body) as Map;
             expect(call.isConnected.value, isTrue);
@@ -866,54 +864,51 @@ void main() {
             final asked = <Object?>[];
             final typedRan = <_OrderLookup>[];
             final chat = await agents.chat(
-              SessionOptions(
-                tools: [
-                  AgentTool(
-                    name: 'lookup_order',
-                    description: 'Look up an order.',
-                    run: (arguments) async {
-                      asked.add(arguments['order_id']);
-                      return 'Order A-1042: 2 wool throws.';
-                    },
+              tools: [
+                AgentTool(
+                  name: 'lookup_order',
+                  description: 'Look up an order.',
+                  run: (arguments) {
+                    asked.add(arguments['order_id']);
+                    return 'Order A-1042: 2 wool throws.';
+                  },
+                ),
+                AgentTool.typed<_OrderLookup>(
+                  name: 'typed_lookup',
+                  description: 'Typed order lookup.',
+                  fromJson: _OrderLookup.fromJson,
+                  run: (lookup) {
+                    typedRan.add(lookup);
+                    return 'Order ${lookup.orderId}: ${lookup.items} items.';
+                  },
+                ),
+                AgentTool.withPictures(
+                  name: 'photograph_room',
+                  description: 'Take a photo of the room.',
+                  run: (_) => const ToolOutput(
+                    text: 'the room',
+                    images: [
+                      AgentImage('data:image/jpeg;base64,AAAA', detail: ImageDetail.low),
+                      AgentImage('https://example.com/room.jpg'),
+                    ],
                   ),
-                  AgentTool.typed<_OrderLookup>(
-                    name: 'typed_lookup',
-                    description: 'Typed order lookup.',
-                    fromJson: _OrderLookup.fromJson,
-                    run: (lookup) async {
-                      typedRan.add(lookup);
-                      return 'Order ${lookup.orderId}: ${lookup.items} items.';
-                    },
-                  ),
-                  AgentTool.withPictures(
-                    name: 'photograph_room',
-                    description: 'Take a photo of the room.',
-                    run: (_) async => const ToolOutput(
-                      text: 'the room',
-                      images: [
-                        AgentImage('data:image/jpeg;base64,AAAA', detail: ImageDetail.low),
-                        AgentImage('https://example.com/room.jpg'),
-                      ],
-                    ),
-                  ),
-                  AgentTool.withPictures(
-                    name: 'words_only',
-                    description: 'Words only.',
-                    run: (_) async => const ToolOutput(text: 'nothing in view'),
-                  ),
-                  AgentTool.withPictures(
-                    name: 'picture_only',
-                    description: 'Picture only.',
-                    run: (_) async =>
-                        const ToolOutput(images: [AgentImage('https://example.com/a.jpg')]),
-                  ),
-                  AgentTool.withPictures(
-                    name: 'broken_camera',
-                    description: 'Failing picture tool.',
-                    run: (_) async => throw StateError('the camera is off'),
-                  ),
-                ],
-              ),
+                ),
+                AgentTool.withPictures(
+                  name: 'words_only',
+                  description: 'Words only.',
+                  run: (_) => const ToolOutput(text: 'nothing in view'),
+                ),
+                AgentTool.withPictures(
+                  name: 'picture_only',
+                  description: 'Picture only.',
+                  run: (_) => const ToolOutput(images: [AgentImage('https://example.com/a.jpg')]),
+                ),
+                AgentTool.withPictures(
+                  name: 'broken_camera',
+                  description: 'Failing picture tool.',
+                  run: (_) => throw StateError('the camera is off'),
+                ),
+              ],
             );
             final socket = await router.socket();
 
@@ -1019,24 +1014,22 @@ void main() {
         await _withRouter((router, agents) async {
           final ran = <String>[];
           final chat = await agents.chat(
-            SessionOptions(
-              tools: [
-                AgentTool(
-                  name: 'lookup_order',
-                  description: 'Look up an order.',
-                  run: (_) async => 'found',
-                ),
-                AgentTool(
-                  name: 'issue_refund',
-                  description: 'Refund an order.',
-                  approval: const ToolApproval(title: 'Refund it?'),
-                  run: (_) async {
-                    ran.add('refund');
-                    return 'refunded';
-                  },
-                ),
-              ],
-            ),
+            tools: [
+              AgentTool(
+                name: 'lookup_order',
+                description: 'Look up an order.',
+                run: (_) => 'found',
+              ),
+              AgentTool(
+                name: 'issue_refund',
+                description: 'Refund an order.',
+                approval: const ToolApproval('Refund it?'),
+                run: (_) {
+                  ran.add('refund');
+                  return 'refunded';
+                },
+              ),
+            ],
           );
           final socket = await router.socket();
           final elsewhereEvent = chat.events().firstWhere(
@@ -1069,15 +1062,13 @@ void main() {
         await _withRouter((router, agents) async {
           late Object nextError;
           final chat = await agents.chat(
-            SessionOptions(
-              tools: [
-                AgentTool(
-                  name: 'broken',
-                  description: 'Broken.',
-                  run: (_) => Future<String>.error(nextError),
-                ),
-              ],
-            ),
+            tools: [
+              AgentTool(
+                name: 'broken',
+                description: 'Broken.',
+                run: (_) => Future<String>.error(nextError),
+              ),
+            ],
           );
           final socket = await router.socket();
 
@@ -1134,12 +1125,10 @@ void main() {
           await _withRouter((router, agents) async {
             final (slow, running, told) = waitingTool();
             final chat = await agents.chat(
-              SessionOptions(
-                tools: [
-                  slow,
-                  AgentTool(name: 'fast', description: 'Fast.', run: (_) async => 'fast'),
-                ],
-              ),
+              tools: [
+                slow,
+                AgentTool(name: 'fast', description: 'Fast.', run: (_) => 'fast'),
+              ],
             );
             final socket = await router.socket();
             final cancelled = chat.events().firstWhere((e) => e.kind == AgentEventKind.toolCancel);
@@ -1158,7 +1147,7 @@ void main() {
           // close() cancels running tools before the router hangs up.
           await _withRouter((router, agents) async {
             final (slow, running, told) = waitingTool();
-            final chat = await agents.chat(SessionOptions(tools: [slow]));
+            final chat = await agents.chat(tools: [slow]);
             final socket = await router.socket();
             bool? toldAtClose;
             socket.onClose = () {
@@ -1177,7 +1166,7 @@ void main() {
           // detach() cancels running tools.
           await _withRouter((router, agents) async {
             final (slow, running, told) = waitingTool();
-            final chat = await agents.chat(SessionOptions(tools: [slow]));
+            final chat = await agents.chat(tools: [slow]);
             final socket = await router.socket();
 
             socket.send('{"type":"tool_call","id":"c1","name":"slow","arguments":"{}"}');
@@ -1194,7 +1183,7 @@ void main() {
               Answer(404, errorJson('not_found', 'session_not_found', 'no such session')),
             );
             final (slow, running, told) = waitingTool();
-            final chat = await agents.chat(SessionOptions(tools: [slow]));
+            final chat = await agents.chat(tools: [slow]);
             final socket = await router.socket();
 
             socket.send('{"type":"tool_call","id":"c1","name":"slow","arguments":"{}"}');
@@ -1218,36 +1207,34 @@ void main() {
             final releaseOther = Completer<void>();
             final ran = <String>[];
             final chat = await agents.chat(
-              SessionOptions(
-                tools: [
-                  AgentTool(
-                    name: 'lookup',
-                    description: 'Lookup.',
-                    run: (arguments) async {
-                      ran.add('${arguments['order_id']}');
-                      return 'found';
-                    },
-                  ),
-                  AgentTool(
-                    name: 'slow',
-                    description: 'Slow.',
-                    run: (_) async {
-                      running.complete();
-                      await AgentTool.cancelled;
-                      told.complete(AgentTool.isCancelled);
-                      return 'too late';
-                    },
-                  ),
-                  AgentTool(
-                    name: 'other',
-                    description: 'Other.',
-                    run: (_) async {
-                      await releaseOther.future;
-                      return AgentTool.isCancelled ? 'cancelled' : 'done';
-                    },
-                  ),
-                ],
-              ),
+              tools: [
+                AgentTool(
+                  name: 'lookup',
+                  description: 'Lookup.',
+                  run: (arguments) {
+                    ran.add('${arguments['order_id']}');
+                    return 'found';
+                  },
+                ),
+                AgentTool(
+                  name: 'slow',
+                  description: 'Slow.',
+                  run: (_) async {
+                    running.complete();
+                    await AgentTool.cancelled;
+                    told.complete(AgentTool.isCancelled);
+                    return 'too late';
+                  },
+                ),
+                AgentTool(
+                  name: 'other',
+                  description: 'Other.',
+                  run: (_) async {
+                    await releaseOther.future;
+                    return AgentTool.isCancelled ? 'cancelled' : 'done';
+                  },
+                ),
+              ],
             );
             final socket = await router.socket();
 
@@ -1279,18 +1266,16 @@ void main() {
           await _withRouter((router, agents) async {
             final ran = <String>[];
             final chat = await agents.chat(
-              SessionOptions(
-                tools: [
-                  AgentTool(
-                    name: 'fast',
-                    description: 'Fast.',
-                    run: (_) async {
-                      ran.add('fast');
-                      return 'fast';
-                    },
-                  ),
-                ],
-              ),
+              tools: [
+                AgentTool(
+                  name: 'fast',
+                  description: 'Fast.',
+                  run: (_) {
+                    ran.add('fast');
+                    return 'fast';
+                  },
+                ),
+              ],
             );
             final socket = await router.socket();
             socket.onClose = () async {
@@ -1337,11 +1322,11 @@ void main() {
         name: 'issue_refund',
         description: 'Refund an order.',
         approval: const ToolApproval(
-          title: 'Refund order A-1042?',
+          'Refund order A-1042?',
           reasonArgument: 'reason',
           allowTitle: 'Refund',
         ),
-        run: (arguments) async {
+        run: (arguments) {
           ran.add(arguments['order_id']);
           return 'Refunded ${arguments['order_id']}';
         },
@@ -1353,18 +1338,15 @@ void main() {
           await _withRouter((router, agents) async {
             final ran = <Object?>[];
             final chat = await agents.chat(
-              SessionOptions(
-                tools: [
-                  refundTool(ran),
-                  AgentTool.withPictures(
-                    name: 'photograph_room',
-                    description: 'Take a photo of the room.',
-                    approval: const ToolApproval(title: 'Share a photo of the room?'),
-                    run: (_) async =>
-                        const ToolOutput(images: [AgentImage('data:image/jpeg;base64,AAAA')]),
-                  ),
-                ],
-              ),
+              tools: [
+                refundTool(ran),
+                AgentTool.withPictures(
+                  name: 'photograph_room',
+                  description: 'Take a photo of the room.',
+                  approval: const ToolApproval('Share a photo of the room?'),
+                  run: (_) => const ToolOutput(images: [AgentImage('data:image/jpeg;base64,AAAA')]),
+                ),
+              ],
             );
 
             final declared =
@@ -1485,7 +1467,10 @@ void main() {
           StreamAgents agents,
         ) async {
           agents.setUser(const StreamUser(id: 'ada'), token: () async => 'token');
-          final chat = await agents.chat(SessionOptions(incognito: true, tools: [refundTool([])]));
+          final chat = await agents.chat(
+            options: const SessionOptions(incognito: true),
+            tools: [refundTool([])],
+          );
           final socket = await router.socket();
           socket
             ..send('{"type":"responding","turn_id":"t1"}')
@@ -1553,7 +1538,7 @@ void main() {
           await _withRouter((router, agents) async {
             final ran = <Object?>[];
             agents.setUser(const StreamUser(id: 'ada'), token: () async => 'token');
-            final chat = await agents.chat(SessionOptions(tools: [refundTool(ran)]));
+            final chat = await agents.chat(tools: [refundTool(ran)]);
             final socket = await router.socket();
 
             for (final bad in [
@@ -1600,7 +1585,7 @@ void main() {
           // Allowed shown call runs locally; declined shown call never runs and reports declined.
           await _withRouter((router, agents) async {
             final ran = <Object?>[];
-            final chat = await agents.chat(SessionOptions(tools: [refundTool(ran)]));
+            final chat = await agents.chat(tools: [refundTool(ran)]);
             final socket = await router.socket();
 
             chat.decideShown(shownRefund(), allowed: true);
@@ -1650,7 +1635,7 @@ void main() {
           // Server-owned tool sends only tool_approval; missing arguments runs once router sends call.
           await _withRouter((router, agents) async {
             final ran = <Object?>[];
-            final chat = await agents.chat(SessionOptions(tools: [refundTool(ran)]));
+            final chat = await agents.chat(tools: [refundTool(ran)]);
             final socket = await router.socket();
 
             chat
@@ -1704,7 +1689,7 @@ void main() {
           // calls held in approvals, and router-cancelled calls.
           await _withRouter((router, agents) async {
             final ran = <Object?>[];
-            final chat = await agents.chat(SessionOptions(tools: [refundTool(ran)]));
+            final chat = await agents.chat(tools: [refundTool(ran)]);
             final socket = await router.socket();
 
             // Triple tap runs once, and subsequent router frames for c1 are ignored.
@@ -1768,7 +1753,7 @@ void main() {
           // Pending approvals across reconnect: kept when complete:true, cleared when complete:false,
           // and answering while away throws SocketClosedException while keeping the approval.
           await _withRouter((router, agents) async {
-            final chat = await agents.chat(SessionOptions(tools: [refundTool([])]));
+            final chat = await agents.chat(tools: [refundTool([])]);
             chat.reconnection = _quickReconnect;
             final first = await router.socket();
             first.send(refundCall);
@@ -1805,7 +1790,7 @@ void main() {
       const withdrawing = 'DELETE /v1/agents/sessions/s1/tools/reserve_table';
       final taken = Answer(409, errorJson('conflict', 'tool_exists', 'reserve_table is taken'));
       final noTool = Answer(404, errorJson('not_found', 'not_found', 'no such tool'));
-      final now = AgentTool(name: 'now', description: 'The time.', run: (_) async => 'noon');
+      final now = AgentTool(name: 'now', description: 'The time.', run: (_) => 'noon');
 
       Future<({AgentTool Function(String) reserve, Future<String?> Function(TestSocket) probe})>
       makeProbe() async {
@@ -1814,7 +1799,7 @@ void main() {
         AgentTool reserve(String where) => AgentTool(
           name: 'reserve_table',
           description: 'Reserve a table.',
-          run: (_) async {
+          run: (_) {
             reservations++;
             return 'Reserved $where.';
           },
@@ -1853,7 +1838,7 @@ void main() {
               ..answer(adding, const Answer(204))
               ..answer(withdrawing, const Answer(204))
               ..hold(adding, answered.future);
-            final chat = await agents.chat(SessionOptions(tools: [now]));
+            final chat = await agents.chat(tools: [now]);
             final socket = await router.socket();
 
             await chat.addTools(const []);
@@ -1885,7 +1870,7 @@ void main() {
           await _withRouter((router, agents) async {
             final (:reserve, :probe) = await makeProbe();
             router.answerInTurn(adding, [taken, taken, const Answer(204)]);
-            final chat = await agents.chat(SessionOptions(tools: [now]));
+            final chat = await agents.chat(tools: [now]);
             final socket = await router.socket();
 
             await expectLater(chat.addTools([reserve('here')]), throwsA(isA<RouterException>()));
@@ -1903,7 +1888,7 @@ void main() {
           await _withRouter((router, agents) async {
             final (:reserve, :probe) = await makeProbe();
             router.answer(adding, taken);
-            final chat = await agents.chat(SessionOptions(tools: [now, reserve('here')]));
+            final chat = await agents.chat(tools: [now, reserve('here')]);
             final socket = await router.socket();
 
             await expectLater(
@@ -1939,7 +1924,7 @@ void main() {
               router
                 ..answerInTurn(adding, [firstAdd, const Answer(204)])
                 ..answer(withdrawing, withdrawAnswer);
-              final chat = await agents.chat(SessionOptions(tools: [now]));
+              final chat = await agents.chat(tools: [now]);
               final socket = await router.socket();
 
               await expectLater(chat.addTools([reserve('here')]), expectedThrows);
@@ -1958,7 +1943,7 @@ void main() {
             router
               ..answer(adding, const Answer.hangUp())
               ..answer(withdrawing, noTool);
-            final chat = await agents.chat(SessionOptions(tools: [now]));
+            final chat = await agents.chat(tools: [now]);
             final socket = await router.socket();
 
             await expectLater(chat.addTools([reserve('here')]), throwsA(isA<TransportException>()));
@@ -1976,7 +1961,7 @@ void main() {
             await _withRouter((router, agents) async {
               final (:reserve, :probe) = await makeProbe();
               router.answerInTurn(withdrawing, [firstRemove, noTool]);
-              final chat = await agents.chat(SessionOptions(tools: [now, reserve('here')]));
+              final chat = await agents.chat(tools: [now, reserve('here')]);
               final socket = await router.socket();
 
               await expectLater(chat.removeTool('reserve_table'), expectedThrows);
@@ -1993,7 +1978,7 @@ void main() {
             router
               ..answerInTurn(withdrawing, [const Answer.hangUp(), noTool])
               ..answer(adding, const Answer(204));
-            final chat = await agents.chat(SessionOptions(tools: [now, reserve('here')]));
+            final chat = await agents.chat(tools: [now, reserve('here')]);
             final socket = await router.socket();
 
             await expectLater(chat.removeTool('reserve_table'), throwsA(isA<TransportException>()));
@@ -2154,9 +2139,7 @@ void main() {
           // Empty capture, throwing camera, run: false, cancellation, and closing mid-capture.
           await _withRouter((router, agents) async {
             final chat = await agents.chat(
-              SessionOptions(
-                tools: [AgentTool(name: 'now', description: 'The time.', run: (_) async => 'noon')],
-              ),
+              tools: [AgentTool(name: 'now', description: 'The time.', run: (_) => 'noon')],
             );
             final socket = await router.socket();
 
@@ -2217,9 +2200,7 @@ void main() {
           // With no camera handler: ignored when absent, or routed to app's own tool of that name.
           await _withRouter((router, agents) async {
             final chat = await agents.chat(
-              SessionOptions(
-                tools: [AgentTool(name: 'now', description: 'The time.', run: (_) async => 'noon')],
-              ),
+              tools: [AgentTool(name: 'now', description: 'The time.', run: (_) => 'noon')],
             );
             final socket = await router.socket();
             socket
@@ -2231,15 +2212,13 @@ void main() {
 
           await _withRouter((router, agents) async {
             final chat = await agents.chat(
-              SessionOptions(
-                tools: [
-                  AgentTool(
-                    name: 'get_video_frames',
-                    description: 'What the doorbell saw.',
-                    run: (_) async => 'a parcel',
-                  ),
-                ],
-              ),
+              tools: [
+                AgentTool(
+                  name: 'get_video_frames',
+                  description: 'What the doorbell saw.',
+                  run: (_) => 'a parcel',
+                ),
+              ],
             );
             final socket = await router.socket();
             socket.send(frameRequest());
@@ -2597,11 +2576,7 @@ void main() {
           await _withRouter((router, agents) async {
             final answer = Completer<String>();
             final chat = await agents.chat(
-              SessionOptions(
-                tools: [
-                  AgentTool(name: 'lookup', description: 'Lookup.', run: (_) => answer.future),
-                ],
-              ),
+              tools: [AgentTool(name: 'lookup', description: 'Lookup.', run: (_) => answer.future)],
             );
             chat.reconnection = _quickReconnect;
             final first = await router.socket();
@@ -2644,11 +2619,7 @@ void main() {
           ]) {
             await _withRouter((router, agents) async {
               final chat = await agents.chat(
-                SessionOptions(
-                  tools: [
-                    AgentTool(name: 'lookup', description: 'Lookup.', run: (_) async => 'shipped'),
-                  ],
-                ),
+                tools: [AgentTool(name: 'lookup', description: 'Lookup.', run: (_) => 'shipped')],
               );
               final first = await router.socket();
               first.send(call);
@@ -3491,7 +3462,7 @@ void main() {
             tzCalled = true;
             return 'Europe/Amsterdam';
           };
-          final tz2 = await agents.chat(const SessionOptions(timezone: 'America/Denver'));
+          final tz2 = await agents.chat(options: const SessionOptions(timezone: 'America/Denver'));
           socketIndex++;
           expect(tzCalled, isFalse);
           expect(
@@ -3516,9 +3487,9 @@ void main() {
           final failingTool = AgentTool(
             name: 'explode',
             description: 'Fails',
-            run: (_) async => throw StateError('secret stack detail'),
+            run: (_) => throw StateError('secret stack detail'),
           );
-          final errSession = await agents.chat(SessionOptions(tools: [failingTool]));
+          final errSession = await agents.chat(tools: [failingTool]);
           final errSocket = await router.socket(socketIndex++);
 
           agents.onToolError = (call, error) => 'friendly: ${call.name}';
@@ -3565,8 +3536,8 @@ void main() {
           final snapTool = AgentTool.typedWithPictures<String>(
             name: 'snap',
             description: 'Capture a photo',
-            fromJson: (json) => json['label']! as String,
-            run: (label) async => ToolOutput(
+            fromJson: (args) => args.string('label'),
+            run: (label) => ToolOutput(
               text: 'captured $label',
               images: const [AgentImage('data:image/jpeg;base64,AAAA', detail: ImageDetail.low)],
             ),
@@ -3630,16 +3601,14 @@ void main() {
             ..answer('POST /v1/agents/sessions', Answer(201, sessionJson()))
             ..answer('POST /v1/agents/sessions/s1/responses', Answer(202, responseJson('r1')));
           final liveSession = await agents.chat(
-            SessionOptions(
-              tools: [
-                AgentTool(
-                  name: 'lookup',
-                  description: 'Lookup',
-                  approval: const ToolApproval(title: 'Allow lookup?'),
-                  run: (_) async => 'found',
-                ),
-              ],
-            ),
+            tools: [
+              AgentTool(
+                name: 'lookup',
+                description: 'Lookup',
+                approval: const ToolApproval('Allow lookup?'),
+                run: (_) => 'found',
+              ),
+            ],
           );
           final liveSocket = await router.socket(socketIndex++);
 

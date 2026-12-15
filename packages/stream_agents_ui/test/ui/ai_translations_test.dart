@@ -517,7 +517,7 @@ void main() {
             body: ToolApprovalCard.fromRequest(
               request: ToolApprovalRequest.preview(
                 call: const ToolCall(id: 'call-1', name: 'web_search', arguments: '{}'),
-                approval: const ToolApproval(title: ''),
+                approval: const ToolApproval(''),
               ),
             ),
           ),
