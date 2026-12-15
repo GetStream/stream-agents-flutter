@@ -128,10 +128,9 @@ await voice.end();
   `VoiceCameraPreview`, `VoiceCaptions`, and `VoiceToolApprovalCard`.
 - **Zero-network previews & tests**: instantiate `VoiceController.preview(...)` (or access
   `previewSession.voice` on `AgentSessionController.preview(...)`).
-- **Unified theming**: `VoiceTheme.of(context)` automatically inherits brand colors from
-  `AITheme.brand(primary: ...).toThemeData()` (re-exported from `stream_agents_ui`),
-  and you can pass explicit `VoiceTheme` overrides via `toThemeData(extensions: const [VoiceTheme(...)])`
-  or `ThemeData.extensions`.
+- **Theming**: `VoiceTheme.of(context)` takes its defaults from the Stream design tokens of the
+  ambient `StreamTheme` (re-exported from `stream_agents_ui`), so an app's own `accentPrimary`
+  tints the voice screens. Add a `VoiceTheme` to `ThemeData.extensions` for a palette of its own.
 
 ### Lower-Level RTC Primitives
 
