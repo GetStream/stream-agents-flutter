@@ -24,7 +24,7 @@ export 'composer_theme.dart';
 export 'conversation_theme.dart';
 export 'floating_composer.dart';
 export 'message_attachments_theme.dart';
-export 'message_composer.dart' hide ComposerFadeColor, ComposerFloats;
+export 'message_composer.dart' hide ComposerFloats;
 export 'message_composer_props.dart';
 export 'message_list.dart';
 export 'reasoning_theme.dart';

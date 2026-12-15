@@ -645,6 +645,9 @@ class ComposerFloats extends InheritedWidget {
 
 /// The color of the page below a floating [MessageComposer], which what scrolls beneath it fades
 /// into, for a page that isn't `backgroundApp`.
+///
+/// Set it above a `FloatingComposer` on a screen of your own whose page has another color, such
+/// as a brand tint. `AgentSessionView` sets it from its `backgroundColor`.
 class ComposerFadeColor extends InheritedWidget {
   /// Fades the [MessageComposer]s below into [color].
   const ComposerFadeColor({super.key, required this.color, required super.child});
@@ -662,7 +665,7 @@ class ComposerFadeColor extends InheritedWidget {
 
 // What scrolls on beneath the composer, as in a FloatingComposer, goes on under its field and
 // fades out into the page there: clear at the composer's top, mostly hidden by 40% of the way
-// down and gone at the bottom of the screen.
+// down and gone at its bottom edge, the top of the keyboard while it is up.
 class _Fade extends StatelessWidget {
   const _Fade({required this.color});
 
@@ -687,12 +690,14 @@ class _Fade extends StatelessWidget {
             ),
           ),
         ),
-        // Taps through the clear half reach the conversation, such as a link just above the
-        // field. The opaque half takes them, so nothing hidden behind it is tapped.
+        // Taps above the 0.4 stop reach the conversation, such as a link just above the field.
+        // Below it, where the fade has mostly hidden what scrolls beneath, they are taken, so
+        // nothing hidden is tapped.
         const Column(
           children: [
-            Spacer(),
+            Spacer(flex: 2),
             Expanded(
+              flex: 3,
               child: Listener(behavior: HitTestBehavior.opaque, child: SizedBox.expand()),
             ),
           ],

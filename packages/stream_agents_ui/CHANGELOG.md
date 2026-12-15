@@ -60,8 +60,28 @@ Row(
 - `MessageComposer.onDictate` and `isDictating`, and `AgentSessionView`'s, are gone with the built-in dictation.
 - An app declares why it dictates: `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in its iOS and macOS `Info.plist`, which iOS requires before it asks, plus the `com.apple.security.device.audio-input` entitlement on macOS, and `RECORD_AUDIO` and a `<queries>` entry for `android.speech.RecognitionService` in its Android manifest.
 - `AgentSessionView` floats the composer, suggestions and error banner over the conversation, which scrolls on beneath them. A list from `messageListBuilder` keeps clear of them with `MediaQuery.paddingOf(context).bottom`.
-- `MessageList` adds the bottom of `MediaQuery.padding` to its `padding`, as `ListView` does. Above a composer in a `Column`, wrap it in `MediaQuery.removePadding(removeBottom: true)`.
-- `MessageComposer`'s `padding` is 16 on every side, after the Agent SDK design.
+- `MessageList` adds the bottom of `MediaQuery.padding` on top of its `padding`, so its last turn keeps clear of a composer floating over it. Unlike a `ListView`, which uses that padding only in place of a null `padding`, it adds it to an explicit one too. Above a composer in a `Column`, wrap the `MessageList` in `MediaQuery.removePadding`, or it keeps the bottom safe area clear twice:
+
+  ```dart
+  // Before
+  Column(children: [
+    Expanded(child: MessageList(controller: controller)),
+    MessageComposer(session: controller),
+  ]);
+
+  // After
+  Column(children: [
+    Expanded(
+      child: MediaQuery.removePadding(
+        context: context,
+        removeBottom: true,
+        child: MessageList(controller: controller),
+      ),
+    ),
+    MessageComposer(session: controller),
+  ]);
+  ```
+- `MessageComposer`'s `padding` is 16 on every side, after the Agent SDK design. It was `EdgeInsets.fromLTRB(12, 8, 12, 12)`: pass that to keep the old spacing.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
 - `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the
@@ -146,7 +166,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageComposer.leadingBuilder` and `trailingBuilder`, two slots in the field built from `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. `leadingBuilder` builds what sits at the start of the field in place of the `+` button, from `MessageComposerLeadingProps`; `trailingBuilder` builds what sits in the send button's place while there is nothing to send and the agent isn't replying, from `MessageComposerTrailingProps`, and is empty by default. The send and stop buttons always take that place when they show. The builders run again as the composer changes, so they can read `props.controller` directly; one that returns `null` leaves its slot empty.
 - `MessageComposerAttachButton`, the `+` button, for an app to place outside the field.
 - Dictation in `MessageComposer`: `enableVoiceDictation` on `MessageComposer` and `AgentSessionView`; `MessageComposer.inputTrailingBuilder`, a slot after the text and before the send button's place, from `MessageComposerInputTrailingProps`, in place of the dictation button; `MessageComposerDictationButton`, with `.fromProps`, `locale` and `silenceTimeout`; `DictationController`, to `start`, `stop` or `cancel` a dictation, `requestPermission` ahead of the first one, and read `isDictating`, `isStarting` and `isAvailable`; `MessageComposerComponentProps.dictation`, the composer's own, whose `canSend` is also true while it dictates; and `AITranslations.cancelDictation`.
-- `FloatingComposer`, which floats a composer over a screen of your own built around `MessageList`, as `AgentSessionView` does. A `MessageComposer` in it fades what scrolls beneath it into the page under its field.
+- `FloatingComposer`, which floats a composer over a screen of your own built around `MessageList`, as `AgentSessionView` does. A `MessageComposer` in it fades what scrolls beneath it into the page under its field: `backgroundApp`, or the color of a `ComposerFadeColor` above it for a page of another color. Anything else that floats with it paints its own background.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.

@@ -108,8 +108,10 @@ class MessageList extends StatefulWidget {
 
   /// Space around the message turns.
   ///
-  /// The bottom of [MediaQueryData.padding] is added to its bottom, as a [ListView] adds it, so the
-  /// last turn keeps clear of a composer floating over it in a [FloatingComposer].
+  /// The bottom of [MediaQueryData.padding] is added on top of its bottom, so the last turn keeps
+  /// clear of a composer floating over it in a [FloatingComposer]. Unlike a [ListView], which uses
+  /// that padding only in place of a null `padding`, it is added to this one too: above a composer
+  /// in a [Column], remove it with `MediaQuery.removePadding(removeBottom: true)`.
   final EdgeInsets padding;
 
   /// Optional external [ScrollController].
@@ -135,6 +137,7 @@ class _MessageListState extends State<MessageList> {
   String? _anchorTurnId;
   String? _lastTurnId;
   var _scrollGeneration = 0;
+  var _scrollingTurnToTop = false;
   ({double bottom, double height})? _lastRoom;
 
   Listenable _buildTranscriptListenable(AgentSessionController ctrl) => Listenable.merge([
@@ -196,7 +199,8 @@ class _MessageListState extends State<MessageList> {
     final atEnd =
         _scrollController.hasClients &&
         _scrollController.position.maxScrollExtent - _scrollController.position.pixels <= 1;
-    if (_lastRoom != null && atEnd) _jumpToEnd(1);
+    // Not while a new question scrolls to the top, whose animation the jump would cut short.
+    if (_lastRoom != null && atEnd && !_scrollingTurnToTop) _jumpToEnd(1);
     _lastRoom = room;
   }
 
@@ -285,19 +289,29 @@ class _MessageListState extends State<MessageList> {
 
   void _scrollTurnToTop(String turnId, {required bool animate, int attempts = 3}) {
     final generation = _scrollGeneration;
+    _scrollingTurnToTop = true;
     _afterFrame(() {
-      if (!_scrollController.hasClients || generation != _scrollGeneration) return;
+      if (!_scrollController.hasClients || generation != _scrollGeneration) {
+        _scrollingTurnToTop = false;
+        return;
+      }
       final turnContext = _turnKeys[turnId]?.currentContext;
       if (turnContext == null) {
         _jumpToEnd(1);
-        if (attempts > 1) _scrollTurnToTop(turnId, animate: animate, attempts: attempts - 1);
+        if (attempts > 1) {
+          _scrollTurnToTop(turnId, animate: animate, attempts: attempts - 1);
+        } else {
+          _scrollingTurnToTop = false;
+        }
         return;
       }
 
-      Scrollable.ensureVisible(
-        turnContext,
-        duration: animate ? const Duration(milliseconds: 260) : Duration.zero,
-        curve: Curves.easeOutCubic,
+      unawaited(
+        Scrollable.ensureVisible(
+          turnContext,
+          duration: animate ? const Duration(milliseconds: 260) : Duration.zero,
+          curve: Curves.easeOutCubic,
+        ).whenComplete(() => _scrollingTurnToTop = false),
       );
     });
   }

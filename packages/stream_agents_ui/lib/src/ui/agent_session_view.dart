@@ -112,10 +112,15 @@ class AgentSessionView extends StatelessWidget {
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
   /// Optional builder displayed while initially opening an existing session with no messages yet.
+  ///
+  /// It fills the room above the floating composer: the view keeps it clear of the composer and
+  /// the bottom safe area, so it needn't pad itself for either.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional full-screen connection failure builder shown when initial open fails with zero
-  /// messages.
+  /// Optional connection failure builder shown when initial open fails with zero messages.
+  ///
+  /// It fills the room above the floating composer: the view keeps it clear of the composer and
+  /// the bottom safe area, so it needn't pad itself for either.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   connectionFailedBuilder;
 
@@ -127,9 +132,15 @@ class AgentSessionView extends StatelessWidget {
   errorBuilder;
 
   /// Optional custom message list replacing the default [MessageList].
+  ///
+  /// It fills the conversation's area, under the floating composer, and keeps clear of it with
+  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? messageListBuilder;
 
   /// Optional custom composer replacing the default [MessageComposer].
+  ///
+  /// It floats over the conversation, which scrolls on beneath it. Only a [MessageComposer] fades
+  /// the conversation out behind it: a composer of your own paints its own background.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)?
   messageComposerBuilder;
 
