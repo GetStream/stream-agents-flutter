@@ -502,15 +502,16 @@ class _DeckCard extends StatelessWidget {
 
   bool get _isFront => index == 0;
 
-  // The front card's full content comes in quickly a quarter of the way open, just after its
-  // compact content has gone; the cards below show theirs faintly at first, darkening evenly.
+  // The front card's full content comes in while its compact content goes, so the card is never
+  // empty, which would flash in the few frames the opening takes; the cards below show theirs
+  // faintly at first, darkening evenly.
   double get _fullOpacity =>
-      _isFront ? DeckMorph.ramp(progress, 0.25, 0.345) : DeckMorph.ramp(progress, 0.24, 0.95);
+      _isFront ? DeckMorph.ramp(progress, 0.1, 0.38) : DeckMorph.ramp(progress, 0.24, 0.95);
 
   // The cards below show only a trace of their compact content, where they come out from under
   // the card above.
   double get _compactOpacity => _isFront
-      ? 1 - DeckMorph.ramp(progress, 0.02, 0.25)
+      ? 1 - DeckMorph.ramp(progress, 0.02, 0.28)
       : 0.12 * (1 - DeckMorph.ramp(progress, 0.18, 0.25));
 
   // The two cards behind the first show faintly in the stack and come up to full as soon as the
