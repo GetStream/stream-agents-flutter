@@ -165,7 +165,7 @@ final ToolApprovalRequest previewToolApprovalRequest = ToolApprovalRequest.previ
     arguments: '{"order_id":"A-1042","amount":42,"reason":"damaged item"}',
   ),
   approval: const ToolApproval(
-    title: 'Issue refund for order A-1042?',
+    'Issue refund for order A-1042?',
     message: 'Refunds \$42.00 back to your original payment method ending in 4242.',
     reasonArgument: 'reason',
     allowTitle: 'Approve refund',

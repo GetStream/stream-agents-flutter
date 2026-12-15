@@ -121,11 +121,22 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 ✅ Added
 
+- Direct `tools:` parameter on `AgentSessionController`, merged with `SessionOptions.tools` so
+  registering client tools no longer requires wrapping them in `SessionOptions`.
 - `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
   `DefaultAITranslations`: every text the chat views draw or read out, for an app to translate.
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
   attached photo, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
+- `AIMarkdownImageLoading` (`never`, the default, `hosts`, `custom`; HTTPS only) and an
+  `imageLoading` parameter on `AgentSessionView`, `MessageList`, `AssistantMessageItem`,
+  `StreamingMessageView` and `AIMarkdownBody`.
+- `UserMessageItem.isPending` and `MessageAttachmentsView.isPending`: while the message is still
+  being sent, a photo with nothing to show yet shows a photo placeholder rather than a broken image.
+- `AgentSessionView.composerTrailingBuilder`, which builds a widget in the default composer's field, in the send button's place while there is nothing to send.
+- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
+  message when the app gives no empty content: "How can I help?" / "Ask anything to start the
+  conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
 - The error banner above the composer has a Dismiss button, `AITranslations.dismiss`, for a failed
   send, the agent failing to answer, a failed load of older messages, and a new conversation that
   failed to open while a question waited, which the next send opens again. An existing
@@ -136,15 +147,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   app's own banner to offer Dismiss, and `canRetry`: whether `retry` can help with it.
 - `AgentSessionController.send(uiAction:)` and `AIRequestContext.uiAction`.
 - A failed load of older messages shows in the error banner.
-- `AgentSessionView.composerTrailingBuilder`, which builds a widget in the default composer's field, in the send button's place while there is nothing to send.
 - `MessageComposer.leadingBuilder` and `trailingBuilder`, two slots in the field built from `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. `leadingBuilder` builds what sits at the start of the field in place of the `+` button, from `MessageComposerLeadingProps`; `trailingBuilder` builds what sits in the send button's place while there is nothing to send and the agent isn't replying, from `MessageComposerTrailingProps`, and is empty by default. The send and stop buttons always take that place when they show. The builders run again as the composer changes, so they can read `props.controller` directly; one that returns `null` leaves its slot empty.
 - `MessageComposerAttachButton`, the `+` button, for an app to place outside the field.
-- `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
-  message when the app gives no empty content: "How can I help?" / "Ask anything to start the
-  conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
 - Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`), `messageAttachmentsTheme` (`MessageAttachmentsTheme`) and `attachmentPickerTheme` (`AttachmentPickerTheme`), the menu the composer's `+` button opens. Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, icons and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
-- `UserMessageItem.isPending` and `MessageAttachmentsView.isPending`: while the message is still
-  being sent, a photo with nothing to show yet shows a photo placeholder rather than a broken image.
 
 🔄 Changed
 
@@ -184,6 +189,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   "Authorization didn't complete. Please try again."
 - An approval the agent gave no title reads the tool's name, or "Approve action" without one,
   rather than "Allow … ?".
+- A reply's Markdown loads no image unless `imageLoading` allows it: each other one shows as an
+  "Image: …" link to its address, or as text when that is not a web address.
 
 🐞 Fixed
 
