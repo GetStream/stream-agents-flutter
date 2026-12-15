@@ -28,6 +28,11 @@
   visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 
+🐞 Fixed
+
+- A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
+  showing the router's own text.
+
 ## 0.9.0
 
 Released with the repository's `v0.9.0`. Initial release of `stream_agents_voice`, extracting
