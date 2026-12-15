@@ -18,14 +18,19 @@ class ComposerMediaPicker {
   static ComposerMediaPicker instance = ComposerMediaPicker();
 
   final _picker = ImagePicker();
-  Future<bool>? _hasCamera;
+  bool? _hasCamera;
 
   /// Whether the device has a camera to take a photo with.
   ///
-  /// `image_picker` reports one on every phone, a simulator too, so this asks the device.
-  Future<bool> hasCamera() => _hasCamera ??= _checkCamera();
+  /// `image_picker` reports one on every phone, a simulator too, so this asks the device. A check
+  /// that fails answers `false` and is tried again next time.
+  Future<bool> hasCamera() async {
+    if (_hasCamera case final known?) return known;
+    final checked = _hasCamera = await _checkCamera();
+    return checked ?? false;
+  }
 
-  Future<bool> _checkCamera() async {
+  Future<bool?> _checkCamera() async {
     if (kIsWeb) return false;
     try {
       if (!_picker.supportsImageSource(ImageSource.camera)) return false;
@@ -36,8 +41,12 @@ class ComposerMediaPicker {
         ),
         _ => false,
       };
-    } on Object {
-      return false;
+    } on PlatformException catch (error) {
+      if (kDebugMode) debugPrint('Could not tell whether the device has a camera: $error');
+      return null;
+    } on MissingPluginException catch (error) {
+      if (kDebugMode) debugPrint('Could not tell whether the device has a camera: $error');
+      return null;
     }
   }
 
@@ -46,9 +55,10 @@ class ComposerMediaPicker {
   /// A camera that can't be opened, such as one the person denied access to, takes none.
   Future<ComposerAttachment?> takePhoto() async {
     try {
-      final file = await _picker.pickImage(source: ImageSource.camera);
+      final file = await _picker.pickImage(source: ImageSource.camera, requestFullMetadata: false);
       return file == null ? null : _attachment(file);
-    } on PlatformException {
+    } on PlatformException catch (error) {
+      if (kDebugMode) debugPrint('Could not take a photo: ${error.code} ${error.message}');
       return null;
     }
   }
@@ -61,10 +71,11 @@ class ComposerMediaPicker {
     if (limit <= 0) return const [];
     try {
       final files = limit == 1
-          ? [?await _picker.pickImage(source: ImageSource.gallery)]
-          : await _picker.pickMultiImage(limit: limit);
+          ? [?await _picker.pickImage(source: ImageSource.gallery, requestFullMetadata: false)]
+          : await _picker.pickMultiImage(limit: limit, requestFullMetadata: false);
       return [for (final file in files) _attachment(file)];
-    } on PlatformException {
+    } on PlatformException catch (error) {
+      if (kDebugMode) debugPrint('Could not pick photos: ${error.code} ${error.message}');
       return const [];
     }
   }

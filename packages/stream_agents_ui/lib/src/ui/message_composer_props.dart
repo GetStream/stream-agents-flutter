@@ -17,39 +17,50 @@ typedef MessageComposerSlotBuilder<T extends MessageComposerComponentProps> =
 /// its own buttons, so a slot's widget can read the composer and act on it as the default ones do.
 ///
 /// The default widgets take these as they are, such as [MessageComposerAttachButton.fromProps].
-class MessageComposerComponentProps {
+final class MessageComposerComponentProps {
   /// Creates a [MessageComposerComponentProps].
   const MessageComposerComponentProps({
     required this.controller,
     required this.onSendPressed,
     required this.onStopPressed,
+    required this.focusNode,
     required this.dictation,
     this.onPickAttachments,
-    this.focusNode,
-    this.isEnabled = true,
+    this.enabled = true,
     this.allowSendWhileGenerating = false,
   });
+
+  // The one place that copies the fields, so a field added later reaches every slot's props.
+  MessageComposerComponentProps._from(MessageComposerComponentProps props)
+    : controller = props.controller,
+      onSendPressed = props.onSendPressed,
+      onStopPressed = props.onStopPressed,
+      focusNode = props.focusNode,
+      dictation = props.dictation,
+      onPickAttachments = props.onPickAttachments,
+      enabled = props.enabled,
+      allowSendWhileGenerating = props.allowSendWhileGenerating;
 
   /// The composer's text, photos and chosen chat option, and whether the agent is replying.
   final MessageComposerController controller;
 
-  /// Sends what the composer holds and clears it. It doesn't check [canSend].
+  /// Sends what the composer holds and clears it, when [canSend].
   final VoidCallback onSendPressed;
 
   /// Stops the reply the agent is writing.
   final VoidCallback onStopPressed;
 
-  /// Picks the photos for the attach menu's Photos item in place of the system photo picker.
-  final AIAttachmentPicker? onPickAttachments;
-
   /// The focus node of the composer's text field.
-  final FocusNode? focusNode;
+  final FocusNode focusNode;
 
   /// The composer's dictation, which [MessageComposerDictationButton] starts and stops.
   final DictationController dictation;
 
+  /// Picks the photos for the attach menu's Photos item in place of the system photo picker.
+  final AIAttachmentPicker? onPickAttachments;
+
   /// Whether the composer takes input, such as while its session can send.
-  final bool isEnabled;
+  final bool enabled;
 
   /// Whether a message can be sent while the agent is replying, in which case the composer shows
   /// no stop button. The attach menu stays closed while the agent replies either way.
@@ -60,89 +71,26 @@ class MessageComposerComponentProps {
   /// photo or is dictating. Sending while dictating stops the dictation, waits for the last of
   /// what was heard, then sends it with the rest.
   bool get canSend =>
-      isEnabled &&
+      enabled &&
       dictation.status != DictationStatus.transcribing &&
       (controller.hasContent || dictation.isDictating) &&
       (!controller.isGenerating || allowSendWhileGenerating);
 }
 
 /// What a [MessageComposer] hands the widget at the start of its field.
-class MessageComposerLeadingProps extends MessageComposerComponentProps {
-  const MessageComposerLeadingProps._({
-    required super.controller,
-    required super.onSendPressed,
-    required super.onStopPressed,
-    required super.onPickAttachments,
-    required super.focusNode,
-    required super.dictation,
-    required super.isEnabled,
-    required super.allowSendWhileGenerating,
-  });
-
+final class MessageComposerLeadingProps extends MessageComposerComponentProps {
   /// Creates a [MessageComposerLeadingProps] from [props].
-  factory MessageComposerLeadingProps.from(MessageComposerComponentProps props) =>
-      MessageComposerLeadingProps._(
-        controller: props.controller,
-        onSendPressed: props.onSendPressed,
-        onStopPressed: props.onStopPressed,
-        onPickAttachments: props.onPickAttachments,
-        focusNode: props.focusNode,
-        dictation: props.dictation,
-        isEnabled: props.isEnabled,
-        allowSendWhileGenerating: props.allowSendWhileGenerating,
-      );
+  MessageComposerLeadingProps.from(super.props) : super._from();
 }
 
 /// What a [MessageComposer] hands the widget after its text, before the send button's place.
-class MessageComposerInputTrailingProps extends MessageComposerComponentProps {
-  const MessageComposerInputTrailingProps._({
-    required super.controller,
-    required super.onSendPressed,
-    required super.onStopPressed,
-    required super.onPickAttachments,
-    required super.focusNode,
-    required super.dictation,
-    required super.isEnabled,
-    required super.allowSendWhileGenerating,
-  });
-
+final class MessageComposerInputTrailingProps extends MessageComposerComponentProps {
   /// Creates a [MessageComposerInputTrailingProps] from [props].
-  factory MessageComposerInputTrailingProps.from(MessageComposerComponentProps props) =>
-      MessageComposerInputTrailingProps._(
-        controller: props.controller,
-        onSendPressed: props.onSendPressed,
-        onStopPressed: props.onStopPressed,
-        onPickAttachments: props.onPickAttachments,
-        focusNode: props.focusNode,
-        dictation: props.dictation,
-        isEnabled: props.isEnabled,
-        allowSendWhileGenerating: props.allowSendWhileGenerating,
-      );
+  MessageComposerInputTrailingProps.from(super.props) : super._from();
 }
 
 /// What a [MessageComposer] hands the widget in its send button's place.
-class MessageComposerTrailingProps extends MessageComposerComponentProps {
-  const MessageComposerTrailingProps._({
-    required super.controller,
-    required super.onSendPressed,
-    required super.onStopPressed,
-    required super.onPickAttachments,
-    required super.focusNode,
-    required super.dictation,
-    required super.isEnabled,
-    required super.allowSendWhileGenerating,
-  });
-
+final class MessageComposerTrailingProps extends MessageComposerComponentProps {
   /// Creates a [MessageComposerTrailingProps] from [props].
-  factory MessageComposerTrailingProps.from(MessageComposerComponentProps props) =>
-      MessageComposerTrailingProps._(
-        controller: props.controller,
-        onSendPressed: props.onSendPressed,
-        onStopPressed: props.onStopPressed,
-        onPickAttachments: props.onPickAttachments,
-        focusNode: props.focusNode,
-        dictation: props.dictation,
-        isEnabled: props.isEnabled,
-        allowSendWhileGenerating: props.allowSendWhileGenerating,
-      );
+  MessageComposerTrailingProps.from(super.props) : super._from();
 }

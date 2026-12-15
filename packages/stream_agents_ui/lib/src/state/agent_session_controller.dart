@@ -40,7 +40,8 @@ final class AgentSessionController extends ChangeNotifier {
     required StreamAgents this._agents,
     this._agent,
     this._sessionId,
-    this._options = const SessionOptions(),
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
     this._lazy = false,
     bool? autoOpen,
     this._closeOnDispose = true,
@@ -49,7 +50,8 @@ final class AgentSessionController extends ChangeNotifier {
     this._requestBuilder,
     this._onRate,
     this._onSessionStarted,
-  }) : _ownsComposer = composer == null,
+  }) : _options = options.withTools(tools),
+       _ownsComposer = composer == null,
        _isPreview = false,
        _previewOnSend = null,
        _composer = composer ?? MessageComposerController() {
@@ -352,9 +354,9 @@ final class AgentSessionController extends ChangeNotifier {
       _sendError is! UnreadablePhotosException && (_sendError != null || _agentFailure == null);
 
   /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
-  /// agent failing to answer, or a new conversation that failed to open, which the next send opens
-  /// again. An existing conversation that failed to open cannot send, so its failure stays until
-  /// [retryOpen].
+  /// agent failing to answer, a failed load of older messages, or a new conversation that failed to
+  /// open, which the next send opens again. An existing conversation that failed to open cannot
+  /// send, so its failure stays until [retryOpen].
   bool get canClearError =>
       _sendError != null || _agentFailure != null || _loadOlderError != null || _clearsOpenError;
 
@@ -759,9 +761,9 @@ final class AgentSessionController extends ChangeNotifier {
       if (_sessionId case final id?) {
         session = await agents.sessions.attach(id, tools: _options.tools, start: false);
       } else if (_agent case final agent?) {
-        session = await agents.agent(agent).chat(_options);
+        session = await agents.agent(agent).chat(options: _options);
       } else {
-        session = await agents.chat(_options);
+        session = await agents.chat(options: _options);
       }
       created = session;
 

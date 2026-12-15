@@ -376,7 +376,9 @@ void main() {
 
       // Dictating, transcribing, then the composer's attach menu.
       installFakeSpeech();
-      await show(AgentSessionView(controller: withOptions, onPickAttachments: (_) async => null));
+      await show(
+        AgentSessionView(controller: withOptions, onPickAttachments: (_, _) async => null),
+      );
       await tester.tap(find.byTooltip('«Symbol("startDictation")»'));
       await tester.pump();
       sweep('dictating');
@@ -521,7 +523,7 @@ void main() {
             body: ToolApprovalCard.fromRequest(
               request: ToolApprovalRequest.preview(
                 call: const ToolCall(id: 'call-1', name: 'web_search', arguments: '{}'),
-                approval: const ToolApproval(title: ''),
+                approval: const ToolApproval(''),
               ),
             ),
           ),

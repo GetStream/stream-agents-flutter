@@ -276,7 +276,7 @@ void main() {
           home: Scaffold(
             bottomNavigationBar: MessageComposer(
               session: session,
-              onPickAttachments: (_) async => [pickedAttachment],
+              onPickAttachments: (_, _) async => [pickedAttachment],
             ),
           ),
         ),

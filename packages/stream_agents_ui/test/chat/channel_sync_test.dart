@@ -291,7 +291,9 @@ void main() {
       });
 
       await _withHarness((h) async {
-        final unwatched = await h.agents.agent('support').chat(const SessionOptions(watch: false));
+        final unwatched = await h.agents
+            .agent('support')
+            .chat(options: const SessionOptions(watch: false));
         final sync = await AIChannelSync.open(unwatched, onMessages: (_, _) {}, onActivity: (_) {});
         h.track(sync.disconnect);
         expect(sync.session, same(unwatched));

@@ -68,11 +68,8 @@ void main() {
 
 ### Platform setup
 
-A text-only conversation pulls in no WebRTC binaries or Android foreground-service permissions.
-The composer's dictation needs the microphone and speech recognition: declare
-`NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in `Info.plist`, and
-`RECORD_AUDIO` with a `<queries>` entry for `android.speech.RecognitionService` in the Android
-manifest, or pass `enableVoiceDictation: false`. For voice calls and camera vision, install `stream_agents_voice`
+A text-only conversation requires no extra permissions and pulls in no WebRTC binaries or Android
+foreground-service permissions. For voice calls and camera vision, install `stream_agents_voice`
 and see its README for microphone/camera permissions.
 
 ---
@@ -119,7 +116,7 @@ final session = AgentSessionController(
   ),
 );
 
-// Send what the person did in a reply's generated UI, as their next question:
+// Trigger an interactive generated UI action once the agent is idle:
 await session.sendUIAction(action);
 ```
 
@@ -171,22 +168,14 @@ AgentSessionBuilder(
 ### Slot Overrides, Building Blocks & Theming
 
 `AgentSessionView` is 100% self-contained Material 3 — it works inside any plain `MaterialApp` with zero
-theme wrappers, and lets you override individual regions without rewriting
+theme wrappers or forced native plugins, and lets you override individual regions without rewriting
 the screen:
 
 - **`AgentSessionView` slots**: `topBarBuilder`, `emptyBuilder`, `connectingBuilder`,
   `connectionFailedBuilder`, `headerBuilder`, `footerBuilder`, `errorBuilder`, `messageListBuilder`, `messageComposerBuilder`,
-  `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `enableAttachments`, `onPickAttachments`,
-  `enableVoiceDictation`, `onShare`, plus `suggestions`, `suggestionsBuilder`, `showToolCalls`,
+  `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `onPickAttachments`,
+  `onDictate`, `onShare`, plus `suggestions`, `suggestionsBuilder`, `showToolCalls`,
   `backgroundColor`, `onAttachmentTap`, and `onTapLink`.
-- **`MessageComposer` slots**: two slots in its field. `leadingBuilder` builds what sits at
-  its start, in place of the `+` (`MessageComposerAttachButton`); `trailingBuilder` builds
-  what sits in the send button's place while there's nothing to send and the agent isn't
-  replying, such as your voice button. Send and stop always take that place when they show. Each
-  gets the composer's props: its controller, send and stop actions, photo picker and state, and
-  runs again as the composer changes. Return `null` to leave a slot empty. To put the `+` outside
-  the field, set `enableAttachments: false` and place a
-  `MessageComposerAttachButton(controller: session.composer)` beside the composer in a `Row`.
 - **Composable widgets**: assemble custom screens from `MessageList`, `MessageComposer`,
   `UserMessageItem`, `AssistantMessageItem`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`,
   `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`,
@@ -204,10 +193,7 @@ MaterialApp(
   theme: ThemeData(
     extensions: [
       StreamTheme(
-        colorScheme: StreamColorScheme.light(
-          brand: .fromColor(const Color(0xFF6C5CE7), brightness: .light),
-          accentPrimary: const Color(0xFF6C5CE7),
-        ),
+        colorScheme: StreamColorScheme.light().copyWith(accentPrimary: const Color(0xFF6C5CE7)),
       ),
       const AITheme(composerTheme: ComposerThemeData(borderColor: Color(0xFFE5E7EB))),
     ],
@@ -215,10 +201,6 @@ MaterialApp(
   home: myHome,
 );
 ```
-
-`stream_chat_flutter_ai` has theme classes of the same names, such as `AITheme`, `ComposerTheme`
-and `CodeBlockTheme`. An app that uses both imports one of them with a prefix:
-`import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart' as chat_ai;`.
 
 ---
 
@@ -237,23 +219,23 @@ class OrderLookup {
 final lookupOrder = AgentTool.typed<OrderLookup>(
   name: 'lookup_order',
   description: "Look up one of the caller's orders by order number.",
-  parameters: AgentTool.strings({'order_id': 'The order number'}, required: ['order_id']),
+  parameters: const {'order_id': ToolParam.string('The order number')},
   displayTitle: 'Checking order status',
   executor: ToolExecutor.client,
   approval: const ToolApproval(
-    title: 'Look up your order?',
+    'Look up your order?',
     message: 'Shares order details from this device with the assistant.',
     allowTitle: 'Allow',
     declineTitle: 'Not now',
   ),
   fromJson: OrderLookup.fromJson,
-  run: (args) async => orders.find(args.orderId),
+  run: (args) => orders.find(args.orderId),
 );
 
 final inspectReceipt = AgentTool.typedWithPictures<OrderLookup>(
   name: 'inspect_receipt',
   description: 'Capture and send a photo of the paper receipt.',
-  parameters: AgentTool.strings({'order_id': 'The order number'}, required: ['order_id']),
+  parameters: const {'order_id': ToolParam.string('The order number')},
   fromJson: OrderLookup.fromJson,
   run: (args) async => ToolOutput(
     text: 'Receipt for ${args.orderId}',

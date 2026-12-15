@@ -56,7 +56,7 @@ class MessageComposerDictationButton extends StatelessWidget {
   }) : this(
          key: key,
          dictation: props.dictation,
-         enabled: props.isEnabled,
+         enabled: props.enabled,
          locale: locale,
          silenceTimeout: silenceTimeout,
        );

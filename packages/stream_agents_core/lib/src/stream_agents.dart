@@ -10,6 +10,7 @@ import 'models.dart';
 import 'router.dart';
 import 'scheduled_tasks.dart';
 import 'sessions.dart';
+import 'tools.dart';
 
 /// The router, as a device sees it.
 ///
@@ -95,7 +96,11 @@ final class StreamAgents {
       backend.onToolError = handler;
 
   /// Resolves the device's IANA timezone when a session is opened without an explicit
-  /// [SessionOptions.timezone], or null to send none.
+  /// [SessionOptions.timezone], or null to send none. Unset, the device's own zone is sent, once
+  /// `StreamAgentsFlutter.ensureInitialized()` has registered it.
+  ///
+  /// Set, it replaces the device's zone: one that returns null, or throws, sends none rather than
+  /// the device's. Its zone is sent as it is, and one the router does not know is refused.
   Future<String?> Function()? get defaultTimezone => backend.defaultTimezone;
   set defaultTimezone(Future<String?> Function()? provider) => backend.defaultTimezone = provider;
 
@@ -129,8 +134,10 @@ final class StreamAgents {
   /// The replies still come from the model with the same instructions, skills and knowledge a
   /// call would have, and arrive as deltas on the socket, which is already open when this
   /// returns.
-  Future<AgentSession> chat([SessionOptions options = const SessionOptions()]) =>
-      openSession(sessions, options, voice: false);
+  Future<AgentSession> chat({
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) => openSession(sessions, options.withTools(tools), voice: false);
 
   /// Puts an agent on the session's own call, `agent:<session id>`, and follows it.
   ///
@@ -139,8 +146,10 @@ final class StreamAgents {
   ///
   /// The agent joins as soon as this returns. Joining the same call from this device is what
   /// `VoiceSession.join` is for; this only starts the agent and gives you the state.
-  Future<AgentSession> voice([SessionOptions options = const SessionOptions()]) =>
-      openSession(sessions, options, voice: true);
+  Future<AgentSession> voice({
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) => openSession(sessions, options.withTools(tools), voice: true);
 
   /// Looking something up, under a stored router config or none.
   SearchRouter router({String config = '', Map<String, String> tags = const {}}) =>
@@ -218,11 +227,15 @@ final class Agent {
   final Sessions sessions;
 
   /// Holds a conversation with this agent in writing.
-  Future<AgentSession> chat([SessionOptions options = const SessionOptions()]) =>
-      openSession(sessions, options, voice: false);
+  Future<AgentSession> chat({
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) => openSession(sessions, options.withTools(tools), voice: false);
 
   /// Puts this agent on the session's own call and follows it, whatever
   /// [SessionOptions.watch] says.
-  Future<AgentSession> voice([SessionOptions options = const SessionOptions()]) =>
-      openSession(sessions, options, voice: true);
+  Future<AgentSession> voice({
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) => openSession(sessions, options.withTools(tools), voice: true);
 }
