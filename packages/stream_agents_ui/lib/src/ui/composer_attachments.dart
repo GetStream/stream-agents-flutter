@@ -115,7 +115,7 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
     final placeholder = Container(
       color: colors.backgroundSurfaceSubtle,
       alignment: Alignment.center,
-      child: Icon(Icons.image_outlined, color: colors.textSecondary),
+      child: Icon(context.streamIcons.image, color: colors.textSecondary),
     );
     final bytes = _bytes;
     if (bytes == null) return placeholder;
