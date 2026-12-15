@@ -69,10 +69,16 @@ void main() {
 ### Platform setup
 
 A text-only conversation pulls in no WebRTC binaries or Android foreground-service permissions.
-The composer's dictation needs the microphone and speech recognition: declare
-`NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in `Info.plist`, and
-`RECORD_AUDIO` with a `<queries>` entry for `android.speech.RecognitionService` in the Android
-manifest, or pass `enableVoiceDictation: false`. For voice calls and camera vision, install `stream_agents_voice`
+It needs iOS 15 or later, which `image_picker_ios` requires.
+
+The composer's `+` menu takes photos with the camera or from the system photo picker: declare
+`NSCameraUsageDescription` and `NSPhotoLibraryUsageDescription` in `Info.plist` (the photo picker
+never asks for library access, but App Store review requires the key), or pass
+`enableAttachments: false`. Its dictation needs the microphone and speech recognition: declare
+`NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in `Info.plist`, plus the
+`com.apple.security.device.audio-input` entitlement on macOS, and `RECORD_AUDIO` with a `<queries>`
+entry for `android.speech.RecognitionService` in the Android manifest, or pass
+`enableVoiceDictation: false`. For voice calls and camera vision, install `stream_agents_voice`
 and see its README for microphone/camera permissions.
 
 ---
@@ -125,7 +131,8 @@ await session.sendUIAction(action);
 
 Granular `ValueListenable`s on `AgentSessionController`:
 `activeSessionId`, `isOpening`, `isConnected`, `isReconnecting`, `error`, and `pendingApprovals`
-(plus `canSend`, `open()`, `retryOpen()`, `send(...)`, `stop()`, `close()`, and `dispose()`).
+(plus `canSend`, `canRetry`, `canClearError`, `open()`, `retryOpen()`, `retry()`, `clearError()`,
+`send(...)`, `stop()`, `close()`, and `dispose()`).
 
 ### Voice Calls (`stream_agents_voice`)
 
@@ -176,11 +183,14 @@ the screen:
 
 - **`AgentSessionView` slots**: `topBarBuilder`, `emptyBuilder`, `connectingBuilder`,
   `connectionFailedBuilder`, `headerBuilder`, `footerBuilder`, `errorBuilder`, `messageListBuilder`, `messageComposerBuilder`,
-  `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `enableAttachments`, `onPickAttachments`,
-  `enableVoiceDictation`, `onShare`, plus `suggestions`, `suggestionsBuilder`, `showToolCalls`,
+  `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `composerTrailingBuilder`,
+  `enableAttachments`, `onPickAttachments`, `enableVoiceDictation`, `onShare`, plus `suggestions`,
+  `suggestionCards`, `suggestionsBuilder`, `showToolCalls`,
   `backgroundColor`, `onAttachmentTap`, and `onTapLink`.
-- **`MessageComposer` slots**: two slots in its field. `leadingBuilder` builds what sits at
-  its start, in place of the `+` (`MessageComposerAttachButton`); `trailingBuilder` builds
+- **`MessageComposer` slots**: three slots in its field. `leadingBuilder` builds what sits at
+  its start, in place of the `+` (`MessageComposerAttachButton`); `inputTrailingBuilder` builds
+  what sits after the text, in place of the dictation microphone (`MessageComposerDictationButton`,
+  whose `.fromProps` takes a `locale` and `silenceTimeout`); `trailingBuilder` builds
   what sits in the send button's place while there's nothing to send and the agent isn't
   replying, such as your voice button. Send and stop always take that place when they show. Each
   gets the composer's props: its controller, send and stop actions, photo picker and state, and
@@ -190,7 +200,7 @@ the screen:
 - **Composable widgets**: assemble custom screens from `MessageList`, `MessageComposer`,
   `UserMessageItem`, `AssistantMessageItem`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`,
   `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`,
-  `ToolCallsPanel`, `AIReplyActionsView`, `SourcesRow`, `SuggestionsView`,
+  `ToolCallsPanel`, `AIReplyActionsView`, `SourcesRow`, `SuggestionsView`, `SuggestionCardDeck`,
   `AITypingIndicatorView`, `OfflineBanner`, and `SessionErrorState`. `FloatingComposer` floats a
   composer over the end of a `MessageList`, which scrolls on beneath it, as `AgentSessionView` does.
 - **Zero-network previews & tests**: instantiate `AgentSessionController.preview(...)` to drive any

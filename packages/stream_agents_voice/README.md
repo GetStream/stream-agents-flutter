@@ -84,6 +84,9 @@ Declare microphone and camera permissions for voice calls and optional camera vi
   `BLUETOOTH_CONNECT`, `INTERNET`, and `ACCESS_NETWORK_STATE`.
 - **iOS** (`Info.plist`): `NSMicrophoneUsageDescription` and `NSCameraUsageDescription`.
 
+`AgentSessionView`'s composer also takes photos and dictates, which need iOS 15 or later and a few
+more keys: see [`stream_agents_ui`'s platform setup](https://pub.dev/packages/stream_agents_ui#platform-setup).
+
 See [Stream Video's Flutter setup](https://getstream.io/video/docs/flutter/) for full native
 configuration.
 
@@ -132,15 +135,17 @@ await voice.end();
   `VoiceCameraPreview`, `VoiceCaptions`, and `VoiceToolApprovalCard`.
 - **Zero-network previews & tests**: instantiate `VoiceController.preview(...)` (or access
   `previewSession.voice` on `AgentSessionController.preview(...)`).
-- **Theming**: `VoiceTheme.of(context)` takes its defaults from the Stream design tokens of the
-  ambient `StreamTheme` (re-exported from `stream_agents_ui`), so an app's own `accentPrimary`
-  tints the voice screens. Add a `VoiceTheme` to `ThemeData.extensions` for a palette of its own.
+- **Theming**: the voice widgets take their colors from the Stream design tokens of the ambient
+  `StreamTheme` (re-exported from `stream_agents_ui`), so an app's own `accentPrimary` tints the
+  voice screens. Add a `VoiceTheme` to `ThemeData.extensions` to adjust a component, such as
+  `VoiceTheme(visualizationTheme: VoiceVisualizationThemeData(colors: [...]))` for a palette of
+  its own.
 
 ### Lower-Level RTC Primitives
 
 For direct Stream Video integration without `VoiceController`, `stream_agents_voice` exports:
 `VoiceSession` (`start`, `attach`, `of`), `agents.useVideo(client)`, `CameraFacing`,
-`VoicePresence`, `describeAgentWork`, `VoiceCaption`, `VoiceCaptionTracker`, `VoiceSpeaker`, and
+`VoicePresence`, `voiceStatusLabel`, `VoiceCaption`, `VoiceCaptionTracker`, `VoiceSpeaker`, and
 `VoiceSpeakerTracker`.
 
 ---
