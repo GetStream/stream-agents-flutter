@@ -379,6 +379,8 @@ final class VoiceController extends ChangeNotifier {
       return null;
     }
     try {
+      // isOnCall can be true from another device's `joined` before this
+      // device has a callId, so it isn't enough on its own.
       if (session.session.callId.isEmpty || !session.isOnCall) await session.startVoice();
     } on Object {
       if ((_disposed || generation != _generation) && _endRequested) {
