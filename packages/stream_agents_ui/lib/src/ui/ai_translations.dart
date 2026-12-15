@@ -227,8 +227,14 @@ abstract class AITranslations {
   /// What a failure that has nothing to show reads as.
   String get connectionFailed;
 
-  /// What tries connecting again.
+  /// What the agent failing to answer the latest question says.
+  String get agentCouldNotAnswer;
+
+  /// What tries again on a failure: sending, loading or connecting.
   String get retry;
+
+  /// What hides a failure that is done with.
+  String get dismiss;
 
   /// What an attachment without a name is called.
   String get attachment;
@@ -410,7 +416,13 @@ class DefaultAITranslations extends AITranslations {
   String get connectionFailed => "Couldn't connect to the agent.";
 
   @override
+  String get agentCouldNotAnswer => "The agent couldn't answer.";
+
+  @override
   String get retry => 'Retry';
+
+  @override
+  String get dismiss => 'Dismiss';
 
   @override
   String get attachment => 'Attachment';

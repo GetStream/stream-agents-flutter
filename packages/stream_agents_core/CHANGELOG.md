@@ -25,6 +25,8 @@
 
 - `ToolParam` and `ToolArguments` (with typed accessors like `string`, `integer`, `number`,
   `boolean`, `strings`, and `object`), plus synchronous `FutureOr` support for `AgentTool` handlers.
+- `TransportException.description`: the cause's own words, for a cause whose `toString` lists its
+  fields instead.
 - `UnreadablePhotosException`: photos attached to a message that could not be read.
 - `Conversation.isOnCall`: whether the agent is on the session's call.
 - `AgentTool.timeout` and `SessionOptions.toolTimeout`, to give a tool, or a session's tools,

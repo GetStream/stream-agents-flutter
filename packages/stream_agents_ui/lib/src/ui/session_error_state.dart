@@ -4,6 +4,7 @@ import 'package:meta/meta.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+
 import 'ai_translations.dart';
 
 /// Shared compact inline status/error banner used by `AgentSessionView` and `VoiceView`.
@@ -14,8 +15,10 @@ class AIStatusBanner extends StatelessWidget {
     super.key,
     required this.icon,
     required this.message,
-    required this.onAction,
+    this.onAction,
     this.actionLabel,
+    this.onDismiss,
+    this.dismissLabel,
     this.isError = true,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
   });
@@ -26,13 +29,19 @@ class AIStatusBanner extends StatelessWidget {
   /// Single-line or wrapped status message.
   final String message;
 
-  /// Action button callback (typically retry).
-  final VoidCallback onAction;
+  /// Action button callback (typically retry). The banner shows no action button when null.
+  final VoidCallback? onAction;
 
   /// Action button label. Defaults to [AITranslations.retry].
   final String? actionLabel;
 
-  /// When `true`, styles the border, icon, and text using the error accent color.
+  /// Called when the user dismisses the banner. The banner shows no dismiss button when null.
+  final VoidCallback? onDismiss;
+
+  /// Dismiss button label. Defaults to [AITranslations.dismiss].
+  final String? dismissLabel;
+
+  /// When `true`, tints the banner and its icon with the error color.
   final bool isError;
 
   /// Outer padding around the banner.
@@ -41,9 +50,15 @@ class AIStatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final accent = isError ? colors.accentError : colors.textSecondary;
-    final border = isError ? colors.accentError.withValues(alpha: 0.4) : colors.borderSubtle;
-    final textColor = isError ? colors.accentError : colors.textPrimary;
+    final iconColor = isError ? colors.accentError : colors.textSecondary;
+    const textStyle = TextStyle(fontSize: 13, height: 18 / 13);
+    ButtonStyle buttonStyle(Color color) => TextButton.styleFrom(
+      foregroundColor: color,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      minimumSize: const Size(0, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+    );
 
     return Semantics(
       liveRegion: true,
@@ -51,23 +66,41 @@ class AIStatusBanner extends StatelessWidget {
         padding: padding,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: colors.backgroundSurfaceSubtle,
+            color: isError
+                ? colors.accentError.withValues(alpha: 0.08)
+                : colors.backgroundSurfaceSubtle,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: border),
+            border: Border.all(
+              color: isError ? colors.accentError.withValues(alpha: 0.25) : colors.borderSubtle,
+            ),
           ),
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: isError ? 6 : 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               spacing: 8,
               children: [
-                Icon(icon, size: 18, color: accent),
+                Icon(icon, size: 16, color: iconColor),
                 Expanded(
-                  child: Text(message, style: TextStyle(color: textColor, fontSize: 12)),
+                  child: Text(message, style: textStyle.copyWith(color: colors.textPrimary)),
                 ),
-                TextButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel ?? AITranslations.of(context).retry),
-                ),
+                if (onAction case final action?)
+                  TextButton(
+                    onPressed: action,
+                    style: buttonStyle(colors.accentPrimary),
+                    child: Text(
+                      actionLabel ?? AITranslations.of(context).retry,
+                      style: textStyle.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                if (onDismiss case final dismiss?)
+                  TextButton(
+                    onPressed: dismiss,
+                    style: buttonStyle(colors.textSecondary),
+                    child: Text(
+                      dismissLabel ?? AITranslations.of(context).dismiss,
+                      style: textStyle,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -326,6 +359,9 @@ String userFacingErrorMessage(
       for (final name in error.names)
         if (name.isEmpty) translations.attachment else name,
     ]);
+  }
+  if (error is ReportedException && const {'llm', 'sts'}.contains(error.context)) {
+    return translations.agentCouldNotAnswer;
   }
   if (error is AgentsException) {
     final trimmed = error.message.trim();
