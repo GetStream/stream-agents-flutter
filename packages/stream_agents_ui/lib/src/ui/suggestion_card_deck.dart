@@ -61,6 +61,9 @@ class SuggestionCardDeck extends StatefulWidget {
 
   /// Whether the person is writing a message: the cards blur away, and [header] stays centred in
   /// the room left, such as above the keyboard.
+  ///
+  /// Meanwhile the deck takes no taps or drags, and an open list scrolls back to its top, though
+  /// [controller] stays expanded.
   final bool isComposing;
 
   /// Whether the deck is open as a list. The deck expands and collapses it as a tap or a finger
@@ -81,7 +84,7 @@ SpringDescription _spring(double response, double dampingRatio) => SpringDescrip
   damping: 4 * math.pi * dampingRatio / response,
 );
 
-// The deck opening, and the header moving up with it: a little slower than the fold.
+// The deck opening, and the header moving up with it: a little quicker than the fold.
 final _openSpring = _spring(0.5, 0.84);
 // The stack settling back in the middle as the deck closes, with no bounce.
 final _closeSpring = _spring(0.7, 1);
@@ -121,6 +124,8 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
   bool _held = false;
   // How far the folded stack's finger has gone up.
   double _lift = 0;
+  // Where the open list's pull would put the deck with no pull at all.
+  double _pullFrom = 1;
   bool _pullSyncScheduled = false;
   // How far the content was scrolled when the deck started to close, so it scrolls back up as
   // the list folds.
@@ -217,7 +222,8 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
   }
 
   void _onLiftStart(DragStartDetails details) {
-    _lift = 0;
+    // From where the deck is, which may be on its way closed.
+    _lift = _progress.value.clamp(0.0, 1.0) * _geometry.travel;
     setState(() => _pressed = false);
   }
 
@@ -256,12 +262,14 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
         notification.dragDetails != null &&
         _controller.isExpanded &&
         !widget.isComposing) {
+      final travel = _geometry.travel;
       if (pull > 0) {
-        _hold(1 - pull / _geometry.travel, belowLimit: 60);
+        // From where the deck is, which may be still on its way open.
+        if (!_held) _pullFrom = _progress.value.clamp(0.0, 1.0) + pull / travel;
+        _hold(_pullFrom - pull / travel, belowLimit: 60);
       } else if (_held) {
-        // Back up past the top: the list is open again, and scrolls.
-        _held = false;
-        _progress.value = 1;
+        // Back up past the top: the list opens again, and scrolls.
+        _animate(open: true);
       }
     }
     return false;
@@ -287,6 +295,10 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     final insetBottom = metrics.padding.bottom + metrics.viewInsets.bottom;
     final expanded = _controller.isExpanded;
     final cards = widget.cards;
+    assert(
+      cards.map((card) => card.id).toSet().length == cards.length,
+      'SuggestionCard ids must be unique.',
+    );
     _measures.removeWhere((id, _) => !cards.any((card) => card.id == id));
 
     return LayoutBuilder(
@@ -294,32 +306,36 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
         final visible = math.max<double>(0, constraints.maxHeight - insetTop - insetBottom);
         return NotificationListener<ScrollNotification>(
           onNotification: _onScroll,
-          child: GestureDetector(
-            onVerticalDragStart: expanded || widget.isComposing ? null : _onLiftStart,
-            onVerticalDragUpdate: expanded || widget.isComposing ? null : _onLiftUpdate,
-            onVerticalDragEnd: expanded || widget.isComposing ? null : _onLiftEnd,
-            // Slivers rather than a SingleChildScrollView, which puts its content back in range
-            // each time it is laid out: the deck relays out as a pull closes it.
-            child: CustomScrollView(
-              controller: _scroll,
-              physics: expanded && !widget.isComposing
-                  ? _PullToFoldPhysics(onRelease: _onListRelease)
-                  : const NeverScrollableScrollPhysics(),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_progress, _composing, _pull]),
-                    builder: (context, _) => _deck(
-                      context,
-                      cards: cards,
-                      expanded: expanded,
-                      visible: visible,
-                      insetTop: insetTop,
-                      insetBottom: insetBottom,
+          // Closes the open list for those who can't pull it down.
+          child: Semantics(
+            onDismiss: expanded && !widget.isComposing ? _controller.collapse : null,
+            child: GestureDetector(
+              onVerticalDragStart: expanded || widget.isComposing ? null : _onLiftStart,
+              onVerticalDragUpdate: expanded || widget.isComposing ? null : _onLiftUpdate,
+              onVerticalDragEnd: expanded || widget.isComposing ? null : _onLiftEnd,
+              // Slivers rather than a SingleChildScrollView, which puts its content back in range
+              // each time it is laid out: the deck relays out as a pull closes it.
+              child: CustomScrollView(
+                controller: _scroll,
+                physics: expanded && !widget.isComposing
+                    ? _PullToFoldPhysics(onRelease: _onListRelease)
+                    : const NeverScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([_progress, _composing, _pull]),
+                      builder: (context, _) => _deck(
+                        context,
+                        cards: cards,
+                        expanded: expanded,
+                        visible: visible,
+                        insetTop: insetTop,
+                        insetBottom: insetBottom,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -374,6 +390,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
           Semantics(
             button: true,
             label: AITranslations.of(context).showSuggestions,
+            onTap: _controller.expand,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               excludeFromSemantics: true,
@@ -768,8 +785,13 @@ class _RenderCardBody extends RenderBox
     layout(tile, _tileSize);
     final compactTitleX = c.compactPadding + _tileSize + c.compactGap;
     final fullTitleX = c.fullPadding + _tileSize + c.fullGap;
-    final compactTitleHeight = layout(compactTitle, width - compactTitleX - c.compactPadding);
-    final fullTitleHeight = layout(fullTitle, width - fullTitleX - c.fullPadding);
+    // Both titles get the narrower room, so one that fits on one line fits on both.
+    final titleWidth = math.min(
+      width - compactTitleX - c.compactPadding,
+      width - fullTitleX - c.fullPadding,
+    );
+    final compactTitleHeight = layout(compactTitle, titleWidth);
+    final fullTitleHeight = layout(fullTitle, titleWidth);
     final compactBodyHeight = layout(compactBody, width - compactTitleX - c.compactPadding);
     final fullBodyHeight = layout(fullBody, width - 2 * c.fullPadding);
     button.layout(

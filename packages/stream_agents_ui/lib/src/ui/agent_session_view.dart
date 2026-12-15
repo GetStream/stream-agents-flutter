@@ -49,6 +49,7 @@ class AgentSessionView extends StatelessWidget {
     required this.controller,
     this.suggestions,
     this.suggestionCards = const [],
+    this.suggestionCardsController,
     this.suggestionsBuilder,
     this.backgroundColor,
     this.topBarBuilder,
@@ -91,13 +92,20 @@ class AgentSessionView extends StatelessWidget {
   final List<String>? suggestions;
 
   /// Suggestions shown as a [SuggestionCardDeck] in the conversation's place before its first
-  /// message, instead of [suggestions].
+  /// message, while one can be sent. While there are any, [suggestions] don't show.
   ///
   /// The deck's header is the empty state, from [emptyBuilder]. Picking a card folds the deck
   /// and sends its [SuggestionCard.prompt]. The cards blur away while the composer holds text or
   /// photos, and while the default [MessageComposer] has focus: one from [messageComposerBuilder]
   /// hides them only once it holds something.
   final List<SuggestionCard> suggestionCards;
+
+  /// Whether the [suggestionCards] deck is open as a list, such as for a close button in
+  /// [topBarBuilder]'s bar. See [SuggestionCardDeck.controller].
+  ///
+  /// Without one, the view keeps its own. Either way, the deck is folded once the conversation
+  /// starts.
+  final ExpansibleController? suggestionCardsController;
 
   /// Optional builder replacing the default [SuggestionsView] strip for [suggestions].
   final Widget Function(
@@ -239,7 +247,8 @@ class AgentSessionView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => _SessionViewState(controller: controller, builder: _build);
+  Widget build(BuildContext context) =>
+      _SessionViewState(controller: controller, deck: suggestionCardsController, builder: _build);
 
   Widget _build(BuildContext context, FocusNode composerFocus, ExpansibleController deck) {
     final colors = context.streamColorScheme;
@@ -322,7 +331,11 @@ class AgentSessionView extends StatelessWidget {
               failed: failed,
               error: failed ? ctrl.error.value : null,
               offline: failed && ctrl.isOffline.value,
-              deck: suggestionCards.isNotEmpty && !hasMessages && ctrl.pendingMessage.value == null,
+              deck:
+                  suggestionCards.isNotEmpty &&
+                  !hasMessages &&
+                  ctrl.pendingMessage.value == null &&
+                  ctrl.canSend,
             );
           },
           child: messageList,
@@ -497,9 +510,10 @@ class AgentSessionView extends StatelessWidget {
 // What the view keeps between builds: the composer's focus, which hides the suggestion cards, and
 // whether the deck is open.
 class _SessionViewState extends StatefulWidget {
-  const _SessionViewState({required this.controller, required this.builder});
+  const _SessionViewState({required this.controller, required this.deck, required this.builder});
 
   final AgentSessionController controller;
+  final ExpansibleController? deck;
   final Widget Function(BuildContext context, FocusNode composerFocus, ExpansibleController deck)
   builder;
 
@@ -509,7 +523,8 @@ class _SessionViewState extends StatefulWidget {
 
 class _SessionViewStateState extends State<_SessionViewState> {
   final _composerFocus = FocusNode();
-  final _deck = ExpansibleController();
+  ExpansibleController? _ownDeck;
+  ExpansibleController get _deck => widget.deck ?? (_ownDeck ??= ExpansibleController());
 
   @override
   void initState() {
@@ -538,7 +553,7 @@ class _SessionViewStateState extends State<_SessionViewState> {
   void dispose() {
     widget.controller.removeListener(_foldOnceStarted);
     _composerFocus.dispose();
-    _deck.dispose();
+    _ownDeck?.dispose();
     super.dispose();
   }
 

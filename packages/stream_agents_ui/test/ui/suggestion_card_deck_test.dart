@@ -1,8 +1,28 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/suggestion_card_deck_morph.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+
+const cards = [
+  SuggestionCard(
+    id: 'calendar',
+    icon: Icons.calendar_today,
+    title: "What's on my calendar today?",
+    body: "List today's meetings with their times.",
+    actionTitle: 'Check my calendar',
+    prompt: "What's on my calendar today?",
+  ),
+  SuggestionCard(
+    id: 'inbox',
+    icon: Icons.inbox,
+    title: 'Catch me up on my inbox',
+    body: 'Sum up the unread emails that need a reply.',
+    actionTitle: 'Summarize inbox',
+    prompt: 'Catch me up on my inbox',
+  ),
+];
 
 void main() {
   // A front card 72 tall folded, and three cards 200, 150 and 180 tall open.
@@ -44,24 +64,6 @@ void main() {
   });
 
   testWidgets('a tap opens the stack, and an open card picks itself', (tester) async {
-    const cards = [
-      SuggestionCard(
-        id: 'calendar',
-        icon: Icons.calendar_today,
-        title: "What's on my calendar today?",
-        body: "List today's meetings with their times.",
-        actionTitle: 'Check my calendar',
-        prompt: "What's on my calendar today?",
-      ),
-      SuggestionCard(
-        id: 'inbox',
-        icon: Icons.inbox,
-        title: 'Catch me up on my inbox',
-        body: 'Sum up the unread emails that need a reply.',
-        actionTitle: 'Summarize inbox',
-        prompt: 'Catch me up on my inbox',
-      ),
-    ];
     final picked = <SuggestionCard>[];
     await tester.pumpWidget(
       MaterialApp(
@@ -76,5 +78,89 @@ void main() {
     await tester.tap(find.text('Summarize inbox'));
 
     expect(picked, [cards[1]]);
+  });
+
+  testWidgets('a screen reader opens the stack, and its controller closes it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final controller = ExpansibleController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SuggestionCardDeck(cards: cards, onSelect: (_) {}, controller: controller),
+        ),
+      ),
+    );
+
+    tester.semantics.tap(find.semantics.byLabel('Show suggestions'));
+    await tester.pumpAndSettle();
+    expect(controller.isExpanded, isTrue);
+    expect(find.bySemanticsLabel('Show suggestions'), findsNothing);
+
+    controller.collapse();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('while composing, the stack takes no taps', (tester) async {
+    final controller = ExpansibleController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SuggestionCardDeck(
+            cards: cards,
+            onSelect: (_) {},
+            controller: controller,
+            isComposing: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('Show suggestions'), findsNothing);
+    await tester.tap(find.byType(SuggestionCardDeck), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(controller.isExpanded, isFalse);
+  });
+
+  testWidgets('in AgentSessionView, a card sends its prompt and gives way to the conversation', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    final preview = AgentSessionController.preview(
+      onSend: (text) async {
+        sent.add(text);
+        return 'On it.';
+      },
+    );
+    addTearDown(preview.dispose);
+    final controller = ExpansibleController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentSessionView(
+            controller: preview,
+            suggestions: const ['A chip'],
+            suggestionCards: cards,
+            suggestionCardsController: controller,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('A chip'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.pumpAndSettle();
+    expect(controller.isExpanded, isTrue);
+    await tester.tap(find.text('Summarize inbox'));
+    await tester.pumpAndSettle();
+
+    expect(sent, ['Catch me up on my inbox']);
+    expect(controller.isExpanded, isFalse);
+    expect(find.byType(SuggestionCardDeck), findsNothing);
   });
 }
