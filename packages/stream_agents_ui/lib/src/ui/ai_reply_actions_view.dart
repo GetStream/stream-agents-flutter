@@ -24,21 +24,11 @@ final class AIReplyActions {
 
 /// What a custom row of reply actions is built from.
 final class ReplyActionsOptions {
-  /// Creates the options for [message]'s actions, whose [text] is the message's own by default.
-  ReplyActionsOptions({
-    required this.message,
-    String? text,
-    this.isLatestReply = false,
-    this.actions,
-    this.onShare,
-  }) : text = text ?? message.text;
+  /// Creates the options for [message]'s actions.
+  const ReplyActionsOptions({required this.message, this.isLatestReply = false, this.actions});
 
   /// The reply the actions are for.
   final AIMessage message;
-
-  /// The text copying and sharing the reply hand on: the reply's own, unless whoever made the
-  /// options named other text.
-  final String text;
 
   /// Whether this is the conversation's latest reply: the last reply of the latest turn. While the
   /// newest question has no reply yet, no reply is. `MessageList` sets it, and
@@ -47,9 +37,6 @@ final class ReplyActionsOptions {
 
   /// What the reply offers besides copying and sharing it, or null when it offers nothing more.
   final AIReplyActions? actions;
-
-  /// Shares the reply, or null when the app shares nothing: `MessageList.onShare` for the reply.
-  final VoidCallback? onShare;
 }
 
 /// Compact action bar rendered beneath a finished assistant reply (copy, optional share, optional

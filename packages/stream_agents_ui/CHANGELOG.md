@@ -20,8 +20,7 @@
 - Photos that could not be read fail the send with `UnreadablePhotosException`, said with
   `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
 - `replyActionsBuilder` on `MessageList`, `AgentSessionView` and `AssistantMessageItem` builds from
-  `ReplyActionsOptions`: the reply, whether it is the latest, its `AIReplyActions`, and how to
-  share it.
+  `ReplyActionsOptions`: the reply, whether it is the latest, and its `AIReplyActions`.
 
 Migrating:
 

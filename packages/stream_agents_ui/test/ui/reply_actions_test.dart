@@ -57,9 +57,7 @@ void main() {
     }
   });
 
-  testWidgets('a custom row gets whether its reply is the latest, its actions and its share', (
-    tester,
-  ) async {
+  testWidgets('a custom row gets whether its reply is the latest, and its actions', (tester) async {
     final preview = AgentSessionController.preview(messages: _conversation());
     addTearDown(preview.dispose);
     final options = <String, ReplyActionsOptions>{};
@@ -68,14 +66,10 @@ void main() {
       return const SizedBox.shrink();
     }
 
-    await _show(
-      tester,
-      MessageList(controller: preview, replyActionsBuilder: row, onShare: (_) {}),
-    );
+    await _show(tester, MessageList(controller: preview, replyActionsBuilder: row));
     expect(options['r1']!.isLatestReply, isFalse);
     expect(options['r2']!.isLatestReply, isTrue);
     expect(options['r2']!.actions!.onRegenerate, isNull);
-    expect(options['r2']!.onShare, isNotNull);
 
     options['r2']!.actions!.onRate!(AIMessageRating.positive);
     await tester.pump();
@@ -86,7 +80,6 @@ void main() {
       MessageList(controller: preview, replyActionsBuilder: row, actions: const {}),
     );
     expect(options['r2']!.actions, isNull);
-    expect(options['r2']!.onShare, isNull);
   });
 
   test(

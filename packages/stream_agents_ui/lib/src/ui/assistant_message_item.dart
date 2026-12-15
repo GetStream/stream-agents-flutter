@@ -164,7 +164,6 @@ class AssistantMessageItem extends StatelessWidget {
                       onRegenerate: onRegenerate,
                       onRate: effectiveOnRate,
                     ),
-              onShare: onShare,
             ),
           );
         }

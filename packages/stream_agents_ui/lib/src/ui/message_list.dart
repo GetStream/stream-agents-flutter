@@ -449,23 +449,17 @@ class _MessageListState extends State<MessageList> {
             onRate: rates ? (rating) => unawaited(ctrl.rate(reply, rating)) : null,
           )
         : null;
-    final onShare = widget.onShare == null ? null : () => widget.onShare!(reply);
     if (widget.replyActionsBuilder case final custom?) {
       return custom(
         context,
-        ReplyActionsOptions(
-          message: reply,
-          isLatestReply: isLatest,
-          actions: replyActions,
-          onShare: onShare,
-        ),
+        ReplyActionsOptions(message: reply, isLatestReply: isLatest, actions: replyActions),
       );
     }
     return AIReplyActionsView(
       text: reply.text,
       rating: replyActions?.rating,
       onRate: replyActions?.onRate,
-      onShare: onShare,
+      onShare: widget.onShare == null ? null : () => widget.onShare!(reply),
       onRegenerate: replyActions?.onRegenerate,
     );
   }
