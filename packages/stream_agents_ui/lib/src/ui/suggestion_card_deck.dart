@@ -62,8 +62,9 @@ class SuggestionCardDeck extends StatefulWidget {
   /// Whether the person is writing a message: the cards blur away, and [header] stays centred in
   /// the room left, such as above the keyboard.
   ///
-  /// Meanwhile the deck takes no taps or drags, and an open list scrolls back to its top, though
-  /// [controller] stays expanded.
+  /// While it's true, the cards can't be tapped or dragged, and an open list scrolls back to the
+  /// top. The deck stays open, though: [controller] doesn't change, so the list is still there
+  /// when the person stops writing.
   final bool isComposing;
 
   /// Whether the deck is open as a list. The deck expands and collapses it as a tap or a finger
