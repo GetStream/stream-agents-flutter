@@ -163,8 +163,8 @@ void main() {
   signIn(); // Call this when the user signs in
   runApp(
     MaterialApp(
-      theme: ThemeData(extensions: [StreamTheme.light()]),
-      darkTheme: ThemeData(brightness: Brightness.dark, extensions: [StreamTheme.dark()]),
+      theme: AITheme.light().toThemeData(),
+      darkTheme: AITheme.dark().toThemeData(),
       home: const AgentChatScreen(),
     ),
   );
