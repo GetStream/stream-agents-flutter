@@ -207,8 +207,8 @@ MaterialApp(
 ## Client Tools & Approvals
 
 Declare device-side tools with strongly typed JSON decoding (`AgentTool.typed<T>` and
-`AgentTool.typedWithPictures<T>`), optional user confirmation prompts (`ToolApproval`) and error
-redaction (`onToolError`):
+`AgentTool.typedWithPictures<T>`), optional user confirmation prompts (`ToolApproval`), error
+redaction (`onToolError`), and automatic IANA timezone resolution (`defaultTimezone`):
 
 ```dart
 class OrderLookup {
@@ -249,11 +249,10 @@ final agents = StreamAgents(
   token: () => yourBackend.agentToken(),
   // Redact internal exceptions before they reach the LLM or transcript:
   onToolError: (call, error) => 'Could not run ${call.name}. Please try again.',
+  // Automatically attach the device's IANA timezone (e.g., via flutter_timezone):
+  defaultTimezone: () => FlutterTimezone.getLocalTimezone(),
 );
 ```
-
-Once `StreamAgentsFlutter.ensureInitialized()` has run, sessions open in the device's timezone.
-`SessionOptions(timezone: 'Europe/Paris')` names another, and `timezone: ''` sends none.
 
 The agent's `agent.yaml` names each tool in a tool group and defines it with the same description, arguments and approval:
 
