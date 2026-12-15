@@ -32,14 +32,14 @@ class _PreviewHostState<T extends ChangeNotifier> extends State<_PreviewHost<T>>
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: AITheme.light().toThemeData(),
+      data: ThemeData(extensions: [StreamTheme.light()]),
       child: Material(child: widget.builder(context, _controller)),
     );
   }
 }
 
 Widget _previewFrame({required Widget child}) => Theme(
-  data: AITheme.light().toThemeData(),
+  data: ThemeData(extensions: [StreamTheme.light()]),
   child: Material(
     child: Padding(
       padding: const EdgeInsets.all(16),

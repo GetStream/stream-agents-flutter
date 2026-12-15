@@ -3,9 +3,8 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'package:url_launcher/url_launcher.dart';
-
-import 'ai_theme.dart';
 
 /// Horizontal scrollable row of clickable citation chips for [AISource] items.
 ///
@@ -46,12 +45,12 @@ class SourcesRow extends StatelessWidget {
   Widget build(BuildContext context) {
     if (sources.isEmpty) return const SizedBox.shrink();
 
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final radius = BorderRadius.circular(10);
-    final bg = aiTheme.surfaceSubtleColor ?? Theme.of(context).colorScheme.surfaceContainerLow;
-    final border = aiTheme.borderSubtleColor ?? Theme.of(context).colorScheme.outlineVariant;
+    final bg = colors.backgroundSurfaceSubtle;
+    final border = colors.borderSubtle;
     final textStyle = TextStyle(
-      color: aiTheme.textSecondaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant,
+      color: colors.textSecondary,
       fontSize: 12,
       fontWeight: FontWeight.w500,
     );

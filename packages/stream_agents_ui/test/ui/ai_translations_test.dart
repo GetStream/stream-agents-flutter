@@ -303,9 +303,13 @@ void main() {
       addTearDown(checking.dispose);
       addTearDown(offline.dispose);
 
+      // A label under ExcludeSemantics is never read out.
+      bool readOut(Element element) =>
+          element.findAncestorWidgetOfExactType<ExcludeSemantics>()?.excluding != true;
+
       Iterable<String> texts() sync* {
-        for (final widget in tester.allWidgets) {
-          switch (widget) {
+        for (final element in tester.allElements) {
+          switch (element.widget) {
             case Text(:final data?):
               yield data;
             case Text(:final textSpan?):
@@ -314,7 +318,7 @@ void main() {
               yield text.toPlainText();
             case Tooltip(:final message?):
               yield message;
-            case Semantics(:final properties):
+            case Semantics(:final properties) when readOut(element):
               yield properties.label ?? '';
               yield properties.value ?? '';
               yield properties.hint ?? '';
@@ -364,14 +368,7 @@ void main() {
       }
 
       for (final controller in [shown, answering, working, checking, offline, unreadPhoto]) {
-        await show(
-          AgentSessionView(
-            controller: controller,
-            onVoicePressed: () {},
-            onDictate: () {},
-            onShare: (_) {},
-          ),
-        );
+        await show(AgentSessionView(controller: controller, onDictate: () {}, onShare: (_) {}));
         sweep('$controller');
       }
 
@@ -388,6 +385,11 @@ void main() {
       await tester.tap(find.byTooltip('«Symbol("options")»'));
       await tester.pumpAndSettle();
       sweep('the options sheet');
+
+      final empty = AgentSessionController.preview();
+      addTearDown(empty.dispose);
+      await show(AgentSessionView(controller: empty));
+      sweep('no messages yet');
 
       // An error the SDK did not raise, which says nothing a person can read.
       await show(SessionErrorState(error: StateError('internal'), onRetry: () {}));
@@ -408,7 +410,6 @@ void main() {
         'toolFailed',
         'showReasoning',
         'attachedPhoto',
-        'removeAttachment',
         'offlineTitle',
         'composerPlaceholder',
         'photosNotRead',
@@ -418,6 +419,8 @@ void main() {
         'connectionFailed',
         'startDictation',
         'retry',
+        'emptyTitle',
+        'emptyMessage',
       ]) {
         expect(seen.any((shown) => shown.contains('Symbol("$text")')), isTrue, reason: text);
       }
@@ -513,7 +516,7 @@ void main() {
             body: ToolApprovalCard.fromRequest(
               request: ToolApprovalRequest.preview(
                 call: const ToolCall(id: 'call-1', name: 'web_search', arguments: '{}'),
-                approval: const ToolApproval(title: ''),
+                approval: const ToolApproval(''),
               ),
             ),
           ),
