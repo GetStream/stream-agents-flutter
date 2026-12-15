@@ -64,6 +64,10 @@ class SpeechRecognizer extends ChangeNotifier {
   /// What it is doing.
   SpeechPhase get phase => _phase;
 
+  /// Whether a dictation can start now: it is [SpeechPhase.idle], and the platform isn't still
+  /// starting one that was cancelled meanwhile, which would cancel the next one once it answers.
+  bool get canStart => _phase == SpeechPhase.idle && !_listenInFlight;
+
   /// Who started the dictation that is running, or last ran.
   Object? get owner => _owner;
 
@@ -127,15 +131,15 @@ class SpeechRecognizer extends ChangeNotifier {
   /// Starts a dictation for [owner], asking for permission the first time, and reports what is
   /// heard so far to [onResult].
   ///
-  /// Returns whether it started. It doesn't unless it is [SpeechPhase.idle], when the device
-  /// can't recognize speech, or when [cancel] was called while it asked for permission.
+  /// Returns whether it started. It doesn't unless it [canStart], when the device can't
+  /// recognize speech, or when [cancel] was called while it asked for permission.
   Future<bool> start({
     required Object owner,
     required ValueChanged<String> onResult,
     String? localeId,
     Duration? pauseFor,
   }) async {
-    if (_phase != SpeechPhase.idle) return false;
+    if (!canStart) return false;
     final attempt = _attempt;
     _owner = owner;
     _setPhase(SpeechPhase.starting);
@@ -169,6 +173,7 @@ class SpeechRecognizer extends ChangeNotifier {
     } on Object catch (error, stack) {
       _listenInFlight = false;
       _afterListen = null;
+      notifyListeners();
       if (attempt == _attempt) _end(transcribed: false);
       // Such as another app holding the microphone.
       if (error is ListenFailedException) {
@@ -179,6 +184,7 @@ class SpeechRecognizer extends ChangeNotifier {
       return false;
     }
     _listenInFlight = false;
+    notifyListeners();
     if (_afterListen case final end?) {
       _afterListen = null;
       await end();

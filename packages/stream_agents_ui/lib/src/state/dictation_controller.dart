@@ -51,9 +51,16 @@ class DictationController extends ChangeNotifier {
   /// Asks for the microphone and speech recognition, such as on an onboarding screen, rather than
   /// on the first dictation.
   ///
-  /// Returns whether the device can dictate: `false` when the permission is refused or the device
-  /// has no recognizer, which [status] tells apart.
-  static Future<bool> requestPermission() => SpeechRecognizer.instance.ensureInitialized();
+  /// Returns [DictationStatus.idle] when the device can dictate,
+  /// [DictationStatus.permissionDenied] when the microphone or speech recognition is refused, and
+  /// [DictationStatus.unavailable] when the device has no recognizer.
+  static Future<DictationStatus> requestPermission() async {
+    final recognizer = SpeechRecognizer.instance;
+    if (await recognizer.ensureInitialized()) return DictationStatus.idle;
+    return recognizer.isPermissionDenied
+        ? DictationStatus.permissionDenied
+        : DictationStatus.unavailable;
+  }
 
   /// The composer the dictation is written into.
   final MessageComposerController composer;
@@ -98,8 +105,7 @@ class DictationController extends ChangeNotifier {
   /// Whether a dictation can start now: `false` while any composer dictates, and once the device
   /// turned out to have no speech recognizer. A refused permission still lets the next dictation
   /// ask again.
-  bool get isAvailable =>
-      _recognizer.phase == SpeechPhase.idle && status != DictationStatus.unavailable;
+  bool get isAvailable => _recognizer.canStart && status != DictationStatus.unavailable;
 
   /// How loud the microphone is while dictating, from `0` to `1`.
   @internal
