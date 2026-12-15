@@ -268,7 +268,6 @@ final class AgentEvent {
       ? AgentError(
           code: _text(fields['code']),
           type: _text(fields['error_type']),
-          docUrl: _text(fields['doc_url']),
           context: AgentErrorContext(_text(fields['context'])),
           message: errorText,
         )
@@ -387,11 +386,11 @@ extension type const AgentErrorContext(String _) implements String {
 /// A failure the agent reported on the session's socket.
 @immutable
 final class AgentError {
-  /// Creates an agent error from optional [code], [type], [docUrl], [context], and [message].
+  /// Creates an agent error from optional [code], [type], [context], and [message].
   const AgentError({
     this.code = '',
     this.type = '',
-    this.docUrl = '',
+    @Deprecated('The router no longer sends it.') this.docUrl = '',
     this.context = const AgentErrorContext(''),
     this.message = '',
   });
@@ -404,7 +403,8 @@ final class AgentError {
   /// the router named none.
   final String type;
 
-  /// Where [code] is explained, as the router wrote it, or empty when none was given.
+  /// Always empty: the router no longer sends it.
+  @Deprecated('The router no longer sends it.')
   final String docUrl;
 
   /// The part of the agent that failed, such as [AgentErrorContext.llm], or empty when the
@@ -414,7 +414,7 @@ final class AgentError {
   /// What went wrong, as the router sent it, or empty when none was given.
   final String message;
 
-  List<Object?> get _props => [code, type, docUrl, context, message];
+  List<Object?> get _props => [code, type, context, message];
 
   @override
   bool operator ==(Object other) =>
@@ -424,9 +424,7 @@ final class AgentError {
   int get hashCode => deepHash(_props);
 
   @override
-  String toString() =>
-      'AgentError(code: $code, type: $type, context: $context, message: $message'
-      '${docUrl.isEmpty ? '' : ', docUrl: $docUrl'})';
+  String toString() => 'AgentError(code: $code, type: $type, context: $context, message: $message)';
 }
 
 /// The access a connector tool call needs, and where the person grants it.
