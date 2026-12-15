@@ -37,7 +37,7 @@ final class RouterException extends AgentsException {
     this.operation = '',
     this.type,
     this.code,
-    @Deprecated('Always empty') this.docUrl,
+    @Deprecated('Always null') this.docUrl,
     this.requestId,
     this.retryAfterSeconds,
   });
@@ -71,7 +71,7 @@ final class RouterException extends AgentsException {
   final String? code;
 
   /// Always null: the router no longer sends it.
-  @Deprecated('Always empty')
+  @Deprecated('Always null')
   final String? docUrl;
 
   /// The response's `X-Request-Id`, which is what to quote to support: a 500 says only

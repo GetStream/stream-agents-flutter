@@ -17,7 +17,8 @@
 - `Conversation.failure` clears only on a new question or reply.
 - `AgentSession.isOnCall` follows voice started or stopped on another device.
 - `RouterException.docUrl`, `ReportedException.docUrl` and `AgentError.docUrl` are deprecated: the
-  router no longer sends a doc url, so they are always empty.
+  router no longer sends a doc url, so `RouterException.docUrl` is always null and the other two
+  are always empty.
 
 🐞 Fixed
 
