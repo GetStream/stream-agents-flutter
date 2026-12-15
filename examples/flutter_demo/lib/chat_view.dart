@@ -35,10 +35,8 @@ class _ChatViewState extends State<ChatView> {
       AgentSessionController(
         agents: Demo.agents,
         agent: Demo.agentName,
-        options: SessionOptions(
-          tools: Demo.tools,
-          incognito: widget.incognito ? true : null,
-        ),
+        tools: Demo.tools,
+        options: SessionOptions(incognito: widget.incognito ? true : null),
       );
 
   @override

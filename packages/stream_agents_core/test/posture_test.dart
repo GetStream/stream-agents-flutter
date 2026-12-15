@@ -88,7 +88,7 @@ void main() {
     await sessions.close('s1');
     await sessions.delete('s1');
     final chat = await agents.chat();
-    await chat.addTools([AgentTool(name: 'now', description: 'The time.', run: (_) async => '')]);
+    await chat.addTools([AgentTool(name: 'now', description: 'The time.', run: (_) => '')]);
     await chat.removeTool('now');
     await chat.close();
     await agents.router().search('pricing');
