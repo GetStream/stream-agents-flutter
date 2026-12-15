@@ -61,7 +61,7 @@ Row(
 - An app declares why it dictates: `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in its iOS and macOS `Info.plist`, which iOS requires before it asks, plus the `com.apple.security.device.audio-input` entitlement on macOS, and `RECORD_AUDIO` and a `<queries>` entry for `android.speech.RecognitionService` in its Android manifest.
 - `AgentSessionView` floats the composer, suggestions and error banner over the conversation, which scrolls on beneath them. A list from `messageListBuilder` keeps clear of them with `MediaQuery.paddingOf(context).bottom`.
 - `MessageList` adds the bottom of `MediaQuery.padding` to its `padding`, as `ListView` does. Above a composer in a `Column`, wrap it in `MediaQuery.removePadding(removeBottom: true)`.
-- `MessageComposer` fades what scrolls beneath it into the page behind its field, and its `padding` is 16 on every side.
+- `MessageComposer`'s `padding` is 16 on every side, after the Agent SDK design.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
 - `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the
@@ -146,9 +146,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageComposer.leadingBuilder` and `trailingBuilder`, two slots in the field built from `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. `leadingBuilder` builds what sits at the start of the field in place of the `+` button, from `MessageComposerLeadingProps`; `trailingBuilder` builds what sits in the send button's place while there is nothing to send and the agent isn't replying, from `MessageComposerTrailingProps`, and is empty by default. The send and stop buttons always take that place when they show. The builders run again as the composer changes, so they can read `props.controller` directly; one that returns `null` leaves its slot empty.
 - `MessageComposerAttachButton`, the `+` button, for an app to place outside the field.
 - Dictation in `MessageComposer`: `enableVoiceDictation` on `MessageComposer` and `AgentSessionView`; `MessageComposer.inputTrailingBuilder`, a slot after the text and before the send button's place, from `MessageComposerInputTrailingProps`, in place of the dictation button; `MessageComposerDictationButton`, with `.fromProps`, `locale` and `silenceTimeout`; `DictationController`, to `start`, `stop` or `cancel` a dictation, `requestPermission` ahead of the first one, and read `isDictating`, `isStarting` and `isAvailable`; `MessageComposerComponentProps.dictation`, the composer's own, whose `canSend` is also true while it dictates; and `AITranslations.cancelDictation`.
-- `FloatingComposer`, which floats a composer over a screen of your own built around `MessageList`.
 - `SuggestionCardDeck`, suggestions for a new conversation as `SuggestionCard`s: a folded stack under a header, centred in the room above the composer, which a tap or a finger opens into a scrolling list of full cards, each with the words of its body named by `highlight` underlined with dots, and a button that hands its card to `onSelect`. Pulling the open list down past its top folds it back. An optional `ExpansibleController` opens and closes it from outside, and `isComposing` blurs the cards away while the person writes. `AITranslations.showSuggestions` labels the folded stack for screen readers.
 - `AgentSessionView.suggestionCards`: before the first message, a `SuggestionCardDeck` in the conversation's place, under the empty state, in place of the `suggestions` chips. Picking a card sends its prompt, and the cards hide while the composer holds something, or while the default composer has focus.
+- `FloatingComposer`, which floats a composer over a screen of your own built around `MessageList`, as `AgentSessionView` does. A `MessageComposer` in it fades what scrolls beneath it into the page under its field.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
@@ -158,7 +158,6 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
-- `AIStatusBanner.onAction` is optional: the banner shows no action button without it.
 - `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded. With `allowSendWhileGenerating`, there is no stop button.
@@ -183,7 +182,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Reasoning follows the Agent SDK design: its text is `captionDefault` in `textSecondary`, its links `textLink`, and while the model thinks the header shimmers, and the rule beside it shows, in `textPrimary` rather than `accentPrimary`.
 - Code blocks follow light and dark like the rest of the conversation rather than keeping a dark frame: `backgroundSurfaceSubtle` under a `backgroundSurface` bar, with `textPrimary` code and an 8 corner. `CodeHighlightRequest.brightness` follows them, so a `CodeHighlighter` should handle both.
 - Suggestions follow the Agent SDK design: cards on `backgroundSurface` with no edge, `captionDefault` text in `textPrimary` on up to two lines, 16 corners and 16 padding.
-- `SourcesRow`, `AITypingIndicatorView`, `AIMathView`, `SessionErrorState`, `OfflineBanner`, `AIStatusBanner` and the reconnecting banner take Stream's radius, spacing and type scales, and the error states the error tokens (`backgroundErrorSubtle`, `accentErrorSubtle`, `borderError`) rather than `accentError` at an opacity.
+- `SourcesRow`, `AITypingIndicatorView`, `AIMathView`, `SessionErrorState`, `OfflineBanner`, the error banner and the reconnecting banner take Stream's radius, spacing and type scales, and the error states the error tokens (`backgroundErrorSubtle`, `accentErrorSubtle`, `borderError`) rather than `accentError` at an opacity.
 - The widgets' icons come from the `StreamTheme`'s icon set (`context.streamIcons`) wherever it has one, so an app's own `StreamIcons` reach them. The thumbs of `AIReplyActionsView`, the offline and broken-photo icons, the reasoning icon and the dictation mic keep Material's, which the set lacks.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
@@ -200,7 +199,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 - The composer no longer stays on stop when the reply comes in through Stream Chat while the
   session's socket is down.
-- The widgets take every color from Stream's design tokens, and no longer from the app's Material `ColorScheme`: an app without one no longer gets Material's purple in the buttons, spinners, text selection, markdown and the chat-option sheet. The buttons of `ToolApprovalCard`, `ToolAuthorizationCard`, `SessionErrorState`, `OfflineBanner` and `AIStatusBanner` are `stream_core_flutter`'s `StreamButton`.
+- The widgets take every color from Stream's design tokens, and no longer from the app's Material `ColorScheme`: an app without one no longer gets Material's purple in the buttons, spinners, text selection, markdown and the chat-option sheet. The buttons of `ToolApprovalCard`, `ToolAuthorizationCard`, `SessionErrorState` and `OfflineBanner` are `stream_core_flutter`'s `StreamButton`.
 - `MessageList`'s `emptyContent` scrolls rather than overflowing when it is taller than the room left for it.
 - Photos scrolled to the side of `MessageComposer`'s field go under its rounded corners and edge, rather than over them.
 - `MessageComposer` shows a photo added with `ComposerAttachment.fromLoader`, rather than a placeholder, and reads it once for both the preview and the send. A read that fails is tried again.
