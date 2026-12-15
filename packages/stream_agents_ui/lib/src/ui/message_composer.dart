@@ -223,6 +223,7 @@ class _MessageComposerState extends State<MessageComposer> {
   FocusNode get _focusNode => widget.focusNode ?? (_ownFocusNode ??= FocusNode());
 
   final _pillLink = LayerLink();
+  final _pillKey = GlobalKey();
 
   // The field and the buttons move between the one-line and the two-row layout, and keep their
   // state, such as the text field's focus and an open attach menu, as they do.
@@ -502,6 +503,7 @@ class _MessageComposerState extends State<MessageComposer> {
           child: TextFieldTapRegion(
             child: ComposerAttachMenuAnchor(
               link: _pillLink,
+              targetKey: _pillKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -556,7 +558,7 @@ class _MessageComposerState extends State<MessageComposer> {
     );
 
     // The menu anchors to the field itself, inside any wrapper's own padding.
-    inputPill = CompositedTransformTarget(link: _pillLink, child: inputPill);
+    inputPill = CompositedTransformTarget(key: _pillKey, link: _pillLink, child: inputPill);
     if (widget.inputWrapper case final wrap?) {
       inputPill = wrap(context, inputPill);
     }

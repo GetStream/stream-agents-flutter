@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
@@ -79,20 +81,36 @@ class MessageComposerAttachButton extends StatefulWidget {
 /// field the button sits in, rather than to the button.
 @internal
 class ComposerAttachMenuAnchor extends InheritedWidget {
-  const ComposerAttachMenuAnchor({super.key, required this.link, required super.child});
+  const ComposerAttachMenuAnchor({
+    super.key,
+    required this.link,
+    required this.targetKey,
+    required super.child,
+  });
 
   final LayerLink link;
 
-  static LayerLink? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<ComposerAttachMenuAnchor>()?.link;
+  /// The key of the [CompositedTransformTarget] of [link], which the menu measures to open on the
+  /// side with room.
+  final GlobalKey targetKey;
+
+  static ComposerAttachMenuAnchor? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ComposerAttachMenuAnchor>();
 
   @override
-  bool updateShouldNotify(ComposerAttachMenuAnchor oldWidget) => link != oldWidget.link;
+  bool updateShouldNotify(ComposerAttachMenuAnchor oldWidget) =>
+      link != oldWidget.link || targetKey != oldWidget.targetKey;
 }
+
+/// Where the attach menu opens: above its anchor, or below it when there is more room there, and
+/// at most as tall as that room.
+typedef _MenuPlacement = ({bool opensDown, double maxHeight});
 
 class _MessageComposerAttachButtonState extends State<MessageComposerAttachButton> {
   final _menuController = OverlayPortalController();
   final _ownLink = LayerLink();
+  final _ownTargetKey = GlobalKey();
+  _MenuPlacement? _placement;
   bool _isOpen = false;
   bool _hasCamera = false;
 
@@ -119,8 +137,17 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleEscape);
     _composer.removeListener(_syncComposer);
     super.dispose();
+  }
+
+  // The field keeps the focus while the menu is open, so Escape is heard here rather than through
+  // the focused widget's shortcuts.
+  bool _handleEscape(KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) return false;
+    _close();
+    return true;
   }
 
   Future<void> _checkCamera() async {
@@ -138,6 +165,7 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
 
   void _open() {
     _menuController.show();
+    HardwareKeyboard.instance.addHandler(_handleEscape);
     setState(() => _isOpen = true);
   }
 
@@ -152,6 +180,7 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
       return;
     }
     if (_menuController.isShowing) _menuController.hide();
+    HardwareKeyboard.instance.removeHandler(_handleEscape);
     setState(() => _isOpen = false);
   }
 
@@ -175,7 +204,7 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
     if (picked != null) composer.addAttachments(picked);
   }
 
-  Widget _buildMenu(BuildContext context) {
+  Widget _buildMenu(BuildContext context, _MenuPlacement placement) {
     final composer = _composer;
     final translations = AITranslations.of(context);
     final icons = context.streamIcons;
@@ -206,29 +235,68 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
           },
         ),
     ];
-    return ComposerAttachMenu(sections: [media, options]);
+    return ComposerAttachMenu(
+      sections: [media, options],
+      opensDown: placement.opensDown,
+      maxHeight: placement.maxHeight,
+    );
   }
 
-  Widget _buildOverlay(BuildContext context, LayerLink link) {
+  /// Measures [targetKey]'s widget against the room the overlay leaves, out of the keyboard and
+  /// the system's insets.
+  _MenuPlacement _measure(BuildContext context, GlobalKey targetKey, double gap) {
+    final target = targetKey.currentContext?.findRenderObject();
+    final overlay = Overlay.of(context).context.findRenderObject();
+    if (target is! RenderBox || overlay is! RenderBox || !target.hasSize || !overlay.hasSize) {
+      return (opensDown: false, maxHeight: double.infinity);
+    }
+    final room = MediaQuery.paddingOf(
+      context,
+    ).deflateRect(MediaQuery.viewInsetsOf(context).deflateRect(Offset.zero & overlay.size));
+    final top = target.localToGlobal(Offset.zero, ancestor: overlay).dy;
+    final above = top - gap - room.top;
+    final below = room.bottom - (top + target.size.height) - gap;
+    return below > above
+        ? (opensDown: true, maxHeight: below)
+        : (opensDown: false, maxHeight: math.max(0, above));
+  }
+
+  Widget _buildOverlay(BuildContext context, LayerLink link, GlobalKey targetKey) {
     final direction = Directionality.of(context);
+    final gap = context.streamSpacing.xs;
+    final placement = _placement = _measure(context, targetKey, gap);
+    // The field moves as it grows, folds or makes room for photos, so the room is measured again
+    // once the frame is laid out.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !context.mounted || !_isOpen) return;
+      if (_measure(context, targetKey, gap) != _placement) setState(() {});
+    });
+    final opensDown = placement.opensDown;
     return Stack(
       children: [
         // Catches taps outside the menu, the button's too, which close it. Unlike a modal barrier
-        // it leaves the button in the semantics tree, where it reads Dismiss.
+        // it leaves the button in the semantics tree, where it reads Dismiss. Inside the field's
+        // tap region, so closing the menu leaves the focus on the field's text.
         Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
-            onTap: _close,
+          child: TextFieldTapRegion(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: _close,
+            ),
           ),
         ),
         CompositedTransformFollower(
           link: link,
-          targetAnchor: AlignmentDirectional.topStart.resolve(direction),
-          followerAnchor: AlignmentDirectional.bottomStart.resolve(direction),
-          offset: Offset(0, -context.streamSpacing.xs),
+          targetAnchor:
+              (opensDown ? AlignmentDirectional.bottomStart : AlignmentDirectional.topStart)
+                  .resolve(direction),
+          followerAnchor:
+              (opensDown ? AlignmentDirectional.topStart : AlignmentDirectional.bottomStart)
+                  .resolve(direction),
+          offset: Offset(0, opensDown ? gap : -gap),
           // Picking an item keeps focus on the field the menu belongs to.
-          child: TextFieldTapRegion(child: _buildMenu(context)),
+          child: TextFieldTapRegion(child: _buildMenu(context, placement)),
         ),
       ],
     );
@@ -237,7 +305,8 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
   @override
   Widget build(BuildContext context) {
     final anchor = ComposerAttachMenuAnchor.maybeOf(context);
-    final link = anchor ?? _ownLink;
+    final link = anchor?.link ?? _ownLink;
+    final targetKey = anchor?.targetKey ?? _ownTargetKey;
     final iconColor = ComposerTheme.of(context).iconColor ?? context.streamColorScheme.textPrimary;
 
     final translations = AITranslations.of(context);
@@ -271,7 +340,9 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
         ),
       ),
     );
-    if (anchor == null) button = CompositedTransformTarget(link: _ownLink, child: button);
+    if (anchor == null) {
+      button = CompositedTransformTarget(key: _ownTargetKey, link: _ownLink, child: button);
+    }
 
     return PopScope(
       canPop: !_isOpen,
@@ -280,7 +351,7 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
       },
       child: OverlayPortal(
         controller: _menuController,
-        overlayChildBuilder: (context) => _buildOverlay(context, link),
+        overlayChildBuilder: (context) => _buildOverlay(context, link, targetKey),
         child: button,
       ),
     );
