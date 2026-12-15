@@ -179,6 +179,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Photos scrolled to the side of `MessageComposer`'s field go under its rounded corners and edge, rather than over them.
 - `MessageComposer` shows a photo added with `ComposerAttachment.fromLoader`, rather than a placeholder, and reads it once for both the preview and the send. A read that fails is tried again.
 - Photos in a sent message are decoded near the size they're shown, and one that can't be decoded shows a placeholder. Photos from a URL are cached.
+- With `showToolCalls: false`, a tool's sign-in that failed or expired still shows in the reply,
+  so the person can try it again.
 
 ## 0.9.0
 
