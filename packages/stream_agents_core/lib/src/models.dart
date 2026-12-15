@@ -578,10 +578,11 @@ final class SessionOptions {
 
   /// The user's IANA zone, such as `Europe/Amsterdam`, which the device knows and the router
   /// does not. The agent reads dates in it, and it is remembered as the user's for the scheduled
-  /// tasks that follow. Null sends `StreamAgents.defaultTimezone`'s, or else the device's own
-  /// zone, which Flutter apps read once `StreamAgentsFlutter.ensureInitialized()` has run; a
-  /// device set to a bare offset, such as `GMT+05:30`, sends none, and so does an empty zone. A
-  /// zone the router does not know is refused.
+  /// tasks that follow. Null sends `StreamAgents.defaultTimezone`'s when that is set, none if it
+  /// returns null, and otherwise the device's own zone, which Flutter apps read once
+  /// `StreamAgentsFlutter.ensureInitialized()` has run; a device set to a bare offset, such as
+  /// `GMT+05:30`, sends none. An empty zone sends none, and one the router does not know is
+  /// refused.
   final String? timezone;
 
   /// Whether to follow the conversation over its socket, which is what answers [tools] and
