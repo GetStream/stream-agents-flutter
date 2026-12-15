@@ -225,7 +225,7 @@ final class FellBehindException extends AgentsException {
 
   @override
   String get message =>
-      'a reader of the session\'s events fell $events behind, so its stream ended; the session '
+      "a reader of the session's events fell $events behind, so its stream ended; the session "
       'goes on';
 
   @override
@@ -301,6 +301,23 @@ final class CallFailedException extends AgentsException {
 
   @override
   String toString() => 'CallFailedException: $message';
+}
+
+/// Photos attached to a message could not be read as photos, so the message was not sent.
+final class UnreadablePhotosException extends AgentsException {
+  /// Creates an exception naming the photos in [names] that could not be read.
+  const UnreadablePhotosException(this.names);
+
+  /// Each photo's file name or path, or empty for one that has neither.
+  final List<String> names;
+
+  @override
+  String get message =>
+      'could not read ${names.map((name) => name.isEmpty ? 'an attachment' : name).join(', ')} '
+      'as a photo';
+
+  @override
+  String toString() => 'UnreadablePhotosException: $message';
 }
 
 /// What was asked for cannot be done as things stand.

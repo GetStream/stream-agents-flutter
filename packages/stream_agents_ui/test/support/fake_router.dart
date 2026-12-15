@@ -25,7 +25,7 @@ final class FakeTestRouter {
   final commands = <Map<String, Object?>>[];
   final _firstSocket = Completer<FakeTestSocket>();
 
-  int _nextSessionNumber = 1;
+  var _nextSessionNumber = 1;
   bool failGet = false;
   List<String> page = const [];
   Completer<void>? socketGate;
@@ -195,15 +195,6 @@ Future<FakeTestSocket> _upgradeSocket(
 
 /// Server-side WebSocket wrapper for driving agent events in tests.
 final class FakeTestSocket {
-  FakeTestSocket.fromConnection(
-    Socket connection, {
-    required void Function(Map<String, Object?>) onCommand,
-  }) : this(
-         WebSocket.fromUpgradedSocket(connection, serverSide: true),
-         connection,
-         onCommand: onCommand,
-       );
-
   FakeTestSocket(
     this._socket,
     this._connection, {
@@ -218,6 +209,14 @@ final class FakeTestSocket {
       }
     }, onError: (Object _) {});
   }
+  FakeTestSocket.fromConnection(
+    Socket connection, {
+    required void Function(Map<String, Object?>) onCommand,
+  }) : this(
+         WebSocket.fromUpgradedSocket(connection, serverSide: true),
+         connection,
+         onCommand: onCommand,
+       );
 
   final WebSocket _socket;
   final Socket _connection;

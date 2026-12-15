@@ -7,6 +7,7 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 
 /// Callback invoked when the user taps the attachment button in [MessageComposer].
 ///
@@ -114,7 +115,8 @@ class MessageComposer extends StatefulWidget {
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
   final Widget Function(BuildContext context, Widget child)? inputWrapper;
 
-  /// Placeholder text shown when the field is empty. Defaults to `'Ask anything…'`.
+  /// Placeholder text shown when the field is empty. Defaults to
+  /// [AITranslations.composerPlaceholder].
   final String? hintText;
 
   /// Optional focus node for the text field.
@@ -283,7 +285,7 @@ class _MessageComposerState extends State<MessageComposer> {
                         Icons.add_photo_alternate_outlined,
                         color: aiTheme.primaryColor,
                       ),
-                      title: const Text('Add photos'),
+                      title: Text(AITranslations.of(sheetContext).addPhotos),
                       onTap: () {
                         Navigator.of(sheetContext).pop();
                         unawaited(_handlePickAttachments());
@@ -405,7 +407,7 @@ class _MessageComposerState extends State<MessageComposer> {
                       textCapitalization: TextCapitalization.sentences,
                       style: TextStyle(color: aiTheme.textPrimaryColor, fontSize: 15, height: 1.4),
                       decoration: InputDecoration(
-                        hintText: widget.hintText ?? 'Ask anything…',
+                        hintText: widget.hintText ?? AITranslations.of(context).composerPlaceholder,
                         hintStyle: TextStyle(color: aiTheme.textTertiaryColor),
                         border: InputBorder.none,
                         isDense: true,
@@ -429,7 +431,9 @@ class _MessageComposerState extends State<MessageComposer> {
                   builder: (context, _) => Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: IconButton(
-                      tooltip: widget.isDictating ? 'Stop dictation' : 'Dictate',
+                      tooltip: widget.isDictating
+                          ? AITranslations.of(context).stopDictation
+                          : AITranslations.of(context).startDictation,
                       onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
                           ? dictate
                           : null,
@@ -488,7 +492,9 @@ class _MessageComposerState extends State<MessageComposer> {
                 shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
                 clipBehavior: Clip.antiAlias,
                 child: IconButton(
-                  tooltip: composer.chatOptions.isNotEmpty ? 'Options' : 'Add attachment',
+                  tooltip: composer.chatOptions.isNotEmpty
+                      ? AITranslations.of(context).options
+                      : AITranslations.of(context).addAttachment,
                   onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
                       ? _showOptionsMenu
                       : null,
@@ -507,7 +513,7 @@ class _MessageComposerState extends State<MessageComposer> {
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
               child: IconButton(
-                tooltip: 'Start voice',
+                tooltip: AITranslations.of(context).startVoice,
                 icon: Icon(
                   Icons.graphic_eq_rounded,
                   color: isDark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
@@ -567,7 +573,9 @@ class _ComposerActionButton extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: isGenerating ? 'Stop generating' : 'Send message',
+      label: isGenerating
+          ? AITranslations.of(context).stopGenerating
+          : AITranslations.of(context).sendMessage,
       child: Material(
         color: bg,
         shape: const CircleBorder(),
@@ -655,32 +663,40 @@ class _AttachmentStrip extends StatelessWidget {
           return Stack(
             clipBehavior: Clip.none,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: item.bytes != null
-                    ? Image.memory(item.bytes!, width: 58, height: 58, fit: BoxFit.cover)
-                    : Container(
-                        width: 58,
-                        height: 58,
-                        color: aiTheme.surfaceSubtleColor,
-                        alignment: Alignment.center,
-                        child: Icon(Icons.image_outlined, color: aiTheme.textSecondaryColor),
-                      ),
+              Semantics(
+                image: true,
+                label: AITranslations.of(context).attachedPhoto,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: item.bytes != null
+                      ? Image.memory(item.bytes!, width: 58, height: 58, fit: BoxFit.cover)
+                      : Container(
+                          width: 58,
+                          height: 58,
+                          color: aiTheme.surfaceSubtleColor,
+                          alignment: Alignment.center,
+                          child: Icon(Icons.image_outlined, color: aiTheme.textSecondaryColor),
+                        ),
+                ),
               ),
               Positioned(
                 top: -4,
                 right: -4,
-                child: GestureDetector(
-                  onTap: () => composer.removeAttachmentAt(index),
-                  child: Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.72),
-                      shape: BoxShape.circle,
+                child: Semantics(
+                  button: true,
+                  label: AITranslations.of(context).removeAttachment,
+                  child: GestureDetector(
+                    onTap: () => composer.removeAttachmentAt(index),
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.72),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
                     ),
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
                   ),
                 ),
               ),

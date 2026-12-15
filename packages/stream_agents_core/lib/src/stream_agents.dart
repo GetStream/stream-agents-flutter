@@ -10,6 +10,7 @@ import 'models.dart';
 import 'router.dart';
 import 'scheduled_tasks.dart';
 import 'sessions.dart';
+import 'tools.dart';
 
 /// The router, as a device sees it.
 ///
@@ -73,7 +74,6 @@ final class StreamAgents {
 
   /// Creates a [StreamAgents] client backed by an already-configured [backend].
   StreamAgents.withBackend(this.backend) {
-    // ignore: invalid_use_of_internal_member
     _operations = backend.operations;
     sessions = Sessions(_operations, backend);
     scheduledTasks = ScheduledTasks(_operations);
@@ -130,8 +130,10 @@ final class StreamAgents {
   /// The replies still come from the model with the same instructions, skills and knowledge a
   /// call would have, and arrive as deltas on the socket, which is already open when this
   /// returns.
-  Future<AgentSession> chat([SessionOptions options = const SessionOptions()]) =>
-      openSession(sessions, options, voice: false);
+  Future<AgentSession> chat({
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) => openSession(sessions, options.withTools(tools), voice: false);
 
   /// Puts an agent on the session's own call, `agent:<session id>`, and follows it.
   ///
@@ -140,8 +142,10 @@ final class StreamAgents {
   ///
   /// The agent joins as soon as this returns. Joining the same call from this device is what
   /// `VoiceSession.join` is for; this only starts the agent and gives you the state.
-  Future<AgentSession> voice([SessionOptions options = const SessionOptions()]) =>
-      openSession(sessions, options, voice: true);
+  Future<AgentSession> voice({
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) => openSession(sessions, options.withTools(tools), voice: true);
 
   /// Looking something up, under a stored router config or none.
   SearchRouter router({String config = '', Map<String, String> tags = const {}}) =>
@@ -170,7 +174,6 @@ final class StreamAgents {
   /// new guests in an hour is a 429 `rate_limited`: wait [RouterException.retryAfterSeconds]
   /// before asking again. A guest coming back with its refresh secret is not counted.
   Future<Guest> guestUser({GuestOptions options = const GuestOptions(), GuestStore? store}) =>
-      // ignore: invalid_use_of_internal_member
       backend.guest(options, store: store);
 
   /// Forgets the remembered guest without minting another, and the user, which is what
@@ -220,11 +223,15 @@ final class Agent {
   final Sessions sessions;
 
   /// Holds a conversation with this agent in writing.
-  Future<AgentSession> chat([SessionOptions options = const SessionOptions()]) =>
-      openSession(sessions, options, voice: false);
+  Future<AgentSession> chat({
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) => openSession(sessions, options.withTools(tools), voice: false);
 
   /// Puts this agent on the session's own call and follows it, whatever
   /// [SessionOptions.watch] says.
-  Future<AgentSession> voice([SessionOptions options = const SessionOptions()]) =>
-      openSession(sessions, options, voice: true);
+  Future<AgentSession> voice({
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) => openSession(sessions, options.withTools(tools), voice: true);
 }

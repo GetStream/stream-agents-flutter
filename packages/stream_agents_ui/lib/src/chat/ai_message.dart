@@ -611,7 +611,7 @@ MessageAttachment? _shownAttachment(stream.Attachment attachment) {
 
   if (type == stream.AttachmentType.audio ||
       type == stream.AttachmentType.voiceRecording ||
-      lowerMime?.startsWith('audio/') == true) {
+      (lowerMime?.startsWith('audio/') ?? false)) {
     final url = _parseUri(attachment.assetUrl) ?? _parseUri(attachment.titleLink);
     if (url == null) return null;
     final waveform = extra['waveform'] ?? extra['waveform_data'];
@@ -625,7 +625,7 @@ MessageAttachment? _shownAttachment(stream.Attachment attachment) {
     );
   }
 
-  if (type == stream.AttachmentType.image || lowerMime?.startsWith('image/') == true) {
+  if (type == stream.AttachmentType.image || (lowerMime?.startsWith('image/') ?? false)) {
     final url =
         _parseUri(attachment.imageUrl) ??
         _parseUri(attachment.thumbUrl) ??
@@ -634,7 +634,7 @@ MessageAttachment? _shownAttachment(stream.Attachment attachment) {
     return MessageAttachment.image(url: url, name: name, size: size, mimeType: mime);
   }
 
-  if (type == stream.AttachmentType.video || lowerMime?.startsWith('video/') == true) {
+  if (type == stream.AttachmentType.video || (lowerMime?.startsWith('video/') ?? false)) {
     final url =
         _parseUri(attachment.assetUrl) ??
         _parseUri(attachment.titleLink) ??

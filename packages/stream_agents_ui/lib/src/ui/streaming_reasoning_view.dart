@@ -11,6 +11,7 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 
 import 'ai_markdown_body.dart';
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 import 'reasoning_text.dart';
 
 const _kRevealFromStartLimit = 2000;
@@ -120,9 +121,9 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
   late DateTime _countedSince;
   Duration? _thoughtFor;
   var _revealFromStart = true;
-  bool _reduceMotion = false;
-  bool _tickerEnabled = true;
-  bool _didInitDependencies = false;
+  var _reduceMotion = false;
+  var _tickerEnabled = true;
+  var _didInitDependencies = false;
   bool? _pendingExpanded;
 
   DateTime _now() => (widget.clock ?? DateTime.now)();
@@ -232,7 +233,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
         vsync: this,
         duration: const Duration(milliseconds: 1400),
       );
-      if (!activity.isAnimating) unawaited(activity.repeat());
+      if (!activity.isAnimating) activity.repeat();
     } else {
       _activity
         ?..stop()
@@ -255,9 +256,9 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
     if (_reduceMotion) {
       _fold.value = open ? 1 : 0;
     } else if (open) {
-      unawaited(_fold.animateTo(1, curve: StreamingReasoningView.foldAnimation));
+      _fold.animateTo(1, curve: StreamingReasoningView.foldAnimation);
     } else {
-      unawaited(_fold.animateBack(0, curve: StreamingReasoningView.foldAnimation));
+      _fold.animateBack(0, curve: StreamingReasoningView.foldAnimation);
     }
   }
 
@@ -297,23 +298,16 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 
-  String _formatSeconds(Duration d) {
-    final totalSeconds = math.max(1, d.inSeconds);
-    if (totalSeconds < 60) return '${totalSeconds}s';
-    final minutes = totalSeconds ~/ 60;
-    final rem = totalSeconds % 60;
-    return rem == 0 ? '${minutes}m' : '${minutes}m ${rem}s';
-  }
-
   String _title() {
+    final translations = AITranslations.of(context);
     if (widget.isThinking) {
       final elapsed = _elapsed;
-      if (elapsed < const Duration(seconds: 1)) return 'Thinking…';
-      return 'Thinking… ${_formatSeconds(elapsed)}';
+      if (elapsed < const Duration(seconds: 1)) return translations.thinking;
+      return translations.thinkingFor(elapsed);
     }
     final duration = widget.duration ?? _thoughtFor;
-    if (duration == null) return 'Reasoning';
-    return 'Thought for ${_formatSeconds(duration)}';
+    if (duration == null) return translations.reasoning;
+    return translations.thoughtFor(duration);
   }
 
   @override
@@ -395,6 +389,9 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
         button: true,
         expanded: _open,
         label: showsSummary ? '$title. $summary' : title,
+        hint: _open
+            ? AITranslations.of(context).hideReasoning
+            : AITranslations.of(context).showReasoning,
         onTap: _toggle,
         excludeSemantics: true,
         child: MouseRegion(

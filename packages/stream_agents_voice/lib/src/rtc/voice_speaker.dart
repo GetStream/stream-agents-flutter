@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart' show immutable;
+
 /// Who is speaking on a voice call, and how loudly.
+@immutable
 final class VoiceSpeaker {
   /// Creates a speaker reading with [isUser] and audio [level].
   const VoiceSpeaker({required this.isUser, required this.level});

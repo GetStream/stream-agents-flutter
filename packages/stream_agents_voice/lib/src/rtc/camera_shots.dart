@@ -31,10 +31,10 @@ final class CameraShots {
   final Map<Object?, Future<Uint8List?>> _owed = {};
 
   /// Counts [stop]s, so a look under way can tell it was stopped.
-  int _generation = 0;
+  var _generation = 0;
 
   /// Completes when [stop] is called, so a picture a stalled track owes is not waited for.
-  Completer<void> _stopped = Completer<void>();
+  var _stopped = Completer<void>();
 
   /// Takes [limit] pictures, asked for [between] apart, starting now.
   ///

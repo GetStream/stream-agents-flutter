@@ -136,25 +136,25 @@ final class Recovery {
 
   /// Whether the network came back on cellular and the socket waits to see if another takes its
   /// place, so that it is opened once, on that one, rather than on both. Offline until then.
-  bool _settling = false;
+  var _settling = false;
 
   /// Whether the network is gone: the reading changed from there to gone, and has not changed
   /// back. A first reading of none is not believed, and neither is not knowing yet: a reading
   /// stuck there would stop every attempt to open the socket again.
   bool get isOffline => _isOffline;
-  bool _isOffline = false;
+  var _isOffline = false;
 
   /// Whether the app is in the background: from when it went until it is back.
   bool get isAway => _isAway;
-  bool _isAway = false;
+  var _isAway = false;
 
   /// Whether the app's grace period in the background is still running.
   bool get hasTime => _hasTime;
-  bool _hasTime = false;
+  var _hasTime = false;
 
   /// Completed at the next wake, so a wait started before one is cut short by it and one
   /// started after is not.
-  Completer<void> _woken = Completer<void>();
+  var _woken = Completer<void>();
 
   /// Takes in what the device said, and says what to do about it.
   Decision on(DeviceSignal signal) {
@@ -162,7 +162,7 @@ final class Recovery {
     switch (signal) {
       case NetworkLost(:final network):
         // One the device moved away from, going after another took its place.
-        if (was == true && network != _current) return Decision.none;
+        if ((was ?? false) && network != _current) return Decision.none;
         _network = false;
         _current = null;
         _settling = false;

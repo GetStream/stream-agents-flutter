@@ -236,7 +236,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('drops a reply\'s finished tool calls once its text begins, keeping failures', (
+    testWidgets("drops a reply's finished tool calls once its text begins, keeping failures", (
       tester,
     ) async {
       MessagePart call(String name, String status) => MessagePart(

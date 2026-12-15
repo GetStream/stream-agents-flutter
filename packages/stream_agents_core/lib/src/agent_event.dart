@@ -229,7 +229,7 @@ final class AgentEvent {
       return null;
     }
     final fields = decoded.cast<String, Object?>();
-    return AgentEvent(fields['type'] as String, {
+    return AgentEvent(fields['type']! as String, {
       for (final MapEntry(:key, :value) in fields.entries)
         if (key != 'type') key: value,
     });

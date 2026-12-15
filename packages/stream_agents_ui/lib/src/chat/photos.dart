@@ -13,6 +13,7 @@ import 'transfer_stub.dart' if (dart.library.isolate) 'transfer_io.dart';
 ///
 /// Each photo is shrunk to at most [longestSide] pixels on its longest side so large camera
 /// captures fit comfortably inside router payloads.
+// ignore: avoid_classes_with_only_static_members, a namespace for the public API.
 abstract final class Photos {
   /// The longest side a photo is sent at, in pixels.
   static const longestSide = 1280;

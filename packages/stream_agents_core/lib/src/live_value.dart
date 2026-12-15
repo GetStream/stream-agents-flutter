@@ -23,7 +23,7 @@ final class LiveValueController<T> implements LiveValue<T> {
 
   T _value;
   final Set<_Listener<T>> _listeners = {};
-  bool _closed = false;
+  var _closed = false;
 
   @override
   T get value => _value;
@@ -81,7 +81,7 @@ final class _Listener<T> {
 
   final MultiStreamController<T> controller;
   final T Function() read;
-  bool _missed = false;
+  var _missed = false;
 
   void changed() {
     if (controller.isPaused) {

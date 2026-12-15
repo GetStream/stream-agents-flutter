@@ -12,8 +12,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
-import 'package:test/test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:test/test.dart';
 
 final _env = Platform.environment;
 final _key = _env['INTEGRATION_ROUTER_KEY'] ?? '';
@@ -63,7 +63,7 @@ void main() {
         final error = (jsonDecode(answered.body) as Map<String, Object?>)['error'];
 
         expect(answered.statusCode, 403, reason: '$method $path');
-        expect((error as Map<String, Object?>)['code'], 'server_side_only');
+        expect((error! as Map<String, Object?>)['code'], 'server_side_only');
       }
     });
 

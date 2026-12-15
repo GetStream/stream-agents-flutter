@@ -2,6 +2,7 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_ui/internal.dart';
@@ -9,9 +10,7 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
-final Expando<VoiceController> _sessionVoiceControllers = Expando<VoiceController>(
-  'AgentSessionController.voice',
-);
+final _sessionVoiceControllers = Expando<VoiceController>('AgentSessionController.voice');
 
 /// Adds WebRTC voice and camera handoff to [AgentSessionController].
 extension AgentSessionVoice on AgentSessionController {
@@ -37,25 +36,16 @@ extension AgentSessionVoice on AgentSessionController {
 }
 
 /// Idle voice presence used before a voice session starts and after it leaves.
-const _idlePresence = VoicePresence(agentState: VoiceAgentState.idle, statusLabel: '');
+const _idlePresence = VoicePresence(agentState: VoiceAgentState.idle);
 
 /// Connecting voice presence shown while starting and joining a voice session.
-const _connectingPresence = VoicePresence(
-  agentState: VoiceAgentState.connecting,
-  statusLabel: 'Connecting',
-);
+const _connectingPresence = VoicePresence(agentState: VoiceAgentState.connecting);
 
 /// Listening voice presence used when a preview voice session starts.
-const _listeningPresence = VoicePresence(
-  agentState: VoiceAgentState.listening,
-  statusLabel: 'Listening',
-);
+const _listeningPresence = VoicePresence(agentState: VoiceAgentState.listening);
 
 /// Speaking voice presence used as the default for an already-joined preview voice session.
-const _speakingPresence = VoicePresence(
-  agentState: VoiceAgentState.speaking,
-  statusLabel: 'Speaking',
-);
+const _speakingPresence = VoicePresence(agentState: VoiceAgentState.speaking);
 
 /// Unified Flutter state holder for a Stream Agents voice call.
 ///
@@ -81,8 +71,10 @@ final class VoiceController extends ChangeNotifier {
   VoiceController.standalone({
     required StreamAgents this._agents,
     this._agent,
-    this._options = const SessionOptions(),
-  }) : _openSession = null,
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) : _options = options.withTools(tools),
+       _openSession = null,
        _ownsSession = true,
        _isPreview = false;
 
@@ -159,7 +151,7 @@ final class VoiceController extends ChangeNotifier {
   final _isMuted = ValueNotifier<bool>(false);
   final _isCameraEnabled = ValueNotifier<bool>(false);
   final _cameraFacing = ValueNotifier<CameraFacing>(CameraFacing.back);
-  final _failure = ValueNotifier<AgentsException?>(null);
+  final _failure = _LoggedFailure();
   final _call = ValueNotifier<video.Call?>(null);
   final _localParticipant = ValueNotifier<video.CallParticipantState?>(null);
   final _liveUITurn = ValueNotifier<Turn?>(null);
@@ -182,12 +174,12 @@ final class VoiceController extends ChangeNotifier {
   AgentsException? _voiceFailure;
   AgentsException? _agentError;
 
-  int _generation = 0;
-  bool _endRequested = false;
+  var _generation = 0;
+  var _endRequested = false;
   Future<void>? _creating;
   Future<void>? _starting;
   Future<void>? _stopping;
-  bool _disposed = false;
+  var _disposed = false;
 
   /// Combined voice presence (glow/wave indicator state, status label, speaker, active skills).
   ValueListenable<VoicePresence> get presence => _presence;
@@ -298,7 +290,7 @@ final class VoiceController extends ChangeNotifier {
     }
 
     try {
-      VoiceSession? voice = _voice;
+      var voice = _voice;
       // Reuse a voice session whose previous join failed only if its session is still alive.
       if (voice != null && voice.session.hasStopped) {
         _unbindVoice();
@@ -909,5 +901,23 @@ final class VoiceController extends ChangeNotifier {
     }
 
     super.dispose();
+  }
+}
+
+// The views say an agent's report in a few fixed words, so this logs all of it, once per report.
+class _LoggedFailure extends ValueNotifier<AgentsException?> {
+  _LoggedFailure() : super(null);
+
+  @override
+  set value(AgentsException? next) {
+    if (next is ReportedException && next != value) {
+      developer.log(
+        'the agent reported a failure: code ${next.code}, type ${next.type}, '
+        'context ${next.context}: ${next.message}',
+        name: 'stream_agents_voice',
+        error: next,
+      );
+    }
+    super.value = next;
   }
 }

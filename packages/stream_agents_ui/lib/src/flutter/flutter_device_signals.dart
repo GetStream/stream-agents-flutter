@@ -26,6 +26,7 @@ void initStreamAgentsFlutter() {
 }
 
 /// Entrypoint for initializing Flutter platform integrations for Stream Agents.
+// ignore: avoid_classes_with_only_static_members, a namespace for the public API.
 abstract final class StreamAgentsFlutter {
   /// Registers Flutter platform bridges (such as [AppAndNetwork] device signals) if not already
   /// customized.
@@ -45,7 +46,7 @@ abstract final class StreamAgentsFlutter {
 final class AppAndNetwork implements DeviceSignals {
   AppLifecycleListener? _app;
   StreamSubscription<List<ConnectivityResult>>? _network;
-  bool _cancelled = false;
+  var _cancelled = false;
 
   /// The network last said to be there, to name the one that goes.
   Object? _current;
@@ -115,8 +116,10 @@ final class AppAndNetwork implements DeviceSignals {
   static WidgetsBinding? _binding() {
     try {
       return WidgetsBinding.instance;
+      // ignore: avoid_catching_errors, the getter offers no other way to tell.
     } on FlutterError {
       return null;
+      // ignore: avoid_catching_errors, the getter offers no other way to tell.
     } on TypeError {
       return null;
     }

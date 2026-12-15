@@ -1,13 +1,12 @@
 // Tests exercise internal AIChannelSync directly without exposing it publicly.
-// ignore_for_file: invalid_use_of_internal_member
 
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_chat/stream_chat.dart' as stream;
 
 import '../support/fake_router.dart';
@@ -292,7 +291,9 @@ void main() {
       });
 
       await _withHarness((h) async {
-        final unwatched = await h.agents.agent('support').chat(const SessionOptions(watch: false));
+        final unwatched = await h.agents
+            .agent('support')
+            .chat(options: const SessionOptions(watch: false));
         final sync = await AIChannelSync.open(unwatched, onMessages: (_, _) {}, onActivity: (_) {});
         h.track(sync.disconnect);
         expect(sync.session, same(unwatched));
@@ -316,7 +317,7 @@ void main() {
               watcher.activity ==
               const AIAgentActivity(
                 state: AIAgentActivityState.checkingExternalSources,
-                text: 'Working on refund decision',
+                skills: ['refund_decision'],
               ),
         );
       });

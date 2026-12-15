@@ -8,11 +8,11 @@ import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
-import 'voice_agent_state.dart';
 import 'call_phase.dart';
 import 'camera_jpeg.dart';
 import 'camera_shots.dart';
 import 'connect_options.dart';
+import 'voice_agent_state.dart';
 import 'voice_captions.dart';
 import 'voice_presence.dart';
 import 'voice_speaker.dart';
@@ -48,11 +48,13 @@ final class VoiceSession {
   static Future<VoiceSession> start(
     StreamAgents agents, {
     String? agent,
+    List<AgentTool> tools = const [],
     SessionOptions options = const SessionOptions(),
   }) async {
+    final resolved = options.withTools(tools);
     final session = await (agent == null
-        ? agents.voice(options)
-        : agents.agent(agent).voice(options));
+        ? agents.voice(options: resolved)
+        : agents.agent(agent).voice(options: resolved));
     return VoiceSession._(session, _Holding.owned);
   }
 
@@ -100,10 +102,10 @@ final class VoiceSession {
 
   /// Whether the call is being joined, is joined or was left, which says what a join, a leave
   /// and a change arriving at each other's awaits may do.
-  CallPhase _phase = const CallPhase();
+  var _phase = const CallPhase();
 
   /// Whether all controllers and subscriptions have been closed (via [CallStep.ended] or [dispose]).
-  bool _closed = false;
+  var _closed = false;
 
   /// Follows [session] while the call is joined, to hang up when it ends.
   StreamSubscription<AgentsException?>? _following;

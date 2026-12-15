@@ -89,9 +89,6 @@ final class VoiceSnapshot {
   /// Convenience getter for [VoicePresence.agentState].
   VoiceAgentState get agentState => presence.agentState;
 
-  /// Convenience getter for [VoicePresence.statusLabel].
-  String get statusLabel => presence.statusLabel;
-
   /// Active speaker and level, or `null` while nobody is speaking.
   VoiceSpeaker? get speaker => presence.speaker;
 
@@ -101,8 +98,8 @@ final class VoiceSnapshot {
   /// Normalized audio level in `[0.0, 1.0]` derived from [presence].
   double get audioLevel {
     final raw = presence.audioLevel;
-    if (raw == null || !raw.isFinite) return 0.0;
-    return raw.clamp(0.0, 1.0).toDouble();
+    if (raw == null || !raw.isFinite) return 0;
+    return raw.clamp(0.0, 1.0);
   }
 
   /// Whether the local user is currently speaking.

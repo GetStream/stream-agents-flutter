@@ -1,0 +1,7 @@
+include: ../analysis_options.yaml
+
+linter:
+  rules:
+    # The tests split long JSON frames over adjacent string literals.
+    no_adjacent_strings_in_list: false
+    missing_whitespace_between_adjacent_strings: false

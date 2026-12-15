@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
+
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_agents_core/stream_agents_core.dart';
 
 /// Immutable point-in-time snapshot of an [AgentSessionController].
 @immutable

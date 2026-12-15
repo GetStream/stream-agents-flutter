@@ -37,10 +37,7 @@ void main() {
 
       expect(failing.isStarting.value, isFalse);
       expect(failing.failure.value, isA<RouterException>());
-      expect(
-        failing.presence.value,
-        const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: ''),
-      );
+      expect(failing.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
 
       router.failCreate = false;
 
@@ -48,10 +45,7 @@ void main() {
       final controller = VoiceController.standalone(agents: agents, agent: 'voice-agent');
       addTearDown(controller.dispose);
 
-      expect(
-        controller.presence.value,
-        const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: ''),
-      );
+      expect(controller.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
       expect(controller.isStarting.value, isFalse);
       expect(controller.isJoined.value, isFalse);
 
@@ -73,10 +67,7 @@ void main() {
 
       expect(controller.voiceSession, isNull);
       expect(controller.failure.value, isNull);
-      expect(
-        controller.presence.value,
-        const VoicePresence(agentState: VoiceAgentState.idle, statusLabel: ''),
-      );
+      expect(controller.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
 
       // Disposing an active standalone controller tears down its session automatically.
       final active = VoiceController.standalone(agents: agents);
@@ -197,10 +188,10 @@ void main() {
         final tool = AgentTool(
           name: 'book_flight',
           description: 'Book a flight',
-          approval: const ToolApproval(title: 'Book flight?'),
-          run: (_) async => 'booked',
+          approval: const ToolApproval('Book flight?'),
+          run: (_) => 'booked',
         );
-        final chat = await agents.chat(SessionOptions(tools: [tool]));
+        final chat = await agents.chat(tools: [tool]);
         addTearDown(chat.close);
 
         // Emit a UI turn and a tool call BEFORE voice starts.
@@ -387,13 +378,10 @@ void main() {
         final approvalTool = AgentTool(
           name: 'send_email',
           description: 'Send email',
-          approval: const ToolApproval(title: 'Send email?'),
-          run: (_) async => 'ok',
+          approval: const ToolApproval('Send email?'),
+          run: (_) => 'ok',
         );
-        final live = AgentSessionController(
-          agents: agents,
-          options: SessionOptions(tools: [approvalTool]),
-        );
+        final live = AgentSessionController(agents: agents, tools: [approvalTool]);
         await live.open();
         router.latestSocket.send({
           'type': 'tool_call',
@@ -546,6 +534,37 @@ void main() {
         expect(idleSession.voice.isJoined.value, isFalse);
         await idleSession.close();
         idleSession.dispose();
+      },
+    );
+
+    test(
+      'standalone direct tools parameter registers tools and merges with SessionOptions',
+      () async {
+        final saveReminder = AgentTool(
+          name: 'save_reminder',
+          description: 'Save a reminder.',
+          parameters: const {'title': ToolParam.string('Reminder title')},
+          run: (args) => 'Saved ${args.string('title')}',
+        );
+        final fromOptions = AgentTool(name: 'ping', description: 'Ping.', run: (_) => 'pong');
+
+        final controller = VoiceController.standalone(
+          agents: agents,
+          agent: 'voice-agent',
+          tools: [saveReminder],
+          options: SessionOptions(incognito: true, tools: [fromOptions]),
+        );
+        addTearDown(controller.dispose);
+
+        await controller.start();
+
+        final created = router.createdBodies.single;
+        expect(created['incognito'], isTrue);
+        final declaredTools = created['tools']! as List<Object?>;
+        expect(declaredTools.map((tool) => (tool! as Map<String, Object?>)['name']), [
+          'ping',
+          'save_reminder',
+        ]);
       },
     );
   });

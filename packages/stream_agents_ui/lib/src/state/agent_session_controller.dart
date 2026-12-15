@@ -4,9 +4,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'message_composer_controller.dart';
 import 'offline_error.dart';
 
@@ -40,7 +40,8 @@ final class AgentSessionController extends ChangeNotifier {
     required StreamAgents this._agents,
     this._agent,
     this._sessionId,
-    this._options = const SessionOptions(),
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
     this._lazy = false,
     bool? autoOpen,
     this._closeOnDispose = true,
@@ -49,7 +50,8 @@ final class AgentSessionController extends ChangeNotifier {
     this._requestBuilder,
     this._onRate,
     this._onSessionStarted,
-  }) : _ownsComposer = composer == null,
+  }) : _options = options.withTools(tools),
+       _ownsComposer = composer == null,
        _isPreview = false,
        _previewOnSend = null,
        _composer = composer ?? MessageComposerController() {
@@ -164,30 +166,30 @@ final class AgentSessionController extends ChangeNotifier {
   final _startTimesByCallId = <String, DateTime>{};
   final _previewMessages = <AIMessage>[];
 
-  bool _previewConnected = false;
-  bool _previewReconnecting = false;
-  bool _previewOffline = false;
-  int _nextLocalId = 0;
+  var _previewConnected = false;
+  var _previewReconnecting = false;
+  var _previewOffline = false;
+  var _nextLocalId = 0;
 
   AgentSession? _session;
   AIChannelSync? _channelSync;
   Future<AgentSession>? _opening;
   Future<void>? _closing;
   AIRequestContext? _lastFailedRequest;
-  int _messageCountAtSubmit = 0;
+  var _messageCountAtSubmit = 0;
 
   AgentsException? _openError;
   AgentsException? _sendError;
   AgentsException? _actionError;
   AgentsException? _sessionFailure;
 
-  bool _used = false;
-  bool _announcedSession = false;
-  bool _restoringDraft = false;
-  bool _awaitingReply = false;
-  int _stops = 0;
-  bool _closed = false;
-  bool _disposed = false;
+  var _used = false;
+  var _announcedSession = false;
+  var _restoringDraft = false;
+  var _awaitingReply = false;
+  var _stops = 0;
+  var _closed = false;
+  var _disposed = false;
 
   /// The composer controller associated with this session.
   MessageComposerController get composer => _composer;
@@ -282,7 +284,7 @@ final class AgentSessionController extends ChangeNotifier {
     if (_isPreview) {
       return Future<AgentSession>.error(const AIConversationCancelledException());
     }
-    if (_session case final existing?) return Future<AgentSession>.value(existing);
+    if (_session case final existing?) return Future<AgentSession>.syncValue(existing);
     if (_opening case final inFlight?) return inFlight;
 
     late final Future<AgentSession> tracked;
@@ -411,6 +413,7 @@ final class AgentSessionController extends ChangeNotifier {
       session.interrupt();
     } on SocketClosedException {
       // Reply in flight stopped with the socket.
+      // ignore: avoid_catching_errors, interrupt reports a session that isn't running this way.
     } on StateError {
       // Session not started or already closed.
     }
@@ -578,16 +581,10 @@ final class AgentSessionController extends ChangeNotifier {
         _awaitingReply = false;
         _batchUpdate(() => _set(_pendingMessage, null));
         _restoreDraft(request, without: encoded.failed);
-        final names = encoded.failed
-            .map(
-              (file) => file.name.isNotEmpty
-                  ? file.name
-                  : (file.path.isNotEmpty ? file.path : 'attachment'),
-            )
-            .join(', ');
-        _actionError = ConfigurationException(
-          'Could not read $names as a photo. Send again without it.',
-        );
+        _actionError = UnreadablePhotosException([
+          for (final file in encoded.failed)
+            if (file.name.isNotEmpty) file.name else file.path,
+        ]);
         _syncDerivedState();
         return;
       }
@@ -707,9 +704,9 @@ final class AgentSessionController extends ChangeNotifier {
       if (_sessionId case final id?) {
         session = await agents.sessions.attach(id, tools: _options.tools, start: false);
       } else if (_agent case final agent?) {
-        session = await agents.agent(agent).chat(_options);
+        session = await agents.agent(agent).chat(options: _options);
       } else {
-        session = await agents.chat(_options);
+        session = await agents.chat(options: _options);
       }
       created = session;
 
@@ -718,7 +715,7 @@ final class AgentSessionController extends ChangeNotifier {
         throw const AIConversationCancelledException();
       }
 
-      final Future<void>? watching = _sessionId != null ? (session.start()..ignore()) : null;
+      final watching = _sessionId != null ? (session.start()..ignore()) : null;
 
       _channelSync?.disconnect();
       _channelSync = null;
@@ -879,9 +876,10 @@ final class AgentSessionController extends ChangeNotifier {
         ? answer
         : List<AIToolCallPart>.unmodifiable([
             for (final call in answer)
-              waiting.contains(call.id) && call.isRunning
-                  ? call.copyWith(status: AIToolCallStatus.awaitingApproval)
-                  : call,
+              if (waiting.contains(call.id) && call.isRunning)
+                call.copyWith(status: AIToolCallStatus.awaitingApproval)
+              else
+                call,
           ]);
 
     _batchUpdate(() {

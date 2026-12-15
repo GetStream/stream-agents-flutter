@@ -1,12 +1,7 @@
-@Skip(
-  'Reads the OpenAPI spec and router sources of GetStream/Agents, which are not in this repository.',
-)
-library;
-
 import 'dart:io';
 
-import 'package:test/test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 import 'support/fixtures.dart';
@@ -14,8 +9,7 @@ import 'support/router.dart';
 
 /// Every operation the spec marks `x-client-accessible: true`, as a method and a path pattern.
 List<(String, RegExp)> _clientAccessible() {
-  final spec =
-      loadYaml(File('../../../acceleration/api/openapi.yaml').readAsStringSync()) as YamlMap;
+  final spec = loadYaml(File('../../spec/openapi.yaml').readAsStringSync()) as YamlMap;
   return [
     for (final MapEntry(key: path as String, value: methods as YamlMap)
         in (spec['paths'] as YamlMap).entries)
@@ -94,7 +88,7 @@ void main() {
     await sessions.close('s1');
     await sessions.delete('s1');
     final chat = await agents.chat();
-    await chat.addTools([AgentTool(name: 'now', description: 'The time.', run: (_) async => '')]);
+    await chat.addTools([AgentTool(name: 'now', description: 'The time.', run: (_) => '')]);
     await chat.removeTool('now');
     await chat.close();
     await agents.router().search('pricing');

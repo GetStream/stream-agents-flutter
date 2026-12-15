@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 /// What a closed caption says, whether the local user said it, and whether it should still be
 /// shown.
+@immutable
 final class VoiceCaption {
   /// Creates a closed caption showing [text] for the user or agent.
   const VoiceCaption({required this.text, required this.isUser, this.isVisible = true});
@@ -59,7 +61,7 @@ final class VoiceCaptionTracker {
   final Duration Function() _elapsed;
   VoiceCaption? _current;
   String? _lastText;
-  bool _lastIsUser = false;
+  var _lastIsUser = false;
   String? _turnId;
   Duration _spoken = Duration.zero;
   Duration? _lastAudible;

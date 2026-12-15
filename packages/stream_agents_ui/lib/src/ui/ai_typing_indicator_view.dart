@@ -1,18 +1,19 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'ai_theme.dart';
+import 'ai_translations.dart';
 
 /// Live-region status indicator shown while the agent is thinking or running skills.
 class AITypingIndicatorView extends StatefulWidget {
   /// Creates an [AITypingIndicatorView].
-  const AITypingIndicatorView({super.key, this.text = 'Thinking…', this.padding});
+  const AITypingIndicatorView({super.key, this.text, this.padding});
 
-  /// Human-readable activity text (e.g. `'Thinking…'` or `'Working on search'`).
-  final String text;
+  /// Human-readable activity text, such as `'Working on search'`. Defaults to
+  /// [AITranslations.thinking].
+  final String? text;
 
   /// Optional outer padding.
   final EdgeInsetsGeometry? padding;
@@ -23,7 +24,7 @@ class AITypingIndicatorView extends StatefulWidget {
 
 class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
+  late final _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
   );
@@ -35,7 +36,7 @@ class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
     if (reduceMotion) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
-      unawaited(_controller.repeat());
+      _controller.repeat();
     }
   }
 
@@ -51,10 +52,11 @@ class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
     final color = aiTheme.textSecondaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
     final accent = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final text = widget.text ?? AITranslations.of(context).thinking;
 
     return Semantics(
       liveRegion: true,
-      label: widget.text,
+      label: text,
       child: Padding(
         padding: widget.padding ?? const EdgeInsets.symmetric(vertical: 6),
         child: Row(
@@ -64,7 +66,7 @@ class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
             _PulsingDots(controller: _controller, color: accent, reduceMotion: reduceMotion),
             Flexible(
               child: Text(
-                widget.text,
+                text,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w500),
