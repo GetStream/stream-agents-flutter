@@ -111,6 +111,20 @@ void main() {
       },
     );
 
+    test(
+      'starting on a chat whose agent is already on the call does not start voice again',
+      () async {
+        final chat = await agents.chat();
+        await chat.startVoice();
+        final controller = VoiceController.attached(openSession: () async => chat);
+        addTearDown(controller.dispose);
+
+        await controller.start();
+
+        expect(router.voiceStartedIds, ['s1']);
+      },
+    );
+
     test('leaving after voice stopped on another device does not stop voice again', () async {
       final chat = await agents.chat();
       final controller = VoiceController.attached(openSession: () async => chat);
