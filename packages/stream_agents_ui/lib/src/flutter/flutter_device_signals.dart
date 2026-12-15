@@ -33,10 +33,7 @@ void initStreamAgentsFlutter() {
 abstract final class StreamAgentsFlutter {
   /// Registers Flutter platform bridges (such as [AppAndNetwork] device signals, and the
   /// device's timezone for the sessions it opens) if not already customized.
-  static void ensureInitialized() {
-    ensureFlutterDeviceSignals();
-    ensureFlutterDeviceTimezone();
-  }
+  static void ensureInitialized() => initStreamAgentsFlutter();
 }
 
 /// What Flutter says of the app's lifecycle, and connectivity_plus of the network.

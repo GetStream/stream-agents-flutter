@@ -10,6 +10,7 @@ Future<String?> noDeviceTimezone() async => null;
 
 /// [identifier] when it reads as an IANA zone, a region and a place such as `Europe/Amsterdam`, or
 /// UTC under either of its names, and null when it does not: a device set to a bare offset, such as
-/// `GMT+05:30`, names no zone the router knows, and the router refuses the session with it.
+/// `GMT+05:30`, names no zone the router knows, and the router refuses the session with it. A
+/// legacy name with no region, such as `Japan` or `EST`, is dropped too.
 String? ianaZone(String identifier) =>
     identifier.contains('/') || identifier == 'UTC' || identifier == 'GMT' ? identifier : null;
