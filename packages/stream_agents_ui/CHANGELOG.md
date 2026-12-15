@@ -22,6 +22,9 @@
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
   attached photo and its remove button, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
+- `AIMarkdownImageLoading` (`never`, the default, `hosts`, `custom`; HTTPS only) and an
+  `imageLoading` parameter on `AgentSessionView`, `MessageList`, `AssistantMessageItem`,
+  `StreamingMessageView` and `AIMarkdownBody`.
 
 🔄 Changed
 
@@ -34,6 +37,8 @@
   "Authorization didn't complete. Please try again."
 - An approval the agent gave no title reads the tool's name, or "Approve action" without one,
   rather than "Allow … ?".
+- A reply's Markdown loads no image unless `imageLoading` allows it: each other one shows as an
+  "Image: …" link to its address, or as text when that is not a web address.
 
 ## 0.9.0
 
