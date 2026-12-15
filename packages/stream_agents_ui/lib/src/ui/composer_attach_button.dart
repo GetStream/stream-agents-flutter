@@ -256,7 +256,8 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
     final top = target.localToGlobal(Offset.zero, ancestor: overlay).dy;
     final above = top - gap - room.top;
     final below = room.bottom - (top + target.size.height) - gap;
-    return below > above
+    // A field taller than the room leaves none either side, and the menu then opens above.
+    return below > 0 && below > above
         ? (opensDown: true, maxHeight: below)
         : (opensDown: false, maxHeight: math.max(0, above));
   }
