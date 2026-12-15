@@ -37,7 +37,7 @@ abstract final class DeviceTools {
     description:
         "The person's current date, local time, timezone and language. Call it "
         'before answering anything that depends on today or the time.',
-    parameters: AgentTool.strings({}),
+    parameters: const {},
     run: (_) async {
       final now = DateTime.now();
       final zone = (await FlutterTimezone.getLocalTimezone()).identifier;
@@ -53,13 +53,12 @@ abstract final class DeviceTools {
     description:
         'Where the person is: their street, neighbourhood and city. Only call it '
         'when the answer depends on where they are, such as the weather or places nearby.',
-    parameters: AgentTool.strings(
-      {'reason': 'why you need it, in a few words they would recognise'},
-      required: ['reason'],
-    ),
+    parameters: const {
+      'reason': ToolParam.string('why you need it, in a few words they would recognise'),
+    },
     displayTitle: 'Checking where you are',
     approval: const ToolApproval(
-      title: 'Share your location?',
+      'Share your location?',
       message: 'Juno gets your street and city, once.',
       reasonArgument: 'reason',
       allowTitle: 'Share',
@@ -92,13 +91,10 @@ abstract final class DeviceTools {
   static final _events = AgentTool(
     name: 'list_events',
     description: "The events on the person's calendar for one day.",
-    parameters: AgentTool.strings(
-      {'day': 'the day as YYYY-MM-DD, in their timezone'},
-      required: ['day'],
-    ),
+    parameters: const {'day': ToolParam.string('the day as YYYY-MM-DD, in their timezone')},
     displayTitle: 'Checking your calendar',
-    run: (arguments) async {
-      final day = '${arguments['day'] ?? ''}';
+    run: (args) async {
+      final day = args.stringOrNull('day') ?? '';
       if (parseDay(day) == null) {
         throw const ToolFailure('The day has to be a date like 2026-10-16.');
       }
@@ -124,29 +120,23 @@ abstract final class DeviceTools {
         ? "Adds a reminder to the person's Reminders, with an alert when it is due."
         : "Adds a reminder to the person's calendar, with an alert when it is due.",
     parameters: {
-      'type': 'object',
-      'properties': {
-        'title': {'type': 'string', 'description': 'what to remind them of, such as Call mum'},
-        'due': {
-          'type': 'string',
-          'description': Platform.isIOS
-              ? 'when, as an ISO 8601 date and time with their UTC offset, such as '
-                    '2026-10-16T18:00:00+02:00. Leave it out for no due time.'
-              : 'when, as an ISO 8601 date and time with their UTC offset, such as '
-                    '2026-10-16T18:00:00+02:00.',
-        },
-        'summary': {
-          'type': 'string',
-          'description':
-              'the reminder and its time as they would read it, such as Call mum, '
-              'today at 6pm',
-        },
-      },
-      'required': ['title', if (!Platform.isIOS) 'due', 'summary'],
+      'title': const ToolParam.string('what to remind them of, such as Call mum'),
+      'due': ToolParam.string(
+        Platform.isIOS
+            ? 'when, as an ISO 8601 date and time with their UTC offset, such as '
+                  '2026-10-16T18:00:00+02:00. Leave it out for no due time.'
+            : 'when, as an ISO 8601 date and time with their UTC offset, such as '
+                  '2026-10-16T18:00:00+02:00.',
+        required: !Platform.isIOS,
+      ),
+      'summary': const ToolParam.string(
+        'the reminder and its time as they would read it, such as Call mum, '
+        'today at 6pm',
+      ),
     },
     displayTitle: 'Adding a reminder',
     approval: ToolApproval(
-      title: 'Add this reminder?',
+      'Add this reminder?',
       message: Platform.isIOS
           ? 'It goes in your Reminders, with an alert when it is due.'
           : 'It goes in your calendar, with an alert when it is due.',
@@ -154,10 +144,10 @@ abstract final class DeviceTools {
       allowTitle: 'Add reminder',
       declineTitle: 'Not now',
     ),
-    run: (arguments) async {
-      final title = '${arguments['title'] ?? ''}';
+    run: (args) async {
+      final title = args.stringOrNull('title') ?? '';
       if (title.isEmpty) throw const ToolFailure('A reminder needs a title.');
-      final dueText = '${arguments['due'] ?? ''}';
+      final dueText = args.stringOrNull('due') ?? '';
       final due = parseDue(dueText);
       // A due time that was given and does not read is refused rather than left out, or the
       // reminder would be added with no alert.
@@ -183,26 +173,23 @@ abstract final class DeviceTools {
     description:
         "Sends an email from the person's Gmail. Only call it once they have asked "
         'for it to be sent, after you have shown them the subject and the body.',
-    parameters: AgentTool.strings(
-      {
-        'to': 'who it is to: one or more email addresses, separated by commas',
-        'subject': 'the subject line',
-        'body': 'the email itself, in plain text',
-      },
-      required: ['to', 'subject', 'body'],
-    ),
+    parameters: const {
+      'to': ToolParam.string('who it is to: one or more email addresses, separated by commas'),
+      'subject': ToolParam.string('the subject line'),
+      'body': ToolParam.string('the email itself, in plain text'),
+    },
     displayTitle: 'Sending your email',
     approval: const ToolApproval(
-      title: 'Send this email?',
+      'Send this email?',
       message: 'Juno sends it from your Gmail, as you.',
       reasonArgument: 'to',
       allowTitle: 'Send',
       declineTitle: 'Not now',
     ),
-    run: (arguments) async {
-      final to = '${arguments['to'] ?? ''}';
-      final subject = '${arguments['subject'] ?? ''}';
-      final body = '${arguments['body'] ?? ''}';
+    run: (args) async {
+      final to = args.stringOrNull('to') ?? '';
+      final subject = args.stringOrNull('subject') ?? '';
+      final body = args.stringOrNull('body') ?? '';
       if (to.isEmpty || body.isEmpty) {
         throw const ToolFailure('An email needs someone to go to and a body.');
       }

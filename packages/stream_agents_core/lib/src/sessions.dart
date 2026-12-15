@@ -47,8 +47,10 @@ final class Sessions {
   /// holding the conversation and the socket is open, so a session that comes back is one
   /// already listening. With [SessionOptions.watch] false no socket is opened and no tool
   /// declared; its turns go through [AgentSession.responses].
-  Future<AgentSession> create([SessionOptions options = const SessionOptions()]) =>
-      _open(options, voice: options.startVoice);
+  Future<AgentSession> create({
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) => _open(options.withTools(tools), voice: options.startVoice);
 
   /// A page of this caller's conversations, the ones that ended included.
   ///

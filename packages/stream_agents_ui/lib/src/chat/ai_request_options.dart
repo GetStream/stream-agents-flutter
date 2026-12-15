@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
@@ -43,17 +45,53 @@ final class ComposerAttachment {
 
   final Future<Uint8List> Function()? _readBytes;
 
+  // What a loader has read, kept per attachment so its preview and its send read the file once.
+  // An attachment is immutable, so they live beside it rather than in it.
+  static final _reads = Expando<Future<Uint8List>>('ComposerAttachment reads');
+  static final _loaded = Expando<Uint8List>('ComposerAttachment loaded bytes');
+
   /// Reads the attachment bytes, returning [bytes] immediately if already in memory.
-  Future<Uint8List> readAsBytes() async {
-    if (bytes case final cached?) return cached;
-    if (_readBytes case final loader?) return loader();
-    return Uint8List(0);
+  ///
+  /// A loader runs once per attachment instance, not per equal attachment: later calls on the
+  /// same instance get what it read. A read that fails or reads no bytes is forgotten, so the
+  /// next call tries again.
+  Future<Uint8List> readAsBytes() {
+    if (bytes case final cached?) return Future.syncValue(cached);
+    final loader = _readBytes;
+    if (loader == null) return Future.syncValue(Uint8List(0));
+    if (_reads[this] case final reading?) return reading;
+    final reading = _read(loader);
+    _reads[this] = reading;
+    // Forgotten only once stored, so a loader that throws before its first await is retried too.
+    unawaited(
+      reading.then<void>(
+        (_) {},
+        onError: (Object _) {
+          if (identical(_reads[this], reading)) _reads[this] = null;
+        },
+      ),
+    );
+    return reading;
   }
+
+  Future<Uint8List> _read(Future<Uint8List> Function() loader) async {
+    final read = await loader();
+    if (read.isEmpty) throw const FormatException('The attachment read no bytes');
+    _loaded[this] = read;
+    return read;
+  }
+
+  /// [bytes], or what [readAsBytes] has read so far: what a preview can show without waiting.
+  @internal
+  Uint8List? get loadedBytes => bytes ?? _loaded[this];
 
   /// Converts this queued attachment into an optimistic [MessageAttachment] for display while
   /// sending.
-  MessageAttachment toMessageAttachment() =>
-      MessageAttachment.image(bytes: bytes, name: name.isEmpty ? null : name, mimeType: mimeType);
+  MessageAttachment toMessageAttachment() => MessageAttachment.image(
+    bytes: loadedBytes,
+    name: name.isEmpty ? null : name,
+    mimeType: mimeType,
+  );
 
   @override
   bool operator ==(Object other) =>

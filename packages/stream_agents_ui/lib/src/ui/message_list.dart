@@ -5,15 +5,17 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+
 import 'ai_markdown_body.dart';
-import 'ai_theme.dart';
+import 'ai_markdown_image_loading.dart';
 import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'session_empty_state.dart';
 import 'tool_calls_panel.dart';
 import 'user_message_item.dart';
 
@@ -34,6 +36,7 @@ class MessageList extends StatefulWidget {
     this.fenceBuilder,
     this.mathBuilder,
     this.codeHighlighter,
+    this.imageLoading = AIMarkdownImageLoading.never,
     this.useDollarDelimitersForMath = false,
     this.userMessageBuilder,
     this.assistantMessageBuilder,
@@ -66,6 +69,10 @@ class MessageList extends StatefulWidget {
   /// Optional syntax highlighter forwarded to `CodeBlockView`.
   final CodeHighlighter? codeHighlighter;
 
+  /// Which images in replies load, forwarded to `AIMarkdownBody`. Defaults to
+  /// [AIMarkdownImageLoading.never].
+  final AIMarkdownImageLoading imageLoading;
+
   /// Whether `$…$` and `$$…$$` are recognized as math delimiters.
   final bool useDollarDelimitersForMath;
 
@@ -97,7 +104,11 @@ class MessageList extends StatefulWidget {
   /// Optional footer widget displayed beneath the latest turn (or empty state).
   final Widget? footer;
 
-  /// Optional widget shown centered when the conversation has no messages or pending message.
+  /// Widget shown centered when the conversation has no messages or pending message.
+  ///
+  /// Defaults to [DefaultSessionEmptyState]. It scrolls once it is taller than the room it has, so
+  /// it is laid out with unbounded height: it cannot use [Expanded], [Spacer] or a [ListView] that
+  /// is not shrink-wrapped.
   final Widget? emptyContent;
 
   /// Space around the message turns.
@@ -121,7 +132,7 @@ class _MessageListState extends State<MessageList> {
   /// Cached built widgets for completed turns and unchanged messages so streaming tokens only
   /// rebuild the actively generating message.
   final _turnCache = <String, ({AIMessage? user, List<AIMessage> replies, Widget widget})>{};
-  final _messageCache = <String, ({AIMessage message, Widget widget})>{};
+  final _messageCache = <String, ({AIMessage message, bool isPending, Widget widget})>{};
 
   String? _anchorTurnId;
   String? _lastTurnId;
@@ -183,6 +194,7 @@ class _MessageListState extends State<MessageList> {
       oldWidget.fenceBuilder != widget.fenceBuilder ||
       oldWidget.mathBuilder != widget.mathBuilder ||
       oldWidget.codeHighlighter != widget.codeHighlighter ||
+      oldWidget.imageLoading != widget.imageLoading ||
       oldWidget.useDollarDelimitersForMath != widget.useDollarDelimitersForMath ||
       oldWidget.userMessageBuilder != widget.userMessageBuilder ||
       oldWidget.assistantMessageBuilder != widget.assistantMessageBuilder ||
@@ -312,9 +324,11 @@ class _MessageListState extends State<MessageList> {
     return turns;
   }
 
-  Widget _cachedUserMessage(BuildContext context, AIMessage userMsg) {
+  Widget _cachedUserMessage(BuildContext context, AIMessage userMsg, {required bool isPending}) {
     final cached = _messageCache[userMsg.id];
-    if (cached != null && cached.message == userMsg) return cached.widget;
+    if (cached != null && cached.message == userMsg && cached.isPending == isPending) {
+      return cached.widget;
+    }
 
     final built = KeyedSubtree(
       key: ValueKey<String>(userMsg.id),
@@ -323,10 +337,11 @@ class _MessageListState extends State<MessageList> {
           UserMessageItem(
             text: userMsg.text,
             attachments: userMsg.attachments,
+            isPending: isPending,
             onAttachmentTap: widget.onAttachmentTap,
           ),
     );
-    _messageCache[userMsg.id] = (message: userMsg, widget: built);
+    _messageCache[userMsg.id] = (message: userMsg, isPending: isPending, widget: built);
     return built;
   }
 
@@ -345,6 +360,7 @@ class _MessageListState extends State<MessageList> {
       mathBuilder: widget.mathBuilder,
       fenceBuilder: widget.fenceBuilder,
       codeHighlighter: widget.codeHighlighter,
+      imageLoading: widget.imageLoading,
       useDollarDelimitersForMath: widget.useDollarDelimitersForMath,
       showToolCalls: widget.showToolCalls,
       showReplyActions: widget.showReplyActions,
@@ -355,7 +371,7 @@ class _MessageListState extends State<MessageList> {
     );
     final inner = widget.assistantMessageBuilder?.call(context, reply, defaultView) ?? defaultView;
     final built = KeyedSubtree(key: ValueKey<String>(reply.id), child: inner);
-    _messageCache[reply.id] = (message: reply, widget: built);
+    _messageCache[reply.id] = (message: reply, isPending: false, widget: built);
     return built;
   }
 
@@ -385,7 +401,8 @@ class _MessageListState extends State<MessageList> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              if (turn.user case final userMsg?) _cachedUserMessage(context, userMsg),
+              if (turn.user case final userMsg?)
+                _cachedUserMessage(context, userMsg, isPending: turn.isPending),
               for (final reply in turn.replies)
                 if (reply.hasVisibleContent) _cachedAssistantMessage(context, reply, ctrl),
             ],
@@ -407,7 +424,8 @@ class _MessageListState extends State<MessageList> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          if (turn.user case final userMsg?) _cachedUserMessage(context, userMsg),
+          if (turn.user case final userMsg?)
+            _cachedUserMessage(context, userMsg, isPending: turn.isPending),
           for (final reply in turn.replies)
             if (reply.hasVisibleContent) _cachedAssistantMessage(context, reply, ctrl),
           if (showThinkingIndicator) const AITypingIndicatorView(),
@@ -474,7 +492,18 @@ class _MessageListState extends State<MessageList> {
           padding: widget.padding,
           child: Column(
             children: [
-              Expanded(child: Center(child: widget.emptyContent ?? const SizedBox.shrink())),
+              // Centered in the room left, and scrollable once it outgrows it, as when the
+              // composer grows taller than the room the empty state was laid out for.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                      child: Center(child: widget.emptyContent ?? const DefaultSessionEmptyState()),
+                    ),
+                  ),
+                ),
+              ),
               ?widget.footer,
             ],
           ),
@@ -500,7 +529,7 @@ class _MessageListState extends State<MessageList> {
               ? math.max<double>(0, viewportHeight - widget.padding.top - widget.padding.bottom)
               : 0.0;
 
-          final aiTheme = AITheme.of(context);
+          final colors = context.streamColorScheme;
           final scrollView = NotificationListener<ScrollStartNotification>(
             onNotification: (notification) {
               if (notification.dragDetails != null) _scrollGeneration++;
@@ -579,10 +608,8 @@ class _MessageListState extends State<MessageList> {
                     child: FloatingActionButton.small(
                       heroTag: null,
                       tooltip: AITranslations.of(context).scrollToLatest,
-                      backgroundColor:
-                          aiTheme.surfaceColor ?? Theme.of(context).colorScheme.surface,
-                      foregroundColor:
-                          aiTheme.textPrimaryColor ?? Theme.of(context).colorScheme.onSurface,
+                      backgroundColor: colors.backgroundSurface,
+                      foregroundColor: colors.textPrimary,
                       elevation: 2,
                       onPressed: _scrollToBottomAnimated,
                       child: const Icon(Icons.keyboard_arrow_down_rounded),

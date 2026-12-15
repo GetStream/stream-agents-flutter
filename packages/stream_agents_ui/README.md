@@ -85,7 +85,7 @@ build a completely bespoke UI without ever wiring raw WebSockets, Stream Chat ch
 `AgentSessionController` owns the full lifecycle of a conversation and exposes reactive
 `ValueListenable`s (`messages`, `pendingMessage`, `status`, `activity`, `hasOlderMessages`,
 `isLoadingOlderMessages`, `ratings`, `toolApprovalStates`, `toolAuthorizationStates`) and `composer`
-(`MessageComposerController`) synchronously on frame 1 — with zero external UI kit dependencies:
+(`MessageComposerController`) synchronously on frame 1:
 
 - **Eager mode** (`lazy: false`, default): opens the session on construction (set `autoOpen: false`
   to defer until `open()` is called explicitly).
@@ -183,19 +183,21 @@ the screen:
   `AITypingIndicatorView`, `OfflineBanner`, and `SessionErrorState`.
 - **Zero-network previews & tests**: instantiate `AgentSessionController.preview(...)` to drive any
   chat widget in Flutter `@Preview` entries and widget tests without a backend.
-- **Unified theming (`AITheme`)**: register `AITheme` inside `ThemeData.extensions` or call
-  `AITheme.light()` / `.dark()` / `.brand(primary: ...)` with `.toThemeData()` to configure
-  Material 3 and `AITheme` in one place:
+- **Theming**: the widgets are drawn with Stream's design tokens, from the `StreamTheme` on
+  `ThemeData.extensions` (re-exported here), or its defaults for the app's brightness when there
+  is none. Set your brand on its color scheme, and adjust a component, such as the composer,
+  with `AITheme`:
 
 ```dart
 MaterialApp(
-  theme: AITheme.brand(
-    primary: const Color(0xFF005FFF),
-  ).toThemeData(),
-  darkTheme: AITheme.brand(
-    primary: const Color(0xFF4586FF),
-    brightness: Brightness.dark,
-  ).toThemeData(),
+  theme: ThemeData(
+    extensions: [
+      StreamTheme(
+        colorScheme: StreamColorScheme.light().copyWith(accentPrimary: const Color(0xFF6C5CE7)),
+      ),
+      const AITheme(composerTheme: ComposerThemeData(borderColor: Color(0xFFE5E7EB))),
+    ],
+  ),
   home: myHome,
 );
 ```
@@ -217,23 +219,23 @@ class OrderLookup {
 final lookupOrder = AgentTool.typed<OrderLookup>(
   name: 'lookup_order',
   description: "Look up one of the caller's orders by order number.",
-  parameters: AgentTool.strings({'order_id': 'The order number'}, required: ['order_id']),
+  parameters: const {'order_id': ToolParam.string('The order number')},
   displayTitle: 'Checking order status',
   executor: ToolExecutor.client,
   approval: const ToolApproval(
-    title: 'Look up your order?',
+    'Look up your order?',
     message: 'Shares order details from this device with the assistant.',
     allowTitle: 'Allow',
     declineTitle: 'Not now',
   ),
   fromJson: OrderLookup.fromJson,
-  run: (args) async => orders.find(args.orderId),
+  run: (args) => orders.find(args.orderId),
 );
 
 final inspectReceipt = AgentTool.typedWithPictures<OrderLookup>(
   name: 'inspect_receipt',
   description: 'Capture and send a photo of the paper receipt.',
-  parameters: AgentTool.strings({'order_id': 'The order number'}, required: ['order_id']),
+  parameters: const {'order_id': ToolParam.string('The order number')},
   fromJson: OrderLookup.fromJson,
   run: (args) async => ToolOutput(
     text: 'Receipt for ${args.orderId}',

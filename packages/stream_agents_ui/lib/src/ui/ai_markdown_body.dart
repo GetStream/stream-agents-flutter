@@ -2,7 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
+import 'ai_markdown_image_loading.dart';
 import 'ai_math_view.dart';
 import 'ai_theme.dart';
 import 'code_block_view.dart';
@@ -40,6 +42,8 @@ void debugClearFenceCaches() => _fenceCache.clear();
 /// * Framed [CodeBlockView] widgets wrapped in an LRU [RepaintBoundary] cache so streaming ticks
 ///   never repaint finished code fences above the growing text.
 /// * Optional [fenceBuilder] hook for custom fenced blocks such as interactive charts.
+/// * No image loaded unless [imageLoading] allows it: each other one is a link to its address, or
+///   plain text when that is not a web address.
 class AIMarkdownBody extends StatefulWidget {
   /// Creates an [AIMarkdownBody].
   const AIMarkdownBody({
@@ -52,6 +56,7 @@ class AIMarkdownBody extends StatefulWidget {
     this.fenceBuilder,
     this.useDollarDelimitersForMath = false,
     this.codeHighlighter,
+    this.imageLoading = AIMarkdownImageLoading.never,
   });
 
   /// Markdown source text to render.
@@ -80,6 +85,11 @@ class AIMarkdownBody extends StatefulWidget {
   /// Optional syntax highlighter forwarded to [CodeBlockView].
   final CodeHighlighter? codeHighlighter;
 
+  /// Which images load. Defaults to [AIMarkdownImageLoading.never]. Each other image is a link to
+  /// its address, which [onTapLink] receives when it is tapped, or plain text when that is not a web
+  /// address.
+  final AIMarkdownImageLoading imageLoading;
+
   @override
   State<AIMarkdownBody> createState() => _AIMarkdownBodyState();
 }
@@ -99,7 +109,8 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
   @override
   void didUpdateWidget(covariant AIMarkdownBody oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.useDollarDelimitersForMath != oldWidget.useDollarDelimitersForMath) {
+    if (widget.useDollarDelimitersForMath != oldWidget.useDollarDelimitersForMath ||
+        widget.imageLoading != oldWidget.imageLoading) {
       _configGeneration++;
       _rebuildParserConfig();
     }
@@ -117,6 +128,8 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
       MathBlockSyntax(useDollarDelimiters: widget.useDollarDelimitersForMath),
     ];
     _inlineSyntaxes = <md.InlineSyntax>[
+      imageLoadingSyntax(() => widget.imageLoading),
+      linkSyntax(),
       md.CodeSyntax(),
       MathInlineSyntax(useDollarDelimiters: widget.useDollarDelimitersForMath),
     ];
@@ -124,39 +137,38 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
 
   static MarkdownStyleSheet _defaultStyleSheet(BuildContext context) {
     final aiTheme = AITheme.of(context);
-    final body =
-        aiTheme.assistantTextStyle ??
-        TextStyle(color: aiTheme.textPrimaryColor, fontSize: 15, height: 1.5);
-    final textPrimary = aiTheme.textPrimaryColor ?? Theme.of(context).colorScheme.onSurface;
-    final border = aiTheme.borderColor ?? Theme.of(context).colorScheme.outline;
-    final subtle = aiTheme.surfaceSubtleColor ?? Theme.of(context).colorScheme.surfaceContainerLow;
-    final primary = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
+    final colors = context.streamColorScheme;
+    final body = TextStyle(
+      color: colors.textPrimary,
+      fontSize: 15,
+      height: 1.5,
+    ).merge(aiTheme.assistantTextStyle);
 
     return MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
       p: body,
-      a: TextStyle(color: primary, decoration: TextDecoration.underline),
+      a: TextStyle(color: colors.accentPrimary, decoration: TextDecoration.underline),
       code: body.copyWith(
         fontFamily: 'monospace',
         fontSize: (body.fontSize ?? 15) * 0.88,
-        backgroundColor: subtle,
+        backgroundColor: colors.backgroundSurfaceSubtle,
       ),
-      h1: body.copyWith(fontSize: 22, fontWeight: FontWeight.w600, color: textPrimary),
-      h2: body.copyWith(fontSize: 19, fontWeight: FontWeight.w600, color: textPrimary),
-      h3: body.copyWith(fontSize: 17, fontWeight: FontWeight.w600, color: textPrimary),
-      h4: body.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: textPrimary),
-      h5: body.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: textPrimary),
-      h6: body.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary),
+      h1: body.copyWith(fontSize: 22, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h2: body.copyWith(fontSize: 19, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h3: body.copyWith(fontSize: 17, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h4: body.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h5: body.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h6: body.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: colors.textPrimary),
       listBullet: body,
-      tableHead: body.copyWith(fontWeight: FontWeight.w600, color: textPrimary),
+      tableHead: body.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
       tableBody: body,
-      tableBorder: TableBorder.all(color: border),
-      blockquote: body.copyWith(color: aiTheme.textSecondaryColor),
+      tableBorder: TableBorder.all(color: colors.borderDefault),
+      blockquote: body.copyWith(color: colors.textSecondary),
       blockquoteDecoration: BoxDecoration(
-        color: subtle,
-        border: BorderDirectional(start: BorderSide(color: border, width: 3)),
+        color: colors.backgroundSurfaceSubtle,
+        border: BorderDirectional(start: BorderSide(color: colors.borderDefault, width: 3)),
       ),
       horizontalRuleDecoration: BoxDecoration(
-        border: Border(top: BorderSide(color: border)),
+        border: Border(top: BorderSide(color: colors.borderDefault)),
       ),
     );
   }
