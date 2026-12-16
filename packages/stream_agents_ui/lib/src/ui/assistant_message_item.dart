@@ -85,7 +85,7 @@ class AssistantMessageItem extends StatelessWidget {
   final bool showReplyActions;
 
   /// Optional custom builder replacing the default [AIReplyActionsView].
-  final Widget Function(BuildContext context, AIMessage message)? replyActionsBuilder;
+  final Widget Function(BuildContext context, ReplyActionsOptions options)? replyActionsBuilder;
 
   /// Current rating for [message], falling back to `controller?.ratingOf(message.id)`.
   final AIMessageRating? rating;
@@ -151,28 +151,38 @@ class AssistantMessageItem extends StatelessWidget {
         (message.text.trim().isNotEmpty || generatedUI != null);
 
     Widget buildActions() {
-      if (replyActionsBuilder case final custom?) {
-        return custom(context, message);
+      Widget actions(AIMessageRating? rating) {
+        if (replyActionsBuilder case final custom?) {
+          return custom(
+            context,
+            ReplyActionsOptions(
+              message: message,
+              actions: onRegenerate == null && effectiveOnRate == null
+                  ? null
+                  : AIReplyActions(
+                      rating: rating,
+                      onRegenerate: onRegenerate,
+                      onRate: effectiveOnRate,
+                    ),
+            ),
+          );
+        }
+        return AIReplyActionsView(
+          text: message.text,
+          rating: rating,
+          onRate: effectiveOnRate,
+          onShare: onShare,
+          onRegenerate: onRegenerate,
+        );
       }
+
       if (rating == null && controller != null) {
         return ValueListenableBuilder<Map<String, AIMessageRating>>(
           valueListenable: controller!.ratings,
-          builder: (context, ratings, _) => AIReplyActionsView(
-            text: message.text,
-            rating: ratings[message.id],
-            onRate: effectiveOnRate,
-            onShare: onShare,
-            onRegenerate: onRegenerate,
-          ),
+          builder: (context, ratings, _) => actions(ratings[message.id]),
         );
       }
-      return AIReplyActionsView(
-        text: message.text,
-        rating: rating,
-        onRate: effectiveOnRate,
-        onShare: onShare,
-        onRegenerate: onRegenerate,
-      );
+      return actions(rating);
     }
 
     return Column(
