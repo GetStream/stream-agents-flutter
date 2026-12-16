@@ -23,3 +23,6 @@ coverage/
 # example apps keep their lock.
 packages/**/pubspec.lock
 examples/widgetbook/pubspec.lock
+
+# Local screenshots
+.claude-shots/

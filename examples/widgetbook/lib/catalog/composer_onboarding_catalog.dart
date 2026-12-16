@@ -54,16 +54,17 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                 enabled: enabled,
                 hintText: hintText,
                 isDictating: isDictating,
-                trailing: showVoice
-                    ? IconButton.filled(
+                trailingBuilder: showVoice
+                    ? (context, _) => IconButton.filled(
                         tooltip: 'Start voice',
                         onPressed: () => showPreviewAction(context, 'Start voice tapped'),
                         icon: const Icon(Icons.graphic_eq_rounded),
                       )
                     : null,
                 onDictate: () => showPreviewAction(context, 'Dictate toggled'),
+                enableAttachments: showAttachments,
                 onPickAttachments: showAttachments
-                    ? (_) async => [
+                    ? (_, _) async => [
                         ComposerAttachment.fromBytes(
                           name: 'parcel-photo.png',
                           bytes: previewSamplePngBytes,
@@ -107,7 +108,7 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                 'Sent "${text.trim()}" (${attachments.length} attachment, option: ${option?.id})',
               ),
               onStop: () => showPreviewAction(context, 'Stop generating tapped'),
-              trailing: IconButton.filled(
+              trailingBuilder: (context, _) => IconButton.filled(
                 tooltip: 'Start voice',
                 onPressed: () => showPreviewAction(context, 'Voice tapped'),
                 icon: const Icon(Icons.graphic_eq_rounded),

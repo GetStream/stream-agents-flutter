@@ -23,7 +23,6 @@ dependencies:
   geocoding: ^5.0.0
   geolocator: ^14.1.2
   http: ^1.6.0
-  image_picker: ^1.2.0
   intl: ^0.20.2
   # The calendar, the camera and the microphone, asked for on Android the first time they are
   # needed. iOS asks by itself when they are first used.

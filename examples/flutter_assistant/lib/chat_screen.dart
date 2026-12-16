@@ -4,7 +4,6 @@ import 'dart:ui' show ImageFilter;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_core_flutter/core.dart';
 
@@ -76,27 +75,6 @@ class _ChatScreenState extends State<ChatScreen> {
         builder: (context) => VoiceScreen(chat: _chat),
       ),
     );
-  }
-
-  /// Picks photos from the library for the next message, up to what the composer still takes.
-  ///
-  /// Each photo is read only when it is shown or sent, so picking many large ones stays quick.
-  Future<List<ComposerAttachment>?> _pickPhotos(BuildContext context) async {
-    final room = _composer.maxAttachments - _composer.attachments.length;
-    if (room <= 0) return null;
-    final picker = ImagePicker();
-    final files = room == 1
-        ? [?await picker.pickImage(source: ImageSource.gallery)]
-        : await picker.pickMultiImage(limit: room);
-    return [
-      for (final file in files)
-        ComposerAttachment.fromLoader(
-          name: file.name,
-          path: file.path,
-          mimeType: file.mimeType,
-          readBytes: file.readAsBytes,
-        ),
-    ];
   }
 
   String? _failureText(AgentSessionSnapshot snapshot, String? toolFailure) =>
@@ -266,16 +244,42 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: MessageComposer(
                   session: _chat.controller,
                   safeArea: false,
-                  onPickAttachments: _pickPhotos,
-                  trailing: StreamButton.icon(
-                    tooltip: 'Talk to Juno',
-                    onPressed: _talk,
-                    icon: const Icon(Icons.graphic_eq),
-                  ),
+                  trailingBuilder: (context, _) => _VoiceButton(onPressed: _talk),
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The button into voice, in the send button's place while there is nothing to send, and in its
+/// size and colors so the two swap without a jump.
+class _VoiceButton extends StatelessWidget {
+  const _VoiceButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.streamColorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(0, 6, 6, 6),
+      child: Tooltip(
+        message: 'Talk to Juno',
+        child: Material(
+          color: colors.accentPrimary,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox.square(
+              dimension: 36,
+              child: Icon(Icons.graphic_eq, size: 20, color: colors.textOnAccent),
+            ),
+          ),
         ),
       ),
     );

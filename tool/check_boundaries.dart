@@ -32,7 +32,9 @@ void main() {
         'chat': ['stream_chat', 'image'],
         'flutter': ['connectivity_plus'],
         'ui': [
+          'device_info_plus',
           'flutter_markdown_plus',
+          'image_picker',
           'markdown',
           'stream_core_flutter',
           'theme_extensions_builder_annotation',
