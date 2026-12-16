@@ -58,6 +58,7 @@ Row(
 
 - `MessageComposer` dictates with the device's speech recognizer, through `speech_to_text`: a microphone button in its field, before the send button, starts and stops it. While it listens, the field shows a waveform of the microphone in place of the text, a button that cancels the dictation and puts the text back in place of the `+` button, and the stop and send buttons. What is heard goes after the text. Stop shows "Transcribing…" until the last of what was heard comes in, then the field with it; Send does the same, then sends it all. Set `enableVoiceDictation: false`, on `MessageComposer` or `AgentSessionView`, to show no microphone button. It recognizes the device's language and stops after the platform's default pause; to set a `locale` or a `silenceTimeout`, build `MessageComposerDictationButton.fromProps(props, locale: …, silenceTimeout: …)` in the new `inputTrailingBuilder`. The static `DictationController.requestPermission()` asks for the permissions ahead of the first dictation.
 - `MessageComposer.onDictate` and `isDictating`, and `AgentSessionView`'s, are gone with the built-in dictation.
+- `MessageComposer.allowSendWhileGenerating` is gone: while the agent replies, the send button's place always holds the stop button.
 - An app declares why it dictates, even one that sets `enableVoiceDictation: false`, as the speech recognizer is still linked: `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in its iOS and macOS `Info.plist`, which iOS requires before it asks, plus the `com.apple.security.device.audio-input` entitlement on macOS, and `RECORD_AUDIO` and a `<queries>` entry for `android.speech.RecognitionService` in its Android manifest.
 - `AgentSessionView` floats the composer, suggestions and error banner over the conversation, which scrolls on beneath them. A list from `messageListBuilder` keeps clear of them with `MediaQuery.paddingOf(context).bottom`.
 - `MessageList` adds the bottom of `MediaQuery.padding` on top of its `padding`, so its last turn keeps clear of a composer floating over it. Unlike a `ListView`, which uses that padding only in place of a null `padding`, it adds it to an explicit one too. Above a composer in a `Column`, wrap the `MessageList` in `MediaQuery.removePadding`, or it keeps the bottom safe area clear twice:
@@ -190,7 +191,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 - `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
-- `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded. With `allowSendWhileGenerating`, there is no stop button.
+- `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded.
+- `MessageComposer`'s `+` button opens its menu while the agent replies too, so photos and a chat option can go with the next message as it is written.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
 - `MessageList` and `AgentSessionView` show `DefaultSessionEmptyState` before the first message,

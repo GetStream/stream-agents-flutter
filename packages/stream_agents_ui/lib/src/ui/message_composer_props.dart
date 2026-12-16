@@ -27,7 +27,6 @@ final class MessageComposerComponentProps {
     required this.dictation,
     this.onPickAttachments,
     this.enabled = true,
-    this.allowSendWhileGenerating = false,
   });
 
   // The one place that copies the fields, so a field added later reaches every slot's props.
@@ -38,8 +37,7 @@ final class MessageComposerComponentProps {
       focusNode = props.focusNode,
       dictation = props.dictation,
       onPickAttachments = props.onPickAttachments,
-      enabled = props.enabled,
-      allowSendWhileGenerating = props.allowSendWhileGenerating;
+      enabled = props.enabled;
 
   /// The composer's text, photos and chosen chat option, and whether the agent is replying.
   final MessageComposerController controller;
@@ -62,19 +60,15 @@ final class MessageComposerComponentProps {
   /// Whether the composer takes input, such as while its session can send.
   final bool enabled;
 
-  /// Whether a message can be sent while the agent is replying, in which case the composer shows
-  /// no stop button. The attach menu stays closed while the agent replies either way.
-  final bool allowSendWhileGenerating;
-
   /// Whether the send button does something: the composer is enabled, the agent isn't replying,
-  /// unless [allowSendWhileGenerating], it isn't transcribing a dictation, and it holds text or a
-  /// photo or is dictating. Sending while dictating stops the dictation, waits for the last of
-  /// what was heard, then sends it with the rest.
+  /// it isn't transcribing a dictation, and it holds text or a photo or is dictating. Sending
+  /// while dictating stops the dictation, waits for the last of what was heard, then sends it
+  /// with the rest.
   bool get canSend =>
       enabled &&
       dictation.status != DictationStatus.transcribing &&
       (controller.hasContent || dictation.isDictating) &&
-      (!controller.isGenerating || allowSendWhileGenerating);
+      !controller.isGenerating;
 }
 
 /// What a [MessageComposer] hands the widget at the start of its field.
