@@ -42,7 +42,7 @@ class SuggestionCard {
   final String actionTitle;
 
   /// What to ask the agent. [SuggestionCardDeck.onSelect] hands the card back when its button is
-  /// tapped, so send it from there.
+  /// tapped, so send it or put it in a composer from there.
   final String prompt;
 
   @override

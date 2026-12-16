@@ -101,14 +101,20 @@ class AgentSessionView extends StatelessWidget {
   /// Suggestions shown as a [SuggestionCardDeck] in the conversation's place before its first
   /// message, while one can be sent. While there are any, [suggestions] don't show.
   ///
-  /// The deck's header is the empty state, from [emptyBuilder]. Picking a card folds the deck
-  /// and sends its [SuggestionCard.prompt]. The cards blur away while the composer holds text or
-  /// photos, and while the default [MessageComposer] has focus: one from [messageComposerBuilder]
-  /// hides them only once it holds something.
+  /// The deck's header is the empty state, from [emptyBuilder]. Picking a card puts its
+  /// [SuggestionCard.prompt] in [AgentSessionController.composer], to send as it is or change
+  /// first, and focuses the default [MessageComposer]: one from [messageComposerBuilder] gets the
+  /// prompt without the focus. The card moves to the top and the others fade until the deck
+  /// closes, which takes the prompt and the focus back unless the prompt was changed.
+  ///
+  /// The cards blur away while the composer holds text or photos, and while the default
+  /// [MessageComposer] has focus: one from [messageComposerBuilder] hides them only once it holds
+  /// something.
   final List<SuggestionCard> suggestionCards;
 
   /// Whether the [suggestionCards] deck is open as a list, such as for a close button in
-  /// [topBarBuilder]'s bar. See [SuggestionCardDeck.controller].
+  /// [topBarBuilder]'s bar, which stays open while a picked card's prompt is in the composer. See
+  /// [SuggestionCardDeck.controller].
   ///
   /// Without one, the view keeps its own. Either way, the deck is folded once the conversation
   /// starts.
@@ -275,7 +281,12 @@ class AgentSessionView extends StatelessWidget {
   Widget build(BuildContext context) =>
       _SessionViewState(controller: controller, deck: suggestionCardsController, builder: _build);
 
-  Widget _build(BuildContext context, FocusNode composerFocus, ExpansibleController deck) {
+  Widget _build(
+    BuildContext context,
+    FocusNode composerFocus,
+    ExpansibleController deck,
+    ValueChanged<String> pick,
+  ) {
     final colors = context.streamColorScheme;
     final effectiveSuggestions = suggestionCards.isEmpty ? suggestions : null;
     final emptyContent = emptyBuilder?.call(context);
@@ -322,10 +333,7 @@ class AgentSessionView extends StatelessWidget {
               cards: suggestionCards,
               controller: deck,
               isComposing: composerFocus.hasFocus || controller.composer.hasContent,
-              onSelect: (card) {
-                deck.collapse();
-                _sendSuggestion(card.prompt);
-              },
+              onSelect: (card) => pick(card.prompt),
               header: Column(
                 mainAxisSize: MainAxisSize.min,
                 spacing: context.streamSpacing.md,
@@ -534,14 +542,19 @@ class AgentSessionView extends StatelessWidget {
   }
 }
 
-// What the view keeps between builds: the composer's focus, which hides the suggestion cards, and
-// whether the deck is open.
+// What the view keeps between builds: the composer's focus, which hides the suggestion cards,
+// whether the deck is open, and the prompt of the card picked from it.
 class _SessionViewState extends StatefulWidget {
   const _SessionViewState({required this.controller, required this.deck, required this.builder});
 
   final AgentSessionController controller;
   final ExpansibleController? deck;
-  final Widget Function(BuildContext context, FocusNode composerFocus, ExpansibleController deck)
+  final Widget Function(
+    BuildContext context,
+    FocusNode composerFocus,
+    ExpansibleController deck,
+    ValueChanged<String> pick,
+  )
   builder;
 
   @override
@@ -550,6 +563,7 @@ class _SessionViewState extends StatefulWidget {
 
 class _SessionViewStateState extends State<_SessionViewState> {
   final _composerFocus = FocusNode();
+  String? _pickedPrompt;
   ExpansibleController? _ownDeck;
   ExpansibleController get _deck => widget.deck ?? (_ownDeck ??= ExpansibleController());
 
@@ -557,6 +571,7 @@ class _SessionViewStateState extends State<_SessionViewState> {
   void initState() {
     super.initState();
     widget.controller.addListener(_foldOnceStarted);
+    _deck.addListener(_unpickOnClose);
   }
 
   @override
@@ -566,12 +581,42 @@ class _SessionViewStateState extends State<_SessionViewState> {
       oldWidget.controller.removeListener(_foldOnceStarted);
       widget.controller.addListener(_foldOnceStarted);
     }
+    if (oldWidget.deck != widget.deck) {
+      (oldWidget.deck ?? _ownDeck)?.removeListener(_unpickOnClose);
+      _deck.addListener(_unpickOnClose);
+    }
   }
 
-  // The deck gives way to the conversation, so it is folded for when it shows again.
+  void _pick(String prompt) {
+    _pickedPrompt = prompt;
+    widget.controller.composer.textEditingController.value = TextEditingValue(
+      text: prompt,
+      selection: TextSelection.collapsed(offset: prompt.length),
+    );
+    _composerFocus.requestFocus();
+  }
+
+  // A closed deck has no pick, so the picked prompt goes too, with the focus it gave the
+  // composer, unless the person changed it: the folded stack shows again.
+  void _unpickOnClose() {
+    if (_deck.isExpanded) return;
+    final composer = widget.controller.composer;
+    if (_pickedPrompt case final prompt? when composer.text == prompt) {
+      _composerFocus.unfocus();
+      composer.text = '';
+    }
+    _pickedPrompt = null;
+  }
+
+  // The deck gives way to the conversation, so it is folded for when it shows again. It also
+  // goes while nothing can be sent, such as offline, and folds without its pick: what the person
+  // has in the composer stays.
   void _foldOnceStarted() {
     final session = widget.controller;
     if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
+      _deck.collapse();
+    } else if (!session.canSend && _deck.isExpanded) {
+      _pickedPrompt = null;
       _deck.collapse();
     }
   }
@@ -579,13 +624,14 @@ class _SessionViewStateState extends State<_SessionViewState> {
   @override
   void dispose() {
     widget.controller.removeListener(_foldOnceStarted);
+    _deck.removeListener(_unpickOnClose);
     _composerFocus.dispose();
     _ownDeck?.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _composerFocus, _deck);
+  Widget build(BuildContext context) => widget.builder(context, _composerFocus, _deck, _pick);
 }
 
 class _DefaultConversationFooter extends StatelessWidget {

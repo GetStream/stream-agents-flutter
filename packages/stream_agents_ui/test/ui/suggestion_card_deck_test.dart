@@ -80,6 +80,28 @@ void main() {
     expect(picked, [cards[1]]);
   });
 
+  testWidgets('a picked card stays until the list is pulled down to fold it', (tester) async {
+    final picked = <SuggestionCard>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SuggestionCardDeck(cards: cards, onSelect: picked.add),
+        ),
+      ),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Summarize inbox'));
+    await tester.pumpAndSettle();
+    expect(picked, [cards[1]]);
+    expect(find.text('Summarize inbox').hitTestable(), findsNothing);
+
+    await tester.fling(find.byType(SuggestionCardDeck), const Offset(0, 500), 2000);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
+  });
+
   testWidgets('a screen reader opens the stack, and its controller closes it', (tester) async {
     final semantics = tester.ensureSemantics();
     final controller = ExpansibleController();
@@ -126,7 +148,7 @@ void main() {
     expect(controller.isExpanded, isFalse);
   });
 
-  testWidgets('in AgentSessionView, a card sends its prompt and gives way to the conversation', (
+  testWidgets('in AgentSessionView, a card fills the composer until the deck closes', (
     tester,
   ) async {
     final sent = <String>[];
@@ -155,11 +177,19 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Show suggestions'));
     await tester.pumpAndSettle();
-    expect(controller.isExpanded, isTrue);
     await tester.tap(find.text('Summarize inbox'));
     await tester.pumpAndSettle();
+    expect(preview.composer.text, 'Catch me up on my inbox');
+    expect(controller.isExpanded, isTrue);
+    expect(sent, isEmpty);
 
-    expect(sent, ['Catch me up on my inbox']);
+    controller.collapse();
+    await tester.pumpAndSettle();
+    expect(preview.composer.text, isEmpty);
+
+    controller.expand();
+    await preview.send('Catch me up on my inbox');
+    await tester.pumpAndSettle();
     expect(controller.isExpanded, isFalse);
     expect(find.byType(SuggestionCardDeck), findsNothing);
   });

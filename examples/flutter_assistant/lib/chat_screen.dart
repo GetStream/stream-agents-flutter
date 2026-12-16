@@ -7,7 +7,6 @@ import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import 'agent_chat.dart';
-import 'assistant.dart';
 import 'brand_theme.dart';
 import 'smooth_size.dart';
 import 'voice_screen.dart';
@@ -92,6 +91,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   final _composer = MessageComposerController(chatOptions: [_thinkHarder], maxAttachments: 10);
   final _composerFocus = FocusNode();
+  String? _pickedPrompt;
 
   late final _chat = AgentChat(
     widget.sessionId,
@@ -103,6 +103,27 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _chat.controller.addListener(_foldStartersOnceStarted);
+    widget.starters.addListener(_unpickOnClose);
+  }
+
+  void _pick(SuggestionCard card) {
+    _pickedPrompt = card.prompt;
+    _composer.textEditingController.value = TextEditingValue(
+      text: card.prompt,
+      selection: TextSelection.collapsed(offset: card.prompt.length),
+    );
+    _composerFocus.requestFocus();
+  }
+
+  // Closing the starters takes the picked prompt back out, with the focus it gave the composer,
+  // unless it was changed.
+  void _unpickOnClose() {
+    if (widget.starters.isExpanded) return;
+    if (_pickedPrompt case final prompt? when _composer.text == prompt) {
+      _composerFocus.unfocus();
+      _composer.text = '';
+    }
+    _pickedPrompt = null;
   }
 
   // The starters give way to the conversation, which the app bar's ✕ has no business closing.
@@ -116,6 +137,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _chat.controller.removeListener(_foldStartersOnceStarted);
+    widget.starters.removeListener(_unpickOnClose);
     _chat.dispose();
     _composer.dispose();
     _composerFocus.dispose();
@@ -178,11 +200,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     cards: _starters,
                     controller: widget.starters,
                     isComposing: _composerFocus.hasFocus || _composer.hasContent,
-                    header: const _Welcome(),
-                    onSelect: (card) {
-                      widget.starters.collapse();
-                      unawaited(_chat.controller.send(card.prompt));
-                    },
+                    header: const DefaultSessionEmptyState(),
+                    onSelect: _pick,
                   ),
                 )
               : NotificationListener<ScrollUpdateNotification>(
@@ -332,46 +351,6 @@ class _Frosted extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// What a new conversation shows before anything is said.
-class _Welcome extends StatelessWidget {
-  const _Welcome();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.streamColorScheme;
-    final text = context.streamTextTheme;
-    final spacing = context.streamSpacing;
-    return Padding(
-      padding: EdgeInsets.all(spacing.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: spacing.xs,
-        children: [
-          Icon(context.streamIcons.messageBubbles, size: 44, color: colors.accentPrimary),
-          Text(
-            _greeting,
-            style: text.headingMd.copyWith(color: colors.textPrimary),
-            textAlign: TextAlign.center,
-          ),
-          Text(
-            'Ask me anything, show me a photo, or tap the waveform to talk.',
-            style: text.bodyDefault.copyWith(color: colors.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
-  String get _greeting => 'Good ${_partOfDay(DateTime.now().hour)}, ${Assistant.userName}';
-
-  static String _partOfDay(int hour) {
-    if (hour < 12) return 'morning';
-    if (hour < 18) return 'afternoon';
-    return 'evening';
-  }
 }
 
 /// A failure above the composer: a tint of the error color with a hairline of it, the message, and

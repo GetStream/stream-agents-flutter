@@ -31,14 +31,19 @@ import 'suggestion_card_deck_morph.dart';
 /// ```dart
 /// SuggestionCardDeck(
 ///   cards: cards,
-///   onSelect: (card) => controller.send(card.prompt),
+///   onSelect: (card) => composer.text = card.prompt,
 ///   header: const DefaultSessionEmptyState(),
 /// )
 /// ```
 ///
+/// Tapping an open card, or its button, picks it, and hands it to [onSelect] at once, such as to
+/// put its prompt in a composer. The card moves to the top of the room without its button, and
+/// the header and the other cards fade, until the deck closes. While [isComposing], the picked
+/// card stays.
+///
 /// [AgentSessionView] shows one before the first message when given
-/// [AgentSessionView.suggestionCards]. Its colors and text styles are the design tokens of the
-/// Stream theme.
+/// [AgentSessionView.suggestionCards], and puts a picked card's prompt in its composer. Its colors
+/// and text styles are the design tokens of the Stream theme.
 class SuggestionCardDeck extends StatefulWidget {
   /// Creates a [SuggestionCardDeck] of [cards].
   const SuggestionCardDeck({
@@ -53,7 +58,8 @@ class SuggestionCardDeck extends StatefulWidget {
   /// The suggestions, the first in front of the folded stack.
   final List<SuggestionCard> cards;
 
-  /// Called with a card whose button is tapped, such as to send its [SuggestionCard.prompt].
+  /// Called with a card whose button is tapped, such as to send its [SuggestionCard.prompt] or put
+  /// it in a composer.
   final ValueChanged<SuggestionCard> onSelect;
 
   /// Shown above the cards, centred with the folded stack, and at the top of the open list.
@@ -131,6 +137,19 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
   // How far the content was scrolled when the deck started to close, so it scrolls back up as
   // the list folds.
   double? _foldFrom;
+  // How far the picked card has moved to the top, from 0 in its place in the list to 1 there.
+  late final AnimationController _pick = AnimationController(vsync: this);
+  // The header and the other cards fading out as a card is picked, and back as it is let go.
+  late final AnimationController _othersFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    reverseDuration: const Duration(milliseconds: 300),
+  );
+  late final _othersHidden = CurvedAnimation(parent: _othersFade, curve: Curves.easeOut);
+  // The card whose button was tapped, kept until the deck closes.
+  String? _pickedId;
+  // The picked card, or the one going back to its place in the list once the deck closes.
+  String? _movingId;
 
   @override
   void initState() {
@@ -147,6 +166,11 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
       (oldWidget.controller ?? _ownController)?.removeListener(_onExpansionChanged);
       _controller.addListener(_onExpansionChanged);
       _onExpansionChanged();
+    }
+    if (_movingId case final id? when !widget.cards.any((card) => card.id == id)) {
+      _pickedId = _movingId = null;
+      _pick.value = 0;
+      _othersFade.value = 0;
     }
     if (oldWidget.isComposing != widget.isComposing) {
       final target = widget.isComposing ? 1.0 : 0.0;
@@ -171,6 +195,9 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     _ownController?.dispose();
     _progress.dispose();
     _composing.dispose();
+    _pick.dispose();
+    _othersHidden.dispose();
+    _othersFade.dispose();
     _scroll.dispose();
     _pull.dispose();
     super.dispose();
@@ -181,7 +208,45 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     // A finger let go already set it going that way, at its own speed.
     if (open != _settlingOpen) _animate(open: open);
     if (!open && _scroll.hasClients && _scroll.offset > 0) _foldFrom = _scroll.offset;
+    if (!open) _unpick();
     setState(() {});
+  }
+
+  void _select(SuggestionCard card) {
+    if (_pickedId != null) return;
+    setState(() => _pickedId = _movingId = card.id);
+    _animatePick(1);
+    _othersFade.forward();
+    if (_scroll.hasClients && _scroll.offset > 0) {
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+    }
+    widget.onSelect(card);
+  }
+
+  void _unpick() {
+    if (_pickedId == null) return;
+    _pickedId = null;
+    _animatePick(0);
+    _othersFade.reverse();
+  }
+
+  void _animatePick(double target) {
+    unawaited(
+      _pick
+          .animateWith(
+            SpringSimulation(
+              target == 1 ? _openSpring : _closeSpring,
+              _pick.value,
+              target,
+              _pick.velocity,
+            ),
+          )
+          .whenComplete(() {
+            _pick.value = target;
+            // Back in its place, the card is one of the list again.
+            if (target == 0 && _pickedId == null && mounted) setState(() => _movingId = null);
+          }),
+    );
   }
 
   void _followFold() {
@@ -295,6 +360,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     final insetTop = metrics.padding.top;
     final insetBottom = metrics.padding.bottom + metrics.viewInsets.bottom;
     final expanded = _controller.isExpanded;
+    final picked = _pickedId != null;
     final cards = widget.cards;
     assert(
       cards.map((card) => card.id).toSet().length == cards.length,
@@ -309,7 +375,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
           onNotification: _onScroll,
           // Closes the open list for those who can't pull it down.
           child: Semantics(
-            onDismiss: expanded && !widget.isComposing ? _controller.collapse : null,
+            onDismiss: expanded && (picked || !widget.isComposing) ? _controller.collapse : null,
             child: GestureDetector(
               onVerticalDragStart: expanded || widget.isComposing ? null : _onLiftStart,
               onVerticalDragUpdate: expanded || widget.isComposing ? null : _onLiftUpdate,
@@ -324,7 +390,13 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
                 slivers: [
                   SliverToBoxAdapter(
                     child: AnimatedBuilder(
-                      animation: Listenable.merge([_progress, _composing, _pull]),
+                      animation: Listenable.merge([
+                        _progress,
+                        _composing,
+                        _pull,
+                        _pick,
+                        _othersFade,
+                      ]),
                       builder: (context, _) => _deck(
                         context,
                         cards: cards,
@@ -355,6 +427,11 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     final progress = _progress.value.clamp(0.0, 1.0);
     final composing = _composing.value.clamp(0.0, 1.0);
     final isOpen = progress > 0.999 && expanded;
+    final pick = _movingId == null ? 0.0 : _pick.value.clamp(0.0, 1.0);
+    final hide = _movingId == null ? 0.0 : _othersHidden.value;
+    final picked = _pickedId != null;
+    final movingIndex = cards.indexWhere((card) => card.id == _movingId);
+    final moving = movingIndex < 0 ? null : movingIndex;
     _syncPullAfterFrame();
     return _DeckLayout(
       progress: _progress.value,
@@ -364,27 +441,38 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
       insetTop: insetTop,
       insetBottom: insetBottom,
       hasHeader: widget.header != null,
-      headerGap: context.streamSpacing.xl,
+      // The design's gap above the suggestions, and their inset above the front card.
+      headerGap: context.streamSpacing.md + context.streamSpacing.sm,
       sidePadding: context.streamSpacing.md,
       measures: [for (final card in cards) _measure(card)],
       geometry: _geometry,
+      moving: moving,
+      pick: pick,
       children: [
-        widget.header ?? const SizedBox.shrink(),
+        IgnorePointer(
+          ignoring: picked,
+          child: ExcludeSemantics(
+            excluding: picked,
+            child: Opacity(opacity: 1 - hide, child: widget.header ?? const SizedBox.shrink()),
+          ),
+        ),
         // The first card paints last, over the ones behind it.
-        for (final (index, card) in cards.indexed.toList().reversed)
-          IgnorePointer(
-            ignoring: composing > 0,
-            child: _ComposingFade(
-              composing: composing,
-              child: _DeckCard(
-                card: card,
-                index: index,
-                progress: progress,
-                isOpen: isOpen,
-                isPressed: index == 0 && _pressed && progress == 0,
-                measure: _measure(card),
-                onSelect: () => widget.onSelect(card),
-              ),
+        for (var index = cards.length - 1; index >= 0; index--)
+          _pickedCard(
+            isMoving: index == moving,
+            picked: picked,
+            pick: pick,
+            hide: hide,
+            composing: composing,
+            child: _DeckCard(
+              card: cards[index],
+              index: index,
+              progress: progress,
+              isOpen: isOpen,
+              actionHidden: index == moving ? hide : 0,
+              isPressed: index == 0 && _pressed && progress == 0,
+              measure: _measure(cards[index]),
+              onSelect: () => _select(cards[index]),
             ),
           ),
         if (!expanded && !widget.isComposing)
@@ -406,6 +494,34 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
       ],
     );
   }
+}
+
+// A card as the pick leaves it: the picked one stays while the person writes, and the others
+// fade.
+Widget _pickedCard({
+  required bool isMoving,
+  required bool picked,
+  required double pick,
+  required double hide,
+  required double composing,
+  required Widget child,
+}) {
+  final fade = !isMoving
+      ? composing
+      : picked
+      ? 0.0
+      : composing * (1 - pick);
+  final hidden = !isMoving && (picked || hide > 0);
+  return IgnorePointer(
+    ignoring: fade > 0 || hidden,
+    child: ExcludeSemantics(
+      excluding: hidden,
+      child: Opacity(
+        opacity: isMoving ? 1 : 1 - hide,
+        child: _ComposingFade(composing: fade, child: child),
+      ),
+    ),
+  );
 }
 
 // What the deck's layout works out and the gestures read: how far the header goes between the
@@ -506,6 +622,7 @@ class _DeckCard extends StatelessWidget {
     required this.index,
     required this.progress,
     required this.isOpen,
+    required this.actionHidden,
     required this.isPressed,
     required this.measure,
     required this.onSelect,
@@ -515,6 +632,8 @@ class _DeckCard extends StatelessWidget {
   final int index;
   final double progress;
   final bool isOpen;
+  // How far the button has gone, from 0 to 1, as the card is picked.
+  final double actionHidden;
   final bool isPressed;
   final _CardMeasure measure;
   final VoidCallback onSelect;
@@ -584,6 +703,7 @@ class _DeckCard extends StatelessWidget {
             compactGap: spacing.md,
             fullGap: spacing.sm,
             fullSpacing: spacing.md,
+            actionHidden: actionHidden,
             children: [
               Opacity(
                 opacity: _headerOpacity,
@@ -631,12 +751,18 @@ class _DeckCard extends StatelessWidget {
               ),
               full(
                 IgnorePointer(
-                  ignoring: !isOpen,
-                  child: StreamButton(
-                    style: StreamButtonStyle.secondary,
-                    type: StreamButtonType.outline,
-                    onPressed: onSelect,
-                    child: Text(card.actionTitle),
+                  ignoring: !isOpen || actionHidden > 0,
+                  child: ExcludeSemantics(
+                    excluding: actionHidden > 0,
+                    child: Opacity(
+                      opacity: 1 - actionHidden,
+                      child: StreamButton(
+                        style: StreamButtonStyle.secondary,
+                        type: StreamButtonType.outline,
+                        onPressed: onSelect,
+                        child: Text(card.actionTitle),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -646,18 +772,26 @@ class _DeckCard extends StatelessWidget {
       ),
     );
 
-    return AnimatedScale(
-      scale: isPressed ? 0.97 : 1,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
-      child: Opacity(
-        opacity: _stackedOpacity,
-        // Narrowed from the bottom edge, the part that shows below the card in front.
-        child: LayoutBuilder(
-          builder: (context, constraints) => Transform.scale(
-            scale: inset > 0 && constraints.maxWidth > 0 ? 1 - 2 * inset / constraints.maxWidth : 1,
-            alignment: Alignment.bottomCenter,
-            child: face,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // The button reads the card to screen readers, and picks it.
+      excludeFromSemantics: true,
+      onTap: isOpen ? onSelect : null,
+      child: AnimatedScale(
+        scale: isPressed ? 0.97 : 1,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: Opacity(
+          opacity: _stackedOpacity,
+          // Narrowed from the bottom edge, the part that shows below the card in front.
+          child: LayoutBuilder(
+            builder: (context, constraints) => Transform.scale(
+              scale: inset > 0 && constraints.maxWidth > 0
+                  ? 1 - 2 * inset / constraints.maxWidth
+                  : 1,
+              alignment: Alignment.bottomCenter,
+              child: face,
+            ),
           ),
         ),
       ),
@@ -725,6 +859,7 @@ class _CardBody extends MultiChildRenderObjectWidget {
     required this.compactGap,
     required this.fullGap,
     required this.fullSpacing,
+    required this.actionHidden,
     required super.children,
   });
 
@@ -737,6 +872,8 @@ class _CardBody extends MultiChildRenderObjectWidget {
   final double fullGap;
   // Between the full card's header, body and button.
   final double fullSpacing;
+  // How far the button has gone, its room in the full card with it.
+  final double actionHidden;
 
   @override
   _RenderCardBody createRenderObject(BuildContext context) => _RenderCardBody()..update(this);
@@ -813,7 +950,11 @@ class _RenderCardBody extends RenderBox
     final fullTitleY = c.fullPadding + (fullHeader - fullTitleHeight) / 2;
     final fullBodyY = c.fullPadding + fullHeader + c.fullSpacing;
     final buttonY = fullBodyY + fullBodyHeight + c.fullSpacing;
-    final fullHeight = buttonY + button.size.height + c.fullPadding;
+    final fullHeight =
+        buttonY +
+        (button.size.height + c.fullSpacing) * (1 - c.actionHidden) -
+        c.fullSpacing +
+        c.fullPadding;
 
     double at(double compact, double full) => compact + (full - compact) * p;
     void place(RenderBox child, double x, double y) =>
@@ -878,6 +1019,8 @@ class _DeckLayout extends MultiChildRenderObjectWidget {
     required this.sidePadding,
     required this.measures,
     required this.geometry,
+    required this.moving,
+    required this.pick,
     required super.children,
   });
 
@@ -892,6 +1035,9 @@ class _DeckLayout extends MultiChildRenderObjectWidget {
   final double sidePadding;
   final List<_CardMeasure> measures;
   final _DeckGeometry geometry;
+  // The index of the card moving to the top or back, and how far it has gone.
+  final int? moving;
+  final double pick;
 
   @override
   _RenderDeck createRenderObject(BuildContext context) => _RenderDeck()..update(this);
@@ -936,7 +1082,6 @@ class _RenderDeck extends RenderBox
     final headerHeight = config.hasHeader ? header.size.height : 0.0;
     final gap = config.hasHeader ? config.headerGap : 0.0;
 
-    // The cards, last first.
     final cards = <RenderBox>[];
     var child = childAfter(header);
     for (var i = 0; i < count && child != null; i++) {
@@ -979,21 +1124,25 @@ class _RenderDeck extends RenderBox
       headerTop,
     );
     var cardsBottom = cardsTop;
+    double? pinnedBottom;
     for (var i = 0; i < cards.length; i++) {
       // Laid out last first.
       final index = count - 1 - i;
-      final frame = frames[index];
-      (cards[i].parentData! as _DeckParentData).offset = Offset(
-        config.sidePadding,
-        cardsTop + frame.y,
-      );
-      cardsBottom = math.max(cardsBottom, cardsTop + frame.y + cards[i].size.height);
+      var y = cardsTop + frames[index].y;
+      if (index == config.moving) {
+        y = lerpDouble(y, config.insetTop + _listTop - config.pull, config.pick)!;
+        pinnedBottom = y + cards[i].size.height;
+      }
+      (cards[i].parentData! as _DeckParentData).offset = Offset(config.sidePadding, y);
+      cardsBottom = math.max(cardsBottom, y + cards[i].size.height);
     }
     if (tapArea != null) {
       tapArea.layout(BoxConstraints.tight(Size(cardWidth, stackHeight)));
       (tapArea.parentData! as _DeckParentData).offset = Offset(config.sidePadding, cardsTop);
     }
 
+    // A picked card at the top is all there is: the faded cards below it don't scroll.
+    if (pinnedBottom != null) cardsBottom = lerpDouble(cardsBottom, pinnedBottom, config.pick)!;
     final contentBottom = lerpDouble(cardsBottom + config.pull + 24 * p, 0, config.composing)!;
     final height = math.max(config.insetTop + visible, contentBottom) + config.insetBottom;
     size = constraints.constrain(Size(width, height));
