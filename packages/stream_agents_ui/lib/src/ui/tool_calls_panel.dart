@@ -116,22 +116,18 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
     }
 
     final clock = widget.clock ?? DateTime.now;
-    final colors = context.streamColorScheme;
+    final spacing = context.streamSpacing;
 
     return Padding(
       padding: widget.padding,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.backgroundSurfaceSubtle,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colors.borderSubtle),
-        ),
+        decoration: ToolCallDefaults(context).containerDecoration,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
+            spacing: spacing.xs,
             children: [
               for (final call in widget.toolCalls)
                 _ToolCallRow(
@@ -165,12 +161,7 @@ class _ToolCallRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final elapsedStyle = TextStyle(
-      color: context.streamColorScheme.textTertiary,
-      fontSize: 12,
-      fontFamily: 'monospace',
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+    final elapsedStyle = ToolCallDefaults.durationStyleOf(context);
     Widget buildElapsed() => Text(
       AITranslations.of(context).toolCallDuration(call.elapsedAt(clock()), running: call.isRunning),
       style: elapsedStyle,
