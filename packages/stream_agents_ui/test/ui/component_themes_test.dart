@@ -208,11 +208,11 @@ void main() {
       expect(bubble(tester), _red);
     });
 
-    testWidgets('the reply actions take messageActionColor, or textSecondary', (tester) async {
-      Color? copyColor() => tester.widget<Icon>(find.byIcon(StreamIconData.copy)).color;
+    testWidgets('the reply actions take messageActionColor, or textPrimary', (tester) async {
+      Color? copyColor() => IconTheme.of(tester.element(find.byIcon(StreamIconData.copy))).color;
 
       await tester.pumpWidget(_app(child: const AIReplyActionsView(text: 'Hi')));
-      expect(copyColor(), StreamColorScheme.light().textSecondary);
+      expect(copyColor(), StreamColorScheme.light().textPrimary);
 
       await tester.pumpWidget(
         _app(
@@ -329,17 +329,22 @@ void main() {
   });
 
   group('reasoning', () {
-    Color? rail(WidgetTester tester) =>
-        (tester
-                    .widget<DecoratedBox>(
-                      find.descendant(
-                        of: find.byType(PositionedDirectional),
-                        matching: find.byType(DecoratedBox),
-                      ),
-                    )
-                    .decoration
-                as BoxDecoration)
-            .color;
+    Finder rule() => find.descendant(
+      of: find.byType(StreamingReasoningView),
+      matching: find.byType(PositionedDirectional),
+    );
+
+    Color? rail(WidgetTester tester) {
+      final box = tester.widget<PositionedDirectional>(rule()).child as DecoratedBox;
+      return (box.decoration as BoxDecoration).color;
+    }
+
+    testWidgets('folded reasoning shows no rule', (tester) async {
+      await tester.pumpWidget(
+        _app(child: const StreamingReasoningView(text: 'Hmm', isThinking: false)),
+      );
+      expect(rule(), findsNothing);
+    });
 
     testWidgets('the rail while thinking takes shimmerColor, or textPrimary', (tester) async {
       const thinking = StreamingReasoningView(text: 'Hmm', isThinking: true);

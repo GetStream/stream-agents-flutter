@@ -4,7 +4,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show
+        StreamButton,
+        StreamButtonSize,
+        StreamButtonStyle,
+        StreamButtonThemeStyle,
+        StreamButtonType,
+        StreamThemeExtension;
 import 'ai_translations.dart';
 
 import 'conversation_theme.dart';
@@ -100,12 +107,14 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
     final icons = context.streamIcons;
-    final actionColor = ConversationTheme.of(context).messageActionColor ?? colors.textSecondary;
+    final spacing = context.streamSpacing;
+    final actionColor = ConversationTheme.of(context).messageActionColor;
     final translations = AITranslations.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
 
-    return Row(
+    final row = Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: 2,
+      spacing: spacing.xs,
       children: [
         if (widget.text.trim().isNotEmpty)
           _ActionIcon(
@@ -150,6 +159,17 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
         ],
       ],
     );
+
+    // A small button is a 32 square around a 20 icon, so the row starts that inset before its
+    // leading edge, and the first icon lines up with the reply's text above it.
+    const inset = (32 - 20) / 2;
+    return Transform.translate(
+      offset: Offset(rtl ? inset : -inset, 0),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: spacing.xxs),
+        child: row,
+      ),
+    );
   }
 }
 
@@ -163,18 +183,27 @@ class _ActionIcon extends StatelessWidget {
 
   final IconData icon;
   final String tooltip;
-  final Color color;
+  final Color? color;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onPressed,
-      tooltip: tooltip,
-      icon: Icon(icon, size: 16, color: color),
-      visualDensity: VisualDensity.compact,
-      padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+    return SizedBox(
+      height: 48,
+      child: Center(
+        child: StreamButton.icon(
+          icon: Icon(icon),
+          tooltip: tooltip,
+          style: StreamButtonStyle.secondary,
+          type: StreamButtonType.ghost,
+          size: StreamButtonSize.small,
+          themeStyle: StreamButtonThemeStyle.from(
+            foregroundColor: color,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: onPressed,
+        ),
+      ),
     );
   }
 }
