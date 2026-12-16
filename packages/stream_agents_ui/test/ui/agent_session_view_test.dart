@@ -7,6 +7,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+import 'package:stream_core_flutter/core.dart' show StreamIconData;
 
 import '../support/fake_router.dart';
 
@@ -41,7 +42,11 @@ void main() {
                 emptyBuilder: (_) => const Text('Welcome to Support'),
                 headerBuilder: (_, snapshot) => Text('Header:${snapshot.messages.length}'),
                 footerBuilder: (_, snapshot) => Text('Footer:${snapshot.status.name}'),
-                onVoicePressed: () => voiceTapped = true,
+                composerTrailingBuilder: (_, _) => IconButton(
+                  tooltip: 'Start voice',
+                  onPressed: () => voiceTapped = true,
+                  icon: const Icon(Icons.graphic_eq_rounded),
+                ),
               ),
             ),
           ),
@@ -278,6 +283,45 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('a failed send can be retried or dismissed', (tester) async {
+      final preview = AgentSessionController.preview(
+        onSend: (_) async => throw const RouterException(500, 'something went wrong'),
+      );
+      addTearDown(preview.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AgentSessionView(controller: preview)),
+        ),
+      );
+
+      await preview.send('Hi');
+      await tester.pump();
+      expect(find.textContaining('something went wrong'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+
+      await tester.tap(find.text('Dismiss'));
+      await tester.pump();
+      expect(find.textContaining('something went wrong'), findsNothing);
+      expect(preview.error.value, isNull);
+    });
+
+    testWidgets('a conversation that failed to open cannot dismiss its failure', (tester) async {
+      final preview = AgentSessionController.preview(
+        messages: [AIMessage(id: 'm-user', role: MessageRole.user, text: 'Hi')],
+        error: const RouterException(503, 'agent unavailable'),
+      );
+      addTearDown(preview.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AgentSessionView(controller: preview)),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.textContaining('agent unavailable'), findsOneWidget);
+      expect(find.text('Dismiss'), findsNothing);
+    });
+
     testWidgets('supports preview slots, cited sources, audio attachments, SourcesRow, and '
         'AgentSessionBuilder swaps', (tester) async {
       final preview = AgentSessionController.preview(
@@ -392,9 +436,12 @@ void main() {
                     ),
                     messageComposerBuilder: (_, _) => MessageComposer(
                       session: slotPreview,
-                      leading: const Icon(Icons.attach_file_rounded),
-                      trailing: const Icon(Icons.bolt_rounded),
-                      onVoicePressed: () => voiceTapped = true,
+                      leadingBuilder: (_, _) => const Icon(Icons.attach_file_rounded),
+                      trailingBuilder: (_, _) => IconButton(
+                        tooltip: 'Start voice',
+                        onPressed: () => voiceTapped = true,
+                        icon: const Icon(Icons.bolt_rounded),
+                      ),
                     ),
                   ),
                 ),
@@ -456,7 +503,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byIcon(Icons.audiotrack_outlined), findsNWidgets(2));
+      expect(find.byIcon(StreamIconData.audio), findsNWidgets(2));
       expect(find.text('Voice reply'), findsNWidgets(2));
       await tester.tap(find.text('Voice reply').first);
       await tester.pump();

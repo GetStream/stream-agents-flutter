@@ -1,7 +1,8 @@
 // Regenerates lib/src/generated/api.dart from the acceleration OpenAPI spec.
 //
-// The spec at acceleration/api/openapi.yaml is the source of truth. The output is committed,
-// so depending on the package needs no code generation and no build_runner.
+// The spec at spec/openapi.yaml, copied from GetStream/Agents acceleration/api/openapi.yaml (see
+// spec/SOURCE), is the source of truth. The output is committed, so depending on the package
+// needs no code generation and no build_runner.
 //
 // Only the operations a device is allowed to call are generated. The filter is the point: an
 // operation the spec does not mark x-client-accessible is server-side only, and a client SDK
@@ -55,7 +56,7 @@ const operations = [
 const sockets = ['watchSession'];
 
 final root = File.fromUri(Platform.script).parent.parent;
-final spec = File('${root.path}/../../../acceleration/api/openapi.yaml');
+final spec = File('${root.path}/../../spec/openapi.yaml');
 final target = File('${root.path}/lib/src/generated/api.dart');
 
 void main(List<String> args) {

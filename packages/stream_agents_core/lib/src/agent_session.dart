@@ -1543,7 +1543,7 @@ final class ToolApprovalRequest {
 
   /// Creates a [ToolApprovalRequest] for widget previews, demos, and tests with zero network I/O.
   ToolApprovalRequest.preview({required this.call, required this.approval})
-    : _tool = AgentTool(name: call.name, description: '', run: (_) async => '');
+    : _tool = AgentTool(name: call.name, description: '', run: (_) => '');
 
   /// The pending tool call awaiting user approval.
   final ToolCall call;

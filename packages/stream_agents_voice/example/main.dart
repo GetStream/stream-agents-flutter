@@ -11,8 +11,8 @@ void main() {
   StreamAgentsFlutter.ensureInitialized();
   runApp(
     MaterialApp(
-      theme: AITheme.light().toThemeData(),
-      darkTheme: AITheme.dark().toThemeData(),
+      theme: ThemeData(extensions: [StreamTheme.light()]),
+      darkTheme: ThemeData(brightness: Brightness.dark, extensions: [StreamTheme.dark()]),
       home: const Example(),
     ),
   );
@@ -60,7 +60,11 @@ class _ExampleState extends State<Example> {
     body: AgentSessionView(
       controller: _session,
       suggestions: const ['Where is order A-1042?'],
-      onVoicePressed: _openVoice,
+      composerTrailingBuilder: (context, _) => IconButton.filled(
+        tooltip: VoiceTranslations.of(context).talk,
+        onPressed: _openVoice,
+        icon: const Icon(Icons.graphic_eq_rounded),
+      ),
     ),
   );
 }

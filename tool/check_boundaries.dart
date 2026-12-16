@@ -30,12 +30,21 @@ void main() {
       },
       owned: const {
         'chat': ['stream_chat', 'image'],
-        'flutter': ['connectivity_plus'],
-        'ui': ['flutter_markdown_plus', 'markdown', 'url_launcher'],
+        'flutter': ['connectivity_plus', 'speech_to_text'],
+        'ui': [
+          'device_info_plus',
+          'flutter_markdown_plus',
+          'image_picker',
+          'markdown',
+          'stream_core_flutter',
+          'theme_extensions_builder_annotation',
+          'url_launcher',
+        ],
       },
       expectedTopLevelExports: const {
         'lib/stream_agents_ui.dart': [
           'package:stream_agents_core/stream_agents_core.dart',
+          'package:stream_core_flutter/core.dart',
           'src/chat/chat.dart',
           'src/flutter/flutter.dart',
           'src/state/state.dart',
@@ -43,9 +52,10 @@ void main() {
         ],
         'lib/internal.dart': [
           'src/state/agent_session_controller.dart',
-          'src/ui/ai_network_image.dart',
+          'src/ui/contrast.dart',
           'src/ui/generative_ui/openable_link.dart',
           'src/ui/session_error_state.dart',
+          'src/ui/translations_for_locale.dart',
         ],
       },
       forbiddenCrossPackageSrcPrefixes: const ['package:stream_agents_core/src/'],
@@ -57,7 +67,6 @@ void main() {
         'flutter_webrtc',
         'stream_agents_voice',
         'stream_chat_flutter_ai',
-        'stream_core_flutter',
         'stream_core',
       },
     ),
@@ -72,6 +81,7 @@ void main() {
       },
       owned: const {
         'rtc': ['image'],
+        'ui': ['theme_extensions_builder_annotation'],
       },
       expectedTopLevelExports: const {
         'lib/stream_agents_voice.dart': [

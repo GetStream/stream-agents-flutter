@@ -1,9 +1,11 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
-import 'voice_theme.dart';
+import 'voice_captions_theme.dart';
+import 'voice_translations.dart';
 
 /// Closed-caption overlay for spoken agent and user turns.
 ///
@@ -20,8 +22,8 @@ class VoiceCaptions extends StatefulWidget {
     this.backgroundColor,
     this.padding,
     this.showSpeaker = true,
-    this.userLabel = 'You',
-    this.agentLabel = 'Agent',
+    this.userLabel,
+    this.agentLabel,
   }) : voice = null,
        assert(maxLines >= 1, 'maxLines must be at least 1');
 
@@ -35,8 +37,8 @@ class VoiceCaptions extends StatefulWidget {
     this.backgroundColor,
     this.padding,
     this.showSpeaker = true,
-    this.userLabel = 'You',
-    this.agentLabel = 'Agent',
+    this.userLabel,
+    this.agentLabel,
   }) : caption = null,
        assert(maxLines >= 1, 'maxLines must be at least 1');
 
@@ -50,10 +52,11 @@ class VoiceCaptions extends StatefulWidget {
   /// Maximum number of lines shown for the caption transcript. Defaults to `2`.
   final int maxLines;
 
-  /// Optional override for the caption transcript text style.
+  /// Text style of the caption, laid over [VoiceCaptionsThemeData.textStyle] and the default.
   final TextStyle? textStyle;
 
-  /// Optional override for the speaker label text style.
+  /// Text style of the speaker label, laid over [VoiceCaptionsThemeData.speakerStyle] and the
+  /// default.
   final TextStyle? speakerStyle;
 
   /// Optional override for the caption surface background color.
@@ -65,11 +68,13 @@ class VoiceCaptions extends StatefulWidget {
   /// Whether to show the speaker label ([userLabel] or [agentLabel]) above the transcript.
   final bool showSpeaker;
 
-  /// Label shown when [VoiceCaption.isUser] is `true` and [showSpeaker] is `true`.
-  final String userLabel;
+  /// Label shown when [VoiceCaption.isUser] is `true` and [showSpeaker] is `true`. Defaults to
+  /// [VoiceTranslations.you].
+  final String? userLabel;
 
-  /// Label shown when [VoiceCaption.isUser] is `false` and [showSpeaker] is `true`.
-  final String agentLabel;
+  /// Label shown when [VoiceCaption.isUser] is `false` and [showSpeaker] is `true`. Defaults to
+  /// [VoiceTranslations.agent].
+  final String? agentLabel;
 
   /// Returns the trailing portion of [text] that fits within [maxLines] at [maxWidth] in [style],
   /// prefixed with an ellipsis (`…`) when earlier words are omitted.
@@ -171,25 +176,30 @@ class _VoiceCaptionsState extends State<VoiceCaptions> {
       return const SizedBox.shrink();
     }
 
-    final voiceTheme = VoiceTheme.of(context);
+    final theme = VoiceCaptionsTheme.of(context);
+    final textTheme = context.streamTextTheme;
+    final spacing = context.streamSpacing;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    final baseTextStyle =
-        widget.textStyle ??
-        voiceTheme.captionTextStyle ??
-        const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500);
+    final baseTextStyle = textTheme.captionDefault
+        .copyWith(color: Colors.white)
+        .merge(theme.textStyle)
+        .merge(widget.textStyle);
     final effectiveTextStyle = widget.textStyle?.fontStyle != null
         ? baseTextStyle
         : baseTextStyle.copyWith(fontStyle: caption.isUser ? FontStyle.italic : FontStyle.normal);
-    final effectiveSpeakerStyle =
-        widget.speakerStyle ??
-        voiceTheme.captionSpeakerStyle ??
-        const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600);
-    final speakerLabel = caption.isUser ? widget.userLabel : widget.agentLabel;
+    final effectiveSpeakerStyle = textTheme.metadataEmphasis
+        .copyWith(color: Colors.white70)
+        .merge(theme.speakerStyle)
+        .merge(widget.speakerStyle);
+    final translations = VoiceTranslations.of(context);
+    final speakerLabel = caption.isUser
+        ? widget.userLabel ?? translations.you
+        : widget.agentLabel ?? translations.agent;
     final background =
         widget.backgroundColor ??
-        voiceTheme.captionBackgroundColor ??
-        Colors.black.withValues(alpha: 0.7);
+        theme.backgroundColor ??
+        context.streamColorScheme.backgroundOverlayDarkStrong;
 
     final content = LayoutBuilder(
       builder: (context, constraints) {
@@ -230,8 +240,11 @@ class _VoiceCaptionsState extends State<VoiceCaptions> {
     );
 
     final surface = Container(
-      padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(10)),
+      padding: widget.padding ?? EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.all(context.streamRadius.md),
+      ),
       child: content,
     );
 

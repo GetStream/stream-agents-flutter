@@ -577,10 +577,12 @@ final class SessionOptions {
   final SessionMemory? memory;
 
   /// The user's IANA zone, such as `Europe/Amsterdam`, which the device knows and the router
-  /// does not. Dart's own `DateTime.timeZoneName` is an abbreviation such as `CET`, not a
-  /// zone, so read it with a plugin such as `flutter_timezone`. The agent reads dates in it,
-  /// and it is remembered as the user's for the scheduled tasks that follow. Null sends none,
-  /// and a zone the router does not know is refused.
+  /// does not. The agent reads dates in it, and it is remembered as the user's for the scheduled
+  /// tasks that follow. Null sends `StreamAgents.defaultTimezone`'s when that is set, none if it
+  /// returns null, and otherwise the device's own zone, which Flutter apps read once
+  /// `StreamAgentsFlutter.ensureInitialized()` has run; a device set to a bare offset, such as
+  /// `GMT+05:30`, sends none. An empty zone sends none, and one the router does not know is
+  /// refused.
   final String? timezone;
 
   /// Whether to follow the conversation over its socket, which is what answers [tools] and
@@ -599,6 +601,30 @@ final class SessionOptions {
   /// but it does not prevent the model from writing UI, and a block it writes still reaches the
   /// reply. Null leaves them in. Reopening or forking the session keeps it.
   final bool? ui;
+
+  /// Returns a copy of these options with [extraTools] appended to [tools].
+  @internal
+  SessionOptions withTools(List<AgentTool> extraTools) {
+    if (extraTools.isEmpty) return this;
+    return SessionOptions(
+      id: id,
+      agent: agent,
+      configId: configId,
+      startVoice: startVoice,
+      title: title,
+      description: description,
+      projectId: projectId,
+      custom: custom,
+      incognito: incognito,
+      tools: [...tools, ...extraTools],
+      toolTimeout: toolTimeout,
+      returnUrl: returnUrl,
+      memory: memory,
+      timezone: timezone,
+      watch: watch,
+      ui: ui,
+    );
+  }
 
   List<Object?> get _props => [
     id,

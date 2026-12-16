@@ -1,11 +1,24 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:meta/meta.dart' show internal;
 import 'package:stream_agents_core/stream_agents_core.dart';
-
 import 'package:stream_agents_ui/src/chat/chat.dart';
-import 'ai_theme.dart';
+import 'package:stream_core_flutter/core.dart'
+    show
+        StreamButton,
+        StreamButtonSize,
+        StreamButtonStyle,
+        StreamButtonThemeStyle,
+        StreamButtonType,
+        StreamColorScheme,
+        StreamTextTheme,
+        StreamThemeExtension;
 
-/// Interactive Material 3 card asking the user to allow or decline a pending tool call.
+import 'ai_translations.dart';
+import 'contrast.dart';
+import 'tool_approval_theme.dart';
+
+/// Interactive card asking the user to allow or decline a pending tool call.
 ///
 /// Can be driven either from an inline message part's [AIToolApproval] payload via
 /// [ToolApprovalCard.new] or directly from a live session [ToolApprovalRequest] via
@@ -42,7 +55,10 @@ class ToolApprovalCard extends StatelessWidget {
   /// Approval payload when constructed directly.
   final AIToolApproval? approval;
 
-  /// Optional tool name fallback shown when [AIToolApproval.title] is omitted.
+  /// The tool's name, shown as the title when [AIToolApproval.title] is omitted, as Swift and
+  /// Kotlin do. Without either, the title is [AITranslations.approveAction].
+  ///
+  /// [ToolApprovalCard.fromRequest] names the tool by its call instead.
   final String? toolName;
 
   /// Live [ToolApprovalRequest] when constructed via [ToolApprovalCard.fromRequest].
@@ -66,13 +82,13 @@ class ToolApprovalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AIToolApproval data;
-    final String? resolvedName;
+    final String? name;
     final VoidCallback handleApprove;
     final VoidCallback handleDecline;
 
     if (approval case final direct?) {
       data = direct;
-      resolvedName = toolName;
+      name = toolName?.trim();
       handleApprove = () {
         onApprove?.call();
         onAnswer?.call(AIToolApprovalDecision.allowed);
@@ -82,7 +98,6 @@ class ToolApprovalCard extends StatelessWidget {
         onAnswer?.call(AIToolApprovalDecision.declined);
       };
     } else if (request case final activeRequest?) {
-      final formatted = activeRequest.call.name.replaceAll('_', ' ').trim();
       data = AIToolApproval(
         title: activeRequest.approval.title,
         message: activeRequest.approval.message,
@@ -90,32 +105,29 @@ class ToolApprovalCard extends StatelessWidget {
         allowTitle: activeRequest.approval.allowTitle,
         declineTitle: activeRequest.approval.declineTitle,
       );
-      resolvedName = formatted.isEmpty ? null : formatted;
+      name = activeRequest.call.name.replaceAll('_', ' ').trim();
       handleApprove = () => _onApproveRequest?.call(activeRequest);
       handleDecline = () => _onDeclineRequest?.call(activeRequest);
     } else {
       return const SizedBox.shrink();
     }
 
-    final aiTheme = AITheme.of(context);
-    final primary = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
-    final onPrimary = aiTheme.onPrimaryColor ?? Theme.of(context).colorScheme.onPrimary;
-    final error = aiTheme.errorColor ?? Theme.of(context).colorScheme.error;
-    final textPrimary = aiTheme.textPrimaryColor ?? Theme.of(context).colorScheme.onSurface;
-    final textSecondary =
-        aiTheme.textSecondaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    final colors = context.streamColorScheme;
+    final theme = ToolApprovalTheme.of(context);
+    final defaults = ToolApprovalDefaults(context);
 
+    final translations = AITranslations.of(context);
     final title = (data.title != null && data.title!.trim().isNotEmpty)
         ? data.title!.trim()
-        : (resolvedName != null && resolvedName.isNotEmpty
-              ? 'Allow $resolvedName?'
-              : 'Allow tool call?');
+        : (name != null && name.isNotEmpty)
+        ? name
+        : translations.approveAction;
     final allowLabel = (data.allowTitle != null && data.allowTitle!.trim().isNotEmpty)
         ? data.allowTitle!.trim()
-        : 'Allow';
+        : translations.allow;
     final declineLabel = (data.declineTitle != null && data.declineTitle!.trim().isNotEmpty)
         ? data.declineTitle!.trim()
-        : 'Decline';
+        : translations.decline;
 
     final isSending = state is AIToolApprovalSending;
     final isSent = state is AIToolApprovalSent || data.isAnswered;
@@ -128,50 +140,40 @@ class ToolApprovalCard extends StatelessWidget {
       container: true,
       liveRegion: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: aiTheme.surfaceSubtleColor,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: aiTheme.borderColor ?? Theme.of(context).colorScheme.outline),
-        ),
+        decoration: defaults.decorationFor(theme),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: EdgeInsets.all(context.streamSpacing.sm),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
+            spacing: context.streamSpacing.xs,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(Icons.shield_outlined, size: 18, color: primary),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        color: textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  Icon(
+                    context.streamIcons.shield,
+                    size: 18,
+                    color: theme.accentColor ?? defaults.accentColor,
                   ),
+                  Expanded(child: Text(title, style: defaults.titleStyle.merge(theme.titleStyle))),
                 ],
               ),
               if (data.message case final msg? when msg.trim().isNotEmpty)
-                Text(msg.trim(), style: TextStyle(color: textSecondary, fontSize: 13, height: 1.4)),
+                Text(msg.trim(), style: defaults.messageStyle.merge(theme.messageStyle)),
               if (data.reason case final reason? when reason.trim().isNotEmpty)
                 Text(
                   reason.trim(),
-                  style: TextStyle(
-                    color: aiTheme.textTertiaryColor ?? textSecondary,
-                    fontSize: 12,
+                  style: context.streamTextTheme.metadataDefault.copyWith(
+                    color: colors.textTertiary,
                     fontStyle: FontStyle.italic,
                   ),
                 ),
               if (failed != null)
                 Text(
-                  'Could not send your response. Please try again.',
-                  style: TextStyle(color: error, fontSize: 12),
+                  translations.approvalNotSent,
+                  style: defaults.failureStyle.merge(theme.failureStyle),
                 ),
               if (isSent)
                 Text(
@@ -179,42 +181,43 @@ class ToolApprovalCard extends StatelessWidget {
                           (state is AIToolApprovalSent &&
                               (state as AIToolApprovalSent).decision ==
                                   AIToolApprovalDecision.declined))
-                      ? 'Declined'
-                      : 'Allowed',
-                  style: TextStyle(color: textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                      ? translations.declined
+                      : translations.allowed,
+                  style: context.streamTextTheme.metadataEmphasis.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 )
               else
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   spacing: 8,
                   children: [
-                    OutlinedButton(
+                    StreamButton(
                       onPressed: isSending ? null : handleDecline,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: textPrimary,
-                        side: BorderSide(color: aiTheme.borderColor ?? Colors.grey.shade400),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        visualDensity: VisualDensity.compact,
-                      ),
+                      style: StreamButtonStyle.secondary,
+                      type: StreamButtonType.outline,
+                      size: StreamButtonSize.small,
                       child: sendingDecision == AIToolApprovalDecision.declined
-                          ? const SizedBox.square(
+                          ? SizedBox.square(
                               dimension: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colors.textPrimary,
+                              ),
                             )
                           : Text(declineLabel),
                     ),
-                    FilledButton(
+                    StreamButton(
                       onPressed: isSending ? null : handleApprove,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: primary,
-                        foregroundColor: onPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        visualDensity: VisualDensity.compact,
-                      ),
+                      size: StreamButtonSize.small,
+                      themeStyle: defaults.acceptButtonStyleFor(theme),
                       child: sendingDecision == AIToolApprovalDecision.allowed
                           ? SizedBox.square(
                               dimension: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: onPrimary),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: defaults.labelColorOnAccent(theme),
+                              ),
                             )
                           : Text(allowLabel),
                     ),
@@ -226,4 +229,59 @@ class ToolApprovalCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Defaults of the cards that ask to allow a tool call or to sign in, shared by
+/// [ToolApprovalCard] and `ToolAuthorizationCard`.
+@internal
+class ToolApprovalDefaults extends ToolApprovalThemeData {
+  ToolApprovalDefaults(this._context)
+    : _colors = _context.streamColorScheme,
+      _textTheme = _context.streamTextTheme;
+
+  final BuildContext _context;
+  final StreamColorScheme _colors;
+  final StreamTextTheme _textTheme;
+
+  /// The raised card, with the [theme]'s fill and edge.
+  BoxDecoration decorationFor(ToolApprovalThemeData theme) => BoxDecoration(
+    color: theme.backgroundColor ?? backgroundColor,
+    borderRadius: BorderRadius.all(_context.streamRadius.lg),
+    border: Border.all(color: theme.borderColor ?? borderColor),
+    boxShadow: _context.streamBoxShadow.elevation1,
+  );
+
+  /// The label on the accent: `textOnAccent` on the default one, black or white on an app's own.
+  Color labelColorOnAccent(ToolApprovalThemeData theme) => switch (theme.accentColor) {
+    final accent? => contrastingForeground(accent),
+    null => _colors.textOnAccent,
+  };
+
+  /// The accept button's style for an app's own accent, or `null` to keep the primary button's.
+  StreamButtonThemeStyle? acceptButtonStyleFor(ToolApprovalThemeData theme) =>
+      switch (theme.accentColor) {
+        final accent? => StreamButtonThemeStyle(
+          backgroundColor: WidgetStatePropertyAll(accent),
+          foregroundColor: WidgetStatePropertyAll(contrastingForeground(accent)),
+        ),
+        null => null,
+      };
+
+  @override
+  TextStyle get titleStyle => _textTheme.captionEmphasis.copyWith(color: _colors.textPrimary);
+
+  @override
+  TextStyle get messageStyle => _textTheme.metadataDefault.copyWith(color: _colors.textSecondary);
+
+  @override
+  Color get backgroundColor => _colors.backgroundElevation1;
+
+  @override
+  Color get borderColor => _colors.borderDefault;
+
+  @override
+  Color get accentColor => _colors.accentPrimary;
+
+  @override
+  TextStyle get failureStyle => _textTheme.metadataDefault.copyWith(color: _colors.accentError);
 }

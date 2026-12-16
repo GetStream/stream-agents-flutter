@@ -3,9 +3,8 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'package:url_launcher/url_launcher.dart';
-
-import 'ai_theme.dart';
 
 /// Horizontal scrollable row of clickable citation chips for [AISource] items.
 ///
@@ -46,14 +45,12 @@ class SourcesRow extends StatelessWidget {
   Widget build(BuildContext context) {
     if (sources.isEmpty) return const SizedBox.shrink();
 
-    final aiTheme = AITheme.of(context);
-    final radius = BorderRadius.circular(10);
-    final bg = aiTheme.surfaceSubtleColor ?? Theme.of(context).colorScheme.surfaceContainerLow;
-    final border = aiTheme.borderSubtleColor ?? Theme.of(context).colorScheme.outlineVariant;
-    final textStyle = TextStyle(
-      color: aiTheme.textSecondaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant,
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
+    final colors = context.streamColorScheme;
+    final radius = BorderRadius.all(context.streamRadius.md);
+    final bg = colors.backgroundSurfaceSubtle;
+    final border = colors.borderSubtle;
+    final textStyle = context.streamTextTheme.metadataEmphasis.copyWith(
+      color: colors.textSecondary,
     );
 
     return SingleChildScrollView(
@@ -61,7 +58,7 @@ class SourcesRow extends StatelessWidget {
       padding: padding,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 8,
+        spacing: context.streamSpacing.xs,
         children: [
           for (final source in sources)
             _SourceChip(
@@ -117,7 +114,10 @@ class _SourceChip extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: context.streamSpacing.sm,
+              vertical: context.streamSpacing.xs,
+            ),
             child: Text(
               source.title,
               maxLines: 1,

@@ -1,14 +1,58 @@
 ## Upcoming
 
+💥 Breaking
+
+- The voice widgets take their colors from Stream's design tokens, the ambient `StreamTheme`, rather than from `AITheme`'s colors, which are gone. The orb no longer takes a second color from a brand's `ColorScheme.secondary`. See `stream_agents_ui`'s changelog to migrate.
+- `VoiceTheme` holds the voice components' themes, and `VoiceTheme.of` returns the registered theme, or an empty one, rather than one with every field filled in:
+  - `visualizationTheme`, a `VoiceVisualizationThemeData`: `agentColors` is `colors` and `userColors` is `listeningColors`, which the orb takes while the agent listens rather than while the person speaks.
+  - `captionsTheme`, a `VoiceCaptionsThemeData`: `captionBackgroundColor` is `backgroundColor`, `captionTextStyle` is `textStyle` and `captionSpeakerStyle` is `speakerStyle`.
+  - `controlsTheme`, a `VoiceControlsThemeData`: `controlBackgroundColor` is `backgroundColor`, `controlForegroundColor` is `foregroundColor`, `activeControlBackgroundColor` is `activeBackgroundColor`, `activeControlForegroundColor` is `activeForegroundColor`, `endCallBackgroundColor` and `endCallForegroundColor` keep their names, and `controlSpacing` is `spacing`.
+  - `contentPadding` is `VoiceView.padding`.
+  - `VoiceTheme.maybeOf`, `defaultAgentColors`, `defaultDarkAgentColors`, `defaultUserColors` and `defaultDarkUserColors` are removed. `VoiceGlow` and `VoiceWave` take the `VoiceVisualizationTheme`'s `colors` when given none, and `VoiceVisualizationTheme.paletteOf` gives the palette for the agent listening (`listening: true`) to an app that draws its own.
+  - `VoiceTheme.copyWith` and `VoiceTheme.lerp` are generated and return `ThemeExtension<VoiceTheme>`.
+- `VoiceIndicator.isUserSpeaking` is removed: the indicator takes `listeningColors` while its `state` is `VoiceAgentState.listening`.
+- `VoicePresence.statusLabel`, `VoiceSnapshot.statusLabel` and `describeAgentWork` are removed:
+  `voiceStatusLabel(presence, VoiceTranslations.of(context), isJoined: ...)` says the status in
+  the app's language.
+- `VoiceControls.startLabel`, `VoiceCaptions.userLabel` and `VoiceCaptions.agentLabel` are nullable
+  and default to the translations.
+- `VoiceCaptions.textStyle` and `speakerStyle` are laid over the theme's and the default style, rather than replacing them: one that sets only a size keeps the color.
+
 ✅ Added
 
+- Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
+  `SessionOptions.tools`.
 - `VoiceView(ui:)`: an `AIUIHost` draws the generated UI of the agent's latest turn on a call
   when `uiBuilder` builds nothing.
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
+- `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
+  `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.
+- `VoicePresence.isOver`: whether the call is over for this device.
+- `voiceFailureMessage`: a failure the agent reported says which part failed (speech recognition,
+  the model, voice synthesis), or what to do when its code tells (say it differently after a
+  `prompt_injection`, wait when rate limited), and `VoiceView` shows it. `VoiceController` logs
+  each such report whole with `dart:developer`.
+- `VoiceVisualizationTheme`, `VoiceCaptionsTheme` and `VoiceControlsTheme` override the voice components' themes for the widgets below them.
 
 🔄 Changed
 
+- The voice palette follows the Agent SDK design: `accentPrimary` while the agent idles, listens, thinks or speaks, and `accentError` with `accentWarning` while the person speaks, rather than Stream's blue gradients and navy.
+- Captions sit on `backgroundOverlayDarkStrong`, with `captionDefault` text.
+- The call's buttons take their icons from the `StreamTheme`'s icon set.
+- New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
+  visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
+- Moving a chat onto its call starts voice only when the agent is not on the call already.
+
+🐞 Fixed
+
+- `VoiceSession.caption` no longer captions the chat's last turn, written before the call.
+- The voice palette follows the `StreamTheme`'s brightness rather than the Material theme's.
+
+🐞 Fixed
+
+- A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
+  showing the router's own text.
 
 ## 0.9.0
 

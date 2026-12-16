@@ -32,6 +32,12 @@ final class VoiceCaption {
   String toString() => 'VoiceCaption(text: $text, isUser: $isUser, isVisible: $isVisible)';
 }
 
+/// The turn to caption: the last of [turns], or none when it is one of [excluding].
+Turn? liveCaptionTurn(List<Turn> turns, {required Set<String> excluding}) {
+  final last = turns.lastOrNull;
+  return last == null || excluding.contains(last.id) ? null : last;
+}
+
 /// Closed captions for a spoken conversation: what is being said, a sentence at a time, fading out
 /// a moment after the talking stops.
 ///

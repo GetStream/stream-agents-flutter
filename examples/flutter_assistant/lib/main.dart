@@ -29,36 +29,40 @@ class AssistantApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Stream's design system, for the app's own screens: its colors, text styles and icons, in
-    // light and dark. The SDK's views and the cards follow AITheme.
-    final light = StreamTheme.light();
-    final dark = StreamTheme.dark();
     return ValueListenableBuilder<BrandProfile>(
       valueListenable: BrandProfile.active,
-      builder: (context, brand, _) => MaterialApp(
-        title: 'Juno',
-        theme: ThemeData(
-          brightness: Brightness.light,
-          scaffoldBackgroundColor: light.colorScheme.backgroundApp,
-          extensions: [
-            light,
-            AITheme.light(primary: brand.accent),
-            brand.voiceTheme,
-          ],
-        ),
-        darkTheme: ThemeData(
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: dark.colorScheme.backgroundApp,
-          extensions: [
-            dark,
-            AITheme.dark(primary: brand.accent),
-            brand.voiceTheme,
-          ],
-        ),
-        home: Assistant.streamApiKey.isEmpty
-            ? const _NoKey()
-            : const _LocalNetwork(child: RootScreen()),
-      ),
+      builder: (context, brand, _) {
+        // The swatch shifts the seed onto its scale, so accentPrimary keeps the brand's exact
+        // color.
+        final light = StreamTheme(
+          colorScheme: StreamColorScheme.light(
+            brand: .fromColor(brand.accent, brightness: .light),
+            accentPrimary: brand.accent,
+          ),
+        );
+        final dark = StreamTheme(
+          colorScheme: StreamColorScheme.dark(
+            brand: .fromColor(brand.accent, brightness: .dark),
+            accentPrimary: brand.accent,
+          ),
+        );
+        return MaterialApp(
+          title: 'Juno',
+          theme: ThemeData(
+            brightness: Brightness.light,
+            scaffoldBackgroundColor: light.colorScheme.backgroundApp,
+            extensions: [light],
+          ),
+          darkTheme: ThemeData(
+            brightness: Brightness.dark,
+            scaffoldBackgroundColor: dark.colorScheme.backgroundApp,
+            extensions: [dark],
+          ),
+          home: Assistant.streamApiKey.isEmpty
+              ? const _NoKey()
+              : const _LocalNetwork(child: RootScreen()),
+        );
+      },
     );
   }
 }
@@ -74,6 +78,7 @@ class RootScreen extends StatefulWidget {
 class _RootScreenState extends State<RootScreen> {
   final _conversations = AIConversationListController(sessions: Assistant.sessions, pageSize: 50);
   final _scaffold = GlobalKey<ScaffoldState>();
+  final _starters = ExpansibleController();
 
   /// The conversation open, or null for a new one.
   String? _selected;
@@ -87,10 +92,12 @@ class _RootScreenState extends State<RootScreen> {
   @override
   void dispose() {
     _conversations.dispose();
+    _starters.dispose();
     super.dispose();
   }
 
   void _show(String? sessionId) {
+    _starters.collapse();
     setState(() {
       _selected = sessionId;
       _screen += 1;
@@ -103,12 +110,24 @@ class _RootScreenState extends State<RootScreen> {
     return Scaffold(
       key: _scaffold,
       appBar: StreamAppBar(
-        leading: StreamButton.icon(
-          style: .secondary,
-          type: .ghost,
-          tooltip: 'Conversations',
-          onPressed: () => _scaffold.currentState?.openDrawer(),
-          icon: Icon(context.streamIcons.menu),
+        // While a new conversation's starters are open, the menu button closes them.
+        leading: ListenableBuilder(
+          listenable: _starters,
+          builder: (context, _) => _starters.isExpanded
+              ? StreamButton.icon(
+                  style: .secondary,
+                  type: .ghost,
+                  tooltip: 'Close suggestions',
+                  onPressed: _starters.collapse,
+                  icon: Icon(context.streamIcons.xmark),
+                )
+              : StreamButton.icon(
+                  style: .secondary,
+                  type: .ghost,
+                  tooltip: 'Conversations',
+                  onPressed: () => _scaffold.currentState?.openDrawer(),
+                  icon: Icon(context.streamIcons.menu),
+                ),
         ),
         title: ListenableBuilder(
           listenable: _conversations,
@@ -154,6 +173,7 @@ class _RootScreenState extends State<RootScreen> {
       body: ChatScreen(
         key: ValueKey(_screen),
         sessionId: _selected,
+        starters: _starters,
         onStarted: (sessionId) {
           setState(() => _selected = sessionId);
           unawaited(_conversations.reload());

@@ -85,7 +85,7 @@ build a completely bespoke UI without ever wiring raw WebSockets, Stream Chat ch
 `AgentSessionController` owns the full lifecycle of a conversation and exposes reactive
 `ValueListenable`s (`messages`, `pendingMessage`, `status`, `activity`, `hasOlderMessages`,
 `isLoadingOlderMessages`, `ratings`, `toolApprovalStates`, `toolAuthorizationStates`) and `composer`
-(`MessageComposerController`) synchronously on frame 1 — with zero external UI kit dependencies:
+(`MessageComposerController`) synchronously on frame 1:
 
 - **Eager mode** (`lazy: false`, default): opens the session on construction (set `autoOpen: false`
   to defer until `open()` is called explicitly).
@@ -183,47 +183,24 @@ the screen:
   `AITypingIndicatorView`, `OfflineBanner`, and `SessionErrorState`.
 - **Zero-network previews & tests**: instantiate `AgentSessionController.preview(...)` to drive any
   chat widget in Flutter `@Preview` entries and widget tests without a backend.
-- **Unified theming (`AITheme`)**: register `AITheme` inside `ThemeData.extensions` or call
-  `AITheme.light()` / `.dark()` / `.brand(primary: ...)` with `.toThemeData()` to configure
-  Material 3 and `AITheme` in one place:
+- **Theming**: the widgets are drawn with Stream's design tokens, from the `StreamTheme` on
+  `ThemeData.extensions` (re-exported here), or its defaults for the app's brightness when there
+  is none. Set your brand on its color scheme, and adjust a component, such as the composer,
+  with `AITheme`:
 
 ```dart
 MaterialApp(
-  theme: AITheme.brand(
-    primary: const Color(0xFF005FFF),
-  ).toThemeData(),
-  darkTheme: AITheme.brand(
-    primary: const Color(0xFF4586FF),
-    brightness: Brightness.dark,
-  ).toThemeData(),
+  theme: ThemeData(
+    extensions: [
+      StreamTheme(
+        colorScheme: StreamColorScheme.light().copyWith(accentPrimary: const Color(0xFF6C5CE7)),
+      ),
+      const AITheme(composerTheme: ComposerThemeData(borderColor: Color(0xFFE5E7EB))),
+    ],
+  ),
   home: myHome,
 );
 ```
-
-### Generative UI
-
-An agent whose `agent.yaml` has a `ui:` key can answer with a card. Pass an `AIUIHost` as `ui:` to
-`AgentSessionView` (or `MessageList`, `AssistantMessageItem`, and `VoiceView` in
-`stream_agents_voice`), with the renderer of each format the agent writes, from
-[`stream_agents_a2ui`](../stream_agents_a2ui) and [`stream_agents_openui`](../stream_agents_openui):
-
-```dart
-final ui = AIUIHost(
-  renderers: [A2UIRenderer(), OpenUIRenderer()],
-  components: const [PlaceCardComponent()], // the app's own widgets the agent can place
-  send: session.sendUIAction, // what the person taps, as their next message
-);
-
-AgentSessionView(controller: session, ui: ui);
-```
-
-The host keeps each reply's state, such as a form's values, so keep it as long as the screen and
-call `ui.dispose()` with the controller. `tools` and `readOnlyTools` give a card the app's
-`AgentTool`s to run; `linkSchemes` and `open` decide which links it opens (web and email by
-default). Cards take their look from `AITheme`.
-
-`uiBuilder` is asked first: a widget it returns replaces the reply's text, and `null` falls through
-to `ui`, then to the reply's markdown.
 
 ---
 
@@ -242,23 +219,23 @@ class OrderLookup {
 final lookupOrder = AgentTool.typed<OrderLookup>(
   name: 'lookup_order',
   description: "Look up one of the caller's orders by order number.",
-  parameters: AgentTool.strings({'order_id': 'The order number'}, required: ['order_id']),
+  parameters: const {'order_id': ToolParam.string('The order number')},
   displayTitle: 'Checking order status',
   executor: ToolExecutor.client,
   approval: const ToolApproval(
-    title: 'Look up your order?',
+    'Look up your order?',
     message: 'Shares order details from this device with the assistant.',
     allowTitle: 'Allow',
     declineTitle: 'Not now',
   ),
   fromJson: OrderLookup.fromJson,
-  run: (args) async => orders.find(args.orderId),
+  run: (args) => orders.find(args.orderId),
 );
 
 final inspectReceipt = AgentTool.typedWithPictures<OrderLookup>(
   name: 'inspect_receipt',
   description: 'Capture and send a photo of the paper receipt.',
-  parameters: AgentTool.strings({'order_id': 'The order number'}, required: ['order_id']),
+  parameters: const {'order_id': ToolParam.string('The order number')},
   fromJson: OrderLookup.fromJson,
   run: (args) async => ToolOutput(
     text: 'Receipt for ${args.orderId}',

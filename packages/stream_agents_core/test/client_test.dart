@@ -352,7 +352,7 @@ void main() {
             ..answerInTurn('POST /v1/agents/sessions', [expired, Answer(201, sessionJson())]);
 
           final opening = keyed.sessions.create(
-            const SessionOptions(title: "Ada's notes", watch: false),
+            options: const SessionOptions(title: "Ada's notes", watch: false),
           );
           await until(() => r.arrived.isNotEmpty);
           keyed.setUser(const StreamUser(id: 'bob'), token: () async => 'token-for-bob');
@@ -444,7 +444,7 @@ void main() {
           ),
         );
 
-        // 500 full error envelope with docUrl and requestId.
+        // 500 full error envelope with requestId.
         router.answer(
           'GET /v1/agents/sessions/s1',
           Answer(500, errorJson('internal', 'internal_error', 'something went wrong'), {
@@ -459,11 +459,6 @@ void main() {
                 .having((e) => e.type, 'type', 'internal')
                 .having((e) => e.code, 'code', 'internal_error')
                 .having((e) => e.reason, 'reason', 'something went wrong')
-                .having(
-                  (e) => e.docUrl,
-                  'docUrl',
-                  'https://getstream.io/agents/docs/api/errors/#internal_error',
-                )
                 .having((e) => e.requestId, 'requestId', 'req-7f3a'),
           ),
         );
@@ -516,7 +511,6 @@ void main() {
                 .having((e) => e.reason, 'reason', '<html>try later</html>')
                 .having((e) => e.type, 'type', isNull)
                 .having((e) => e.code, 'code', isNull)
-                .having((e) => e.docUrl, 'docUrl', isNull)
                 .having((e) => e.requestId, 'requestId', 'req-edge')
                 .having((e) => e.retryAfterSeconds, 'retryAfterSeconds', 5),
           ),
@@ -575,7 +569,7 @@ void main() {
 
         // Full text session options and parsed metadata.
         final session = await agents.sessions.create(
-          const SessionOptions(
+          options: const SessionOptions(
             id: 'order-1042',
             agent: 'docs',
             title: 'Billing',
@@ -600,10 +594,12 @@ void main() {
         await session.close();
 
         // Empty returnUrl sends nothing; memory sends enabled: true without a user_id.
-        await (await agents.sessions.create(const SessionOptions(returnUrl: ''))).close();
+        await (await agents.sessions.create(options: const SessionOptions(returnUrl: ''))).close();
         expect(router.last('POST /v1/agents/sessions').json, <String, Object?>{});
 
-        await (await agents.sessions.create(const SessionOptions(memory: SessionMemory()))).close();
+        await (await agents.sessions.create(
+          options: const SessionOptions(memory: SessionMemory()),
+        )).close();
         expect(router.last('POST /v1/agents/sessions').json, {
           'memory': {'enabled': true},
         });
@@ -611,7 +607,7 @@ void main() {
         // Signed-in user memory, timezone, empty timezone omitted, and incognito.
         agents.setUser(const StreamUser(id: 'ada'), token: () async => 'token');
         await (await agents.sessions.create(
-          const SessionOptions(
+          options: const SessionOptions(
             memory: SessionMemory(filter: {'topic': 'billing'}, appId: 'web'),
             timezone: 'Europe/Amsterdam',
           ),
@@ -628,7 +624,7 @@ void main() {
         await (await agents
                 .agent('docs')
                 .sessions
-                .create(const SessionOptions(memory: SessionMemory(), incognito: true)))
+                .create(options: const SessionOptions(memory: SessionMemory(), incognito: true)))
             .close();
         expect(router.last('POST /v1/agents/sessions').json, {
           'agent': 'docs',
@@ -636,26 +632,24 @@ void main() {
           'memory': {'enabled': true},
         });
 
-        await (await agents.sessions.create(const SessionOptions(timezone: ''))).close();
+        await (await agents.sessions.create(options: const SessionOptions(timezone: ''))).close();
         expect(router.last('POST /v1/agents/sessions').json, <String, Object?>{});
 
         // Tool and typed tool wire declarations. A timeout left unset is not sent, one under a
         // millisecond goes as 1, since 0 is the router's default, and a session's longer than
         // the router's 32-bit column goes as the longest it holds, as Kotlin and Swift send.
         await (await agents.sessions.create(
-          SessionOptions(
-            toolTimeout: const Duration(microseconds: 1),
-            tools: [
-              AgentTool(
-                name: 'lookup_order',
-                description: 'Look up an order.',
-                parameters: AgentTool.strings({'order_id': 'the number'}, required: ['order_id']),
-                displayTitle: 'Looking up your order',
-                executor: ToolExecutor.client,
-                run: (_) async => '',
-              ),
-            ],
-          ),
+          options: const SessionOptions(toolTimeout: Duration(microseconds: 1)),
+          tools: [
+            AgentTool(
+              name: 'lookup_order',
+              description: 'Look up an order.',
+              parameters: const {'order_id': ToolParam.string('the number')},
+              displayTitle: 'Looking up your order',
+              executor: ToolExecutor.client,
+              run: (_) => '',
+            ),
+          ],
         )).close();
         expect((router.last('POST /v1/agents/sessions').json! as Map)['tool_timeout_ms'], 1);
         expect((router.last('POST /v1/agents/sessions').json! as Map)['tools'], [
@@ -675,29 +669,27 @@ void main() {
         ]);
 
         await (await agents.sessions.create(
-          SessionOptions(
-            toolTimeout: const Duration(days: 30),
-            tools: [
-              AgentTool.typed<String>(
-                name: 'weather_lookup',
-                description: 'Look up the weather.',
-                parameters: AgentTool.strings({'location': 'a city'}, required: ['location']),
-                fromJson: (json) => json['location']! as String,
-                displayTitle: 'Checking the weather',
-                executor: ToolExecutor.client,
-                approval: const ToolApproval(title: 'Share your city?'),
-                timeout: const Duration(microseconds: 1),
-                run: (location) async => location,
-              ),
-              AgentTool.typedWithPictures<String>(
-                name: 'photograph_room',
-                description: 'Take a photo of the room.',
-                fromJson: (json) => '',
-                timeout: const Duration(minutes: 5),
-                run: (_) async => const ToolOutput(text: 'the room'),
-              ),
-            ],
-          ),
+          options: const SessionOptions(toolTimeout: Duration(days: 30)),
+          tools: [
+            AgentTool.typed<String>(
+              name: 'weather_lookup',
+              description: 'Look up the weather.',
+              parameters: const {'location': ToolParam.string('a city')},
+              fromJson: (args) => args.string('location'),
+              displayTitle: 'Checking the weather',
+              executor: ToolExecutor.client,
+              approval: const ToolApproval('Share your city?'),
+              timeout: const Duration(microseconds: 1),
+              run: (location) => location,
+            ),
+            AgentTool.typedWithPictures<String>(
+              name: 'photograph_room',
+              description: 'Take a photo of the room.',
+              fromJson: (json) => '',
+              timeout: const Duration(minutes: 5),
+              run: (_) => const ToolOutput(text: 'the room'),
+            ),
+          ],
         )).close();
         expect(
           (router.last('POST /v1/agents/sessions').json! as Map)['tool_timeout_ms'],
@@ -720,7 +712,10 @@ void main() {
         });
 
         // Explicit configId suppresses the scoped agent name.
-        await (await agents.agent('docs').sessions.create(const SessionOptions(configId: 'c2')))
+        await (await agents
+                .agent('docs')
+                .sessions
+                .create(options: const SessionOptions(configId: 'c2')))
             .close();
         expect(router.last('POST /v1/agents/sessions').json, {'config_id': 'c2'});
       },
@@ -733,15 +728,13 @@ void main() {
           .agent('support')
           .sessions
           .create(
-            SessionOptions(
-              tools: [
-                AgentTool(
-                  name: 'lookup_order',
-                  description: 'Look up an order.',
-                  run: (arguments) async => 'Order ${arguments['order_id']}: 2 wool throws.',
-                ),
-              ],
-            ),
+            tools: [
+              AgentTool(
+                name: 'lookup_order',
+                description: 'Look up an order.',
+                run: (args) => 'Order ${args.string('order_id')}: 2 wool throws.',
+              ),
+            ],
           );
       expect(watched.isConnected.value, isTrue);
       expect(router.upgrades.single.path, '/v1/agents/sessions/s1/events');
@@ -772,10 +765,8 @@ void main() {
           .agent('support')
           .sessions
           .create(
-            SessionOptions(
-              watch: false,
-              tools: [AgentTool(name: 'now', description: 'The time.', run: (_) async => '')],
-            ),
+            options: const SessionOptions(watch: false),
+            tools: [AgentTool(name: 'now', description: 'The time.', run: (_) => '')],
           );
       final response = await unwatched.responses.create('What are your hours?');
       expect(response.id, 'r1');
@@ -793,9 +784,7 @@ void main() {
       expect(unwatched.events, unwatchedErr);
       expect(unwatched.start, unwatchedErr);
       await expectLater(
-        unwatched.addTools([
-          AgentTool(name: 'now', description: 'The time.', run: (_) async => ''),
-        ]),
+        unwatched.addTools([AgentTool(name: 'now', description: 'The time.', run: (_) => '')]),
         unwatchedErr,
       );
       expect(router.upgrades, isEmpty);
@@ -813,7 +802,7 @@ void main() {
         ..answer('DELETE /v1/agents/sessions/s1/voice', Answer(200, sessionJson()));
 
       final voice = await agents.sessions.create(
-        const SessionOptions(configId: 'c1', startVoice: true),
+        options: const SessionOptions(configId: 'c1', startVoice: true),
       );
       expect(router.last('POST /v1/agents/sessions').json, {
         'config_id': 'c1',
@@ -2591,18 +2580,8 @@ void main() {
           ),
         ),
         (
-          AgentError(
-            code: rt('rate_limited'),
-            context: AgentErrorContext.llm,
-            message: 'slow',
-            docUrl: 'https://docs.example.com',
-          ),
-          AgentError(
-            code: rt('rate_limited'),
-            context: AgentErrorContext.llm,
-            message: 'slow',
-            docUrl: 'https://docs.example.com',
-          ),
+          AgentError(code: rt('rate_limited'), context: AgentErrorContext.llm, message: 'slow'),
+          AgentError(code: rt('rate_limited'), context: AgentErrorContext.llm, message: 'slow'),
           const AgentError(code: 'other'),
         ),
         (
@@ -2647,9 +2626,9 @@ void main() {
           const ToolOutput(text: 'no'),
         ),
         (
-          ToolApproval(title: rt('Allow?'), message: 'Details'),
-          ToolApproval(title: rt('Allow?'), message: 'Details'),
-          const ToolApproval(title: 'Other?'),
+          ToolApproval(rt('Allow?'), message: 'Details'),
+          ToolApproval(rt('Allow?'), message: 'Details'),
+          const ToolApproval('Other?'),
         ),
         (
           SearchHit(url: rt('https://a.example'), title: 'A', score: 0.9),

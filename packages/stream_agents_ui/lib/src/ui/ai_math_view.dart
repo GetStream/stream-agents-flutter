@@ -1,7 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
-import 'ai_theme.dart';
+import 'conversation_theme.dart';
 
 /// Lightweight, zero-dependency LaTeX math renderer wired by default into `AIMarkdownBody`.
 ///
@@ -73,12 +74,13 @@ class AIMathView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     final formatted = formatTeX(tex);
     final mathStyle =
         (style ??
-                aiTheme.assistantTextStyle ??
-                TextStyle(color: aiTheme.textPrimaryColor, fontSize: 15))
+                context.streamTextTheme.bodyDefault
+                    .copyWith(color: colors.textPrimary)
+                    .merge(ConversationTheme.of(context).assistantMessageTextStyle))
             .copyWith(
               fontFamilyFallback: const ['serif', 'Georgia', 'Times New Roman', 'monospace'],
               letterSpacing: 0.2,
@@ -88,12 +90,15 @@ class AIMathView extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      margin: EdgeInsets.symmetric(vertical: context.streamSpacing.xs),
+      padding: EdgeInsets.symmetric(
+        horizontal: context.streamSpacing.md,
+        vertical: context.streamSpacing.sm,
+      ),
       decoration: BoxDecoration(
-        color: aiTheme.surfaceSubtleColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: aiTheme.borderSubtleColor ?? Colors.transparent),
+        color: colors.backgroundSurfaceSubtle,
+        borderRadius: BorderRadius.all(context.streamRadius.lg),
+        border: Border.all(color: colors.borderSubtle),
       ),
       child: Center(
         child: SingleChildScrollView(

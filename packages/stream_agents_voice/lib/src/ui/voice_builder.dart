@@ -89,9 +89,6 @@ final class VoiceSnapshot {
   /// Convenience getter for [VoicePresence.agentState].
   VoiceAgentState get agentState => presence.agentState;
 
-  /// Convenience getter for [VoicePresence.statusLabel].
-  String get statusLabel => presence.statusLabel;
-
   /// Active speaker and level, or `null` while nobody is speaking.
   VoiceSpeaker? get speaker => presence.speaker;
 

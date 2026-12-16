@@ -4,11 +4,52 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core_flutter/core.dart'
+    show
+        StreamButton,
+        StreamButtonSize,
+        StreamButtonStyle,
+        StreamButtonThemeStyle,
+        StreamButtonType,
+        StreamThemeExtension;
+import 'ai_translations.dart';
 
-import 'ai_theme.dart';
+import 'conversation_theme.dart';
 
-/// Compact action bar rendered beneath a finished assistant reply (copy, optional share, thumbs
-/// up/down rating, and optional regenerate).
+/// What a reply offers besides copying and sharing it.
+final class AIReplyActions {
+  /// Creates the actions of a reply.
+  const AIReplyActions({this.rating, this.onRegenerate, this.onRate});
+
+  /// How the person rated the reply, if they did.
+  final AIMessageRating? rating;
+
+  /// Asks the reply's question again, which the agent answers after the latest reply.
+  final VoidCallback? onRegenerate;
+
+  /// Rates the reply, or takes the rating back with null.
+  final ValueChanged<AIMessageRating?>? onRate;
+}
+
+/// What a custom row of reply actions is built from.
+final class ReplyActionsOptions {
+  /// Creates the options for [message]'s actions.
+  const ReplyActionsOptions({required this.message, this.isLatestReply = false, this.actions});
+
+  /// The reply the actions are for.
+  final AIMessage message;
+
+  /// Whether this is the conversation's latest reply: the last reply of the latest turn. While the
+  /// newest question has no reply yet, no reply is. `MessageList` sets it, and
+  /// `AssistantMessageItem` leaves it false, since it does not know the conversation.
+  final bool isLatestReply;
+
+  /// What the reply offers besides copying and sharing it, or null when it offers nothing more.
+  final AIReplyActions? actions;
+}
+
+/// Compact action bar rendered beneath a finished assistant reply (copy, optional share, optional
+/// regenerate, and thumbs up/down rating).
 ///
 /// Uses Flutter's built-in [Clipboard] for copy and exposes a pluggable [onShare] hook so no
 /// native sharing plugin is required.
@@ -51,7 +92,7 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
     if (!mounted) return;
     setState(() => _copied = true);
     _resetTimer?.cancel();
-    _resetTimer = Timer(const Duration(seconds: 2), () {
+    _resetTimer = Timer(const Duration(milliseconds: 1500), () {
       if (mounted) setState(() => _copied = false);
     });
   }
@@ -64,36 +105,45 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final iconColor = aiTheme.textTertiaryColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
-    final activeColor = aiTheme.primaryColor ?? Theme.of(context).colorScheme.primary;
-    final successColor = aiTheme.successColor ?? const Color(0xFF16A34A);
+    final colors = context.streamColorScheme;
+    final icons = context.streamIcons;
+    final spacing = context.streamSpacing;
+    final actionColor = ConversationTheme.of(context).messageActionColor;
+    final translations = AITranslations.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
 
-    return Row(
+    final row = Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: 2,
+      spacing: spacing.xs,
       children: [
         if (widget.text.trim().isNotEmpty)
           _ActionIcon(
-            icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
-            tooltip: _copied ? 'Copied' : 'Copy',
-            color: _copied ? successColor : iconColor,
+            icon: _copied ? icons.checkmark : icons.copy,
+            tooltip: _copied ? translations.copied : translations.copy,
+            color: _copied ? colors.accentSuccess : actionColor,
             onPressed: _copy,
           ),
         if (widget.onShare case final share?)
           _ActionIcon(
-            icon: Icons.share_outlined,
-            tooltip: 'Share',
-            color: iconColor,
+            icon: icons.share,
+            tooltip: translations.share,
+            color: actionColor,
             onPressed: share,
+          ),
+        if (widget.onRegenerate case final regenerate?)
+          _ActionIcon(
+            icon: Icons.refresh_rounded,
+            tooltip: translations.regenerate,
+            color: colors.textTertiary,
+            onPressed: regenerate,
           ),
         if (widget.onRate case final rate?) ...[
           _ActionIcon(
             icon: widget.rating == AIMessageRating.positive
                 ? Icons.thumb_up_rounded
                 : Icons.thumb_up_outlined,
-            tooltip: 'Good response',
-            color: widget.rating == AIMessageRating.positive ? activeColor : iconColor,
+            tooltip: translations.goodResponse,
+            color: widget.rating == AIMessageRating.positive ? colors.accentPrimary : actionColor,
             onPressed: () =>
                 rate(widget.rating == AIMessageRating.positive ? null : AIMessageRating.positive),
           ),
@@ -101,20 +151,24 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
             icon: widget.rating == AIMessageRating.negative
                 ? Icons.thumb_down_rounded
                 : Icons.thumb_down_outlined,
-            tooltip: 'Bad response',
-            color: widget.rating == AIMessageRating.negative ? activeColor : iconColor,
+            tooltip: translations.badResponse,
+            color: widget.rating == AIMessageRating.negative ? colors.accentPrimary : actionColor,
             onPressed: () =>
                 rate(widget.rating == AIMessageRating.negative ? null : AIMessageRating.negative),
           ),
         ],
-        if (widget.onRegenerate case final regenerate?)
-          _ActionIcon(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Regenerate',
-            color: iconColor,
-            onPressed: regenerate,
-          ),
       ],
+    );
+
+    // A small button is a 32 square around a 20 icon, so the row starts that inset before its
+    // leading edge, and the first icon lines up with the reply's text above it.
+    const inset = (32 - 20) / 2;
+    return Transform.translate(
+      offset: Offset(rtl ? inset : -inset, 0),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: spacing.xxs),
+        child: row,
+      ),
     );
   }
 }
@@ -129,18 +183,27 @@ class _ActionIcon extends StatelessWidget {
 
   final IconData icon;
   final String tooltip;
-  final Color color;
+  final Color? color;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onPressed,
-      tooltip: tooltip,
-      icon: Icon(icon, size: 16, color: color),
-      visualDensity: VisualDensity.compact,
-      padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+    return SizedBox(
+      height: 48,
+      child: Center(
+        child: StreamButton.icon(
+          icon: Icon(icon),
+          tooltip: tooltip,
+          style: StreamButtonStyle.secondary,
+          type: StreamButtonType.ghost,
+          size: StreamButtonSize.small,
+          themeStyle: StreamButtonThemeStyle.from(
+            foregroundColor: color,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: onPressed,
+        ),
+      ),
     );
   }
 }

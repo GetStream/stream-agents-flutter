@@ -169,7 +169,7 @@ final ToolApprovalRequest previewToolApprovalRequest = ToolApprovalRequest.previ
     arguments: '{"order_id":"A-1042","amount":42,"reason":"damaged item"}',
   ),
   approval: const ToolApproval(
-    title: 'Issue refund for order A-1042?',
+    'Issue refund for order A-1042?',
     message: 'Refunds \$42.00 back to your original payment method ending in 4242.',
     reasonArgument: 'reason',
     allowTitle: 'Approve refund',
@@ -259,11 +259,15 @@ const String previewCodeDart = '''
 
 Widget buildSupportChat(AgentSessionController session) {
   return Theme(
-    data: AITheme.light().toThemeData(),
+    data: ThemeData(extensions: [StreamTheme.light()]),
     child: AgentSessionView(
       controller: session,
       suggestions: const ['Track my order', 'Start a return'],
-      onVoicePressed: () => session.voice.start(),
+      composerTrailingBuilder: (_, _) => IconButton.filled(
+        tooltip: 'Talk',
+        onPressed: () => session.voice.start(),
+        icon: const Icon(Icons.graphic_eq_rounded),
+      ),
     ),
   );
 }

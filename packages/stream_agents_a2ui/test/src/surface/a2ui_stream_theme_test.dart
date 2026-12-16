@@ -88,9 +88,7 @@ void main() {
     expect(_stream(tester).sheetTheme.borderRadius, BorderRadius.vertical(top: Radius.circular(_theme.cornerRadius)));
   });
 
-  testWidgets("an app's own button theme doesn't reach a surface, which keeps the A2UI theme's button corners", (
-    tester,
-  ) async {
+  testWidgets("the app's button theme stays in a surface besides the A2UI theme's button corners", (tester) async {
     const minimumSize = WidgetStatePropertyAll<Size?>(Size(1, 1));
     const app = StreamButtonThemeData(
       primary: StreamButtonTypeStyle(solid: StreamButtonThemeStyle(minimumSize: minimumSize)),
@@ -104,7 +102,7 @@ void main() {
 
     final solid = _stream(tester).buttonTheme.primary?.solid;
 
-    expect(solid?.minimumSize, isNot(minimumSize));
+    expect(solid?.minimumSize, minimumSize);
     expect(solid?.shape, isNotNull);
   });
 
@@ -132,20 +130,18 @@ void main() {
     expect(inside.sheetTheme, outside.sheetTheme);
   });
 
-  testWidgets("the design system's other values in a surface are its defaults, not an app's own Stream theme's", (
-    tester,
-  ) async {
+  testWidgets("the design system's other values in a surface are the app's", (tester) async {
     const spacing = StreamSpacing(md: 13);
     final inside = await _pumpBridge(tester, [StreamTheme(spacing: spacing)]);
 
-    expect(StreamTheme.of(inside).spacing, StreamTheme.light().spacing);
+    expect(StreamTheme.of(inside).spacing, spacing);
   });
 
-  testWidgets("an app's own component themes in its Stream theme don't reach a surface", (tester) async {
+  testWidgets("the app's component themes still apply in a surface", (tester) async {
     const checkboxTheme = StreamCheckboxThemeData(style: StreamCheckboxStyle(checkSize: 11));
     final inside = await _pumpBridge(tester, [StreamTheme(checkboxTheme: checkboxTheme)]);
 
-    expect(StreamTheme.of(inside).checkboxTheme, isNot(checkboxTheme));
+    expect(StreamTheme.of(inside).checkboxTheme, checkboxTheme);
   });
 
   for (final (name, color, value) in [

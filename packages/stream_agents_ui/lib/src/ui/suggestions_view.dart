@@ -1,7 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
-import 'ai_theme.dart';
+import 'suggestions_theme.dart';
 
 /// Horizontal scrollable strip of quick-reply suggestion chips.
 class SuggestionsView extends StatelessWidget {
@@ -26,33 +27,40 @@ class SuggestionsView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (suggestions.isEmpty) return const SizedBox.shrink();
 
-    final aiTheme = AITheme.of(context);
-    final bg = aiTheme.suggestionBackgroundColor ?? aiTheme.backgroundColor ?? Colors.transparent;
-    final border = aiTheme.suggestionBorderColor ?? aiTheme.borderColor ?? Colors.grey.shade300;
-    final style =
-        aiTheme.suggestionTextStyle ??
-        TextStyle(color: aiTheme.textSecondaryColor, fontSize: 13, fontWeight: FontWeight.w400);
+    final theme = SuggestionsTheme.of(context);
+    final colors = context.streamColorScheme;
+    final spacing = context.streamSpacing;
+    final background = theme.backgroundColor ?? colors.backgroundSurface;
+    final style = context.streamTextTheme.captionDefault
+        .copyWith(color: colors.textPrimary)
+        .merge(theme.textStyle);
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.all(context.streamRadius.xl));
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: padding,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 8,
+        spacing: spacing.xs,
         children: [
           for (final suggestion in suggestions)
             Material(
-              color: bg,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: border),
-              ),
+              color: background,
+              shape: shape,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => onSuggestionSelected(suggestion),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  child: Text(suggestion, style: style),
+                  padding: EdgeInsets.all(spacing.md),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: _maxTextWidth),
+                    child: Text(
+                      suggestion,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -60,4 +68,7 @@ class SuggestionsView extends StatelessWidget {
       ),
     );
   }
+
+  // The widest a suggestion's text grows before it wraps.
+  static const _maxTextWidth = 160.0;
 }

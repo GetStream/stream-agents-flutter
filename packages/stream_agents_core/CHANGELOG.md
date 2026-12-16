@@ -1,11 +1,27 @@
 ## Upcoming
 
+💥 Breaking
+
+- `AgentTool` parameters now use typed `ToolParam` maps (`ToolParam.string`, `.integer`, `.number`,
+  `.boolean`, `.list`, `.object`, and `.raw`), replacing `AgentTool.strings(...)` and raw schema
+  maps; `ToolParam` marks parameters required by default.
+- `ToolApproval` now takes `title` as a positional parameter (`const ToolApproval('...')`).
+- `StreamAgents.chat`, `StreamAgents.voice`, `Agent.chat`, `Agent.voice`, and `Sessions.create`
+  now take named `{List<AgentTool> tools, SessionOptions options}` parameters instead of a single
+  positional `SessionOptions`.
+
 🔄 Changed
 
+- A session opened with no `SessionOptions.timezone` and no `StreamAgents.defaultTimezone` is
+  opened in the device's zone, once `StreamAgentsFlutter.ensureInitialized()` has run. Pass
+  `timezone: ''` to send none.
 - A reply whose tools are still running stays `Responding` until the agent continues it.
 - A model failure (`error` in `llm`) or voice stopping ends the open reply.
 - `Conversation.failure` clears only on a new question or reply.
 - `AgentSession.isOnCall` follows voice started or stopped on another device.
+- `RouterException.docUrl`, `ReportedException.docUrl` and `AgentError.docUrl` are deprecated: the
+  router no longer sends a doc url, so `RouterException.docUrl` is always null and the other two
+  are always empty.
 
 🐞 Fixed
 
@@ -13,9 +29,18 @@
 
 ✅ Added
 
+- `ToolParam` and `ToolArguments` (with typed accessors like `string`, `integer`, `number`,
+  `boolean`, `strings`, and `object`), plus synchronous `FutureOr` support for `AgentTool` handlers.
+- `TransportException.description`: the cause's own words, for a cause whose `toString` lists its
+  fields instead.
+- `UnreadablePhotosException`: photos attached to a message that could not be read.
 - `Conversation.isOnCall`: whether the agent is on the session's call.
 - `AgentTool.timeout` and `SessionOptions.toolTimeout`, to give a tool, or a session's tools,
   longer than the router's 30 seconds, such as a tool that waits for a person's approval.
+- A request refused with a 403 `wrong_region`, as the hosted router refuses an app kept in one
+  geography that came in through another, is sent once more to the region the router names, and
+  every request and socket after it goes straight there. Only a backend on `Backend.defaultUrl`
+  moves; one set to `Backend.regionUrl` gets the error back.
 
 ## 0.9.0
 

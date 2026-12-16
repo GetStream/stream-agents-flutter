@@ -12,7 +12,6 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
-import 'package:stream_core_flutter/core.dart';
 
 import 'agent_chat.dart';
 import 'assistant.dart';
@@ -145,7 +144,7 @@ class _PlaceCardState extends State<PlaceCard> {
       hint: 'Asks Juno about it',
       child: Material(
         color: colors.backgroundSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(brand.cornerRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onAsk,
@@ -157,7 +156,7 @@ class _PlaceCardState extends State<PlaceCard> {
                 // The photo's place is kept while it loads, and given up when there is none.
                 if (_isLoading || summary?.thumbnail != null) ...[
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(brand.cornerRadius * 0.75),
                     child: SizedBox.square(
                       dimension: _photoSide,
                       child: AnimatedSwitcher(
@@ -197,7 +196,10 @@ class _PlaceCardState extends State<PlaceCard> {
                         style: text.bodyEmphasis.copyWith(color: colors.textPrimary),
                       ),
                       if (widget.note case final note?)
-                        Text(note, style: text.captionDefault.copyWith(color: brand.accent)),
+                        Text(
+                          note,
+                          style: text.captionDefault.copyWith(color: colors.accentPrimary),
+                        ),
                       if (_isLoading || summary?.extract != null)
                         Stack(
                           children: [
@@ -367,10 +369,9 @@ class _TripMapState extends State<TripMap> {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final brand = BrandThemeData.of(context);
     final places = widget.places;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(BrandThemeData.of(context).cornerRadius),
       child: SizedBox(
         height: 220,
         // A2UI's rows and columns measure their children by dry layout, which the map's
@@ -410,7 +411,7 @@ class _TripMapState extends State<TripMap> {
                             duration: const Duration(milliseconds: 350),
                             curve: Curves.elasticOut,
                             builder: (context, t, child) => Transform.scale(scale: t, child: child),
-                            child: Icon(Icons.location_on, size: 40, color: brand.accent),
+                            child: Icon(Icons.location_on, size: 40, color: colors.accentPrimary),
                           ),
                         ),
                       ),
@@ -508,7 +509,7 @@ class _CalendarCheckState extends State<CalendarCheck> {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.backgroundSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BrandThemeData.of(context).cornerRadius),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -755,30 +756,34 @@ class SeatSelectorComponent extends AIUIComponent<List<DiningTableItem>> {
     description:
         "Reserves a table from the seat selector on the person's screen. Call it when they "
         "chose a table, such as by tapping one, with that table's id and zone.",
-    parameters: AgentTool.strings(
-      {
-        'table_id': 'the id of the table, as the seat selector shows it, such as T4',
-        'zone': 'the zone of the table, as the seat selector shows it, such as Terrace',
-        'when': 'the day and time of the booking as they would read it, such as tomorrow at 8pm',
-        'summary':
-            'the table by its id, the party and the time as they would read it, such as T4 on '
-            'the Terrace, for 4, tomorrow at 8pm',
-      },
-      required: ['table_id', 'zone', 'when', 'summary'],
-    ),
+    parameters: const {
+      'table_id': ToolParam.string(
+        'the id of the table, as the seat selector shows it, such as T4',
+      ),
+      'zone': ToolParam.string(
+        'the zone of the table, as the seat selector shows it, such as Terrace',
+      ),
+      'when': ToolParam.string(
+        'the day and time of the booking as they would read it, such as tomorrow at 8pm',
+      ),
+      'summary': ToolParam.string(
+        'the table by its id, the party and the time as they would read it, such as T4 on '
+        'the Terrace, for 4, tomorrow at 8pm',
+      ),
+    },
     displayTitle: 'Reserving your table',
     approval: const ToolApproval(
-      title: 'Reserve this table?',
+      'Reserve this table?',
       message: 'Juno books it under your name.',
       reasonArgument: 'summary',
       allowTitle: 'Reserve',
       declineTitle: 'Not now',
     ),
-    run: (arguments) async {
-      final id = '${arguments['table_id'] ?? ''}';
-      final zone = '${arguments['zone'] ?? ''}';
-      final when = '${arguments['when'] ?? ''}';
-      final summary = '${arguments['summary'] ?? ''}';
+    run: (args) {
+      final id = args.stringOrNull('table_id') ?? '';
+      final zone = args.stringOrNull('zone') ?? '';
+      final when = args.stringOrNull('when') ?? '';
+      final summary = args.stringOrNull('summary') ?? '';
       if (when.isEmpty) throw const ToolFailure('Say when the table is for.');
       // What the person allows is the summary, so it has to name the table that is booked.
       // The id as a whole word, so a summary about T10 does not pass for T1.

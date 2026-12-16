@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
-import 'package:stream_agents_voice/stream_agents_voice.dart';
 
-/// Brand presets: the accent the app's [AITheme] gives OpenUI and A2UI cards and the app's own
+/// Brand presets: the accent the app's `StreamTheme` gives OpenUI and A2UI cards and the app's own
 /// components, and the corners the cards are drawn with.
 enum BrandProfile {
   stream(
@@ -39,7 +38,8 @@ enum BrandProfile {
   final Color accent;
   final double cornerRadius;
 
-  // The accent reaches the cards through the app's AITheme; only the corners are the brand's own.
+  // The accent reaches the cards through the app's StreamTheme; only the corners are the brand's
+  // own.
   A2UIThemeData get a2uiTheme => A2UIThemeData(
     cornerRadius: cornerRadius,
     buttonCornerRadius: cornerRadius * 0.75,
@@ -51,9 +51,6 @@ enum BrandProfile {
     mediumCornerRadius: cornerRadius * 0.75,
     smallCornerRadius: cornerRadius / 2,
   );
-
-  VoiceTheme get voiceTheme =>
-      VoiceTheme(agentColors: [accent], userColors: VoiceTheme.defaultUserColors);
 
   /// The brand chosen in Settings, kept between launches once [load] has run.
   static final ValueNotifier<BrandProfile> active = ValueNotifier(BrandProfile.stream);

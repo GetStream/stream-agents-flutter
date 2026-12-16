@@ -79,8 +79,12 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
                 showReplyActions: showReplyActions,
                 useDollarDelimitersForMath: true,
                 ui: ui,
-                onVoicePressed: showVoice
-                    ? () => showPreviewAction(context, 'Voice handoff tapped')
+                composerTrailingBuilder: showVoice
+                    ? (_, _) => IconButton.filled(
+                        tooltip: 'Start voice',
+                        onPressed: () => showPreviewAction(context, 'Voice handoff tapped'),
+                        icon: const Icon(Icons.graphic_eq_rounded),
+                      )
                     : null,
                 onShare: (reply) => showPreviewAction(context, 'Shared reply (${reply.id})'),
               ),
@@ -100,7 +104,11 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
           builder: (context, controller) => AgentSessionView(
             controller: controller,
             suggestions: previewSuggestionChips,
-            onVoicePressed: () => showPreviewAction(context, 'Voice handoff tapped'),
+            composerTrailingBuilder: (_, _) => IconButton.filled(
+              tooltip: 'Start voice',
+              onPressed: () => showPreviewAction(context, 'Voice handoff tapped'),
+              icon: const Icon(Icons.graphic_eq_rounded),
+            ),
           ),
         ),
       ),
@@ -184,11 +192,15 @@ WidgetbookComponent _buildConversationViewComponent() => WidgetbookComponent(
               mainAxisSize: MainAxisSize.min,
               spacing: 8,
               children: [
-                Icon(Icons.auto_awesome_rounded, size: 36, color: AITheme.of(context).primaryColor),
+                Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 36,
+                  color: context.streamColorScheme.accentPrimary,
+                ),
                 Text(
                   'Ask anything about your orders',
                   style: TextStyle(
-                    color: AITheme.of(context).textPrimaryColor,
+                    color: context.streamColorScheme.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
@@ -245,14 +257,6 @@ WidgetbookComponent _buildVoiceViewComponent() => WidgetbookComponent(
           audioLevel: audioLevel,
         );
 
-        final statusLabel = switch (agentState) {
-          VoiceAgentState.idle => 'Ready',
-          VoiceAgentState.connecting => 'Connecting',
-          VoiceAgentState.listening => 'Listening',
-          VoiceAgentState.thinking => 'Thinking',
-          VoiceAgentState.speaking => 'Speaking',
-        };
-
         return Scaffold(
           body: PreviewControllerHost<VoiceController, Object>(
             config: config,
@@ -264,7 +268,6 @@ WidgetbookComponent _buildVoiceViewComponent() => WidgetbookComponent(
               isCameraEnabled: isCameraEnabled,
               presence: VoicePresence(
                 agentState: agentState,
-                statusLabel: statusLabel,
                 speaker: audioLevel == null
                     ? null
                     : VoiceSpeaker(isUser: isUserSpeaking, level: audioLevel),
@@ -329,12 +332,12 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
           builder: (context, controller) => AgentSessionBuilder(
             controller: controller,
             builder: (context, snapshot, _) {
-              final aiTheme = AITheme.of(context);
+              final colors = context.streamColorScheme;
               return DecoratedBox(
                 decoration: BoxDecoration(
-                  color: aiTheme.surfaceSubtleColor,
+                  color: colors.backgroundSurfaceSubtle,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: aiTheme.borderColor ?? Colors.grey),
+                  border: Border.all(color: colors.borderDefault),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -345,10 +348,7 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
                     children: [
                       Text(
                         'AgentSessionBuilder · Live Snapshot',
-                        style: TextStyle(
-                          color: aiTheme.textPrimaryColor,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.w600),
                       ),
                       Text('status: ${snapshot.status.name}'),
                       Text('messages: ${snapshot.messages.length}'),
@@ -372,19 +372,18 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
             isJoined: true,
             presence: const VoicePresence(
               agentState: VoiceAgentState.listening,
-              statusLabel: 'Listening',
               speaker: VoiceSpeaker(isUser: true, level: 0.42),
             ),
           ),
           builder: (context, voice) => VoiceBuilder(
             controller: voice,
             builder: (context, snapshot, _) {
-              final aiTheme = AITheme.of(context);
+              final colors = context.streamColorScheme;
               return DecoratedBox(
                 decoration: BoxDecoration(
-                  color: aiTheme.surfaceSubtleColor,
+                  color: colors.backgroundSurfaceSubtle,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: aiTheme.borderColor ?? Colors.grey),
+                  border: Border.all(color: colors.borderDefault),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -395,12 +394,12 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
                     children: [
                       Text(
                         'VoiceBuilder · Live Snapshot',
-                        style: TextStyle(
-                          color: aiTheme.textPrimaryColor,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.w600),
                       ),
-                      Text('agentState: ${snapshot.agentState.name} (${snapshot.statusLabel})'),
+                      Text(
+                        'agentState: ${snapshot.agentState.name} '
+                        '(${voiceStatusLabel(snapshot.presence, VoiceTranslations.of(context), isJoined: snapshot.isJoined)})',
+                      ),
                       Text('isJoined: ${snapshot.isJoined} · isMuted: ${snapshot.isMuted}'),
                       Text('audioLevel: ${snapshot.audioLevel.toStringAsFixed(2)}'),
                       const SizedBox(height: 6),

@@ -3,9 +3,10 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
-import 'ai_theme.dart';
 import 'ai_tool_call_view.dart';
+import 'ai_translations.dart';
 
 /// Inherited scope controlling whether descendant [ToolCallsPanel] and non-approval
 /// [AIToolCallView] widgets are visible.
@@ -115,22 +116,18 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
     }
 
     final clock = widget.clock ?? DateTime.now;
-    final aiTheme = AITheme.of(context);
+    final spacing = context.streamSpacing;
 
     return Padding(
       padding: widget.padding,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: aiTheme.surfaceSubtleColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: aiTheme.borderSubtleColor ?? Colors.transparent),
-        ),
+        decoration: ToolCallDefaults(context).containerDecoration,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
+            spacing: spacing.xs,
             children: [
               for (final call in widget.toolCalls)
                 _ToolCallRow(
@@ -138,7 +135,6 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
                   call: call,
                   clock: clock,
                   tick: call.isRunning && call.startedAt != null ? _tick : null,
-                  theme: aiTheme,
                   onRetryAuthorization: widget.onRetryAuthorization,
                 ),
             ],
@@ -155,26 +151,19 @@ class _ToolCallRow extends StatelessWidget {
     required this.call,
     required this.clock,
     required this.tick,
-    required this.theme,
     required this.onRetryAuthorization,
   });
 
   final AIToolCallPart call;
   final DateTime Function() clock;
   final ValueNotifier<int>? tick;
-  final AITheme theme;
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
 
   @override
   Widget build(BuildContext context) {
-    final elapsedStyle = TextStyle(
-      color: theme.textTertiaryColor,
-      fontSize: 12,
-      fontFamily: 'monospace',
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+    final elapsedStyle = ToolCallDefaults.durationStyleOf(context);
     Widget buildElapsed() => Text(
-      formatToolCallDuration(call.elapsedAt(clock()), isRunning: call.isRunning),
+      AITranslations.of(context).toolCallDuration(call.elapsedAt(clock()), running: call.isRunning),
       style: elapsedStyle,
     );
 
@@ -182,7 +171,6 @@ class _ToolCallRow extends StatelessWidget {
 
     return ToolCallRowContent(
       call: call,
-      theme: theme,
       expandTitle: true,
       durationWidget: !showDuration
           ? null

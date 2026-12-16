@@ -291,7 +291,9 @@ void main() {
       });
 
       await _withHarness((h) async {
-        final unwatched = await h.agents.agent('support').chat(const SessionOptions(watch: false));
+        final unwatched = await h.agents
+            .agent('support')
+            .chat(options: const SessionOptions(watch: false));
         final sync = await AIChannelSync.open(unwatched, onMessages: (_, _) {}, onActivity: (_) {});
         h.track(sync.disconnect);
         expect(sync.session, same(unwatched));
@@ -315,7 +317,7 @@ void main() {
               watcher.activity ==
               const AIAgentActivity(
                 state: AIAgentActivityState.checkingExternalSources,
-                text: 'Working on refund decision',
+                skills: ['refund_decision'],
               ),
         );
       });
@@ -356,6 +358,24 @@ void main() {
         await waitUntil(() => watcher.activity != null);
         await pumpEventQueue();
         expect(watcher.activity?.state, AIAgentActivityState.thinking);
+      });
+    });
+
+    test('a reply that comes in while the socket is down ends the thinking', () async {
+      await _withHarness((h) async {
+        final channel = h.channelOf([_question('q1')]);
+        final watcher = _Watcher(h.session, channel);
+        h.track(watcher.sync.disconnect);
+        final socket = await h.router.firstSocket;
+        socket.sendRaw('{"type":"responding","turn_id":"t1"}');
+        await waitUntil(() => watcher.activity?.state == AIAgentActivityState.thinking);
+
+        await h.router.goAway();
+        await waitUntil(() => !h.session.isConnected.value);
+        expect(watcher.activity?.state, AIAgentActivityState.thinking);
+
+        h.receive(channel, _reply('a1', text: 'Hello there, friend!'));
+        await waitUntil(() => watcher.activity == null);
       });
     });
 

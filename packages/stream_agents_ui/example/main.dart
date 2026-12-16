@@ -12,8 +12,8 @@ void main() {
   StreamAgentsFlutter.ensureInitialized();
   runApp(
     MaterialApp(
-      theme: AITheme.light().toThemeData(),
-      darkTheme: AITheme.dark().toThemeData(),
+      theme: ThemeData(extensions: [StreamTheme.light()]),
+      darkTheme: ThemeData(brightness: Brightness.dark, extensions: [StreamTheme.dark()]),
       home: const Example(),
     ),
   );

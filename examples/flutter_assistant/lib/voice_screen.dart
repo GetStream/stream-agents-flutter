@@ -163,7 +163,6 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
     final text = context.streamTextTheme;
-    final voiceTheme = VoiceTheme.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
@@ -172,7 +171,12 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
           controller: _voice,
           builder: (context, snapshot, _) {
             final failure = _failureText(snapshot.failure);
-            final statusLabel = snapshot.statusLabel.isEmpty ? ' ' : snapshot.statusLabel;
+            final status = voiceStatusLabel(
+              snapshot.presence,
+              VoiceTranslations.of(context),
+              isJoined: snapshot.isJoined,
+            );
+            final statusLabel = status.isEmpty ? ' ' : status;
 
             return Column(
               spacing: 16,
@@ -221,8 +225,11 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
                                   child: VoiceGlow(
                                     state: snapshot.agentState,
                                     colors: snapshot.isUserSpeaking
-                                        ? voiceTheme.userColors
-                                        : voiceTheme.agentColors,
+                                        ? VoiceVisualizationTheme.paletteOf(
+                                            context,
+                                            listening: true,
+                                          )
+                                        : null,
                                     audioLevel: snapshot.presence.audioLevel,
                                   ),
                                 ),

@@ -14,6 +14,7 @@ Future<OpenUIResolvedTheme> _resolve(WidgetTester tester, {StreamTheme? stream, 
   Widget child = Builder(
     builder: (context) {
       resolved = OpenUIResolvedTheme.resolve(context);
+      _resolvedText = StreamTheme.of(context).textTheme;
       return const SizedBox();
     },
   );
@@ -21,6 +22,10 @@ Future<OpenUIResolvedTheme> _resolve(WidgetTester tester, {StreamTheme? stream, 
   await tester.pumpWidget(testApp(child, stream: stream));
   return resolved;
 }
+
+// The text theme of the Stream theme the last [_resolve] read, which takes the
+// app's Material font when it sets none.
+late StreamTextTheme _resolvedText;
 
 const _red = Color(0xFFFF0000);
 const _blue = Color(0xFF0000FF);
@@ -228,7 +233,7 @@ void main() {
 
       testWidgets('the text styles come from the text theme, without colors', (tester) async {
         final s = await _resolve(tester, stream: stream);
-        final text = stream.textTheme;
+        final text = _resolvedText;
         void same(TextStyle actual, TextStyle token, {FontWeight? weight}) {
           expect(actual.fontSize, token.fontSize);
           expect(actual.fontWeight, weight ?? token.fontWeight);
@@ -277,7 +282,7 @@ void main() {
               ),
             )
             as StreamTheme;
-    final t = OpenUIResolvedTheme.fromData(const OpenUIThemeData.empty(), stream);
+    final t = await _resolve(tester, stream: stream);
 
     expect([t.xsSpacing, t.sSpacing, t.mSpacing, t.lSpacing, t.xlSpacing, t.xxlSpacing], [1, 2, 3, 4, 5, 6]);
     expect([t.smallCornerRadius, t.mediumCornerRadius, t.cornerRadius, t.pillCornerRadius], [7, 8, 9, 10]);

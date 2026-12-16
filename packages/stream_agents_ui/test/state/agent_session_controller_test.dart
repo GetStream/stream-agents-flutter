@@ -29,6 +29,47 @@ void main() {
       await router.close();
     });
 
+    test('the agent failing to answer keeps its details, and Retry dismisses it', () async {
+      final controller = AgentSessionController(agents: agents, agent: 'support');
+      addTearDown(controller.dispose);
+      await controller.open();
+      (await router.firstSocket).sendRaw(
+        '{"type":"error","context":"llm","code":"rate_limit_exceeded","error":"too many requests"}',
+      );
+      await waitUntil(() => controller.error.value != null);
+
+      expect(
+        controller.error.value,
+        isA<ReportedException>()
+            .having((e) => e.code, 'code', 'rate_limit_exceeded')
+            .having((e) => e.message, 'message', 'too many requests'),
+      );
+      expect(controller.canRetry, isFalse);
+      await controller.retry();
+      expect(controller.error.value, isNull);
+      expect(router.asked, isEmpty);
+      await controller.close();
+    });
+
+    test('Retry after a failed preview send shows the question once', () async {
+      var attempts = 0;
+      final controller = AgentSessionController.preview(
+        onSend: (_) async {
+          if (++attempts == 1) throw const RouterException(500, 'something went wrong');
+          return 'Hello!';
+        },
+      );
+      addTearDown(controller.dispose);
+
+      await controller.send('Hi');
+      expect(controller.pendingMessage.value?.text, 'Hi');
+      await controller.retry();
+
+      expect(controller.pendingMessage.value, isNull);
+      expect([for (final m in controller.messages.value) m.text], ['Hi', 'Hello!']);
+      expect(controller.status.value, AIConversationStatus.ready);
+    });
+
     test(
       'eager open streams replies and keeps session on close, and sendUIAction sends payloads',
       () async {
@@ -231,7 +272,7 @@ void main() {
     );
 
     test(
-      'progressive attach supports retryOpen recovery and unreadable photos restore draft cleanly',
+      'progressive attach supports retryOpen recovery, and an unreadable photo fails the send',
       () async {
         router.failGet = true;
         final controller = AgentSessionController(agents: agents, sessionId: 'existing-42');
@@ -254,7 +295,6 @@ void main() {
         expect(router.createdBodies, isEmpty);
         expect(router.arrived, contains('GET /v1/agents/sessions/existing-42'));
 
-        // Unreadable photo restores draft to composer, reports error, and avoids retry-stuck state.
         final badFile = ComposerAttachment.fromBytes(
           bytes: Uint8List.fromList([1, 2, 3]),
           name: 'notes.pdf',
@@ -263,12 +303,20 @@ void main() {
         await controller.send('Please read this', attachments: [badFile]);
         await pumpEventQueue();
 
-        expect(controller.error.value, isA<ConfigurationException>());
-        expect(controller.error.value!.message, contains('notes.pdf'));
+        expect(
+          controller.error.value,
+          isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
+        );
+        expect(controller.pendingMessage.value?.text, 'Please read this');
+        expect(controller.status.value, AIConversationStatus.error);
+        expect(controller.canRetry, isFalse);
+        expect(router.asked, isEmpty);
+
+        controller.clearError();
+        expect(controller.error.value, isNull);
+        expect(controller.pendingMessage.value, isNull);
         expect(controller.composer.text, 'Please read this');
         expect(controller.composer.attachments, isEmpty);
-        expect(controller.status.value, AIConversationStatus.ready);
-        expect(router.asked, isEmpty);
 
         await controller.close();
         controller.dispose();
@@ -281,13 +329,10 @@ void main() {
         final tool = AgentTool(
           name: 'send_email',
           description: 'Send an email',
-          approval: const ToolApproval(title: 'Send email?'),
-          run: (_) async => 'sent',
+          approval: const ToolApproval('Send email?'),
+          run: (_) => 'sent',
         );
-        final controller = AgentSessionController(
-          agents: agents,
-          options: SessionOptions(tools: [tool]),
-        );
+        final controller = AgentSessionController(agents: agents, tools: [tool]);
         await controller.open();
 
         // Tool approval arrives on socket.
@@ -390,7 +435,7 @@ void main() {
 
     test('supports preview mode, live tool call tracking, offline error classification, and '
         'tool-call formatting', () async {
-      // Offline classification & user-facing error formatting.
+      // Offline classification.
       expect(isOfflineError(const TransportException('failed host lookup')), isTrue);
       expect(isOfflineError(const SocketClosedException(1006, 'connection dropped')), isTrue);
       expect(isOfflineError(TimeoutException('timed out')), isTrue);
@@ -415,28 +460,12 @@ void main() {
       expect(isOfflineError(const RouterException(503, 'agent offline')), isFalse);
       expect(isOfflineError(const ConfigurationException('no user set')), isFalse);
       expect(isOfflineError(ReportedException(message: 'Rate limited')), isFalse);
+      expect(
+        isOfflineError(ReportedException(context: 'llm', message: 'llm request timed out')),
+        isFalse,
+      );
+      expect(isOfflineError(const CallFailedException('join timed out')), isFalse);
       expect(isOfflineError(StateError('unexpected internal state')), isFalse);
-
-      const offlineCopy = "You're offline. Check your internet connection and try again.";
-      const fallbackCopy = "Couldn't connect to the agent.";
-      expect(
-        userFacingErrorMessage(const TransportException('SocketException: Failed host lookup')),
-        offlineCopy,
-      );
-      expect(
-        userFacingErrorMessage(const RouterException(500, 'internal'), isOffline: true),
-        offlineCopy,
-      );
-      expect(
-        userFacingErrorMessage(const RouterException(404, 'no such session')),
-        'the router answered 404: no such session',
-      );
-      expect(
-        userFacingErrorMessage(ReportedException(message: 'Model overloaded')),
-        'Model overloaded',
-      );
-      expect(userFacingErrorMessage(StateError('raw trace details')), fallbackCopy);
-      expect(userFacingErrorMessage(null), fallbackCopy);
 
       // Tool name humanization, duration formatting, and AIToolCallPart.
       expect(const AIToolCallPart(id: '1', name: 'get_weather').displayName, 'Get weather');
@@ -749,5 +778,35 @@ void main() {
         expect(router.deletedIds, [unusedId]);
       },
     );
+
+    test('direct tools parameter registers tools and merges with SessionOptions', () async {
+      final saveReminder = AgentTool(
+        name: 'save_reminder',
+        description: 'Save a reminder.',
+        parameters: const {'title': ToolParam.string('Reminder title')},
+        run: (args) => 'Saved ${args.string('title')}',
+      );
+      final fromOptions = AgentTool(name: 'ping', description: 'Ping.', run: (_) => 'pong');
+
+      final controller = AgentSessionController(
+        agents: agents,
+        agent: 'support',
+        tools: [saveReminder],
+        options: SessionOptions(incognito: true, tools: [fromOptions]),
+      );
+
+      await controller.open();
+
+      final created = router.createdBodies.single;
+      expect(created['incognito'], isTrue);
+      final declaredTools = created['tools']! as List<Object?>;
+      expect(declaredTools.map((tool) => (tool! as Map<String, Object?>)['name']), [
+        'ping',
+        'save_reminder',
+      ]);
+
+      await controller.close();
+      controller.dispose();
+    });
   });
 }

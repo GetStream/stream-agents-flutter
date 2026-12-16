@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
@@ -43,17 +45,53 @@ final class ComposerAttachment {
 
   final Future<Uint8List> Function()? _readBytes;
 
+  // What a loader has read, kept per attachment so its preview and its send read the file once.
+  // An attachment is immutable, so they live beside it rather than in it.
+  static final _reads = Expando<Future<Uint8List>>('ComposerAttachment reads');
+  static final _loaded = Expando<Uint8List>('ComposerAttachment loaded bytes');
+
   /// Reads the attachment bytes, returning [bytes] immediately if already in memory.
-  Future<Uint8List> readAsBytes() async {
-    if (bytes case final cached?) return cached;
-    if (_readBytes case final loader?) return loader();
-    return Uint8List(0);
+  ///
+  /// A loader runs once per attachment instance, not per equal attachment: later calls on the
+  /// same instance get what it read. A read that fails or reads no bytes is forgotten, so the
+  /// next call tries again.
+  Future<Uint8List> readAsBytes() {
+    if (bytes case final cached?) return Future.syncValue(cached);
+    final loader = _readBytes;
+    if (loader == null) return Future.syncValue(Uint8List(0));
+    if (_reads[this] case final reading?) return reading;
+    final reading = _read(loader);
+    _reads[this] = reading;
+    // Forgotten only once stored, so a loader that throws before its first await is retried too.
+    unawaited(
+      reading.then<void>(
+        (_) {},
+        onError: (Object _) {
+          if (identical(_reads[this], reading)) _reads[this] = null;
+        },
+      ),
+    );
+    return reading;
   }
+
+  Future<Uint8List> _read(Future<Uint8List> Function() loader) async {
+    final read = await loader();
+    if (read.isEmpty) throw const FormatException('The attachment read no bytes');
+    _loaded[this] = read;
+    return read;
+  }
+
+  /// [bytes], or what [readAsBytes] has read so far: what a preview can show without waiting.
+  @internal
+  Uint8List? get loadedBytes => bytes ?? _loaded[this];
 
   /// Converts this queued attachment into an optimistic [MessageAttachment] for display while
   /// sending.
-  MessageAttachment toMessageAttachment() =>
-      MessageAttachment.image(bytes: bytes, name: name.isEmpty ? null : name, mimeType: mimeType);
+  MessageAttachment toMessageAttachment() => MessageAttachment.image(
+    bytes: loadedBytes,
+    name: name.isEmpty ? null : name,
+    mimeType: mimeType,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -115,6 +153,7 @@ final class AIRequestContext {
     required this.text,
     this.attachments = const [],
     this.chatOption,
+    this.uiAction,
     this.isRegenerate = false,
   });
 
@@ -126,6 +165,10 @@ final class AIRequestContext {
 
   /// Selected [ChatOption] active when the user sent the message, if any.
   final ChatOption? chatOption;
+
+  /// What the person did in the UI an earlier reply showed (such as [AIUIAction.toJson]), which
+  /// [text] says in words.
+  final Map<String, Object?>? uiAction;
 
   /// Whether this request was triggered by regenerating an earlier reply.
   final bool isRegenerate;
@@ -242,24 +285,32 @@ enum AIAgentActivityState {
 @immutable
 final class AIAgentActivity {
   /// Creates an [AIAgentActivity].
-  const AIAgentActivity({required this.state, this.text});
+  const AIAgentActivity({required this.state, this.text, this.skills = const []});
 
   /// High-level activity category.
   final AIAgentActivityState state;
 
-  /// Optional human-readable status message, e.g. `'Working on search'`.
+  /// Optional status message to show as it is, such as `'Checking courier updates…'`. The views
+  /// show it over [skills] when both are set.
   final String? text;
+
+  /// The skills the agent is using, as the agent names them, such as `web_search`. The views show
+  /// them with `AITranslations.workingOn`.
+  final List<String> skills;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is AIAgentActivity && other.state == state && other.text == text;
+      other is AIAgentActivity &&
+          other.state == state &&
+          other.text == text &&
+          listEquals(other.skills, skills);
 
   @override
-  int get hashCode => Object.hash(state, text);
+  int get hashCode => Object.hash(state, text, Object.hashAll(skills));
 
   @override
-  String toString() => 'AIAgentActivity(state: $state, text: $text)';
+  String toString() => 'AIAgentActivity(state: $state, text: $text, skills: $skills)';
 }
 
 /// Thrown when an in-flight session or send operation is cancelled because the user stopped it or

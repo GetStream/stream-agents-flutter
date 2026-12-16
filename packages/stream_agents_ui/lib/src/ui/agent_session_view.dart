@@ -4,19 +4,29 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+
 import 'agent_session_builder.dart';
 import 'ai_markdown_body.dart';
-import 'ai_theme.dart';
+import 'ai_markdown_image_loading.dart';
+import 'ai_reply_actions_view.dart';
+import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'composer_attach_button.dart';
+import 'conversation_theme.dart';
+import 'floating_composer.dart';
 import 'generative_ui/ai_ui_host.dart';
 import 'message_composer.dart';
+import 'message_composer_props.dart';
 import 'message_list.dart';
+import 'session_empty_state.dart';
 import 'session_error_state.dart';
+import 'suggestion_card.dart';
+import 'suggestion_card_deck.dart';
 import 'suggestions_view.dart';
 import 'tool_calls_panel.dart';
 
@@ -24,10 +34,14 @@ import 'tool_calls_panel.dart';
 /// [MessageComposer].
 ///
 /// Handles initial connection loading, full-screen connection failure and offline banners,
-/// reconnecting status banners, quick-reply suggestion chips, live [ToolCallsPanel] and
-/// [AITypingIndicatorView] footers, optional generative UI via [uiBuilder] and [ui], custom code fences via
-/// [fenceBuilder], pluggable attachment/dictation hooks, and an optional voice handoff button —
-/// working out of the box inside any plain [MaterialApp].
+/// reconnecting status banners, quick-reply suggestion chips or a [SuggestionCardDeck], live
+/// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [uiBuilder]
+/// and [ui], custom code fences via [fenceBuilder], the composer's attach menu and dictation, and a slot for
+/// the app's own widget in the composer's field — working out of the box inside any plain
+/// [MaterialApp].
+///
+/// The composer, with the suggestions and the error banner above it, floats over the end of the
+/// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -37,6 +51,8 @@ class AgentSessionView extends StatelessWidget {
     super.key,
     required this.controller,
     this.suggestions,
+    this.suggestionCards = const [],
+    this.suggestionCardsController,
     this.suggestionsBuilder,
     this.backgroundColor,
     this.topBarBuilder,
@@ -49,15 +65,16 @@ class AgentSessionView extends StatelessWidget {
     this.messageListBuilder,
     this.messageComposerBuilder,
     this.reconnectingBuilder,
-    this.onVoicePressed,
+    this.composerTrailingBuilder,
+    this.enableAttachments = true,
     this.onPickAttachments,
-    this.onDictate,
-    this.isDictating = false,
+    this.enableVoiceDictation = true,
     this.uiBuilder,
     this.ui,
     this.fenceBuilder,
     this.mathBuilder,
     this.codeHighlighter,
+    this.imageLoading = AIMarkdownImageLoading.never,
     this.useDollarDelimitersForMath = false,
     this.userMessageBuilder,
     this.assistantMessageBuilder,
@@ -67,6 +84,7 @@ class AgentSessionView extends StatelessWidget {
     this.showErrorBanner = true,
     this.showToolCalls = true,
     this.showReplyActions = true,
+    this.actions = const {MessageListAction.rate},
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 16),
     this.onAttachmentTap,
     this.onTapLink,
@@ -78,6 +96,22 @@ class AgentSessionView extends StatelessWidget {
   /// Optional quick-reply suggestion prompts shown above the composer while the conversation is
   /// empty.
   final List<String>? suggestions;
+
+  /// Suggestions shown as a [SuggestionCardDeck] in the conversation's place before its first
+  /// message, while one can be sent. While there are any, [suggestions] don't show.
+  ///
+  /// The deck's header is the empty state, from [emptyBuilder]. Picking a card folds the deck
+  /// and sends its [SuggestionCard.prompt]. The cards blur away while the composer holds text or
+  /// photos, and while the default [MessageComposer] has focus: one from [messageComposerBuilder]
+  /// hides them only once it holds something.
+  final List<SuggestionCard> suggestionCards;
+
+  /// Whether the [suggestionCards] deck is open as a list, such as for a close button in
+  /// [topBarBuilder]'s bar. See [SuggestionCardDeck.controller].
+  ///
+  /// Without one, the view keeps its own. Either way, the deck is folded once the conversation
+  /// starts.
+  final ExpansibleController? suggestionCardsController;
 
   /// Optional builder replacing the default [SuggestionsView] strip for [suggestions].
   final Widget Function(
@@ -94,6 +128,8 @@ class AgentSessionView extends StatelessWidget {
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? topBarBuilder;
 
   /// Optional builder for the centered empty state when the conversation has no messages.
+  ///
+  /// Defaults to [DefaultSessionEmptyState].
   final WidgetBuilder? emptyBuilder;
 
   /// Optional header widget placed above the conversation list.
@@ -103,39 +139,59 @@ class AgentSessionView extends StatelessWidget {
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
   /// Optional builder displayed while initially opening an existing session with no messages yet.
+  ///
+  /// It fills the room above the floating composer: the view keeps it clear of the composer and
+  /// the bottom safe area, so it needn't pad itself for either.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional full-screen connection failure builder shown when initial open fails with zero
-  /// messages.
+  /// Optional connection failure builder shown when initial open fails with zero messages.
+  ///
+  /// It fills the room above the floating composer: the view keeps it clear of the composer and
+  /// the bottom safe area, so it needn't pad itself for either.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   connectionFailedBuilder;
 
   /// Optional inline error banner builder.
+  ///
+  /// `retry` is [AgentSessionController.retry], which only dismisses an error trying again cannot
+  /// help with: read [AgentSessionController.canRetry] to leave Retry out for one.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
   /// Optional custom message list replacing the default [MessageList].
+  ///
+  /// It fills the conversation's area, under the floating composer, and keeps clear of it with
+  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? messageListBuilder;
 
   /// Optional custom composer replacing the default [MessageComposer].
+  ///
+  /// It floats over the conversation, which scrolls on beneath it. Only a [MessageComposer] fades
+  /// the conversation out behind it: a composer of your own paints its own background.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)?
   messageComposerBuilder;
 
   /// Optional custom reconnecting banner builder.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
-  /// Optional voice handoff callback. Shows a circular waveform button beside the composer when
-  /// non-null.
-  final VoidCallback? onVoicePressed;
+  /// Builds a widget in the default [MessageComposer]'s field, in the send button's place
+  /// whenever neither the send nor the stop button shows, such as the app's own button into
+  /// voice. Forwarded to [MessageComposer.trailingBuilder].
+  ///
+  /// Built again as the composer's text, photos and state change. Ignored when
+  /// [messageComposerBuilder] is set.
+  final MessageComposerSlotBuilder<MessageComposerTrailingProps>? composerTrailingBuilder;
 
-  /// Optional pluggable attachment picker callback forwarded to [MessageComposer].
+  /// Whether the composer shows its `+` button and attach menu, forwarded to [MessageComposer].
+  final bool enableAttachments;
+
+  /// Picks the photos for the composer's Photos item in place of the system photo picker,
+  /// forwarded to [MessageComposer].
   final AIAttachmentPicker? onPickAttachments;
 
-  /// Optional pluggable speech dictation callback forwarded to [MessageComposer].
-  final VoidCallback? onDictate;
-
-  /// Whether [onDictate] is actively recording dictation.
-  final bool isDictating;
+  /// Whether the composer's field shows its dictation button, forwarded to
+  /// [MessageComposer.enableVoiceDictation]. Defaults to `true`.
+  final bool enableVoiceDictation;
 
   /// Optional format-agnostic Generative UI builder forwarded to [MessageList].
   final AIUIBuilder? uiBuilder;
@@ -153,6 +209,10 @@ class AgentSessionView extends StatelessWidget {
   /// Optional syntax highlighter forwarded to [MessageList].
   final CodeHighlighter? codeHighlighter;
 
+  /// Which images in replies load, forwarded to [MessageList]. Defaults to
+  /// [AIMarkdownImageLoading.never].
+  final AIMarkdownImageLoading imageLoading;
+
   /// Whether `$…$` and `$$…$$` are recognized as math delimiters.
   final bool useDollarDelimitersForMath;
 
@@ -164,7 +224,7 @@ class AgentSessionView extends StatelessWidget {
   assistantMessageBuilder;
 
   /// Optional custom reply actions builder forwarded to [MessageList].
-  final Widget Function(BuildContext context, AIMessage message)? replyActionsBuilder;
+  final Widget Function(BuildContext context, ReplyActionsOptions options)? replyActionsBuilder;
 
   /// Optional share callback forwarded to [MessageList].
   final ValueChanged<AIMessage>? onShare;
@@ -180,6 +240,9 @@ class AgentSessionView extends StatelessWidget {
 
   /// Whether to display reply action bars under finished assistant replies. Defaults to `true`.
   final bool showReplyActions;
+
+  /// What the replies offer besides copying and sharing them, forwarded to [MessageList].
+  final Set<MessageListAction> actions;
 
   /// Content padding forwarded to [MessageList].
   final EdgeInsets padding;
@@ -212,9 +275,12 @@ class AgentSessionView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
-    final effectiveSuggestions = suggestions;
+  Widget build(BuildContext context) =>
+      _SessionViewState(controller: controller, deck: suggestionCardsController, builder: _build);
+
+  Widget _build(BuildContext context, FocusNode composerFocus, ExpansibleController deck) {
+    final colors = context.streamColorScheme;
+    final effectiveSuggestions = suggestionCards.isEmpty ? suggestions : null;
     final emptyContent = emptyBuilder?.call(context);
 
     final conversationFooter = footerBuilder != null
@@ -236,6 +302,7 @@ class AgentSessionView extends StatelessWidget {
             fenceBuilder: fenceBuilder,
             mathBuilder: mathBuilder,
             codeHighlighter: codeHighlighter,
+            imageLoading: imageLoading,
             useDollarDelimitersForMath: useDollarDelimitersForMath,
             userMessageBuilder: userMessageBuilder,
             assistantMessageBuilder: assistantMessageBuilder,
@@ -243,6 +310,7 @@ class AgentSessionView extends StatelessWidget {
             onShare: onShare,
             showToolCalls: showToolCalls,
             showReplyActions: showReplyActions,
+            actions: actions,
             footer: conversationFooter,
             emptyContent: emptyContent,
             padding: padding,
@@ -250,8 +318,40 @@ class AgentSessionView extends StatelessWidget {
             onTapLink: onTapLink,
           );
 
+    final suggestionDeck = suggestionCards.isEmpty
+        ? const SizedBox.shrink()
+        : ListenableBuilder(
+            listenable: Listenable.merge([composerFocus, controller.composer]),
+            builder: (context, _) => SuggestionCardDeck(
+              cards: suggestionCards,
+              controller: deck,
+              isComposing: composerFocus.hasFocus || controller.composer.hasContent,
+              onSelect: (card) {
+                deck.collapse();
+                _sendSuggestion(card.prompt);
+              },
+              header: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: context.streamSpacing.md,
+                children: [
+                  emptyContent ?? const DefaultSessionEmptyState(),
+                  // As in the message list: why a first message isn't there, such as an error
+                  // to retry.
+                  _SessionSelector<bool>(
+                    controller: controller,
+                    select: (ctrl) => ctrl.status.value != AIConversationStatus.ready,
+                    builder: (context, busy, _) =>
+                        busy ? conversationFooter : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          );
+
     final body =
-        _SessionSelector<({bool loading, bool failed, AgentsException? error, bool offline})>(
+        _SessionSelector<
+          ({bool loading, bool failed, AgentsException? error, bool offline, bool deck})
+        >(
           controller: controller,
           select: (ctrl) {
             final hasMessages = ctrl.messages.value.isNotEmpty;
@@ -262,25 +362,141 @@ class AgentSessionView extends StatelessWidget {
               failed: failed,
               error: failed ? ctrl.error.value : null,
               offline: failed && ctrl.isOffline.value,
+              deck:
+                  suggestionCards.isNotEmpty &&
+                  !hasMessages &&
+                  ctrl.pendingMessage.value == null &&
+                  ctrl.canSend,
             );
           },
           child: messageList,
           builder: (context, state, conversationChild) {
+            // Centred in the room above the floating composer, not behind it.
+            Widget clearOfComposer(Widget child) =>
+                SafeArea(top: false, left: false, right: false, child: child);
             if (state.loading) {
-              return connectingBuilder?.call(context) ??
-                  const Center(child: CircularProgressIndicator.adaptive());
+              return clearOfComposer(
+                connectingBuilder?.call(context) ??
+                    Center(
+                      child: CircularProgressIndicator.adaptive(
+                        valueColor: AlwaysStoppedAnimation(
+                          ConversationTheme.of(context).loadingIndicatorColor ??
+                              context.streamColorScheme.textSecondary,
+                        ),
+                      ),
+                    ),
+              );
             }
             if (state.failed && state.error != null) {
-              return connectionFailedBuilder?.call(context, state.error!, _retry) ??
-                  SessionErrorState(
-                    error: state.error!,
-                    isOffline: state.offline ? true : null,
-                    onRetry: _retry,
-                  );
+              return clearOfComposer(
+                connectionFailedBuilder?.call(context, state.error!, _retry) ??
+                    // Centred in the room left, and scrollable once it outgrows it, as when the
+                    // keyboard is up.
+                    LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                          child: SessionErrorState(
+                            error: state.error!,
+                            isOffline: state.offline ? true : null,
+                            onRetry: _retry,
+                          ),
+                        ),
+                      ),
+                    ),
+              );
             }
-            return conversationChild!;
+            return state.deck ? suggestionDeck : conversationChild!;
           },
         );
+
+    // The suggestions, the error banner and the composer, over the end of the conversation.
+    final composerBar = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (effectiveSuggestions != null && effectiveSuggestions.isNotEmpty)
+          _SessionSelector<bool>(
+            controller: controller,
+            select: (ctrl) =>
+                ctrl.messages.value.isEmpty &&
+                ctrl.pendingMessage.value == null &&
+                !ctrl.isOpening.value &&
+                ctrl.canSend &&
+                !_isConnectionFailed(ctrl),
+            builder: (context, show, _) {
+              if (!show) return const SizedBox.shrink();
+              if (suggestionsBuilder case final buildSuggestions?) {
+                return buildSuggestions(context, effectiveSuggestions, _sendSuggestion);
+              }
+              return SuggestionsView(
+                suggestions: effectiveSuggestions,
+                onSuggestionSelected: _sendSuggestion,
+              );
+            },
+          ),
+        if (showErrorBanner)
+          _SessionSelector<
+            ({
+              bool suppressed,
+              AgentsException? error,
+              bool offline,
+              bool retryable,
+              bool dismissable,
+            })
+          >(
+            controller: controller,
+            select: (ctrl) {
+              final suppressed = _isConnectionFailed(ctrl);
+              final err = ctrl.error.value;
+              final offline = ctrl.isOffline.value || (err != null && isOfflineError(err));
+              return (
+                suppressed: suppressed,
+                error: suppressed ? null : err,
+                offline: !suppressed && offline,
+                retryable: ctrl.canRetry,
+                dismissable: ctrl.canClearError,
+              );
+            },
+            builder: (context, state, _) {
+              if (state.suppressed) return const SizedBox.shrink();
+              final activeError = state.error;
+              if (activeError != null && errorBuilder != null) {
+                return errorBuilder!(context, activeError, _retry);
+              }
+              if (errorBuilder == null && state.offline && !state.dismissable) {
+                return OfflineBanner(onRetry: _retry);
+              }
+              if (activeError != null) {
+                return AIStatusBanner(
+                  icon: context.streamIcons.exclamationCircleFill,
+                  message: userFacingErrorMessage(
+                    activeError,
+                    isOffline: state.offline,
+                    translations: AITranslations.of(context),
+                  ),
+                  onAction: state.retryable ? _retry : null,
+                  onDismiss: state.dismissable ? controller.clearError : null,
+                );
+              }
+              return const SizedBox.shrink();
+            },
+          ),
+        if (messageComposerBuilder case final buildComposer?)
+          AgentSessionBuilder(
+            controller: controller,
+            builder: (context, snapshot, _) => buildComposer(context, snapshot),
+          )
+        else
+          MessageComposer(
+            session: controller,
+            trailingBuilder: composerTrailingBuilder,
+            enableAttachments: enableAttachments,
+            onPickAttachments: onPickAttachments,
+            enableVoiceDictation: enableVoiceDictation,
+            focusNode: composerFocus,
+          ),
+      ],
+    );
 
     final layout = Column(
       children: [
@@ -308,79 +524,72 @@ class AgentSessionView extends StatelessWidget {
               return const _DefaultReconnectingBanner();
             },
           ),
-        Expanded(child: body),
-        if (effectiveSuggestions != null && effectiveSuggestions.isNotEmpty)
-          _SessionSelector<bool>(
-            controller: controller,
-            select: (ctrl) =>
-                ctrl.messages.value.isEmpty &&
-                ctrl.pendingMessage.value == null &&
-                !ctrl.isOpening.value &&
-                ctrl.canSend &&
-                !_isConnectionFailed(ctrl),
-            builder: (context, show, _) {
-              if (!show) return const SizedBox.shrink();
-              if (suggestionsBuilder case final buildSuggestions?) {
-                return buildSuggestions(context, effectiveSuggestions, _sendSuggestion);
-              }
-              return SuggestionsView(
-                suggestions: effectiveSuggestions,
-                onSuggestionSelected: _sendSuggestion,
-              );
-            },
-          ),
-        if (showErrorBanner)
-          _SessionSelector<({bool suppressed, AgentsException? error, bool offline})>(
-            controller: controller,
-            select: (ctrl) {
-              final suppressed = _isConnectionFailed(ctrl);
-              final err = ctrl.error.value;
-              final offline = ctrl.isOffline.value || (err != null && isOfflineError(err));
-              return (
-                suppressed: suppressed,
-                error: suppressed ? null : err,
-                offline: !suppressed && offline,
-              );
-            },
-            builder: (context, state, _) {
-              if (state.suppressed) return const SizedBox.shrink();
-              final activeError = state.error;
-              if (activeError != null && errorBuilder != null) {
-                return errorBuilder!(context, activeError, _retry);
-              }
-              if (errorBuilder == null && state.offline) {
-                return OfflineBanner(onRetry: _retry);
-              }
-              if (activeError != null) {
-                return AIStatusBanner(
-                  icon: Icons.error_outline_rounded,
-                  message: activeError.message,
-                  onAction: _retry,
-                );
-              }
-              return const SizedBox.shrink();
-            },
-          ),
-        if (messageComposerBuilder case final buildComposer?)
-          AgentSessionBuilder(
-            controller: controller,
-            builder: (context, snapshot, _) => buildComposer(context, snapshot),
-          )
-        else
-          MessageComposer(
-            session: controller,
-            onVoicePressed: onVoicePressed,
-            onPickAttachments: onPickAttachments,
-            onDictate: onDictate,
-            isDictating: isDictating,
-          ),
+        Expanded(
+          child: FloatingComposer(composer: composerBar, child: body),
+        ),
       ],
     );
 
-    final effectiveBg =
-        backgroundColor ?? aiTheme.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor;
-    return ColoredBox(color: effectiveBg, child: layout);
+    final effectiveBg = backgroundColor ?? colors.backgroundApp;
+    return ColoredBox(
+      color: effectiveBg,
+      child: ComposerFadeColor(color: effectiveBg, child: layout),
+    );
   }
+}
+
+// What the view keeps between builds: the composer's focus, which hides the suggestion cards, and
+// whether the deck is open.
+class _SessionViewState extends StatefulWidget {
+  const _SessionViewState({required this.controller, required this.deck, required this.builder});
+
+  final AgentSessionController controller;
+  final ExpansibleController? deck;
+  final Widget Function(BuildContext context, FocusNode composerFocus, ExpansibleController deck)
+  builder;
+
+  @override
+  State<_SessionViewState> createState() => _SessionViewStateState();
+}
+
+class _SessionViewStateState extends State<_SessionViewState> {
+  final _composerFocus = FocusNode();
+  ExpansibleController? _ownDeck;
+  ExpansibleController get _deck => widget.deck ?? (_ownDeck ??= ExpansibleController());
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_foldOnceStarted);
+  }
+
+  @override
+  void didUpdateWidget(_SessionViewState oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      oldWidget.controller.removeListener(_foldOnceStarted);
+      widget.controller.addListener(_foldOnceStarted);
+    }
+  }
+
+  // The deck gives way to the conversation, so it is folded for when it shows again.
+  void _foldOnceStarted() {
+    final session = widget.controller;
+    if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
+      _deck.collapse();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_foldOnceStarted);
+    _composerFocus.dispose();
+    _ownDeck?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _composerFocus, _deck);
 }
 
 class _DefaultConversationFooter extends StatelessWidget {
@@ -394,23 +603,31 @@ class _DefaultConversationFooter extends StatelessWidget {
     final retryAuth = controller.hasSignInHandler
         ? (AIToolCallPart call) => unawaited(controller.authorizeTool(call))
         : null;
-    return _SessionSelector<({List<AIToolCallPart> calls, String? typingText})>(
+    return _SessionSelector<
+      ({List<AIToolCallPart> calls, AIAgentActivity? activity, bool thinking})
+    >(
       controller: controller,
-      equals: (a, b) => a.typingText == b.typingText && listEquals(a.calls, b.calls),
+      equals: (a, b) =>
+          a.activity == b.activity && a.thinking == b.thinking && listEquals(a.calls, b.calls),
       select: (ctrl) {
         final calls = _pendingFooterToolCalls(ctrl);
-        String? activityText;
-        if (ctrl.status.value.isAnswering) {
-          activityText = ctrl.activity.value?.text;
-          if (activityText == null && calls.isEmpty && !_latestTurnHasVisibleAssistant(ctrl)) {
-            activityText = 'Thinking…';
-          }
-        }
-        return (calls: calls, typingText: activityText);
+        final answering = ctrl.status.value.isAnswering;
+        final activity = answering ? ctrl.activity.value : null;
+        final shown =
+            activity?.text != null ||
+            (activity?.skills.isNotEmpty ?? false) ||
+            activity?.state == AIAgentActivityState.checkingExternalSources;
+        final thinking =
+            answering && !shown && calls.isEmpty && !_latestTurnHasVisibleAssistant(ctrl);
+        return (calls: calls, activity: shown ? activity : null, thinking: thinking);
       },
       builder: (context, state, _) {
         final hasCalls = state.calls.isNotEmpty;
-        final typingText = state.typingText;
+        final typingText = _typingText(
+          state.activity,
+          thinking: state.thinking,
+          translations: AITranslations.of(context),
+        );
         if (hasCalls && typingText != null) {
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -439,6 +656,19 @@ class _DefaultConversationFooter extends StatelessWidget {
       },
     );
   }
+
+  // What the typing indicator says: the agent's own words, the skills it uses, that it checks
+  // sources, or that it thinks; null when it shows nothing.
+  String? _typingText(
+    AIAgentActivity? activity, {
+    required bool thinking,
+    required AITranslations translations,
+  }) => switch (activity) {
+    AIAgentActivity(:final text?) => text,
+    AIAgentActivity(:final skills) when skills.isNotEmpty => translations.workingOn(skills),
+    AIAgentActivity() => translations.checkingSources,
+    null => thinking ? translations.thinking : null,
+  };
 
   List<AIToolCallPart> _pendingFooterToolCalls(AgentSessionController ctrl) {
     final activeToolCalls = ctrl.activeToolCalls.value;
@@ -530,24 +760,29 @@ class _DefaultReconnectingBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final colors = context.streamColorScheme;
     return Semantics(
       liveRegion: true,
       child: Container(
         width: double.infinity,
-        color: aiTheme.surfaceSubtleColor,
+        color: colors.backgroundSurfaceSubtle,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 8,
           children: [
-            const SizedBox.square(
+            SizedBox.square(
               dimension: 14,
-              child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+              child: CircularProgressIndicator.adaptive(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation(
+                  ConversationTheme.of(context).loadingIndicatorColor ?? colors.textSecondary,
+                ),
+              ),
             ),
             Text(
-              'Reconnecting…',
-              style: TextStyle(color: aiTheme.textSecondaryColor, fontSize: 12),
+              AITranslations.of(context).reconnecting,
+              style: context.streamTextTheme.metadataDefault.copyWith(color: colors.textSecondary),
             ),
           ],
         ),

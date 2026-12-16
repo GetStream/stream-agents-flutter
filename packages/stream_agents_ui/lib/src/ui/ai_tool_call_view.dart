@@ -2,8 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
-import 'ai_theme.dart';
+import 'ai_translations.dart';
+import 'tool_call_theme.dart';
 
 /// Compact inline row displaying a single [AIToolCallPart] step inside an assistant message.
 class AIToolCallView extends StatelessWidget {
@@ -19,36 +22,23 @@ class AIToolCallView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final spacing = context.streamSpacing;
     final durationText = !call.isDeclined && call.duration != null
-        ? formatToolCallDuration(call.duration!)
+        ? AITranslations.of(context).toolCallDuration(call.duration!, running: false)
         : null;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: aiTheme.surfaceSubtleColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: aiTheme.borderSubtleColor ?? Colors.transparent),
-      ),
+      decoration: ToolCallDefaults(context).containerDecoration,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
         child: ToolCallRowContent(
           call: call,
-          theme: aiTheme,
           expandTitle: false,
           iconSize: 15,
-          spacing: 8,
+          spacing: spacing.xs,
           durationWidget: durationText == null
               ? null
-              : Text(
-                  durationText,
-                  style: TextStyle(
-                    color: aiTheme.textTertiaryColor ?? aiTheme.textSecondaryColor,
-                    fontSize: 11,
-                    fontFamily: 'monospace',
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
+              : Text(durationText, style: ToolCallDefaults.durationStyleOf(context)),
           onRetryAuthorization: onRetryAuthorization,
         ),
       ),
@@ -63,7 +53,6 @@ class ToolCallRowContent extends StatelessWidget {
   const ToolCallRowContent({
     super.key,
     required this.call,
-    required this.theme,
     required this.expandTitle,
     this.iconSize = 16,
     this.spacing = 10,
@@ -73,9 +62,6 @@ class ToolCallRowContent extends StatelessWidget {
 
   /// The tool call to render.
   final AIToolCallPart call;
-
-  /// Resolved [AITheme] tokens.
-  final AITheme theme;
 
   /// Whether the title column expands to fill available horizontal space.
   final bool expandTitle;
@@ -94,32 +80,42 @@ class ToolCallRowContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final primary = theme.primaryColor ?? cs.primary;
-    final success = theme.successColor ?? const Color(0xFF16A34A);
-    final warning = theme.warningColor ?? const Color(0xFFD97706);
-    final error = theme.errorColor ?? cs.error;
-    final textPrimary = theme.textPrimaryColor ?? cs.onSurface;
-    final textSecondary = theme.textSecondaryColor ?? cs.onSurfaceVariant;
-    final textTertiary = theme.textTertiaryColor ?? textSecondary;
+    final theme = ToolCallTheme.of(context);
+    final defaults = ToolCallDefaults(context);
+    final icons = context.streamIcons;
+    final accent = theme.accentColor ?? defaults.accentColor;
+    final success = theme.successColor ?? defaults.successColor;
+    final failure = theme.failureColor ?? defaults.failureColor;
+    final titleStyle = defaults.titleStyle.merge(theme.titleStyle);
+    final detailStyle = defaults.detailStyle.merge(theme.detailStyle);
+    final detailColor = detailStyle.color ?? defaults.detailStyle.color!;
 
-    final title = call.displayName.isEmpty ? 'Tool call' : call.displayName;
-    final summary = call.isDeclined ? 'Declined' : call.summaryText;
+    final translations = AITranslations.of(context);
+    final title = call.displayName.isEmpty ? translations.toolCall : call.displayName;
+    final summary = call.isDeclined ? translations.cancelled : call.summaryText;
 
     final Widget indicator;
+    final String status;
     if (call.isDeclined || call.status == AIToolCallStatus.cancelled) {
-      indicator = Icon(Icons.block_rounded, size: iconSize, color: textTertiary);
+      status = translations.cancelled;
+      indicator = Icon(icons.noSign, size: iconSize, color: detailColor);
     } else if (call.status == AIToolCallStatus.completed) {
-      indicator = Icon(Icons.check_rounded, size: iconSize, color: success);
+      status = translations.toolCompleted;
+      indicator = Icon(icons.checkmark, size: iconSize, color: success);
     } else if (call.status == AIToolCallStatus.failed) {
-      indicator = Icon(Icons.close_rounded, size: iconSize, color: error);
+      status = translations.toolFailed;
+      indicator = Icon(icons.exclamationCircle, size: iconSize, color: failure);
     } else if (call.status == AIToolCallStatus.awaitingApproval ||
         call.status == AIToolCallStatus.awaitingAuthorization) {
-      indicator = Icon(Icons.pending_actions_rounded, size: iconSize, color: warning);
+      status = call.status == AIToolCallStatus.awaitingApproval
+          ? translations.toolAwaitingApproval
+          : translations.toolAwaitingSignIn;
+      indicator = Icon(icons.clock, size: iconSize, color: accent);
     } else {
+      status = translations.toolRunning;
       indicator = SizedBox.square(
         dimension: iconSize - 2,
-        child: CircularProgressIndicator(strokeWidth: 2, color: primary),
+        child: CircularProgressIndicator(strokeWidth: 2, color: accent),
       );
     }
 
@@ -128,23 +124,15 @@ class ToolCallRowContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: expandTitle ? 2 : 1,
       children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w500),
-        ),
+        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
         if (summary != null)
           Text(
             summary,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: !call.isDeclined && call.status == AIToolCallStatus.failed
-                  ? error
-                  : textSecondary,
-              fontSize: 12,
-            ),
+            style: !call.isDeclined && call.status == AIToolCallStatus.failed
+                ? detailStyle.copyWith(color: failure)
+                : detailStyle,
           ),
       ],
     );
@@ -157,7 +145,12 @@ class ToolCallRowContent extends StatelessWidget {
       children: [
         SizedBox.square(
           dimension: iconSize + 2,
-          child: Center(child: indicator),
+          child: Center(
+            child: Semantics(
+              label: status,
+              child: ExcludeSemantics(child: indicator),
+            ),
+          ),
         ),
         if (expandTitle) Expanded(child: textColumn) else Flexible(child: textColumn),
         if (canRetry)
@@ -166,14 +159,54 @@ class ToolCallRowContent extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: primary,
-              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              foregroundColor: accent,
+              textStyle: context.streamTextTheme.metadataEmphasis,
             ),
             onPressed: () => onRetryAuthorization!(call),
-            child: const Text('Try again'),
+            child: Text(AITranslations.of(context).tryAgain),
           ),
         ?durationWidget,
       ],
     );
   }
+}
+
+/// Defaults of the agent's tool calls, shared by [AIToolCallView] and `ToolCallsPanel`.
+@internal
+class ToolCallDefaults extends ToolCallThemeData {
+  ToolCallDefaults(this._context)
+    : _colors = _context.streamColorScheme,
+      _textTheme = _context.streamTextTheme;
+
+  final BuildContext _context;
+  final StreamColorScheme _colors;
+  final StreamTextTheme _textTheme;
+
+  /// The duration of a call, as a monospaced, tabular detail.
+  static TextStyle durationStyleOf(BuildContext context) => ToolCallDefaults(context).detailStyle
+      .merge(ToolCallTheme.of(context).detailStyle)
+      .copyWith(fontFamily: 'monospace', fontFeatures: const [FontFeature.tabularFigures()]);
+
+  /// The raised surface the calls sit on.
+  BoxDecoration get containerDecoration => BoxDecoration(
+    color: _colors.backgroundElevation1,
+    borderRadius: BorderRadius.all(_context.streamRadius.lg),
+    border: Border.all(color: _colors.borderSubtle),
+    boxShadow: _context.streamBoxShadow.elevation1,
+  );
+
+  @override
+  TextStyle get titleStyle => _textTheme.captionDefault.copyWith(color: _colors.textPrimary);
+
+  @override
+  TextStyle get detailStyle => _textTheme.metadataDefault.copyWith(color: _colors.textSecondary);
+
+  @override
+  Color get accentColor => _colors.accentPrimary;
+
+  @override
+  Color get successColor => _colors.accentSuccess;
+
+  @override
+  Color get failureColor => _colors.accentError;
 }

@@ -40,7 +40,8 @@ final class AgentSessionController extends ChangeNotifier {
     required StreamAgents this._agents,
     this._agent,
     this._sessionId,
-    this._options = const SessionOptions(),
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
     this._lazy = false,
     bool? autoOpen,
     this._closeOnDispose = true,
@@ -49,7 +50,8 @@ final class AgentSessionController extends ChangeNotifier {
     this._requestBuilder,
     this._onRate,
     this._onSessionStarted,
-  }) : _ownsComposer = composer == null,
+  }) : _options = options.withTools(tools),
+       _ownsComposer = composer == null,
        _isPreview = false,
        _previewOnSend = null,
        _composer = composer ?? MessageComposerController() {
@@ -173,13 +175,15 @@ final class AgentSessionController extends ChangeNotifier {
   AIChannelSync? _channelSync;
   Future<AgentSession>? _opening;
   Future<void>? _closing;
-  AIRequestContext? _lastFailedRequest;
+  AIRequestContext? _lastRequest;
   var _messageCountAtSubmit = 0;
 
   AgentsException? _openError;
   AgentsException? _sendError;
-  AgentsException? _actionError;
+  List<ComposerAttachment> _unreadablePhotos = const [];
   AgentsException? _sessionFailure;
+  AgentsException? _agentFailure;
+  AgentsException? _loadOlderError;
 
   var _used = false;
   var _announcedSession = false;
@@ -245,7 +249,9 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether the active error indicates an offline or unreachable network.
   ValueListenable<bool> get isOffline => _isOffline;
 
-  /// Unified error covering open, send, photo validation, UI action, and session failures.
+  /// Unified error covering open, send (photos that could not be read and generated UI actions
+  /// included), loading older messages, the agent failing to answer, and session failures.
+  /// [canRetry] says whether [retry] can help with it.
   ValueListenable<AgentsException?> get error => _error;
 
   /// Pending client tool approval requests waiting on the session.
@@ -301,7 +307,8 @@ final class AgentSessionController extends ChangeNotifier {
     _openError = null;
     if (_isPreview) {
       _sendError = null;
-      _actionError = null;
+      _agentFailure = null;
+      _loadOlderError = null;
       _sessionFailure = null;
       _previewOffline = false;
       _previewConnected = true;
@@ -318,44 +325,88 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Retries the last failed send, or calls [retryOpen] when no send failed.
+  /// Tries again on [error]: sends again a question that failed to send, loads again older
+  /// messages that failed to load, and opens a session that failed to open, dropped or is
+  /// offline. An error trying again cannot help with ([canRetry] false) is dismissed instead.
   Future<void> retry() async {
     if (_closed || _disposed) return;
-    if (_lastFailedRequest case final failed?) {
-      _lastFailedRequest = null;
-      await send(failed.text, attachments: failed.attachments, chatOption: failed.chatOption);
-      return;
+    if (!canRetry) {
+      clearError();
+    } else if (_sendError != null) {
+      if (_lastRequest case final request?) {
+        await _send(request);
+      } else {
+        clearError();
+      }
+    } else if (_loadOlderError != null) {
+      _loadOlderError = null;
+      _syncDerivedState();
+      await loadOlderMessages();
+    } else {
+      await retryOpen();
     }
-    await retryOpen();
   }
 
-  /// Clears any transient send or action error.
+  /// Whether [retry] can help with [error]. False only for the agent failing to answer with no
+  /// failed send, and for photos that could not be read, which fail the same way each time:
+  /// [retry] then dismisses the error instead, as [clearError] does.
+  bool get canRetry =>
+      _sendError is! UnreadablePhotosException && (_sendError != null || _agentFailure == null);
+
+  /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
+  /// agent failing to answer, a failed load of older messages, or a new conversation that failed to
+  /// open, which the next send opens again. An existing conversation that failed to open cannot
+  /// send, so its failure stays until [retryOpen].
+  bool get canClearError =>
+      _sendError != null || _agentFailure != null || _loadOlderError != null || _clearsOpenError;
+
+  bool get _clearsOpenError => _openError != null && !_isPreview && _sessionId == null;
+
+  /// Clears a failed send, taking back the question that could not be sent, the agent failing to
+  /// answer, a failed load of older messages, and a new conversation's failure to open. A
+  /// question whose photos could not be read goes back to the composer without them.
   void clearError() {
     if (_disposed) return;
+    if (_sendError != null) {
+      _batchUpdate(() => _set(_pendingMessage, null));
+      if ((_sendError, _lastRequest) case (UnreadablePhotosException(), final request?)) {
+        _restoreDraft(request, without: _unreadablePhotos);
+      }
+    }
     _sendError = null;
-    _actionError = null;
-    _lastFailedRequest = null;
+    _unreadablePhotos = const [];
+    _agentFailure = null;
+    _loadOlderError = null;
+    if (_clearsOpenError) _openError = null;
     _syncDerivedState();
   }
 
-  /// Sends [text] with optional [attachments] and [chatOption] to the agent.
+  /// Sends [text] with optional [attachments] and [chatOption] to the agent. [uiAction] is what
+  /// the person did in the UI an earlier reply showed, which [text] says in words.
   Future<void> send(
     String text, {
     List<ComposerAttachment> attachments = const [],
     ChatOption? chatOption,
+    Map<String, Object?>? uiAction,
     bool isRegenerate = false,
   }) async {
     if (_closed || _disposed || !canSend) return;
     final trimmed = text.trim();
-    if (trimmed.isEmpty && attachments.isEmpty) return;
+    if (trimmed.isEmpty && attachments.isEmpty && uiAction == null) return;
 
-    final request = AIRequestContext(
-      text: text,
-      attachments: List<ComposerAttachment>.unmodifiable(attachments),
-      chatOption: chatOption,
-      isRegenerate: isRegenerate,
+    await _send(
+      AIRequestContext(
+        text: text,
+        attachments: List<ComposerAttachment>.unmodifiable(attachments),
+        chatOption: chatOption,
+        uiAction: uiAction,
+        isRegenerate: isRegenerate,
+      ),
     );
+  }
 
+  Future<void> _send(AIRequestContext request) async {
+    if (_closed || _disposed || !canSend) return;
     if (_isPreview) {
       await _performPreviewSend(request);
       return;
@@ -363,39 +414,24 @@ final class AgentSessionController extends ChangeNotifier {
     await _performSend(request);
   }
 
-  /// Sends a generated UI [action] once no reply is currently generating.
+  /// Sends a generated UI [action] as the person's next question: its label, with what they did.
+  /// Waits for a session that is still opening, as an attached one is while its history shows.
   Future<void> sendUIAction(AIUIAction action) async {
-    if (_closed || _disposed) return;
-    _actionError = null;
-    _syncDerivedState();
-    if (_isPreview) {
-      if (action.label.trim().isNotEmpty) {
-        await send(action.label);
-      }
-      return;
-    }
     final problem = action.problem;
     if (problem != null) {
       // The router would refuse it, and the person's message with it: nothing is sent.
-      _actionError = ConfigurationException(problem);
+      _sendError = ConfigurationException(problem);
       _syncDerivedState();
       return;
     }
-    try {
-      final session = await open();
-      if (_closed || _disposed) return;
-      _markUsed(session.id);
-      await _channelSync?.whenIdle();
-      if (_closed || _disposed) return;
-      await session.responses.create(action.label, uiAction: action.toJson());
-    } on AIConversationCancelledException {
-      return;
-    } on Object catch (error) {
-      if (_closed || _disposed) return;
-      _actionError = AgentsException.reporting(error);
-      _syncDerivedState();
-      rethrow;
+    if (!canSend && !_isPreview && !_closed && !_disposed) {
+      try {
+        await open();
+      } on Object {
+        return; // Published to [error].
+      }
     }
+    await send(action.label, uiAction: action.toJson());
   }
 
   /// Stops the reply in flight and cancels any pending send still awaiting [open].
@@ -433,6 +469,15 @@ final class AgentSessionController extends ChangeNotifier {
     _batchUpdate(() => _set(_isLoadingOlderMessages, true));
     try {
       await sync.loadOlderMessages();
+      if (!_disposed && _loadOlderError != null) {
+        _loadOlderError = null;
+        _syncDerivedState();
+      }
+    } on Object catch (error) {
+      if (!_disposed) {
+        _loadOlderError = reportingFailure(error);
+        _syncDerivedState();
+      }
     } finally {
       if (!_disposed) {
         _batchUpdate(() => _set(_isLoadingOlderMessages, false));
@@ -558,9 +603,10 @@ final class AgentSessionController extends ChangeNotifier {
 
   Future<void> _performSend(AIRequestContext request) async {
     _checkNotClosed();
-    _actionError = null;
     _sendError = null;
-    _lastFailedRequest = null;
+    _unreadablePhotos = const [];
+    _agentFailure = null;
+    _lastRequest = request;
 
     final pendingId = 'pending-${++_nextLocalId}';
     final pending = AIPendingMessage(
@@ -584,18 +630,11 @@ final class AgentSessionController extends ChangeNotifier {
 
       if (encoded.failed.isNotEmpty) {
         _awaitingReply = false;
-        _batchUpdate(() => _set(_pendingMessage, null));
-        _restoreDraft(request, without: encoded.failed);
-        final names = encoded.failed
-            .map(
-              (file) => file.name.isNotEmpty
-                  ? file.name
-                  : (file.path.isNotEmpty ? file.path : 'attachment'),
-            )
-            .join(', ');
-        _actionError = ConfigurationException(
-          'Could not read $names as a photo. Send again without it.',
-        );
+        _unreadablePhotos = encoded.failed;
+        _sendError = UnreadablePhotosException([
+          for (final file in encoded.failed)
+            if (file.name.isNotEmpty) file.name else file.path,
+        ]);
         _syncDerivedState();
         return;
       }
@@ -608,7 +647,7 @@ final class AgentSessionController extends ChangeNotifier {
         audio: reqOptions?.audio,
         maxOutputTokens: reqOptions?.maxOutputTokens,
         reasoningEffort: reqOptions?.reasoningEffort,
-        uiAction: reqOptions?.uiAction,
+        uiAction: request.uiAction ?? reqOptions?.uiAction,
       );
       if (stops != _stops) {
         await stop();
@@ -620,18 +659,17 @@ final class AgentSessionController extends ChangeNotifier {
     } on Object catch (error) {
       _awaitingReply = false;
       if (!_closed && !_disposed) {
-        _lastFailedRequest = request;
-        _sendError = AgentsException.reporting(error);
-        _batchUpdate(() => _set(_pendingMessage, null));
+        _sendError = reportingFailure(error);
         _syncDerivedState();
       }
     }
   }
 
   Future<void> _performPreviewSend(AIRequestContext request) async {
-    _actionError = null;
     _sendError = null;
-    _lastFailedRequest = null;
+    _agentFailure = null;
+    _lastRequest = request;
+    _batchUpdate(() => _set(_pendingMessage, null));
 
     final stops = _stops;
     final userMsg = AIMessage(
@@ -683,9 +721,24 @@ final class AgentSessionController extends ChangeNotifier {
     } on Object catch (error) {
       _awaitingReply = false;
       if (!_closed && !_disposed) {
-        _lastFailedRequest = request;
-        _sendError = AgentsException.reporting(error);
-        _batchUpdate(() => _set(_activity, null));
+        _sendError = reportingFailure(error);
+        // Shown as waiting to go, as a question that could not be sent is, so that Dismiss takes
+        // it back and Retry sends it once.
+        _previewMessages.remove(userMsg);
+        _batchUpdate(() {
+          _setList(_messages, List<AIMessage>.unmodifiable(_previewMessages));
+          _set(
+            _pendingMessage,
+            AIPendingMessage(
+              id: userMsg.id,
+              text: userMsg.text,
+              attachments: userMsg.attachments,
+              createdAt: DateTime.now(),
+            ),
+          );
+          _set(_activity, null);
+          return true;
+        });
         _syncDerivedState();
       }
     }
@@ -715,9 +768,9 @@ final class AgentSessionController extends ChangeNotifier {
       if (_sessionId case final id?) {
         session = await agents.sessions.attach(id, tools: _options.tools, start: false);
       } else if (_agent case final agent?) {
-        session = await agents.agent(agent).chat(_options);
+        session = await agents.agent(agent).chat(options: _options);
       } else {
-        session = await agents.chat(_options);
+        session = await agents.chat(options: _options);
       }
       created = session;
 
@@ -781,7 +834,7 @@ final class AgentSessionController extends ChangeNotifier {
         throw const AIConversationCancelledException();
       }
       if (!_disposed) {
-        _openError = AgentsException.reporting(error);
+        _openError = reportingFailure(error);
         _syncDerivedState();
       }
       rethrow;
@@ -797,7 +850,7 @@ final class AgentSessionController extends ChangeNotifier {
 
     // Clear optimistic pending message once the server/channel has echoed a new message.
     var nextPending = _pendingMessage.value;
-    if (nextPending != null && nextMessages.length > _messageCountAtSubmit) {
+    if (nextPending != null && _sendError == null && nextMessages.length > _messageCountAtSubmit) {
       nextPending = null;
     }
 
@@ -841,6 +894,28 @@ final class AgentSessionController extends ChangeNotifier {
     await _agents!.sessions.delete(session.id).then<void>((_) {}, onError: (Object _) {});
   }
 
+  // The model failing to write an answer means nothing more of it comes; the agent answering
+  // again takes that back.
+  void _onAgentEvent(AgentEvent event) {
+    if (_disposed) return;
+    if (event.kind == AgentEventKind.responding) {
+      if (_agentFailure == null) return;
+      _agentFailure = null;
+    } else if (const {'llm', 'sts'}.contains(event['context'])) {
+      _awaitingReply = false;
+      final error = event.error;
+      _agentFailure = ReportedException(
+        code: error?.code ?? '',
+        type: error?.type ?? '',
+        context: '${event['context']}',
+        message: error?.message ?? '',
+      );
+    } else {
+      return;
+    }
+    _syncDerivedState();
+  }
+
   void _followSession(AgentSession session) {
     _cancelSessionSubscriptions();
     _sessionSubscriptions
@@ -857,6 +932,8 @@ final class AgentSessionController extends ChangeNotifier {
           _syncDerivedState();
         }),
       )
+      ..add(session.on(AgentEventKind.error, _onAgentEvent))
+      ..add(session.on(AgentEventKind.responding, _onAgentEvent))
       ..add(
         session.approvals.stream.listen((approvals) {
           _batchUpdate(
@@ -949,7 +1026,10 @@ final class AgentSessionController extends ChangeNotifier {
     _restoringDraft = true;
     try {
       _composer.textEditingController.text = request.text;
-      _composer.addAttachments(request.attachments.where((photo) => !without.contains(photo)));
+      _composer.addAttachments([
+        for (final attachment in request.attachments)
+          if (!without.any((failed) => identical(failed, attachment))) attachment,
+      ]);
       if (request.chatOption case final option?) {
         _composer.selectChatOption(option);
       }
@@ -1001,7 +1081,8 @@ final class AgentSessionController extends ChangeNotifier {
     "no reply of the agent's shows tool call $id waiting for you to sign in",
   );
 
-  AgentsException? _computeError() => _actionError ?? _sendError ?? _openError ?? _sessionFailure;
+  AgentsException? _computeError() =>
+      _sendError ?? _agentFailure ?? _loadOlderError ?? _openError ?? _sessionFailure;
 
   AIConversationStatus _computeStatus() {
     final current = _messages.value;
@@ -1012,14 +1093,14 @@ final class AgentSessionController extends ChangeNotifier {
       }
     }
     final act = _activity.value;
-    if (act?.state == AIAgentActivityState.error || _sendError != null) {
-      return AIConversationStatus.error;
-    }
-    if (_pendingMessage.value != null ||
+    if ((_pendingMessage.value != null && _sendError == null) ||
         _awaitingReply ||
         act?.state == AIAgentActivityState.thinking ||
         act?.state == AIAgentActivityState.checkingExternalSources) {
       return AIConversationStatus.submitted;
+    }
+    if (_sendError != null || _agentFailure != null) {
+      return AIConversationStatus.error;
     }
     return AIConversationStatus.ready;
   }
