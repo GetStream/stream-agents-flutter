@@ -114,7 +114,7 @@ final class A2UIProcessor extends ChangeNotifier {
   final Set<Timer> _callTimeouts = {};
 
   /// How long a function no catalog has may take to answer before it fails
-  /// as timed out, as on Stream's iOS and Android SDKs.
+  /// as timed out.
   static const agentFunctionTimeout = Duration(seconds: 30);
 
   late core.MessageProcessor<core.ComponentApi> _core;

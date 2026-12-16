@@ -31,8 +31,8 @@ class _A2UIText extends StatelessWidget {
   // is drawn as it is, without parsing it.
   static final _markdownMarkers = RegExp(r'[#*_`~>\-+|\[!\n]');
 
-  // `monospace` is a font family only on Android, so code names each other
-  // platform's own.
+  // `monospace` is a font family only on some platforms, so code names the
+  // others' own.
   static const _monospaceFallback = ['Menlo', 'Consolas', 'Roboto Mono', 'DejaVu Sans Mono', 'Courier New'];
 
   // The space around the code in a code block.

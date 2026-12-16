@@ -33,8 +33,7 @@ abstract final class StatementMerger {
   /// `existing` program without statements gives the patch's statements, and
   /// a patch without any gives `existing` unchanged. Each name is
   /// written once, as its last definition, where it first appears, as the
-  /// specification asks (iOS and Android write a name `existing` defines
-  /// twice twice).
+  /// specification asks.
   static String merge(String existing, String patch, {String rootId = 'root'}) {
     final existingStatements = _parse(existing);
     final patchStatements = _parse(Preprocessor.stripFences(patch));

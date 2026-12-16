@@ -64,8 +64,8 @@ backend's to choose, and the router refuses a device that names one. The agent n
 
 Chat and voice UI come directly from `stream_agents_ui` and `stream_agents_voice`. The cards the
 agent writes are drawn by the SDK's own renderers, `stream_agents_a2ui` (`A2UIRenderer`) and
-`stream_agents_openui` (`OpenUIRenderer`), in one `AIUIHost` with the app's six trip components,
-given to the chat (`MessageList(ui:)`) and shown on the call screen too. A tap on a card is sent
+`stream_agents_openui` (`OpenUIRenderer`), in an `AIUIHost` with the app's six trip components:
+the chat's (`MessageList(ui:)`), and one of the call screen's own, freed when the call ends. A tap on a card is sent
 with `AgentSessionController.send`, its label as the person's message. Cards take the brand's
 accent from the app's `StreamTheme`, and its corners from `A2UITheme` and `OpenUITheme`. The reply
 format (A2UI or OpenUI) is picked in Settings.

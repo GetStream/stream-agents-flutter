@@ -233,7 +233,7 @@ class OpenUIThemeData with Diagnosticable {
   /// The colors of a chart's series, in order.
   ///
   /// Defaults to the series colors of the surrounding `ChartTheme`, and then to eight fixed colors that a brand does
-  /// not change, the same as on iOS and Android: `0xFF4078F5`, `0xFF1CB59E`, `0xFFFA9E29`, `0xFFE04A75`, `0xFF8C61ED`,
+  /// not change, the same in every Stream Agents SDK: `0xFF4078F5`, `0xFF1CB59E`, `0xFFFA9E29`, `0xFFE04A75`, `0xFF8C61ED`,
   /// `0xFF29ADE0`, `0xFF9EB833` and `0xFFED6945`. A chart with more series than colors cycles through them.
   final List<Color>? chartPalette;
 
@@ -333,7 +333,7 @@ class OpenUIThemeData with Diagnosticable {
 
   static const _defaultCode = TextStyle(
     fontFamily: 'monospace',
-    // `monospace` is a font only on Android; elsewhere the first of these
+    // `monospace` is a font only on some platforms; elsewhere the first of these
     // that is installed is used.
     fontFamilyFallback: ['Menlo', 'Consolas', 'Roboto Mono', 'DejaVu Sans Mono', 'Courier New'],
     fontSize: 13,

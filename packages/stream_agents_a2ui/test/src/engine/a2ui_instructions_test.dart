@@ -143,20 +143,20 @@ void main() {
     });
   });
 
-  group("iOS's instructions", () {
+  group("the other Agent SDKs' instructions", () {
     final fixture =
-        jsonDecode(File('test/fixtures/ios_a2ui_instructions.json').readAsStringSync()) as Map<String, Object?>;
+        jsonDecode(File('test/fixtures/reference_a2ui_instructions.json').readAsStringSync()) as Map<String, Object?>;
 
     test('for the basic catalog read the same, but for the catalog JSON', () {
-      final ios = fixture['basic']! as String;
+      final reference = fixture['basic']! as String;
       final flutter = _instructions(const A2UIRenderer());
 
-      _expectSameButCatalog(flutter, ios, 'getstream.io:app-catalog');
+      _expectSameButCatalog(flutter, reference, 'getstream.io:app-catalog');
     });
 
     test('with a removed component, a preamble, an app component and tools read the same, but for the catalog '
         'JSON', () {
-      final ios = fixture['full']! as String;
+      final reference = fixture['full']! as String;
       final flutter = _instructions(
         A2UIRenderer(
           catalog: A2UICatalog.basic.removing(['Video']),
@@ -167,10 +167,10 @@ void main() {
         tools: _toolList,
       );
 
-      _expectSameButCatalog(flutter, ios, 'app');
-      final iosCatalog = jsonDecode(_catalogLine(ios, 'app')) as Map<String, Object?>;
+      _expectSameButCatalog(flutter, reference, 'app');
+      final referenceCatalog = jsonDecode(_catalogLine(reference, 'app')) as Map<String, Object?>;
       final catalog = jsonDecode(_catalogLine(flutter, 'app')) as Map<String, Object?>;
-      final iosComponents = iosCatalog['components']! as Map<String, Object?>;
+      final iosComponents = referenceCatalog['components']! as Map<String, Object?>;
       final components = catalog['components']! as Map<String, Object?>;
       expect(components['PlaceCard'], iosComponents['PlaceCard']);
     });
@@ -255,28 +255,21 @@ String _catalogLine(String text, String catalogId) {
   return rest.substring(0, rest.indexOf('\n```'));
 }
 
-void _expectSameButCatalog(String flutter, String ios, String catalogId) {
+void _expectSameButCatalog(String flutter, String reference, String catalogId) {
   final flutterLine = _catalogLine(flutter, catalogId);
-  final iosLine = _catalogLine(ios, catalogId);
-  // iOS's protocol overview also lists `callRendererFunction` and
-  // `agentFunctionResponse`, which its writing section tells the model never to
-  // write, so ours leaves them out.
-  final iosWithoutRendererMessages = ios
-      .replaceFirst('- `callRendererFunction`: asks the renderer to run one of its functions.\n', '')
-      .replaceFirst('- `agentFunctionResponse`: answers a `callAgentFunction` request from the renderer.\n', '');
-  expect(iosWithoutRendererMessages, isNot(ios));
-  expect(flutter.replaceFirst(flutterLine, '<catalog>'), iosWithoutRendererMessages.replaceFirst(iosLine, '<catalog>'));
+  final referenceLine = _catalogLine(reference, catalogId);
+  expect(flutter.replaceFirst(flutterLine, '<catalog>'), reference.replaceFirst(referenceLine, '<catalog>'));
 
   final catalog = jsonDecode(flutterLine) as Map<String, Object?>;
-  final iosCatalog = jsonDecode(iosLine) as Map<String, Object?>;
+  final referenceCatalog = jsonDecode(referenceLine) as Map<String, Object?>;
   for (final key in ['components', 'functions']) {
     expect(
       (catalog[key]! as Map<String, Object?>).keys.toSet(),
-      (iosCatalog[key]! as Map<String, Object?>).keys.toSet(),
+      (referenceCatalog[key]! as Map<String, Object?>).keys.toSet(),
       reason: key,
     );
   }
-  expect(catalog['catalogId'], iosCatalog['catalogId']);
+  expect(catalog['catalogId'], referenceCatalog['catalogId']);
 }
 
 const _toolList = [

@@ -137,10 +137,13 @@ class AssistantMessageItem extends StatelessWidget {
         if (part.ui == null && (part.toolCall == null || toolCalls.contains(part.toolCall))) part,
     ];
 
+    // Once the reply is finished and its answer, its text, attachments or interactive UI, is
+    // written out.
     final showActions =
         showReplyActions &&
         !message.isGenerating &&
-        (message.text.trim().isNotEmpty || generatedUI != null);
+        !(uiPart?.isStreaming ?? false) &&
+        (message.text.isNotEmpty || message.attachments.isNotEmpty || generatedUI != null);
 
     Widget buildActions() {
       Widget actions(AIMessageRating? rating) {

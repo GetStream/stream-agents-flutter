@@ -32,7 +32,7 @@ Widget buildA2UIButton(BuildContext context, A2UIComponentScope scope) {
   final theme = A2UISurfaceScope.of(context).theme;
   final failures = a2uiCheckFailuresOf(scope);
   final child = scope.child();
-  // Each tap runs the action, as on iOS and Android: a second tap while the
+  // Each tap runs the action: a second tap while the
   // first one's action runs sends a second event, so an agent that books
   // something treats a repeated event as a repeat.
   void handleTap() {

@@ -70,7 +70,7 @@ void main() {
     });
 
     test(
-      'eager open streams replies and keeps session on close, and sendUIAction sends payloads',
+      'eager open streams replies and keeps session on close, and a UI action sends its payload',
       () async {
         final startedIds = <String>[];
         final ratings = <(String, AIMessageRating?)>[];
@@ -487,7 +487,7 @@ void main() {
       expect(completed, equals(completedCopy));
       expect(completed.hashCode, equals(completedCopy.hashCode));
 
-      // Preview mode: seeded messages, retryOpen, onSend, sendUIAction, close.
+      // Preview mode: seeded messages, retryOpen, onSend, a UI action, close.
       final previewTool = AIToolCallPart(
         id: 'preview-tc-1',
         name: 'search_docs',

@@ -64,7 +64,7 @@ Widget buildOpenUIIconButton(BuildContext context, OpenUIComponentScope scope) {
   final variant = scope.string('variant') ?? 'secondary';
   final iconData = openUIIconOf(context.streamIcons, iconName, iconScope?.string('category'));
   // An icon button keeps its own size, at the start, where its parent would
-  // stretch it (a card's column), as it does on Android.
+  // stretch it (a card's column).
   return Align(
     alignment: AlignmentDirectional.centerStart,
     widthFactor: 1,

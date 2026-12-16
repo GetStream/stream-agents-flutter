@@ -48,8 +48,8 @@ typedef A2UIErrorHandler = void Function(A2UIError error, String messageId);
 ///
 /// An event an app component reports with [AIUIComponentContext.emit] is
 /// sent as an [AIUIAction] named after the event, with the label the
-/// component gave and its payload, to which `component` (the app's name for
-/// it, such as `place_card`), `surfaceId` and `sourceComponentId` are added.
+/// component gave and its payload, to which `component`, the app's name for
+/// it such as `place_card`, is added.
 /// An app component holds no other components and no `action`.
 ///
 /// A component the agent can't place, such as one named like a basic

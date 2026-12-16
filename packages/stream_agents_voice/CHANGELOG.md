@@ -19,7 +19,8 @@
 - `VoiceCaptions.textStyle` and `speakerStyle` are laid over the theme's and the default style, rather than replacing them: one that sets only a size keeps the color.
 - `VoiceView.uiBuilder` is removed. `VoiceView(ui:)` draws the interactive UI of the agent's latest
   turn with an `AIUIHost`'s renderers; give the host an `AIUIRenderer` for a format of your own, or
-  draw the turn's UI yourself from `VoiceController.liveUITurn` with an `AIUIView`.
+  draw the turn's UI yourself from `VoiceController.liveUITurn`: an `AIUIView` of an `AIUIPart`
+  made from its `TurnUI`'s `format`, `content`, `isStreaming` and `version`.
 
 ✅ Added
 

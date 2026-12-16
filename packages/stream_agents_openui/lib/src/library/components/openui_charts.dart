@@ -141,8 +141,8 @@ Widget _slices(BuildContext context, OpenUIComponentScope scope, USpecKind kind)
   return _chart(context, spec);
 }
 
-// The colors of a chart's series when the theme has no chart palette, as on
-// iOS and Android: a fixed set that a brand does not change, cycled in order.
+// The colors of a chart's series when the theme has no chart palette: a fixed
+// set that a brand does not change, cycled in order.
 const _defaultPalette = [
   Color(0xFF4078F5),
   Color(0xFF1CB59E),
@@ -154,7 +154,7 @@ const _defaultPalette = [
   Color(0xFFED6945),
 ];
 
-// The plot heights a chart accepts, as on Android.
+// The plot heights a chart accepts.
 const _minHeight = 60.0;
 const _maxHeight = 1000.0;
 
@@ -199,8 +199,8 @@ class _OpenUIChartStrings extends DefaultChartStrings {
 }
 
 // Whether [spec] has anything to draw: a series, and for the parts of a whole
-// a value above zero, and for a radar at least three spokes, as on iOS and
-// Android, which draw nothing otherwise.
+// a value above zero, and for a radar at least three spokes; nothing is drawn
+// otherwise.
 bool _hasShape(USpec spec) {
   if (spec.series.isEmpty) return false;
   final points = spec.series.expand((series) => series.points);
@@ -214,7 +214,7 @@ bool _hasShape(USpec spec) {
 // The series of `labels` and `series`.
 //
 // `series` is `Series(category, values)` components, whose value at the index
-// of a label belongs to it, or, as iOS and Android also read it, tabular rows,
+// of a label belongs to it, or tabular rows,
 // `[[label, v1, v2…]]`, which a program gets from a tool's result or a
 // `$variable`: the series are then named by `labels` after its first, and a
 // row's first cell is its category. A value that isn't a finite number is
@@ -287,7 +287,7 @@ Map<String, OpenUIValue>? _propsOf(OpenUIValue value) => switch (value) {
   _ => null,
 };
 
-// The largest magnitude a chart plots, as on iOS and Android.
+// The largest magnitude a chart plots.
 const _maxMagnitude = 1e15;
 
 // [value] as a number a chart can plot, clamped to ±1e15, or `null` when it

@@ -37,6 +37,9 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
   /// Follows whether the agent is on the call, once the call's session is known.
   StreamSubscription<Conversation>? _onCall;
 
+  /// Shows the UI of what Juno says on the call, for as long as the call screen is open.
+  late final AIUIHost _ui = widget.chat.makeUI();
+
   @override
   void initState() {
     super.initState();
@@ -96,6 +99,7 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _voice.removeListener(_onVoiceChanged);
     unawaited(_onCall?.cancel());
+    _ui.dispose();
     unawaited(_voice.leave());
     super.dispose();
   }
@@ -293,7 +297,7 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
                                       child: AgentChatScope(
                                         chat: widget.chat,
                                         child: BrandThemeScope(
-                                          child: _VoiceLiveUI(host: widget.chat.ui, turn: turn),
+                                          child: _VoiceLiveUI(host: _ui, turn: turn),
                                         ),
                                       ),
                                     ),
@@ -407,8 +411,8 @@ class _CallControls extends StatelessWidget {
   }
 }
 
-/// The card of Juno's latest reply on the call, drawn by the conversation's own host, so a tap on
-/// it reaches Juno as it does in the chat.
+/// The card of Juno's latest reply on the call, drawn by the call's host, which sends a tap on it
+/// to the conversation as the chat does.
 class _VoiceLiveUI extends StatelessWidget {
   const _VoiceLiveUI({required this.host, required this.turn});
 

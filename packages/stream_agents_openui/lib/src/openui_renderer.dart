@@ -22,9 +22,7 @@ typedef OpenUIErrorHandler = void Function(OpenUIError error, String messageId);
 /// ```dart
 /// final ui = AIUIHost(
 ///   renderers: [OpenUIRenderer()],
-///   send: (action) => channel.sendMessage(
-///     Message(text: action.label, extraData: action.customData),
-///   ),
+///   send: (action) => controller.send(action.label, uiAction: action.json),
 /// );
 /// ```
 ///

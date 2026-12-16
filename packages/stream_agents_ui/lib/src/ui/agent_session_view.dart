@@ -283,7 +283,7 @@ class AgentSessionView extends StatelessWidget {
             controller: controller,
             builder: (context, snapshot, _) => footerBuilder!(context, snapshot),
           )
-        : _DefaultConversationFooter(controller: controller, showToolCalls: showToolCalls);
+        : _DefaultConversationFooter(controller: controller, showToolCalls: showToolCalls, ui: ui);
 
     final Widget messageList = messageListBuilder != null
         ? AgentSessionBuilder(
@@ -587,10 +587,15 @@ class _SessionViewStateState extends State<_SessionViewState> {
 }
 
 class _DefaultConversationFooter extends StatelessWidget {
-  const _DefaultConversationFooter({required this.controller, required this.showToolCalls});
+  const _DefaultConversationFooter({
+    required this.controller,
+    required this.showToolCalls,
+    required this.ui,
+  });
 
   final AgentSessionController controller;
   final bool showToolCalls;
+  final AIUIHost? ui;
 
   @override
   Widget build(BuildContext context) {
@@ -686,7 +691,7 @@ class _DefaultConversationFooter extends StatelessWidget {
     for (var i = messages.length - 1; i >= 0; i--) {
       final msg = messages[i];
       if (msg.role == MessageRole.user) return false;
-      if (msg.hasVisibleContent) return true;
+      if (replyShows(msg, ui)) return true;
     }
     return false;
   }

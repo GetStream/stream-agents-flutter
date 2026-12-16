@@ -30,7 +30,7 @@
   for 15 names (`name` → `type`), produced by running it (stream-chat-swift `develop` @ `78b4612`,
   `Sources/StreamChatA2UI/Catalog/PortableComponent.swift` lines 21-26, copied unchanged into a Swift driver). The
   case `ßeta_card` documents iOS only: Dart's `toUpperCase` keeps `ß`.
-- `ios_a2ui_instructions.json` — the instructions an agent is told: StreamChatA2UI's `A2UIRenderer.capabilities`
+- `reference_a2ui_instructions.json` — the instructions an agent is told: StreamChatA2UI's `A2UIRenderer.capabilities`
   `instructions`, produced by running it (stream-chat-swift `develop` @ `78b4612`, in an XCTest on the iOS
   simulator). `basic` is `A2UIRenderer()` with no components or tools; `full` is
   `A2UIRenderer(catalog: BasicCatalog.catalog.removing(components: ["Video"]), catalogId: "app", instructions: "Show places as cards.")`

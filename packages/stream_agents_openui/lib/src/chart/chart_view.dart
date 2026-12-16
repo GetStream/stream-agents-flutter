@@ -1081,8 +1081,8 @@ class ChartView extends StatelessWidget {
 /// The label of the category at [index] under the x axis.
 ///
 /// When the labels don't fit side by side, only every n-th is shown, as many
-/// as fit, and each one is cut to the room it has, as Kotlin's charts do; Swift
-/// Charts drops the labels that collide. The widest label decides n, measured
+/// as fit, and each one is cut to the room it has, rather than dropping the
+/// labels that collide. The widest label decides n, measured
 /// up to [_kCategoryLabelMaxChars] characters so one long name doesn't hide
 /// all the others.
 class _CategoryAxisLabel extends StatelessWidget {
@@ -1154,7 +1154,7 @@ const _kLeftAxisSize = 40.0;
 const _kBottomAxisSize = 28.0;
 
 // The space kept between two category labels, and how much of a label decides
-// how many fit, as in Kotlin's charts.
+// how many fit.
 const _kCategoryLabelGap = 8.0;
 const _kCategoryLabelMaxChars = 14;
 const _kAxisLabelGap = 4.0;

@@ -237,7 +237,7 @@ final class A2UICatalogs {
   }
 
   // An app component of [type] as the agent is told about it: its parameters'
-  // own schemas as its properties, as iOS and Android describe it.
+  // own schemas as its properties.
   static core.ComponentApi _describedAppComponent(
     String type,
     ({String description, Map<String, Object?> parameters}) component,
@@ -385,8 +385,8 @@ final class A2UICatalogs {
 }
 
 // [_function], whose `value` may also be a string holding a finite number,
-// read as that number. Any other string, such as an empty one, isn't a number,
-// as iOS and Android read it: `numeric` fails it, and a function that formats
+// read as that number. Any other string, such as an empty one, isn't a number:
+// `numeric` fails it, and a function that formats
 // a number reports it.
 final class _NumericStringFunction extends core.FunctionImplementation {
   _NumericStringFunction(this._function)

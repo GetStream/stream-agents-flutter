@@ -374,7 +374,7 @@ class _MessageListState extends State<MessageList> {
       if (message.role == MessageRole.user) {
         turns.add(_TurnGroup(id: message.id, user: message, replies: []));
       } else {
-        if (!message.hasVisibleContent && !message.isGenerating) continue;
+        if (!replyShows(message, widget.ui) && !message.isGenerating) continue;
         if (turns.isEmpty) {
           turns.add(_TurnGroup(id: message.id, user: null, replies: [message]));
         } else {
@@ -544,7 +544,7 @@ class _MessageListState extends State<MessageList> {
               if (turn.user case final userMsg?)
                 _cachedUserMessage(context, userMsg, isPending: turn.isPending),
               for (final reply in turn.replies)
-                if (reply.hasVisibleContent)
+                if (replyShows(reply, widget.ui))
                   replyView?.call(reply) ?? _cachedAssistantMessage(context, reply, ctrl),
               ...trailing,
             ],
@@ -568,7 +568,7 @@ class _MessageListState extends State<MessageList> {
       return built;
     }
 
-    final lastReply = turn.replies.where((reply) => reply.hasVisibleContent).lastOrNull;
+    final lastReply = turn.replies.where((reply) => replyShows(reply, widget.ui)).lastOrNull;
     var column = turnView(
       bottom: 0,
       replyView: (reply) => _cachedAssistantMessage(
@@ -673,7 +673,7 @@ class _MessageListState extends State<MessageList> {
     }
 
     final latestTurn = turns.last;
-    final latestHasVisibleAssistant = latestTurn.replies.any((r) => r.hasVisibleContent);
+    final latestHasVisibleAssistant = latestTurn.replies.any((r) => replyShows(r, widget.ui));
     final showThinking = status.isAnswering && !latestHasVisibleAssistant && widget.footer == null;
 
     final anchorIndex = turns.indexWhere((t) => t.id == _anchorTurnId);
@@ -826,4 +826,20 @@ class _ScrollToEndButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whether [reply] shows anything: content of its own, its text, steps, attachments or sources,
+/// or else the interactive UI it wrote, once [ui] draws it.
+@internal
+bool replyShows(AIMessage reply, AIUIHost? ui) {
+  if (reply.role == MessageRole.user) return true;
+  if (reply.text.isNotEmpty ||
+      reply.parts.any((part) => part.ui == null) ||
+      reply.attachments.isNotEmpty ||
+      reply.sources.isNotEmpty) {
+    return true;
+  }
+  final document = reply.parts.reversed.map((part) => part.ui).nonNulls.firstOrNull;
+  if (ui == null || document == null) return false;
+  return AIUIView(host: ui, document: document, messageId: reply.id).canShow;
 }

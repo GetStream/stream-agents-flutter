@@ -6,7 +6,7 @@ import 'json_fields.dart';
 const _kOrderKey = 'x-order';
 
 /// [parameters] as a JSON Schema object, their order kept under `x-order`. Of two parameters of
-/// one name, the first is kept, as Kotlin does.
+/// one name, the first is kept.
 ///
 /// It shares nothing with the parameters' types, so it can be changed freely.
 ///
@@ -51,7 +51,8 @@ List<AIUIParameter> parametersFromObjectSchema(Map<String, Object?> schema) {
     _ => const <String>{},
   };
   final ordered = switch (schema[_kOrderKey]) {
-    final List<Object?> names => names.whereType<String>().where(properties.containsKey).toList(),
+    final List<Object?> names =>
+      names.whereType<String>().where(properties.containsKey).toSet().toList(),
     _ => const <String>[],
   };
   final unordered = properties.keys.where((name) => !ordered.contains(name)).toList()..sort();

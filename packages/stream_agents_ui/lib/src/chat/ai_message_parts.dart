@@ -90,7 +90,7 @@ AIUIPart? uiPartFromTurnUI(TurnUI ui) => uiPartFromCustomData({_uiCustomDataKey:
 /// one with nothing in it yet. A program's text is the content as it is; JSON is the content as
 /// JSON text.
 AIUIPart? uiPartFromCustomData(Map<String, Object?> customData) {
-  final fields = customData[_uiCustomDataKey];
+  final fields = deepUnmodifiableJson(customData[_uiCustomDataKey]);
   if (fields is! Map<String, Object?>) return null;
   final format = fields['format'];
   if (format is! String || format.isEmpty) return null;
@@ -998,9 +998,11 @@ final class MessagePart {
   /// Newest step schema version understood by this package.
   static const supportedVersion = 1;
 
-  /// Decodes one step attachment, or returns `null` when [type] does not start with [typePrefix].
+  /// Decodes one step attachment, or returns `null` when [type] does not start with [typePrefix]
+  /// or is [MessagePartKind.ui].
   static MessagePart? tryParse(String type, Map<String, Object?> payload, {int position = 0}) {
-    if (!type.startsWith(typePrefix)) return null;
+    // A reply's interactive UI comes from its custom data, never from an attachment.
+    if (!type.startsWith(typePrefix) || type == MessagePartKind.ui) return null;
     final payloadId = _PartFields(payload).string('id');
     final id = payloadId ?? '$type-$position';
     return MessagePart(

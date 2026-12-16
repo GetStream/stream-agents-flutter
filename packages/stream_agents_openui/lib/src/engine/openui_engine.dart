@@ -378,7 +378,7 @@ final class _OpenUIReply {
       onOpenLink: _engine._host.open,
       canOpenLink: _engine._host.canOpen,
       onBuildError: (node, error, stack) => _engine._reportBuildError(this, node, error),
-      // Read in the app's language where the view builds, as Android does.
+      // Read in the app's language where the view builds.
       onUntitledLabel: (label) => untitledLabel = label,
     ),
   );
@@ -470,7 +470,7 @@ final class _HostTools implements OpenUIToolProvider {
     try {
       output = await _host.runTool(name, arguments: openUIPlainJsonObject(args), userInitiated: userInitiated);
     } on AIUIToolException catch (error) {
-      // The query's error reads the host's message, as on iOS and Android.
+      // The query's error reads the host's message.
       throw _ToolFailure(error.message);
     }
     return OpenUIValue.fromJson(_plainOutput(output, 0));

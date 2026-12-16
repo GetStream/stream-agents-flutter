@@ -66,8 +66,7 @@ List<({String type, AIUIComponent<Object?> component, AIUIComponentDefinition de
 }
 
 /// What the agent is told an app component of [definition] is: its
-/// description and its events' descriptions, each a sentence, as iOS and
-/// Android describe it.
+/// description and its events' descriptions, each a sentence.
 ///
 /// Internal to the package.
 @internal

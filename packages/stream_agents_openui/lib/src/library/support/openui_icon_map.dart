@@ -83,7 +83,7 @@ const _categoryFallbacks = {
   'weather': 'cloud',
 };
 
-// Lucide names the design system has an icon for, as the iOS map reads them.
+// Lucide names the design system has an icon for.
 Map<String, IconData> _map(StreamIcons i) => {
   'arrow-right': i.arrowRight,
   'arrow-left': i.arrowLeft,

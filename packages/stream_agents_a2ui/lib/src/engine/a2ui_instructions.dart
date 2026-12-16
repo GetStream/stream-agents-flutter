@@ -77,7 +77,7 @@ These run on the person's device. Call one as you call a function the catalog do
 
   /// The guidelines for writing with the basic catalog.
   ///
-  /// They are iOS's, not the ones the basic catalog's document has, whose
+  /// They are Stream's own, not the ones the basic catalog's document has, whose
   /// examples write a surface's messages as one JSON array and name the basic
   /// catalog, where a reply writes one message per line and names the app's
   /// catalog.
@@ -107,6 +107,8 @@ You render user interfaces by emitting A2UI messages. Every message is a JSON ob
 - `updateComponents`: adds or replaces components of an existing surface. Requires `surfaceId` and `components`.
 - `updateDataModel`: writes to the surface data model. Requires `surfaceId` and `value`, and accepts a JSON Pointer `path`. Setting `value` to `null` deletes the entry at `path`.
 - `deleteSurface`: removes a surface. Requires `surfaceId`.
+- `callRendererFunction`: asks the renderer to run one of its functions.
+- `agentFunctionResponse`: answers a `callAgentFunction` request from the renderer.
 
 Rules:
 
