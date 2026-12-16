@@ -169,7 +169,9 @@ class _MessageListState extends State<MessageList> {
   String? _lastTurnId;
   var _scrollGeneration = 0;
 
+  // The controller itself for [AgentSessionController.canSend], which regenerate follows.
   Listenable _buildTranscriptListenable(AgentSessionController ctrl) => Listenable.merge([
+    ctrl,
     ctrl.messages,
     ctrl.pendingMessage,
     ctrl.status,

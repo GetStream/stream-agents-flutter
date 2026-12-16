@@ -57,6 +57,18 @@ void main() {
     }
   });
 
+  testWidgets('regenerate goes away once the session closes', (tester) async {
+    final controller = AgentSessionController.preview(messages: _conversation());
+    addTearDown(controller.dispose);
+    await _show(tester, AgentSessionView(controller: controller, actions: MessageListAction.all));
+    expect(find.byTooltip('Regenerate'), findsOneWidget);
+
+    await controller.close();
+    await tester.pump();
+
+    expect(find.byTooltip('Regenerate'), findsNothing);
+  });
+
   testWidgets('a custom row gets whether its reply is the latest, and its actions', (tester) async {
     final preview = AgentSessionController.preview(messages: _conversation());
     addTearDown(preview.dispose);
