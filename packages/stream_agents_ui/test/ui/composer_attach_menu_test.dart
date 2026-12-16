@@ -1,17 +1,21 @@
-import 'dart:typed_data';
+import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_agents_ui/src/ui/composer_attach_menu.dart';
 import 'package:stream_agents_ui/src/ui/composer_media_picker.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
 class _FakePicker extends ComposerMediaPicker {
-  _FakePicker({this.camera = true});
+  _FakePicker({this.camera = true, this.photo});
 
   final bool camera;
+  final Future<ComposerAttachment?> Function()? photo;
   final pickLimits = <int>[];
 
   @override
@@ -19,7 +23,7 @@ class _FakePicker extends ComposerMediaPicker {
 
   @override
   Future<ComposerAttachment?> takePhoto() async =>
-      ComposerAttachment.fromBytes(name: 'camera.jpg', bytes: Uint8List(0));
+      await photo?.call() ?? ComposerAttachment.fromBytes(name: 'camera.jpg', bytes: Uint8List(0));
 
   @override
   Future<List<ComposerAttachment>> pickPhotos({required int limit}) async {
@@ -33,11 +37,21 @@ class _FakePicker extends ComposerMediaPicker {
 
 const _thinkHarder = ChatOption(id: 'think', text: 'Think harder', description: 'Takes longer');
 
-Future<void> _pumpComposer(WidgetTester tester, MessageComposerController composer) async {
+Future<void> _pumpComposer(
+  WidgetTester tester,
+  MessageComposerController composer, {
+  bool enabled = true,
+  AIAttachmentPicker? onPickAttachments,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        bottomNavigationBar: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
+        bottomNavigationBar: MessageComposer.standalone(
+          controller: composer,
+          onSend: (_, _, _) {},
+          enabled: enabled,
+          onPickAttachments: onPickAttachments,
+        ),
       ),
     ),
   );
@@ -119,4 +133,291 @@ void main() {
     await _openMenu(tester);
     expect(find.text('Camera'), findsNothing);
   });
+
+  testWidgets('the menu closes when the agent starts replying or the composer is disabled', (
+    tester,
+  ) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+
+    await _openMenu(tester);
+    composer.setGenerating(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Photos'), findsNothing);
+
+    composer.setGenerating(false);
+    await tester.pumpAndSettle();
+    await _openMenu(tester);
+    await _pumpComposer(tester, composer, enabled: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Photos'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with the composer full, Photos and Camera add nothing', (tester) async {
+    final composer = MessageComposerController(maxAttachments: 1)
+      ..addAttachments([ComposerAttachment.fromBytes(name: 'first.jpg', bytes: Uint8List(0))]);
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+
+    await _openMenu(tester);
+    await tester.tap(find.text('Photos'));
+    await tester.tap(find.text('Camera'));
+    await tester.pumpAndSettle();
+
+    expect(picker.pickLimits, isEmpty);
+    expect(composer.attachments.map((a) => a.name), ['first.jpg']);
+  });
+
+  testWidgets('back closes the menu, and a second back leaves the screen', (tester) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey: navigator, home: const SizedBox()));
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          bottomNavigationBar: MessageComposer.standalone(
+            controller: composer,
+            onSend: (_, _, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openMenu(tester);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Photos'), findsNothing);
+    expect(find.byTooltip('Add attachments'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Add attachments'), findsNothing);
+  });
+
+  testWidgets('an app picker gets the room left, and one that picks nothing adds nothing', (
+    tester,
+  ) async {
+    final composer = MessageComposerController(maxAttachments: 3);
+    addTearDown(composer.dispose);
+    final limits = <int>[];
+    for (final result in [null, const <ComposerAttachment>[]]) {
+      await _pumpComposer(
+        tester,
+        composer,
+        onPickAttachments: (_, limit) async {
+          limits.add(limit);
+          return result;
+        },
+      );
+      await _openMenu(tester);
+      await tester.tap(find.text('Photos'));
+      await tester.pumpAndSettle();
+    }
+
+    expect(limits, [3, 3]);
+    expect(composer.attachments, isEmpty);
+  });
+
+  testWidgets("the send button's place shows the slot, send, or stop", (tester) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    Future<void> pump({bool allowSendWhileGenerating = false}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            bottomNavigationBar: MessageComposer.standalone(
+              controller: composer,
+              onSend: (_, _, _) {},
+              onStop: () {},
+              allowSendWhileGenerating: allowSendWhileGenerating,
+              trailingBuilder: (_, _) => const Icon(Icons.graphic_eq, key: Key('voice')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await pump();
+    expect(find.byKey(const Key('voice')), findsOneWidget);
+
+    composer.text = 'Hi';
+    await tester.pump();
+    expect(find.byKey(const Key('voice')), findsNothing);
+    expect(find.byTooltip('Send'), findsOneWidget);
+
+    composer
+      ..text = ''
+      ..setGenerating(true);
+    await tester.pump();
+    expect(find.byTooltip('Stop generating'), findsOneWidget);
+
+    await pump(allowSendWhileGenerating: true);
+    expect(find.byKey(const Key('voice')), findsOneWidget);
+  });
+
+  testWidgets('Escape closes the menu', (tester) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+
+    await _openMenu(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Photos'), findsNothing);
+  });
+
+  testWidgets('the menu opens below a field with no room above it, and opens above one taller '
+      'than the room', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(800, 600);
+    addTearDown(tester.view.reset);
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: Align(
+            alignment: Alignment.topCenter,
+            // The field starts at the top of the screen, with no room above it.
+            child: Transform.translate(
+              offset: const Offset(0, -8),
+              child: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await _openMenu(tester);
+    final field = tester.getRect(find.byTooltip('Dismiss'));
+    expect(tester.getRect(find.text('Photos')).top, greaterThan(field.bottom));
+
+    // The keyboard stops 6 under the field, less than the menu's gap: no room on either side.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    tester.view.viewInsets = FakeViewPadding(bottom: 600 - field.bottom - 6);
+    await tester.pumpAndSettle();
+    await _openMenu(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('clicking the ✕ with a mouse keeps the field focused', (tester) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+
+    await tester.tap(find.byType(EditableText));
+    await tester.pump();
+    await _openMenu(tester);
+    await tester.tap(find.byTooltip('Dismiss'), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Photos'), findsNothing);
+    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('a themed item changes while disabled, and the check takes checkmarkColor', (
+    tester,
+  ) async {
+    const enabled = Color(0xFF00FF00);
+    const disabled = Color(0xFFFF0000);
+    const check = Color(0xFF0000FF);
+    Color byState(Set<WidgetState> states) =>
+        states.contains(WidgetState.disabled) ? disabled : enabled;
+    final composer = MessageComposerController(maxAttachments: 1, chatOptions: const [_thinkHarder])
+      ..addAttachments([ComposerAttachment.fromBytes(name: 'first.jpg', bytes: Uint8List(0))])
+      ..toggleChatOption(_thinkHarder);
+    addTearDown(composer.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: AttachMenuTheme(
+            data: AttachMenuThemeData(
+              iconColor: WidgetStateProperty.resolveWith(byState),
+              optionTitleStyle: WidgetStateProperty.resolveWith(
+                (states) => TextStyle(color: byState(states)),
+              ),
+              checkmarkColor: check,
+            ),
+            child: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await _openMenu(tester);
+
+    Finder inMenu(Finder finder) =>
+        find.descendant(of: find.byType(ComposerAttachMenu), matching: finder);
+    Finder row(String title) =>
+        inMenu(find.ancestor(of: find.text(title), matching: find.byType(Row))).first;
+    Color? iconIn(String title) => tester
+        .widget<Icon>(find.descendant(of: row(title), matching: find.byType(Icon)).first)
+        .color;
+    Color? titleIn(String title) => tester.widget<Text>(inMenu(find.text(title))).style?.color;
+    expect(iconIn('Photos'), disabled);
+    expect(titleIn('Photos'), disabled);
+    expect(iconIn('Think harder'), enabled);
+    expect(titleIn('Think harder'), enabled);
+    expect(find.byWidgetPredicate((w) => w is Icon && w.color == check), findsOneWidget);
+  });
+
+  testWidgets('a photo taken still lands in the composer once its button is gone', (tester) async {
+    final taken = Completer<ComposerAttachment?>();
+    ComposerMediaPicker.instance = _FakePicker(photo: () => taken.future);
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+
+    await _openMenu(tester);
+    await tester.tap(find.text('Camera'));
+    await tester.pumpWidget(const SizedBox());
+    taken.complete(ComposerAttachment.fromBytes(name: 'late.jpg', bytes: Uint8List(0)));
+    await tester.pump();
+
+    expect(composer.attachments.map((a) => a.name), ['late.jpg']);
+  });
+
+  testWidgets('a camera check that fails is tried again', (tester) async {
+    const channel = MethodChannel('dev.fluttercommunity.plus/device_info');
+    var calls = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async {
+      if (calls++ == 0) throw PlatformException(code: 'unavailable');
+      return _iosDevice;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null),
+    );
+    final picker = ComposerMediaPicker();
+
+    expect(await picker.hasCamera(), isFalse);
+    expect(await picker.hasCamera(), isTrue);
+    expect(await picker.hasCamera(), isTrue);
+    expect(calls, 2);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }
+
+const _iosDevice = <String, Object?>{
+  'name': 'iPhone',
+  'systemName': 'iOS',
+  'systemVersion': '26.0',
+  'model': 'iPhone',
+  'modelName': 'iPhone 18 Pro',
+  'localizedModel': 'iPhone',
+  'identifierForVendor': null,
+  'freeDiskSize': 0,
+  'totalDiskSize': 0,
+  'isPhysicalDevice': true,
+  'physicalRamSize': 0,
+  'availableRamSize': 0,
+  'isiOSAppOnMac': false,
+  'isiOSAppOnVision': false,
+  'utsname': {'sysname': '', 'nodename': '', 'release': '', 'version': '', 'machine': ''},
+};

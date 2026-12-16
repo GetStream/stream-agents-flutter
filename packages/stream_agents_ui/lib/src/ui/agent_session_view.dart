@@ -10,6 +10,8 @@ import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'agent_session_builder.dart';
 import 'ai_markdown_body.dart';
+import 'ai_markdown_image_loading.dart';
+import 'ai_reply_actions_view.dart';
 import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
@@ -33,8 +35,8 @@ import 'tool_calls_panel.dart';
 /// Handles initial connection loading, full-screen connection failure and offline banners,
 /// reconnecting status banners, quick-reply suggestion chips or a [SuggestionCardDeck], live
 /// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [uiBuilder],
-/// custom code fences via [fenceBuilder], pluggable attachment/dictation hooks, and a slot for the
-/// app's own widget in the composer's field — working out of the box inside any plain
+/// custom code fences via [fenceBuilder], the composer's attach menu and dictation, and a slot for
+/// the app's own widget in the composer's field — working out of the box inside any plain
 /// [MaterialApp].
 ///
 /// The composer, with the suggestions and the error banner above it, floats over the end of the
@@ -70,6 +72,7 @@ class AgentSessionView extends StatelessWidget {
     this.fenceBuilder,
     this.mathBuilder,
     this.codeHighlighter,
+    this.imageLoading = AIMarkdownImageLoading.never,
     this.useDollarDelimitersForMath = false,
     this.userMessageBuilder,
     this.assistantMessageBuilder,
@@ -79,6 +82,7 @@ class AgentSessionView extends StatelessWidget {
     this.showErrorBanner = true,
     this.showToolCalls = true,
     this.showReplyActions = true,
+    this.actions = const {MessageListAction.rate},
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 16),
     this.onAttachmentTap,
     this.onTapLink,
@@ -133,10 +137,15 @@ class AgentSessionView extends StatelessWidget {
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
   /// Optional builder displayed while initially opening an existing session with no messages yet.
+  ///
+  /// It fills the room above the floating composer: the view keeps it clear of the composer and
+  /// the bottom safe area, so it needn't pad itself for either.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional full-screen connection failure builder shown when initial open fails with zero
-  /// messages.
+  /// Optional connection failure builder shown when initial open fails with zero messages.
+  ///
+  /// It fills the room above the floating composer: the view keeps it clear of the composer and
+  /// the bottom safe area, so it needn't pad itself for either.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   connectionFailedBuilder;
 
@@ -148,18 +157,24 @@ class AgentSessionView extends StatelessWidget {
   errorBuilder;
 
   /// Optional custom message list replacing the default [MessageList].
+  ///
+  /// It fills the conversation's area, under the floating composer, and keeps clear of it with
+  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? messageListBuilder;
 
   /// Optional custom composer replacing the default [MessageComposer].
+  ///
+  /// It floats over the conversation, which scrolls on beneath it. Only a [MessageComposer] fades
+  /// the conversation out behind it: a composer of your own paints its own background.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)?
   messageComposerBuilder;
 
   /// Optional custom reconnecting banner builder.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
-  /// Builds a widget in the default [MessageComposer]'s field, in the send button's place while
-  /// there is nothing to send and the agent isn't replying, such as the app's own button into
-  /// voice, from the composer's props. Forwarded to [MessageComposer.trailingBuilder].
+  /// Builds a widget in the default [MessageComposer]'s field, in the send button's place
+  /// whenever neither the send nor the stop button shows, such as the app's own button into
+  /// voice. Forwarded to [MessageComposer.trailingBuilder].
   ///
   /// Built again as the composer's text, photos and state change. Ignored when
   /// [messageComposerBuilder] is set.
@@ -188,6 +203,10 @@ class AgentSessionView extends StatelessWidget {
   /// Optional syntax highlighter forwarded to [MessageList].
   final CodeHighlighter? codeHighlighter;
 
+  /// Which images in replies load, forwarded to [MessageList]. Defaults to
+  /// [AIMarkdownImageLoading.never].
+  final AIMarkdownImageLoading imageLoading;
+
   /// Whether `$…$` and `$$…$$` are recognized as math delimiters.
   final bool useDollarDelimitersForMath;
 
@@ -199,7 +218,7 @@ class AgentSessionView extends StatelessWidget {
   assistantMessageBuilder;
 
   /// Optional custom reply actions builder forwarded to [MessageList].
-  final Widget Function(BuildContext context, AIMessage message)? replyActionsBuilder;
+  final Widget Function(BuildContext context, ReplyActionsOptions options)? replyActionsBuilder;
 
   /// Optional share callback forwarded to [MessageList].
   final ValueChanged<AIMessage>? onShare;
@@ -215,6 +234,9 @@ class AgentSessionView extends StatelessWidget {
 
   /// Whether to display reply action bars under finished assistant replies. Defaults to `true`.
   final bool showReplyActions;
+
+  /// What the replies offer besides copying and sharing them, forwarded to [MessageList].
+  final Set<MessageListAction> actions;
 
   /// Content padding forwarded to [MessageList].
   final EdgeInsets padding;
@@ -273,6 +295,7 @@ class AgentSessionView extends StatelessWidget {
             fenceBuilder: fenceBuilder,
             mathBuilder: mathBuilder,
             codeHighlighter: codeHighlighter,
+            imageLoading: imageLoading,
             useDollarDelimitersForMath: useDollarDelimitersForMath,
             userMessageBuilder: userMessageBuilder,
             assistantMessageBuilder: assistantMessageBuilder,
@@ -280,6 +303,7 @@ class AgentSessionView extends StatelessWidget {
             onShare: onShare,
             showToolCalls: showToolCalls,
             showReplyActions: showReplyActions,
+            actions: actions,
             footer: conversationFooter,
             emptyContent: emptyContent,
             padding: padding,

@@ -238,8 +238,8 @@ class DefaultVoiceTranslations extends VoiceTranslations {
 /// [ReportedException.code] tells: say it differently after a `prompt_injection`, wait after
 /// `rate_limited`, `user_limit_reached` or `concurrency_limited`. Otherwise it says which part of
 /// the agent failed, such as its speech recognition ([ReportedException.context]), rather than the
-/// agent's own words. Being offline says so. Any other failure shows its
-/// [AgentsException.message].
+/// agent's own words. The router refusing with a 429 ([RouterException.status]) says to wait too.
+/// Being offline says so. Any other failure shows its [AgentsException.message].
 ///
 /// `VoiceController` logs each report whole, and it stays on `VoiceController.failure` for
 /// `VoiceView.errorBuilder`, for an app that tells other codes apart.
@@ -249,6 +249,7 @@ String voiceFailureMessage(AgentsException failure, VoiceTranslations translatio
     ReportedException(code: 'prompt_injection') => translations.inputRefused,
     ReportedException(code: 'rate_limited' || 'user_limit_reached' || 'concurrency_limited') =>
       translations.tooManyRequests,
+    RouterException(status: 429) => translations.tooManyRequests,
     ReportedException(context: 'stt') => translations.speechRecognitionFailed,
     ReportedException(context: 'llm' || 'sts') => translations.modelFailed,
     ReportedException(context: 'tts') => translations.voiceSynthesisFailed,

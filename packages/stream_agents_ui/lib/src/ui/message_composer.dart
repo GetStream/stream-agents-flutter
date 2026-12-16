@@ -43,9 +43,8 @@ typedef AIComposerSendCallback =
 ///   button;
 /// * [inputTrailingBuilder] builds what sits after the text, before the send button's place, in
 ///   place of the dictation button;
-/// * [trailingBuilder] builds what sits in the send button's place while there is nothing to
-///   send and the agent isn't replying, such as an app's button into voice. It is empty by
-///   default, and the send and stop buttons always take its place when they show.
+/// * [trailingBuilder] builds what sits in the send button's place whenever neither the send
+///   nor the stop button shows, such as an app's button into voice. It is empty by default.
 ///
 /// The builders run again whenever the composer's controller changes, every keystroke included,
 /// so they can read `props.controller` directly and should stay light. A builder that returns
@@ -69,7 +68,7 @@ typedef AIComposerSendCallback =
 /// Row(
 ///   crossAxisAlignment: CrossAxisAlignment.end,
 ///   children: [
-///     MessageComposerAttachButton(controller: session.composer),
+///     MessageComposerAttachButton(controller: session.composer, enabled: session.canSend),
 ///     Expanded(child: MessageComposer(session: session, enableAttachments: false)),
 ///   ],
 /// )
@@ -142,7 +141,7 @@ class MessageComposer extends StatefulWidget {
 
   /// Whether the field shows its [MessageComposerAttachButton]. Defaults to `true`.
   ///
-  /// An [leadingBuilder] replaces the button whatever this says. The chat options are
+  /// A [leadingBuilder] replaces the button whatever this says. The chat options are
   /// chosen from that button's menu, so with no button anywhere an app lists
   /// [MessageComposerController.chatOptions] itself and calls
   /// [MessageComposerController.toggleChatOption].
@@ -155,7 +154,9 @@ class MessageComposer extends StatefulWidget {
   /// Whether the field shows a [MessageComposerDictationButton] before the send button.
   /// Defaults to `true`.
   ///
-  /// An [inputTrailingBuilder] replaces the button whatever this says.
+  /// An [inputTrailingBuilder] replaces the button whatever this says. The app declares the
+  /// microphone and speech recognition permissions either way, as the speech recognizer is still
+  /// linked.
   ///
   /// While the composer dictates, its field shows a button that cancels the dictation in place of
   /// the `+` button, and a waveform of the microphone in place of the text, whichever button
@@ -178,11 +179,8 @@ class MessageComposer extends StatefulWidget {
   /// ```
   final MessageComposerSlotBuilder<MessageComposerInputTrailingProps>? inputTrailingBuilder;
 
-  /// Builds what sits at the end of the field, in the send button's place, while there is nothing
-  /// to send and the agent isn't replying, such as an app's button into voice. Empty by default.
-  ///
-  /// The send button takes its place once there is something to send, and the stop button while
-  /// the agent replies.
+  /// Builds what sits at the end of the field, in the send button's place whenever neither the
+  /// send nor the stop button shows, such as an app's button into voice. Empty by default.
   final MessageComposerSlotBuilder<MessageComposerTrailingProps>? trailingBuilder;
 
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
@@ -207,8 +205,8 @@ class MessageComposer extends StatefulWidget {
   /// Whether sending is permitted while the agent is generating a reply.
   ///
   /// When it is, the composer shows no stop button: the send button shows whenever there is
-  /// something to send, and nothing shows for an empty field. The send button is hidden too while
-  /// the composer is disabled.
+  /// something to send, and [trailingBuilder]'s widget otherwise. The send button is hidden too
+  /// while the composer is disabled.
   final bool allowSendWhileGenerating;
 
   /// Optional explicit enabled override. Defaults to `session.canSend` or `true`.
@@ -247,6 +245,7 @@ class _MessageComposerState extends State<MessageComposer> {
   FocusNode get _focusNode => widget.focusNode ?? (_ownFocusNode ??= FocusNode());
 
   final _pillLink = LayerLink();
+  final _pillKey = GlobalKey();
 
   // The field and the buttons move between the one-line and the two-row layout, and keep their
   // state, such as the text field's focus and an open attach menu, as they do.
@@ -338,9 +337,22 @@ class _MessageComposerState extends State<MessageComposer> {
     _expandedNotifier.value = _isExpanded;
   }
 
-  void _handleSend() {
+  bool get _canSend =>
+      _isEnabled &&
+      _dictation.status != DictationStatus.transcribing &&
+      (_composer.hasContent || _dictation.isDictating) &&
+      (!_composer.isGenerating || widget.allowSendWhileGenerating);
+
+  void _handleSend() => unawaited(_send());
+
+  Future<void> _send() async {
+    if (!_canSend) return;
     final composer = _composer;
-    if (!_dictation.endForSend()) return;
+    final dictation = _dictation;
+    if (!await dictation.endForSend()) return;
+    // The composer may have moved to another conversation meanwhile, or stopped taking input.
+    if (!mounted || !identical(dictation, _dictation)) return;
+    if (!_isEnabled || (composer.isGenerating && !widget.allowSendWhileGenerating)) return;
     if (!composer.hasContent) return;
     final text = composer.text;
     final attachments = composer.attachments;
@@ -396,7 +408,7 @@ class _MessageComposerState extends State<MessageComposer> {
       onPickAttachments: widget.onPickAttachments,
       focusNode: _focusNode,
       dictation: _dictation,
-      isEnabled: _enabledNotifier.value,
+      enabled: _enabledNotifier.value,
       allowSendWhileGenerating: widget.allowSendWhileGenerating,
     );
 
@@ -413,7 +425,9 @@ class _MessageComposerState extends State<MessageComposer> {
     Widget? buildTrailing() {
       final slotProps = MessageComposerTrailingProps.from(props());
       final showsSendButton =
-          slotProps.canSend || (composer.isGenerating && !slotProps.allowSendWhileGenerating);
+          slotProps.canSend ||
+          _dictation.status == DictationStatus.transcribing ||
+          (composer.isGenerating && !slotProps.allowSendWhileGenerating);
       final child = showsSendButton
           ? MessageComposerSendButton(props: slotProps)
           : widget.trailingBuilder?.call(context, slotProps);
@@ -458,12 +472,7 @@ class _MessageComposerState extends State<MessageComposer> {
                 contentPadding: contentPadding,
               ),
               onSubmitted: widget.textInputAction == TextInputAction.send
-                  ? (_) {
-                      final canSendNow =
-                          composer.hasContent &&
-                          (!composer.isGenerating || widget.allowSendWhileGenerating);
-                      if (canSendNow) _handleSend();
-                    }
+                  ? (_) => _handleSend()
                   : null,
             ),
           ),
@@ -527,6 +536,7 @@ class _MessageComposerState extends State<MessageComposer> {
           child: TextFieldTapRegion(
             child: ComposerAttachMenuAnchor(
               link: _pillLink,
+              targetKey: _pillKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -569,7 +579,8 @@ class _MessageComposerState extends State<MessageComposer> {
                     builder: (context, _) {
                       final inputTrailing = buildInputTrailing();
                       final trailing = buildTrailing();
-                      if (_dictation.isDictating) {
+                      if (_dictation.status
+                          case DictationStatus.dictating || DictationStatus.transcribing) {
                         return ComposerDictationField(
                           dictation: _dictation,
                           dictationButton: inputTrailing,
@@ -595,7 +606,7 @@ class _MessageComposerState extends State<MessageComposer> {
     );
 
     // The menu anchors to the field itself, inside any wrapper's own padding.
-    inputPill = CompositedTransformTarget(link: _pillLink, child: inputPill);
+    inputPill = CompositedTransformTarget(key: _pillKey, link: _pillLink, child: inputPill);
     if (widget.inputWrapper case final wrap?) {
       inputPill = wrap(context, inputPill);
     }
@@ -645,6 +656,9 @@ class ComposerFloats extends InheritedWidget {
 
 /// The color of the page below a floating [MessageComposer], which what scrolls beneath it fades
 /// into, for a page that isn't `backgroundApp`.
+///
+/// Set it above a `FloatingComposer` on a screen of your own whose page has another color, such
+/// as a brand tint. `AgentSessionView` sets it from its `backgroundColor`.
 class ComposerFadeColor extends InheritedWidget {
   /// Fades the [MessageComposer]s below into [color].
   const ComposerFadeColor({super.key, required this.color, required super.child});
@@ -662,7 +676,7 @@ class ComposerFadeColor extends InheritedWidget {
 
 // What scrolls on beneath the composer, as in a FloatingComposer, goes on under its field and
 // fades out into the page there: clear at the composer's top, mostly hidden by 40% of the way
-// down and gone at the bottom of the screen.
+// down and gone at its bottom edge, the top of the keyboard while it is up.
 class _Fade extends StatelessWidget {
   const _Fade({required this.color});
 
@@ -687,12 +701,14 @@ class _Fade extends StatelessWidget {
             ),
           ),
         ),
-        // Taps through the clear half reach the conversation, such as a link just above the
-        // field. The opaque half takes them, so nothing hidden behind it is tapped.
+        // Taps above the 0.4 stop reach the conversation, such as a link just above the field.
+        // Below it, where the fade has mostly hidden what scrolls beneath, they are taken, so
+        // nothing hidden is tapped.
         const Column(
           children: [
-            Spacer(),
+            Spacer(flex: 2),
             Expanded(
+              flex: 3,
               child: Listener(behavior: HitTestBehavior.opaque, child: SizedBox.expand()),
             ),
           ],

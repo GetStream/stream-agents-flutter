@@ -37,7 +37,7 @@ final class RouterException extends AgentsException {
     this.operation = '',
     this.type,
     this.code,
-    this.docUrl,
+    @Deprecated('Always null') this.docUrl,
     this.requestId,
     this.retryAfterSeconds,
   });
@@ -70,8 +70,8 @@ final class RouterException extends AgentsException {
   /// not know. Null when the body was not the router's.
   final String? code;
 
-  /// Where [code] is explained, as the router wrote it. Null when the body was not the
-  /// router's.
+  /// Always null: the router no longer sends it.
+  @Deprecated('Always null')
   final String? docUrl;
 
   /// The response's `X-Request-Id`, which is what to quote to support: a 500 says only
@@ -240,12 +240,11 @@ final class FellBehindException extends AgentsException {
 /// The agent reported something going wrong in the conversation, over its socket rather than
 /// in answer to a request: `Conversation.failure`.
 final class ReportedException extends AgentsException {
-  /// Creates an agent-reported exception from optional [code], [type], [docUrl], [context], and
-  /// [message].
+  /// Creates an agent-reported exception from optional [code], [type], [context], and [message].
   ReportedException({
     this.code = '',
     this.type = '',
-    this.docUrl = '',
+    @Deprecated('Always empty') this.docUrl = '',
     this.context = '',
     String message = '',
   }) : message = message.isNotEmpty
@@ -261,7 +260,8 @@ final class ReportedException extends AgentsException {
   /// the router named none.
   final String type;
 
-  /// Where [code] is explained, as the router wrote it, or empty when none was given.
+  /// Always empty: the router no longer sends it.
+  @Deprecated('Always empty')
   final String docUrl;
 
   /// The part of the agent that failed, such as `stt`, `llm`, `tts` or `edge`, or empty when
@@ -275,19 +275,18 @@ final class ReportedException extends AgentsException {
   @override
   final String message;
 
-  /// Equal when [code], [type], [docUrl], [context] and [message] are, so a conversation
+  /// Equal when [code], [type], [context] and [message] are, so a conversation
   /// reporting the same thing again is equal to the one before.
   @override
   bool operator ==(Object other) =>
       other is ReportedException &&
       other.code == code &&
       other.type == type &&
-      other.docUrl == docUrl &&
       other.context == context &&
       other.message == message;
 
   @override
-  int get hashCode => Object.hash(code, type, docUrl, context, message);
+  int get hashCode => Object.hash(code, type, context, message);
 
   @override
   String toString() => 'ReportedException${code.isEmpty ? '' : ' ($code)'}: $message';

@@ -8,7 +8,8 @@ import 'ai_translations.dart';
 
 /// The composer's send button, which turns into a stop button while the agent replies.
 ///
-/// Stop while [isGenerating], send when [canSend], and nothing otherwise.
+/// Stop while [isGenerating], send when [canSend], a disabled send while [isWaiting], and nothing
+/// otherwise.
 @internal
 class ComposerActionButton extends StatelessWidget {
   const ComposerActionButton({
@@ -19,6 +20,7 @@ class ComposerActionButton extends StatelessWidget {
     required this.foregroundColor,
     required this.onSend,
     required this.onStop,
+    this.isWaiting = false,
   });
 
   final bool isGenerating;
@@ -27,10 +29,13 @@ class ComposerActionButton extends StatelessWidget {
   final Color foregroundColor;
   final VoidCallback onSend;
   final VoidCallback onStop;
+  final bool isWaiting;
 
   @override
   Widget build(BuildContext context) {
-    if (!isGenerating && !canSend) return const SizedBox.shrink();
+    final waiting = isWaiting && !isGenerating;
+    if (!isGenerating && !canSend && !waiting) return const SizedBox.shrink();
+    final colors = context.streamColorScheme;
     final label = isGenerating
         ? AITranslations.of(context).stopGenerating
         : AITranslations.of(context).sendMessage;
@@ -43,11 +48,11 @@ class ComposerActionButton extends StatelessWidget {
           message: label,
           excludeFromSemantics: true,
           child: Material(
-            color: color,
+            color: waiting ? colors.backgroundDisabled : color,
             shape: const CircleBorder(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: isGenerating ? onStop : onSend,
+              onTap: waiting ? null : (isGenerating ? onStop : onSend),
               child: SizedBox.square(
                 dimension: 36,
                 child: Center(
@@ -56,7 +61,7 @@ class ComposerActionButton extends StatelessWidget {
                         ? context.streamIcons.recordingStopFill
                         : context.streamIcons.arrowUp,
                     size: 20,
-                    color: foregroundColor,
+                    color: waiting ? colors.textDisabled : foregroundColor,
                   ),
                 ),
               ),

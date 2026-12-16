@@ -30,18 +30,39 @@ import 'message_list.dart';
 /// Give it the area the conversation and the composer share, such as a [Scaffold]'s body: the
 /// composer sits at its bottom, so with the [Scaffold]'s default `resizeToAvoidBottomInset` it
 /// rides on the keyboard. The composer keeps clear of the bottom safe area itself, as
-/// [MessageComposer] does by default, and paints what lies behind it: a [MessageComposer] in it
-/// fades the conversation out under its field, which it doesn't do outside one.
+/// [MessageComposer] does by default.
 ///
-/// [child] fills the whole area, under [composer], and sees [composer]'s height as the bottom of
-/// [MediaQueryData.padding], as the body of a [Scaffold] with `extendBody` sees its bottom bar's.
-/// [MessageList], a [ListView] with no padding of its own and a [SafeArea] keep clear of it by
-/// themselves. A [CustomScrollView], or anything else that doesn't, reads it with
-/// [MediaQuery.paddingOf] and adds it to its bottom padding. It follows [composer] as it grows
-/// and shrinks, with more lines, photos or suggestions, in the same frame.
+/// A [MessageComposer] in it fades the conversation out under its field into `backgroundApp`, or
+/// into the color of a [ComposerFadeColor] above it, for a page of another color. It doesn't fade
+/// outside a [FloatingComposer]. Only a [MessageComposer] paints the fade: suggestions or a banner
+/// above it, or a composer of your own, float with nothing behind them and paint their own
+/// background if they need one.
+///
+/// [child] fills the whole area, under [composer], and sees the larger of [composer]'s height and
+/// its own bottom padding as the bottom of [MediaQueryData.padding], as the body of a [Scaffold]
+/// with `extendBody` sees its bottom bar's. [MessageList], a [ListView] with no padding of its own
+/// and a [SafeArea] keep clear of it by themselves. A [CustomScrollView], or anything else that
+/// doesn't, reads it with [MediaQuery.paddingOf] and adds it to its bottom padding. It follows
+/// [composer] as it grows and shrinks, with more lines, photos or suggestions, in the same frame.
 ///
 /// To keep the composer below the conversation instead, place the two in a [Column], with the
-/// list in an [Expanded].
+/// list in an [Expanded]. [MessageList] adds the bottom padding of the [MediaQuery] to its own,
+/// so remove it there, as the composer keeps clear of the safe area itself:
+///
+/// ```dart
+/// Column(
+///   children: [
+///     Expanded(
+///       child: MediaQuery.removePadding(
+///         context: context,
+///         removeBottom: true,
+///         child: MessageList(controller: controller),
+///       ),
+///     ),
+///     MessageComposer(session: controller),
+///   ],
+/// )
+/// ```
 class FloatingComposer extends StatelessWidget {
   /// Floats [composer] over the bottom of [child].
   const FloatingComposer({super.key, required this.composer, required this.child});

@@ -71,8 +71,10 @@ final class VoiceController extends ChangeNotifier {
   VoiceController.standalone({
     required StreamAgents this._agents,
     this._agent,
-    this._options = const SessionOptions(),
-  }) : _openSession = null,
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) : _options = options.withTools(tools),
+       _openSession = null,
        _ownsSession = true,
        _isPreview = false;
 
@@ -377,7 +379,9 @@ final class VoiceController extends ChangeNotifier {
       return null;
     }
     try {
-      await session.startVoice();
+      // isOnCall can be true from another device's `joined` before this
+      // device has a callId, so it isn't enough on its own.
+      if (session.session.callId.isEmpty || !session.isOnCall) await session.startVoice();
     } on Object {
       if ((_disposed || generation != _generation) && _endRequested) {
         await session.close().then<void>((_) {}, onError: (Object _) {});

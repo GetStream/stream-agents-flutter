@@ -6,6 +6,7 @@ import 'agent_session.dart';
 import 'audio_notes.dart';
 import 'backend.dart';
 import 'convert.dart';
+import 'device_timezone.dart';
 import 'errors.dart';
 import 'generated/api.dart' as api;
 import 'models.dart';
@@ -46,8 +47,10 @@ final class Sessions {
   /// holding the conversation and the socket is open, so a session that comes back is one
   /// already listening. With [SessionOptions.watch] false no socket is opened and no tool
   /// declared; its turns go through [AgentSession.responses].
-  Future<AgentSession> create([SessionOptions options = const SessionOptions()]) =>
-      _open(options, voice: options.startVoice);
+  Future<AgentSession> create({
+    List<AgentTool> tools = const [],
+    SessionOptions options = const SessionOptions(),
+  }) => _open(options.withTools(tools), voice: options.startVoice);
 
   /// A page of this caller's conversations, the ones that ended included.
   ///
@@ -176,12 +179,11 @@ final class Sessions {
     final tools = watched ? List.of(options.tools) : const <AgentTool>[];
     var timezone = options.timezone;
     if (timezone == null) {
-      if (_backend.defaultTimezone case final resolveTimezone?) {
-        try {
-          timezone = await resolveTimezone();
-        } catch (_) {
-          timezone = null;
-        }
+      final resolveTimezone = _backend.defaultTimezone ?? deviceTimezone;
+      try {
+        timezone = await resolveTimezone();
+      } catch (_) {
+        timezone = null;
       }
     }
     final request = createRequestOf(

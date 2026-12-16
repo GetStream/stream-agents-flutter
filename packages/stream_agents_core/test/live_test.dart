@@ -29,7 +29,7 @@ void main() {
   final opened = <AgentSession>[];
 
   Future<AgentSession> chat([SessionOptions options = const SessionOptions()]) async {
-    final session = await agents.agent(_agent).chat(options);
+    final session = await agents.agent(_agent).chat(options: options);
     opened.add(session);
     return session;
   }
@@ -83,12 +83,9 @@ void main() {
               AgentTool(
                 name: 'lookup_order',
                 description: "Look up one of the caller's orders by its order number.",
-                parameters: AgentTool.strings(
-                  {'order_id': 'the order number'},
-                  required: ['order_id'],
-                ),
-                run: (arguments) async {
-                  asked.add('${arguments['order_id']}');
+                parameters: const {'order_id': ToolParam.string('the order number')},
+                run: (args) {
+                  asked.add(args.string('order_id'));
                   return 'Order A-1042: 2 wool throws, 78.00, delivered 14 August, unopened.';
                 },
               ),
@@ -209,14 +206,16 @@ void main() {
           final sessions = agents.agent(_agent).sessions;
 
           final session = await sessions.create(
-            const SessionOptions(
+            options: const SessionOptions(
               returnUrl: 'io.getstream.visionagents.flutterassistant:/connected',
             ),
           );
           await session.delete();
 
           await expectLater(
-            sessions.create(const SessionOptions(returnUrl: 'flutterassistant:/connected')),
+            sessions.create(
+              options: const SessionOptions(returnUrl: 'flutterassistant:/connected'),
+            ),
             throwsA(
               isA<RouterException>()
                   .having((e) => e.status, 'status', 400)

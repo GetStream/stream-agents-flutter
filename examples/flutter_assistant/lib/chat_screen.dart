@@ -312,8 +312,8 @@ class _VoiceButton extends StatelessWidget {
   }
 }
 
-/// A frosted glass that lets the conversation show through, blurred, where something floats
-/// over it.
+/// A frosted glass that lets the conversation show through, blurred and tinted with the page,
+/// where something floats over it.
 class _Frosted extends StatelessWidget {
   const _Frosted({required this.shape, required this.child});
 
@@ -323,7 +323,14 @@ class _Frosted extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipPath(
     clipper: ShapeBorderClipper(shape: shape),
-    child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: child),
+    child: BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+      // The tint keeps small text readable over a busy conversation.
+      child: ColoredBox(
+        color: context.streamColorScheme.backgroundApp.withValues(alpha: 0.8),
+        child: child,
+      ),
+    ),
   );
 }
 

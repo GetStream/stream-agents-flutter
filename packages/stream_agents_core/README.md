@@ -88,16 +88,14 @@ class WeatherLookup {
 final weatherLookup = AgentTool.typed<WeatherLookup>(
   name: 'weather_lookup',
   description: 'Look up the current weather for a city or region.',
-  parameters: AgentTool.strings({'location': 'City or region'}, required: ['location']),
+  parameters: const {'location': ToolParam.string('City or region')},
   fromJson: WeatherLookup.fromJson,
   run: (args) => weatherService.today(args.location),
 );
 
 final session = await agents.agent('support').chat(
-  SessionOptions(
-    tools: [weatherLookup],
-    timezone: 'Europe/Amsterdam',
-  ),
+  tools: [weatherLookup],
+  options: const SessionOptions(timezone: 'Europe/Amsterdam'),
 );
 ```
 
@@ -121,7 +119,7 @@ tools:
   the model.
 - Set `defaultTimezone` on `StreamAgents` to populate `SessionOptions.timezone` automatically when
   not specified per session.
-- Pass `approval: const ToolApproval(title: ...)` on a tool to pause execution in
+- Pass `approval: const ToolApproval('...')` on a tool to pause execution in
   `session.approvals` until answered with `session.decide(...)`.
 - Check `AgentTool.isCancelled` or listen to `AgentTool.cancelled` inside `run` to abort work when
   a call is interrupted or times out.

@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
+import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'composer_controls.dart';
@@ -35,13 +36,15 @@ class MessageComposerSendButton extends StatelessWidget {
         };
 
     return ListenableBuilder(
-      listenable: props.controller,
+      listenable: Listenable.merge([props.controller, props.dictation]),
       builder: (context, _) {
         final controller = props.controller;
         final isGenerating = controller.isGenerating && !props.allowSendWhileGenerating;
         return ComposerActionButton(
           isGenerating: isGenerating,
           canSend: props.canSend,
+          // Disabled until the last of the dictation comes in.
+          isWaiting: props.dictation.status == DictationStatus.transcribing,
           color: background,
           foregroundColor: foreground,
           onSend: props.onSendPressed,
