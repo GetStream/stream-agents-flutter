@@ -118,24 +118,15 @@ Rules:
 6. Surface ids must be unique for the lifetime of the renderer. Creating a surface that already exists is an error: delete it first, or send `updateComponents` and `updateDataModel` to change it.''';
 
   /// The [tool] as the instructions list it: its name, whether it only reads,
-  /// what it does, and the JSON Schema of its arguments when it takes any.
+  /// what it does, and the JSON Schema of its arguments.
   static String toolLine(AIUIToolDefinition tool) {
     final line = StringBuffer('- `${tool.name}`');
     if (tool.isReadOnly) line.write(' (read-only)');
     if (tool.description.isNotEmpty) line.write(': ${tool.description}');
-    if (tool.inputSchema case final schema? when _takesArguments(schema)) {
+    if (tool.inputSchema case final schema?) {
       line.write(' Arguments: `${sortedJson(schema)}`');
     }
     return line.toString();
-  }
-
-  // Whether a tool whose arguments are [schema] takes any. A tool declares
-  // none with an object schema without properties, which is the default.
-  static bool _takesArguments(Map<String, Object?> schema) {
-    return switch (schema['properties']) {
-      final Map<Object?, Object?> properties => properties.isNotEmpty,
-      _ => schema.keys.any((key) => key != 'type' && key != 'properties'),
-    };
   }
 
   /// [value] as one line of JSON with the keys of each object sorted, so the

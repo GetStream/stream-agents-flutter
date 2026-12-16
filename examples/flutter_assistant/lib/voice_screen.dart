@@ -419,6 +419,12 @@ class _VoiceLiveUI extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = turn.ui;
     if (ui == null) return const SizedBox.shrink();
-    return AIUIView(host: host, document: AIUIDocument.fromTurnUI(ui), messageId: turn.id);
+    final part = AIUIPart(
+      format: AIUIFormat(ui.format),
+      content: ui.content,
+      isStreaming: ui.isStreaming,
+      version: ui.version,
+    );
+    return AIUIView(host: host, document: part, messageId: turn.id);
   }
 }

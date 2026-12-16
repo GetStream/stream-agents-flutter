@@ -10,34 +10,35 @@ void main() {
     ('dark', ThemeData(brightness: Brightness.dark, extensions: [StreamTheme.dark()])),
   ]) {
     for (final message in [previewA2UIMessage, previewOpenUIMessage]) {
-      testWidgets('the ${message.uiDocument!.format} card draws and a tap reaches send, in $name', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: Scaffold(
-              body: PreviewUIHost(
-                builder: (context, ui) =>
-                    AssistantMessageItem(message: message, ui: ui, showReplyActions: false),
+      testWidgets(
+        'the ${message.parts.last.ui!.format} card draws and a tap reaches send, in $name',
+        (tester) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(
+                body: PreviewUIHost(
+                  builder: (context, ui) =>
+                      AssistantMessageItem(message: message, ui: ui, showReplyActions: false),
+                ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          );
+          await tester.pumpAndSettle();
 
-        // The card shows in place of the reply's text.
-        expect(find.textContaining('Order A-1042'), findsOneWidget);
-        expect(find.text('Here is order A-1042.'), findsNothing);
+          // The card shows in place of the reply's text.
+          expect(find.textContaining('Order A-1042'), findsOneWidget);
+          expect(find.text('Here is order A-1042.'), findsNothing);
 
-        await tester.tap(find.text('Track the courier'));
-        await tester.pumpAndSettle();
-        expect(find.text('Card action: Track the courier'), findsOneWidget);
-      });
+          await tester.tap(find.text('Track the courier'));
+          await tester.pumpAndSettle();
+          expect(find.text('Card action: Track the courier'), findsOneWidget);
+        },
+      );
     }
   }
 
-  testWidgets("with a controller's sendUIAction, a tap on a card shows as the person's message", (
+  testWidgets("with the controller's send, a tap on a card shows as the person's message", (
     tester,
   ) async {
     final controller = AgentSessionController.preview(
@@ -52,7 +53,7 @@ void main() {
         theme: ThemeData(extensions: [StreamTheme.light()]),
         home: Scaffold(
           body: PreviewUIHost(
-            send: controller.sendUIAction,
+            send: (action) => controller.send(action.label, uiAction: action.json),
             builder: (context, ui) => AgentSessionView(controller: controller, ui: ui),
           ),
         ),

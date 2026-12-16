@@ -255,7 +255,7 @@ void main() {
         LiveReasoning(),
         live: {'ai_ui': _ui('streamed')},
       );
-      expect(overlaid.uiDocument?.content, 'streamed');
+      expect(overlaid.parts.lastOrNull?.ui?.content, 'streamed');
 
       final custom = AIMessage.fromMessage(
         _reply('m1', extraData: {'interrupted': true}),
@@ -274,20 +274,18 @@ void main() {
         ),
         LiveReasoning(),
       );
-      expect(blankUi.uiDocument, isNull);
+      expect(blankUi.parts.lastOrNull?.ui, isNull);
 
-      final defaultFormat = AIMessage.fromMessage(
+      final noFormat = AIMessage.fromMessage(
         _reply(
-          'm-default-format',
+          'm-no-format',
           extraData: const {
-            'ai_ui': {'status': 'STREAMING', 'content': 'root = Card([])'},
+            'ai_ui': {'status': 'streaming', 'content': 'root = Card([])'},
           },
         ),
         LiveReasoning(),
       );
-      expect(defaultFormat.uiDocument?.format, 'openui');
-      expect(defaultFormat.uiDocument?.isStreaming, isTrue);
-      expect(defaultFormat.uiDocument?.content, 'root = Card([])');
+      expect(noFormat.parts.lastOrNull?.ui, isNull);
     });
 
     test(

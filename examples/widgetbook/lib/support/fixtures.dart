@@ -285,9 +285,11 @@ final AIMessage previewRichAssistantMessage = AIMessage(
   id: 'msg-assistant-rich',
   role: MessageRole.assistant,
   text: previewSampleMarkdown,
-  parts: previewRichParts,
+  parts: [
+    ...previewRichParts,
+    MessagePart.ui(const AIUIPart(format: AIUIFormat.openUI, content: previewOpenUIProgram)),
+  ],
   sources: previewSources,
-  uiDocument: const AIUIDocument(format: AIUIFormat.openUI, content: previewOpenUIProgram),
 );
 
 final List<AIMessage> previewSeededMessages = [
@@ -348,7 +350,7 @@ final AIMessage previewA2UIMessage = AIMessage(
   id: 'msg-assistant-a2ui',
   role: MessageRole.assistant,
   text: 'Here is order A-1042.',
-  uiDocument: const AIUIDocument(format: AIUIFormat.a2ui, content: previewA2UIMessages),
+  parts: [MessagePart.ui(const AIUIPart(format: AIUIFormat.a2ui, content: previewA2UIMessages))],
 );
 
 /// A reply whose UI is the OpenUI order card.
@@ -356,7 +358,7 @@ final AIMessage previewOpenUIMessage = AIMessage(
   id: 'msg-assistant-openui',
   role: MessageRole.assistant,
   text: 'Here is order A-1042.',
-  uiDocument: const AIUIDocument(format: AIUIFormat.openUI, content: previewOpenUIProgram),
+  parts: [MessagePart.ui(const AIUIPart(format: AIUIFormat.openUI, content: previewOpenUIProgram))],
 );
 
 final Turn previewVoiceLiveUITurn = Turn(
@@ -370,7 +372,7 @@ final Turn previewVoiceLiveUITurn = Turn(
 
 /// Gives [builder] an [AIUIHost] that draws A2UI and OpenUI cards, and frees it with the use case.
 /// What the person does in a card goes to [send], as an app sends it with the controller's
-/// `sendUIAction`, or shows as a toast without one.
+/// `send`, or shows as a toast without one.
 class PreviewUIHost extends StatefulWidget {
   const PreviewUIHost({super.key, this.send, required this.builder});
 

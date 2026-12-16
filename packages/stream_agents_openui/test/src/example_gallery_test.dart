@@ -41,7 +41,7 @@ void main() {
         send: (_) async {},
       );
       addTearDown(host.dispose);
-      final document = AIUIDocument(format: AIUIFormat.openUI, content: file.readAsStringSync());
+      final document = AIUIPart(format: AIUIFormat.openUI, content: file.readAsStringSync());
 
       // The test font is wider than any real one, so a label that fits on a
       // device can overflow here; anything else reported is a problem.

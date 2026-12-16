@@ -23,7 +23,7 @@ typedef OpenUIErrorHandler = void Function(OpenUIError error, String messageId);
 /// final ui = AIUIHost(
 ///   renderers: [OpenUIRenderer()],
 ///   send: (action) => channel.sendMessage(
-///     Message(text: action.label, extraData: action.toCustomData()),
+///     Message(text: action.label, extraData: action.customData),
 ///   ),
 /// );
 /// ```
@@ -66,9 +66,6 @@ final class OpenUIRenderer extends AIUIRenderer {
     this.onError,
   }) : library = library ?? OpenUILibrary.chat;
 
-  /// The label of the fenced block an agent writes a reply's OpenUI in.
-  static const String fence = 'openui-lang';
-
   /// The components the agent writes with, and the builders that draw them.
   final OpenUILibrary library;
 
@@ -78,7 +75,8 @@ final class OpenUIRenderer extends AIUIRenderer {
   ///
   /// OpenUI's own instructions ask the model to answer in OpenUI Lang only. For
   /// replies written in text that draw their UI in a fenced block, say so here
-  /// and name the block's label, [fence].
+  /// and name the block's label, `openui-lang`.
+  @internal
   final String? instructions;
 
   /// Overrides for the look of every reply's components, layered over the
@@ -86,6 +84,7 @@ final class OpenUIRenderer extends AIUIRenderer {
   ///
   /// What neither sets comes from the app's `StreamTheme`, or the design
   /// system's defaults for its brightness, when the reply is built.
+  @internal
   final OpenUIThemeData? theme;
 
   /// The function that gives the URL each image loads from, or `null` to not
@@ -94,6 +93,7 @@ final class OpenUIRenderer extends AIUIRenderer {
   /// It is called only for a link contained in the reply's program text or
   /// returned by one of its tools: a link built from what the person types
   /// never loads, whatever this gives.
+  @internal
   final OpenUIMediaUrl mediaUrl;
 
   /// The function that gets the problems with a reply's OpenUI, with the
@@ -109,6 +109,7 @@ final class OpenUIRenderer extends AIUIRenderer {
   /// Each problem arrives once, after the frame being built, and again only
   /// when the reply is removed and shown again or the agent rewrites it
   /// rather than extends it.
+  @internal
   final OpenUIErrorHandler? onError;
 
   /// The `url` itself when it is a web link to a host, `http` or `https`, or
@@ -123,7 +124,8 @@ final class OpenUIRenderer extends AIUIRenderer {
   @override
   AIUIFormat get format => AIUIFormat.openUI;
 
-  /// The [fence], under `fence`, and the instructions the agent's model
+  /// The label of the fenced block the agent writes a reply's OpenUI in,
+  /// `openui-lang`, under `fence`, and the instructions the agent's model
   /// needs, under `instructions`.
   ///
   /// The instructions are Markdown: the renderer's own [instructions] first,
@@ -157,15 +159,18 @@ final class OpenUIRenderer extends AIUIRenderer {
           ),
       ],
     );
-    return {'fence': fence, 'instructions': prompt};
+    return {'fence': _fence, 'instructions': prompt};
   }
 
   /// Creates the engine that shows the OpenUI replies of one conversation.
   ///
   /// The `host` owns the engine and disposes it.
   @override
-  AIUIEngine createEngine(AIUIHosting host) => OpenUIEngine(this, host);
+  AIUIEngine makeEngine(AIUIHosting host) => OpenUIEngine(this, host);
 
   @override
   String toString() => '${objectRuntimeType(this, 'OpenUIRenderer')}(library: $library)';
 }
+
+// The label of the fenced block an agent writes a reply's OpenUI in.
+const _fence = 'openui-lang';

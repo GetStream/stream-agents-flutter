@@ -14,7 +14,6 @@ import 'ai_markdown_image_loading.dart';
 import 'ai_reply_actions_view.dart';
 import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
-import 'assistant_message_item.dart';
 import 'code_block_view.dart';
 import 'composer_attach_button.dart';
 import 'conversation_theme.dart';
@@ -35,8 +34,8 @@ import 'tool_calls_panel.dart';
 ///
 /// Handles initial connection loading, full-screen connection failure and offline banners,
 /// reconnecting status banners, quick-reply suggestion chips or a [SuggestionCardDeck], live
-/// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [uiBuilder]
-/// and [ui], custom code fences via [fenceBuilder], the composer's attach menu and dictation, and a slot for
+/// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [ui],
+/// custom code fences via [fenceBuilder], the composer's attach menu and dictation, and a slot for
 /// the app's own widget in the composer's field — working out of the box inside any plain
 /// [MaterialApp].
 ///
@@ -69,7 +68,6 @@ class AgentSessionView extends StatelessWidget {
     this.enableAttachments = true,
     this.onPickAttachments,
     this.enableVoiceDictation = true,
-    this.uiBuilder,
     this.ui,
     this.fenceBuilder,
     this.mathBuilder,
@@ -193,11 +191,8 @@ class AgentSessionView extends StatelessWidget {
   /// [MessageComposer.enableVoiceDictation]. Defaults to `true`.
   final bool enableVoiceDictation;
 
-  /// Optional format-agnostic Generative UI builder forwarded to [MessageList].
-  final AIUIBuilder? uiBuilder;
-
-  /// Optional host that draws replies' generated UI with its renderers when [uiBuilder] builds
-  /// nothing, forwarded to [MessageList].
+  /// Optional host that draws replies' interactive UI with its renderers, forwarded to
+  /// [MessageList].
   final AIUIHost? ui;
 
   /// Optional custom code-fence builder (e.g. charts) forwarded to [MessageList].
@@ -297,7 +292,6 @@ class AgentSessionView extends StatelessWidget {
           )
         : MessageList(
             controller: controller,
-            uiBuilder: uiBuilder,
             ui: ui,
             fenceBuilder: fenceBuilder,
             mathBuilder: mathBuilder,

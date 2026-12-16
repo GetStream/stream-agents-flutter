@@ -55,7 +55,7 @@ final class AIUIComponentDefinition {
   /// `events` read as none. Parameters that aren't listed in `x-order` are
   /// sorted by name.
   ///
-  /// Unlike `AIUIDocument.fromCustomData`, which reads what the agent sends at
+  /// Unlike reading a message's UI, which takes what the agent sends at
   /// runtime and never throws, this is strict: a definition ships with the app,
   /// so a mistake in it should fail early. It throws a [FormatException] when
   /// the definition or one of its events has no name, when `description` isn't

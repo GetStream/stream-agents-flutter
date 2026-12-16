@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart'
-    show Conversation, Responding, ToolCallState, ToolCallStatus, ToolCallStep, Working;
+    show Conversation, Responding, ToolCallState, ToolCallStatus, ToolCallStep, TurnUI, Working;
 
 /// What kind of step an [MessagePart] is, such as `ai_reasoning` or `ai_tool_call`.
 extension type const MessagePartKind(String _) implements String {
@@ -11,6 +11,112 @@ extension type const MessagePartKind(String _) implements String {
 
   /// A tool the agent called (`ai_tool_call`).
   static const toolCall = MessagePartKind('ai_tool_call');
+
+  /// The interactive UI the agent wrote for the reply (`ai_ui`).
+  static const ui = MessagePartKind('ai_ui');
+}
+
+/// The format a reply's interactive UI is written in: [openUI], [a2ui], or another a renderer
+/// reads.
+extension type const AIUIFormat(String _) implements String {
+  /// OpenUI Lang.
+  static const openUI = AIUIFormat('openui');
+
+  /// A2UI.
+  static const a2ui = AIUIFormat('a2ui');
+}
+
+/// The interactive UI the agent wrote for a reply: an `AIMessage`'s [MessagePart.ui].
+@immutable
+final class AIUIPart {
+  /// Creates an [AIUIPart].
+  const AIUIPart({
+    required this.format,
+    required this.content,
+    this.isStreaming = false,
+    this.version,
+  });
+
+  /// The format it is written in, such as [AIUIFormat.openUI] or [AIUIFormat.a2ui].
+  final AIUIFormat format;
+
+  /// The UI as the agent wrote it: an OpenUI program, or A2UI messages as JSON.
+  final String content;
+
+  /// Whether the agent is still writing it.
+  final bool isStreaming;
+
+  /// The format's version, when the agent named one.
+  final String? version;
+
+  Map<String, Object?> get _fields => {
+    'v': _uiSupportedVersion,
+    'format': format,
+    'status': isStreaming ? 'streaming' : 'complete',
+    'content': content,
+    'version': ?version,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AIUIPart &&
+          other.format == format &&
+          other.content == content &&
+          other.isStreaming == isStreaming &&
+          other.version == version;
+
+  @override
+  int get hashCode => Object.hash(format, content, isStreaming, version);
+
+  @override
+  String toString() =>
+      'AIUIPart(format: $format, version: $version, isStreaming: $isStreaming, '
+      '${content.length} chars)';
+}
+
+/// The custom data key a message carries its interactive UI under.
+const _uiCustomDataKey = 'ai_ui';
+
+/// The newest `v` of a message's `ai_ui` this SDK reads.
+const _uiSupportedVersion = 1;
+
+/// The UI of a turn, or `null` when it names no format or has nothing in it.
+///
+/// Exported from `internal.dart` for the voice views.
+AIUIPart? uiPartFromTurnUI(TurnUI ui) => uiPartFromCustomData({_uiCustomDataKey: ui.customData});
+
+/// The UI a message carries in its [customData] (`ai_ui`), or `null` for none this SDK reads or
+/// one with nothing in it yet. A program's text is the content as it is; JSON is the content as
+/// JSON text.
+AIUIPart? uiPartFromCustomData(Map<String, Object?> customData) {
+  final fields = customData[_uiCustomDataKey];
+  if (fields is! Map<String, Object?>) return null;
+  final format = fields['format'];
+  if (format is! String || format.isEmpty) return null;
+  final value = fields['content'];
+  if (value == null) return null;
+  // A field newer than this SDK can lay its UI out differently.
+  if (fields['v'] case final num v when v > _uiSupportedVersion) return null;
+  final String content;
+  if (value is String) {
+    content = value;
+  } else {
+    try {
+      content = jsonEncode(value);
+      // ignore: avoid_catching_errors, jsonEncode reports a value that isn't JSON this way.
+    } on JsonUnsupportedObjectError {
+      return null;
+    }
+  }
+  if (content.trim().isEmpty) return null;
+  final version = fields['version'];
+  return AIUIPart(
+    format: AIUIFormat(format),
+    content: content,
+    isStreaming: fields['status'] == 'streaming',
+    version: version is String && version.trim().isNotEmpty ? version : null,
+  );
 }
 
 /// Where a round of reasoning is — the `status` of an `ai_reasoning` step.
@@ -859,8 +965,22 @@ final class MessagePart {
       toolCall: readable && kind == MessagePartKind.toolCall
           ? AIToolCallPart.fromJson(copy, id: id)
           : null,
+      ui: readable && kind == MessagePartKind.ui
+          ? uiPartFromCustomData({_uiCustomDataKey: copy})
+          : null,
     );
   }
+
+  /// The part of a reply that holds the interactive UI the agent wrote, [ui].
+  factory MessagePart.ui(AIUIPart ui) => MessagePart._(
+    id: 'ui-${ui.format}',
+    kind: MessagePartKind.ui,
+    version: _uiSupportedVersion,
+    payload: deepUnmodifiableJson(ui._fields)! as Map<String, Object?>,
+    reasoning: null,
+    toolCall: null,
+    ui: ui,
+  );
 
   const MessagePart._({
     required this.id,
@@ -869,6 +989,7 @@ final class MessagePart {
     required this.payload,
     required this.reasoning,
     required this.toolCall,
+    required this.ui,
   });
 
   /// Attachment type prefix used by AI step attachments.
@@ -918,7 +1039,7 @@ final class MessagePart {
   /// Stable step identifier.
   final String id;
 
-  /// Step kind (`ai_reasoning`, `ai_tool_call`, or a custom kind).
+  /// Step kind (`ai_reasoning`, `ai_tool_call`, `ai_ui`, or a custom kind).
   final MessagePartKind kind;
 
   /// Step format version (`v`).
@@ -932,6 +1053,9 @@ final class MessagePart {
 
   /// Typed tool-call view when [kind] is [MessagePartKind.toolCall] and version is supported.
   final AIToolCallPart? toolCall;
+
+  /// Typed interactive UI view when [kind] is [MessagePartKind.ui] and version is supported.
+  final AIUIPart? ui;
 
   @override
   bool operator ==(Object other) =>

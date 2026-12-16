@@ -1236,7 +1236,8 @@ void main() {
         expect(router.last('POST /v1/agents/sessions/s1/responses').json, {
           'request_id': requestId,
           'text': 'Plain',
-        }, reason: 'an empty action is not sent');
+          'ui_action': <String, Object?>{},
+        }, reason: 'an action is sent as given');
       },
     );
 

@@ -382,7 +382,11 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Sends [text] with optional [attachments] and [chatOption] to the agent. [uiAction] is what
-  /// the person did in the UI an earlier reply showed, which [text] says in words.
+  /// the person did in the UI an earlier reply showed, such as an [AIUIAction]'s `json`, which
+  /// [text] says in their words, such as its `label`.
+  ///
+  /// The text is sent trimmed, and a question with no text and nothing attached is not sent. A
+  /// session still opening, as an attached one is while its history loads, is waited for.
   Future<void> send(
     String text, {
     List<ComposerAttachment> attachments = const [],
@@ -390,13 +394,21 @@ final class AgentSessionController extends ChangeNotifier {
     Map<String, Object?>? uiAction,
     bool isRegenerate = false,
   }) async {
-    if (_closed || _disposed || !canSend) return;
+    if (_closed || _disposed) return;
     final trimmed = text.trim();
-    if (trimmed.isEmpty && attachments.isEmpty && uiAction == null) return;
+    if (trimmed.isEmpty && attachments.isEmpty) return;
+    if (!canSend && !_isPreview) {
+      try {
+        await open();
+      } on Object {
+        return; // Published to [error].
+      }
+    }
+    if (_closed || _disposed || !canSend) return;
 
     await _send(
       AIRequestContext(
-        text: text,
+        text: trimmed,
         attachments: List<ComposerAttachment>.unmodifiable(attachments),
         chatOption: chatOption,
         uiAction: uiAction,
@@ -412,26 +424,6 @@ final class AgentSessionController extends ChangeNotifier {
       return;
     }
     await _performSend(request);
-  }
-
-  /// Sends a generated UI [action] as the person's next question: its label, with what they did.
-  /// Waits for a session that is still opening, as an attached one is while its history shows.
-  Future<void> sendUIAction(AIUIAction action) async {
-    final problem = action.problem;
-    if (problem != null) {
-      // The router would refuse it, and the person's message with it: nothing is sent.
-      _sendError = ConfigurationException(problem);
-      _syncDerivedState();
-      return;
-    }
-    if (!canSend && !_isPreview && !_closed && !_disposed) {
-      try {
-        await open();
-      } on Object {
-        return; // Published to [error].
-      }
-    }
-    await send(action.label, uiAction: action.toJson());
   }
 
   /// Stops the reply in flight and cancels any pending send still awaiting [open].
@@ -647,7 +639,7 @@ final class AgentSessionController extends ChangeNotifier {
         audio: reqOptions?.audio,
         maxOutputTokens: reqOptions?.maxOutputTokens,
         reasoningEffort: reqOptions?.reasoningEffort,
-        uiAction: request.uiAction ?? reqOptions?.uiAction,
+        uiAction: request.uiAction,
       );
       if (stops != _stops) {
         await stop();

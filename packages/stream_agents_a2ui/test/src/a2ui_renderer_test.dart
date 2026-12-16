@@ -58,7 +58,7 @@ void main() {
   });
 
   test('A2UIRenderer.fence labels a block of A2UI 1.0', () {
-    expect(A2UIRenderer.fence, 'ui:a2ui@1.0');
+    expect(const A2UIRenderer().fence, 'ui:a2ui@1.0');
   });
 
   test("A2UIRenderer.defaultCatalogId is Stream's app catalog id", () {

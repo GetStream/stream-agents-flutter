@@ -213,7 +213,7 @@ void main() {
 
   testWidgets('a document that holds no A2UI shows the text', (tester) async {
     await pumpReplies(tester, [
-      TestReply('m1', const AIUIDocument(format: AIUIFormat.a2ui, content: 42)),
+      TestReply('m1', const AIUIPart(format: AIUIFormat.a2ui, content: '42')),
     ]);
 
     expect(find.text('text of m1'), findsOneWidget);

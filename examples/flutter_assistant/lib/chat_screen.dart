@@ -204,7 +204,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         assistantMessageBuilder: (_, message, defaultView) => SmoothSize(
                           duration: const Duration(milliseconds: 350),
                           curve: Curves.easeInOut,
-                          animates: message.uiDocument != null && message.isGenerating,
+                          animates:
+                              message.parts.any((part) => part.ui != null) && message.isGenerating,
                           child: defaultView,
                         ),
                         footer:

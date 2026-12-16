@@ -9,14 +9,14 @@ extension type UIMessage._(AIMessage _message) implements AIMessage {
           role: MessageRole.assistant,
           text: '',
           isGenerating: isStreaming,
-          uiDocument: AIUIDocument(
-            format: AIUIFormat.openUI,
-            isStreaming: isStreaming,
-            content: program,
-          ),
+          parts: [
+            MessagePart.ui(
+              AIUIPart(format: AIUIFormat.openUI, isStreaming: isStreaming, content: program),
+            ),
+          ],
         ),
       );
 
   /// The reply's UI, which it always has.
-  AIUIDocument get uiDocument => _message.uiDocument!;
+  AIUIPart get uiPart => _message.parts.last.ui!;
 }

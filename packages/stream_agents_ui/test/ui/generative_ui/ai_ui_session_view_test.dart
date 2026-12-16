@@ -11,7 +11,7 @@ class _CardRenderer extends AIUIRenderer {
   AIUIFormat get format => AIUIFormat.openUI;
 
   @override
-  AIUIEngine createEngine(AIUIHosting host) => _CardEngine(host, received);
+  AIUIEngine makeEngine(AIUIHosting host) => _CardEngine(host, received);
 }
 
 class _CardEngine extends AIUIEngine {
@@ -21,19 +21,19 @@ class _CardEngine extends AIUIEngine {
   final List<String> received;
 
   @override
-  void receive(AIUIDocument document, String messageId) => received.add(messageId);
+  void receive(AIUIPart document, String messageId) => received.add(messageId);
 
   @override
-  Widget? view(AIUIDocument document, String messageId) => TextButton(
+  Widget? view(AIUIPart document, String messageId) => TextButton(
     onPressed: () => host.send(
       AIUIAction(
         messageId: messageId,
         format: AIUIFormat.openUI,
         name: 'book',
-        label: 'Book ${document.text}',
+        label: 'Book ${document.content}',
       ),
     ),
-    child: Text('Card: ${document.text}'),
+    child: Text('Card: ${document.content}'),
   );
 }
 
@@ -44,7 +44,7 @@ class _TabsRenderer extends AIUIRenderer {
   AIUIFormat get format => AIUIFormat.openUI;
 
   @override
-  AIUIEngine createEngine(AIUIHosting host) => _TabsEngine(host);
+  AIUIEngine makeEngine(AIUIHosting host) => _TabsEngine(host);
 }
 
 class _TabsEngine extends AIUIEngine {
@@ -53,10 +53,10 @@ class _TabsEngine extends AIUIEngine {
   final AIUIHosting host;
 
   @override
-  void receive(AIUIDocument document, String messageId) {}
+  void receive(AIUIPart document, String messageId) {}
 
   @override
-  Widget? view(AIUIDocument document, String messageId) => _Tabs(host: host, messageId: messageId);
+  Widget? view(AIUIPart document, String messageId) => _Tabs(host: host, messageId: messageId);
 }
 
 class _Tabs extends StatefulWidget {
@@ -96,7 +96,7 @@ AIMessage _reply(String id, AIUIFormat format) => AIMessage(
   id: id,
   role: MessageRole.assistant,
   text: 'The plan in words',
-  uiDocument: AIUIDocument(format: format, content: 'Ohrid'),
+  parts: [MessagePart.ui(AIUIPart(format: format, content: 'Ohrid'))],
 );
 
 void main() {
@@ -113,16 +113,19 @@ void main() {
           ...messages,
         ],
       );
-      host = AIUIHost(renderers: [renderer], send: controller.sendUIAction);
+      host = AIUIHost(
+        renderers: [renderer],
+        send: (action) => controller.send(action.label, uiAction: action.json),
+      );
       addTearDown(() {
         host.dispose();
         controller.dispose();
       });
     }
 
-    Widget app({AIUIBuilder? uiBuilder}) => MaterialApp(
+    Widget app() => MaterialApp(
       home: Scaffold(
-        body: AgentSessionView(controller: controller, ui: host, uiBuilder: uiBuilder),
+        body: AgentSessionView(controller: controller, ui: host),
       ),
     );
 
@@ -148,21 +151,6 @@ void main() {
       );
     });
 
-    testWidgets('the uiBuilder is asked first, and null falls through to the host', (tester) async {
-      start([_reply('m1', AIUIFormat.openUI), _reply('m2', AIUIFormat.openUI)]);
-
-      await tester.pumpWidget(
-        app(
-          uiBuilder: (context, document, messageId, send) =>
-              messageId == 'm1' ? const Text('From the builder') : null,
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text('From the builder'), findsOneWidget);
-      expect(find.text('Card: Ohrid'), findsOneWidget);
-    });
-
     testWidgets('a reply no renderer reads shows its text as markdown', (tester) async {
       start([_reply('m1', AIUIFormat.a2ui)]);
 
@@ -182,7 +170,10 @@ void main() {
           _reply('m1', AIUIFormat.openUI),
         ],
       );
-      host = AIUIHost(renderers: [_TabsRenderer()], send: controller.sendUIAction);
+      host = AIUIHost(
+        renderers: [_TabsRenderer()],
+        send: (action) => controller.send(action.label, uiAction: action.json),
+      );
       addTearDown(() {
         host.dispose();
         controller.dispose();

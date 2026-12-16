@@ -51,6 +51,7 @@ void main() {
           'src/ui/ui.dart',
         ],
         'lib/internal.dart': [
+          'src/chat/ai_message_parts.dart',
           'src/state/agent_session_controller.dart',
           'src/ui/contrast.dart',
           'src/ui/generative_ui/openable_link.dart',

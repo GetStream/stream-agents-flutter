@@ -42,8 +42,8 @@ String deleteMessage({String surfaceId = 's'}) {
 }
 
 // A reply's A2UI document of [messages], one per line.
-AIUIDocument a2uiDocument(List<String> messages, {bool isStreaming = false}) {
-  return AIUIDocument(format: AIUIFormat.a2ui, version: '1.0', isStreaming: isStreaming, content: messages.join('\n'));
+AIUIPart a2uiDocument(List<String> messages, {bool isStreaming = false}) {
+  return AIUIPart(format: AIUIFormat.a2ui, version: '1.0', isStreaming: isStreaming, content: messages.join('\n'));
 }
 
 // A button `go` saying [text], whose action names [event].
@@ -72,7 +72,7 @@ final class TestReply {
 
   final String id;
 
-  final AIUIDocument? uiDocument;
+  final AIUIPart? uiDocument;
 }
 
 // What one of the app's tools answered: an output, or why it failed.
@@ -148,13 +148,13 @@ final class TestHost implements AIUIHosting {
   final Future<void> Function(AIUIAction action) _send;
   final void Function(Uri url) _open;
   final _states = <String, Object?>{};
-  final _received = <String, AIUIDocument>{};
-  final _built = <String, (AIUIDocument, Widget?)>{};
+  final _received = <String, AIUIPart>{};
+  final _built = <String, (AIUIPart, Widget?)>{};
   Future<void> _lastSend = Future<void>.value();
   AIUIEngine? _engine;
   bool _isDisposed = false;
 
-  AIUIEngine get _engineOrNew => _engine ??= renderer.createEngine(this);
+  AIUIEngine get _engineOrNew => _engine ??= renderer.makeEngine(this);
 
   @override
   AIUIComponent<Object?>? component(String name) {
@@ -243,7 +243,7 @@ final class TestHost implements AIUIHosting {
 
   // The widget of the reply [messageId]'s [document], asked of the engine
   // once per document.
-  Widget? view(AIUIDocument document, String messageId) {
+  Widget? view(AIUIPart document, String messageId) {
     if (_isDisposed) return null;
     if (_built[messageId] case (final built, final content) when built == document) return content;
     final content = _reads(document) ? _engineOrNew.view(document, messageId) : null;
@@ -258,12 +258,12 @@ final class TestHost implements AIUIHosting {
     _built.clear();
   }
 
-  bool _reads(AIUIDocument document) => renderer.format == document.format && renderer.supports(document.version);
+  bool _reads(AIUIPart document) => renderer.format == document.format && renderer.supports(document.version);
 }
 
 // One reply's UI through a [TestHost], as the SDK's `AIUIView` shows it.
 class TestReplyView extends StatelessWidget {
-  TestReplyView({super.key, required TestHost host, required AIUIDocument document, required String messageId})
+  TestReplyView({super.key, required TestHost host, required AIUIPart document, required String messageId})
     : _content = host.view(document, messageId);
 
   final Widget? _content;

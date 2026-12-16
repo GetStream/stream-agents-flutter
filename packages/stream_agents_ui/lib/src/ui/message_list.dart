@@ -54,7 +54,6 @@ class MessageList extends StatefulWidget {
   const MessageList({
     super.key,
     required this.controller,
-    this.uiBuilder,
     this.ui,
     this.fenceBuilder,
     this.mathBuilder,
@@ -80,12 +79,8 @@ class MessageList extends StatefulWidget {
   /// upward pagination.
   final AgentSessionController controller;
 
-  /// Optional format-agnostic Generative UI builder for assistant replies carrying an
-  /// [AIUIDocument].
-  final AIUIBuilder? uiBuilder;
-
-  /// Optional host that draws replies' generated UI when [uiBuilder] builds nothing. The list
-  /// passes it the conversation's messages ([AIUIHost.receive]) each time they change.
+  /// Optional host that draws replies' interactive UI ([MessagePart.ui]). The list passes it the
+  /// conversation's messages ([AIUIHost.receive]) each time they change.
   final AIUIHost? ui;
 
   /// Optional custom code-fence builder (for example charts) forwarded to `AIMarkdownBody`.
@@ -257,7 +252,6 @@ class _MessageListState extends State<MessageList> {
   }
 
   bool _configChanged(MessageList oldWidget) =>
-      oldWidget.uiBuilder != widget.uiBuilder ||
       oldWidget.ui != widget.ui ||
       oldWidget.fenceBuilder != widget.fenceBuilder ||
       oldWidget.mathBuilder != widget.mathBuilder ||
@@ -451,7 +445,6 @@ class _MessageListState extends State<MessageList> {
     final defaultView = AssistantMessageItem(
       message: reply,
       controller: ctrl,
-      uiBuilder: widget.uiBuilder,
       ui: widget.ui,
       mathBuilder: widget.mathBuilder,
       fenceBuilder: widget.fenceBuilder,

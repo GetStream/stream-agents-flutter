@@ -49,7 +49,7 @@ final class OpenUIEngine extends AIUIEngine {
   final Expando<_OpenUIReply> _replyOf = Expando();
   // The latest document of each reply that [receive] got during a frame, to
   // apply once it ends.
-  final Map<String, AIUIDocument> _received = {};
+  final Map<String, AIUIPart> _received = {};
   // What waits for the frame being built to end, in the order it came.
   final List<VoidCallback> _afterFrame = [];
   bool _disposed = false;
@@ -59,7 +59,7 @@ final class OpenUIEngine extends AIUIEngine {
   static const _componentKey = 'component';
 
   @override
-  void receive(AIUIDocument document, String messageId) {
+  void receive(AIUIPart document, String messageId) {
     if (!_replies.containsKey(messageId)) return;
     // The conversation calls this while it builds, and the reply's view may
     // already show, so its change waits for the frame to end.
@@ -77,10 +77,9 @@ final class OpenUIEngine extends AIUIEngine {
   }
 
   @override
-  Widget? view(AIUIDocument document, String messageId) {
+  Widget? view(AIUIPart document, String messageId) {
     assert(!_disposed, 'OpenUIEngine.view was called after dispose.');
     if (_disposed) return null;
-    if (document.text == null) return null;
     // The document asked for now is the reply's latest.
     _received.remove(messageId);
     final reply = (_replies[messageId] ??= _OpenUIReply(this, messageId))..update(document);
@@ -412,16 +411,16 @@ final class _OpenUIReply {
   // given.
   bool _rewritten = false;
 
-  void update(AIUIDocument document) {
-    final text = document.text;
+  void update(AIUIPart document) {
+    final text = document.content;
     // A reply the agent writes again, rather than goes on with, may make the
     // same mistakes, which are given again.
-    if (text != null && _text != null && !text.startsWith(_text!)) {
+    if (_text != null && !text.startsWith(_text!)) {
       reported.clear();
       _rewritten = true;
     }
     _text = text;
-    runtime.update(text == null ? null : openUIProgramOf(text), isStreaming: document.isStreaming);
+    runtime.update(openUIProgramOf(text), isStreaming: document.isStreaming);
     // The runtime doesn't notify problems equal to the ones it had.
     if (_rewritten && !document.isStreaming) {
       _rewritten = false;

@@ -11,21 +11,21 @@ class _Engine extends AIUIEngine {
   _Engine({required this.showsNothing});
 
   final bool showsNothing;
-  final received = <(String, AIUIDocument)>[];
+  final received = <(String, AIUIPart)>[];
   final removed = <String>[];
   final asked = <String>[];
   bool disposed = false;
 
   @override
-  void receive(AIUIDocument document, String messageId) => received.add((messageId, document));
+  void receive(AIUIPart document, String messageId) => received.add((messageId, document));
 
   @override
   void remove(String messageId) => removed.add(messageId);
 
   @override
-  Widget? view(AIUIDocument document, String messageId) {
+  Widget? view(AIUIPart document, String messageId) {
     asked.add(messageId);
-    return showsNothing ? null : Text(document.text ?? '');
+    return showsNothing ? null : Text(document.content);
   }
 
   @override
@@ -54,7 +54,7 @@ class _Renderer extends AIUIRenderer {
   };
 
   @override
-  AIUIEngine createEngine(AIUIHosting host) {
+  AIUIEngine makeEngine(AIUIHosting host) {
     final engine = _Engine(showsNothing: showsNothing);
     engines.add(engine);
     return engine;
@@ -73,7 +73,7 @@ class _ToolessRenderer extends AIUIRenderer {
   ) => {'components': components.length};
 
   @override
-  AIUIEngine createEngine(AIUIHosting host) => _Engine(showsNothing: false);
+  AIUIEngine makeEngine(AIUIHosting host) => _Engine(showsNothing: false);
 }
 
 class _PlaceCard extends AIUIComponent<String> {
@@ -103,15 +103,20 @@ AgentTool _tool(
   },
 );
 
-AIUIDocument _document(String text, {AIUIFormat format = AIUIFormat.openUI, String? version}) =>
-    AIUIDocument(format: format, version: version, content: text);
+AIUIPart _document(String text, {AIUIFormat format = AIUIFormat.openUI, String? version}) =>
+    AIUIPart(format: format, version: version, content: text);
 
-AIMessage _reply(String id, AIUIDocument? document, {MessageRole role = MessageRole.assistant}) =>
-    AIMessage(id: id, role: role, text: '', uiDocument: document);
+AIMessage _reply(String id, AIUIPart? document, {MessageRole role = MessageRole.assistant}) =>
+    AIMessage(
+      id: id,
+      role: role,
+      text: '',
+      parts: [if (document != null) MessagePart.ui(document)],
+    );
 
 Future<void> _ignore(AIUIAction action) async {}
 
-bool _shows(AIUIHost host, AIUIDocument document, String messageId) =>
+bool _shows(AIUIHost host, AIUIPart document, String messageId) =>
     AIUIView(host: host, document: document, messageId: messageId).canShow;
 
 Matcher _fails(String message) =>
@@ -499,13 +504,13 @@ class _ThrowingRenderer extends AIUIRenderer {
   AIUIFormat get format => AIUIFormat.openUI;
 
   @override
-  AIUIEngine createEngine(AIUIHosting host) => _ThrowingEngine();
+  AIUIEngine makeEngine(AIUIHosting host) => _ThrowingEngine();
 }
 
 class _ThrowingEngine extends AIUIEngine {
   @override
-  void receive(AIUIDocument document, String messageId) => throw StateError('receive');
+  void receive(AIUIPart document, String messageId) => throw StateError('receive');
 
   @override
-  Widget? view(AIUIDocument document, String messageId) => throw StateError('view');
+  Widget? view(AIUIPart document, String messageId) => throw StateError('view');
 }

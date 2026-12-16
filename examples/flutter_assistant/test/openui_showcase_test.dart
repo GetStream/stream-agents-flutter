@@ -6,12 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
 
-AIMessage _reply(String id, AIUIDocument document) => AIMessage(
+AIMessage _reply(String id, AIUIPart document) => AIMessage(
   id: id,
   role: MessageRole.assistant,
   text: 'Kaneo has a cliff terrace table at 19:15.',
   isGenerating: document.isStreaming,
-  uiDocument: document,
+  parts: [MessagePart.ui(document)],
 );
 
 void main() {
@@ -51,9 +51,11 @@ root = Card([venue, gauge, tables])
 venue = RestaurantCard("Kaneo Cliffside Kitchen", "Macedonian Grill · 1.2 km", 4.9, "\$\$\$")
 ''';
 
-      final streamingDoc = AIUIDocument.fromCustomData({
-        'ai_ui': {'v': 1, 'format': 'openui', 'status': 'streaming', 'content': partialProgram},
-      })!;
+      final streamingDoc = AIUIPart(
+        format: AIUIFormat.openUI,
+        content: partialProgram,
+        isStreaming: true,
+      );
 
       BrandProfile.active.value = BrandProfile.ember;
       host.receive([_reply('m1', streamingDoc)]);
@@ -82,9 +84,7 @@ gauge = AvailabilityGauge(86, "12 min wait")
 tables = SeatSelector([{id: "T1", zone: "Cliff Terrace", seats: 2, available: true}, {id: "T4", zone: "Harbor Window", seats: 4, available: true}])
 ''';
 
-      final completedDoc = AIUIDocument.fromCustomData({
-        'ai_ui': {'v': 1, 'format': 'openui', 'status': 'complete', 'content': fullProgram},
-      })!;
+      final completedDoc = AIUIPart(format: AIUIFormat.openUI, content: fullProgram);
       host.receive([_reply('m1', completedDoc)]);
 
       await tester.pumpWidget(

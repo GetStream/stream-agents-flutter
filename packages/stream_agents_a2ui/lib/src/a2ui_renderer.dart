@@ -23,7 +23,7 @@ typedef A2UIErrorHandler = void Function(A2UIError error, String messageId);
 /// ```dart
 /// final ui = AIUIHost(
 ///   renderers: [A2UIRenderer()],
-///   send: controller.sendUIAction,
+///   send: (action) => controller.send(action.label, uiAction: action.json),
 /// );
 /// AgentSessionView(controller: controller, ui: ui);
 /// ```
@@ -74,9 +74,6 @@ final class A2UIRenderer extends AIUIRenderer {
   /// The version of A2UI this renderer reads.
   static const String version = A2UIVersions.current;
 
-  /// The label of the fenced block an agent writes a reply's A2UI in.
-  static const String fence = 'ui:a2ui@$version';
-
   /// The id an agent names the app's catalog by, unless the renderer is given
   /// another.
   static const String defaultCatalogId = A2UICatalogs.defaultCatalogId;
@@ -94,6 +91,7 @@ final class A2UIRenderer extends AIUIRenderer {
   /// What the agent's model is told before A2UI's own instructions, such as
   /// which answers to write as UI and when to use the app's components, or
   /// `null` for nothing; see [capabilities].
+  @internal
   final String? instructions;
 
   /// Overrides for the look of every reply's surfaces, layered over the
@@ -101,11 +99,13 @@ final class A2UIRenderer extends AIUIRenderer {
   ///
   /// What neither sets comes from the app's `StreamTheme`, or the design
   /// system's defaults for its brightness, when the reply is built.
+  @internal
   final A2UIThemeData? theme;
 
   /// The function that gives the URL each image, video and audio clip loads
   /// from, or `null` to not load it. By default only web links load; see
   /// [webUrl].
+  @internal
   final A2UIMediaUrl mediaUrl;
 
   /// The function that gets the problems with a reply's A2UI, with the
@@ -113,6 +113,7 @@ final class A2UIRenderer extends AIUIRenderer {
   ///
   /// Each problem arrives once, after the frame being built, and again only
   /// after the reply's messages changed rather than grew.
+  @internal
   final A2UIErrorHandler? onError;
 
   /// The `url` itself when it is a web link, `http` or `https` in any
@@ -121,6 +122,9 @@ final class A2UIRenderer extends AIUIRenderer {
   /// A reply's media loads only from what this gives unless the renderer is
   /// given another `mediaUrl`.
   static Uri? webUrl(Uri url) => a2uiWebMediaUrl(url);
+
+  /// The label of the fenced block an agent writes a reply's A2UI in.
+  String get fence => 'ui:a2ui@$version';
 
   /// A2UI, the format of the replies this renderer shows.
   @override
@@ -170,7 +174,7 @@ final class A2UIRenderer extends AIUIRenderer {
   ///
   /// The `host` owns the engine and disposes it.
   @override
-  AIUIEngine createEngine(AIUIHosting host) => A2UIEngine(this, host);
+  AIUIEngine makeEngine(AIUIHosting host) => A2UIEngine(this, host);
 
   @override
   String toString() => '${objectRuntimeType(this, 'A2UIRenderer')}(catalogId: $catalogId)';

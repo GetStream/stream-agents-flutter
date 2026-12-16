@@ -262,7 +262,7 @@ final _text = [
 // reaches the renderer's onError when it has one.
 Future<(List<FlutterErrorDetails>, List<A2UIError>)> _reportsOf(
   WidgetTester tester,
-  AIUIDocument document, {
+  AIUIPart document, {
   required bool onError,
 }) async {
   final reported = <FlutterErrorDetails>[];

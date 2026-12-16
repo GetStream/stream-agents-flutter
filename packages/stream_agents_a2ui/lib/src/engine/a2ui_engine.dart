@@ -53,7 +53,7 @@ final class A2UIEngine extends AIUIEngine {
   final Map<String, _A2UIReply> _replies = {};
   // The latest document of each reply that [receive] got during a frame, to
   // apply once it ends.
-  final Map<String, AIUIDocument> _received = {};
+  final Map<String, AIUIPart> _received = {};
   // What waits for the frame being built to end, in the order it came.
   final List<VoidCallback> _afterFrame = [];
   bool _disposed = false;
@@ -61,13 +61,8 @@ final class A2UIEngine extends AIUIEngine {
   // The key of an app component's action payload that names the component.
   static const _componentKey = 'component';
 
-  // The keys of an app component's action payload that name the surface
-  // and the component that reported it, as a `Button`'s action does.
-  static const _surfaceIdKey = 'surfaceId';
-  static const _sourceComponentIdKey = 'sourceComponentId';
-
   @override
-  void receive(AIUIDocument document, String messageId) {
+  void receive(AIUIPart document, String messageId) {
     final reply = _replies[messageId];
     if (reply == null) return;
     // The conversation calls this while it builds, and the reply's surfaces
@@ -86,7 +81,7 @@ final class A2UIEngine extends AIUIEngine {
   }
 
   @override
-  Widget? view(AIUIDocument document, String messageId) {
+  Widget? view(AIUIPart document, String messageId) {
     assert(!_disposed, 'A2UIEngine.view was called after dispose.');
     if (_disposed) return null;
     // The document asked for now is the reply's latest.
@@ -250,12 +245,7 @@ final class A2UIEngine extends AIUIEngine {
                 format: AIUIFormat.a2ui,
                 name: event,
                 label: label,
-                payload: {
-                  ...payload,
-                  _componentKey: definition.name,
-                  _surfaceIdKey: a2uiSurfaceIdOf(scope),
-                  _sourceComponentIdKey: scope.id,
-                },
+                payload: {...payload, _componentKey: definition.name},
               ),
             );
           },
@@ -370,7 +360,7 @@ final class _A2UIReply {
   bool _checked = false;
   // The document that arrived while one was being applied, such as from an
   // `onError` that the reply's problems reached, to apply once it is done.
-  AIUIDocument? _waiting;
+  AIUIPart? _waiting;
   bool _updating = false;
   bool _disposed = false;
 
@@ -380,14 +370,14 @@ final class _A2UIReply {
   // changed, rather than grew, start the surfaces again. Once the agent has
   // finished, the tree of each surface is checked, also for a reply that
   // arrives finished.
-  void update(AIUIDocument document) {
+  void update(AIUIPart document) {
     if (_updating) {
       _waiting = document;
       return;
     }
     _updating = true;
     try {
-      for (AIUIDocument? next = document; next != null && !_disposed; next = _waiting) {
+      for (AIUIPart? next = document; next != null && !_disposed; next = _waiting) {
         _waiting = null;
         _apply(next);
       }
@@ -396,7 +386,7 @@ final class _A2UIReply {
     }
   }
 
-  void _apply(AIUIDocument document) {
+  void _apply(AIUIPart document) {
     final messages = A2UIStream.messages(document.content);
     final added = A2UIStream.added(messages, applied: _applied);
     if (added == null) processor.reset();

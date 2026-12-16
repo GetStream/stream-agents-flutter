@@ -90,7 +90,7 @@ WidgetbookComponent _buildAssistantMessageComponent() => WidgetbookComponent(
             config: 'assistant-msg-controller',
             create: (_) => AgentSessionController.preview(onSignIn: (_) async => true),
             builder: (context, controller) => PreviewUIHost(
-              send: controller.sendUIAction,
+              send: (action) => controller.send(action.label, uiAction: action.json),
               builder: (context, ui) => AssistantMessageItem(
                 message: AIMessage(
                   id: previewRichAssistantMessage.id,
@@ -99,7 +99,6 @@ WidgetbookComponent _buildAssistantMessageComponent() => WidgetbookComponent(
                   isGenerating: isGenerating,
                   parts: previewRichAssistantMessage.parts,
                   sources: previewRichAssistantMessage.sources,
-                  uiDocument: previewRichAssistantMessage.uiDocument,
                 ),
                 controller: controller,
                 showToolCalls: showToolCalls,

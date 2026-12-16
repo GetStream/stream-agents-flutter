@@ -61,12 +61,12 @@ final class _Host implements AIUIHosting {
   }
 }
 
-AIUIDocument _doc(String content, {bool isStreaming = false}) =>
-    AIUIDocument(format: AIUIFormat.openUI, isStreaming: isStreaming, content: content);
+AIUIPart _doc(String content, {bool isStreaming = false}) =>
+    AIUIPart(format: AIUIFormat.openUI, isStreaming: isStreaming, content: content);
 
 // Pumps what [engine] builds for [document] of the reply `r1`, and returns
 // whether it built anything.
-Future<bool> _pump(WidgetTester tester, AIUIEngine engine, AIUIDocument document, {String id = 'r1'}) async {
+Future<bool> _pump(WidgetTester tester, AIUIEngine engine, AIUIPart document, {String id = 'r1'}) async {
   final view = engine.view(document, id);
   await tester.pumpWidget(testApp(view ?? const SizedBox.shrink()));
   await tester.pump();
@@ -155,7 +155,7 @@ void main() {
       ]);
 
       expect(capabilities.keys, ['fence', 'instructions']);
-      expect(capabilities['fence'], OpenUIRenderer.fence);
+      expect(capabilities['fence'], 'openui-lang');
       final instructions = capabilities['instructions']! as String;
       expect(instructions, startsWith('Answer trips as UI.\n\n'));
       expect(instructions, contains('Lists trips. Read-only: use it in Query() or Mutation().'));
@@ -179,7 +179,7 @@ void main() {
 
   group('view', () {
     testWidgets('shows nothing while the program has no root, then draws it', (tester) async {
-      final engine = OpenUIRenderer().createEngine(_Host());
+      final engine = OpenUIRenderer().makeEngine(_Host());
       addTearDown(engine.dispose);
 
       expect(await _pump(tester, engine, _doc('root = Ca', isStreaming: true)), isFalse);
@@ -189,17 +189,17 @@ void main() {
 
     testWidgets('shows nothing for a reply that ends without a root, nor for content that is no text', (tester) async {
       final errors = <OpenUIErrorCode>[];
-      final engine = OpenUIRenderer(onError: (error, _) => errors.add(error.code)).createEngine(_Host());
+      final engine = OpenUIRenderer(onError: (error, _) => errors.add(error.code)).makeEngine(_Host());
       addTearDown(engine.dispose);
 
       expect(engine.view(_doc('Sorry, I can only answer in words.'), 'r1'), isNull);
       expect(errors, [OpenUIErrorCode.parseFailed]);
-      expect(engine.view(const AIUIDocument(format: AIUIFormat.openUI, content: {'root': 1}), 'r2'), isNull);
+      expect(engine.view(const AIUIPart(format: AIUIFormat.openUI, content: '{"root": 1}'), 'r2'), isNull);
     });
 
     testWidgets('a button runs only once the reply is written', (tester) async {
       final host = _Host();
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       const program = 'root = Stack([Button("Go", @ToAssistant("Go"))])';
 
@@ -218,7 +218,7 @@ void main() {
       ('a tab-indented', '\t```\n'),
     ]) {
       testWidgets('a fence the backend never closed ($label) keeps the card', (tester) async {
-        final engine = OpenUIRenderer().createEngine(_Host());
+        final engine = OpenUIRenderer().makeEngine(_Host());
         addTearDown(engine.dispose);
 
         expect(await _pump(tester, engine, _doc('$_card\n$fence')), isTrue);
@@ -227,7 +227,7 @@ void main() {
     }
 
     testWidgets('a fence the backend never closed keeps the card when the reply goes on after it', (tester) async {
-      final engine = OpenUIRenderer().createEngine(_Host());
+      final engine = OpenUIRenderer().makeEngine(_Host());
       addTearDown(engine.dispose);
 
       expect(await _pump(tester, engine, _doc('$_card\n```Enjoy!\n\nHave fun.')), isTrue);
@@ -237,7 +237,7 @@ void main() {
     testWidgets('a document received while the conversation builds is applied after the frame, the latest winning', (
       tester,
     ) async {
-      final engine = OpenUIRenderer().createEngine(_Host());
+      final engine = OpenUIRenderer().makeEngine(_Host());
       addTearDown(engine.dispose);
       final view = engine.view(_doc('root = Card([CardHeader("One")])', isStreaming: true), 'r1')!;
 
@@ -261,7 +261,7 @@ void main() {
     });
 
     testWidgets('content in its own fenced block is read as before', (tester) async {
-      final engine = OpenUIRenderer().createEngine(_Host());
+      final engine = OpenUIRenderer().makeEngine(_Host());
       addTearDown(engine.dispose);
 
       expect(await _pump(tester, engine, _doc('```openui-lang\n$_card\n```')), isTrue);
@@ -269,7 +269,7 @@ void main() {
     });
 
     testWidgets('a fence inside a multi-line string keeps the rest of the card', (tester) async {
-      final engine = OpenUIRenderer().createEngine(_Host());
+      final engine = OpenUIRenderer().makeEngine(_Host());
       addTearDown(engine.dispose);
       const program =
           'root = Card([CardHeader("Title"), t, CardHeader("After")])\nt = TextContent("code:\n```\nx\n```\n")';
@@ -286,7 +286,7 @@ void main() {
 
       final branded = StreamTheme(colorScheme: StreamColorScheme.light(accentPrimary: brand));
       Future<void> pumpUnder(WidgetTester tester, OpenUIRenderer renderer) async {
-        final engine = renderer.createEngine(_Host());
+        final engine = renderer.makeEngine(_Host());
         addTearDown(engine.dispose);
         await tester.pumpWidget(testApp(engine.view(_doc(program), 'r1')!, stream: branded));
       }
@@ -311,7 +311,7 @@ void main() {
       tester,
     ) async {
       final host = _Host();
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       await _pump(tester, engine, _doc(_form));
 
@@ -339,7 +339,7 @@ void main() {
 
     testWidgets('a button without a label sends Continue', (tester) async {
       final host = _Host();
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       await _pump(tester, engine, _doc('root = Stack([Button("", @ToAssistant("Next"))])'));
 
@@ -351,7 +351,7 @@ void main() {
 
     testWidgets("a button without a label sends the app's translation", (tester) async {
       final host = _Host();
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       final view = engine.view(_doc('root = Stack([Button("", @ToAssistant("Next"))])'), 'r1')!;
       await tester.pumpWidget(testApp(OpenUITranslationsScope(translations: const _Dutch(), child: view)));
@@ -365,7 +365,7 @@ void main() {
       tester,
     ) async {
       final host = _Host();
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       final document = _doc('root = Stack([Button("", @ToAssistant("Next"))])');
       Widget app(OpenUITranslations translations) => testApp(
@@ -384,7 +384,7 @@ void main() {
 
     testWidgets('a web or email link opens through the host, never as an action', (tester) async {
       final host = _Host();
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       await _pump(
         tester,
@@ -408,7 +408,7 @@ void main() {
 
     testWidgets("a link the host can't open isn't opened", (tester) async {
       final host = _Host(schemes: const {'mailto'});
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       await _pump(tester, engine, _doc('root = Stack([Button("Web", @OpenUrl("https://getstream.io"))])'));
 
@@ -429,7 +429,7 @@ void main() {
         send: (_) async {},
       );
       addTearDown(host.dispose);
-      final engine = OpenUIRenderer().createEngine(host);
+      final engine = OpenUIRenderer().makeEngine(host);
       addTearDown(engine.dispose);
       await _pump(
         tester,
@@ -449,7 +449,7 @@ void main() {
 
     testWidgets("a removed reply's buttons and app components send nothing", (tester) async {
       final host = _Host(components: const [_PlaceCard()]);
-      final engine = OpenUIRenderer().createEngine(host);
+      final engine = OpenUIRenderer().makeEngine(host);
       addTearDown(engine.dispose);
       await _pump(
         tester,
@@ -469,7 +469,7 @@ void main() {
   group('tools and state', () {
     testWidgets('a query runs its tool once the reply is written, and a mutation as the person asked', (tester) async {
       final host = _Host(tools: {'list': (_) => <Object?>[], 'save': (_) => true});
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       const program =
           'q = Query("list", {}, [])\nm = Mutation("save", {})\nroot = Stack([Button("Save", Action([@Run(m)]))])';
@@ -489,7 +489,7 @@ void main() {
 
     testWidgets("a tool's arguments carry whole numbers as ints", (tester) async {
       final host = _Host(tools: {'save': (_) => true});
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       const program =
           'm = Mutation("save", {page: 2, size: 2.5})\n'
@@ -510,7 +510,7 @@ void main() {
       const program =
           r'$n = "a"'
           '\nroot = Stack([Input("q", "", "text", null, \$n), Button("B", @Set(\$n, "b"))])';
-      final engine = renderer.createEngine(host);
+      final engine = renderer.makeEngine(host);
       await _pump(tester, engine, _doc(program));
 
       await tester.tap(find.text('B'));
@@ -518,7 +518,7 @@ void main() {
       expect(host.states['r1'], containsPair(r'$n', 'b'));
       engine.dispose();
 
-      final again = renderer.createEngine(host);
+      final again = renderer.makeEngine(host);
       addTearDown(again.dispose);
       await _pump(tester, again, _doc(program));
 
@@ -527,7 +527,7 @@ void main() {
 
     testWidgets('state the program sets while the host builds reaches the host after the frame', (tester) async {
       final host = _Host();
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       // A field saves its default as it builds, once the reply is written.
       final document = _doc(
@@ -549,7 +549,7 @@ void main() {
           },
         },
       );
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       const program =
           'q = Query("list", {}, {})\n'
@@ -564,7 +564,7 @@ void main() {
 
     testWidgets("declared defaults and kept state aren't given to the host as new state", (tester) async {
       final host = _Host()..states['r1'] = {r'$m': 'kept'};
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
       host.statePhases.clear();
 
@@ -575,7 +575,7 @@ void main() {
 
     testWidgets('state kept as a map of any key type is given back', (tester) async {
       final host = _Host()..states['r1'] = <dynamic, dynamic>{r'$n': 'kept'};
-      final engine = OpenUIRenderer(library: OpenUILibrary.standard).createEngine(host);
+      final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);
       addTearDown(engine.dispose);
 
       await _pump(
@@ -594,7 +594,7 @@ void main() {
   testWidgets("a query's refresh pauses while the app is in the background", (tester) async {
     final host = _Host(tools: {'list': (_) => <Object?>[]});
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    final engine = OpenUIRenderer().createEngine(host);
+    final engine = OpenUIRenderer().makeEngine(host);
     await _pump(tester, engine, _doc('q = Query("list", {}, [], 10)\nroot = Card([CardHeader("Title")])'));
     await tester.pump(const Duration(seconds: 1));
     expect(host.calls, hasLength(1));
@@ -614,7 +614,7 @@ void main() {
 
   testWidgets('a written reply without a root or queries is dropped, so showing it again starts fresh', (tester) async {
     final errors = <OpenUIErrorCode>[];
-    final engine = OpenUIRenderer(onError: (error, _) => errors.add(error.code)).createEngine(_Host());
+    final engine = OpenUIRenderer(onError: (error, _) => errors.add(error.code)).makeEngine(_Host());
     addTearDown(engine.dispose);
     final document = _doc('x = Nope("a")');
 
@@ -635,7 +635,7 @@ void main() {
       },
     );
     // Before the result lands the root picks no component, which is reported.
-    final engine = OpenUIRenderer(onError: (_, _) {}).createEngine(host);
+    final engine = OpenUIRenderer(onError: (_, _) {}).makeEngine(host);
     addTearDown(engine.dispose);
     const program =
         'data = Query("search", {}, {items: []})\n'
@@ -658,7 +658,7 @@ void main() {
     ('a root the library does not have', 'data = Query("search", {}, {items: []})\nroot = Nope("x")'),
   ]) {
     testWidgets('a written reply with queries and $name shows its text', (tester) async {
-      final engine = OpenUIRenderer(onError: (_, _) {}).createEngine(_Host());
+      final engine = OpenUIRenderer(onError: (_, _) {}).makeEngine(_Host());
       addTearDown(engine.dispose);
 
       expect(engine.view(_doc(program), 'r1'), isNull);
@@ -670,7 +670,7 @@ void main() {
       final errors = <(OpenUIErrorCode, String)>[];
       final engine = OpenUIRenderer(
         onError: (error, messageId) => errors.add((error.code, messageId)),
-      ).createEngine(_Host());
+      ).makeEngine(_Host());
       addTearDown(engine.dispose);
       const program = 'root = Card([CardHeader("Title"), Nope("x")])';
 
@@ -686,7 +686,7 @@ void main() {
 
     testWidgets('a reply the agent writes again gives its problems again', (tester) async {
       final errors = <OpenUIErrorCode>[];
-      final engine = OpenUIRenderer(onError: (error, _) => errors.add(error.code)).createEngine(_Host());
+      final engine = OpenUIRenderer(onError: (error, _) => errors.add(error.code)).makeEngine(_Host());
       addTearDown(engine.dispose);
 
       await _pump(tester, engine, _doc('root = Card([CardHeader("Title"), Nope("x")])'));
@@ -698,7 +698,7 @@ void main() {
 
     testWidgets("a tool the host can't run reaches onError with the host's message", (tester) async {
       final errors = <OpenUIError>[];
-      final engine = OpenUIRenderer(onError: (error, _) => errors.add(error)).createEngine(_Host());
+      final engine = OpenUIRenderer(onError: (error, _) => errors.add(error)).makeEngine(_Host());
       addTearDown(engine.dispose);
 
       await _pump(tester, engine, _doc('q = Query("nope", {}, [])\nroot = Card([CardHeader("Title")])'));
@@ -713,7 +713,7 @@ void main() {
       final errors = <OpenUIError>[];
       final engine = OpenUIRenderer(
         onError: (error, _) => errors.add(error),
-      ).createEngine(_Host(components: const [_Broken()]));
+      ).makeEngine(_Host(components: const [_Broken()]));
       addTearDown(engine.dispose);
       final reported = <FlutterErrorDetails>[];
       final onFlutterError = FlutterError.onError;
@@ -738,7 +738,7 @@ void main() {
     });
 
     testWidgets('a builder that throws goes to FlutterError without onError', (tester) async {
-      final engine = OpenUIRenderer().createEngine(_Host(components: const [_Broken()]));
+      final engine = OpenUIRenderer().makeEngine(_Host(components: const [_Broken()]));
       addTearDown(engine.dispose);
 
       await _pump(tester, engine, _doc('root = Card([CardHeader("Title"), Broken()])'));
@@ -750,7 +750,7 @@ void main() {
   group('app components', () {
     testWidgets('are drawn with their arguments, and their events name them', (tester) async {
       final host = _Host(components: const [_PlaceCard()]);
-      final engine = OpenUIRenderer().createEngine(host);
+      final engine = OpenUIRenderer().makeEngine(host);
       addTearDown(engine.dispose);
 
       await _pump(tester, engine, _doc('root = Card([PlaceCard("Ohrid")])'));
@@ -769,7 +769,7 @@ void main() {
     });
 
     testWidgets('get a whole number as an int', (tester) async {
-      final engine = OpenUIRenderer().createEngine(_Host(components: const [_Counter()]));
+      final engine = OpenUIRenderer().makeEngine(_Host(components: const [_Counter()]));
       addTearDown(engine.dispose);
 
       await _pump(tester, engine, _doc('root = Card([Counter(2)])'));
@@ -778,7 +778,7 @@ void main() {
     });
 
     testWidgets('draw nothing while their values are still arriving', (tester) async {
-      final engine = OpenUIRenderer().createEngine(_Host(components: const [_PlaceCard()]));
+      final engine = OpenUIRenderer().makeEngine(_Host(components: const [_PlaceCard()]));
       addTearDown(engine.dispose);
 
       await _pump(tester, engine, _doc('root = Card([CardHeader("Title"), PlaceCard(1)])', isStreaming: true));
@@ -791,7 +791,7 @@ void main() {
       final reported = <FlutterErrorDetails>[];
       final previous = FlutterError.onError;
       FlutterError.onError = reported.add;
-      final engine = OpenUIRenderer().createEngine(_Host(components: const [_PlaceCard('card_header')]));
+      final engine = OpenUIRenderer().makeEngine(_Host(components: const [_PlaceCard('card_header')]));
       FlutterError.onError = previous;
       addTearDown(engine.dispose);
 
@@ -826,10 +826,14 @@ void main() {
             id: 'r$i',
             role: MessageRole.assistant,
             text: 'Here is the list.',
-            uiDocument: AIUIDocument(
-              format: AIUIFormat.openUI,
-              content: 'q = Query("list", {"reply": $i}, [], 5)\nroot = Card([CardHeader("Reply $i")])',
-            ),
+            parts: [
+              MessagePart.ui(
+                AIUIPart(
+                  format: AIUIFormat.openUI,
+                  content: 'q = Query("list", {"reply": $i}, [], 5)\nroot = Card([CardHeader("Reply $i")])',
+                ),
+              ),
+            ],
           ),
         ],
       ];
@@ -845,7 +849,7 @@ void main() {
               itemCount: newestFirst.length,
               itemBuilder: (context, index) {
                 final message = newestFirst[index];
-                final document = message.uiDocument;
+                final document = message.parts.lastOrNull?.ui;
                 if (document == null) return SizedBox(height: 48, child: Text(message.text));
                 return AIUIView(host: host, document: document, messageId: message.id);
               },

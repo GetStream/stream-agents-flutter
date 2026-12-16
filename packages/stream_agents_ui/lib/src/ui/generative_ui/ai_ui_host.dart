@@ -68,7 +68,7 @@ abstract interface class AIUIHosting {
 /// final ui = AIUIHost(
 ///   renderers: [A2UIRenderer(), OpenUIRenderer()],
 ///   components: const [PlaceCardComponent()],
-///   send: controller.sendUIAction,
+///   send: (action) => controller.send(action.label, uiAction: action.json),
 /// );
 ///
 /// AgentSessionView(controller: controller, ui: ui);
@@ -113,10 +113,10 @@ final class AIUIHost implements AIUIHosting {
   // The engines its renderers made, by each renderer's position among them.
   final _engines = <int, AIUIEngine>{};
   final _states = <String, Object?>{};
-  final _received = <String, AIUIDocument>{};
+  final _received = <String, AIUIPart>{};
   // The widget each reply's engine built for its latest document, so the list and the reply's
   // row agree on whether the reply shows UI.
-  final _built = <String, (AIUIDocument, Widget?)>{};
+  final _built = <String, (AIUIPart, Widget?)>{};
   Future<void> _lastSend = Future<void>.value();
   bool _isDisposed = false;
 
@@ -128,7 +128,7 @@ final class AIUIHost implements AIUIHosting {
   ///
   /// The renderer can still build nothing for it; [AIUIView.canShow] tells whether a reply's UI
   /// shows.
-  bool canShow(AIUIDocument document) => _positionOf(document) != null;
+  bool canShow(AIUIPart document) => _positionOf(document) != null;
 
   /// Sends [action] to the agent once the actions before it are sent, so the agent gets them in
   /// the order they happened.
@@ -224,7 +224,9 @@ final class AIUIHost implements AIUIHosting {
     final documents = [
       for (final message in messages)
         if (message.role != MessageRole.user)
-          if (message.uiDocument case final document?) (message.id, document),
+          if (message.parts.reversed.map((part) => part.ui).nonNulls.firstOrNull
+              case final document?)
+            (message.id, document),
     ];
     final current = {for (final (id, _) in documents) id};
     for (final MapEntry(key: messageId, value: document) in _received.entries.toList()) {
@@ -298,7 +300,7 @@ final class AIUIHost implements AIUIHosting {
 
   // The widget of a reply's document from the first renderer that reads its format and version.
   // The engine is asked once per document, and a document it throws on shows nothing.
-  Widget? _content(AIUIDocument document, String messageId) {
+  Widget? _content(AIUIPart document, String messageId) {
     if (_isDisposed) return null;
     if (_built[messageId] case (final built, final content) when built == document) return content;
     final position = _positionOf(document);
@@ -309,7 +311,7 @@ final class AIUIHost implements AIUIHosting {
     return content;
   }
 
-  int? _positionOf(AIUIDocument document) {
+  int? _positionOf(AIUIPart document) {
     final position = renderers.indexWhere(
       (renderer) => renderer.format == document.format && renderer.supports(document.version),
     );
@@ -318,7 +320,7 @@ final class AIUIHost implements AIUIHosting {
 
   // The engine of the renderer at [position], made the first time it is needed.
   AIUIEngine _engine(int position) =>
-      _engines.putIfAbsent(position, () => renderers[position].createEngine(this));
+      _engines.putIfAbsent(position, () => renderers[position].makeEngine(this));
 
   @override
   String toString() =>
@@ -391,7 +393,7 @@ class AIUIView extends StatelessWidget {
   final AIUIHost host;
 
   /// The reply's generated UI.
-  final AIUIDocument document;
+  final AIUIPart document;
 
   /// The reply's id.
   final String messageId;

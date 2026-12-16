@@ -27,22 +27,22 @@ abstract class AIUIRenderer {
   ) => const {};
 
   /// Creates the engine that draws this renderer's replies for [host].
-  AIUIEngine createEngine(AIUIHosting host);
+  AIUIEngine makeEngine(AIUIHosting host);
 }
 
-/// The state of one renderer's replies, made by [AIUIRenderer.createEngine].
+/// The state of one renderer's replies, made by [AIUIRenderer.makeEngine].
 abstract class AIUIEngine {
   /// Creates an [AIUIEngine].
   AIUIEngine();
 
   /// A reply's [document] arrived or changed.
-  void receive(AIUIDocument document, String messageId) {}
+  void receive(AIUIPart document, String messageId) {}
 
   /// The reply [messageId] is gone, or another renderer reads it now.
   void remove(String messageId) {}
 
   /// The widget of a reply's [document], or `null` to show the reply's text instead.
-  Widget? view(AIUIDocument document, String messageId);
+  Widget? view(AIUIPart document, String messageId);
 
   /// Frees what the engine holds, such as controllers and media players.
   void dispose() {}

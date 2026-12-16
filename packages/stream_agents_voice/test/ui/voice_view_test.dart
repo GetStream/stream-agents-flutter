@@ -15,7 +15,7 @@ class _CardRenderer extends AIUIRenderer {
   AIUIFormat get format => AIUIFormat.a2ui;
 
   @override
-  AIUIEngine createEngine(AIUIHosting host) => _CardEngine(host);
+  AIUIEngine makeEngine(AIUIHosting host) => _CardEngine(host);
 }
 
 class _CardEngine extends AIUIEngine {
@@ -24,7 +24,7 @@ class _CardEngine extends AIUIEngine {
   final AIUIHosting host;
 
   @override
-  Widget? view(AIUIDocument document, String messageId) => TextButton(
+  Widget? view(AIUIPart document, String messageId) => TextButton(
     onPressed: () => host.send(
       AIUIAction(
         messageId: messageId,
@@ -91,8 +91,8 @@ void main() {
     });
 
     testWidgets(
-      'renders orb/wave styles, default controls, camera placeholder, live uiBuilder, and '
-      'isolates caption rebuilds',
+      'renders orb/wave styles, default controls, camera placeholder, and isolates caption '
+      'rebuilds',
       (tester) async {
         final voice = VoiceController.preview(
           liveUITurn: Turn(
@@ -111,15 +111,11 @@ void main() {
         addTearDown(voice.dispose);
         var closed = false;
 
-        // Orb style renders VoiceGlow + uiBuilder slot.
+        // Orb style renders VoiceGlow.
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
-              body: VoiceView(
-                voice: voice,
-                onClose: () => closed = true,
-                uiBuilder: (_, turn, ui) => Text('UI:${turn.id}:${ui.format}:${ui.content}'),
-              ),
+              body: VoiceView(voice: voice, onClose: () => closed = true),
             ),
           ),
         );
@@ -127,7 +123,6 @@ void main() {
 
         expect(find.byType(VoiceGlow), findsOneWidget);
         expect(find.byType(VoiceWave), findsNothing);
-        expect(find.text('UI:voice-ui-turn:openui:root = Card("Flight")'), findsOneWidget);
         expect(find.byTooltip('Mute'), findsOneWidget);
         expect(find.byTooltip('Turn camera on'), findsOneWidget);
         expect(find.byTooltip('Hang up'), findsOneWidget);

@@ -17,13 +17,15 @@
 - `VoiceControls.startLabel`, `VoiceCaptions.userLabel` and `VoiceCaptions.agentLabel` are nullable
   and default to the translations.
 - `VoiceCaptions.textStyle` and `speakerStyle` are laid over the theme's and the default style, rather than replacing them: one that sets only a size keeps the color.
+- `VoiceView.uiBuilder` is removed. `VoiceView(ui:)` draws the interactive UI of the agent's latest
+  turn with an `AIUIHost`'s renderers; give the host an `AIUIRenderer` for a format of your own, or
+  draw the turn's UI yourself from `VoiceController.liveUITurn` with an `AIUIView`.
 
 ✅ Added
 
 - Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
   `SessionOptions.tools`.
-- `VoiceView(ui:)`: an `AIUIHost` draws the generated UI of the agent's latest turn on a call
-  when `uiBuilder` builds nothing.
+- `VoiceView(ui:)`: an `AIUIHost` draws the interactive UI of the agent's latest turn on a call.
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.

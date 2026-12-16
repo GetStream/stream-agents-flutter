@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -123,7 +122,7 @@ void main() {
         // Eager sessions are never deleted on close.
         expect(router.deletedIds, isEmpty);
 
-        // sendUIAction opens a lazy session, marks it used, and sends the ui_action payload.
+        // A UI action opens a lazy session, marks it used, and sends the ui_action payload.
         final uiActionController = AgentSessionController(agents: agents, lazy: true);
         const action = AIUIAction(
           messageId: 'm1',
@@ -133,56 +132,17 @@ void main() {
           payload: {'seat': 'A1'},
         );
 
-        await uiActionController.sendUIAction(action);
+        await uiActionController.send(action.label, uiAction: action.json);
 
         expect(uiActionController.activeSessionId.value, 's2');
         expect(router.asked.last['text'], 'Pick seat A1');
-        expect(router.asked.last['ui_action'], action.toJson());
+        expect(router.asked.last['ui_action'], action.json);
 
         await uiActionController.close();
         uiActionController.dispose();
         expect(router.deletedIds, isEmpty);
       },
     );
-
-    test('sendUIAction sends an action of exactly the limit and refuses one over it', () async {
-      final controller = AgentSessionController(agents: agents, agent: 'support');
-      await controller.open();
-
-      AIUIAction padded(int extra) {
-        const base = AIUIAction(
-          messageId: 'm1',
-          format: AIUIFormat.openUI,
-          name: 'save',
-          label: 'Save',
-          payload: {'note': ''},
-        );
-        final room = AIUIAction.maxBytes - utf8.encode(jsonEncode(base.toJson())).length;
-        return AIUIAction(
-          messageId: 'm1',
-          format: AIUIFormat.openUI,
-          name: 'save',
-          label: 'Save',
-          payload: {'note': 'x' * (room + extra)},
-        );
-      }
-
-      final atLimit = padded(0);
-      expect(utf8.encode(jsonEncode(atLimit.toJson())), hasLength(AIUIAction.maxBytes));
-      await controller.sendUIAction(atLimit);
-      expect(router.asked, hasLength(1));
-      expect(controller.error.value, isNull);
-      router.latestSocket.send({'type': 'responded', 'turn_id': 't1', 'text': 'Saved.'});
-      await waitUntil(() => controller.messages.value.lastOrNull?.text == 'Saved.');
-
-      await controller.sendUIAction(padded(1));
-      expect(router.asked, hasLength(1));
-      expect(controller.error.value, isA<ConfigurationException>());
-      expect(controller.error.value!.message, contains('at most ${AIUIAction.maxBytes} bytes'));
-
-      await controller.close();
-      controller.dispose();
-    });
 
     test(
       'lazy open pre-opens on draft and deletes unused session, or marks used on send and keeps it',
@@ -565,15 +525,14 @@ void main() {
       ]);
       expect(preview.status.value, AIConversationStatus.ready);
 
-      await preview.sendUIAction(
-        const AIUIAction(
-          messageId: 'm-2',
-          format: AIUIFormat.openUI,
-          name: 'select',
-          label: 'Select Tokyo',
-          payload: {'city': 'Tokyo'},
-        ),
+      const select = AIUIAction(
+        messageId: 'm-2',
+        format: AIUIFormat.openUI,
+        name: 'select',
+        label: 'Select Tokyo',
+        payload: {'city': 'Tokyo'},
       );
+      await preview.send(select.label, uiAction: select.json);
       expect(preview.messages.value.last.text, 'Echo: Select Tokyo');
 
       await preview.stop();

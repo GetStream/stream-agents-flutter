@@ -377,7 +377,7 @@ void main() {
     expect(harness.actions.single.label, 'Tell me about St. Naum');
   });
 
-  testWidgets("the action's payload is the component's, with the component's name, surface and id", (
+  testWidgets("the action's payload is the component's, with the component's name", (
     tester,
   ) async {
     final harness = await _pumpReply(tester, [_placeCard()]);
@@ -387,8 +387,6 @@ void main() {
     expect(harness.actions.single.payload, {
       'title': 'St. Naum',
       'component': 'place_card',
-      'surfaceId': 's',
-      'sourceComponentId': 'root',
     });
   });
 

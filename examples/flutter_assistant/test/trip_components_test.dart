@@ -41,7 +41,7 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
                 child: Column(
                   children: [
                     for (final reply in replies)
-                      AIUIView(host: host, document: reply.uiDocument, messageId: reply.id),
+                      AIUIView(host: host, document: reply.uiPart, messageId: reply.id),
                   ],
                 ),
               ),

@@ -109,7 +109,7 @@ class AgentChat {
   Future<void> sendUIAction(AIUIAction action) async {
     await _tools;
     if (_closed) return;
-    await controller.sendUIAction(action);
+    await controller.send(action.label, uiAction: action.json);
   }
 
   /// Offers [tables] from the seat selector of reply [offer], or its newer version, which the

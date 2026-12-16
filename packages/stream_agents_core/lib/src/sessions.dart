@@ -293,10 +293,9 @@ final class Responses {
   /// replies that finish it after its tools; left null, the session's own apply.
   ///
   /// [uiAction] is what the person did in the UI an earlier reply showed, which [text] says in
-  /// their words, such as Stream Chat AI's `AIUIAction.toJson()`: the reply (`message_id`), the
-  /// UI's format and the action (`name`), with what it carries (`payload`), at most 8 KB as
-  /// JSON. Their message carries it, and the model is told it after the text. An empty one is
-  /// not sent.
+  /// their words, such as an `AIUIAction`'s `json`: the reply (`message_id`), the UI's format and
+  /// the action (`name`), with what it carries (`payload`), at most 8 KB as JSON. Their message
+  /// carries it, and the model is told it after the text.
   ///
   /// A session held here shows the question in its conversation at once. If this throws a
   /// [RouterException] with a 4xx, or fails before the question left the device (the app's
@@ -320,7 +319,7 @@ final class Responses {
       maxOutputTokens: maxOutputTokens,
       reasoningEffort: reasoningEffort,
       requestId: requestId,
-      uiAction: uiAction == null || uiAction.isEmpty ? null : uiAction,
+      uiAction: uiAction,
     );
     final requestId = _requestId();
     final takeBack = _asking?.call(text, requestId, () {

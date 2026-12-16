@@ -131,7 +131,7 @@ Future<A2UIProcessor> _pumpReply(
   ]);
   final host = AIUIHost(renderers: [_SurfaceRenderer(processor.surface('s')!)], send: (action) async {});
   addTearDown(host.dispose);
-  final document = AIUIDocument(format: AIUIFormat.a2ui, isStreaming: isStreaming, content: 'reply');
+  final document = AIUIPart(format: AIUIFormat.a2ui, isStreaming: isStreaming, content: 'reply');
   await tester.pumpWidget(
     MaterialApp(
       home: MediaQuery(
@@ -173,7 +173,7 @@ class _SurfaceRenderer extends AIUIRenderer {
   AIUIFormat get format => AIUIFormat.a2ui;
 
   @override
-  AIUIEngine createEngine(AIUIHosting host) => _SurfaceEngine(surface);
+  AIUIEngine makeEngine(AIUIHosting host) => _SurfaceEngine(surface);
 }
 
 class _SurfaceEngine extends AIUIEngine {
@@ -182,5 +182,5 @@ class _SurfaceEngine extends AIUIEngine {
   final A2UISurface surface;
 
   @override
-  Widget? view(AIUIDocument document, String messageId) => A2UISurfaceView(surface: surface);
+  Widget? view(AIUIPart document, String messageId) => A2UISurfaceView(surface: surface);
 }

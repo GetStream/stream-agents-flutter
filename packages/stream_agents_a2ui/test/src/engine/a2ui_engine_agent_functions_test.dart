@@ -462,7 +462,7 @@ final class _PhaseTool implements TestHostTool {
 }
 
 // An app that shows the reply `m1` of [document] through [host].
-Widget _hostApp(TestHost host, AIUIDocument document) {
+Widget _hostApp(TestHost host, AIUIPart document) {
   return MaterialApp(
     home: Material(
       child: TestReplyView(host: host, document: document, messageId: 'm1'),

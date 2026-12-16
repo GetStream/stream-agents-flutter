@@ -89,7 +89,7 @@ root = RestaurantCard("Kaneo", "Macedonian Grill", 4.9, "\$\$\$")
           theme: ThemeData(extensions: [StreamTheme.light()]),
           home: Scaffold(
             body: BrandThemeScope(
-              child: AIUIView(host: host, document: reply.uiDocument, messageId: reply.id),
+              child: AIUIView(host: host, document: reply.uiPart, messageId: reply.id),
             ),
           ),
         ),

@@ -176,7 +176,7 @@ void main() {
             );
 
           await waitUntil(
-            () => '${watcher.messages.single.uiDocument?.content}'.contains('Card()'),
+            () => '${watcher.messages.single.parts.lastOrNull?.ui?.content}'.contains('Card()'),
           );
         });
       },

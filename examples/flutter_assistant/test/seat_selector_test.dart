@@ -66,7 +66,7 @@ void main() {
                 child: ListView(
                   children: [
                     for (final reply in replies)
-                      AIUIView(host: chat.ui, document: reply.uiDocument, messageId: reply.id),
+                      AIUIView(host: chat.ui, document: reply.uiPart, messageId: reply.id),
                   ],
                 ),
               ),

@@ -223,7 +223,7 @@ void main() {
       );
     });
 
-    test('a tool that takes no arguments is listed without them', () {
+    test('a tool with no schema is listed without arguments, and one with a schema with it', () {
       expect(
         A2UIInstructions.toolLine(const AIUIToolDefinition(name: 'ping', description: '')),
         '- `ping`',
@@ -232,7 +232,7 @@ void main() {
         A2UIInstructions.toolLine(
           const AIUIToolDefinition(name: 'ping', description: 'Pings.', inputSchema: {'type': 'object'}),
         ),
-        '- `ping`: Pings.',
+        '- `ping`: Pings. Arguments: `{"type":"object"}`',
       );
     });
   });
