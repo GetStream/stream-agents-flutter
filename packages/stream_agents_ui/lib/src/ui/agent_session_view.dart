@@ -42,6 +42,9 @@ import 'tool_calls_panel.dart';
 /// The composer, with the suggestions and the error banner above it, floats over the end of the
 /// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
+/// The composer, with the suggestions and the error banner above it, floats over the end of the
+/// conversation, which scrolls on beneath it, as in a [FloatingComposer].
+///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
 class AgentSessionView extends StatelessWidget {

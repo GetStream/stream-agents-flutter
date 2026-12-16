@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'ai_markdown_body.dart';
 import 'ai_tool_call_view.dart';
 import 'streaming_reasoning_view.dart';
@@ -195,7 +196,7 @@ class AIMessagePartsView extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
+      spacing: context.streamSpacing.md,
       children: children,
     );
   }
