@@ -35,12 +35,7 @@ Map<String, Object?> responseJson(String id, {String status = 'completed'}) => {
 
 /// A failure, in the envelope the router answers every one with.
 Map<String, Object?> errorJson(String type, String code, String message) => {
-  'error': {
-    'message': message,
-    'type': type,
-    'code': code,
-    'doc_url': 'https://getstream.io/agents/docs/api/errors/#$code',
-  },
+  'error': {'message': message, 'type': type, 'code': code, 'doc_url': ''},
 };
 
 /// A page of a list, as the router pages one.

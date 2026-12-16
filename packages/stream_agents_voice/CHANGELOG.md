@@ -20,7 +20,8 @@
 
 ✅ Added
 
-- `VoiceVisualizationTheme`, `VoiceCaptionsTheme` and `VoiceControlsTheme` override the voice components' themes for the widgets below them.
+- Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
+  `SessionOptions.tools`.
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.
@@ -29,6 +30,7 @@
   the model, voice synthesis), or what to do when its code tells (say it differently after a
   `prompt_injection`, wait when rate limited), and `VoiceView` shows it. `VoiceController` logs
   each such report whole with `dart:developer`.
+- `VoiceVisualizationTheme`, `VoiceCaptionsTheme` and `VoiceControlsTheme` override the voice components' themes for the widgets below them.
 
 🔄 Changed
 
@@ -38,10 +40,17 @@
 - New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
   visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
+- Moving a chat onto its call starts voice only when the agent is not on the call already.
 
 🐞 Fixed
 
+- `VoiceSession.caption` no longer captions the chat's last turn, written before the call.
 - The voice palette follows the `StreamTheme`'s brightness rather than the Material theme's.
+
+🐞 Fixed
+
+- A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
+  showing the router's own text.
 
 ## 0.9.0
 

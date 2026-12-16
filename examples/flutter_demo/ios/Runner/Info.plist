@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>So you can send the agent a photo you take.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>So you can send the agent a photo.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The agent hears you on a call, and you can dictate a question in the chat.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

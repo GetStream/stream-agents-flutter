@@ -7,6 +7,7 @@ export 'package:flutter_markdown_plus/flutter_markdown_plus.dart' show MarkdownS
 export 'agent_session_builder.dart';
 export 'agent_session_view.dart';
 export 'ai_markdown_body.dart' hide debugClearFenceCaches;
+export 'ai_markdown_image_loading.dart' show AIMarkdownImageLoading;
 export 'ai_math_view.dart';
 export 'ai_message_parts_view.dart';
 export 'ai_reply_actions_view.dart';
@@ -15,7 +16,7 @@ export 'ai_tool_call_view.dart' show AIToolCallView;
 export 'ai_translations.dart';
 export 'ai_typing_indicator_view.dart';
 export 'assistant_message_item.dart';
-export 'attachment_picker_theme.dart';
+export 'attach_menu_theme.dart';
 export 'code_block_theme.dart';
 export 'code_block_view.dart';
 export 'composer_attach_button.dart' hide ComposerAttachMenuAnchor;

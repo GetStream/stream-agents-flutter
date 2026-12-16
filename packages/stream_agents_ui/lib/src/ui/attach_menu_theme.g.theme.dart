@@ -3,18 +3,18 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_element
 
-part of 'attachment_picker_theme.dart';
+part of 'attach_menu_theme.dart';
 
 // **************************************************************************
 // ThemeGenGenerator
 // **************************************************************************
 
-mixin _$AttachmentPickerThemeData {
+mixin _$AttachMenuThemeData {
   bool get canMerge => true;
 
-  static AttachmentPickerThemeData? lerp(
-    AttachmentPickerThemeData? a,
-    AttachmentPickerThemeData? b,
+  static AttachMenuThemeData? lerp(
+    AttachMenuThemeData? a,
+    AttachMenuThemeData? b,
     double t,
   ) {
     if (identical(a, b)) {
@@ -29,44 +29,62 @@ mixin _$AttachmentPickerThemeData {
       return t == 0.0 ? a : null;
     }
 
-    return AttachmentPickerThemeData(
+    return AttachMenuThemeData(
       backgroundColor: Color.lerp(a.backgroundColor, b.backgroundColor, t),
       borderColor: Color.lerp(a.borderColor, b.borderColor, t),
-      iconColor: Color.lerp(a.iconColor, b.iconColor, t),
-      optionTitleStyle: TextStyle.lerp(
+      iconColor: WidgetStateProperty.lerp<Color?>(
+        a.iconColor,
+        b.iconColor,
+        t,
+        Color.lerp,
+      ),
+      checkmarkColor: Color.lerp(a.checkmarkColor, b.checkmarkColor, t),
+      optionTitleStyle: WidgetStateProperty.lerp<TextStyle?>(
         a.optionTitleStyle,
         b.optionTitleStyle,
         t,
+        TextStyle.lerp,
       ),
-      optionDescriptionStyle: TextStyle.lerp(
+      optionDescriptionStyle: WidgetStateProperty.lerp<TextStyle?>(
         a.optionDescriptionStyle,
         b.optionDescriptionStyle,
         t,
+        TextStyle.lerp,
+      ),
+      optionOverlayColor: WidgetStateProperty.lerp<Color?>(
+        a.optionOverlayColor,
+        b.optionOverlayColor,
+        t,
+        Color.lerp,
       ),
     );
   }
 
-  AttachmentPickerThemeData copyWith({
+  AttachMenuThemeData copyWith({
     Color? backgroundColor,
     Color? borderColor,
-    Color? iconColor,
-    TextStyle? optionTitleStyle,
-    TextStyle? optionDescriptionStyle,
+    WidgetStateProperty<Color?>? iconColor,
+    Color? checkmarkColor,
+    WidgetStateProperty<TextStyle?>? optionTitleStyle,
+    WidgetStateProperty<TextStyle?>? optionDescriptionStyle,
+    WidgetStateProperty<Color?>? optionOverlayColor,
   }) {
-    final _this = (this as AttachmentPickerThemeData);
+    final _this = (this as AttachMenuThemeData);
 
-    return AttachmentPickerThemeData(
+    return AttachMenuThemeData(
       backgroundColor: backgroundColor ?? _this.backgroundColor,
       borderColor: borderColor ?? _this.borderColor,
       iconColor: iconColor ?? _this.iconColor,
+      checkmarkColor: checkmarkColor ?? _this.checkmarkColor,
       optionTitleStyle: optionTitleStyle ?? _this.optionTitleStyle,
       optionDescriptionStyle:
           optionDescriptionStyle ?? _this.optionDescriptionStyle,
+      optionOverlayColor: optionOverlayColor ?? _this.optionOverlayColor,
     );
   }
 
-  AttachmentPickerThemeData merge(AttachmentPickerThemeData? other) {
-    final _this = (this as AttachmentPickerThemeData);
+  AttachMenuThemeData merge(AttachMenuThemeData? other) {
+    final _this = (this as AttachMenuThemeData);
 
     if (other == null || identical(_this, other)) {
       return _this;
@@ -80,12 +98,10 @@ mixin _$AttachmentPickerThemeData {
       backgroundColor: other.backgroundColor,
       borderColor: other.borderColor,
       iconColor: other.iconColor,
-      optionTitleStyle:
-          _this.optionTitleStyle?.merge(other.optionTitleStyle) ??
-          other.optionTitleStyle,
-      optionDescriptionStyle:
-          _this.optionDescriptionStyle?.merge(other.optionDescriptionStyle) ??
-          other.optionDescriptionStyle,
+      checkmarkColor: other.checkmarkColor,
+      optionTitleStyle: other.optionTitleStyle,
+      optionDescriptionStyle: other.optionDescriptionStyle,
+      optionOverlayColor: other.optionOverlayColor,
     );
   }
 
@@ -99,27 +115,31 @@ mixin _$AttachmentPickerThemeData {
       return false;
     }
 
-    final _this = (this as AttachmentPickerThemeData);
-    final _other = (other as AttachmentPickerThemeData);
+    final _this = (this as AttachMenuThemeData);
+    final _other = (other as AttachMenuThemeData);
 
     return _other.backgroundColor == _this.backgroundColor &&
         _other.borderColor == _this.borderColor &&
         _other.iconColor == _this.iconColor &&
+        _other.checkmarkColor == _this.checkmarkColor &&
         _other.optionTitleStyle == _this.optionTitleStyle &&
-        _other.optionDescriptionStyle == _this.optionDescriptionStyle;
+        _other.optionDescriptionStyle == _this.optionDescriptionStyle &&
+        _other.optionOverlayColor == _this.optionOverlayColor;
   }
 
   @override
   int get hashCode {
-    final _this = (this as AttachmentPickerThemeData);
+    final _this = (this as AttachMenuThemeData);
 
     return Object.hash(
       runtimeType,
       _this.backgroundColor,
       _this.borderColor,
       _this.iconColor,
+      _this.checkmarkColor,
       _this.optionTitleStyle,
       _this.optionDescriptionStyle,
+      _this.optionOverlayColor,
     );
   }
 }

@@ -10,7 +10,7 @@ import 'package:stream_agents_ui/src/flutter/flutter.dart';
 FakeSpeech installFakeSpeech() {
   final platform = FakeSpeech();
   SpeechToTextPlatform.instance = platform;
-  SpeechRecognizer.debugUse(SpeechToText.withMethodChannel());
+  SpeechRecognizer.debugUse(platform.plugin);
   return platform;
 }
 
@@ -21,6 +21,12 @@ class FakeSpeech extends SpeechToTextPlatform with MockPlatformInterfaceMixin {
   Exception? initError;
   Exception? listenError;
   Completer<bool>? initGate;
+
+  /// Holds `listen` until it completes, as the platform takes a moment to start listening.
+  Completer<void>? listenGate;
+
+  /// The plugin the recognizer runs on, which an app may have initialized first.
+  final plugin = SpeechToText.withMethodChannel();
 
   int initializes = 0;
   int listens = 0;
@@ -48,6 +54,7 @@ class FakeSpeech extends SpeechToTextPlatform with MockPlatformInterfaceMixin {
     SpeechListenOptions? options,
   }) async {
     listens++;
+    if (listenGate case final gate?) await gate.future;
     if (listenError case final error?) throw error;
     status(SpeechToText.listeningStatus);
     return true;

@@ -7,6 +7,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'ai_markdown_body.dart';
+import 'ai_markdown_image_loading.dart';
 import 'ai_message_parts_view.dart';
 import 'ai_reply_actions_view.dart';
 import 'code_block_view.dart';
@@ -39,6 +40,7 @@ class AssistantMessageItem extends StatelessWidget {
     this.mathBuilder,
     this.fenceBuilder,
     this.codeHighlighter,
+    this.imageLoading = AIMarkdownImageLoading.never,
     this.useDollarDelimitersForMath = false,
     this.showToolCalls,
     this.showReplyActions = true,
@@ -69,6 +71,10 @@ class AssistantMessageItem extends StatelessWidget {
   /// Optional syntax highlighter forwarded to [StreamingMessageView].
   final CodeHighlighter? codeHighlighter;
 
+  /// Which images in the reply load, forwarded to [StreamingMessageView]. Defaults to
+  /// [AIMarkdownImageLoading.never].
+  final AIMarkdownImageLoading imageLoading;
+
   /// Whether `$…$` and `$$…$$` are recognized as LaTeX math delimiters.
   final bool useDollarDelimitersForMath;
 
@@ -79,7 +85,7 @@ class AssistantMessageItem extends StatelessWidget {
   final bool showReplyActions;
 
   /// Optional custom builder replacing the default [AIReplyActionsView].
-  final Widget Function(BuildContext context, AIMessage message)? replyActionsBuilder;
+  final Widget Function(BuildContext context, ReplyActionsOptions options)? replyActionsBuilder;
 
   /// Current rating for [message], falling back to `controller?.ratingOf(message.id)`.
   final AIMessageRating? rating;
@@ -145,28 +151,38 @@ class AssistantMessageItem extends StatelessWidget {
         (message.text.trim().isNotEmpty || generatedUI != null);
 
     Widget buildActions() {
-      if (replyActionsBuilder case final custom?) {
-        return custom(context, message);
+      Widget actions(AIMessageRating? rating) {
+        if (replyActionsBuilder case final custom?) {
+          return custom(
+            context,
+            ReplyActionsOptions(
+              message: message,
+              actions: onRegenerate == null && effectiveOnRate == null
+                  ? null
+                  : AIReplyActions(
+                      rating: rating,
+                      onRegenerate: onRegenerate,
+                      onRate: effectiveOnRate,
+                    ),
+            ),
+          );
+        }
+        return AIReplyActionsView(
+          text: message.text,
+          rating: rating,
+          onRate: effectiveOnRate,
+          onShare: onShare,
+          onRegenerate: onRegenerate,
+        );
       }
+
       if (rating == null && controller != null) {
         return ValueListenableBuilder<Map<String, AIMessageRating>>(
           valueListenable: controller!.ratings,
-          builder: (context, ratings, _) => AIReplyActionsView(
-            text: message.text,
-            rating: ratings[message.id],
-            onRate: effectiveOnRate,
-            onShare: onShare,
-            onRegenerate: onRegenerate,
-          ),
+          builder: (context, ratings, _) => actions(ratings[message.id]),
         );
       }
-      return AIReplyActionsView(
-        text: message.text,
-        rating: rating,
-        onRate: effectiveOnRate,
-        onShare: onShare,
-        onRegenerate: onRegenerate,
-      );
+      return actions(rating);
     }
 
     return Column(
@@ -194,6 +210,7 @@ class AssistantMessageItem extends StatelessWidget {
             fenceBuilder: fenceBuilder,
             useDollarDelimitersForMath: useDollarDelimitersForMath,
             codeHighlighter: codeHighlighter,
+            imageLoading: imageLoading,
           ),
         if (message.attachments.isNotEmpty)
           MessageAttachmentsView(

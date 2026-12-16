@@ -276,7 +276,7 @@ void main() {
           home: Scaffold(
             bottomNavigationBar: MessageComposer(
               session: session,
-              onPickAttachments: (_) async => [pickedAttachment],
+              onPickAttachments: (_, _) async => [pickedAttachment],
             ),
           ),
         ),
@@ -621,6 +621,30 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pump();
       expect(retriedFromParts?.id, 'tc-auth-retry');
+
+      // With tool calls hidden, a failed sign-in stays only when it can be retried.
+      retriedFromParts = null;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AIMessagePartsView(
+              parts: [retryPart],
+              showToolCalls: false,
+              onAuthorizeTool: (c) => retriedFromParts = c,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(retriedFromParts?.id, 'tc-auth-retry');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AIMessagePartsView(parts: [retryPart], showToolCalls: false)),
+        ),
+      );
+      expect(find.byType(AIToolCallView), findsNothing);
 
       // Trailing-slash URL attachment falls back to 'Attachment' instead of empty string.
       MessageAttachment? tappedAttachment;
