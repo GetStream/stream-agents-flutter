@@ -576,7 +576,7 @@ class _MessageListState extends State<MessageList> {
     }
 
     final lastReply = turn.replies.where((reply) => reply.hasVisibleContent).lastOrNull;
-    Widget column = turnView(
+    var column = turnView(
       bottom: 0,
       replyView: (reply) => _cachedAssistantMessage(
         context,

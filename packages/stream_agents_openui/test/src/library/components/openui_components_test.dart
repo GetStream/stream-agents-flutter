@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_openui/src/library/openui_resolved_theme.dart';
 import 'package:stream_agents_openui/src/library/openui_theme.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
-import 'package:stream_core_flutter/core.dart';
 
 import '../../openui_test_app.dart';
 

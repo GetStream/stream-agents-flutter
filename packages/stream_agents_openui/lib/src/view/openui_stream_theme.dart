@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:stream_agents_openui/src/library/openui_resolved_theme.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart' show AITheme;
 import 'package:stream_core_flutter/core.dart';
 
 /// Makes the Stream design system's components below [child] draw with
@@ -14,9 +13,8 @@ import 'package:stream_core_flutter/core.dart';
 /// design system's components that are built on Material ones, such as its
 /// checkbox, draw their look only there.
 ///
-/// The theme it starts from is the package's own ([openUIStreamThemeOf]),
-/// which replaces any Stream theme the app has; a [theme] of its defaults only
-/// changes nothing. Everything else of the app's themes stays, the
+/// The theme it starts from is the app's ([openUIStreamThemeOf]); a [theme]
+/// of its defaults only changes nothing. Everything else of the app's themes stays, the
 /// component builders the app gives the design system among it.
 ///
 /// Internal to the package.
@@ -53,47 +51,13 @@ class OpenUIStreamTheme extends StatelessWidget {
   }
 }
 
-/// The Stream theme the components are drawn with at [context]: the design
-/// system's default for the app's brightness, with the colors the app's
-/// `AITheme` sets ([AITheme.maybeOf]) over it.
-///
-/// An app themes the SDK with an `AITheme` only, so the design system is the
-/// package's own detail: a `StreamTheme` the app placed above is not read,
-/// and the one built here replaces it below the components.
+/// The Stream theme the components are drawn with at [context]: the app's
+/// `StreamTheme`, or the design system's default for the app's brightness
+/// when it has none, as the SDK's other widgets are drawn.
 ///
 /// Internal to the package.
 @internal
-StreamTheme openUIStreamThemeOf(BuildContext context) {
-  final stream = StreamTheme(brightness: Theme.of(context).brightness);
-  final ai = AITheme.maybeOf(context);
-  if (ai == null) return stream;
-  final colors = stream.colorScheme;
-  return stream.copyWith(
-        colorScheme: colors.copyWith(
-          accentPrimary: ai.primaryColor,
-          // A focused field's outline and links take the brand too.
-          borderActive: ai.primaryColor,
-          borderFocus: ai.primaryColor,
-          textLink: ai.primaryColor,
-          textOnAccent: ai.onPrimaryColor,
-          textPrimary: ai.textPrimaryColor,
-          textSecondary: ai.textSecondaryColor,
-          textTertiary: ai.textTertiaryColor,
-          backgroundApp: ai.backgroundColor,
-          // A card is the subtle surface and what is set into it the
-          // surface, as the SDK's own cards are drawn.
-          backgroundSurfaceCard: ai.surfaceSubtleColor,
-          backgroundSurface: ai.surfaceColor,
-          borderDefault: ai.borderColor,
-          borderSubtle: ai.borderSubtleColor,
-          accentError: ai.errorColor,
-          borderError: ai.errorColor,
-          accentSuccess: ai.successColor,
-          accentWarning: ai.warningColor,
-        ),
-      )
-      as StreamTheme;
-}
+StreamTheme openUIStreamThemeOf(BuildContext context) => StreamTheme.of(context);
 
 // The design system's [stream] theme with the tokens [theme] replaces.
 StreamTheme _streamThemeOf(StreamTheme stream, OpenUIResolvedTheme theme) {

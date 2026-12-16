@@ -5,7 +5,6 @@ import 'package:flutter_assistant/brand_theme.dart';
 import 'package:flutter_assistant/trip_components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
-import 'package:stream_core_flutter/core.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
 
 import 'support/ui_message.dart';
@@ -110,8 +109,9 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
     Widget branded(Widget child) => MaterialApp(
       theme: ThemeData(
         extensions: [
-          StreamTheme.light(),
-          AITheme.light(primary: BrandProfile.ember.accent),
+          StreamTheme(
+            colorScheme: StreamColorScheme.light(accentPrimary: BrandProfile.ember.accent),
+          ),
         ],
       ),
       home: Scaffold(body: BrandThemeScope(child: child)),
@@ -168,8 +168,9 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
         MaterialApp(
           theme: ThemeData(
             extensions: [
-              StreamTheme.light(),
-              AITheme.light(primary: BrandProfile.ember.accent),
+              StreamTheme(
+                colorScheme: StreamColorScheme.light(accentPrimary: BrandProfile.ember.accent),
+              ),
             ],
           ),
           home: Scaffold(

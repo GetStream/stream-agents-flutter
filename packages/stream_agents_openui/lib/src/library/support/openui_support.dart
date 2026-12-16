@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_openui/src/library/openui_resolved_theme.dart';
 import 'package:stream_agents_openui/src/view/openui_view_scope.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart' show AIMarkdownBody, AITheme;
+import 'package:stream_agents_ui/stream_agents_ui.dart' show AIMarkdownBody, ConversationTheme, ConversationThemeData;
 import 'package:stream_core_flutter/core.dart';
 
 /// How opaque the accent is where it highlights something, such as a chosen
@@ -217,22 +217,13 @@ class OpenUIMarkdownText extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = OpenUIViewScope.of(context).theme;
     final themed = theme.copyWith(body: style, text: color);
-    final material = Theme.of(context);
-    // The Markdown draws from the SDK's theme, so the OpenUI's tokens go there.
-    return Theme(
-      data: material.copyWith(
-        extensions: [
-          for (final extension in material.extensions.values)
-            if (extension is! AITheme) extension,
-          AITheme(
-            primaryColor: themed.accent,
-            textPrimaryColor: themed.text,
-            textSecondaryColor: themed.secondaryText,
-            borderColor: themed.border,
-            surfaceSubtleColor: themed.subtleFill,
-            assistantTextStyle: themed.body.copyWith(color: themed.text),
-          ),
-        ],
+    // The Markdown draws the agent's reply text from the conversation theme, and the rest from
+    // the Stream theme around, which the view made from the OpenUI's tokens.
+    return ConversationTheme(
+      data: ConversationThemeData(
+        assistantMessageTextStyle: themed.body.copyWith(color: themed.text),
+        assistantMessageLinkColor: themed.accent,
+        assistantMessageTableBorderColor: themed.border,
       ),
       child: AIMarkdownBody(
         data: openUIImagesAsLinks(inline ? openUIEscapeBlockMarkers(data) : data),

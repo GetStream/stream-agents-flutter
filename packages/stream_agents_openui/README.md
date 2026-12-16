@@ -1,7 +1,7 @@
 # OpenUI for Stream Agents
 
 Shows the interactive UI that an agent writes in [OpenUI Lang](https://github.com/thesysdev/openui) 1.0 in its
-replies, through the generative UI of [`stream_agents_ui`](../stream_agents_ui), in your app's `AITheme`.
+replies, through the generative UI of [`stream_agents_ui`](../stream_agents_ui), in your app's `StreamTheme`.
 
 ## Installation
 
@@ -82,7 +82,7 @@ final renderer = OpenUIRenderer(instructions: 'Show places as cards, and plans a
 
 Each level overrides more than the one before, and the rest keeps its defaults:
 
-1. **The app's `AITheme`.** Replies follow its colors, text styles and light and dark mode, with no setup.
+1. **The app's `StreamTheme`.** Replies follow its colors, text styles and light and dark mode, with no setup.
 2. **`OpenUITheme` / `OpenUIThemeData`**: [the look](#the-look) of OpenUI replies alone.
 3. **`OpenUILibrary.replacing` and `removing`**: [draw a component another way, or take it out](#the-components).
 4. **The app's components**: [widgets of your own the agent can place](#the-apps-components).
@@ -183,13 +183,13 @@ out, and reported in debug builds.
 
 ## The look
 
-A reply's OpenUI is drawn from the app's `AITheme` and brightness, so it follows the app's brand and light and dark
-mode: `primaryColor` is the accent, `onPrimaryColor` the text on it, `surfaceSubtleColor` a card, `surfaceColor` what
-is set into a card, and the text, border, error, success and warning colors are the `AITheme` colors of the same
-name. What the `AITheme` leaves unset, and the text styles, spacing and corner radii, are the defaults of Stream's
-design system, which the renderer uses internally. `AITheme` is the only theme an app sets. An `OpenUIThemeData`
-given to the renderer, or an `OpenUITheme` above the conversation, overrides any of its colors, spacing, corner radii
-and text styles; the values it leaves unset still come from the `AITheme`:
+A reply's OpenUI is drawn with the app's `StreamTheme`, the one the rest of the SDK's widgets use, so it follows the
+app's brand and light and dark mode: `accentPrimary` is the accent, `textOnAccent` the text on it,
+`backgroundSurfaceCard` a card, `backgroundSurface` what is set into a card, and the text, border, error, success and
+warning colors, text styles, spacing and corner radii are its tokens. An app without a `StreamTheme` gets the design
+system's defaults for its brightness. An `OpenUIThemeData` given to the renderer, or an `OpenUITheme` above the
+conversation, overrides any of its colors, spacing, corner radii and text styles; the values it leaves unset still
+come from the `StreamTheme`:
 
 ```dart
 final renderer = OpenUIRenderer(

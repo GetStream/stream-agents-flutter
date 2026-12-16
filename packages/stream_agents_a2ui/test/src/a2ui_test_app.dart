@@ -11,7 +11,6 @@ import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
 import 'package:stream_agents_a2ui/src/localization/a2ui_translations.dart';
 import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
 import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 // Shows a surface of [components] and [data], the way a reply shows it, in a
@@ -34,7 +33,6 @@ Future<A2UIProcessor> pumpSurface(
   Brightness brightness = Brightness.light,
   StreamComponentBuilders? builders,
   StreamTheme? streamTheme,
-  AITheme? aiTheme,
   A2UITranslations? translations,
 }) async {
   final processor = A2UIProcessor(catalogs: A2UICatalogs(), onError: errors?.add, onAction: events?.add);
@@ -51,15 +49,13 @@ Future<A2UIProcessor> pumpSurface(
     brightness: brightness,
     builders: builders,
     streamTheme: streamTheme,
-    aiTheme: aiTheme,
   );
   await tester.pumpWidget(translations == null ? app : A2UITranslationsScope(translations: translations, child: app));
   return processor;
 }
 
 // An app that shows [surface] at the top of a box at most [width] wide, under
-// a Stream theme of [brightness], or [streamTheme], and the app's [aiTheme],
-// with the component [builders] of the app, if any.
+// a Stream theme of [brightness], or [streamTheme], with the component [builders] of the app, if any.
 Widget surfaceApp(
   A2UISurface surface, {
   A2UICatalog catalog = A2UICatalog.basic,
@@ -71,15 +67,11 @@ Widget surfaceApp(
   Brightness brightness = Brightness.light,
   StreamComponentBuilders? builders,
   StreamTheme? streamTheme,
-  AITheme? aiTheme,
 }) {
   return MaterialApp(
     theme: ThemeData(
       brightness: streamTheme?.colorScheme.brightness ?? brightness,
-      extensions: [
-        streamTheme ?? StreamTheme(brightness: brightness),
-        ?aiTheme,
-      ],
+      extensions: [streamTheme ?? StreamTheme(brightness: brightness)],
     ),
     builder: (context, child) => StreamComponentFactory(builders: builders ?? StreamComponentBuilders(), child: child!),
     home: Directionality(

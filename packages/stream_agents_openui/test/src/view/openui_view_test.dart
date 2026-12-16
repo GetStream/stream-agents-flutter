@@ -195,49 +195,24 @@ void main() {
     expect(_spinnerTheme(tester).colorScheme.accentPrimary, StreamTheme.dark().colorScheme.accentPrimary);
   });
 
-  testWidgets("the colors an app's AITheme sets reach the design system components inside", (tester) async {
+  testWidgets("an app's dark Stream theme and its brand reach the design system components inside", (tester) async {
     final runtime = testRuntime();
     addTearDown(runtime.dispose);
     const brand = Color(0xFF8E24AA);
     await pumpOpenUI(
       tester,
       runtime,
-      aiTheme: const AITheme(primaryColor: brand),
-      program: '$_card\nq = Query("list", {}, null)',
-    );
-
-    final colors = _spinnerTheme(tester).colorScheme;
-    expect(colors.accentPrimary, brand);
-    // What the AITheme leaves unset stays the Stream theme's.
-    expect(colors.accentError, StreamTheme.light().colorScheme.accentError);
-  });
-
-  testWidgets("an AITheme's brand and dark mode reach the design system components, over an app's own Stream theme", (
-    tester,
-  ) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    const brand = Color(0xFF8E24AA);
-    const red = Color(0xFFFF0000);
-    await pumpOpenUI(
-      tester,
-      runtime,
-      // The app's own dark Stream theme, whose accent and card are red.
-      stream: StreamTheme(
-        colorScheme: StreamColorScheme.dark(accentPrimary: red, backgroundSurfaceCard: red),
-      ),
-      aiTheme: const AITheme(primaryColor: brand),
+      stream: StreamTheme(colorScheme: StreamColorScheme.dark(accentPrimary: brand)),
       program: '$_card\nq = Query("list", {}, null)',
     );
 
     final colors = _spinnerTheme(tester).colorScheme;
     expect(colors.accentPrimary, brand);
     expect(colors.borderActive, brand, reason: "a focused field's outline");
-    expect(colors.textLink, brand);
-    expect(colors.backgroundSurfaceCard, StreamTheme(brightness: Brightness.dark).colorScheme.backgroundSurfaceCard);
+    expect(colors.accentError, StreamColorScheme.dark().accentError);
   });
 
-  testWidgets("the view theme's colors win over the AITheme's", (tester) async {
+  testWidgets("the view theme's colors win over the Stream theme's", (tester) async {
     final runtime = testRuntime();
     addTearDown(runtime.dispose);
     const teal = Color(0xFF008080);
@@ -245,7 +220,7 @@ void main() {
       tester,
       runtime,
       theme: OpenUIThemeData(accent: teal),
-      aiTheme: const AITheme(primaryColor: Color(0xFF8E24AA)),
+      stream: StreamTheme(colorScheme: StreamColorScheme.light(accentPrimary: const Color(0xFF8E24AA))),
       program: '$_card\nq = Query("list", {}, null)',
     );
 
@@ -304,26 +279,14 @@ void main() {
     );
   });
 
-  testWidgets("without a theme, the design system components inside get the design system's defaults", (
-    tester,
-  ) async {
+  testWidgets("without a theme, the design system components inside take the app's Stream theme", (tester) async {
     final runtime = testRuntime();
     addTearDown(runtime.dispose);
     await pumpOpenUI(tester, runtime, program: '$_card\nq = Query("list", {}, null)');
 
     final inside = Theme.of(tester.element(find.byType(StreamLoadingSpinner))).extension<StreamTheme>()!;
-    final outside = StreamTheme(brightness: Brightness.light);
-    for (final color in [
-      (StreamColorScheme c) => c.accentPrimary,
-      (StreamColorScheme c) => c.textPrimary,
-      (StreamColorScheme c) => c.textSecondary,
-      (StreamColorScheme c) => c.backgroundSurfaceCard,
-      (StreamColorScheme c) => c.backgroundSurface,
-      (StreamColorScheme c) => c.borderDefault,
-      (StreamColorScheme c) => c.accentError,
-    ]) {
-      expect(color(inside.colorScheme), color(outside.colorScheme));
-    }
+    final outside = StreamTheme.of(tester.element(find.byType(OpenUIView)));
+    expect(inside.colorScheme, outside.colorScheme);
     expect(inside.spacing, outside.spacing);
     expect(inside.radius, outside.radius);
     expect(inside.textTheme.bodyDefault, outside.textTheme.bodyDefault);

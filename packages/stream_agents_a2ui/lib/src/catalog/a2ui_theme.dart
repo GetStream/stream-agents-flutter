@@ -2,14 +2,12 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_theme_ai_theme.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 /// Overrides for the look of a reply's A2UI: the colors, fonts and corners its
 /// components are drawn with.
 ///
 /// Every field is nullable, and `null` means "use the default", which derives
-/// from the app's `AITheme` and brightness at build time, so one instance
+/// from the app's `StreamTheme` and brightness at build time, so one instance
 /// covers light and dark mode. Without any overrides, A2UI looks like the rest
 /// of the conversation.
 ///
@@ -51,20 +49,6 @@ class A2UIThemeData with Diagnosticable {
     this.controlCornerRadius,
   }) : assert(headings == null || headings.isNotEmpty, 'An A2UIThemeData needs at least one heading style.'),
        headings = headings == null ? null : List.unmodifiable(headings);
-
-  /// The theme of [ai] and [material], with every field set: the look of the
-  /// SDK's own cards, the counterpart of Swift's `A2UITheme(appearance:)`.
-  ///
-  /// Colors come from [ai], body text from [AITheme.assistantTextStyle] (else
-  /// [TextTheme.bodyMedium]), and headings, captions and labels from
-  /// [material]'s [TextTheme]. The text styles have no color, so text takes
-  /// [text], or [secondaryText] for captions. The corner radii are those of
-  /// `stream_agents_ui`'s own cards.
-  ///
-  /// A surface defaults to the look of Stream's design system with the
-  /// [AITheme]'s colors; give this to the renderer's `theme:` to draw it with
-  /// the SDK's card look instead.
-  factory A2UIThemeData.fromAITheme(AITheme ai, ThemeData material) => a2uiThemeDataFromAITheme(ai, material);
 
   /// An [A2UIThemeData] that overrides nothing.
   const A2UIThemeData.empty()
@@ -327,7 +311,7 @@ class A2UIThemeData with Diagnosticable {
 /// Overrides the A2UI theme for the widgets below it.
 ///
 /// A reply's A2UI reads its look from the nearest [A2UITheme], and takes each
-/// value it doesn't set from the app's `AITheme`:
+/// value it doesn't set from the app's `StreamTheme`:
 ///
 /// ```dart
 /// A2UITheme(

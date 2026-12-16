@@ -20,8 +20,8 @@ dependencies:
     sdk: flutter
   # `@internal` and `@immutable` on the package's own types.
   meta: ^1.16.0
-  # The generative-UI host, AITheme, AIMarkdownBody, CodeBlockView and the network image and link
-  # rule of `internal.dart`.
+  # The generative-UI host, AIMarkdownBody, ConversationTheme, CodeBlockView and the link rule of
+  # `internal.dart`.
   stream_agents_ui: ^0.9.0
   # The sort key `@Sort` orders text by, folding case and accents.
   stream_core: ^0.5.2

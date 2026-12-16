@@ -30,9 +30,8 @@ class OpenUIView extends StatelessWidget {
   /// Creates the view of [runtime]'s program.
   ///
   /// The components are drawn with [theme] over the [OpenUITheme] around;
-  /// what neither sets comes from the app's `AITheme` and the design system's
-  /// defaults for the app's brightness. A [StreamTheme] the app has is not
-  /// read.
+  /// what neither sets comes from the app's [StreamTheme], or the design
+  /// system's defaults for the app's brightness when it has none.
   ///
   /// Media loads from the URL [mediaUrl] gives for it; only web links load
   /// unless it is given another function. A link a person taps opens with

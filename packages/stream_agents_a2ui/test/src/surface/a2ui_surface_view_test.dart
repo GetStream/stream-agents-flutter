@@ -170,7 +170,9 @@ void main() {
     expect(_colorOf(tester, 'Ohrid'), StreamTheme.dark().colorScheme.textPrimary);
   });
 
-  testWidgets("the colors an app's AITheme sets reach the surface and its design system components", (tester) async {
+  testWidgets("an app's dark Stream theme and its brand reach the surface and its design system components", (
+    tester,
+  ) async {
     const brand = Color(0xFF8E24AA);
     const ink = Color(0xFF123456);
     await pumpSurface(
@@ -187,68 +189,26 @@ void main() {
           },
         },
       ]),
-      aiTheme: const AITheme(primaryColor: brand, textPrimaryColor: ink),
+      streamTheme: StreamTheme(
+        colorScheme: StreamColorScheme.dark(accentPrimary: brand, textPrimary: ink),
+      ),
     );
 
     expect(_colorOf(tester, 'Ohrid'), ink);
-    final stream = StreamTheme.of(tester.element(find.byType(StreamButton)));
-    expect(stream.colorScheme.accentPrimary, brand);
-    // What the AITheme leaves unset stays the Stream theme's.
-    expect(stream.colorScheme.accentError, StreamTheme.light().colorScheme.accentError);
-  });
-
-  testWidgets("an AITheme's brand and dark mode reach a design system control, over an app's own Stream theme", (
-    tester,
-  ) async {
-    const brand = Color(0xFF8E24AA);
-    const red = Color(0xFFFF0000);
-    await pumpSurface(
-      tester,
-      components: inColumn([
-        {'id': 'label', 'component': 'Text', 'text': 'Send'},
-        {
-          'id': 'button',
-          'component': 'Button',
-          'child': 'label',
-          'action': {
-            'event': {'name': 'send'},
-          },
-        },
-      ]),
-      // The app's own dark Stream theme, whose accent and card are red.
-      streamTheme: StreamTheme(
-        colorScheme: StreamColorScheme.dark(accentPrimary: red, backgroundSurfaceCard: red),
-      ),
-      aiTheme: const AITheme(primaryColor: brand),
-    );
-
     final colors = StreamTheme.of(tester.element(find.byType(StreamButton))).colorScheme;
     expect(colors.accentPrimary, brand);
     expect(colors.borderActive, brand, reason: "a focused field's outline");
-    expect(colors.backgroundSurfaceCard, StreamTheme(brightness: Brightness.dark).colorScheme.backgroundSurfaceCard);
+    expect(colors.accentError, StreamColorScheme.dark().accentError);
   });
 
-  testWidgets("without an AITheme, an app's own Stream theme doesn't restyle the surface", (tester) async {
-    const red = Color(0xFFFF0000);
-    await pumpSurface(
-      tester,
-      components: [
-        {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
-      ],
-      streamTheme: StreamTheme(colorScheme: StreamColorScheme.light(textPrimary: red)),
-    );
-
-    expect(_colorOf(tester, 'Ohrid'), StreamTheme(brightness: Brightness.light).colorScheme.textPrimary);
-  });
-
-  testWidgets("a given theme's values are used instead of the AITheme's", (tester) async {
+  testWidgets("a given theme's values are used instead of the Stream theme's", (tester) async {
     await pumpSurface(
       tester,
       components: [
         {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
       ],
       theme: A2UIThemeData(text: const Color(0xFF123456)),
-      aiTheme: const AITheme(textPrimaryColor: Color(0xFF654321)),
+      streamTheme: StreamTheme(colorScheme: StreamColorScheme.light(textPrimary: const Color(0xFF654321))),
     );
 
     expect(_colorOf(tester, 'Ohrid'), const Color(0xFF123456));

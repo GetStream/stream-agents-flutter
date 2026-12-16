@@ -8,7 +8,6 @@ import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
 import 'package:stream_agents_a2ui/src/surface/a2ui_stream_theme.dart';
 import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
-import 'package:stream_core_flutter/core.dart';
 
 /// Shows one surface of a reply's A2UI: its components from the root down,
 /// each built by its type's builder in [catalog] and drawn with [theme].
@@ -24,10 +23,9 @@ class A2UISurfaceView extends StatelessWidget {
   /// Creates the view of [surface].
   ///
   /// The surface is drawn with [theme] layered over the nearest [A2UITheme],
-  /// and takes each value neither sets from the app's [AITheme] and the
-  /// design system's defaults for the app's brightness, so it follows the
-  /// app's brand and light and dark mode. A [StreamTheme] the app has is not
-  /// read.
+  /// and takes each value neither sets from the app's [StreamTheme], or the
+  /// design system's defaults for the app's brightness when it has none, so
+  /// it follows the app's brand and light and dark mode.
   ///
   /// Media whose URL has a scheme loads from the URL [mediaUrl] gives for it:
   /// an image, a video's poster, a video and an audio clip. Only web links

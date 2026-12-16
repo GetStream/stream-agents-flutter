@@ -30,16 +30,15 @@ Beyond the renames the copy script makes:
 - `lib/src/library/openui_translations.dart`: gains `uiActionUntitled` (`Continue`), which was
   Chat AI's `AITranslations.uiActionUntitled`; `lib/src/view/openui_view.dart` reads it there.
 - `lib/src/view/openui_stream_theme.dart`: gains `openUIStreamThemeOf(context)`, the Stream theme
-  the components are drawn with: the design system's default for the app's Material brightness, with the colors
-  the app's `AITheme` sets over it (accent, text on it, the three text colors, background, card and surface, both
-  borders, error, success and warning). `OpenUIStreamTheme` installs it, restyled by the renderer's theme, around the card's
-  subtree only, in place of any `StreamTheme` the app has, so `AITheme` is the only theme an app sets and an app's
-  own `StreamTheme` (as `flutter_assistant` has) does not reach the cards. A card is `surfaceSubtleColor` and what
-  is set into it `surfaceColor`, as the SDK's own cards. The precedence is the renderer's theme (`theme:`, the
-  nearest `OpenUITheme`), then the `AITheme`, then the design system's defaults. Nothing of `stream_core_flutter` or `stream_core` is exported.
+  the components are drawn with: the app's `StreamTheme` (`StreamTheme.of`), the one the SDK's
+  other widgets use, or the design system's default for the app's brightness when it has none.
+  `OpenUIStreamTheme` installs it, restyled by the renderer's theme, around the card's subtree. The
+  precedence is the renderer's theme (`theme:`, the nearest `OpenUITheme`), then the app's
+  `StreamTheme`. Nothing of `stream_core_flutter` or `stream_core` is exported.
 - `lib/src/library/support/openui_support.dart`: `OpenUIMarkdownText` draws the SDK's
-  `AIMarkdownBody` under an `AITheme` made from the OpenUI's tokens, since the SDK's markdown
-  reads `AITheme` where Chat AI's read the Stream theme.
+  `AIMarkdownBody` under a `ConversationTheme` with the OpenUI's body style, text color, accent
+  (links) and border (tables), since the SDK's markdown takes its text from the conversation theme;
+  the rest comes from the Stream theme `OpenUIStreamTheme` made.
 - `lib/src/library/components/openui_buttons.dart`: an `IconButton` keeps its own size, at the
   start, instead of stretching across a card's column, as on Android; the source's
   `StreamButton.icon` stretched too. Tested in `openui_form_components_test.dart`.
@@ -79,35 +78,26 @@ Beyond the renames the copy script makes:
   has no example app) and draws it in an `AIUIView`; `tel` links are not offered by default (see
   above) in `openui_components_test.dart` and `openui_content_components_test.dart`.
 - Tests: `test/src/openui_renderer_test.dart` (a test host that implements `AIUIHosting`, the
-  link rule, `OpenUITranslations`, the conversation test on `AIUIHost` and `AIUIView`, an
-  `AITheme`'s brand on a card and an `OpenUIThemeData` over it; a `tel` link opens from a button,
+  link rule, `OpenUITranslations`, the conversation test on `AIUIHost` and `AIUIView`, an app's
+  `StreamTheme` brand on a card and an `OpenUIThemeData` over it; a `tel` link opens from a button,
   markdown and a source under an `AIUIHost` whose `linkSchemes` has `tel`),
   `test/src/library/openui_translations_test.dart`.
-- `lib/src/openui_renderer.dart`, `lib/src/library/openui_theme.dart`, `lib/src/view/openui_view.dart`: docs say
-  the defaults come from the `AITheme` and the app's brightness.
-- `test/src/openui_test_app.dart`: `testApp` and `pumpOpenUI` take the app's `aiTheme`; the app's
-  brightness is its `stream` theme's.
-- `test/src/view/openui_view_test.dart`: an `AITheme`'s colors reach the design system's
-  components, an `OpenUIThemeData` wins over them, and an `AITheme`'s brand and dark mode reach
-  them under an app's own red dark `StreamTheme`; without a theme the components get the design
-  system's defaults (the source compared them with the app's `StreamTheme`); the partial text
-  style test reads the installed `StreamTheme` rather than `StreamTheme.of`, which since
-  `stream_core_flutter` 0.5.5 adds the app's Material font.
-- `test/src/library/openui_theme_test.dart`: the spacing and radius token test resolves with
-  `fromData`, since an app's own `StreamTheme` is no longer read.
+- `test/src/view/openui_view_test.dart`: an app's dark `StreamTheme` and its brand reach the
+  design system's components, including a focused field's outline, and an `OpenUIThemeData` wins
+  over them; without a theme the components take the app's `StreamTheme`, compared by its tokens
+  rather than by identity, since `StreamTheme.of` adds the app's Material font since
+  `stream_core_flutter` 0.5.5; the partial text style test reads the installed `StreamTheme`.
 - `test/src/library/components/openui_form_components_test.dart`: `containsSemantics` is
   `isSemantics`, as the deprecation asks.
 - `test/fixtures/README.md`: lists `gallery/`, the source example gallery's programs.
 
-- `lib/src/library/openui_theme.dart`: gains `OpenUIThemeData.fromAITheme(AITheme, ThemeData)`, the SDK's card look,
-  from `openui_theme_ai_theme.dart` (new, a part of it, as in GetStream/Agents#3277 with its own text-style helper,
-  so it returns the same values; tested in `test/src/library/openui_theme_ai_theme_test.dart`). A reply does not
-  default to it: an app passes it as the renderer's `theme:` for that look. The source's
-  `OpenUIThemeData.defaults(StreamTheme)` is the internal top-level `openUIStreamDefaults(StreamTheme)`, so no
-  public signature names a `stream_core_flutter` type; the public docs name none either.
+- `lib/src/library/openui_theme.dart`: the source's `OpenUIThemeData.defaults(StreamTheme)` is the
+  internal top-level `openUIStreamDefaults(StreamTheme)`, so no public signature names a
+  `stream_core_flutter` type; the public docs name none either.
 
-The public API (every name the barrel exports, with each public member's signature) is identical to
-GetStream/Agents#3277's, so either implementation can replace the other without a breaking change.
+The public API is GetStream/Agents#3277's (every name the barrel exports, with each public member's
+signature) but for `OpenUIThemeData.fromAITheme`, which has nothing to read since `AITheme` holds no
+colors: the defaults already come from the app's `StreamTheme`.
 
 ## Stream's design system
 
@@ -123,5 +113,4 @@ only them) depend on `stream_core_flutter` and `stream_core`; `stream_agents_ui`
 design system too.
 
 This is one of two implementations. The other (GetStream/Agents#3277) replaces the design system
-with a private Material 3 control kit, a Material icon table and its own Unicode sort key, and
-themes the cards with `OpenUIThemeData.fromAITheme`.
+with a private Material 3 control kit, a Material icon table and its own Unicode sort key.

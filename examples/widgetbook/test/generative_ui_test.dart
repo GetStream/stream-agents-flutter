@@ -6,8 +6,8 @@ import 'package:stream_agents_widgetbook/support/fixtures.dart';
 
 void main() {
   for (final (name, theme) in [
-    ('light', AITheme.light().toThemeData()),
-    ('dark', AITheme.dark().toThemeData()),
+    ('light', ThemeData(brightness: Brightness.light, extensions: [StreamTheme.light()])),
+    ('dark', ThemeData(brightness: Brightness.dark, extensions: [StreamTheme.dark()])),
   ]) {
     for (final message in [previewA2UIMessage, previewOpenUIMessage]) {
       testWidgets('the ${message.uiDocument!.format} card draws and a tap reaches send, in $name', (
@@ -49,7 +49,7 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: AITheme.light().toThemeData(),
+        theme: ThemeData(extensions: [StreamTheme.light()]),
         home: Scaffold(
           body: PreviewUIHost(
             send: controller.sendUIAction,

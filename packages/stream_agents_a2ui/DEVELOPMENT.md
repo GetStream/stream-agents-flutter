@@ -16,7 +16,7 @@ touches is listed below, so the diff against the source reads as this list.
 
 Host rewiring (the host contract of `stream_agents_ui`, `AIToolDefinition` → `AIUIToolDefinition`, the link rule):
 
-- `lib/stream_agents_a2ui.dart`: library docs name this SDK, its `AIUIHost` example and the `AITheme`'s colors.
+- `lib/stream_agents_a2ui.dart`: library docs name this SDK and its `AIUIHost` example.
 - `lib/src/a2ui_renderer.dart`: `capabilities` takes `AIUIToolDefinition`; docs.
 - `lib/src/engine/a2ui_instructions.dart`: `toolLine` reads `AIUIToolDefinition.inputSchema` (nullable).
 - `lib/src/core/a2ui_adapter.dart`, `lib/src/core/a2ui_catalogs.dart`: `openUrl` no longer checks
@@ -33,26 +33,12 @@ Host rewiring (the host contract of `stream_agents_ui`, `AIToolDefinition` → `
   `stream_core_flutter` themselves (the Chat AI barrel re-exported it); `resolve` reads the Stream theme through
   `a2uiStreamThemeOf`.
 - `lib/src/surface/a2ui_stream_theme.dart`: gains `a2uiStreamThemeOf(context)`, the Stream theme
-  the components are drawn with: the design system's default for the app's Material brightness, with the colors
-  the app's `AITheme` sets over it (accent, text on it, the three text colors, background, card and surface, both
-  borders, error, success and warning). `A2UIStreamTheme` installs it, restyled by the renderer's theme, around the card's
-  subtree only, in place of any `StreamTheme` the app has, so `AITheme` is the only theme an app sets and an app's
-  own `StreamTheme` (as `flutter_assistant` has) does not reach the cards. A card is `surfaceSubtleColor` and what
-  is set into it `surfaceColor`, as the SDK's own cards. The precedence is the renderer's theme (`theme:`, the
-  nearest `A2UITheme`), then the `AITheme`, then the design system's defaults. Nothing of `stream_core_flutter` or `stream_core` is exported.
-- `lib/stream_agents_a2ui.dart`, `lib/src/a2ui_renderer.dart`, `lib/src/catalog/a2ui_theme.dart`,
-  `lib/src/surface/a2ui_surface_view.dart`: docs say the defaults come from the `AITheme` and the app's brightness;
-  the library's builder example reads `AITheme.of(context).borderColor`, not `context.streamColorScheme`.
-- `test/src/a2ui_test_app.dart`: `pumpSurface` and `surfaceApp` take the app's `aiTheme`; the app's brightness is its
-  `streamTheme`'s.
-- `test/src/surface/a2ui_surface_view_test.dart`: an `AITheme`'s colors reach the text and a `StreamButton`, what
-  it leaves unset stays the design system's default, an `A2UIThemeData` value wins over it, an `AITheme`'s brand and
-  dark mode reach the button under an app's own red dark `StreamTheme`, and without an `AITheme` an app's own
-  `StreamTheme` doesn't restyle the surface.
-- `test/src/surface/a2ui_stream_theme_test.dart`: an app's own button theme, spacing and component themes in its
-  `StreamTheme` don't reach a surface (the source checked that they did).
-- `test/src/catalog/basic/a2ui_text_field_test.dart`: the source's two tests that an obscured field takes the app's
-  text input theme are one test that it doesn't.
+  the components are drawn with: the app's `StreamTheme` (`StreamTheme.of`), the one the SDK's other widgets use, or
+  the design system's default for the app's brightness when it has none. `A2UIStreamTheme` installs it, restyled by
+  the renderer's theme, around the card's subtree. The precedence is the renderer's theme (`theme:`, the nearest
+  `A2UITheme`), then the app's `StreamTheme`. Nothing of `stream_core_flutter` or `stream_core` is exported.
+- `test/src/surface/a2ui_surface_view_test.dart`: an app's dark `StreamTheme` and its brand reach the text and a
+  `StreamButton`, including a focused field's outline, and an `A2UIThemeData` value wins over them.
 - `test/src/a2ui_docs_test.dart`: the example app was not copied, so links into `../example` are not followed (a test
   checks they are only the gallery and its assets); the per-component gallery file, `example/pubspec.yaml` and
   `docs/a2ui` checks are gone.
@@ -65,13 +51,9 @@ Host rewiring (the host contract of `stream_agents_ui`, `AIToolDefinition` → `
 - `lib/src/catalog/basic/a2ui_text.dart`, `test/src/surface/a2ui_interactive_accessibility_test.dart`: comments no
   longer name `stream_chat_flutter_ai`.
 
-- `lib/src/catalog/a2ui_theme.dart`: gains `A2UIThemeData.fromAITheme(AITheme, ThemeData)`, the SDK's card look,
-  from `lib/src/catalog/a2ui_theme_ai_theme.dart` (new, as in GetStream/Agents#3277, tested in
-  `test/src/catalog/a2ui_theme_ai_theme_test.dart`). A surface does not default to it: an app passes it as the
-  renderer's `theme:` for that look. Its public docs name no `stream_core_flutter` type.
-
-The public API (every name the barrel exports, with each public member's signature) is identical to
-GetStream/Agents#3277's, so either implementation can replace the other without a breaking change.
+The public API is GetStream/Agents#3277's (every name the barrel exports, with each public member's signature) but
+for `A2UIThemeData.fromAITheme`, which has nothing to read since `AITheme` holds no colors: the defaults already come
+from the app's `StreamTheme`.
 
 New:
 
@@ -87,4 +69,4 @@ depend on `stream_core_flutter` and `stream_core`; `stream_agents_ui`, `stream_a
 stay free of both.
 
 This is one of two implementations. The other (GetStream/Agents#3277) replaces the design system with a private
-Material 3 control kit and themes the cards with `A2UIThemeData.fromAITheme`.
+Material 3 control kit.

@@ -5,13 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart' show StreamTheme;
 
-part 'openui_theme_ai_theme.dart';
-
 /// Gives the OpenUI components below [child] the look in [data]: their
 /// colors, spacing, corner radii and text styles.
 ///
 /// A value [data] leaves `null` takes its default, read from the app's
-/// `AITheme` and brightness, so OpenUI looks like the rest of the conversation
+/// `StreamTheme` and brightness, so OpenUI looks like the rest of the conversation
 /// unless an app changes it:
 ///
 /// ```dart
@@ -47,12 +45,12 @@ class OpenUITheme extends InheritedTheme {
   /// The data of the nearest [OpenUITheme] at [context].
   ///
   /// Never `null`; with no [OpenUITheme] above, every value is `null` and
-  /// takes its default from the app's `AITheme` and brightness. Builders of the components
+  /// takes its default from the app's `StreamTheme` and brightness. Builders of the components
   /// draw with the theme the view resolves from it, and an app that reads
   /// a value resolves it the same way:
   ///
   /// ```dart
-  /// final accent = OpenUITheme.of(context).accent ?? AITheme.of(context).primaryColor;
+  /// final accent = OpenUITheme.of(context).accent ?? context.streamColorScheme.accentPrimary;
   /// ```
   static OpenUIThemeData of(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<OpenUITheme>()?.data ?? const OpenUIThemeData.empty();
@@ -75,7 +73,7 @@ class OpenUITheme extends InheritedTheme {
 /// spacing, the corner radii and the text styles they are drawn with.
 ///
 /// Every field is nullable, and `null` means "use the default", which derives
-/// from the app's `AITheme` and brightness at build time, so one instance
+/// from the app's `StreamTheme` and brightness at build time, so one instance
 /// covers light and dark mode.
 ///
 /// ```dart
@@ -161,26 +159,6 @@ class OpenUIThemeData with Diagnosticable {
       caption = null,
       code = null,
       metric = null;
-
-  /// The theme of [ai] and [material]: the look of the SDK's own cards, the
-  /// counterpart of Swift's `OpenUITheme(appearance:)`: every value set but
-  /// [chartPalette], which a chart then takes from its own theme.
-  ///
-  /// The colors are [ai]'s, and what [ai] leaves unset is [AITheme.light]'s
-  /// or [AITheme.dark]'s, by [material]'s brightness: pass
-  /// `AITheme.of(context)` for the one the SDK's views draw with. The body
-  /// style is [AITheme.assistantTextStyle], the other text styles
-  /// [material]'s [TextTheme], all without their colors. The spacing and
-  /// corner radii are those of the SDK's own cards.
-  ///
-  /// A reply defaults to the look of Stream's design system with the
-  /// [AITheme]'s colors; give this to the renderer's `theme:` to draw it with
-  /// the SDK's card look instead:
-  ///
-  /// ```dart
-  /// OpenUIThemeData.fromAITheme(AITheme.of(context), Theme.of(context)).copyWith(cornerRadius: 4)
-  /// ```
-  factory OpenUIThemeData.fromAITheme(AITheme ai, ThemeData material) => _fromAITheme(ai, material);
 
   /// The color of links, selected controls and primary buttons.
   ///

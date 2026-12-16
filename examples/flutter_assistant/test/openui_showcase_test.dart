@@ -4,7 +4,6 @@ import 'package:flutter_assistant/brand_theme.dart';
 import 'package:flutter_assistant/trip_components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
-import 'package:stream_core_flutter/core.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
 
 AIMessage _reply(String id, AIUIDocument document) => AIMessage(

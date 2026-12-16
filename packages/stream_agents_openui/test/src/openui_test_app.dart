@@ -5,7 +5,6 @@ import 'package:stream_agents_openui/src/library/openui_library.dart';
 import 'package:stream_agents_openui/src/library/openui_theme.dart';
 import 'package:stream_agents_openui/src/view/openui_view.dart';
 import 'package:stream_agents_openui/src/view/openui_view_scope.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart' show AITheme;
 import 'package:stream_core_flutter/core.dart';
 
 import 'core/runtime/fake_timers.dart';
@@ -23,9 +22,9 @@ OpenUIRuntime testRuntime({OpenUILibrary? library, FakeTools? tools}) {
 }
 
 /// [child] in an app of [stream]'s brightness (light by default), with
-/// [stream] as the app's own Stream theme, the app's [aiTheme] and, when
-/// given, the app's [builders] for the design system's components.
-Widget testApp(Widget child, {StreamTheme? stream, AITheme? aiTheme, StreamComponentBuilders? builders}) {
+/// [stream] as the app's own Stream theme and, when given, the app's
+/// [builders] for the design system's components.
+Widget testApp(Widget child, {StreamTheme? stream, StreamComponentBuilders? builders}) {
   Widget body = Align(
     alignment: Alignment.topLeft,
     child: SizedBox(width: 360, child: child),
@@ -34,7 +33,7 @@ Widget testApp(Widget child, {StreamTheme? stream, AITheme? aiTheme, StreamCompo
   return MaterialApp(
     theme: ThemeData(
       brightness: stream?.colorScheme.brightness ?? Brightness.light,
-      extensions: [stream ?? StreamTheme.light(), ?aiTheme],
+      extensions: [stream ?? StreamTheme.light()],
     ),
     home: Material(child: body),
   );
@@ -51,7 +50,6 @@ Future<void> pumpOpenUI(
   OpenUIThemeData? theme,
   OpenUIOpenLink? onOpenLink,
   StreamTheme? stream,
-  AITheme? aiTheme,
   StreamComponentBuilders? builders,
 }) async {
   if (program != null) runtime.update(program, isStreaming: isStreaming);
@@ -59,7 +57,6 @@ Future<void> pumpOpenUI(
     testApp(
       OpenUIView(runtime: runtime, library: library ?? OpenUILibrary.chat, theme: theme, onOpenLink: onOpenLink),
       stream: stream,
-      aiTheme: aiTheme,
       builders: builders,
     ),
   );

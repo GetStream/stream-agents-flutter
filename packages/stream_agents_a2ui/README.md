@@ -1,7 +1,7 @@
 # A2UI for Stream Agents
 
 Show the interactive UI an agent writes in [A2UI](https://a2ui.org) 1.0 in its replies: cards, forms, lists, buttons and
-more, drawn in your app's `AITheme`, in light and dark.
+more, drawn in your app's `StreamTheme`, in light and dark.
 
 This package is a renderer for the generative UI of [`stream_agents_ui`](../stream_agents_ui). When the person taps a
 button, the agent gets it as their next message.
@@ -141,13 +141,13 @@ cases.
 
 ## Theming
 
-A reply is drawn from your app's `AITheme` and brightness, so a card follows the app's brand and light and dark mode
-with no setup: `primaryColor` is the accent, `onPrimaryColor` the text on it, `surfaceSubtleColor` a card,
-`surfaceColor` what is set into a card, and the text, border, error, success and warning colors are the `AITheme`
-colors of the same name. What the `AITheme` leaves unset, and the text styles, spacing and corner radii, are the
-defaults of Stream's design system, which the renderer uses internally. `AITheme` is the only theme an app sets.
+A reply is drawn with your app's `StreamTheme`, the one the rest of the SDK's widgets use, so a card follows the app's
+brand and light and dark mode with no setup: `accentPrimary` is the accent, `textOnAccent` the text on it,
+`backgroundSurfaceCard` a card, `backgroundSurface` what is set into a card, and the text, border, error and warning
+colors, text styles, spacing and corner radii are its tokens. An app without a `StreamTheme` gets the design system's
+defaults for its brightness.
 
-Override any value with an `A2UIThemeData`; what you leave unset still comes from the `AITheme`.
+Override any value with an `A2UIThemeData`; what you leave unset still comes from the `StreamTheme`.
 
 ```dart
 final renderer = A2UIRenderer(theme: A2UIThemeData(accent: const Color(0xFFE65100), cornerRadius: 8));

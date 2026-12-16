@@ -97,8 +97,7 @@ AgentTool _tool(
 }) => AgentTool(
   name: name,
   description: 'The $name.',
-  parameters: const {'type': 'object'},
-  run: (arguments) async {
+  run: (arguments) {
     ran?.add(name);
     return run == null ? '{}' : run(arguments);
   },
@@ -424,13 +423,11 @@ void main() {
               {
                 'name': 'contacts',
                 'description': 'The contacts.',
-                'inputSchema': {'type': 'object'},
                 'annotations': {'readOnlyHint': false},
               },
               {
                 'name': 'weather',
                 'description': 'The weather.',
-                'inputSchema': {'type': 'object'},
                 'annotations': {'readOnlyHint': true},
               },
             ],

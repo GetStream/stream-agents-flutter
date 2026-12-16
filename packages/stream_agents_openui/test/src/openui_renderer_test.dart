@@ -284,25 +284,22 @@ void main() {
       Color buttonColor(WidgetTester tester) =>
           StreamTheme.of(tester.element(find.byType(StreamButton))).colorScheme.accentPrimary;
 
-      Future<void> pumpUnder(WidgetTester tester, OpenUIRenderer renderer, AITheme aiTheme) async {
+      final branded = StreamTheme(colorScheme: StreamColorScheme.light(accentPrimary: brand));
+      Future<void> pumpUnder(WidgetTester tester, OpenUIRenderer renderer) async {
         final engine = renderer.createEngine(_Host());
         addTearDown(engine.dispose);
-        await tester.pumpWidget(testApp(engine.view(_doc(program), 'r1')!, aiTheme: aiTheme));
+        await tester.pumpWidget(testApp(engine.view(_doc(program), 'r1')!, stream: branded));
       }
 
-      testWidgets("draws with the app's AITheme without a theme of its own", (tester) async {
-        await pumpUnder(tester, OpenUIRenderer(), AITheme.brand(primary: brand));
+      testWidgets("draws with the app's Stream theme without a theme of its own", (tester) async {
+        await pumpUnder(tester, OpenUIRenderer());
 
         expect(buttonColor(tester), brand);
       });
 
-      testWidgets('draws with its own theme over the AITheme', (tester) async {
+      testWidgets("draws with its own theme over the app's Stream theme", (tester) async {
         const red = Color(0xFFFF0000);
-        await pumpUnder(
-          tester,
-          OpenUIRenderer(theme: OpenUIThemeData(accent: red)),
-          AITheme.brand(primary: brand),
-        );
+        await pumpUnder(tester, OpenUIRenderer(theme: OpenUIThemeData(accent: red)));
 
         expect(buttonColor(tester), red);
       });
