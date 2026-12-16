@@ -58,8 +58,11 @@ class SuggestionCardDeck extends StatefulWidget {
   /// The suggestions, the first in front of the folded stack.
   final List<SuggestionCard> cards;
 
-  /// Called with a card whose button is tapped, such as to send its [SuggestionCard.prompt] or put
-  /// it in a composer.
+  /// Called with a card picked from the open deck, by a tap on it or its button, such as to put
+  /// its [SuggestionCard.prompt] in a composer.
+  ///
+  /// The card stays picked, with the header and the other cards faded, until the deck closes. To
+  /// send the prompt right away instead, give the deck a [controller] and collapse it here.
   final ValueChanged<SuggestionCard> onSelect;
 
   /// Shown above the cards, centred with the folded stack, and at the top of the open list.
@@ -70,7 +73,7 @@ class SuggestionCardDeck extends StatefulWidget {
   ///
   /// While it's true, the cards can't be tapped or dragged, and an open list scrolls back to the
   /// top. The deck stays open, though: [controller] doesn't change, so the list is still there
-  /// when the person stops writing.
+  /// when the person stops writing. A picked card's list can still be pulled down to fold it.
   final bool isComposing;
 
   /// Whether the deck is open as a list. The deck expands and collapses it as a tap or a finger
@@ -146,7 +149,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     reverseDuration: const Duration(milliseconds: 300),
   );
   late final _othersHidden = CurvedAnimation(parent: _othersFade, curve: Curves.easeOut);
-  // The card whose button was tapped, kept until the deck closes.
+  // The card picked, by a tap on it or its button, kept until the deck closes.
   String? _pickedId;
   // The picked card, or the one going back to its place in the list once the deck closes.
   String? _movingId;
@@ -157,6 +160,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     _settlingOpen = _controller.isExpanded;
     _controller.addListener(_onExpansionChanged);
     _progress.addListener(_followFold);
+    _pick.addListener(_settleReturn);
   }
 
   @override
@@ -213,7 +217,8 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
   }
 
   void _select(SuggestionCard card) {
-    if (_pickedId != null) return;
+    // Also while the card picked last is still going back to its place, which it would jump to.
+    if (_pickedId != null || _movingId != null) return;
     setState(() => _pickedId = _movingId = card.id);
     _animatePick(1);
     _othersFade.forward();
@@ -247,6 +252,14 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
             if (target == 0 && _pickedId == null && mounted) setState(() => _movingId = null);
           }),
     );
+  }
+
+  // The spring takes twice as long to settle as to look settled, and the card takes no new pick
+  // until it is back, so it is let go once it is close enough that the rest can't be seen.
+  void _settleReturn() {
+    if (_pickedId != null || _movingId == null || _pick.value > 0.02) return;
+    setState(() => _movingId = null);
+    _pick.value = 0;
   }
 
   void _followFold() {
@@ -327,7 +340,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     if (notification is ScrollUpdateNotification &&
         notification.dragDetails != null &&
         _controller.isExpanded &&
-        !widget.isComposing) {
+        (_pickedId != null || !widget.isComposing)) {
       final travel = _geometry.travel;
       if (pull > 0) {
         // From where the deck is, which may be still on its way open.
@@ -361,6 +374,9 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     final insetBottom = metrics.padding.bottom + metrics.viewInsets.bottom;
     final expanded = _controller.isExpanded;
     final picked = _pickedId != null;
+    // A picked card fills the composer, which makes the person composing, yet the list is still
+    // theirs to pull down.
+    final pullable = expanded && (picked || !widget.isComposing);
     final cards = widget.cards;
     assert(
       cards.map((card) => card.id).toSet().length == cards.length,
@@ -375,7 +391,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
           onNotification: _onScroll,
           // Closes the open list for those who can't pull it down.
           child: Semantics(
-            onDismiss: expanded && (picked || !widget.isComposing) ? _controller.collapse : null,
+            onDismiss: pullable ? _controller.collapse : null,
             child: GestureDetector(
               onVerticalDragStart: expanded || widget.isComposing ? null : _onLiftStart,
               onVerticalDragUpdate: expanded || widget.isComposing ? null : _onLiftUpdate,
@@ -384,7 +400,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
               // each time it is laid out: the deck relays out as a pull closes it.
               child: CustomScrollView(
                 controller: _scroll,
-                physics: expanded && !widget.isComposing
+                physics: pullable
                     ? _PullToFoldPhysics(onRelease: _onListRelease)
                     : const NeverScrollableScrollPhysics(),
                 slivers: [

@@ -41,8 +41,8 @@ class SuggestionCard {
   /// The label of the open card's button, such as "Check my calendar".
   final String actionTitle;
 
-  /// What to ask the agent. [SuggestionCardDeck.onSelect] hands the card back when its button is
-  /// tapped, so send it or put it in a composer from there.
+  /// What to ask the agent. [SuggestionCardDeck.onSelect] hands the card back when it is picked, so
+  /// put it in a composer or send it from there.
   final String prompt;
 
   @override

@@ -584,6 +584,11 @@ class _SessionViewStateState extends State<_SessionViewState> {
     if (oldWidget.deck != widget.deck) {
       (oldWidget.deck ?? _ownDeck)?.removeListener(_unpickOnClose);
       _deck.addListener(_unpickOnClose);
+      // The deck lets the pick go when the new one is closed, so the prompt goes too: after this
+      // build, as clearing the composer rebuilds whatever else listens to it.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _unpickOnClose();
+      });
     }
   }
 

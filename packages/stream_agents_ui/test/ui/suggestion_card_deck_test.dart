@@ -180,11 +180,16 @@ void main() {
     await tester.tap(find.text('Summarize inbox'));
     await tester.pumpAndSettle();
     expect(preview.composer.text, 'Catch me up on my inbox');
+    expect(
+      FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<MessageComposer>(),
+      isNotNull,
+    );
     expect(controller.isExpanded, isTrue);
     expect(sent, isEmpty);
 
-    controller.collapse();
+    await tester.fling(find.byType(SuggestionCardDeck), const Offset(0, 500), 2000);
     await tester.pumpAndSettle();
+    expect(controller.isExpanded, isFalse);
     expect(preview.composer.text, isEmpty);
 
     controller.expand();
@@ -192,5 +197,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.isExpanded, isFalse);
     expect(find.byType(SuggestionCardDeck), findsNothing);
+  });
+
+  testWidgets('in AgentSessionView, a changed prompt stays when the deck closes', (tester) async {
+    final preview = AgentSessionController.preview(onSend: (_) async => 'On it.');
+    addTearDown(preview.dispose);
+    final controller = ExpansibleController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentSessionView(
+            controller: preview,
+            suggestionCards: cards,
+            suggestionCardsController: controller,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Summarize inbox'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Catch me up on my work inbox');
+    controller.collapse();
+    await tester.pumpAndSettle();
+
+    expect(preview.composer.text, 'Catch me up on my work inbox');
   });
 }
