@@ -39,8 +39,9 @@
   longer than the router's 30 seconds, such as a tool that waits for a person's approval.
 - A request refused with a 403 `wrong_region`, as the hosted router refuses an app kept in one
   geography that came in through another, is sent once more to the region the router names, and
-  every request and socket after it goes straight there. Only a backend on `Backend.defaultUrl`
-  moves; one set to `Backend.regionUrl` gets the error back.
+  every request and socket after it goes straight there. A request sent again with a fresh token
+  after a 401 is followed the same way. Only a backend on `Backend.defaultUrl` moves; one set to
+  `Backend.regionUrl` gets the error back.
 
 ## 0.9.0
 
