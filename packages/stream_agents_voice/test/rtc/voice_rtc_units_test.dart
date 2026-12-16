@@ -324,6 +324,13 @@ void main() {
       },
     );
 
+    test('liveCaptionTurn leaves out the turns from before the call', () {
+      final written = _agentTurn('chat-1', 'Written before the call');
+      final spoken = _agentTurn('call-1', 'Said on the call');
+      expect(liveCaptionTurn([written], excluding: {'chat-1'}), isNull);
+      expect(liveCaptionTurn([written, spoken], excluding: {'chat-1'}), spoken);
+    });
+
     test(
       'VoiceCaptionTracker slices sentences, paces agent speech, flushes, lingers, and resets',
       () {

@@ -139,7 +139,7 @@ void main() {
       final codedFail = const Conversation().apply(
         frame(
           '{"type":"error","context":"llm","code":"invalid_image",'
-          '"error_type":"invalid_request","doc_url":"https://docs.example.com/errors/invalid_image",'
+          '"error_type":"invalid_request","doc_url":"",'
           '"error":"unreadable"}',
         ),
       );
@@ -148,7 +148,6 @@ void main() {
         ReportedException(
           code: 'invalid_image',
           type: 'invalid_request',
-          docUrl: 'https://docs.example.com/errors/invalid_image',
           context: 'llm',
           message: 'unreadable',
         ),

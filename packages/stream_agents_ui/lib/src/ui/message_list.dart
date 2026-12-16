@@ -11,6 +11,7 @@ import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_markdown_body.dart';
 import 'ai_markdown_image_loading.dart';
+import 'ai_reply_actions_view.dart';
 import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
@@ -19,6 +20,25 @@ import 'conversation_theme.dart';
 import 'session_empty_state.dart';
 import 'tool_calls_panel.dart';
 import 'user_message_item.dart';
+
+/// What a [MessageList] offers the person to do with its replies, besides copying and sharing
+/// them.
+///
+/// ```dart
+/// MessageList(controller: controller, actions: {MessageListAction.rate})
+/// ```
+enum MessageListAction {
+  /// Asking the latest reply's question again, which the agent answers after the latest reply.
+  /// Offered while the session can send and the agent is not answering, and not for a question with
+  /// attachments, which asking again would leave out.
+  regenerate,
+
+  /// Rating replies, on this device: the router keeps no ratings.
+  rate;
+
+  /// Every action.
+  static const all = {regenerate, rate};
+}
 
 /// Top-down AI conversation transcript bound directly to an [AgentSessionController].
 ///
@@ -47,6 +67,7 @@ class MessageList extends StatefulWidget {
     this.onTapLink,
     this.showToolCalls = true,
     this.showReplyActions = true,
+    this.actions = const {MessageListAction.rate},
     this.footer,
     this.emptyContent,
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -85,7 +106,7 @@ class MessageList extends StatefulWidget {
   assistantMessageBuilder;
 
   /// Optional custom builder replacing the default `AIReplyActionsView`.
-  final Widget Function(BuildContext context, AIMessage message)? replyActionsBuilder;
+  final Widget Function(BuildContext context, ReplyActionsOptions options)? replyActionsBuilder;
 
   /// Optional share callback invoked when the user taps Share on an assistant reply.
   final ValueChanged<AIMessage>? onShare;
@@ -101,6 +122,11 @@ class MessageList extends StatefulWidget {
 
   /// Whether to display reply action bars under finished assistant messages. Defaults to `true`.
   final bool showReplyActions;
+
+  /// What the replies offer besides copying and sharing them, such as
+  /// [MessageListAction.regenerate]. Rating by default. A [replyActionsBuilder] receives them as
+  /// [ReplyActionsOptions.actions].
+  final Set<MessageListAction> actions;
 
   /// Optional footer widget displayed beneath the latest turn (or empty state).
   final Widget? footer;
@@ -133,16 +159,23 @@ class _MessageListState extends State<MessageList> {
   /// Cached built widgets for completed turns and unchanged messages so streaming tokens only
   /// rebuild the actively generating message.
   final _turnCache = <String, ({AIMessage? user, List<AIMessage> replies, Widget widget})>{};
-  final _messageCache = <String, ({AIMessage message, bool isPending, Widget widget})>{};
+  final _messageCache =
+      <
+        String,
+        ({AIMessage message, bool isPending, bool isLatest, bool regenerates, Widget widget})
+      >{};
 
   String? _anchorTurnId;
   String? _lastTurnId;
   var _scrollGeneration = 0;
 
+  // The controller itself for [AgentSessionController.canSend], which regenerate follows.
   Listenable _buildTranscriptListenable(AgentSessionController ctrl) => Listenable.merge([
+    ctrl,
     ctrl.messages,
     ctrl.pendingMessage,
     ctrl.status,
+    ctrl.isOpening,
     ctrl.isLoadingOlderMessages,
   ]);
 
@@ -204,7 +237,8 @@ class _MessageListState extends State<MessageList> {
       oldWidget.onAttachmentTap != widget.onAttachmentTap ||
       oldWidget.onTapLink != widget.onTapLink ||
       oldWidget.showToolCalls != widget.showToolCalls ||
-      oldWidget.showReplyActions != widget.showReplyActions;
+      oldWidget.showReplyActions != widget.showReplyActions ||
+      !setEquals(oldWidget.actions, widget.actions);
 
   void _clearCaches() {
     _turnCache.clear();
@@ -342,17 +376,30 @@ class _MessageListState extends State<MessageList> {
             onAttachmentTap: widget.onAttachmentTap,
           ),
     );
-    _messageCache[userMsg.id] = (message: userMsg, isPending: isPending, widget: built);
+    _messageCache[userMsg.id] = (
+      message: userMsg,
+      isPending: isPending,
+      isLatest: false,
+      regenerates: false,
+      widget: built,
+    );
     return built;
   }
 
   Widget _cachedAssistantMessage(
     BuildContext context,
     AIMessage reply,
-    AgentSessionController ctrl,
-  ) {
+    AgentSessionController ctrl, {
+    bool isLatest = false,
+    bool regenerates = false,
+  }) {
     final cached = _messageCache[reply.id];
-    if (cached != null && cached.message == reply) return cached.widget;
+    if (cached != null &&
+        cached.message == reply &&
+        cached.isLatest == isLatest &&
+        cached.regenerates == regenerates) {
+      return cached.widget;
+    }
 
     final defaultView = AssistantMessageItem(
       message: reply,
@@ -365,16 +412,65 @@ class _MessageListState extends State<MessageList> {
       useDollarDelimitersForMath: widget.useDollarDelimitersForMath,
       showToolCalls: widget.showToolCalls,
       showReplyActions: widget.showReplyActions,
-      replyActionsBuilder: widget.replyActionsBuilder,
+      replyActionsBuilder: (context, options) => _replyActions(
+        context,
+        reply,
+        ctrl,
+        rating: options.actions?.rating,
+        isLatest: isLatest,
+        regenerates: regenerates,
+      ),
       onShare: widget.onShare == null ? null : () => widget.onShare!(reply),
       onAttachmentTap: widget.onAttachmentTap,
       onTapLink: widget.onTapLink,
     );
     final inner = widget.assistantMessageBuilder?.call(context, reply, defaultView) ?? defaultView;
     final built = KeyedSubtree(key: ValueKey<String>(reply.id), child: inner);
-    _messageCache[reply.id] = (message: reply, isPending: false, widget: built);
+    _messageCache[reply.id] = (
+      message: reply,
+      isPending: false,
+      isLatest: isLatest,
+      regenerates: regenerates,
+      widget: built,
+    );
     return built;
   }
+
+  Widget _replyActions(
+    BuildContext context,
+    AIMessage reply,
+    AgentSessionController ctrl, {
+    required AIMessageRating? rating,
+    required bool isLatest,
+    required bool regenerates,
+  }) {
+    final rates = widget.actions.contains(MessageListAction.rate);
+    final replyActions = rates || regenerates
+        ? AIReplyActions(
+            rating: rates ? rating : null,
+            onRegenerate: regenerates ? () => unawaited(ctrl.regenerate(reply)) : null,
+            onRate: rates ? (rating) => unawaited(ctrl.rate(reply, rating)) : null,
+          )
+        : null;
+    if (widget.replyActionsBuilder case final custom?) {
+      return custom(
+        context,
+        ReplyActionsOptions(message: reply, isLatestReply: isLatest, actions: replyActions),
+      );
+    }
+    return AIReplyActionsView(
+      text: reply.text,
+      rating: replyActions?.rating,
+      onRate: replyActions?.onRate,
+      onShare: widget.onShare == null ? null : () => widget.onShare!(reply),
+      onRegenerate: replyActions?.onRegenerate,
+    );
+  }
+
+  /// Whether [question] can be asked again: it has text, and nothing attached, which asking again
+  /// would not send.
+  static bool _asksAgain(AIMessage? question) =>
+      question != null && question.text.trim().isNotEmpty && question.attachments.isEmpty;
 
   Widget _buildTurnWidget(
     BuildContext context,
@@ -383,6 +479,7 @@ class _MessageListState extends State<MessageList> {
     required double minLatestHeight,
     required bool showThinkingIndicator,
     required Widget? footer,
+    bool isAnswering = false,
   }) {
     final ctrl = widget.controller;
     final key = _turnKeys.putIfAbsent(turn.id, GlobalKey.new);
@@ -418,6 +515,7 @@ class _MessageListState extends State<MessageList> {
       return built;
     }
 
+    final lastReply = turn.replies.where((reply) => reply.hasVisibleContent).lastOrNull;
     Widget column = KeyedSubtree(
       key: key,
       child: Column(
@@ -428,7 +526,19 @@ class _MessageListState extends State<MessageList> {
           if (turn.user case final userMsg?)
             _cachedUserMessage(context, userMsg, isPending: turn.isPending),
           for (final reply in turn.replies)
-            if (reply.hasVisibleContent) _cachedAssistantMessage(context, reply, ctrl),
+            if (reply.hasVisibleContent)
+              _cachedAssistantMessage(
+                context,
+                reply,
+                ctrl,
+                isLatest: widget.replyActionsBuilder != null && reply == lastReply,
+                regenerates:
+                    widget.actions.contains(MessageListAction.regenerate) &&
+                    !isAnswering &&
+                    ctrl.canSend &&
+                    _asksAgain(turn.user) &&
+                    reply == lastReply,
+              ),
           if (showThinkingIndicator) const AITypingIndicatorView(),
           ?footer,
         ],
@@ -593,6 +703,7 @@ class _MessageListState extends State<MessageList> {
                         isLatest: isLatest,
                         minLatestHeight: minLatestHeight,
                         showThinkingIndicator: showThinking,
+                        isAnswering: status.isAnswering,
                         footer: isLatest ? widget.footer : null,
                       );
                     },

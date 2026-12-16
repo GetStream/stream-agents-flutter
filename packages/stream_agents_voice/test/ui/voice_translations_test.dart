@@ -309,6 +309,18 @@ void main() {
       expect(reported('concurrency_limited'), 'Too many requests. Try again in a moment.');
     });
 
+    test('says to wait when the router refuses with a 429', () {
+      expect(
+        voiceFailureMessage(
+          const RouterException(429, 'concurrency limited', code: 'concurrency_limited'),
+          english,
+        ),
+        'Too many requests. Try again in a moment.',
+      );
+      const forbidden = RouterException(403, 'forbidden');
+      expect(voiceFailureMessage(forbidden, english), forbidden.message);
+    });
+
     test('says the device is offline', () {
       expect(
         voiceFailureMessage(const TransportException('failed host lookup'), english),

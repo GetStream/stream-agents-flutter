@@ -69,6 +69,8 @@ Row(
   `AITranslations.of(context)`.
 - Photos that could not be read fail the send with `UnreadablePhotosException`, said with
   `AITranslations.photosNotRead`, rather than a `ConfigurationException`.
+- `replyActionsBuilder` on `MessageList`, `AgentSessionView` and `AssistantMessageItem` builds from
+  `ReplyActionsOptions`: the reply, whether it is the latest, and its `AIReplyActions`.
 - A question that failed to send stays shown with the error, rather than going back to the
   composer: Retry sends it again and Dismiss takes it back. One whose photos could not be read
   offers no Retry, and Dismiss puts it back in the composer without those photos.
@@ -140,6 +142,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
+- `actions` on `MessageList` and `AgentSessionView`: `MessageListAction.rate`, on by default, and
+  `MessageListAction.regenerate`, which asks the latest reply's question again while the session
+  can send and the agent is not answering, for a question with no attachments.
 - The error banner above the composer has a Dismiss button, `AITranslations.dismiss`, for a failed
   send, the agent failing to answer, a failed load of older messages, and a new conversation that
   failed to open while a question waited, which the next send opens again. An existing
@@ -195,6 +200,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   rather than "Allow … ?".
 - A reply's Markdown loads no image unless `imageLoading` allows it: each other one shows as an
   "Image: …" link to its address, or as text when that is not a web address.
+- `AIReplyActionsView` shows regenerate before the thumbs, and "Copied" for 1.5 seconds.
 - `StreamAgentsFlutter.ensureInitialized()` registers the device's IANA zone, read with
   `flutter_timezone`, so sessions are opened in it unless the app names another.
 
@@ -207,6 +213,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Photos scrolled to the side of `MessageComposer`'s field go under its rounded corners and edge, rather than over them.
 - `MessageComposer` shows a photo added with `ComposerAttachment.fromLoader`, rather than a placeholder, and reads it once for both the preview and the send. A read that fails is tried again.
 - Photos in a sent message are decoded near the size they're shown, and one that can't be decoded shows a placeholder. Photos from a URL are cached.
+- With `showToolCalls: false`, a tool's sign-in that failed or expired still shows in the reply,
+  so the person can try it again.
 
 ## 0.9.0
 

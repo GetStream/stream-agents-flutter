@@ -214,6 +214,10 @@ final class VoiceSession {
   VoiceSpeakerTracker? _speakerTracker;
   VoiceCaptionTracker? _captionTracker;
   VoiceSpeaker? _speaker;
+
+  /// IDs of the turns that existed when this device started joining the call; [caption] skips
+  /// them.
+  Set<String> _turnsBeforeCall = const {};
   Timer? _meter;
 
   /// Joins the call from this device.
@@ -258,6 +262,9 @@ final class VoiceSession {
     }
     _phase = next;
     final generation = next.generation;
+    // Before the join rather than once joined: the agent greets once this device is in the call,
+    // which can be before `join` returns.
+    _turnsBeforeCall = {for (final turn in session.turns) turn.id};
     Object? error;
     video.Call? dialed;
     video.Call? published;
@@ -621,7 +628,7 @@ final class VoiceSession {
       if (_caption case final caption?) {
         final tracker = _captionTracker ??= VoiceCaptionTracker(elapsed: () => _clock.elapsed);
         caption.value = tracker.update(
-          turn: session.turns.lastOrNull,
+          turn: liveCaptionTurn(session.turns, excluding: _turnsBeforeCall),
           agentIsAudible: agentIsAudible,
           agentIsAnswering: switch (session.state) {
             Responding() || Working() => true,
