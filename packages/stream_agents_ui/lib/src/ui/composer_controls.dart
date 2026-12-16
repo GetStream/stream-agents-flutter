@@ -8,7 +8,8 @@ import 'ai_translations.dart';
 
 /// The composer's send button, which turns into a stop button while the agent replies.
 ///
-/// Stop while [isGenerating], send when [canSend], and nothing otherwise.
+/// Stop while [isGenerating], send when [canSend], a disabled send while [isWaiting], and nothing
+/// otherwise.
 @internal
 class ComposerActionButton extends StatelessWidget {
   const ComposerActionButton({
@@ -19,6 +20,7 @@ class ComposerActionButton extends StatelessWidget {
     required this.foregroundColor,
     required this.onSend,
     required this.onStop,
+    this.isWaiting = false,
   });
 
   final bool isGenerating;
@@ -27,32 +29,40 @@ class ComposerActionButton extends StatelessWidget {
   final Color foregroundColor;
   final VoidCallback onSend;
   final VoidCallback onStop;
+  final bool isWaiting;
 
   @override
   Widget build(BuildContext context) {
-    if (!isGenerating && !canSend) return const SizedBox.shrink();
+    final waiting = isWaiting && !isGenerating;
+    if (!isGenerating && !canSend && !waiting) return const SizedBox.shrink();
+    final colors = context.streamColorScheme;
+    final label = isGenerating
+        ? AITranslations.of(context).stopGenerating
+        : AITranslations.of(context).sendMessage;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 4, 5, 5),
+      padding: const EdgeInsetsDirectional.fromSTEB(0, 6, 6, 6),
       child: Semantics(
         button: true,
-        label: isGenerating
-            ? AITranslations.of(context).stopGenerating
-            : AITranslations.of(context).sendMessage,
-        child: Material(
-          color: color,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: isGenerating ? onStop : onSend,
-            child: SizedBox.square(
-              dimension: 36,
-              child: Center(
-                child: Icon(
-                  isGenerating
-                      ? context.streamIcons.recordingStopFill
-                      : context.streamIcons.arrowUp,
-                  size: 20,
-                  color: foregroundColor,
+        label: label,
+        child: Tooltip(
+          message: label,
+          excludeFromSemantics: true,
+          child: Material(
+            color: waiting ? colors.backgroundDisabled : color,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: waiting ? null : (isGenerating ? onStop : onSend),
+              child: SizedBox.square(
+                dimension: 36,
+                child: Center(
+                  child: Icon(
+                    isGenerating
+                        ? context.streamIcons.recordingStopFill
+                        : context.streamIcons.arrowUp,
+                    size: 20,
+                    color: waiting ? colors.textDisabled : foregroundColor,
+                  ),
                 ),
               ),
             ),

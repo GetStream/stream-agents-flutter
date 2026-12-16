@@ -444,7 +444,7 @@ void main() {
           ),
         );
 
-        // 500 full error envelope with docUrl and requestId.
+        // 500 full error envelope with requestId.
         router.answer(
           'GET /v1/agents/sessions/s1',
           Answer(500, errorJson('internal', 'internal_error', 'something went wrong'), {
@@ -459,11 +459,6 @@ void main() {
                 .having((e) => e.type, 'type', 'internal')
                 .having((e) => e.code, 'code', 'internal_error')
                 .having((e) => e.reason, 'reason', 'something went wrong')
-                .having(
-                  (e) => e.docUrl,
-                  'docUrl',
-                  'https://getstream.io/agents/docs/api/errors/#internal_error',
-                )
                 .having((e) => e.requestId, 'requestId', 'req-7f3a'),
           ),
         );
@@ -516,7 +511,6 @@ void main() {
                 .having((e) => e.reason, 'reason', '<html>try later</html>')
                 .having((e) => e.type, 'type', isNull)
                 .having((e) => e.code, 'code', isNull)
-                .having((e) => e.docUrl, 'docUrl', isNull)
                 .having((e) => e.requestId, 'requestId', 'req-edge')
                 .having((e) => e.retryAfterSeconds, 'retryAfterSeconds', 5),
           ),
@@ -2586,18 +2580,8 @@ void main() {
           ),
         ),
         (
-          AgentError(
-            code: rt('rate_limited'),
-            context: AgentErrorContext.llm,
-            message: 'slow',
-            docUrl: 'https://docs.example.com',
-          ),
-          AgentError(
-            code: rt('rate_limited'),
-            context: AgentErrorContext.llm,
-            message: 'slow',
-            docUrl: 'https://docs.example.com',
-          ),
+          AgentError(code: rt('rate_limited'), context: AgentErrorContext.llm, message: 'slow'),
+          AgentError(code: rt('rate_limited'), context: AgentErrorContext.llm, message: 'slow'),
           const AgentError(code: 'other'),
         ),
         (

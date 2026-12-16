@@ -78,7 +78,7 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
               useDollarDelimitersForMath: true,
               uiBuilder: (ctx, doc, _, _) => buildMockGenerativeUICard(ctx, doc),
               composerTrailingBuilder: showVoice
-                  ? (_) => IconButton.filled(
+                  ? (_, _) => IconButton.filled(
                       tooltip: 'Start voice',
                       onPressed: () => showPreviewAction(context, 'Voice handoff tapped'),
                       icon: const Icon(Icons.graphic_eq_rounded),
@@ -101,7 +101,7 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
           builder: (context, controller) => AgentSessionView(
             controller: controller,
             suggestions: previewSuggestionChips,
-            composerTrailingBuilder: (_) => IconButton.filled(
+            composerTrailingBuilder: (_, _) => IconButton.filled(
               tooltip: 'Start voice',
               onPressed: () => showPreviewAction(context, 'Voice handoff tapped'),
               icon: const Icon(Icons.graphic_eq_rounded),

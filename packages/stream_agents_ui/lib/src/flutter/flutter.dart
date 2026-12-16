@@ -4,3 +4,4 @@ library;
 
 export 'file_guest_store.dart';
 export 'flutter_device_signals.dart';
+export 'speech_recognizer.dart';

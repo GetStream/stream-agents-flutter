@@ -42,8 +42,7 @@ class ComposerTheme extends InheritedTheme {
 /// [ComposerTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token the Agent SDK design
-/// uses for it, from the ambient `StreamTheme`, so it follows the app's brightness and brand. The
-/// dictation icon while listening always takes `accentError`.
+/// uses for it, from the ambient `StreamTheme`, so it follows the app's brightness and brand.
 ///
 /// [MessageComposer.fillColor] and [MessageComposer.borderColor] win over [backgroundColor] and
 /// [borderColor].
@@ -57,7 +56,6 @@ class ComposerThemeData with _$ComposerThemeData {
     this.textStyle,
     this.placeholderStyle,
     this.iconColor,
-    this.attachmentButtonBackgroundColor,
     this.sendButtonBackgroundColor,
     this.sendButtonIconColor,
     this.chatOptionBackgroundColor,
@@ -67,7 +65,7 @@ class ComposerThemeData with _$ComposerThemeData {
   /// Fill of the text field. Defaults to `backgroundElevation1`.
   final Color? backgroundColor;
 
-  /// Edge of the text field and of the `+` button. Defaults to `borderDefault`.
+  /// Edge of the text field. Defaults to `borderDefault`.
   final Color? borderColor;
 
   /// What is typed in the text field. Laid over `bodyDefault` in `textPrimary`.
@@ -78,9 +76,6 @@ class ComposerThemeData with _$ComposerThemeData {
 
   /// The `+` and dictation buttons. Defaults to `textPrimary`.
   final Color? iconColor;
-
-  /// Fill of the `+` button. Defaults to `backgroundElevation1`.
-  final Color? attachmentButtonBackgroundColor;
 
   /// Fill of the send button, and of the stop button it turns into while the agent replies.
   /// Defaults to `accentPrimary`.

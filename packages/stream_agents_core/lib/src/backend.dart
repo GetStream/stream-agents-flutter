@@ -192,7 +192,11 @@ final class Backend {
   String Function(ToolCall call, Object error)? onToolError;
 
   /// Resolves the device's IANA timezone (such as `Europe/Amsterdam`) when a session is opened
-  /// without an explicit [SessionOptions.timezone], or null to send none.
+  /// without an explicit [SessionOptions.timezone], or null to send none. Unset, the device's own
+  /// zone is sent, once `StreamAgentsFlutter.ensureInitialized()` has registered it.
+  ///
+  /// Set, it replaces the device's zone: one that returns null sends none rather than the
+  /// device's. Its zone is sent as it is, and one the router does not know is refused.
   ///
   /// Exceptions thrown by this callback are caught and treated as null.
   Future<String?> Function()? defaultTimezone;

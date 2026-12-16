@@ -15,16 +15,24 @@ environment:
 dependencies:
   # Whether the device has a network, so a dropped socket is opened again once it does.
   connectivity_plus: ^7.0.0
+  # ui: whether the device has a camera, so the composer's attach menu offers Camera only there.
+  device_info_plus: ^13.0.0
   flutter:
     sdk: flutter
   # ui: renders GFM markdown and LaTeX math in pure Dart.
   flutter_markdown_plus: ^1.0.7
+  # Reads the device's IANA zone, which a session is opened in.
+  flutter_timezone: ^5.1.1
   # Makes the photos a question is asked with (chat) into the JPEGs the agent is sent, in pure
   # Dart.
   image: ^4.12.0
+  # ui: the composer's Camera and Photos, through the camera and the system photo picker.
+  image_picker: ^1.2.0
   # ui: custom LaTeX and code-fence AST parsing in pure Dart.
   markdown: ^7.3.1
   meta: ^1.16.0
+  # flutter: the device's speech recognizer, which the composer dictates with.
+  speech_to_text: ^7.5.0
   # Pure-Dart client, socket, and conversation state layer.
   stream_agents_core: ^0.9.0
   # chat: the channel a conversation is kept in.
@@ -45,6 +53,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   http: ^1.6.0
+  # The fake speech recognizer the tests put behind the composer's dictation.
+  plugin_platform_interface: ^2.1.8
+  speech_to_text_platform_interface: ^2.5.0
   # 1.31 is the one that resolves beside Flutter 3.44's flutter_test, which pins test_api.
   test: ^1.31.0
   theme_extensions_builder: ^7.3.0

@@ -16,8 +16,40 @@ import 'ai_translations.dart';
 
 import 'conversation_theme.dart';
 
-/// Compact action bar rendered beneath a finished assistant reply (copy, optional share, thumbs
-/// up/down rating, and optional regenerate).
+/// What a reply offers besides copying and sharing it.
+final class AIReplyActions {
+  /// Creates the actions of a reply.
+  const AIReplyActions({this.rating, this.onRegenerate, this.onRate});
+
+  /// How the person rated the reply, if they did.
+  final AIMessageRating? rating;
+
+  /// Asks the reply's question again, which the agent answers after the latest reply.
+  final VoidCallback? onRegenerate;
+
+  /// Rates the reply, or takes the rating back with null.
+  final ValueChanged<AIMessageRating?>? onRate;
+}
+
+/// What a custom row of reply actions is built from.
+final class ReplyActionsOptions {
+  /// Creates the options for [message]'s actions.
+  const ReplyActionsOptions({required this.message, this.isLatestReply = false, this.actions});
+
+  /// The reply the actions are for.
+  final AIMessage message;
+
+  /// Whether this is the conversation's latest reply: the last reply of the latest turn. While the
+  /// newest question has no reply yet, no reply is. `MessageList` sets it, and
+  /// `AssistantMessageItem` leaves it false, since it does not know the conversation.
+  final bool isLatestReply;
+
+  /// What the reply offers besides copying and sharing it, or null when it offers nothing more.
+  final AIReplyActions? actions;
+}
+
+/// Compact action bar rendered beneath a finished assistant reply (copy, optional share, optional
+/// regenerate, and thumbs up/down rating).
 ///
 /// Uses Flutter's built-in [Clipboard] for copy and exposes a pluggable [onShare] hook so no
 /// native sharing plugin is required.
@@ -60,7 +92,7 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
     if (!mounted) return;
     setState(() => _copied = true);
     _resetTimer?.cancel();
-    _resetTimer = Timer(const Duration(seconds: 2), () {
+    _resetTimer = Timer(const Duration(milliseconds: 1500), () {
       if (mounted) setState(() => _copied = false);
     });
   }
@@ -98,6 +130,13 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
             color: actionColor,
             onPressed: share,
           ),
+        if (widget.onRegenerate case final regenerate?)
+          _ActionIcon(
+            icon: Icons.refresh_rounded,
+            tooltip: translations.regenerate,
+            color: colors.textTertiary,
+            onPressed: regenerate,
+          ),
         if (widget.onRate case final rate?) ...[
           _ActionIcon(
             icon: widget.rating == AIMessageRating.positive
@@ -118,13 +157,6 @@ class _AIReplyActionsViewState extends State<AIReplyActionsView> {
                 rate(widget.rating == AIMessageRating.negative ? null : AIMessageRating.negative),
           ),
         ],
-        if (widget.onRegenerate case final regenerate?)
-          _ActionIcon(
-            icon: icons.refresh,
-            tooltip: translations.regenerate,
-            color: actionColor,
-            onPressed: regenerate,
-          ),
       ],
     );
 

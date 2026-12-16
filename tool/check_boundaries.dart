@@ -30,9 +30,11 @@ void main() {
       },
       owned: const {
         'chat': ['stream_chat', 'image'],
-        'flutter': ['connectivity_plus'],
+        'flutter': ['connectivity_plus', 'speech_to_text'],
         'ui': [
+          'device_info_plus',
           'flutter_markdown_plus',
+          'image_picker',
           'markdown',
           'stream_core_flutter',
           'theme_extensions_builder_annotation',

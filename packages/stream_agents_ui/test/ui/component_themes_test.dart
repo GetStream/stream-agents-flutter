@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_agents_ui/src/ui/composer_attach_menu.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 import 'package:stream_core_flutter/core.dart' show StreamColorScheme, StreamIconData, StreamTheme;
 
@@ -123,6 +124,52 @@ void main() {
         ),
       );
       expect(fill(tester), _blue);
+    });
+  });
+
+  group('attach menu', () {
+    late MessageComposerController composer;
+    setUp(() => composer = MessageComposerController());
+    tearDown(() => composer.dispose());
+
+    Widget menu({AttachMenuThemeData? local}) {
+      Widget child = Align(
+        alignment: Alignment.bottomCenter,
+        child: MessageComposer.standalone(controller: composer, onSend: (_, _, _) {}),
+      );
+      if (local != null) child = AttachMenuTheme(data: local, child: child);
+      return child;
+    }
+
+    Future<Color?> fill(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Add attachments'));
+      await tester.pumpAndSettle();
+      final card = tester.widget<Container>(
+        find
+            .descendant(of: find.byType(ComposerAttachMenu), matching: find.byType(Container))
+            .first,
+      );
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      return (card.decoration! as BoxDecoration).color;
+    }
+
+    testWidgets('a local theme beats AITheme, which beats the default', (tester) async {
+      const global = AITheme(attachMenuTheme: AttachMenuThemeData(backgroundColor: _red));
+
+      await tester.pumpWidget(_app(child: menu()));
+      expect(await fill(tester), StreamColorScheme.light().backgroundElevation2);
+
+      await tester.pumpWidget(_app(aiTheme: global, child: menu()));
+      expect(await fill(tester), _red);
+
+      await tester.pumpWidget(
+        _app(
+          aiTheme: global,
+          child: menu(local: const AttachMenuThemeData(backgroundColor: _green)),
+        ),
+      );
+      expect(await fill(tester), _green);
     });
   });
 
