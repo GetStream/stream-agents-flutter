@@ -93,7 +93,7 @@ class MessageComposer extends StatefulWidget {
     this.allowSendWhileGenerating = false,
     this.enabled,
     this.safeArea = true,
-    this.padding = const EdgeInsets.fromLTRB(12, 8, 12, 12),
+    this.padding = const EdgeInsets.all(16),
     this.fillColor,
     this.borderColor,
   }) : controller = null,
@@ -121,7 +121,7 @@ class MessageComposer extends StatefulWidget {
     this.allowSendWhileGenerating = false,
     this.enabled = true,
     this.safeArea = true,
-    this.padding = const EdgeInsets.fromLTRB(12, 8, 12, 12),
+    this.padding = const EdgeInsets.all(16),
     this.fillColor,
     this.borderColor,
   }) : session = null;
@@ -213,9 +213,11 @@ class MessageComposer extends StatefulWidget {
   final bool? enabled;
 
   /// Whether to wrap the composer in a bottom [SafeArea]. Defaults to `true`.
+  ///
+  /// The fade behind a floating composer reaches down through the safe area with it.
   final bool safeArea;
 
-  /// Outer padding around the composer bar.
+  /// Space around the field, within the fade behind it when it floats.
   final EdgeInsetsGeometry padding;
 
   /// Fill of the input pill, over [ComposerThemeData.backgroundColor].
@@ -623,7 +625,96 @@ class _MessageComposerState extends State<MessageComposer> {
     if (widget.safeArea) {
       content = SafeArea(top: false, child: content);
     }
-    return content;
+    if (!ComposerFloats.of(context)) return content;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: _Fade(
+            color: ComposerFadeColor.maybeOf(context) ?? context.streamColorScheme.backgroundApp,
+          ),
+        ),
+        content,
+      ],
+    );
+  }
+}
+
+/// Marks the [MessageComposer]s below as floating over the conversation, which they then fade out
+/// behind their field. Set by `FloatingComposer`.
+class ComposerFloats extends InheritedWidget {
+  /// Marks the [MessageComposer]s in [child] as floating.
+  const ComposerFloats({super.key, required super.child});
+
+  /// Whether a [ComposerFloats] is above [context].
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ComposerFloats>() != null;
+
+  @override
+  bool updateShouldNotify(ComposerFloats oldWidget) => false;
+}
+
+/// The color of the page below a floating [MessageComposer], which what scrolls beneath it fades
+/// into, for a page that isn't `backgroundApp`.
+///
+/// Set it above a `FloatingComposer` on a screen of your own whose page has another color, such
+/// as a brand tint. `AgentSessionView` sets it from its `backgroundColor`.
+class ComposerFadeColor extends InheritedWidget {
+  /// Fades the [MessageComposer]s below into [color].
+  const ComposerFadeColor({super.key, required this.color, required super.child});
+
+  /// The color of the page.
+  final Color color;
+
+  /// The color of the closest [ComposerFadeColor] above [context], if any.
+  static Color? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ComposerFadeColor>()?.color;
+
+  @override
+  bool updateShouldNotify(ComposerFadeColor oldWidget) => color != oldWidget.color;
+}
+
+// What scrolls on beneath the composer, as in a FloatingComposer, goes on under its field and
+// fades out into the page there: clear at the composer's top, mostly hidden by 40% of the way
+// down and gone at its bottom edge, the top of the keyboard while it is up.
+class _Fade extends StatelessWidget {
+  const _Fade({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // One gradient rather than a gradient over a fill, which would leave a hairline of the
+        // conversation between the two.
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.85), color],
+                stops: const [0, 0.4, 1],
+              ),
+            ),
+          ),
+        ),
+        // Taps above the 0.4 stop reach the conversation, such as a link just above the field.
+        // Below it, where the fade has mostly hidden what scrolls beneath, they are taken, so
+        // nothing hidden is tapped.
+        const Column(
+          children: [
+            Spacer(flex: 2),
+            Expanded(
+              flex: 3,
+              child: Listener(behavior: HitTestBehavior.opaque, child: SizedBox.expand()),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 

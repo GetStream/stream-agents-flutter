@@ -18,6 +18,7 @@ import 'assistant_message_item.dart';
 import 'code_block_view.dart';
 import 'composer_attach_button.dart';
 import 'conversation_theme.dart';
+import 'floating_composer.dart';
 import 'message_composer.dart';
 import 'message_composer_props.dart';
 import 'message_list.dart';
@@ -34,6 +35,9 @@ import 'tool_calls_panel.dart';
 /// [AITypingIndicatorView] footers, optional generative UI via [uiBuilder], custom code fences via
 /// [fenceBuilder], the composer's attach menu and dictation, and a slot for the app's own widget
 /// in the composer's field — working out of the box inside any plain [MaterialApp].
+///
+/// The composer, with the suggestions and the error banner above it, floats over the end of the
+/// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -112,10 +116,15 @@ class AgentSessionView extends StatelessWidget {
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
   /// Optional builder displayed while initially opening an existing session with no messages yet.
+  ///
+  /// It fills the room above the floating composer: the view keeps it clear of the composer and
+  /// the bottom safe area, so it needn't pad itself for either.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional full-screen connection failure builder shown when initial open fails with zero
-  /// messages.
+  /// Optional connection failure builder shown when initial open fails with zero messages.
+  ///
+  /// It fills the room above the floating composer: the view keeps it clear of the composer and
+  /// the bottom safe area, so it needn't pad itself for either.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   connectionFailedBuilder;
 
@@ -127,9 +136,15 @@ class AgentSessionView extends StatelessWidget {
   errorBuilder;
 
   /// Optional custom message list replacing the default [MessageList].
+  ///
+  /// It fills the conversation's area, under the floating composer, and keeps clear of it with
+  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? messageListBuilder;
 
   /// Optional custom composer replacing the default [MessageComposer].
+  ///
+  /// It floats over the conversation, which scrolls on beneath it. Only a [MessageComposer] fades
+  /// the conversation out behind it: a composer of your own paints its own background.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)?
   messageComposerBuilder;
 
@@ -288,56 +303,49 @@ class AgentSessionView extends StatelessWidget {
           },
           child: messageList,
           builder: (context, state, conversationChild) {
+            // Centred in the room above the floating composer, not behind it.
+            Widget clearOfComposer(Widget child) =>
+                SafeArea(top: false, left: false, right: false, child: child);
             if (state.loading) {
-              return connectingBuilder?.call(context) ??
-                  Center(
-                    child: CircularProgressIndicator.adaptive(
-                      valueColor: AlwaysStoppedAnimation(
-                        ConversationTheme.of(context).loadingIndicatorColor ??
-                            context.streamColorScheme.textSecondary,
+              return clearOfComposer(
+                connectingBuilder?.call(context) ??
+                    Center(
+                      child: CircularProgressIndicator.adaptive(
+                        valueColor: AlwaysStoppedAnimation(
+                          ConversationTheme.of(context).loadingIndicatorColor ??
+                              context.streamColorScheme.textSecondary,
+                        ),
                       ),
                     ),
-                  );
+              );
             }
             if (state.failed && state.error != null) {
-              return connectionFailedBuilder?.call(context, state.error!, _retry) ??
-                  SessionErrorState(
-                    error: state.error!,
-                    isOffline: state.offline ? true : null,
-                    onRetry: _retry,
-                  );
+              return clearOfComposer(
+                connectionFailedBuilder?.call(context, state.error!, _retry) ??
+                    // Centred in the room left, and scrollable once it outgrows it, as when the
+                    // keyboard is up.
+                    LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                          child: SessionErrorState(
+                            error: state.error!,
+                            isOffline: state.offline ? true : null,
+                            onRetry: _retry,
+                          ),
+                        ),
+                      ),
+                    ),
+              );
             }
             return conversationChild!;
           },
         );
 
-    final layout = Column(
+    // The suggestions, the error banner and the composer, over the end of the conversation.
+    final composerBar = Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (topBarBuilder case final buildTopBar?)
-          AgentSessionBuilder(
-            controller: controller,
-            builder: (context, snapshot, _) => buildTopBar(context, snapshot),
-          ),
-        if (headerBuilder case final buildHeader?)
-          AgentSessionBuilder(
-            controller: controller,
-            builder: (context, snapshot, _) => buildHeader(context, snapshot),
-          ),
-        if (showReconnectingBanner)
-          ValueListenableBuilder<bool>(
-            valueListenable: controller.isReconnecting,
-            builder: (context, reconnecting, _) {
-              if (!reconnecting) return const SizedBox.shrink();
-              if (reconnectingBuilder case final buildReconnecting?) {
-                return AgentSessionBuilder(
-                  controller: controller,
-                  builder: (context, snapshot, _) => buildReconnecting(context, snapshot),
-                );
-              }
-              return const _DefaultReconnectingBanner();
-            },
-          ),
-        Expanded(child: body),
         if (effectiveSuggestions != null && effectiveSuggestions.isNotEmpty)
           _SessionSelector<bool>(
             controller: controller,
@@ -421,8 +429,43 @@ class AgentSessionView extends StatelessWidget {
       ],
     );
 
+    final layout = Column(
+      children: [
+        if (topBarBuilder case final buildTopBar?)
+          AgentSessionBuilder(
+            controller: controller,
+            builder: (context, snapshot, _) => buildTopBar(context, snapshot),
+          ),
+        if (headerBuilder case final buildHeader?)
+          AgentSessionBuilder(
+            controller: controller,
+            builder: (context, snapshot, _) => buildHeader(context, snapshot),
+          ),
+        if (showReconnectingBanner)
+          ValueListenableBuilder<bool>(
+            valueListenable: controller.isReconnecting,
+            builder: (context, reconnecting, _) {
+              if (!reconnecting) return const SizedBox.shrink();
+              if (reconnectingBuilder case final buildReconnecting?) {
+                return AgentSessionBuilder(
+                  controller: controller,
+                  builder: (context, snapshot, _) => buildReconnecting(context, snapshot),
+                );
+              }
+              return const _DefaultReconnectingBanner();
+            },
+          ),
+        Expanded(
+          child: FloatingComposer(composer: composerBar, child: body),
+        ),
+      ],
+    );
+
     final effectiveBg = backgroundColor ?? colors.backgroundApp;
-    return ColoredBox(color: effectiveBg, child: layout);
+    return ColoredBox(
+      color: effectiveBg,
+      child: ComposerFadeColor(color: effectiveBg, child: layout),
+    );
   }
 }
 

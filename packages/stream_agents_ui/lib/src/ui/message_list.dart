@@ -139,6 +139,11 @@ class MessageList extends StatefulWidget {
   final Widget? emptyContent;
 
   /// Space around the message turns.
+  ///
+  /// The bottom of [MediaQueryData.padding] is added on top of its bottom, so the last turn keeps
+  /// clear of a composer floating over it in a [FloatingComposer]. Unlike a [ListView], which uses
+  /// that padding only in place of a null `padding`, it is added to this one too: above a composer
+  /// in a [Column], remove it with `MediaQuery.removePadding(removeBottom: true)`.
   final EdgeInsets padding;
 
   /// Optional external [ScrollController].
@@ -168,6 +173,8 @@ class _MessageListState extends State<MessageList> {
   String? _anchorTurnId;
   String? _lastTurnId;
   var _scrollGeneration = 0;
+  var _scrollingTurnToTop = false;
+  ({double bottom, double height})? _lastRoom;
 
   // The controller itself for [AgentSessionController.canSend], which regenerate follows.
   Listenable _buildTranscriptListenable(AgentSessionController ctrl) => Listenable.merge([
@@ -216,11 +223,24 @@ class _MessageListState extends State<MessageList> {
       _scrollController = widget.scrollController ?? ScrollController();
       _scrollController.addListener(_onScroll);
     }
-    if (oldWidget.padding.bottom != widget.padding.bottom &&
+  }
+
+  // The padding with the bottom inset added. Read from the context of a builder below the state,
+  // so an inset that changes, as a floating composer grows, doesn't clear the state's caches.
+  EdgeInsets _effectivePadding(BuildContext context) =>
+      widget.padding.copyWith(bottom: widget.padding.bottom + MediaQuery.paddingOf(context).bottom);
+
+  // A list at its end stays there as its room changes: the composer over it grows or shrinks, or
+  // the keyboard comes up under it. The position read here is still the last frame's.
+  void _stayAtEnd({required double bottom, required double height}) {
+    final room = (bottom: bottom, height: height);
+    if (room == _lastRoom) return;
+    final atEnd =
         _scrollController.hasClients &&
-        _scrollController.position.maxScrollExtent - _scrollController.position.pixels <= 1) {
-      _jumpToEnd();
-    }
+        _scrollController.position.maxScrollExtent - _scrollController.position.pixels <= 1;
+    // Not while a new question scrolls to the top, whose animation the jump would cut short.
+    if (_lastRoom != null && atEnd && !_scrollingTurnToTop) _jumpToEnd(1);
+    _lastRoom = room;
   }
 
   bool _configChanged(MessageList oldWidget) =>
@@ -310,19 +330,29 @@ class _MessageListState extends State<MessageList> {
 
   void _scrollTurnToTop(String turnId, {required bool animate, int attempts = 3}) {
     final generation = _scrollGeneration;
+    _scrollingTurnToTop = true;
     _afterFrame(() {
-      if (!_scrollController.hasClients || generation != _scrollGeneration) return;
+      if (!_scrollController.hasClients || generation != _scrollGeneration) {
+        _scrollingTurnToTop = false;
+        return;
+      }
       final turnContext = _turnKeys[turnId]?.currentContext;
       if (turnContext == null) {
         _jumpToEnd(1);
-        if (attempts > 1) _scrollTurnToTop(turnId, animate: animate, attempts: attempts - 1);
+        if (attempts > 1) {
+          _scrollTurnToTop(turnId, animate: animate, attempts: attempts - 1);
+        } else {
+          _scrollingTurnToTop = false;
+        }
         return;
       }
 
-      Scrollable.ensureVisible(
-        turnContext,
-        duration: animate ? const Duration(milliseconds: 260) : Duration.zero,
-        curve: Curves.easeOutCubic,
+      unawaited(
+        Scrollable.ensureVisible(
+          turnContext,
+          duration: animate ? const Duration(milliseconds: 260) : Duration.zero,
+          curve: Curves.easeOutCubic,
+        ).whenComplete(() => _scrollingTurnToTop = false),
       );
     });
   }
@@ -599,24 +629,33 @@ class _MessageListState extends State<MessageList> {
     if (turns.isEmpty) {
       return ShowToolCalls(
         showToolCalls: widget.showToolCalls,
-        child: Padding(
-          padding: widget.padding,
-          child: Column(
-            children: [
-              // Centered in the room left, and scrollable once it outgrows it, as when the
-              // composer grows taller than the room the empty state was laid out for.
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                      child: Center(child: widget.emptyContent ?? const DefaultSessionEmptyState()),
+        child: Builder(
+          builder: (context) => Padding(
+            padding: _effectivePadding(context),
+            // The inset is taken as padding, so what's inside doesn't take it again.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: Column(
+                children: [
+                  // Centered in the room left, and scrollable once it outgrows it, as when the
+                  // composer grows taller than the room the empty state was laid out for.
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                          child: Center(
+                            child: widget.emptyContent ?? const DefaultSessionEmptyState(),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  ?widget.footer,
+                ],
               ),
-              ?widget.footer,
-            ],
+            ),
           ),
         ),
       );
@@ -635,9 +674,11 @@ class _MessageListState extends State<MessageList> {
       showToolCalls: widget.showToolCalls,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final padding = _effectivePadding(context);
           final viewportHeight = constraints.maxHeight.isFinite ? constraints.maxHeight : 0.0;
+          _stayAtEnd(bottom: padding.bottom, height: viewportHeight);
           final minLatestHeight = turns.length > 1
-              ? math.max<double>(0, viewportHeight - widget.padding.top - widget.padding.bottom)
+              ? math.max<double>(0, viewportHeight - padding.top - padding.bottom)
               : 0.0;
 
           final colors = context.streamColorScheme;
@@ -652,7 +693,7 @@ class _MessageListState extends State<MessageList> {
               slivers: [
                 if (olderTurns.isNotEmpty)
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(widget.padding.left, 0, widget.padding.right, 0),
+                    padding: EdgeInsets.fromLTRB(padding.left, 0, padding.right, 0),
                     sliver: SliverList.builder(
                       itemCount: olderTurns.length,
                       itemBuilder: (context, reverseIndex) {
@@ -691,7 +732,7 @@ class _MessageListState extends State<MessageList> {
                   ),
                 SliverPadding(
                   key: _centerKey,
-                  padding: widget.padding,
+                  padding: padding,
                   sliver: SliverList.builder(
                     itemCount: newerTurns.length,
                     itemBuilder: (context, index) {
@@ -715,14 +756,15 @@ class _MessageListState extends State<MessageList> {
 
           return Stack(
             children: [
-              scrollView,
+              // The inset is taken as padding, so the turns don't take it again.
+              MediaQuery.removePadding(context: context, removeBottom: true, child: scrollView),
               ValueListenableBuilder<bool>(
                 valueListenable: _endInView,
                 builder: (context, endInView, _) {
                   if (endInView) return const SizedBox.shrink();
                   return Positioned(
                     right: 16,
-                    bottom: math.max<double>(12, widget.padding.bottom),
+                    bottom: math.max<double>(12, padding.bottom),
                     child: _ScrollToEndButton(onPressed: _scrollToBottomAnimated),
                   );
                 },
