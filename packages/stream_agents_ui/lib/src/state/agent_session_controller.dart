@@ -355,8 +355,8 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
   /// agent failing to answer, a failed load of older messages, or a new conversation that failed to
-  /// open, which the next send opens again. An existing conversation that failed to open cannot
-  /// send, so its failure stays until [retryOpen].
+  /// open, which the next send opens again. An existing conversation that failed to open keeps its
+  /// failure until it opens, which [retryOpen] or the next [send] tries again.
   bool get canClearError =>
       _sendError != null || _agentFailure != null || _loadOlderError != null || _clearsOpenError;
 
@@ -382,7 +382,13 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Sends [text] with optional [attachments] and [chatOption] to the agent. [uiAction] is what
-  /// the person did in the UI an earlier reply showed, which [text] says in words.
+  /// the person did in the UI an earlier reply showed, such as an [AIUIAction]'s `json`, which
+  /// [text] says in their words, such as its `label`.
+  ///
+  /// The text is sent trimmed, and a question with no text and nothing attached is not sent. The
+  /// question shows at once; a session not open yet, such as an attached one while its history
+  /// loads or one that failed to open, is opened first, and [stop] takes the question back until
+  /// it is asked.
   Future<void> send(
     String text, {
     List<ComposerAttachment> attachments = const [],
@@ -390,13 +396,13 @@ final class AgentSessionController extends ChangeNotifier {
     Map<String, Object?>? uiAction,
     bool isRegenerate = false,
   }) async {
-    if (_closed || _disposed || !canSend) return;
+    if (_closed || _disposed) return;
     final trimmed = text.trim();
-    if (trimmed.isEmpty && attachments.isEmpty && uiAction == null) return;
+    if (trimmed.isEmpty && attachments.isEmpty) return;
 
     await _send(
       AIRequestContext(
-        text: text,
+        text: trimmed,
         attachments: List<ComposerAttachment>.unmodifiable(attachments),
         chatOption: chatOption,
         uiAction: uiAction,
@@ -406,25 +412,12 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   Future<void> _send(AIRequestContext request) async {
-    if (_closed || _disposed || !canSend) return;
+    if (_closed || _disposed) return;
     if (_isPreview) {
-      await _performPreviewSend(request);
+      if (canSend) await _performPreviewSend(request);
       return;
     }
     await _performSend(request);
-  }
-
-  /// Sends a generated UI [action] as the person's next question: its label, with what they did.
-  /// Waits for a session that is still opening, as an attached one is while its history shows.
-  Future<void> sendUIAction(AIUIAction action) async {
-    if (!canSend && !_isPreview && !_closed && !_disposed) {
-      try {
-        await open();
-      } on Object {
-        return; // Published to [error].
-      }
-    }
-    await send(action.label, uiAction: action.toJson());
   }
 
   /// Stops the reply in flight and cancels any pending send still awaiting [open].
@@ -640,7 +633,7 @@ final class AgentSessionController extends ChangeNotifier {
         audio: reqOptions?.audio,
         maxOutputTokens: reqOptions?.maxOutputTokens,
         reasoningEffort: reqOptions?.reasoningEffort,
-        uiAction: request.uiAction ?? reqOptions?.uiAction,
+        uiAction: request.uiAction,
       );
       if (stops != _stops) {
         await stop();

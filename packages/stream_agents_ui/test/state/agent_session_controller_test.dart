@@ -70,7 +70,7 @@ void main() {
     });
 
     test(
-      'eager open streams replies and keeps session on close, and sendUIAction sends payloads',
+      'eager open streams replies and keeps session on close, and a UI action sends its payload',
       () async {
         final startedIds = <String>[];
         final ratings = <(String, AIMessageRating?)>[];
@@ -122,7 +122,7 @@ void main() {
         // Eager sessions are never deleted on close.
         expect(router.deletedIds, isEmpty);
 
-        // sendUIAction opens a lazy session, marks it used, and sends the ui_action payload.
+        // A UI action opens a lazy session, marks it used, and sends the ui_action payload.
         final uiActionController = AgentSessionController(agents: agents, lazy: true);
         const action = AIUIAction(
           messageId: 'm1',
@@ -132,11 +132,11 @@ void main() {
           payload: {'seat': 'A1'},
         );
 
-        await uiActionController.sendUIAction(action);
+        await uiActionController.send(action.label, uiAction: action.json);
 
         expect(uiActionController.activeSessionId.value, 's2');
         expect(router.asked.last['text'], 'Pick seat A1');
-        expect(router.asked.last['ui_action'], action.toJson());
+        expect(router.asked.last['ui_action'], action.json);
 
         await uiActionController.close();
         uiActionController.dispose();
@@ -487,7 +487,7 @@ void main() {
       expect(completed, equals(completedCopy));
       expect(completed.hashCode, equals(completedCopy.hashCode));
 
-      // Preview mode: seeded messages, retryOpen, onSend, sendUIAction, close.
+      // Preview mode: seeded messages, retryOpen, onSend, a UI action, close.
       final previewTool = AIToolCallPart(
         id: 'preview-tc-1',
         name: 'search_docs',
@@ -525,15 +525,14 @@ void main() {
       ]);
       expect(preview.status.value, AIConversationStatus.ready);
 
-      await preview.sendUIAction(
-        const AIUIAction(
-          messageId: 'm-2',
-          format: AIUIFormat.openUI,
-          name: 'select',
-          label: 'Select Tokyo',
-          payload: {'city': 'Tokyo'},
-        ),
+      const select = AIUIAction(
+        messageId: 'm-2',
+        format: AIUIFormat.openUI,
+        name: 'select',
+        label: 'Select Tokyo',
+        payload: {'city': 'Tokyo'},
       );
+      await preview.send(select.label, uiAction: select.json);
       expect(preview.messages.value.last.text, 'Echo: Select Tokyo');
 
       await preview.stop();

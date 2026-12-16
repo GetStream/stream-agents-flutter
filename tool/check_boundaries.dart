@@ -51,8 +51,10 @@ void main() {
           'src/ui/ui.dart',
         ],
         'lib/internal.dart': [
+          'src/chat/ai_message_parts.dart',
           'src/state/agent_session_controller.dart',
           'src/ui/contrast.dart',
+          'src/ui/generative_ui/openable_link.dart',
           'src/ui/session_error_state.dart',
           'src/ui/translations_for_locale.dart',
         ],
@@ -66,6 +68,7 @@ void main() {
         'flutter_webrtc',
         'stream_agents_voice',
         'stream_chat_flutter_ai',
+        'stream_core',
       },
     ),
     ..._checkLayeredPackage(
@@ -94,7 +97,7 @@ void main() {
         'package:stream_agents_core/src/',
       ],
       forbiddenDirectLibPackages: const {'stream_chat', 'connectivity_plus'},
-      forbiddenPackages: const {'stream_chat_flutter_ai', 'stream_core_flutter'},
+      forbiddenPackages: const {'stream_chat_flutter_ai', 'stream_core_flutter', 'stream_core'},
     ),
   ];
 
