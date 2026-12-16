@@ -86,20 +86,35 @@ abstract class AITranslations {
   /// What the composer shows while it is empty.
   String get composerPlaceholder;
 
+  /// The title of the conversation before its first message.
+  String get emptyTitle;
+
+  /// What the conversation says under [emptyTitle] before its first message.
+  String get emptyMessage;
+
+  /// What opening the folded stack of a `SuggestionCardDeck` does, as read out.
+  String get showSuggestions;
+
   /// What adds an attachment to a question.
   String get addAttachment;
 
-  /// What opens the composer's options, such as its chat options and attachments.
-  String get options;
+  /// The composer's attach menu item that takes a photo with the camera.
+  String get camera;
 
-  /// What picks photos to attach.
-  String get addPhotos;
+  /// The composer's attach menu item that picks photos from the library.
+  String get photos;
 
   /// What starts dictating a question.
   String get startDictation;
 
   /// What stops dictating a question.
   String get stopDictation;
+
+  /// What stops dictating a question and throws away what was heard.
+  String get cancelDictation;
+
+  /// What the composer shows while the last of a dictation comes in.
+  String get transcribing;
 
   /// What sends a question.
   String get sendMessage;
@@ -221,8 +236,14 @@ abstract class AITranslations {
   /// What a failure that has nothing to show reads as.
   String get connectionFailed;
 
-  /// What tries connecting again.
+  /// What the agent failing to answer the latest question says.
+  String get agentCouldNotAnswer;
+
+  /// What tries again on a failure: sending, loading or connecting.
   String get retry;
+
+  /// What hides a failure that is done with.
+  String get dismiss;
 
   /// What an attachment without a name is called.
   String get attachment;
@@ -261,19 +282,34 @@ class DefaultAITranslations extends AITranslations {
   String get composerPlaceholder => 'Ask anything';
 
   @override
+  String get emptyTitle => 'How can I help?';
+
+  @override
+  String get emptyMessage => 'Ask anything to start the conversation';
+
+  @override
+  String get showSuggestions => 'Show suggestions';
+
+  @override
   String get addAttachment => 'Add attachments';
 
   @override
-  String get options => 'Options';
+  String get camera => 'Camera';
 
   @override
-  String get addPhotos => 'Add photos';
+  String get photos => 'Photos';
 
   @override
   String get startDictation => 'Dictate';
 
   @override
   String get stopDictation => 'Stop dictation';
+
+  @override
+  String get cancelDictation => 'Cancel dictation';
+
+  @override
+  String get transcribing => 'Transcribing…';
 
   @override
   String get sendMessage => 'Send';
@@ -398,7 +434,13 @@ class DefaultAITranslations extends AITranslations {
   String get connectionFailed => "Couldn't connect to the agent.";
 
   @override
+  String get agentCouldNotAnswer => "The agent couldn't answer.";
+
+  @override
   String get retry => 'Retry';
+
+  @override
+  String get dismiss => 'Dismiss';
 
   @override
   String get attachment => 'Attachment';

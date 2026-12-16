@@ -30,8 +30,16 @@ void main() {
       },
       owned: const {
         'chat': ['stream_chat', 'image'],
-        'flutter': ['connectivity_plus'],
-        'ui': ['flutter_markdown_plus', 'markdown', 'stream_core_flutter', 'url_launcher'],
+        'flutter': ['connectivity_plus', 'speech_to_text'],
+        'ui': [
+          'device_info_plus',
+          'flutter_markdown_plus',
+          'image_picker',
+          'markdown',
+          'stream_core_flutter',
+          'theme_extensions_builder_annotation',
+          'url_launcher',
+        ],
       },
       expectedTopLevelExports: const {
         'lib/stream_agents_ui.dart': [
@@ -71,6 +79,7 @@ void main() {
       },
       owned: const {
         'rtc': ['image'],
+        'ui': ['theme_extensions_builder_annotation'],
       },
       expectedTopLevelExports: const {
         'lib/stream_agents_voice.dart': [

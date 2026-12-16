@@ -9,13 +9,15 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
+
 import 'voice_builder.dart';
 import 'voice_camera_preview.dart';
 import 'voice_captions.dart';
-import 'voice_theme.dart';
+import 'voice_controls_theme.dart';
 import 'voice_tool_approval_card.dart';
 import 'voice_tool_calls.dart';
 import 'voice_translations.dart';
+import 'voice_visualization_theme.dart';
 import 'voice_visualizations.dart';
 
 /// Visual style for the voice agent visualizer in [VoiceView] and [VoiceIndicator].
@@ -47,6 +49,7 @@ class VoiceView extends StatefulWidget {
     this.autoStart = false,
     this.onRequestPermission,
     this.backgroundColor,
+    this.padding,
     this.topBarBuilder,
     this.showCameraPreview = true,
     this.showCaptions = true,
@@ -77,6 +80,9 @@ class VoiceView extends StatefulWidget {
 
   /// Optional background color wrapping the voice view.
   final Color? backgroundColor;
+
+  /// Padding around the view's content. Defaults to `spacingMd`, 16.
+  final EdgeInsetsGeometry? padding;
 
   /// Optional top bar widget placed above the camera preview and visualizer.
   final Widget Function(BuildContext context, VoiceSnapshot snapshot)? topBarBuilder;
@@ -205,8 +211,7 @@ class _VoiceViewState extends State<VoiceView> {
   Widget build(BuildContext context) {
     final voice = widget.voice;
     final colors = context.streamColorScheme;
-    final voiceTheme = VoiceTheme.of(context);
-    final padding = voiceTheme.contentPadding ?? const EdgeInsets.all(16);
+    final padding = widget.padding ?? EdgeInsets.all(context.streamSpacing.md);
 
     final Widget? cameraWidget;
     if (!widget.showCameraPreview) {
@@ -252,7 +257,6 @@ class _VoiceViewState extends State<VoiceView> {
                   VoiceTranslations.of(context),
                   isJoined: voice.isJoined.value,
                 ),
-                isUserSpeaking: presence.isUserSpeaking,
                 showStatusLabel: widget.showStatusLabel,
               );
             },
@@ -314,7 +318,7 @@ class _VoiceViewState extends State<VoiceView> {
                 VoiceToolApprovalCard(voice: voice),
             if (_permissionDenied)
               AIStatusBanner(
-                icon: Icons.mic_off_rounded,
+                icon: context.streamIcons.voiceOffFill,
                 message: VoiceTranslations.of(context).microphonePermissionRequired,
                 actionLabel: VoiceTranslations.of(context).retry,
                 isError: false,
@@ -327,7 +331,7 @@ class _VoiceViewState extends State<VoiceView> {
                 if (failure == null) return const SizedBox.shrink();
                 return widget.errorBuilder?.call(context, failure, _retry) ??
                     AIStatusBanner(
-                      icon: Icons.error_outline_rounded,
+                      icon: context.streamIcons.exclamationCircle,
                       message: voiceFailureMessage(failure, VoiceTranslations.of(context)),
                       actionLabel: VoiceTranslations.of(context).retry,
                       padding: EdgeInsets.zero,
@@ -365,7 +369,6 @@ class VoiceIndicator extends StatelessWidget {
     this.visual = VoiceVisual.glow,
     this.audioLevel,
     this.statusLabel,
-    this.isUserSpeaking = false,
     this.showStatusLabel = true,
     this.colors,
     this.size = 320,
@@ -383,8 +386,7 @@ class VoiceIndicator extends StatelessWidget {
   }) : state = snapshot.agentState,
        audioLevel = snapshot.presence.audioLevel,
        statusLabel = null,
-       _snapshot = snapshot,
-       isUserSpeaking = snapshot.isUserSpeaking;
+       _snapshot = snapshot;
 
   /// Current voice agent state driving the visualizer animation.
   final VoiceAgentState state;
@@ -397,9 +399,6 @@ class VoiceIndicator extends StatelessWidget {
 
   /// Optional human-readable status label rendered beneath the visualizer.
   final String? statusLabel;
-
-  /// Whether the local user is currently speaking.
-  final bool isUserSpeaking;
 
   /// Whether to show [statusLabel] beneath the visualizer. Defaults to `true`.
   final bool showStatusLabel;
@@ -429,10 +428,10 @@ class VoiceIndicator extends StatelessWidget {
             ?.trim() ??
         '';
 
-    final voiceTheme = VoiceTheme.of(context);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final resolvedColors =
-        colors ?? (isUserSpeaking ? voiceTheme.userColors : voiceTheme.agentColors);
+        colors ??
+        VoiceVisualizationTheme.paletteOf(context, listening: state == VoiceAgentState.listening);
 
     // VoiceVisualizationDriver smooths audioLevel internally at 60 Hz; pass directly without
     // spawning a redundant TweenAnimationBuilder.
@@ -528,15 +527,28 @@ class VoiceControls extends StatelessWidget {
     required bool isMuted,
     required bool isCameraEnabled,
   }) {
-    final voiceTheme = VoiceTheme.of(context);
-    final spacing = voiceTheme.controlSpacing ?? 24;
-    final defaultBg = voiceTheme.controlBackgroundColor ?? Colors.grey.shade200;
-    final defaultFg = voiceTheme.controlForegroundColor ?? Colors.black87;
-    final activeBg =
-        voiceTheme.activeControlBackgroundColor ?? Theme.of(context).colorScheme.primary;
-    final activeFg = voiceTheme.activeControlForegroundColor ?? Colors.white;
-    final endBg = voiceTheme.endCallBackgroundColor ?? Colors.red;
-    final endFg = voiceTheme.endCallForegroundColor ?? Colors.white;
+    final theme = VoiceControlsTheme.of(context);
+    final colors = context.streamColorScheme;
+    final icons = context.streamIcons;
+    final spacing = theme.spacing ?? context.streamSpacing.xl;
+    final defaultBg = theme.backgroundColor ?? colors.backgroundSurface;
+    final defaultFg = theme.foregroundColor ?? colors.textPrimary;
+    final activeBg = theme.activeBackgroundColor ?? colors.accentPrimary;
+    final activeFg =
+        theme.activeForegroundColor ??
+        switch (theme.activeBackgroundColor) {
+          // ignore: invalid_use_of_internal_member
+          final background? => contrastingForeground(background),
+          null => colors.textOnAccent,
+        };
+    final endBg = theme.endCallBackgroundColor ?? colors.accentError;
+    final endFg =
+        theme.endCallForegroundColor ??
+        switch (theme.endCallBackgroundColor) {
+          // ignore: invalid_use_of_internal_member
+          final background? => contrastingForeground(background),
+          null => colors.textOnAccent,
+        };
 
     if (showStartWhenIdle && !isJoined && !isStarting) {
       final handleStart = onStart ?? () => unawaited(voice.start());
@@ -549,7 +561,7 @@ class VoiceControls extends StatelessWidget {
             label: startLabel ?? VoiceTranslations.of(context).talk,
             child: FilledButton.icon(
               onPressed: handleStart,
-              icon: const Icon(Icons.mic_rounded, size: 22),
+              icon: Icon(icons.voiceFill, size: 22),
               label: Text(startLabel ?? VoiceTranslations.of(context).talk),
               style: FilledButton.styleFrom(
                 backgroundColor: activeBg,
@@ -561,7 +573,7 @@ class VoiceControls extends StatelessWidget {
           ),
           if (onClose case final closeCallback?)
             _ControlButton(
-              icon: Icons.close_rounded,
+              icon: icons.xmark,
               tooltip: VoiceTranslations.of(context).close,
               backgroundColor: defaultBg,
               foregroundColor: defaultFg,
@@ -578,7 +590,7 @@ class VoiceControls extends StatelessWidget {
       spacing: spacing,
       children: [
         _ControlButton(
-          icon: isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+          icon: isMuted ? icons.voiceOffFill : icons.voiceFill,
           tooltip: isMuted ? translations.unmute : translations.mute,
           backgroundColor: isMuted ? endBg : defaultBg,
           foregroundColor: isMuted ? endFg : defaultFg,
@@ -587,7 +599,7 @@ class VoiceControls extends StatelessWidget {
         ),
         if (showCamera)
           _ControlButton(
-            icon: isCameraEnabled ? Icons.videocam_rounded : Icons.videocam_off_rounded,
+            icon: isCameraEnabled ? icons.videoFill : icons.videoOffFill,
             tooltip: isCameraEnabled ? translations.turnCameraOff : translations.turnCameraOn,
             backgroundColor: isCameraEnabled ? activeBg : defaultBg,
             foregroundColor: isCameraEnabled ? activeFg : defaultFg,
@@ -596,14 +608,14 @@ class VoiceControls extends StatelessWidget {
           ),
         if (showCamera && isCameraEnabled)
           _ControlButton(
-            icon: Icons.cameraswitch_rounded,
+            icon: icons.cameraFlipFill,
             tooltip: translations.switchCamera,
             backgroundColor: defaultBg,
             foregroundColor: defaultFg,
             onPressed: () => unawaited(voice.switchCamera()),
           ),
         _ControlButton(
-          icon: Icons.call_end_rounded,
+          icon: icons.phoneDownFill,
           tooltip: translations.hangUp,
           backgroundColor: endBg,
           foregroundColor: endFg,

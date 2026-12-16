@@ -790,7 +790,6 @@ final class Conversation {
           failure: ReportedException(
             code: error.code,
             type: error.type,
-            docUrl: error.docUrl,
             context: error.context,
             message: error.message,
           ),

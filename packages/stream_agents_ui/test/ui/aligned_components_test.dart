@@ -7,6 +7,9 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+import 'package:stream_core_flutter/core.dart' show StreamIconData;
+
+import '../support/fake_speech.dart';
 
 void main() {
   testWidgets('OfflineBanner and SessionErrorState render offline vs generic errors and retry', (
@@ -55,7 +58,7 @@ void main() {
 
     expect(find.text("Couldn't connect"), findsOneWidget);
     expect(find.textContaining('service unavailable'), findsOneWidget);
-    expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+    expect(find.byIcon(StreamIconData.exclamationCircle), findsOneWidget);
     await tester.tap(find.text('Retry'));
     expect(viewRetries, 2);
   });
@@ -109,8 +112,8 @@ void main() {
     expect(find.text('Send webhook'), findsOneWidget);
     expect(find.text('HTTP 500'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    expect(find.byIcon(StreamIconData.checkmark), findsOneWidget);
+    expect(find.byIcon(StreamIconData.exclamationCircle), findsOneWidget);
     expect(find.text('0.0s'), findsOneWidget);
     expect(find.text('0.3s'), findsOneWidget);
     expect(find.text('42ms'), findsOneWidget);
@@ -183,7 +186,7 @@ void main() {
       expect(find.text('ChartFence:{"v":1}'), findsOneWidget);
       expect(find.text('Thought for 3s'), findsOneWidget);
 
-      // MessageComposer supports chatOptions, onPickAttachments, onDictate, and attachment chips.
+      // MessageComposer supports chatOptions, onPickAttachments, dictation, and attachment chips.
       final composer = MessageComposerController(
         chatOptions: const [ChatOption(id: 'think', text: 'Think harder')],
       );
@@ -191,7 +194,7 @@ void main() {
         composer: composer,
         onSend: (t) async => 'Echo:$t',
       );
-      var dictated = false;
+      final speech = installFakeSpeech();
       // Valid 1x1 transparent PNG so the composer thumbnail renders cleanly.
       final png1x1 = Uint8List.fromList(const [
         0x89,
@@ -271,34 +274,33 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: MessageComposer(
+            bottomNavigationBar: MessageComposer(
               session: session,
-              onPickAttachments: (_) async => [pickedAttachment],
-              onDictate: () => dictated = true,
+              onPickAttachments: (_, _) async => [pickedAttachment],
             ),
           ),
         ),
       );
       await tester.pump();
 
-      // Open options sheet -> select Think harder.
-      await tester.tap(find.byTooltip('Options'));
+      // Open the attach menu -> select Think harder.
+      await tester.tap(find.byTooltip('Add attachments'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Think harder'));
       await tester.pumpAndSettle();
       expect(session.composer.selectedChatOption?.id, 'think');
       expect(find.text('Think harder'), findsOneWidget);
 
-      // Open options sheet -> tap Add photos.
-      await tester.tap(find.byTooltip('Options'));
+      // Open the attach menu -> tap Photos.
+      await tester.tap(find.byTooltip('Add attachments'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add photos'));
+      await tester.tap(find.text('Photos'));
       await tester.pumpAndSettle();
       expect(session.composer.attachments.map((a) => a.name), ['receipt.png']);
 
       await tester.tap(find.byTooltip('Dictate'));
       await tester.pump();
-      expect(dictated, isTrue);
+      expect(speech.listens, 1);
 
       // MessageList invokes uiBuilder for messages with uiDocument and onShare on replies.
       String? sharedText;
@@ -343,8 +345,7 @@ void main() {
   );
 
   testWidgets(
-    'AIMarkdownBody caches highlighted code fences, StreamingMessageView honors reduce-motion, '
-    'and MessageComposer isolates keystroke rebuilds',
+    'AIMarkdownBody caches highlighted code fences, and StreamingMessageView honors reduce-motion',
     (tester) async {
       // 1. AIMarkdownBody caches highlighted CodeBlockView across streaming updates.
       var highlightCalls = 0;
@@ -394,34 +395,6 @@ void main() {
         ),
       );
       expect(find.text('Revealed immediately under reduce motion'), findsOneWidget);
-
-      // 3. MessageComposer isolates keystrokes so typing does not rebuild leading/trailing slots.
-      final composerCtrl = MessageComposerController();
-      addTearDown(composerCtrl.dispose);
-      var slotBuilds = 0;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: MessageComposer.standalone(
-              controller: composerCtrl,
-              trailing: Builder(
-                builder: (_) {
-                  slotBuilds++;
-                  return const Icon(Icons.bolt_rounded);
-                },
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(slotBuilds, 1);
-
-      composerCtrl.text = 'H';
-      await tester.pump();
-      composerCtrl.text = 'Hello world';
-      await tester.pump();
-      expect(slotBuilds, 1);
     },
   );
 
@@ -648,6 +621,30 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pump();
       expect(retriedFromParts?.id, 'tc-auth-retry');
+
+      // With tool calls hidden, a failed sign-in stays only when it can be retried.
+      retriedFromParts = null;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AIMessagePartsView(
+              parts: [retryPart],
+              showToolCalls: false,
+              onAuthorizeTool: (c) => retriedFromParts = c,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(retriedFromParts?.id, 'tc-auth-retry');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AIMessagePartsView(parts: [retryPart], showToolCalls: false)),
+        ),
+      );
+      expect(find.byType(AIToolCallView), findsNothing);
 
       // Trailing-slash URL attachment falls back to 'Attachment' instead of empty string.
       MessageAttachment? tappedAttachment;

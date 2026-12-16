@@ -9,7 +9,7 @@ library;
 export 'package:stream_agents_core/stream_agents_core.dart';
 export 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamTheme, StreamThemeExtension;
-export 'src/chat/chat.dart' hide AIChannelSync;
-export 'src/flutter/flutter.dart';
+export 'src/chat/chat.dart' hide AIChannelSync, isChatServerAnswer, reportingFailure;
+export 'src/flutter/flutter.dart' hide SpeechPhase, SpeechRecognizer;
 export 'src/state/state.dart';
 export 'src/ui/ui.dart';

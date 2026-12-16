@@ -1,14 +1,17 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'ai_markdown_image_loading.dart';
 import 'ai_math_view.dart';
-import 'ai_theme.dart';
 import 'code_block_view.dart';
+import 'conversation_theme.dart';
 import 'math_syntax.dart';
+import 'token_text_selection.dart';
 
 /// Callback fired when the user taps a hyperlink in rendered markdown.
 typedef MarkdownTapLinkCallback = void Function(String text, String? href, String title);
@@ -136,33 +139,57 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
   }
 
   static MarkdownStyleSheet _defaultStyleSheet(BuildContext context) {
-    final aiTheme = AITheme.of(context);
+    final theme = ConversationTheme.of(context);
+    final defaults = _AssistantMessageDefaults(context);
     final colors = context.streamColorScheme;
-    final body = TextStyle(
-      color: colors.textPrimary,
-      fontSize: 15,
-      height: 1.5,
-    ).merge(aiTheme.assistantTextStyle);
+    final textTheme = context.streamTextTheme;
+    final body = defaults.textStyle.merge(theme.assistantMessageTextStyle);
 
-    return MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+    return MarkdownStyleSheet(
       p: body,
-      a: TextStyle(color: colors.accentPrimary, decoration: TextDecoration.underline),
+      pPadding: EdgeInsets.zero,
+      a: TextStyle(
+        color: theme.assistantMessageLinkColor ?? defaults.linkColor,
+        decoration: TextDecoration.underline,
+      ),
       code: body.copyWith(
         fontFamily: 'monospace',
-        fontSize: (body.fontSize ?? 15) * 0.88,
+        fontSize: textTheme.metadataDefault.fontSize,
         backgroundColor: colors.backgroundSurfaceSubtle,
       ),
-      h1: body.copyWith(fontSize: 22, fontWeight: FontWeight.w600, color: colors.textPrimary),
-      h2: body.copyWith(fontSize: 19, fontWeight: FontWeight.w600, color: colors.textPrimary),
-      h3: body.copyWith(fontSize: 17, fontWeight: FontWeight.w600, color: colors.textPrimary),
-      h4: body.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: colors.textPrimary),
-      h5: body.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary),
-      h6: body.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: colors.textPrimary),
+      h1: body.merge(textTheme.headingSm),
+      h1Padding: EdgeInsets.zero,
+      h2: body.merge(textTheme.headingXs),
+      h2Padding: EdgeInsets.zero,
+      h3: body.merge(textTheme.headingXs),
+      h3Padding: EdgeInsets.zero,
+      h4: body.merge(textTheme.headingXs),
+      h4Padding: EdgeInsets.zero,
+      h5: body.merge(textTheme.headingXs),
+      h5Padding: EdgeInsets.zero,
+      h6: body.merge(textTheme.headingXs),
+      h6Padding: EdgeInsets.zero,
+      em: const TextStyle(fontStyle: FontStyle.italic),
+      strong: const TextStyle(fontWeight: FontWeight.bold),
+      del: const TextStyle(decoration: TextDecoration.lineThrough),
+      img: body,
+      checkbox: body.copyWith(color: colors.accentPrimary),
+      blockSpacing: context.streamSpacing.sm,
+      listIndent: 24,
       listBullet: body,
-      tableHead: body.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
+      listBulletPadding: EdgeInsets.zero,
+      tableHead: body.copyWith(fontWeight: FontWeight.w600),
       tableBody: body,
-      tableBorder: TableBorder.all(color: colors.borderDefault),
+      tableHeadAlign: TextAlign.center,
+      tablePadding: const EdgeInsets.only(bottom: 4),
+      tableBorder: TableBorder.all(
+        color: theme.assistantMessageTableBorderColor ?? defaults.tableBorderColor,
+      ),
+      tableColumnWidth: const FlexColumnWidth(),
+      tableCellsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      tableCellsDecoration: const BoxDecoration(),
       blockquote: body.copyWith(color: colors.textSecondary),
+      blockquotePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       blockquoteDecoration: BoxDecoration(
         color: colors.backgroundSurfaceSubtle,
         border: BorderDirectional(start: BorderSide(color: colors.borderDefault, width: 3)),
@@ -176,17 +203,145 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
   @override
   Widget build(BuildContext context) {
     final sheet = widget.styleSheet ?? _defaultStyleSheet(context);
-    return MarkdownBody(
-      key: ValueKey(_configGeneration),
-      data: widget.data,
-      selectable: widget.selectable,
-      styleSheet: sheet.copyWith(codeblockDecoration: const BoxDecoration()),
-      builders: _builders,
-      blockSyntaxes: _blockSyntaxes,
-      inlineSyntaxes: _inlineSyntaxes,
-      onTapLink: widget.onTapLink,
+    return TokenTextSelection(
+      child: _ReplyMarkdown(
+        key: ValueKey(_configGeneration),
+        data: widget.data,
+        selectable: widget.selectable,
+        styleSheet: sheet.copyWith(codeblockDecoration: const BoxDecoration()),
+        bulletBuilder: (parameters) => _bullet(
+          parameters,
+          sheet.listBullet ?? MarkdownStyleSheet.fromTheme(Theme.of(context)).listBullet,
+          // The package pads the bullet with the sheet's own padding, so the 4 is only for a
+          // sheet that sets none.
+          gap: (sheet.listBulletPadding ?? EdgeInsets.zero) == EdgeInsets.zero ? 4 : 0,
+        ),
+        builders: _builders,
+        blockSyntaxes: _blockSyntaxes,
+        inlineSyntaxes: _inlineSyntaxes,
+        onTapLink: widget.onTapLink,
+      ),
     );
   }
+}
+
+const _bullets = ['•', '◦', '⁃'];
+
+Widget _bullet(MarkdownBulletParameters parameters, TextStyle? style, {required double gap}) {
+  final ordered = parameters.style == BulletStyle.orderedList;
+  final mark = Text(
+    ordered
+        ? '${parameters.index + 1}.'
+        : _bullets[parameters.nestLevel.clamp(0, _bullets.length - 1)],
+    textAlign: ordered ? TextAlign.end : TextAlign.center,
+    softWrap: false,
+    style: style,
+  );
+  return Padding(
+    padding: EdgeInsetsDirectional.only(end: gap),
+    child: ordered
+        // A number wider than its column, such as 10 and up, grows toward the edge rather than
+        // into the item's text.
+        ? Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: OverflowBox(
+              maxWidth: double.infinity,
+              // Its row lets it be any height, so it takes the number's.
+              fit: OverflowBoxFit.deferToChild,
+              alignment: AlignmentDirectional.centerEnd,
+              child: mark,
+            ),
+          )
+        : mark,
+  );
+}
+
+// The package spaces the items of a list as it spaces blocks, where the design sets them tight.
+// A list is a column of item rows, each a bullet beside its item.
+class _ReplyMarkdown extends MarkdownWidget {
+  const _ReplyMarkdown({
+    super.key,
+    required super.data,
+    super.selectable,
+    super.styleSheet,
+    super.bulletBuilder,
+    super.builders,
+    super.blockSyntaxes,
+    super.inlineSyntaxes,
+    super.onTapLink,
+  }) : super(styleSheetTheme: null, fitContent: true);
+
+  @override
+  Widget build(BuildContext context, List<Widget>? children) {
+    final blocks = [for (final child in children ?? const <Widget>[]) _tightenLists(child)];
+    if (blocks.length == 1) return blocks.single;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: blocks,
+    );
+  }
+
+  // Within an item, a list nested in it sits tight under the item's text too. A quote is a
+  // decorated, padded column, so its lists are walked into as well. What is rebuilt keeps every
+  // setting, as an app's builder can return a column or a row of its own.
+  static Widget _tightenLists(Widget widget, {bool inItem = false}) => switch (widget) {
+    Column(:final children) => Column(
+      key: widget.key,
+      mainAxisAlignment: widget.mainAxisAlignment,
+      mainAxisSize: widget.mainAxisSize,
+      crossAxisAlignment: widget.crossAxisAlignment,
+      textDirection: widget.textDirection,
+      verticalDirection: widget.verticalDirection,
+      textBaseline: widget.textBaseline,
+      spacing: widget.spacing,
+      children: [
+        for (var i = 0; i < children.length; i++)
+          if (!_isSpacer(children[i]) ||
+              !(_isList(children) ||
+                  (inItem && i + 1 < children.length && _isListColumn(children[i + 1]))))
+            _tightenLists(children[i]),
+      ],
+    ),
+    Row() => Row(
+      key: widget.key,
+      mainAxisAlignment: widget.mainAxisAlignment,
+      mainAxisSize: widget.mainAxisSize,
+      crossAxisAlignment: widget.crossAxisAlignment,
+      textDirection: widget.textDirection,
+      verticalDirection: widget.verticalDirection,
+      textBaseline: widget.textBaseline,
+      spacing: widget.spacing,
+      children: [for (final child in widget.children) _tightenLists(child, inItem: true)],
+    ),
+    Flexible(:final child) => Flexible(
+      key: widget.key,
+      flex: widget.flex,
+      fit: widget.fit,
+      child: _tightenLists(child, inItem: inItem),
+    ),
+    DecoratedBox(:final child?) => DecoratedBox(
+      key: widget.key,
+      decoration: widget.decoration,
+      position: widget.position,
+      child: _tightenLists(child, inItem: inItem),
+    ),
+    Padding(:final child?) => Padding(
+      key: widget.key,
+      padding: widget.padding,
+      child: _tightenLists(child, inItem: inItem),
+    ),
+    _ => widget,
+  };
+
+  static bool _isListColumn(Widget widget) => widget is Column && _isList(widget.children);
+
+  static bool _isSpacer(Widget widget) =>
+      widget is SizedBox && widget.child == null && widget.width == null;
+
+  static bool _isList(List<Widget> children) =>
+      children.any((child) => child is Row) &&
+      children.every((child) => child is Row || _isSpacer(child));
 }
 
 class _CodeFenceElementBuilder extends MarkdownElementBuilder {
@@ -277,4 +432,19 @@ final class _LruCache<K, V> {
   }
 
   void clear() => _entries.clear();
+}
+
+class _AssistantMessageDefaults {
+  _AssistantMessageDefaults(BuildContext context)
+    : _colors = context.streamColorScheme,
+      _textTheme = context.streamTextTheme;
+
+  final StreamColorScheme _colors;
+  final StreamTextTheme _textTheme;
+
+  TextStyle get textStyle => _textTheme.bodyDefault.copyWith(color: _colors.textPrimary);
+
+  Color get linkColor => _colors.textLink;
+
+  Color get tableBorderColor => _colors.borderDefault;
 }
