@@ -6,6 +6,7 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
+import 'ai_markdown_image_loading.dart';
 import 'ai_math_view.dart';
 import 'code_block_view.dart';
 import 'conversation_theme.dart';
@@ -44,6 +45,8 @@ void debugClearFenceCaches() => _fenceCache.clear();
 /// * Framed [CodeBlockView] widgets wrapped in an LRU [RepaintBoundary] cache so streaming ticks
 ///   never repaint finished code fences above the growing text.
 /// * Optional [fenceBuilder] hook for custom fenced blocks such as interactive charts.
+/// * No image loaded unless [imageLoading] allows it: each other one is a link to its address, or
+///   plain text when that is not a web address.
 class AIMarkdownBody extends StatefulWidget {
   /// Creates an [AIMarkdownBody].
   const AIMarkdownBody({
@@ -56,6 +59,7 @@ class AIMarkdownBody extends StatefulWidget {
     this.fenceBuilder,
     this.useDollarDelimitersForMath = false,
     this.codeHighlighter,
+    this.imageLoading = AIMarkdownImageLoading.never,
   });
 
   /// Markdown source text to render.
@@ -84,6 +88,11 @@ class AIMarkdownBody extends StatefulWidget {
   /// Optional syntax highlighter forwarded to [CodeBlockView].
   final CodeHighlighter? codeHighlighter;
 
+  /// Which images load. Defaults to [AIMarkdownImageLoading.never]. Each other image is a link to
+  /// its address, which [onTapLink] receives when it is tapped, or plain text when that is not a web
+  /// address.
+  final AIMarkdownImageLoading imageLoading;
+
   @override
   State<AIMarkdownBody> createState() => _AIMarkdownBodyState();
 }
@@ -103,7 +112,8 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
   @override
   void didUpdateWidget(covariant AIMarkdownBody oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.useDollarDelimitersForMath != oldWidget.useDollarDelimitersForMath) {
+    if (widget.useDollarDelimitersForMath != oldWidget.useDollarDelimitersForMath ||
+        widget.imageLoading != oldWidget.imageLoading) {
       _configGeneration++;
       _rebuildParserConfig();
     }
@@ -121,6 +131,8 @@ class _AIMarkdownBodyState extends State<AIMarkdownBody> {
       MathBlockSyntax(useDollarDelimiters: widget.useDollarDelimitersForMath),
     ];
     _inlineSyntaxes = <md.InlineSyntax>[
+      imageLoadingSyntax(() => widget.imageLoading),
+      linkSyntax(),
       md.CodeSyntax(),
       MathInlineSyntax(useDollarDelimiters: widget.useDollarDelimitersForMath),
     ];

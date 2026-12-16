@@ -151,7 +151,7 @@ class MessageAttachmentsView extends StatelessWidget {
           errorBuilder: (_, _, _) => _brokenImage(style),
         );
       } else {
-        image = isPending ? _photoTile(style, Icons.image_outlined) : _brokenImage(style);
+        image = isPending ? _photoTile(style, context.streamIcons.image) : _brokenImage(style);
       }
 
       return GestureDetector(
