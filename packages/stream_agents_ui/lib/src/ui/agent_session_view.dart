@@ -24,6 +24,8 @@ import 'message_composer_props.dart';
 import 'message_list.dart';
 import 'session_empty_state.dart';
 import 'session_error_state.dart';
+import 'suggestion_card.dart';
+import 'suggestion_card_deck.dart';
 import 'suggestions_view.dart';
 import 'tool_calls_panel.dart';
 
@@ -31,10 +33,14 @@ import 'tool_calls_panel.dart';
 /// [MessageComposer].
 ///
 /// Handles initial connection loading, full-screen connection failure and offline banners,
-/// reconnecting status banners, quick-reply suggestion chips, live [ToolCallsPanel] and
-/// [AITypingIndicatorView] footers, optional generative UI via [uiBuilder], custom code fences via
-/// [fenceBuilder], the composer's attach menu and dictation, and a slot for the app's own widget
-/// in the composer's field — working out of the box inside any plain [MaterialApp].
+/// reconnecting status banners, quick-reply suggestion chips or a [SuggestionCardDeck], live
+/// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [uiBuilder],
+/// custom code fences via [fenceBuilder], the composer's attach menu and dictation, and a slot for
+/// the app's own widget in the composer's field — working out of the box inside any plain
+/// [MaterialApp].
+///
+/// The composer, with the suggestions and the error banner above it, floats over the end of the
+/// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
 /// The composer, with the suggestions and the error banner above it, floats over the end of the
 /// conversation, which scrolls on beneath it, as in a [FloatingComposer].
@@ -47,6 +53,8 @@ class AgentSessionView extends StatelessWidget {
     super.key,
     required this.controller,
     this.suggestions,
+    this.suggestionCards = const [],
+    this.suggestionCardsController,
     this.suggestionsBuilder,
     this.backgroundColor,
     this.topBarBuilder,
@@ -89,6 +97,22 @@ class AgentSessionView extends StatelessWidget {
   /// Optional quick-reply suggestion prompts shown above the composer while the conversation is
   /// empty.
   final List<String>? suggestions;
+
+  /// Suggestions shown as a [SuggestionCardDeck] in the conversation's place before its first
+  /// message, while one can be sent. While there are any, [suggestions] don't show.
+  ///
+  /// The deck's header is the empty state, from [emptyBuilder]. Picking a card folds the deck
+  /// and sends its [SuggestionCard.prompt]. The cards blur away while the composer holds text or
+  /// photos, and while the default [MessageComposer] has focus: one from [messageComposerBuilder]
+  /// hides them only once it holds something.
+  final List<SuggestionCard> suggestionCards;
+
+  /// Whether the [suggestionCards] deck is open as a list, such as for a close button in
+  /// [topBarBuilder]'s bar. See [SuggestionCardDeck.controller].
+  ///
+  /// Without one, the view keeps its own. Either way, the deck is folded once the conversation
+  /// starts.
+  final ExpansibleController? suggestionCardsController;
 
   /// Optional builder replacing the default [SuggestionsView] strip for [suggestions].
   final Widget Function(
@@ -248,9 +272,12 @@ class AgentSessionView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _SessionViewState(controller: controller, deck: suggestionCardsController, builder: _build);
+
+  Widget _build(BuildContext context, FocusNode composerFocus, ExpansibleController deck) {
     final colors = context.streamColorScheme;
-    final effectiveSuggestions = suggestions;
+    final effectiveSuggestions = suggestionCards.isEmpty ? suggestions : null;
     final emptyContent = emptyBuilder?.call(context);
 
     final conversationFooter = footerBuilder != null
@@ -287,8 +314,40 @@ class AgentSessionView extends StatelessWidget {
             onTapLink: onTapLink,
           );
 
+    final suggestionDeck = suggestionCards.isEmpty
+        ? const SizedBox.shrink()
+        : ListenableBuilder(
+            listenable: Listenable.merge([composerFocus, controller.composer]),
+            builder: (context, _) => SuggestionCardDeck(
+              cards: suggestionCards,
+              controller: deck,
+              isComposing: composerFocus.hasFocus || controller.composer.hasContent,
+              onSelect: (card) {
+                deck.collapse();
+                _sendSuggestion(card.prompt);
+              },
+              header: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: context.streamSpacing.md,
+                children: [
+                  emptyContent ?? const DefaultSessionEmptyState(),
+                  // As in the message list: why a first message isn't there, such as an error
+                  // to retry.
+                  _SessionSelector<bool>(
+                    controller: controller,
+                    select: (ctrl) => ctrl.status.value != AIConversationStatus.ready,
+                    builder: (context, busy, _) =>
+                        busy ? conversationFooter : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          );
+
     final body =
-        _SessionSelector<({bool loading, bool failed, AgentsException? error, bool offline})>(
+        _SessionSelector<
+          ({bool loading, bool failed, AgentsException? error, bool offline, bool deck})
+        >(
           controller: controller,
           select: (ctrl) {
             final hasMessages = ctrl.messages.value.isNotEmpty;
@@ -299,6 +358,11 @@ class AgentSessionView extends StatelessWidget {
               failed: failed,
               error: failed ? ctrl.error.value : null,
               offline: failed && ctrl.isOffline.value,
+              deck:
+                  suggestionCards.isNotEmpty &&
+                  !hasMessages &&
+                  ctrl.pendingMessage.value == null &&
+                  ctrl.canSend,
             );
           },
           child: messageList,
@@ -338,7 +402,7 @@ class AgentSessionView extends StatelessWidget {
                     ),
               );
             }
-            return conversationChild!;
+            return state.deck ? suggestionDeck : conversationChild!;
           },
         );
 
@@ -425,6 +489,7 @@ class AgentSessionView extends StatelessWidget {
             enableAttachments: enableAttachments,
             onPickAttachments: onPickAttachments,
             enableVoiceDictation: enableVoiceDictation,
+            focusNode: composerFocus,
           ),
       ],
     );
@@ -467,6 +532,60 @@ class AgentSessionView extends StatelessWidget {
       child: ComposerFadeColor(color: effectiveBg, child: layout),
     );
   }
+}
+
+// What the view keeps between builds: the composer's focus, which hides the suggestion cards, and
+// whether the deck is open.
+class _SessionViewState extends StatefulWidget {
+  const _SessionViewState({required this.controller, required this.deck, required this.builder});
+
+  final AgentSessionController controller;
+  final ExpansibleController? deck;
+  final Widget Function(BuildContext context, FocusNode composerFocus, ExpansibleController deck)
+  builder;
+
+  @override
+  State<_SessionViewState> createState() => _SessionViewStateState();
+}
+
+class _SessionViewStateState extends State<_SessionViewState> {
+  final _composerFocus = FocusNode();
+  ExpansibleController? _ownDeck;
+  ExpansibleController get _deck => widget.deck ?? (_ownDeck ??= ExpansibleController());
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_foldOnceStarted);
+  }
+
+  @override
+  void didUpdateWidget(_SessionViewState oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      oldWidget.controller.removeListener(_foldOnceStarted);
+      widget.controller.addListener(_foldOnceStarted);
+    }
+  }
+
+  // The deck gives way to the conversation, so it is folded for when it shows again.
+  void _foldOnceStarted() {
+    final session = widget.controller;
+    if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
+      _deck.collapse();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_foldOnceStarted);
+    _composerFocus.dispose();
+    _ownDeck?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _composerFocus, _deck);
 }
 
 class _DefaultConversationFooter extends StatelessWidget {

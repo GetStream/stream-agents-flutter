@@ -34,6 +34,8 @@ export 'session_error_state.dart' show OfflineBanner, SessionErrorState, userFac
 export 'sources_row.dart';
 export 'streaming_message_view.dart';
 export 'streaming_reasoning_view.dart';
+export 'suggestion_card.dart';
+export 'suggestion_card_deck.dart';
 export 'suggestions_theme.dart';
 export 'suggestions_view.dart';
 export 'tool_approval_card.dart' hide ToolApprovalDefaults;

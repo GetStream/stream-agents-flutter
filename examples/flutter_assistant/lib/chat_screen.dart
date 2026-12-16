@@ -18,7 +18,12 @@ import 'voice_screen.dart';
 /// and deletes it if left unsent, attaches progressively to existing sessions so history renders
 /// while the socket connects, and hands off seamlessly into [VoiceScreen] via `controller.voice`.
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key, required this.sessionId, required this.onStarted});
+  const ChatScreen({
+    super.key,
+    required this.sessionId,
+    required this.onStarted,
+    required this.starters,
+  });
 
   /// The conversation to carry on, or null for a new one.
   final String? sessionId;
@@ -26,16 +31,55 @@ class ChatScreen extends StatefulWidget {
   /// Called with the session a new conversation became, once it is first written or talked to.
   final ValueChanged<String> onStarted;
 
+  /// Whether a new conversation's starters are open as a list, so the app bar can close them.
+  final ExpansibleController starters;
+
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
 class _ChatScreenState extends State<ChatScreen> {
   static const _starters = [
-    "What's on my calendar today?",
-    'Remind me to call mum at 6pm',
-    'Plan a weekend in Ohrid',
-    'What should I cook tonight?',
+    SuggestionCard(
+      id: 'calendar',
+      icon: Icons.calendar_today_outlined,
+      title: "What's on my calendar today?",
+      body: "List today's meetings with their times and who's in each, and flag any that overlap.",
+      highlight: "today's meetings",
+      actionTitle: 'Check my calendar',
+      prompt: "What's on my calendar today?",
+    ),
+    SuggestionCard(
+      id: 'reminder',
+      icon: Icons.notifications_none,
+      title: 'Remind me to call mum at 6pm',
+      body: "Set a reminder for six this evening, so the call home doesn't slip through the day.",
+      highlight: 'six this evening',
+      actionTitle: 'Set the reminder',
+      prompt: 'Remind me to call mum at 6pm',
+    ),
+    SuggestionCard(
+      id: 'weekend',
+      icon: Icons.map_outlined,
+      title: 'Plan a weekend in Ohrid',
+      body:
+          'Two days by the lake: where to stay, what to see in the old town and where to eat, '
+          'with a plan for each day.',
+      highlight: 'a plan for each day',
+      actionTitle: 'Plan my weekend',
+      prompt: 'Plan a weekend in Ohrid',
+    ),
+    SuggestionCard(
+      id: 'dinner',
+      icon: Icons.restaurant,
+      title: 'What should I cook tonight?',
+      body:
+          "A quick dinner from what's usually in the kitchen, with the steps to make it in under "
+          'half an hour.',
+      highlight: 'under half an hour',
+      actionTitle: 'Find a recipe',
+      prompt: 'What should I cook tonight?',
+    ),
   ];
 
   static final _thinkHarder = ChatOption(
@@ -47,6 +91,7 @@ class _ChatScreenState extends State<ChatScreen> {
   );
 
   final _composer = MessageComposerController(chatOptions: [_thinkHarder], maxAttachments: 10);
+  final _composerFocus = FocusNode();
 
   late final _chat = AgentChat(
     widget.sessionId,
@@ -55,9 +100,25 @@ class _ChatScreenState extends State<ChatScreen> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _chat.controller.addListener(_foldStartersOnceStarted);
+  }
+
+  // The starters give way to the conversation, which the app bar's ✕ has no business closing.
+  void _foldStartersOnceStarted() {
+    final session = _chat.controller;
+    if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
+      widget.starters.collapse();
+    }
+  }
+
+  @override
   void dispose() {
+    _chat.controller.removeListener(_foldStartersOnceStarted);
     _chat.dispose();
     _composer.dispose();
+    _composerFocus.dispose();
     super.dispose();
   }
 
@@ -102,16 +163,27 @@ class _ChatScreenState extends State<ChatScreen> {
         return FloatingComposer(
           composer: ValueListenableBuilder<String?>(
             valueListenable: _chat.toolFailure,
-            builder: (context, toolFailure, _) => _composerBar(
-              snapshot: snapshot,
-              isWelcoming: isWelcoming,
-              toolFailure: toolFailure,
-            ),
+            builder: (context, toolFailure, _) =>
+                _composerBar(snapshot: snapshot, toolFailure: toolFailure),
           ),
           child: showInitialLoader
               ? const SafeArea(
                   top: false,
                   child: Center(child: CircularProgressIndicator.adaptive()),
+                )
+              : isWelcoming
+              ? ListenableBuilder(
+                  listenable: Listenable.merge([_composerFocus, _composer]),
+                  builder: (context, _) => SuggestionCardDeck(
+                    cards: _starters,
+                    controller: widget.starters,
+                    isComposing: _composerFocus.hasFocus || _composer.hasContent,
+                    header: const _Welcome(),
+                    onSelect: (card) {
+                      widget.starters.collapse();
+                      unawaited(_chat.controller.send(card.prompt));
+                    },
+                  ),
                 )
               : NotificationListener<ScrollUpdateNotification>(
                   onNotification: (notification) {
@@ -145,7 +217,6 @@ class _ChatScreenState extends State<ChatScreen> {
                                     AITranslations.of(context).workingOn(activity.skills),
                               )
                             : null,
-                        emptyContent: const _Welcome(),
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       ),
                     ),
@@ -156,12 +227,8 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  /// The starters, status/error pills, and composer over the bottom of the conversation.
-  Widget _composerBar({
-    required AgentSessionSnapshot snapshot,
-    required bool isWelcoming,
-    required String? toolFailure,
-  }) {
+  /// The status/error pills and composer over the bottom of the conversation.
+  Widget _composerBar({required AgentSessionSnapshot snapshot, required String? toolFailure}) {
     final colors = context.streamColorScheme;
     final failure = _failureText(snapshot, toolFailure);
     final retry = _retryAction(snapshot);
@@ -169,11 +236,6 @@ class _ChatScreenState extends State<ChatScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (isWelcoming && snapshot.canSend)
-          SuggestionsView(
-            suggestions: _starters,
-            onSuggestionSelected: (text) => unawaited(_chat.controller.send(text)),
-          ),
         if (snapshot.isReconnecting && failure == null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -211,6 +273,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         MessageComposer(
           session: _chat.controller,
+          focusNode: _composerFocus,
           trailingBuilder: (context, _) => _VoiceButton(onPressed: _talk),
         ),
       ],

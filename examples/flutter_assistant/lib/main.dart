@@ -78,6 +78,7 @@ class RootScreen extends StatefulWidget {
 class _RootScreenState extends State<RootScreen> {
   final _conversations = AIConversationListController(sessions: Assistant.sessions, pageSize: 50);
   final _scaffold = GlobalKey<ScaffoldState>();
+  final _starters = ExpansibleController();
 
   /// The conversation open, or null for a new one.
   String? _selected;
@@ -91,10 +92,12 @@ class _RootScreenState extends State<RootScreen> {
   @override
   void dispose() {
     _conversations.dispose();
+    _starters.dispose();
     super.dispose();
   }
 
   void _show(String? sessionId) {
+    _starters.collapse();
     setState(() {
       _selected = sessionId;
       _screen += 1;
@@ -107,12 +110,24 @@ class _RootScreenState extends State<RootScreen> {
     return Scaffold(
       key: _scaffold,
       appBar: StreamAppBar(
-        leading: StreamButton.icon(
-          style: .secondary,
-          type: .ghost,
-          tooltip: 'Conversations',
-          onPressed: () => _scaffold.currentState?.openDrawer(),
-          icon: Icon(context.streamIcons.menu),
+        // While a new conversation's starters are open, the menu button closes them.
+        leading: ListenableBuilder(
+          listenable: _starters,
+          builder: (context, _) => _starters.isExpanded
+              ? StreamButton.icon(
+                  style: .secondary,
+                  type: .ghost,
+                  tooltip: 'Close suggestions',
+                  onPressed: _starters.collapse,
+                  icon: Icon(context.streamIcons.xmark),
+                )
+              : StreamButton.icon(
+                  style: .secondary,
+                  type: .ghost,
+                  tooltip: 'Conversations',
+                  onPressed: () => _scaffold.currentState?.openDrawer(),
+                  icon: Icon(context.streamIcons.menu),
+                ),
         ),
         title: ListenableBuilder(
           listenable: _conversations,
@@ -158,6 +173,7 @@ class _RootScreenState extends State<RootScreen> {
       body: ChatScreen(
         key: ValueKey(_screen),
         sessionId: _selected,
+        starters: _starters,
         onStarted: (sessionId) {
           setState(() => _selected = sessionId);
           unawaited(_conversations.reload());
