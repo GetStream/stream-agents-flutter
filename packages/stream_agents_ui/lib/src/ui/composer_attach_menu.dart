@@ -1,0 +1,242 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:meta/meta.dart' show internal;
+import 'package:stream_core_flutter/core.dart'
+    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
+
+import 'attach_menu_theme.dart';
+
+/// One item of the composer's attach menu.
+@internal
+class ComposerAttachMenuItem {
+  const ComposerAttachMenuItem({
+    required this.icon,
+    required this.title,
+    this.description,
+    this.selected = false,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+
+  /// A second line under [title], as a chat option has.
+  final String? description;
+
+  /// Whether the item is on, as a chosen chat option is: it then shows a check.
+  final bool selected;
+
+  /// What tapping the item does, or `null` to show it disabled.
+  final VoidCallback? onTap;
+}
+
+/// The menu the composer's `+` button opens: a card of items, its sections apart by a hairline.
+///
+/// [sections] are listed top to bottom as they show. It fades and grows in from the corner nearest
+/// the button: its bottom start corner, or its top start corner when it [opensDown]. Taller than
+/// [maxHeight], it scrolls.
+@internal
+class ComposerAttachMenu extends StatefulWidget {
+  const ComposerAttachMenu({
+    super.key,
+    required this.sections,
+    this.opensDown = false,
+    this.maxHeight = double.infinity,
+  });
+
+  final List<List<ComposerAttachMenuItem>> sections;
+  final bool opensDown;
+  final double maxHeight;
+
+  // The design's menu is 204 wide; with chat options, which carry a description, it is 250.
+  static const _width = 204.0;
+  static const _widthWithDescriptions = 250.0;
+
+  @override
+  State<ComposerAttachMenu> createState() => _ComposerAttachMenuState();
+}
+
+class _ComposerAttachMenuState extends State<ComposerAttachMenu>
+    with SingleTickerProviderStateMixin {
+  late final _appear = AnimationController(vsync: this, duration: const Duration(milliseconds: 150))
+    ..forward();
+  late final _curve = CurvedAnimation(parent: _appear, curve: Curves.easeOutCubic);
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _appear.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AttachMenuTheme.of(context);
+    final defaults = _AttachMenuDefaults(context);
+    final border = theme.borderColor ?? defaults.borderColor;
+    final radius = BorderRadius.all(context.streamRadius.xxxl);
+    final sections = [
+      for (final section in widget.sections)
+        if (section.isNotEmpty) section,
+    ];
+    final hasDescriptions = sections.any((s) => s.any((item) => item.description != null));
+
+    return FadeTransition(
+      opacity: _curve,
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 0.9, end: 1).animate(_curve),
+        alignment:
+            (widget.opensDown ? AlignmentDirectional.topStart : AlignmentDirectional.bottomStart)
+                .resolve(Directionality.of(context)),
+        child: Container(
+          width: hasDescriptions
+              ? ComposerAttachMenu._widthWithDescriptions
+              : ComposerAttachMenu._width,
+          constraints: BoxConstraints(maxHeight: widget.maxHeight),
+          padding: EdgeInsets.symmetric(vertical: context.streamSpacing.xxs),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: theme.backgroundColor ?? defaults.backgroundColor,
+            borderRadius: radius,
+            border: Border.all(color: border),
+            boxShadow: context.streamBoxShadow.elevation3,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, section) in sections.indexed) ...[
+                    if (index > 0) Divider(height: 8, thickness: 1, color: border),
+                    for (final item in section)
+                      _MenuItemTile(item: item, theme: theme, defaults: defaults),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuItemTile extends StatelessWidget {
+  const _MenuItemTile({required this.item, required this.theme, required this.defaults});
+
+  final ComposerAttachMenuItem item;
+  final AttachMenuThemeData theme;
+  final _AttachMenuDefaults defaults;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.streamSpacing;
+    final description = item.description;
+    final rowRadius = BorderRadius.all(context.streamRadius.lg);
+    final states = {if (item.onTap == null) WidgetState.disabled};
+
+    final iconColor = theme.iconColor?.resolve(states) ?? defaults.iconColor.resolve(states);
+    final titleStyle = defaults.optionTitleStyle
+        .resolve(states)
+        .merge(theme.optionTitleStyle?.resolve(states));
+    final descriptionStyle = defaults.optionDescriptionStyle
+        .resolve(states)
+        .merge(theme.optionDescriptionStyle?.resolve(states));
+
+    return Semantics(
+      button: true,
+      selected: item.selected,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: spacing.xxs),
+        child: InkWell(
+          onTap: item.onTap,
+          borderRadius: rowRadius,
+          overlayColor: theme.optionOverlayColor,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: spacing.sm,
+                vertical: description == null ? 0 : 10,
+              ),
+              child: Row(
+                spacing: spacing.xs,
+                children: [
+                  Icon(item.icon, size: 20, color: iconColor),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: titleStyle,
+                        ),
+                        if (description != null)
+                          Text(
+                            description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: descriptionStyle,
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (item.selected)
+                    Icon(
+                      context.streamIcons.checkmark,
+                      size: 20,
+                      color: theme.checkmarkColor ?? defaults.checkmarkColor,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// A disabled item shows at this opacity, as the design's disabled controls do.
+const _disabledOpacity = 0.4;
+
+class _AttachMenuDefaults extends AttachMenuThemeData {
+  _AttachMenuDefaults(BuildContext context)
+    : _colors = context.streamColorScheme,
+      _textTheme = context.streamTextTheme;
+
+  final StreamColorScheme _colors;
+  final StreamTextTheme _textTheme;
+
+  static Color _faded(Color color, Set<WidgetState> states) => states.contains(WidgetState.disabled)
+      ? color.withValues(alpha: color.a * _disabledOpacity)
+      : color;
+
+  @override
+  Color get backgroundColor => _colors.backgroundElevation2;
+
+  @override
+  Color get borderColor => _colors.borderDefault;
+
+  @override
+  WidgetStateProperty<Color> get iconColor =>
+      WidgetStateProperty.resolveWith((states) => _faded(_colors.textSecondary, states));
+
+  @override
+  Color get checkmarkColor => _colors.accentPrimary;
+
+  @override
+  WidgetStateProperty<TextStyle> get optionTitleStyle => WidgetStateProperty.resolveWith(
+    (states) => _textTheme.headingSm.copyWith(color: _faded(_colors.textPrimary, states)),
+  );
+
+  @override
+  WidgetStateProperty<TextStyle> get optionDescriptionStyle => WidgetStateProperty.resolveWith(
+    (states) => _textTheme.metadataDefault.copyWith(color: _faded(_colors.textSecondary, states)),
+  );
+}

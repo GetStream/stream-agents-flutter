@@ -57,7 +57,6 @@ class ComposerThemeData with _$ComposerThemeData {
     this.textStyle,
     this.placeholderStyle,
     this.iconColor,
-    this.attachmentButtonBackgroundColor,
     this.sendButtonBackgroundColor,
     this.sendButtonIconColor,
     this.chatOptionBackgroundColor,
@@ -67,7 +66,7 @@ class ComposerThemeData with _$ComposerThemeData {
   /// Fill of the text field. Defaults to `backgroundElevation1`.
   final Color? backgroundColor;
 
-  /// Edge of the text field and of the `+` button. Defaults to `borderDefault`.
+  /// Edge of the text field. Defaults to `borderDefault`.
   final Color? borderColor;
 
   /// What is typed in the text field. Laid over `bodyDefault` in `textPrimary`.
@@ -78,9 +77,6 @@ class ComposerThemeData with _$ComposerThemeData {
 
   /// The `+` and dictation buttons. Defaults to `textPrimary`.
   final Color? iconColor;
-
-  /// Fill of the `+` button. Defaults to `backgroundElevation1`.
-  final Color? attachmentButtonBackgroundColor;
 
   /// Fill of the send button, and of the stop button it turns into while the agent replies.
   /// Defaults to `accentPrimary`.

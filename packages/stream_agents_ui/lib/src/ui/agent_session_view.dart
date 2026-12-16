@@ -16,8 +16,10 @@ import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
+import 'composer_attach_button.dart';
 import 'conversation_theme.dart';
 import 'message_composer.dart';
+import 'message_composer_props.dart';
 import 'message_list.dart';
 import 'session_empty_state.dart';
 import 'session_error_state.dart';
@@ -30,8 +32,8 @@ import 'tool_calls_panel.dart';
 /// Handles initial connection loading, full-screen connection failure and offline banners,
 /// reconnecting status banners, quick-reply suggestion chips, live [ToolCallsPanel] and
 /// [AITypingIndicatorView] footers, optional generative UI via [uiBuilder], custom code fences via
-/// [fenceBuilder], pluggable attachment/dictation hooks, and a slot for the app's own widget
-/// after the composer's field — working out of the box inside any plain [MaterialApp].
+/// [fenceBuilder], pluggable attachment/dictation hooks, and a slot for the app's own widget in
+/// the composer's field — working out of the box inside any plain [MaterialApp].
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -54,6 +56,7 @@ class AgentSessionView extends StatelessWidget {
     this.messageComposerBuilder,
     this.reconnectingBuilder,
     this.composerTrailingBuilder,
+    this.enableAttachments = true,
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
@@ -134,14 +137,19 @@ class AgentSessionView extends StatelessWidget {
   /// Optional custom reconnecting banner builder.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
-  /// Builds a widget placed after the default [MessageComposer]'s field, such as the app's own
-  /// button into voice. Forwarded to [MessageComposer.trailing].
+  /// Builds a widget in the default [MessageComposer]'s field, in the send button's place
+  /// whenever neither the send nor the stop button shows, such as the app's own button into
+  /// voice. Forwarded to [MessageComposer.trailingBuilder].
   ///
-  /// Built once each time the view builds, not on each session change. Ignored when
+  /// Built again as the composer's text, photos and state change. Ignored when
   /// [messageComposerBuilder] is set.
-  final WidgetBuilder? composerTrailingBuilder;
+  final MessageComposerSlotBuilder<MessageComposerTrailingProps>? composerTrailingBuilder;
 
-  /// Optional pluggable attachment picker callback forwarded to [MessageComposer].
+  /// Whether the composer shows its `+` button and attach menu, forwarded to [MessageComposer].
+  final bool enableAttachments;
+
+  /// Picks the photos for the composer's Photos item in place of the system photo picker,
+  /// forwarded to [MessageComposer].
   final AIAttachmentPicker? onPickAttachments;
 
   /// Optional pluggable speech dictation callback forwarded to [MessageComposer].
@@ -408,7 +416,8 @@ class AgentSessionView extends StatelessWidget {
         else
           MessageComposer(
             session: controller,
-            trailing: composerTrailingBuilder?.call(context),
+            trailingBuilder: composerTrailingBuilder,
+            enableAttachments: enableAttachments,
             onPickAttachments: onPickAttachments,
             onDictate: onDictate,
             isDictating: isDictating,

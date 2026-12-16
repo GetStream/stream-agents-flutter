@@ -9,17 +9,13 @@ import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'ai_translations.dart';
+import 'composer_attach_button.dart';
 import 'composer_attachments.dart';
 import 'composer_controls.dart';
+import 'composer_send_button.dart';
 import 'composer_theme.dart';
-import 'contrast.dart';
+import 'message_composer_props.dart';
 import 'token_text_selection.dart';
-
-/// Callback invoked when the user taps the attachment button in [MessageComposer].
-///
-/// Return the attachments selected by your picker (e.g. `image_picker` or `file_picker`), or an
-/// empty list / `null` if cancelled.
-typedef AIAttachmentPicker = Future<List<ComposerAttachment>?> Function(BuildContext context);
 
 /// Callback invoked when the user submits a message from a standalone [MessageComposer].
 typedef AIComposerSendCallback =
@@ -29,22 +25,62 @@ typedef AIComposerSendCallback =
 /// standalone [MessageComposerController]).
 ///
 /// Supports multiline pill input, Send/Stop morphing, queued [ComposerAttachment] previews with
-/// removal chips, selectable [ChatOption] chips (such as `"Think harder"`), pluggable
-/// [onPickAttachments] and [onDictate] speech hooks (forcing zero native plugins), and optional
-/// [leading], [trailing], and [inputWrapper] slots.
+/// removal chips, selectable [ChatOption] chips (such as `"Think harder"`), a pluggable
+/// [onDictate] speech hook, and an optional [inputWrapper].
 ///
-/// It draws no voice button of its own: an app that offers voice puts its own button in
-/// [trailing].
+/// The field holds a [MessageComposerAttachButton] at its start and, at its end, a send button
+/// that turns into a stop button while the agent replies. Empty and unfocused, the field is one
+/// line with the buttons beside the text; focused or holding something, the text spans the field
+/// and the buttons sit in a row below it. With no button to put in that row, such as with the
+/// attach button moved out of the field and nothing to send yet, the field stays a single row
+/// that grows with its text.
+///
+/// Two slots in the field build a widget of the app's own from what the composer hands them, its
+/// [MessageComposerComponentProps]:
+///
+/// * [leadingBuilder] builds what sits at the start of the field, in place of the attach
+///   button;
+/// * [trailingBuilder] builds what sits in the send button's place whenever neither the send
+///   nor the stop button shows, such as an app's button into voice. It is empty by default.
+///
+/// The builders run again whenever the composer's controller changes, every keystroke included,
+/// so they can read `props.controller` directly and should stay light. A builder that returns
+/// `null` leaves its slot empty.
+///
+/// To offer voice from the field while it is empty:
+///
+/// ```dart
+/// MessageComposer(
+///   session: session,
+///   trailingBuilder: (context, props) => IconButton(
+///     icon: const Icon(Icons.graphic_eq),
+///     onPressed: openVoiceMode,
+///   ),
+/// )
+/// ```
+///
+/// To put the attach button outside the field:
+///
+/// ```dart
+/// Row(
+///   crossAxisAlignment: CrossAxisAlignment.end,
+///   children: [
+///     MessageComposerAttachButton(controller: session.composer, enabled: session.canSend),
+///     Expanded(child: MessageComposer(session: session, enableAttachments: false)),
+///   ],
+/// )
+/// ```
 class MessageComposer extends StatefulWidget {
   /// Creates a [MessageComposer] bound directly to an [AgentSessionController].
   const MessageComposer({
     super.key,
     required AgentSessionController this.session,
+    this.enableAttachments = true,
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
-    this.leading,
-    this.trailing,
+    this.leadingBuilder,
+    this.trailingBuilder,
     this.inputWrapper,
     this.hintText,
     this.focusNode,
@@ -67,11 +103,12 @@ class MessageComposer extends StatefulWidget {
     required MessageComposerController this.controller,
     this.onSend,
     this.onStop,
+    this.enableAttachments = true,
     this.onPickAttachments,
     this.onDictate,
     this.isDictating = false,
-    this.leading,
-    this.trailing,
+    this.leadingBuilder,
+    this.trailingBuilder,
     this.inputWrapper,
     this.hintText,
     this.focusNode,
@@ -99,8 +136,16 @@ class MessageComposer extends StatefulWidget {
   /// Stop callback when constructed via [MessageComposer.standalone].
   final VoidCallback? onStop;
 
-  /// Optional pluggable attachment picker callback. Renders an add-attachment `+` button when
-  /// non-null (or when [MessageComposerController.chatOptions] is non-empty).
+  /// Whether the field shows its [MessageComposerAttachButton]. Defaults to `true`.
+  ///
+  /// A [leadingBuilder] replaces the button whatever this says. The chat options are
+  /// chosen from that button's menu, so with no button anywhere an app lists
+  /// [MessageComposerController.chatOptions] itself and calls
+  /// [MessageComposerController.toggleChatOption].
+  final bool enableAttachments;
+
+  /// Picks the photos for the attach menu's Photos item in place of the system photo picker, such
+  /// as a picker of the app's own. The slots get it as [MessageComposerComponentProps.onPickAttachments].
   final AIAttachmentPicker? onPickAttachments;
 
   /// Optional pluggable speech-to-text dictation callback. Renders a microphone button when
@@ -110,11 +155,12 @@ class MessageComposer extends StatefulWidget {
   /// Whether [onDictate] is actively recording dictation (highlights the mic button).
   final bool isDictating;
 
-  /// Optional custom widget placed before the input pill.
-  final Widget? leading;
+  /// Builds what sits at the start of the field, in place of its [MessageComposerAttachButton].
+  final MessageComposerSlotBuilder<MessageComposerLeadingProps>? leadingBuilder;
 
-  /// Optional custom widget placed after the input pill, such as an app's button into voice.
-  final Widget? trailing;
+  /// Builds what sits at the end of the field, in the send button's place whenever neither the
+  /// send nor the stop button shows, such as an app's button into voice. Empty by default.
+  final MessageComposerSlotBuilder<MessageComposerTrailingProps>? trailingBuilder;
 
   /// Optional wrapper around the input pill (for example a frosted glass `BackdropFilter`).
   final Widget Function(BuildContext context, Widget child)? inputWrapper;
@@ -138,8 +184,8 @@ class MessageComposer extends StatefulWidget {
   /// Whether sending is permitted while the agent is generating a reply.
   ///
   /// When it is, the composer shows no stop button: the send button shows whenever there is
-  /// something to send, and nothing shows for an empty field. The send button is hidden too while
-  /// the composer is disabled.
+  /// something to send, and [trailingBuilder]'s widget otherwise. The send button is hidden too
+  /// while the composer is disabled.
   final bool allowSendWhileGenerating;
 
   /// Optional explicit enabled override. Defaults to `session.canSend` or `true`.
@@ -167,30 +213,45 @@ class _MessageComposerState extends State<MessageComposer> {
   bool get _isEnabled => widget.enabled ?? widget.session?.canSend ?? true;
 
   late final ValueNotifier<bool> _enabledNotifier;
-  late final ValueNotifier<bool> _hasContentNotifier;
   late final ValueNotifier<bool> _isGeneratingNotifier;
+  late final ValueNotifier<bool> _expandedNotifier;
   late final ValueNotifier<List<ComposerAttachment>> _attachmentsNotifier;
   late final ValueNotifier<ChatOption?> _selectedOptionNotifier;
-  late final Listenable _actionListenable;
   late final Listenable _controlsEnabledListenable;
+
+  FocusNode? _ownFocusNode;
+  FocusNode get _focusNode => widget.focusNode ?? (_ownFocusNode ??= FocusNode());
+
+  final _pillLink = LayerLink();
+  final _pillKey = GlobalKey();
+
+  // The field and the buttons move between the one-line and the two-row layout, and keep their
+  // state, such as the text field's focus and an open attach menu, as they do.
+  final _fieldKey = GlobalKey();
+  final _leadingKey = GlobalKey();
+  final _trailingKey = GlobalKey();
+  final _dictationKey = GlobalKey();
+
+  bool get _isExpanded {
+    final composer = _composer;
+    return _focusNode.hasFocus ||
+        composer.textEditingController.text.isNotEmpty ||
+        composer.attachments.isNotEmpty;
+  }
 
   @override
   void initState() {
     super.initState();
     final composer = _composer;
     _enabledNotifier = ValueNotifier<bool>(_isEnabled);
-    _hasContentNotifier = ValueNotifier<bool>(composer.hasContent);
     _isGeneratingNotifier = ValueNotifier<bool>(composer.isGenerating);
+    _expandedNotifier = ValueNotifier<bool>(_isExpanded);
     _attachmentsNotifier = ValueNotifier<List<ComposerAttachment>>(composer.attachments);
     _selectedOptionNotifier = ValueNotifier<ChatOption?>(composer.selectedChatOption);
-    _actionListenable = Listenable.merge([
-      _hasContentNotifier,
-      _isGeneratingNotifier,
-      _enabledNotifier,
-    ]);
     _controlsEnabledListenable = Listenable.merge([_isGeneratingNotifier, _enabledNotifier]);
     composer.addListener(_syncComposerState);
     widget.session?.addListener(_syncSessionState);
+    _focusNode.addListener(_syncExpanded);
   }
 
   @override
@@ -206,6 +267,10 @@ class _MessageComposerState extends State<MessageComposer> {
       oldWidget.session?.removeListener(_syncSessionState);
       widget.session?.addListener(_syncSessionState);
     }
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _ownFocusNode)?.removeListener(_syncExpanded);
+      _focusNode.addListener(_syncExpanded);
+    }
     _syncComposerState();
     _syncSessionState();
   }
@@ -214,9 +279,11 @@ class _MessageComposerState extends State<MessageComposer> {
   void dispose() {
     _composer.removeListener(_syncComposerState);
     widget.session?.removeListener(_syncSessionState);
+    _focusNode.removeListener(_syncExpanded);
+    _ownFocusNode?.dispose();
     _enabledNotifier.dispose();
-    _hasContentNotifier.dispose();
     _isGeneratingNotifier.dispose();
+    _expandedNotifier.dispose();
     _attachmentsNotifier.dispose();
     _selectedOptionNotifier.dispose();
     super.dispose();
@@ -224,19 +291,28 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _syncComposerState() {
     final composer = _composer;
-    _hasContentNotifier.value = composer.hasContent;
     _isGeneratingNotifier.value = composer.isGenerating;
     _attachmentsNotifier.value = composer.attachments;
     _selectedOptionNotifier.value = composer.selectedChatOption;
+    _syncExpanded();
   }
 
   void _syncSessionState() {
     _enabledNotifier.value = _isEnabled;
   }
 
+  void _syncExpanded() {
+    _expandedNotifier.value = _isExpanded;
+  }
+
+  bool get _canSend =>
+      _isEnabled &&
+      _composer.hasContent &&
+      (!_composer.isGenerating || widget.allowSendWhileGenerating);
+
   void _handleSend() {
+    if (!_canSend) return;
     final composer = _composer;
-    if (!composer.hasContent) return;
     final text = composer.text;
     final attachments = composer.attachments;
     final option = composer.selectedChatOption;
@@ -255,75 +331,6 @@ class _MessageComposerState extends State<MessageComposer> {
     } else {
       widget.onStop?.call();
     }
-  }
-
-  Future<void> _handlePickAttachments() async {
-    final picker = widget.onPickAttachments;
-    if (picker == null) return;
-    final picked = await picker(context);
-    if (!mounted || picked == null || picked.isEmpty) return;
-    _composer.addAttachments(picked);
-  }
-
-  void _showOptionsMenu() {
-    final composer = _composer;
-    final options = composer.chatOptions;
-    if (options.isEmpty && widget.onPickAttachments != null) {
-      unawaited(_handlePickAttachments());
-      return;
-    }
-
-    unawaited(
-      showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        backgroundColor: context.streamColorScheme.backgroundElevation2,
-        builder: (sheetContext) {
-          final colors = sheetContext.streamColorScheme;
-          return SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.onPickAttachments != null && composer.canAddMoreAttachments)
-                    ListTile(
-                      textColor: colors.textPrimary,
-                      leading: Icon(sheetContext.streamIcons.gallery, color: colors.accentPrimary),
-                      title: Text(AITranslations.of(sheetContext).addPhotos),
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        unawaited(_handlePickAttachments());
-                      },
-                    ),
-                  for (final option in options)
-                    ListTile(
-                      textColor: colors.textPrimary,
-                      leading: Icon(
-                        option.icon ?? sheetContext.streamIcons.sparkle,
-                        color: composer.selectedChatOption == option
-                            ? colors.accentPrimary
-                            : colors.textSecondary,
-                      ),
-                      title: Text(option.text),
-                      subtitle: option.description != null ? Text(option.description!) : null,
-                      trailing: composer.selectedChatOption == option
-                          ? Icon(sheetContext.streamIcons.checkmark, color: colors.accentPrimary)
-                          : null,
-                      onTap: () {
-                        composer.toggleChatOption(option);
-                        Navigator.of(sheetContext).pop();
-                      },
-                    ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
@@ -346,9 +353,6 @@ class _MessageComposerState extends State<MessageComposer> {
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
     final composer = _composer;
-    final showAddButton =
-        widget.leading == null &&
-        (widget.onPickAttachments != null || composer.chatOptions.isNotEmpty);
 
     final composerTheme = ComposerTheme.of(context);
     final defaults = _ComposerDefaults(context);
@@ -358,15 +362,124 @@ class _MessageComposerState extends State<MessageComposer> {
     final iconColor = composerTheme.iconColor ?? defaults.iconColor;
     final textStyle = defaults.textStyle.merge(composerTheme.textStyle);
     final placeholderStyle = defaults.placeholderStyle.merge(composerTheme.placeholderStyle);
-    final attachmentButtonColor =
-        composerTheme.attachmentButtonBackgroundColor ?? defaults.attachmentButtonBackgroundColor;
-    final sendColor = composerTheme.sendButtonBackgroundColor ?? defaults.sendButtonBackgroundColor;
-    final actionFg =
-        composerTheme.sendButtonIconColor ??
-        switch (composerTheme.sendButtonBackgroundColor) {
-          final background? => contrastingForeground(background),
-          null => defaults.sendButtonIconColor,
-        };
+    MessageComposerComponentProps props() => MessageComposerComponentProps(
+      controller: composer,
+      onSendPressed: _handleSend,
+      onStopPressed: _handleStop,
+      onPickAttachments: widget.onPickAttachments,
+      focusNode: _focusNode,
+      enabled: _enabledNotifier.value,
+      allowSendWhileGenerating: widget.allowSendWhileGenerating,
+    );
+
+    Widget? buildLeading() {
+      final slotProps = MessageComposerLeadingProps.from(props());
+      final child = switch (widget.leadingBuilder) {
+        final build? => build(context, slotProps),
+        null when widget.enableAttachments => MessageComposerAttachButton.fromProps(slotProps),
+        null => null,
+      };
+      return child == null ? null : KeyedSubtree(key: _leadingKey, child: child);
+    }
+
+    Widget? buildTrailing() {
+      final slotProps = MessageComposerTrailingProps.from(props());
+      final showsSendButton =
+          slotProps.canSend || (composer.isGenerating && !slotProps.allowSendWhileGenerating);
+      final child = showsSendButton
+          ? MessageComposerSendButton(props: slotProps)
+          : widget.trailingBuilder?.call(context, slotProps);
+      return child == null ? null : KeyedSubtree(key: _trailingKey, child: child);
+    }
+
+    final dictation = switch (widget.onDictate) {
+      final dictate? => KeyedSubtree(
+        key: _dictationKey,
+        child: ListenableBuilder(
+          listenable: _controlsEnabledListenable,
+          builder: (context, _) => IconButton(
+            tooltip: widget.isDictating
+                ? AITranslations.of(context).stopDictation
+                : AITranslations.of(context).startDictation,
+            onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value ? dictate : null,
+            icon: Icon(
+              widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
+              color: widget.isDictating ? colors.accentError : iconColor,
+              size: 20,
+            ),
+          ),
+        ),
+      ),
+      null => null,
+    };
+
+    Widget field(EdgeInsetsGeometry contentPadding) => KeyedSubtree(
+      key: _fieldKey,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _enabledNotifier,
+        builder: (context, isEnabled, _) => Focus(
+          onKeyEvent: _handleKeyEvent,
+          child: TokenTextSelection(
+            child: TextField(
+              controller: composer.textEditingController,
+              focusNode: _focusNode,
+              enabled: isEnabled,
+              minLines: widget.minLines,
+              maxLines: widget.maxLines,
+              textInputAction: widget.textInputAction,
+              textCapitalization: TextCapitalization.sentences,
+              style: textStyle,
+              decoration: InputDecoration(
+                hintText: widget.hintText ?? AITranslations.of(context).composerPlaceholder,
+                hintStyle: placeholderStyle,
+                border: InputBorder.none,
+                isDense: true,
+                // Desktop's compact density would take 8 off the field's height.
+                visualDensity: VisualDensity.standard,
+                contentPadding: contentPadding,
+              ),
+              onSubmitted: widget.textInputAction == TextInputAction.send
+                  ? (_) => _handleSend()
+                  : null,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Widget oneLine(Widget? leading, Widget? trailing) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          ?leading,
+          Expanded(
+            child: field(
+              EdgeInsetsDirectional.fromSTEB(
+                leading == null ? 16 : 0,
+                14,
+                trailing == null && dictation == null ? 16 : 8,
+                14,
+              ),
+            ),
+          ),
+          ?dictation,
+          ?trailing,
+        ],
+      );
+    }
+
+    // Figma's text area is 12 above a line padded by 2, so the text sits 14 from the top.
+    Widget twoRows(Widget? leading, Widget? trailing) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        field(const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 2)),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(children: [?leading, const Spacer(), ?dictation, ?trailing]),
+        ),
+      ],
+    );
 
     // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
     // and its edge rather than over them.
@@ -385,165 +498,79 @@ class _MessageComposerState extends State<MessageComposer> {
             borderRadius: pillRadius,
             border: Border.all(color: effectiveBorder),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ValueListenableBuilder<List<ComposerAttachment>>(
-                valueListenable: _attachmentsNotifier,
-                builder: (context, attachments, _) => attachments.isEmpty
-                    ? const SizedBox.shrink()
-                    : ComposerAttachmentStrip(composer: composer, attachments: attachments),
-              ),
-              ValueListenableBuilder<ChatOption?>(
-                valueListenable: _selectedOptionNotifier,
-                builder: (context, option, _) => option == null
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: SelectedOptionChip(
-                            option: option,
-                            backgroundColor:
-                                composerTheme.chatOptionBackgroundColor ??
-                                defaults.chatOptionBackgroundColor,
-                            textStyle: defaults.chatOptionTextStyle.merge(
-                              composerTheme.chatOptionTextStyle,
-                            ),
-                            onClear: () => composer.selectChatOption(null),
-                          ),
-                        ),
-                      ),
-              ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+          // Taps on the field's buttons don't take focus off its text, which would fold it to
+          // one line under them.
+          child: TextFieldTapRegion(
+            child: ComposerAttachMenuAnchor(
+              link: _pillLink,
+              targetKey: _pillKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: ValueListenableBuilder<bool>(
-                      valueListenable: _enabledNotifier,
-                      builder: (context, isEnabled, _) => Focus(
-                        onKeyEvent: _handleKeyEvent,
-                        child: TokenTextSelection(
-                          child: TextField(
-                            controller: composer.textEditingController,
-                            focusNode: widget.focusNode,
-                            enabled: isEnabled,
-                            minLines: widget.minLines,
-                            maxLines: widget.maxLines,
-                            textInputAction: widget.textInputAction,
-                            textCapitalization: TextCapitalization.sentences,
-                            style: textStyle,
-                            decoration: InputDecoration(
-                              hintText:
-                                  widget.hintText ?? AITranslations.of(context).composerPlaceholder,
-                              hintStyle: placeholderStyle,
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                            ),
-                            onSubmitted: widget.textInputAction == TextInputAction.send
-                                ? (_) {
-                                    final canSendNow =
-                                        composer.hasContent &&
-                                        (!composer.isGenerating || widget.allowSendWhileGenerating);
-                                    if (canSendNow) _handleSend();
-                                  }
-                                : null,
-                          ),
-                        ),
-                      ),
-                    ),
+                  ValueListenableBuilder<List<ComposerAttachment>>(
+                    valueListenable: _attachmentsNotifier,
+                    builder: (context, attachments, _) => attachments.isEmpty
+                        ? const SizedBox.shrink()
+                        : ComposerAttachmentStrip(composer: composer, attachments: attachments),
                   ),
-                  if (widget.onDictate case final dictate?)
-                    ListenableBuilder(
-                      listenable: _controlsEnabledListenable,
-                      builder: (context, _) => Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: IconButton(
-                          tooltip: widget.isDictating
-                              ? AITranslations.of(context).stopDictation
-                              : AITranslations.of(context).startDictation,
-                          onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
-                              ? dictate
-                              : null,
-                          icon: Icon(
-                            widget.isDictating ? Icons.mic_rounded : Icons.mic_none_rounded,
-                            color: widget.isDictating ? colors.accentError : iconColor,
-                            size: 20,
+                  ValueListenableBuilder<ChatOption?>(
+                    valueListenable: _selectedOptionNotifier,
+                    builder: (context, option, _) => option == null
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: SelectedOptionChip(
+                                option: option,
+                                backgroundColor:
+                                    composerTheme.chatOptionBackgroundColor ??
+                                    defaults.chatOptionBackgroundColor,
+                                textStyle: defaults.chatOptionTextStyle.merge(
+                                  composerTheme.chatOptionTextStyle,
+                                ),
+                                onClear: () => composer.selectChatOption(null),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
+                  ),
+                  // The slots' builders read the composer, so they run again as it changes.
                   ListenableBuilder(
-                    listenable: _actionListenable,
+                    listenable: Listenable.merge([_expandedNotifier, _enabledNotifier, composer]),
                     builder: (context, _) {
-                      final isGenerating = _isGeneratingNotifier.value;
-                      final canSendNow =
-                          _hasContentNotifier.value &&
-                          (!isGenerating || widget.allowSendWhileGenerating);
-                      return ComposerActionButton(
-                        isGenerating: isGenerating && !widget.allowSendWhileGenerating,
-                        canSend: canSendNow && _enabledNotifier.value,
-                        color: sendColor,
-                        foregroundColor: actionFg,
-                        onSend: _handleSend,
-                        onStop: _handleStop,
-                      );
+                      final leading = buildLeading();
+                      final trailing = buildTrailing();
+                      // With no button to put in the second row, the field stays a single row
+                      // rather than showing an empty one.
+                      final hasButtons = leading != null || dictation != null || trailing != null;
+                      return _expandedNotifier.value && hasButtons
+                          ? twoRows(leading, trailing)
+                          : oneLine(leading, trailing);
                     },
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
 
+    // The menu anchors to the field itself, inside any wrapper's own padding.
+    inputPill = CompositedTransformTarget(key: _pillKey, link: _pillLink, child: inputPill);
     if (widget.inputWrapper case final wrap?) {
       inputPill = wrap(context, inputPill);
     }
-
-    final row = Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: 8,
-      children: [
-        if (widget.leading case final customLeading?)
-          customLeading
-        else if (showAddButton)
-          ListenableBuilder(
-            listenable: _controlsEnabledListenable,
-            builder: (context, _) => Padding(
-              padding: const EdgeInsets.only(bottom: 3),
-              child: Material(
-                color: attachmentButtonColor,
-                shape: CircleBorder(side: BorderSide(color: effectiveBorder)),
-                clipBehavior: Clip.antiAlias,
-                child: IconButton(
-                  tooltip: composer.chatOptions.isNotEmpty
-                      ? AITranslations.of(context).options
-                      : AITranslations.of(context).addAttachment,
-                  onPressed: _enabledNotifier.value && !_isGeneratingNotifier.value
-                      ? _showOptionsMenu
-                      : null,
-                  icon: Icon(context.streamIcons.plus, size: 20, color: iconColor),
-                ),
-              ),
-            ),
-          ),
-        Expanded(child: inputPill),
-        ?widget.trailing,
-      ],
-    );
 
     Widget content = Padding(
       padding: widget.padding,
       child: ValueListenableBuilder<bool>(
         valueListenable: _enabledNotifier,
-        child: row,
-        builder: (context, isEnabled, child) => IgnorePointer(
+        child: inputPill,
+        builder: (context, isEnabled, inputPill) => IgnorePointer(
           ignoring: !isEnabled,
-          child: Opacity(opacity: isEnabled ? 1 : 0.5, child: child),
+          child: Opacity(opacity: isEnabled ? 1 : 0.5, child: inputPill),
         ),
       ),
     );
@@ -576,15 +603,6 @@ class _ComposerDefaults extends ComposerThemeData {
 
   @override
   Color get iconColor => _colors.textPrimary;
-
-  @override
-  Color get attachmentButtonBackgroundColor => _colors.backgroundElevation1;
-
-  @override
-  Color get sendButtonBackgroundColor => _colors.accentPrimary;
-
-  @override
-  Color get sendButtonIconColor => _colors.textOnAccent;
 
   @override
   Color get chatOptionBackgroundColor => _colors.backgroundInverse;
