@@ -70,7 +70,8 @@ class MessageComposerAttachButton extends StatefulWidget {
   /// of the app's own.
   final AIAttachmentPicker? onPickAttachments;
 
-  /// Whether the button opens the menu.
+  /// Whether the button opens the menu, while the agent replies too. Turning it off closes an
+  /// open menu.
   final bool enabled;
 
   @override

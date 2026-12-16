@@ -146,6 +146,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the menu opens and stays open while the agent replies', (tester) async {
+    final composer = MessageComposerController(chatOptions: const [_thinkHarder]);
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+    composer.setGenerating(true);
+    await tester.pump();
+
+    await _openMenu(tester);
+    expect(find.text('Photos'), findsOneWidget);
+
+    composer.setGenerating(false);
+    await tester.pumpAndSettle();
+    composer.setGenerating(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Photos'), findsOneWidget);
+
+    await tester.tap(find.text('Think harder'));
+    await tester.pumpAndSettle();
+    expect(composer.selectedChatOption, _thinkHarder);
+  });
+
   testWidgets('with the composer full, Photos and Camera add nothing', (tester) async {
     final composer = MessageComposerController(maxAttachments: 1)
       ..addAttachments([ComposerAttachment.fromBytes(name: 'first.jpg', bytes: Uint8List(0))]);

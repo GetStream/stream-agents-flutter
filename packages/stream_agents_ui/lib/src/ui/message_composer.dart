@@ -328,11 +328,19 @@ class _MessageComposerState extends State<MessageComposer> {
     _expandedNotifier.value = _isExpanded;
   }
 
-  bool get _canSend =>
-      _isEnabled &&
-      _dictation.status != DictationStatus.transcribing &&
-      (_composer.hasContent || _dictation.isDictating) &&
-      !_composer.isGenerating;
+  MessageComposerComponentProps _props({required bool enabled}) => MessageComposerComponentProps(
+    controller: _composer,
+    onSendPressed: _handleSend,
+    onStopPressed: _handleStop,
+    onPickAttachments: widget.onPickAttachments,
+    focusNode: _focusNode,
+    dictation: _dictation,
+    enabled: enabled,
+  );
+
+  // Whether the composer is enabled is read as it sends: the slots' copy follows the session's
+  // notifications, and a session can close without one.
+  bool get _canSend => _props(enabled: _isEnabled).canSend;
 
   void _handleSend() => unawaited(_send());
 
@@ -341,7 +349,8 @@ class _MessageComposerState extends State<MessageComposer> {
     final composer = _composer;
     final dictation = _dictation;
     if (!await dictation.endForSend()) return;
-    // The composer may have moved to another conversation meanwhile, or stopped taking input.
+    // The composer may have moved to another conversation meanwhile, stopped taking input, or
+    // seen a reply start.
     if (!mounted || !identical(dictation, _dictation)) return;
     if (!_isEnabled || composer.isGenerating) return;
     if (!composer.hasContent) return;
@@ -392,15 +401,7 @@ class _MessageComposerState extends State<MessageComposer> {
     final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? defaults.borderColor;
     final textStyle = defaults.textStyle.merge(composerTheme.textStyle);
     final placeholderStyle = defaults.placeholderStyle.merge(composerTheme.placeholderStyle);
-    MessageComposerComponentProps props() => MessageComposerComponentProps(
-      controller: composer,
-      onSendPressed: _handleSend,
-      onStopPressed: _handleStop,
-      onPickAttachments: widget.onPickAttachments,
-      focusNode: _focusNode,
-      dictation: _dictation,
-      enabled: _enabledNotifier.value,
-    );
+    MessageComposerComponentProps props() => _props(enabled: _enabledNotifier.value);
 
     Widget? buildLeading() {
       final slotProps = MessageComposerLeadingProps.from(props());
