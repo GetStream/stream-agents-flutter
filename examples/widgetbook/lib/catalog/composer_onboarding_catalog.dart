@@ -18,7 +18,7 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
       name: 'Interactive (Session-Bound)',
       builder: (context) {
         final isGenerating = context.knobs.boolean(label: 'Generating (Stop Button)');
-        final isDictating = context.knobs.boolean(label: 'Dictating');
+        final showDictation = context.knobs.boolean(label: 'Dictation', initialValue: true);
         final showVoice = context.knobs.boolean(label: 'Voice Button', initialValue: true);
         final showAttachments = context.knobs.boolean(
           label: 'Attachment Picker',
@@ -53,7 +53,7 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                 session: session,
                 enabled: enabled,
                 hintText: hintText,
-                isDictating: isDictating,
+                enableVoiceDictation: showDictation,
                 trailingBuilder: showVoice
                     ? (context, _) => IconButton.filled(
                         tooltip: 'Start voice',
@@ -61,7 +61,6 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                         icon: const Icon(Icons.graphic_eq_rounded),
                       )
                     : null,
-                onDictate: () => showPreviewAction(context, 'Dictate toggled'),
                 enableAttachments: showAttachments,
                 onPickAttachments: showAttachments
                     ? (_, _) async => [

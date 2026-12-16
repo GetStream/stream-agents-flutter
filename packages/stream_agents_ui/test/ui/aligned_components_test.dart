@@ -9,6 +9,8 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 import 'package:stream_core_flutter/core.dart' show StreamIconData;
 
+import '../support/fake_speech.dart';
+
 void main() {
   testWidgets('OfflineBanner and SessionErrorState render offline vs generic errors and retry', (
     tester,
@@ -184,7 +186,7 @@ void main() {
       expect(find.text('ChartFence:{"v":1}'), findsOneWidget);
       expect(find.text('Thought for 3s'), findsOneWidget);
 
-      // MessageComposer supports chatOptions, onPickAttachments, onDictate, and attachment chips.
+      // MessageComposer supports chatOptions, onPickAttachments, dictation, and attachment chips.
       final composer = MessageComposerController(
         chatOptions: const [ChatOption(id: 'think', text: 'Think harder')],
       );
@@ -192,7 +194,7 @@ void main() {
         composer: composer,
         onSend: (t) async => 'Echo:$t',
       );
-      var dictated = false;
+      final speech = installFakeSpeech();
       // Valid 1x1 transparent PNG so the composer thumbnail renders cleanly.
       final png1x1 = Uint8List.fromList(const [
         0x89,
@@ -275,7 +277,6 @@ void main() {
             bottomNavigationBar: MessageComposer(
               session: session,
               onPickAttachments: (_, _) async => [pickedAttachment],
-              onDictate: () => dictated = true,
             ),
           ),
         ),
@@ -299,7 +300,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Dictate'));
       await tester.pump();
-      expect(dictated, isTrue);
+      expect(speech.listens, 1);
 
       // MessageList invokes uiBuilder for messages with uiDocument and onShare on replies.
       String? sharedText;

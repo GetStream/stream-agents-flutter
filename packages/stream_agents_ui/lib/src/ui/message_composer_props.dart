@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
 import 'composer_attach_button.dart';
+import 'composer_dictation_button.dart';
 import 'message_composer.dart';
 
 /// Builds the widget in one of [MessageComposer]'s slots from what the composer hands it.
@@ -23,6 +24,7 @@ final class MessageComposerComponentProps {
     required this.onSendPressed,
     required this.onStopPressed,
     required this.focusNode,
+    required this.dictation,
     this.onPickAttachments,
     this.enabled = true,
     this.allowSendWhileGenerating = false,
@@ -34,6 +36,7 @@ final class MessageComposerComponentProps {
       onSendPressed = props.onSendPressed,
       onStopPressed = props.onStopPressed,
       focusNode = props.focusNode,
+      dictation = props.dictation,
       onPickAttachments = props.onPickAttachments,
       enabled = props.enabled,
       allowSendWhileGenerating = props.allowSendWhileGenerating;
@@ -50,6 +53,9 @@ final class MessageComposerComponentProps {
   /// The focus node of the composer's text field.
   final FocusNode focusNode;
 
+  /// The composer's dictation, which [MessageComposerDictationButton] starts and stops.
+  final DictationController dictation;
+
   /// Picks the photos for the attach menu's Photos item in place of the system photo picker.
   final AIAttachmentPicker? onPickAttachments;
 
@@ -60,16 +66,27 @@ final class MessageComposerComponentProps {
   /// no stop button. The attach menu stays closed while the agent replies either way.
   final bool allowSendWhileGenerating;
 
-  /// Whether sending now would send something: the composer is enabled, holds text or a photo,
-  /// and the agent isn't replying, unless [allowSendWhileGenerating].
+  /// Whether the send button does something: the composer is enabled, the agent isn't replying,
+  /// unless [allowSendWhileGenerating], it isn't transcribing a dictation, and it holds text or a
+  /// photo or is dictating. Sending while dictating stops the dictation, waits for the last of
+  /// what was heard, then sends it with the rest.
   bool get canSend =>
-      enabled && controller.hasContent && (!controller.isGenerating || allowSendWhileGenerating);
+      enabled &&
+      dictation.status != DictationStatus.transcribing &&
+      (controller.hasContent || dictation.isDictating) &&
+      (!controller.isGenerating || allowSendWhileGenerating);
 }
 
 /// What a [MessageComposer] hands the widget at the start of its field.
 final class MessageComposerLeadingProps extends MessageComposerComponentProps {
   /// Creates a [MessageComposerLeadingProps] from [props].
   MessageComposerLeadingProps.from(super.props) : super._from();
+}
+
+/// What a [MessageComposer] hands the widget after its text, before the send button's place.
+final class MessageComposerInputTrailingProps extends MessageComposerComponentProps {
+  /// Creates a [MessageComposerInputTrailingProps] from [props].
+  MessageComposerInputTrailingProps.from(super.props) : super._from();
 }
 
 /// What a [MessageComposer] hands the widget in its send button's place.

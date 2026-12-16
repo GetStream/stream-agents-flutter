@@ -32,8 +32,8 @@ import 'tool_calls_panel.dart';
 /// Handles initial connection loading, full-screen connection failure and offline banners,
 /// reconnecting status banners, quick-reply suggestion chips, live [ToolCallsPanel] and
 /// [AITypingIndicatorView] footers, optional generative UI via [uiBuilder], custom code fences via
-/// [fenceBuilder], pluggable attachment/dictation hooks, and a slot for the app's own widget in
-/// the composer's field — working out of the box inside any plain [MaterialApp].
+/// [fenceBuilder], the composer's attach menu and dictation, and a slot for the app's own widget
+/// in the composer's field — working out of the box inside any plain [MaterialApp].
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -58,8 +58,7 @@ class AgentSessionView extends StatelessWidget {
     this.composerTrailingBuilder,
     this.enableAttachments = true,
     this.onPickAttachments,
-    this.onDictate,
-    this.isDictating = false,
+    this.enableVoiceDictation = true,
     this.uiBuilder,
     this.fenceBuilder,
     this.mathBuilder,
@@ -152,11 +151,9 @@ class AgentSessionView extends StatelessWidget {
   /// forwarded to [MessageComposer].
   final AIAttachmentPicker? onPickAttachments;
 
-  /// Optional pluggable speech dictation callback forwarded to [MessageComposer].
-  final VoidCallback? onDictate;
-
-  /// Whether [onDictate] is actively recording dictation.
-  final bool isDictating;
+  /// Whether the composer's field shows its dictation button, forwarded to
+  /// [MessageComposer.enableVoiceDictation]. Defaults to `true`.
+  final bool enableVoiceDictation;
 
   /// Optional format-agnostic Generative UI builder forwarded to [MessageList].
   final AIUIBuilder? uiBuilder;
@@ -419,8 +416,7 @@ class AgentSessionView extends StatelessWidget {
             trailingBuilder: composerTrailingBuilder,
             enableAttachments: enableAttachments,
             onPickAttachments: onPickAttachments,
-            onDictate: onDictate,
-            isDictating: isDictating,
+            enableVoiceDictation: enableVoiceDictation,
           ),
       ],
     );

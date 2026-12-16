@@ -107,6 +107,12 @@ abstract class AITranslations {
   /// What stops dictating a question.
   String get stopDictation;
 
+  /// What stops dictating a question and throws away what was heard.
+  String get cancelDictation;
+
+  /// What the composer shows while the last of a dictation comes in.
+  String get transcribing;
+
   /// What sends a question.
   String get sendMessage;
 
@@ -292,6 +298,12 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get stopDictation => 'Stop dictation';
+
+  @override
+  String get cancelDictation => 'Cancel dictation';
+
+  @override
+  String get transcribing => 'Transcribing…';
 
   @override
   String get sendMessage => 'Send';

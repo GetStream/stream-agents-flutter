@@ -8,6 +8,8 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
+import '../support/fake_speech.dart';
+
 // Every text as «its name», so a text shown that has no « was not translated.
 class _Marked implements AITranslations {
   const _Marked();
@@ -368,20 +370,23 @@ void main() {
       }
 
       for (final controller in [shown, answering, working, checking, offline, unreadPhoto]) {
-        await show(AgentSessionView(controller: controller, onDictate: () {}, onShare: (_) {}));
+        await show(AgentSessionView(controller: controller, onShare: (_) {}));
         sweep('$controller');
       }
 
-      // Dictating, then the composer's attach menu.
+      // Dictating, transcribing, then the composer's attach menu.
+      installFakeSpeech();
       await show(
-        AgentSessionView(
-          controller: withOptions,
-          onDictate: () {},
-          isDictating: true,
-          onPickAttachments: (_, _) async => null,
-        ),
+        AgentSessionView(controller: withOptions, onPickAttachments: (_, _) async => null),
       );
+      await tester.tap(find.byTooltip('«Symbol("startDictation")»'));
+      await tester.pump();
       sweep('dictating');
+      await tester.tap(find.byTooltip('«Symbol("stopDictation")»'));
+      await tester.pump();
+      sweep('transcribing');
+      await tester.tap(find.byTooltip('«Symbol("cancelDictation")»'));
+      await tester.pump();
       await tester.tap(find.byTooltip('«Symbol("addAttachment")»'));
       await tester.pumpAndSettle();
       sweep('the attach menu');
@@ -414,6 +419,8 @@ void main() {
         'composerPlaceholder',
         'photosNotRead',
         'stopDictation',
+        'cancelDictation',
+        'transcribing',
         'addAttachment',
         'photos',
         'connectionFailed',
