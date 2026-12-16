@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -168,6 +170,49 @@ void main() {
     expect(position.pixels, scrolledTo);
   });
 
+  testWidgets('MessageList at its end scrolls a new question to the top even as the composer '
+      'shrinks in the same frame', (tester) async {
+    final session = AgentSessionController.preview(
+      messages: [
+        for (var i = 0; i < 8; i++) ...[
+          AIMessage(id: 'q$i', role: MessageRole.user, text: 'Question $i'),
+          AIMessage(id: 'a$i', role: MessageRole.assistant, text: 'Reply $i. ' * 40),
+        ],
+      ],
+      onSend: (_) => Completer<String>().future,
+    );
+    addTearDown(session.dispose);
+    final height = ValueNotifier<double>(200);
+    addTearDown(height.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FloatingComposer(
+            composer: composerOfHeight(height),
+            child: MessageList(controller: session),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    height.value = 80;
+    unawaited(session.send('A new question'));
+    // The reply never comes, so its typing indicator never settles: frames are pumped instead.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    // Scrolling, rather than snapped to the end by the composer shrinking under it.
+    expect(position.pixels, lessThan(position.maxScrollExtent));
+
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final listTop = tester.getRect(find.byType(MessageList)).top;
+    expect(tester.getRect(find.text('A new question')).top - listTop, lessThan(100));
+  });
+
   testWidgets('MessageList outside a FloatingComposer adds the bottom padding once', (
     tester,
   ) async {
@@ -293,8 +338,7 @@ void main() {
       tester.getRect(retry).bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
     );
-    await tester.tap(retry);
-    expect(tester.takeException(), isNull);
+    expect(retry.hitTestable(), findsOneWidget);
 
     // With the keyboard up there is little room left above the composer: the failure scrolls in
     // it rather than overflowing.
