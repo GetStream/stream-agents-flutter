@@ -247,6 +247,7 @@ void main() {
       final forged = AIMessage.fromMessage(waitingFrom('mallory'), LiveReasoning(), agentId: 'a1');
       expect(forged.role, MessageRole.assistant);
       expect(forged.canAsk, isFalse);
+      expect([agents.authorId, forged.authorId], ['a1', 'mallory']);
       // A session that names no agent has no reply to trust.
       expect(AIMessage.fromMessage(waitingFrom('a1'), LiveReasoning()).canAsk, isFalse);
     });

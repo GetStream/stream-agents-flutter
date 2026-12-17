@@ -249,6 +249,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
 - The preview Stream adds for a link in a message's text, which has an `og_scrape_url`, is not
   shown as an attachment.
+- `AIMessage.authorId` is the id of the user who wrote the message in Stream Chat.
 - A message Stream marks shadowed (its author is shadow banned) is left out of the conversation,
   as a deleted one is, and a message of type `deleted` counts as deleted.
 - A step or source an agent wrote with no `id` takes one from its place on the message, rather

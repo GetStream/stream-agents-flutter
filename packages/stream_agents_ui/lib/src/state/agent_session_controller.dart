@@ -178,6 +178,8 @@ final class AgentSessionController extends ChangeNotifier {
   Future<void>? _closing;
   AIRequestContext? _lastRequest;
   var _messageCountAtSubmit = 0;
+  // The newest message when the question was sent, which a new newest one answers.
+  String? _lastIdAtSubmit;
 
   AgentsException? _openError;
   AgentsException? _sendError;
@@ -653,6 +655,7 @@ final class AgentSessionController extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
     _messageCountAtSubmit = _messages.value.length;
+    _lastIdAtSubmit = _messages.value.lastOrNull?.id;
     _awaitingReply = true;
     _batchUpdate(() => _set(_pendingMessage, pending));
     _syncDerivedState();
@@ -888,15 +891,20 @@ final class AgentSessionController extends ChangeNotifier {
     if (_disposed) return;
 
     // Clear optimistic pending message once the server/channel has echoed a new message.
+    // By the newest message as well as by how many there are: a channel opened again holds only its
+    // newest page, which may be no longer than what was loaded.
+    final newer =
+        nextMessages.length > _messageCountAtSubmit ||
+        (nextMessages.isNotEmpty && nextMessages.last.id != _lastIdAtSubmit);
     var nextPending = _pendingMessage.value;
-    if (nextPending != null && _sendError == null && nextMessages.length > _messageCountAtSubmit) {
+    if (nextPending != null && _sendError == null && newer) {
       nextPending = null;
     }
 
     // Clear awaitingReply once a reply has appeared or settled.
     final last = nextMessages.lastOrNull;
     if (_awaitingReply && last != null && last.role == MessageRole.assistant) {
-      if (last.isGenerating || nextMessages.length > _messageCountAtSubmit) {
+      if (last.isGenerating || newer) {
         _awaitingReply = false;
       }
     }

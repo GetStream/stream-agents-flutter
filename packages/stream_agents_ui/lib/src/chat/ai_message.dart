@@ -328,6 +328,7 @@ final class AIMessage {
     Map<String, String> reasoningByStepId = const {},
     this.turnId,
     this.canAsk = true,
+    this.authorId = '',
   }) : _message = null,
        turn = null,
        _reasoning = null,
@@ -355,6 +356,7 @@ final class AIMessage {
     this._reasoningRevision = 0,
     String agentId = '',
   }) : turn = null,
+       authorId = _message.authorId,
        canAsk = agentId.isNotEmpty && _message.authorId == agentId,
        _live = live,
        _directReasoning = const {},
@@ -380,6 +382,7 @@ final class AIMessage {
   AIMessage.fromTurn(TurnMessage this.turn)
     : _message = null,
       canAsk = true,
+      authorId = '',
       _reasoning = null,
       _live = null,
       _reasoningRevision = 0,
@@ -405,6 +408,10 @@ final class AIMessage {
   /// the session's agent wrote, or an incognito turn. Anybody in a channel can post a message that
   /// carries a tool call step, so a custom feed passes `false` for one the agent did not write.
   final bool canAsk;
+
+  /// The id of the user who wrote the message in Stream Chat, empty for an incognito turn or a
+  /// message built directly.
+  final String authorId;
 
   final LiveReasoning? _reasoning;
   final Map<String, Object?>? _live;
@@ -480,7 +487,8 @@ final class AIMessage {
         deepJsonEquals(other.customData, customData) &&
         mapEquals(other._directReasoning, _directReasoning) &&
         other.turnId == turnId &&
-        other.canAsk == canAsk;
+        other.canAsk == canAsk &&
+        other.authorId == authorId;
   }
 
   @override
