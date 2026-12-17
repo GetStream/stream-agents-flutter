@@ -34,10 +34,9 @@ import 'package:video_player/video_player.dart';
 /// Internal to the package.
 @internal
 Widget buildA2UIVideo(BuildContext context, A2UIComponentScope scope) {
-  final mediaUrl = A2UISurfaceScope.of(context).mediaUrl;
   return _A2UIVideo(
-    source: a2uiMediaSourceOf(scope.string('url'), mediaUrl),
-    poster: a2uiMediaSourceOf(scope.string('posterUrl'), mediaUrl),
+    source: a2uiReportedMediaSource(context, scope, 'url'),
+    poster: a2uiReportedMediaSource(context, scope, 'posterUrl'),
   );
 }
 

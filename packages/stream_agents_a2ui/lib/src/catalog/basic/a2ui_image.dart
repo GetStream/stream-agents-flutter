@@ -15,13 +15,15 @@ import 'package:stream_core_flutter/core.dart';
 /// the builder an app registers for network images through
 /// [StreamComponentFactory] loads and draws it instead; a builder that
 /// ignores the props' `errorBuilder` draws its own failure, and the failure
-/// isn't logged. It is decoded at a width its box needs rather than at its
+/// isn't reported. It is decoded at a width its box needs rather than at its
 /// own size, and never wider than [a2uiMaxDecodeWidth] (see
 /// [a2uiDecodeWidth]).
 ///
 /// The box shows the subtle surface color, with a spinner while the image
 /// loads. An image that can't load, whose URL has no scheme, or whose URL the
-/// surface's media function refuses, leaves the box empty. Its `description`
+/// surface's media function refuses, shows an image icon instead, and is
+/// reported once through the processor's `onError`, so the agent can correct
+/// it. Its `description`
 /// is its accessibility label; when the agent writes neither a description
 /// nor an accessibility label, or writes them empty, assistive technologies
 /// skip it.
@@ -41,6 +43,7 @@ Widget buildA2UIImage(BuildContext context, A2UIComponentScope scope) {
         !_isWritten(accessibility is Map<String, Object?> ? accessibility['label'] : null),
     fit: _fitOf(scope.hint('fit')),
     footprint: A2UIImageFootprint.of(scope.hint('variant')),
+    onProblem: (key, message) => a2uiReportOnce(scope, key, message),
   );
 }
 
@@ -103,6 +106,7 @@ class A2UIImageView extends StatelessWidget {
     required this.isDecorative,
     required this.fit,
     required this.footprint,
+    this.onProblem,
   });
 
   /// The URL the agent wrote, or `null` when it wrote none.
@@ -120,18 +124,30 @@ class A2UIImageView extends StatelessWidget {
   /// The size and shape of the box.
   final A2UIImageFootprint footprint;
 
+  /// Gets each problem with the image, under a key that tells problems
+  /// apart, such as a URL that loads nothing, or `null` to only log them in
+  /// debug builds.
+  final void Function(String key, String message)? onProblem;
+
   @override
   Widget build(BuildContext context) {
     final scope = A2UISurfaceScope.of(context);
     final theme = scope.theme;
-    final source = _sourceOf(url, scope.mediaUrl);
+    final url = this.url;
+    final source = a2uiMediaSourceOf(url, scope.mediaUrl);
+    final Widget? content;
+    if (source != null) {
+      content = _image(context, source);
+    } else if (url == null || url.isEmpty) {
+      content = null;
+    } else {
+      _problem('url $url', a2uiMediaNotLoaded('Image URL', url));
+      content = const A2UIMediaUnavailable(icon: Icons.image_outlined);
+    }
     final sized = SizedBox(
       width: footprint.width,
       height: footprint.height,
-      child: ColoredBox(
-        color: theme.subtleSurface,
-        child: source == null ? null : _image(context, source),
-      ),
+      child: ColoredBox(color: theme.subtleSurface, child: content),
     );
     final box = footprint.width == null ? A2UIFill(axis: Axis.horizontal, child: sized) : sized;
     final clipped = footprint.isCircle
@@ -141,17 +157,13 @@ class A2UIImageView extends StatelessWidget {
     return Semantics(image: true, label: description, excludeSemantics: true, child: clipped);
   }
 
-  // The URL to load the image from (see [a2uiMediaSourceOf]). A URL that
-  // loads nothing is logged in debug builds.
-  static Uri? _sourceOf(String? url, A2UIMediaUrl mediaUrl) {
-    final source = a2uiMediaSourceOf(url, mediaUrl);
-    if (source != null || url == null || url.isEmpty) return source;
-    if (Uri.tryParse(url) case final uri? when uri.hasScheme) {
-      a2uiDebugLogOnce("The Image URL '$url' is not loaded: the surface's media URL function refused it.");
+  void _problem(String key, String message) {
+    final onProblem = this.onProblem;
+    if (onProblem == null) {
+      a2uiDebugLogOnce(message);
     } else {
-      a2uiDebugLogOnce("The Image URL '$url' is not loaded: it is not a URL with a scheme.");
+      onProblem(key, message);
     }
-    return source;
   }
 
   Widget _image(BuildContext context, Uri source) {
@@ -164,8 +176,8 @@ class A2UIImageView extends StatelessWidget {
       excludeFromSemantics: true,
       placeholderBuilder: (context) => const A2UISpinner(),
       errorBuilder: (context, error, retry) {
-        a2uiDebugLogOnce("The Image '$source' failed to load: $error");
-        return const SizedBox.shrink();
+        _problem('load $source', "The Image '$source' failed to load: $error");
+        return const A2UIMediaUnavailable(icon: Icons.image_outlined);
       },
     );
   }

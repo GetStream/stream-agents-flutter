@@ -47,6 +47,7 @@ void main() {
 // component and the problem.
 const _expectedReports = <String, List<String>>{
   'check_box': ["Component 'c' of type 'CheckBox': Its 'value' isn't bound to the data model, so it can't be changed."],
+  'image': ["Component 'h' of type 'Image': The Image URL 'not a url' is not loaded: it is not a URL with a scheme."],
   'slider': ["Component 's' of type 'Slider': Its 'value' isn't bound to the data model, so it can't be changed."],
   'text_field': [
     "Component 'u' of type 'TextField': Its 'value' isn't bound to the data model, so it can't be changed.",

@@ -126,12 +126,12 @@ void main() {
     expect(_props(tester).placeholderBuilder!(tester.element(_image)), isA<A2UISpinner>());
   });
 
-  testWidgets('an image that cannot load leaves its box empty', (tester) async {
+  testWidgets('an image that cannot load shows an image icon', (tester) async {
     await _pumpImage(tester);
 
-    final empty = _props(tester).errorBuilder!(tester.element(_image), StateError('No image.'), () {});
+    final failed = _props(tester).errorBuilder!(tester.element(_image), StateError('No image.'), () {});
 
-    expect(empty, isA<SizedBox>().having((box) => box.child, 'child', isNull));
+    expect(failed, isA<A2UIMediaUnavailable>());
   });
 
   testWidgets("the app's network image builder loads the image", (tester) async {

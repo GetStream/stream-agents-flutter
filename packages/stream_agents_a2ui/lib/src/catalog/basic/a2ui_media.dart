@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:stream_agents_a2ui/src/catalog/a2ui_component_scope.dart';
 import 'package:stream_agents_a2ui/src/localization/a2ui_translations.dart';
 import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
 
@@ -284,6 +285,34 @@ class A2UIMediaUnavailable extends StatelessWidget {
       child: Icon(icon, size: _size, color: theme.secondaryText),
     );
   }
+}
+
+/// The URL to load the media of [scope]'s property [name] from (see
+/// [a2uiMediaSourceOf]), or `null` when nothing loads.
+///
+/// A URL the agent wrote that loads nothing, one without a scheme or one the
+/// surface's media function refuses, is reported once through the
+/// processor's `onError`, so the agent can correct it.
+///
+/// Internal to the package.
+@internal
+Uri? a2uiReportedMediaSource(BuildContext context, A2UIComponentScope scope, String name) {
+  final url = scope.string(name);
+  final source = a2uiMediaSourceOf(url, A2UISurfaceScope.of(context).mediaUrl);
+  if (source != null || url == null || url.isEmpty) return source;
+  a2uiReportOnce(scope, '$name $url', a2uiMediaNotLoaded(name, url));
+  return null;
+}
+
+/// Why the media URL [url] of the property [name] loads nothing.
+///
+/// Internal to the package.
+@internal
+String a2uiMediaNotLoaded(String name, String url) {
+  final why = Uri.tryParse(url)?.hasScheme ?? false
+      ? "the surface's media URL function refused it"
+      : 'it is not a URL with a scheme';
+  return "The $name '$url' is not loaded: $why.";
 }
 
 /// A small spinner in the secondary text color, shown while an image or a
