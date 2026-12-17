@@ -22,6 +22,7 @@ class ChatScreen extends StatefulWidget {
     required this.sessionId,
     required this.onStarted,
     required this.starters,
+    required this.writing,
   });
 
   /// The conversation to carry on, or null for a new one.
@@ -32,6 +33,10 @@ class ChatScreen extends StatefulWidget {
 
   /// Whether a new conversation's starters are open as a list, so the app bar can close them.
   final ExpansibleController starters;
+
+  /// Whether the person is writing with no starter picked, which hides the starters, and so the
+  /// app bar's button that closes them.
+  final ValueNotifier<bool> writing;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -108,6 +113,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _chat.controller.addListener(_foldStartersOnceStarted);
     widget.starters.addListener(_unpickOnClose);
     WidgetsBinding.instance.addObserver(this);
+    for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
+      listenable.addListener(_syncWriting);
+    }
   }
 
   @override
@@ -120,6 +128,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   // With a hardware keyboard, Gboard keeps a strip of its own over the navigation bar.
   @override
   void didChangeMetrics() => _keyboardUp.value = _view.viewInsets.bottom > _view.viewPadding.bottom;
+
+  // Android's back button and a hardware keyboard leave the composer focused with no keyboard on
+  // screen, and the starters in reach.
+  bool get _isComposing => (_composerFocus.hasFocus && _keyboardUp.value) || _composer.hasContent;
+
+  void _syncWriting() => widget.writing.value = _pickedPrompt == null && _isComposing;
 
   void _pick(SuggestionCard card) {
     _pickedPrompt = card.prompt;
@@ -139,6 +153,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       _composer.text = '';
     }
     _pickedPrompt = null;
+    _syncWriting();
   }
 
   // The starters give way to the conversation, which the app bar's ✕ has no business closing.
@@ -152,6 +167,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
+      listenable.removeListener(_syncWriting);
+    }
     _chat.controller.removeListener(_foldStartersOnceStarted);
     widget.starters.removeListener(_unpickOnClose);
     _chat.dispose();
@@ -216,10 +234,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   builder: (context, _) => SuggestionCardDeck(
                     cards: _starters,
                     controller: widget.starters,
-                    // Android's back button and a hardware keyboard leave the composer focused
-                    // with no keyboard on screen, and the cards in reach.
-                    isComposing:
-                        (_composerFocus.hasFocus && _keyboardUp.value) || _composer.hasContent,
+                    isComposing: _isComposing,
                     header: const DefaultSessionEmptyState(),
                     onSelect: _pick,
                   ),

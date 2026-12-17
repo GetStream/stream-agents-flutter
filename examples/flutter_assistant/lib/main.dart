@@ -79,6 +79,7 @@ class _RootScreenState extends State<RootScreen> {
   final _conversations = AIConversationListController(sessions: Assistant.sessions, pageSize: 50);
   final _scaffold = GlobalKey<ScaffoldState>();
   final _starters = ExpansibleController();
+  final _writing = ValueNotifier(false);
 
   /// The conversation open, or null for a new one.
   String? _selected;
@@ -93,11 +94,13 @@ class _RootScreenState extends State<RootScreen> {
   void dispose() {
     _conversations.dispose();
     _starters.dispose();
+    _writing.dispose();
     super.dispose();
   }
 
   void _show(String? sessionId) {
     _starters.collapse();
+    _writing.value = false;
     setState(() {
       _selected = sessionId;
       _screen += 1;
@@ -110,10 +113,10 @@ class _RootScreenState extends State<RootScreen> {
     return Scaffold(
       key: _scaffold,
       appBar: StreamAppBar(
-        // While a new conversation's starters are open, the menu button closes them.
+        // While a new conversation's starters are open in sight, the menu button closes them.
         leading: ListenableBuilder(
-          listenable: _starters,
-          builder: (context, _) => _starters.isExpanded
+          listenable: Listenable.merge([_starters, _writing]),
+          builder: (context, _) => _starters.isExpanded && !_writing.value
               ? StreamButton.icon(
                   style: .secondary,
                   type: .ghost,
@@ -154,6 +157,7 @@ class _RootScreenState extends State<RootScreen> {
             unawaited(_conversations.delete(session));
             // The one open is gone, so the screen shows a new conversation instead.
             if (session.id == _selected) {
+              _writing.value = false;
               setState(() {
                 _selected = null;
                 _screen += 1;
@@ -174,6 +178,7 @@ class _RootScreenState extends State<RootScreen> {
         key: ValueKey(_screen),
         sessionId: _selected,
         starters: _starters,
+        writing: _writing,
         onStarted: (sessionId) {
           setState(() => _selected = sessionId);
           unawaited(_conversations.reload());
