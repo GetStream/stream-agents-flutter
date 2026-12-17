@@ -200,7 +200,7 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
   }
 
   void _hideClosedMenu(AnimationStatus status) {
-    if (status == AnimationStatus.dismissed && !_isOpen && _menuController.isShowing) {
+    if (status == AnimationStatus.dismissed && _menuController.isShowing) {
       _menuController.hide();
     }
   }
