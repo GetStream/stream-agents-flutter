@@ -94,7 +94,7 @@ class ToolCallRowContent extends StatelessWidget {
     // What the call is: the agent's title, or the tool's name in the app's language.
     final what = call.displayTitleText ?? _toolName(translations, call);
     // While it runs, titled by what it is doing, with what it is under it.
-    final progress = call.isRunning ? call.progressText : null;
+    final progress = call.isRunning && !call.isDeclined ? call.progressText : null;
     final title = progress ?? what;
     final summary = call.isDeclined
         ? translations.cancelled

@@ -189,7 +189,7 @@ void main() {
       expect(find.text('Get weather'), findsOneWidget);
       expect(find.text('Fetching'), findsNothing);
 
-      // A declined call says so, whatever it was doing.
+      // A declined call keeps its name and says so, whatever it was doing.
       await pumpCall(
         running.copyWith(
           progress: 'Fetching',
@@ -197,6 +197,8 @@ void main() {
         ),
       );
       expect(find.text('Cancelled'), findsWidgets);
+      expect(find.text('Get weather'), findsOneWidget);
+      expect(find.text('Fetching'), findsNothing);
 
       // Without a name, the row says it is a tool call.
       await pumpCall(const AIToolCallPart(id: 't2', name: '', status: AIToolCallStatus.completed));
