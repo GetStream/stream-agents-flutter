@@ -257,7 +257,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   approval or sign-in buttons, since nothing could answer it. `MessagePart.payload` now holds
   the attachment's own fields too, and `AIMessage.customData` only the message's custom data.
 - A conversation whose Stream Chat channel stops following it, as when Stream refuses the user's
-  token for good, shows as `AgentSessionController.error`, and `retry()` opens the channel again.
+  token for good or watching it keeps failing, shows as `AgentSessionController.error`, and
+  `retry()` opens the channel again. Watching it again clears the error once it succeeds.
 - The last screen showing a conversation to close stops Stream watching its channel.
 - A failure the agent reported, or Stream Video or Stream Chat's server answered with, is never
   taken for being offline, whatever its message says.
