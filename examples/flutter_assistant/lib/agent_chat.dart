@@ -70,10 +70,7 @@ class AgentChat {
   /// it frees when the call ends.
   AIUIHost makeUI() => AIUIHost(
     components: TripComponents.all,
-    renderers: [
-      A2UIRenderer(onError: (error, _) => debugPrint('A2UI: $error')),
-      OpenUIRenderer(onError: (error, _) => debugPrint('OpenUI: $error')),
-    ],
+    renderers: [A2UIRenderer(), OpenUIRenderer()],
     send: sendUIAction,
   );
 

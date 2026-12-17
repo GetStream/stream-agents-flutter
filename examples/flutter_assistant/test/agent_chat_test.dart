@@ -58,6 +58,22 @@ void main() {
       expect(sessions.askedBodies.single['reasoning_effort'], 'high');
     });
 
+    test("sends a tap in a reply's UI as its label with the action", () async {
+      final chat = closing(AgentChat(null, agents: sessions.agents));
+      const action = AIUIAction(
+        messageId: 'm1',
+        format: AIUIFormat.openUI,
+        name: 'continue_conversation',
+        label: 'Book the terrace',
+        payload: {'table': 'T4'},
+      );
+
+      await chat.ui.send(action);
+
+      expect(sessions.askedBodies.single['text'], 'Book the terrace');
+      expect(sessions.askedBodies.single['ui_action'], action.json);
+    });
+
     test('close deletes an unused lazy session', () async {
       final chat = AgentChat(null, agents: sessions.agents);
       await chat.controller.open();
