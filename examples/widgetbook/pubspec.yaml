@@ -3,7 +3,7 @@ description: Open-source Widgetbook UI catalog for stream_agents_ui and stream_a
 publish_to: none
 version: 0.1.0
 
-# Stream Chat 10.4's floor, matching stream_agents_ui and stream_agents_voice.
+# The floors of stream_agents_ui and stream_agents_voice.
 environment:
   sdk: ^3.12.0
   flutter: ">=3.44.0"
