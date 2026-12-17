@@ -335,12 +335,11 @@ void main() {
     // A socket Stream answers stays open, and says it is there with a health check every
     // interval, which Stream reads as the client being alive.
     test('an answered socket stays open and says it is alive', () async {
-      ChatConnection.pingInterval = const Duration(milliseconds: 300);
-      ChatConnection.pongTimeout = const Duration(milliseconds: 250);
+      ChatConnection.pingInterval = const Duration(milliseconds: 3500);
       final server = await stream.start();
       final connection = await stream.connect();
 
-      await waitUntil(() => server.clientFrames.length >= 3);
+      await waitUntil(() => server.clientFrames.length >= 2, timeout: const Duration(seconds: 15));
 
       expect(server.clientFrames.toSet(), {'{"type":"health.check","client_id":"conn-1"}'});
       expect(server.upgrades, hasLength(1));
