@@ -604,6 +604,13 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
     if (!identical(oldWidget.controller, widget.controller)) {
       oldWidget.controller.removeListener(_foldOnceStarted);
       widget.controller.addListener(_foldOnceStarted);
+      // A card picked for the last conversation isn't in this one's composer.
+      if (_pickedPrompt != null) {
+        _pickedPrompt = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _deck.collapse();
+        });
+      }
     }
     if (oldWidget.deck != widget.deck) {
       (oldWidget.deck ?? _ownDeck)?.removeListener(_unpickOnClose);
@@ -638,13 +645,15 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
   }
 
   // The deck gives way to the conversation, so it is folded for when it shows again. It also
-  // goes while nothing can be sent, such as offline, and folds without its pick: what the person
-  // has in the composer stays.
+  // goes while nothing can be sent, such as offline, or once opening failed, as a picked prompt
+  // makes a new conversation open, and folds without its pick: what the person has in the
+  // composer stays.
   void _foldOnceStarted() {
     final session = widget.controller;
+    final openFailed = session.error.value != null && !session.isOpening.value;
     if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
       _deck.collapse();
-    } else if (!session.canSend && _deck.isExpanded) {
+    } else if ((!session.canSend || openFailed) && _deck.isExpanded) {
       _pickedPrompt = null;
       _deck.collapse();
     }

@@ -1,9 +1,14 @@
+import 'dart:io';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/suggestion_card_deck_morph.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+
+import '../support/fake_router.dart';
 
 const cards = [
   SuggestionCard(
@@ -249,4 +254,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Show suggestions'), findsNothing);
   });
+
+  testWidgets(
+    'in AgentSessionView, a picked card whose conversation fails to open folds the deck',
+    (tester) async {
+      HttpOverrides.global = null;
+      late FakeTestRouter router;
+      late AgentSessionController preview;
+      await tester.runAsync(() async {
+        router = await FakeTestRouter.start();
+        final agents = StreamAgents(url: router.url, customerId: 'acme')
+          ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+        preview = AgentSessionController(agents: agents, lazy: true);
+      });
+      addTearDown(preview.dispose);
+      final controller = ExpansibleController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AgentSessionView(
+              controller: preview,
+              suggestionCards: cards,
+              suggestionCardsController: controller,
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Show suggestions'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(router.close);
+      await tester.tap(find.text('Summarize inbox'));
+      await pumpUntil(tester, () => preview.error.value != null);
+      await tester.pumpAndSettle();
+
+      expect(controller.isExpanded, isFalse);
+      expect(preview.composer.text, 'Catch me up on my inbox');
+    },
+  );
 }
