@@ -23,7 +23,7 @@ final class ChatChannel {
   ChatChannel(this.cid, this._connection, {RetryStrategy? retries})
     : _retries = retries ?? RetryStrategy();
 
-  /// How many messages a page holds, as Stream Chat's own channel loads them.
+  /// How many messages a page holds.
   static const pageSize = 25;
 
   /// The channel.

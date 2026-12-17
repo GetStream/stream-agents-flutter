@@ -216,7 +216,7 @@ final class AIChannelSync {
       return;
     }
     // A message Stream marks shadowed (its author is shadow banned) is left out as a deleted one
-    // is, as Stream Chat's own clients hide it.
+    // is.
     final shown = [
       for (final message in channel.state.messages)
         if (!message.isDeleted && !message.isShadowed) message,
