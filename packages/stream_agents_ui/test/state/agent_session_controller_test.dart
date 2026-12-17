@@ -106,6 +106,41 @@ void main() {
       );
     });
 
+    // The chat opened again holds only the newest page, which can be as long as what was loaded
+    // before: the question is answered by a new newest message, not by there being more of them.
+    test('a question is no longer pending once the chat opened again shows it', () async {
+      final chat = await FakeStreamChat.start(
+        page: [chatMessage('question', text: 'Where is my order?', author: 'ada')],
+        answers: [ChatAnswer.connect, const ChatAnswer.refuse(code: 43, status: 401)],
+      );
+      router.conversationId = 'messaging:c1';
+      final keyed = StreamAgents(url: router.url, apiKey: 'key')
+        // ignore: invalid_use_of_internal_member
+        ..backend.chatUrl = chat.url
+        ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+      final controller = AgentSessionController(agents: keyed, sessionId: 's1');
+      addTearDown(() async {
+        await controller.close();
+        controller.dispose();
+        await keyed.disconnect();
+        keyed.close();
+        await chat.close();
+      });
+      await controller.open();
+      chat.drop();
+      await waitUntil(() => controller.error.value != null, timeout: const Duration(seconds: 15));
+      await controller.send('Hi');
+      expect(controller.pendingMessage.value?.text, 'Hi');
+
+      chat.answerQueries(
+        (_) => (201, chatPage([chatMessage('echo', text: 'Hi', author: 'ada')]), Duration.zero),
+      );
+      await controller.retry();
+
+      await waitUntil(() => controller.pendingMessage.value == null);
+      expect([for (final m in controller.messages.value) m.id], ['echo']);
+    });
+
     test(
       'eager open streams replies and keeps session on close, and sendUIAction sends payloads',
       () async {
