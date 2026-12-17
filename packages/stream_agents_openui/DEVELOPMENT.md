@@ -8,20 +8,19 @@ This package is a copy of `stream_chat_flutter_ai_openui` from
 `stream_chat_flutter_ai`'s `lib/src/chart` and `lib/src/theme/components/chart_theme.dart`, with
 their tests, at the same commit.
 
-The copy was made with `cp -R`, renaming only package names and import paths. Every later change
-is a commit of its own. The conformance suites are a package of their own,
+The files were copied as they are, and then only package names and import paths were renamed.
+Every later change is a commit of its own. The conformance suites are a package of their own,
 `stream_agents_openui_conformance`.
 
 ## Files that differ from the source
 
-Beyond the renames the copy script makes:
+Beyond those renames:
 
 - `lib/src/openui_renderer.dart`, `lib/src/engine/openui_engine.dart`,
   `lib/src/view/openui_view_scope.dart`, `lib/stream_agents_openui.dart`: the host comes from
   `stream_agents_ui`. `AIToolDefinition` is `AIUIToolDefinition`, whose `parameters` is
   `inputSchema`. `AIUILinkSchemes` is gone: a link opens with `host.open` when `host.canOpen`
-  lets it, and a link is offered at all only when `isOpenableLink` (from
-  `stream_agents_ui/internal.dart`) lets it, so `tel` links no longer open by default.
+  lets it (see the next item).
 - `lib/src/view/openui_view_scope.dart`, `openui_view.dart`, `lib/src/engine/openui_engine.dart`,
   `lib/src/library/components/openui_card.dart`: the host decides which links open. The view
   takes the host's `canOpen` as `canOpenLink`, and a link is offered when it is well formed and
@@ -58,9 +57,8 @@ Beyond the renames the copy script makes:
   (the source drew them all, overlapping); tested in `chart_view_test.dart`'s `category labels`.
 - `lib/src/library/components/openui_charts.dart`: passes the OpenUI theme's colors and body
   style as the chart's `defaults`, and `OpenUITranslations`' chart texts as its `strings`. With
-  no `chartPalette` (and no enclosing `ChartTheme` palette), a chart's series take iOS's and
-  Android's eight fixed colors rather than the chart's own default palette
-  (`lib/src/library/openui_theme.dart` documents them).
+  no `chartPalette`, a chart's series take iOS's and Android's eight fixed colors rather than the
+  chart's own default palette (`lib/src/library/openui_theme.dart` documents them).
 - `lib/src/library/openui_translations.dart`: gains `unnamedChartSeries`, `unnamedChartSlice`
   and `chartLegendMore`. The chart's spoken summary stays English (`DefaultChartStrings`).
 - `lib/src/chart/chart_semantics.dart`, `uspec.dart`: doc references to `AITranslations` are to
