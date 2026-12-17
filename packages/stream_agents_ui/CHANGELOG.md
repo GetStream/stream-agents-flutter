@@ -8,10 +8,13 @@
   Stream Chat itself adds `stream_chat` on its own, and its `StreamChatClient` and the SDK then
   hold a socket each.
 - `agents.useChat(client)` is removed. `session.chat()` and `session.shownToolCall(...)` are
-  internal, and `LiveReasoning` and `AIMessage.message` are removed.
-- `LiveUI.overlay(...)` takes each message's id and custom data
-  (`messages.map((m) => (id: m.id, custom: m.extraData)).toList()` for `stream_chat`'s `Message`s)
-  rather than a `List<Message>`.
+  internal, `SessionChat` and `LiveReasoning` are no longer exported, and `AIMessage.message` is
+  removed. Its replacements: `AgentSessionController.decideTool` answers a tool call approval,
+  and an `AIMessage` carries what its `stream_chat` `Message` was read for: `role`, `text`, `parts`,
+  `attachments`, `customData` and `canAsk`.
+- `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`, each message's id and custom data
+  (`messages.map((m) => (id: m.id, custom: m.extraData)).toList()` for `stream_chat`'s `Message`s),
+  rather than a `List<Message>`. A message's overlay is kept by the identity of its custom map.
 - The widgets take their colors from Stream's design tokens: the `StreamTheme` of `stream_core_flutter` on `ThemeData.extensions`, or its defaults for the app's brightness when there is none. `stream_agents_ui` depends on `stream_core_flutter` and re-exports `StreamTheme`, `StreamColorScheme` and `StreamThemeExtension`.
 - `AITheme` holds only component themes, on top of those tokens, and each component theme has a widget that overrides it for the widgets below it, such as `ComposerTheme`:
   - Removed its token fields (`backgroundColor`, `surfaceColor`, `surfaceSubtleColor`, `borderColor`, `borderSubtleColor`, `primaryColor`, `onPrimaryColor`, `textPrimaryColor`, `textSecondaryColor`, `textTertiaryColor`, `errorColor`, `successColor`, `warningColor`), its `AITheme.light()`, `AITheme.dark()` and `AITheme.brand()` factories, `AITheme.maybeOf` and `toThemeData()`.

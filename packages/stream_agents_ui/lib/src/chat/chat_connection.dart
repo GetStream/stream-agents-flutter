@@ -11,6 +11,7 @@ import 'package:stream_core/stream_core.dart';
 import 'channel_message.dart';
 import 'chat_event.dart';
 import 'chat_ws_codec.dart';
+import 'offline_error.dart';
 
 /// How long the chat socket is kept once the app is in the background, so a reply in flight
 /// can still arrive.
@@ -60,8 +61,7 @@ final class ChatFailed extends ChatSignal {
   final StreamException failure;
 }
 
-/// Whether asking again cannot help: a 4xx other than a rate limit. An expired token is one,
-/// once it was renewed and refused again.
+/// Whether asking again cannot help: a 4xx other than a rate limit.
 @internal
 bool isRefusal(StreamApiException refused) =>
     refused.statusCode >= 400 && refused.statusCode < 500 && refused.statusCode != 429;
@@ -89,9 +89,16 @@ final class ChatConnection {
       client: _ws,
       tag: 'SA:Chat:Recovery',
       policies: [_reconnection],
-      retryStrategy: _SteadyRetryStrategy(),
+      retryStrategy: SteadyRetryStrategy(),
     );
-    _http = Dio(BaseOptions(baseUrl: _chatUrl.toString()));
+    _http = Dio(
+      BaseOptions(
+        baseUrl: _chatUrl.toString(),
+        connectTimeout: const Duration(seconds: 15),
+        sendTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    );
     _http.interceptors.addAll([
       AuthInterceptor(_http, _tokens, tag: 'SA:Chat:HttpAuth'),
       const ApiErrorInterceptor(),
@@ -116,8 +123,9 @@ final class ChatConnection {
         try {
           token = unused ?? await renew();
         } on Object catch (error) {
-          // The app could not give one, as with no network: not a token refused for good, so
-          // the next attempt asks for one again.
+          // Only the network failing is worth another attempt. The app refusing to give one, as
+          // when its own session expired, is a refusal, which the connection says.
+          if (!isOfflineError(error)) rethrow;
           throw StreamNetworkException(
             message: 'could not get a token for Stream Chat',
             cause: error,
@@ -177,13 +185,16 @@ final class ChatConnection {
   // The socket last told to the channels.
   String? _announced;
 
-  // How many channels follow each channel, by its id, so the last one to go stops watching it.
-  final _followers = <String, int>{};
+  // How many `ChatChannel`s follow each Stream channel, so the last one to go stops watching it.
+  final _followers = <ChannelId, int>{};
 
-  // Each channel's stop-watching on its way, by its id, with the socket it stops, which a watch of
+  // Each Stream channel's stop-watching on its way, with the socket it stops, which a watch of
   // the same channel over that socket waits for: Stream taking the stop after the watch would
   // leave the channel unwatched.
-  final _unwatching = <String, ({String connectionId, Future<void> done})>{};
+  final _unwatching = <ChannelId, ({String connectionId, Future<void> done})>{};
+
+  // Whether the attempt under way gave up on a refusal, which another attempt cannot get past.
+  var _refused = false;
 
   var _disposed = false;
   final _closed = Completer<void>();
@@ -219,7 +230,7 @@ final class ChatConnection {
   /// opened again. Throws a [ConfigurationException] once [dispose]d.
   Future<String> connected() async {
     while (true) {
-      if (_disposed) throw _letGo;
+      if (_disposed) throw letGo;
       final state = _ws.connectionState.value;
       switch (state) {
         case Connected(:final healthCheck) when healthCheck.connectionId != null:
@@ -239,21 +250,20 @@ final class ChatConnection {
   }
 
   /// A channel follows [cid] from here on.
-  void join(ChannelId cid) => _followers.update('$cid', (count) => count + 1, ifAbsent: () => 1);
+  void join(ChannelId cid) => _followers.update(cid, (count) => count + 1, ifAbsent: () => 1);
 
   /// A channel following [cid] went. Once none does, Stream is told to stop sending its events
   /// over the socket open now: once, at best, since a socket that closes watches nothing.
   void leave(ChannelId cid) {
-    final key = '$cid';
-    final left = (_followers[key] ?? 0) - 1;
+    final left = (_followers[cid] ?? 0) - 1;
     if (left > 0) {
-      _followers[key] = left;
+      _followers[cid] = left;
       return;
     }
-    _followers.remove(key);
+    _followers.remove(cid);
     final connectionId = this.connectionId;
     if (connectionId == null || _disposed) return;
-    final before = _unwatching[key]?.done;
+    final before = _unwatching[cid]?.done;
     late final Future<void> done;
     done = () async {
       await before;
@@ -262,9 +272,9 @@ final class ChatConnection {
       } on Object {
         // A socket that closed meanwhile watches nothing, and one still open is closed in time.
       }
-      if (identical(_unwatching[key]?.done, done)) _unwatching.remove(key);
+      if (identical(_unwatching[cid]?.done, done)) _unwatching.remove(cid);
     }();
-    _unwatching[key] = (connectionId: connectionId, done: done);
+    _unwatching[cid] = (connectionId: connectionId, done: done);
   }
 
   /// Asks for channel [cid] (`POST /api/v2/chat/channels/{type}/{id}/query`) with [body] and, to
@@ -278,7 +288,7 @@ final class ChatConnection {
     Map<String, Object?> body, {
     String? connectionId,
   }) async {
-    if (_unwatching['$cid'] case (
+    if (_unwatching[cid] case (
       connectionId: final stopping,
       :final done,
     ) when connectionId != null && stopping == connectionId) {
@@ -328,7 +338,8 @@ final class ChatConnection {
     }
   }
 
-  static const _letGo = ConfigurationException(
+  /// Why a channel watched over a connection that was [dispose]d stopped following.
+  static const letGo = ConfigurationException(
     'the chat connection was closed: the user signed out or changed, or the Stream clients were '
     'disconnected',
   );
@@ -339,8 +350,10 @@ final class ChatConnection {
   // Opens the socket, trying once more with a new token when an expired one is refused.
   Future<String> _attempt() async {
     var canRenew = true;
+    _refused = false;
     _reconnection.resume();
     while (true) {
+      if (_disposed) throw letGo;
       // Not awaited: the state has moved on by the time this returns, so the closure waited on
       // below cannot be the one this attempt replaces.
       unawaited(_ws.connect());
@@ -361,12 +374,22 @@ final class ChatConnection {
             canRenew = false;
             continue;
           }
+          // A disconnect made here, for the app or the network gone, waits for them to be back.
+          if (source is UserInitiated && _back != null) {
+            await Future.any([_back!.future, _closed.future]);
+            continue;
+          }
           // A drop opening it again could get past, such as the network not back yet, is no
-          // refusal.
-          if (!source.isReconnectable) _fail(source.exception);
+          // refusal, but a token refused again after it was renewed is.
+          if (source is! UserInitiated && (expired || !source.isReconnectable)) {
+            _refused = true;
+            // The recovery would only renew it again, to be refused again.
+            _reconnection.pause();
+            _fail(source.exception);
+          }
           Error.throwWithStackTrace(source.exception, source.stackTrace ?? StackTrace.current);
         default:
-          throw _letGo;
+          throw letGo;
       }
     }
   }
@@ -487,7 +510,23 @@ final class ChatConnection {
     _back = null;
     // Opened now rather than when a wait to open it again ends, as one dropped meanwhile would.
     if (_ws.connectionState.value case Initialized() || Disconnected()) {
-      unawaited(_open().then<void>((_) {}, onError: (Object _) {}));
+      unawaited(_reopen());
+    }
+  }
+
+  // Opens the socket again, and again after a wait while the attempts fail in a way another could
+  // get past, as a timeout or a server error does. A refusal says so to the channels instead, and
+  // going away again or [dispose] ends it.
+  Future<void> _reopen() async {
+    final retries = RetryStrategy();
+    while (!_disposed && !_inBackground && !_offline) {
+      try {
+        await _open();
+        return;
+      } on Object {
+        if (_disposed || _refused) return;
+        await Future.any([Future<void>.delayed(retries.getDelayAfterTheFailure()), _closed.future]);
+      }
     }
   }
 
@@ -505,14 +544,24 @@ final class ChatConnection {
   }
 }
 
-// The waits between attempts to open the socket again, started over only once a socket stayed
-// open [_steadyAfter]. Each socket that opens asks to start over; one Stream closes sooner is one
-// more failure, so the waits grow rather than opening it again at once, again and again.
-final class _SteadyRetryStrategy implements RetryStrategy {
+/// The waits between attempts to open the socket again, started over only once a socket stayed
+/// open 10 s. Each socket that opens asks to start over; one Stream closes sooner is one more
+/// failure, so the waits grow rather than opening it again at once, again and again.
+@visibleForTesting
+final class SteadyRetryStrategy implements RetryStrategy {
+  /// Creates a [SteadyRetryStrategy] that reads the time from [elapsed], a clock running since
+  /// it was made, in place of its own.
+  SteadyRetryStrategy({Duration Function()? elapsed}) : _elapsed = elapsed ?? _stopwatch();
+
+  static Duration Function() _stopwatch() {
+    final clock = Stopwatch()..start();
+    return () => clock.elapsed;
+  }
+
   static const _steadyAfter = Duration(seconds: 10);
 
   final _waits = DefaultRetryStrategy();
-  final _clock = Stopwatch()..start();
+  final Duration Function() _elapsed;
   Duration? _openedAt;
 
   @override
@@ -522,11 +571,11 @@ final class _SteadyRetryStrategy implements RetryStrategy {
   void incrementConsecutiveFailures() => _waits.incrementConsecutiveFailures();
 
   @override
-  void resetConsecutiveFailures() => _openedAt = _clock.elapsed;
+  void resetConsecutiveFailures() => _openedAt = _elapsed();
 
   @override
   Duration getNextRetryDelay() {
-    if (_openedAt case final openedAt? when _clock.elapsed - openedAt >= _steadyAfter) {
+    if (_openedAt case final openedAt? when _elapsed() - openedAt >= _steadyAfter) {
       _waits.resetConsecutiveFailures();
     }
     _openedAt = null;

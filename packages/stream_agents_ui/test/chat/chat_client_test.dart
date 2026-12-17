@@ -335,6 +335,8 @@ void main() {
     // A socket Stream answers stays open, and says it is there with a health check every
     // interval, which Stream reads as the client being alive.
     test('an answered socket stays open and says it is alive', () async {
+      ChatConnection.pingInterval = const Duration(milliseconds: 300);
+      ChatConnection.pongTimeout = const Duration(milliseconds: 250);
       final server = await stream.start();
       final connection = await stream.connect();
 
@@ -347,6 +349,8 @@ void main() {
 
     // A socket Stream stopped answering is let go, rather than read on forever, and opened again.
     test('a socket Stream stops answering is let go and opened again', () async {
+      ChatConnection.pingInterval = const Duration(milliseconds: 300);
+      ChatConnection.pongTimeout = const Duration(milliseconds: 150);
       final server = await stream.start(answersHealthChecks: false);
       final connection = await stream.connect();
 
@@ -417,6 +421,22 @@ void main() {
 
       stream.device.say(const NetworkAvailable('wifi'));
       expect(await waiting.timeout(const Duration(seconds: 5)), 'conn-2');
+    });
+
+    // A socket that fails to open once the network is back, for a reason another attempt can get
+    // past, is tried again rather than left closed.
+    test('a socket that fails to open when the network is back is tried again', () async {
+      final server = await stream.start();
+      final connection = await stream.connect();
+
+      stream.device.say(const NetworkLost('wifi'));
+      await waitUntil(() => server.hungUp == 1 && connection.connectionId == null);
+      server.refusesUpgrades = 503;
+      stream.device.say(const NetworkAvailable('wifi'));
+      await waitUntil(() => server.upgrades.length > 1);
+      server.refusesUpgrades = null;
+
+      await waitUntil(() => connection.connectionId == 'conn-2', timeout: _reconnecting);
     });
 
     // In the background the socket is kept a while, then closed, and not opened again until the
@@ -544,6 +564,25 @@ void main() {
     });
   });
 
+  group('SteadyRetryStrategy', () {
+    // Stream closing a socket right after it opens is one more failure, so the waits grow; a
+    // socket that stayed open starts them over.
+    test('the waits start over only once a socket stayed open for 10 s', () {
+      var now = Duration.zero;
+      final retries = SteadyRetryStrategy(elapsed: () => now);
+
+      final first = retries.getDelayAfterTheFailure();
+      retries.resetConsecutiveFailures();
+      now += const Duration(seconds: 2);
+      final second = retries.getDelayAfterTheFailure();
+      expect(second, greaterThan(first));
+
+      retries.resetConsecutiveFailures();
+      now += const Duration(seconds: 12);
+      expect(retries.getDelayAfterTheFailure(), first);
+    });
+  });
+
   group('ChatChannel', () {
     late _Stream stream;
     setUp(() => stream = _Stream());
@@ -651,6 +690,36 @@ void main() {
         [for (final r in server.requests) r.query['connection_id']],
         ['conn-1', 'conn-2', 'conn-2'],
       );
+    });
+
+    // A token renewed and refused as expired again, as with a clock far off, is not renewed for
+    // ever: the channel says it was refused.
+    test('a token refused as expired twice shows as the channel failing', () async {
+      final server = await stream.start();
+      final channel = await stream.channel();
+      server
+        ..expire(chatToken('ada', 1))
+        ..expire(chatToken('ada', 2));
+
+      stream.device.say(const NetworkLost('wifi'));
+      await waitUntil(() => server.hungUp == 1);
+      stream.device.say(const NetworkAvailable('wifi'));
+
+      await waitUntil(() => channel.failure != null, timeout: _reconnecting);
+      expect(
+        channel.failure,
+        isA<StreamApiException>().having((e) => e.isTokenExpired, 'expired', true),
+      );
+    });
+
+    // Signing out disposes the connection the channel follows through.
+    test('a channel says so when its connection is disposed', () async {
+      await stream.start();
+      final channel = await stream.channel();
+
+      await stream.connections.single.dispose();
+
+      expect(channel.failure, isA<ConfigurationException>());
     });
 
     // A channel let go stops asking Stream to watch it, even while Stream fails it, rather than
@@ -865,8 +934,6 @@ final class _Stream {
     _ping = (ChatConnection.pingInterval, ChatConnection.pongTimeout);
     _timing = (chatBackgroundKeepAlive, chatNetworkDebounce);
     _signals = deviceSignals;
-    ChatConnection.pingInterval = const Duration(milliseconds: 300);
-    ChatConnection.pongTimeout = const Duration(milliseconds: 150);
     chatBackgroundKeepAlive = const Duration(milliseconds: 50);
     chatNetworkDebounce = const Duration(milliseconds: 50);
     deviceSignals = () => device;
@@ -879,7 +946,7 @@ final class _Stream {
   final device = _Device();
   late FakeStreamChat server;
   late StreamAgents agents;
-  final _connections = <ChatConnection>[];
+  final connections = <ChatConnection>[];
   final _channels = <ChatChannel>[];
 
   Future<FakeStreamChat> start({
@@ -902,7 +969,7 @@ final class _Stream {
         const StreamUser(id: 'ada', name: 'Ada'),
         token: () async {
           final n = ++asked;
-          if (failing.contains(n)) throw StateError('no network');
+          if (failing.contains(n)) throw TimeoutException('no network');
           return chatToken('ada', n);
         },
       );
@@ -914,7 +981,7 @@ final class _Stream {
       agents.backend,
       await agents.backend.streamCredentials(),
     );
-    _connections.add(connection);
+    connections.add(connection);
     return connection;
   }
 
@@ -929,7 +996,7 @@ final class _Stream {
     for (final channel in _channels) {
       channel.dispose();
     }
-    for (final connection in _connections) {
+    for (final connection in connections) {
       await connection.dispose();
     }
     agents.close();

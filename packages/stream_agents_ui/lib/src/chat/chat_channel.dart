@@ -26,6 +26,9 @@ final class ChatChannel {
   /// How many messages a page holds.
   static const pageSize = 25;
 
+  /// How many times in a row watching the channel again has to fail before [failure] says so.
+  static const failuresShown = 3;
+
   /// The channel.
   final ChannelId cid;
 
@@ -35,11 +38,13 @@ final class ChatChannel {
   final state = ChannelState();
 
   /// Why the channel stopped following Stream, until it is watched again: the connection was
-  /// refused for good, or Stream refused to watch the channel.
-  StreamException? get failure => _failure;
-  StreamException? _failure;
+  /// refused for good or closed, Stream refused to watch the channel, or watching it again failed
+  /// [failuresShown] times in a row, which it keeps trying beyond.
+  Object? get failure => _failure;
+  Object? _failure;
 
-  /// Told each time [state] or [failure] changes.
+  /// Told each time [state] or [failure] changes. There is one listener: setting it again
+  /// replaces the last.
   void Function() changed = _nothing;
 
   static void _nothing() {}
@@ -58,9 +63,10 @@ final class ChatChannel {
   /// Watches the channel and reads its newest messages, then follows it. Throws what Stream
   /// refused it with.
   Future<void> start() async {
+    if (_subscription != null || _disposed) throw StateError('a channel starts once');
     // Subscribed before it asks, so nothing said meanwhile is missed: a single-subscription
     // stream holds it until the pump below reads it, after the answer is applied.
-    _subscription = _connection.signals.listen(_queue.add);
+    _subscription = _connection.signals.listen(_queue.add, onDone: _onConnectionClosed);
     _connection.join(cid);
     try {
       await _watch(await _connection.connected());
@@ -74,14 +80,14 @@ final class ChatChannel {
   /// Loads the page of messages before the oldest one loaded.
   Future<void> loadOlderMessages() async {
     final oldest = state.messages.firstOrNull?.id;
-    if (state.hasLoadedAllPrevious || oldest == null) return;
+    if (_disposed || state.hasLoadedAllPrevious || oldest == null) return;
     final page = await _connection.query(cid, {
       'state': true,
       'watch': false,
       'presence': false,
       'messages': {'limit': pageSize, 'id_lt': oldest},
     });
-    if (state.loadOlder(page, before: oldest, limit: pageSize)) changed();
+    if (!_disposed && state.loadOlder(page, before: oldest, limit: pageSize)) changed();
   }
 
   /// Stops following the channel, and, as the last channel following it, Stream watching it.
@@ -94,6 +100,14 @@ final class ChatChannel {
     unawaited(_subscription?.cancel());
     _subscription = null;
     unawaited(_queue.close());
+  }
+
+  // The connection was disposed, as on signing out: nothing more comes, and asking again opens a
+  // new one.
+  void _onConnectionClosed() {
+    if (_disposed) return;
+    _failure = ChatConnection.letGo;
+    changed();
   }
 
   Future<void> _pump(Stream<ChatSignal> signals) async {
@@ -146,7 +160,15 @@ final class ChatChannel {
         return;
       }
       if (_connection.connectionId != id) return;
-      _reminder = Timer(_retries.getDelayAfterTheFailure(), () {
+      final delay = _retries.getDelayAfterTheFailure();
+      if (_retries.consecutiveFailuresCount >= failuresShown && _failure == null) {
+        // Still trying, but the messages stay as they were, which the person is told.
+        _failure =
+            StreamException.tryFrom(failed) ??
+            StreamNetworkException(message: 'could not watch the channel', cause: failed);
+        changed();
+      }
+      _reminder = Timer(delay, () {
         if (!_disposed && _connection.connectionId == id) _queue.add(ChatConnected(id));
       });
     }

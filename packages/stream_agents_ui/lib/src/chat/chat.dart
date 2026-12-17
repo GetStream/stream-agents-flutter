@@ -7,5 +7,6 @@ export 'ai_message_parts.dart'
 export 'ai_request_options.dart';
 export 'channel_sync.dart';
 export 'chat_failures.dart';
+export 'offline_error.dart';
 export 'photos.dart';
-export 'session_chat.dart' hide LiveReasoning;
+export 'session_chat.dart' hide LiveReasoning, SessionChat;

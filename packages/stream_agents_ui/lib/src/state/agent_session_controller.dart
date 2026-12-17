@@ -8,7 +8,6 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'message_composer_controller.dart';
-import 'offline_error.dart';
 
 typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback? onDispose});
 
@@ -335,6 +334,7 @@ final class AgentSessionController extends ChangeNotifier {
     _channelFailure = null;
     _channelSync?.disconnect();
     _channelSync = null;
+    _batchUpdate(() => _set(_isOpening, true));
     _syncDerivedState();
     try {
       final sync = await AIChannelSync.open(
@@ -352,6 +352,7 @@ final class AgentSessionController extends ChangeNotifier {
       if (_closed || _disposed || !identical(_session, session)) return;
       _channelFailure = reportingFailure(error);
     }
+    _batchUpdate(() => _set(_isOpening, false));
     _syncDerivedState(forceNotify: true);
   }
 
@@ -563,7 +564,13 @@ final class AgentSessionController extends ChangeNotifier {
     try {
       await open();
       if (_closed || _disposed) return;
-      _channelSync!.decideTool(toolCallId, allowed: allowed, summary: summary);
+      // Null while the channel is opened again, or after that failed.
+      final sync = _channelSync;
+      if (sync == null) {
+        throw _channelFailure ??
+            const ConfigurationException('the conversation is opening again: try once it has');
+      }
+      sync.decideTool(toolCallId, allowed: allowed, summary: summary);
       _setToolApprovalState(toolCallId, AIToolApprovalSent(decision));
     } on Object catch (error) {
       if (_disposed) return;
