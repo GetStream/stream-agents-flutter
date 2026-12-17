@@ -13,7 +13,7 @@ import 'chat_event.dart';
 import 'chat_ws_codec.dart';
 
 /// How long the chat socket is kept once the app is in the background, so a reply in flight
-/// can still arrive, as Stream Chat's Flutter SDK keeps its own.
+/// can still arrive.
 @visibleForTesting
 Duration chatBackgroundKeepAlive = const Duration(seconds: 15);
 
@@ -142,7 +142,7 @@ final class ChatConnection {
     return connection;
   }
 
-  /// How often the socket says it is there, as Stream Chat's Flutter SDK does.
+  /// How often the socket says it is there.
   @visibleForTesting
   static Duration pingInterval = WebSocketHealthMonitor.defaultPingInterval;
 
@@ -423,7 +423,7 @@ final class ChatConnection {
     }
     if (state case Connected(:final healthCheck)) {
       final id = healthCheck.connectionId;
-      // Spent once a connection opened with them, as Stream Chat's Flutter SDK spends them.
+      // Sent until a connection opens with them: Stream holds them from then on.
       _includeUserDetails = false;
       if (id == null || id == _announced || _signals.isClosed) return;
       _announced = id;
@@ -431,8 +431,8 @@ final class ChatConnection {
     }
   }
 
-  // The app and the network, as Stream Chat's Flutter SDK follows them: in the background the
-  // socket is kept a while and not opened again, and while the network is gone it is closed.
+  // The app and the network: in the background the socket is kept a while and not opened again,
+  // and while the network is gone it is closed.
   void _onDevice(DeviceSignal signal) {
     switch (signal) {
       case Watching(appShown: false) || Background():

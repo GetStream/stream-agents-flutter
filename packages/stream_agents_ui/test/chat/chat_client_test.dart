@@ -24,17 +24,17 @@ import '../support/fake_stream_chat.dart';
 void main() {
   group('ChatEvent', () {
     // Stream's v2 socket nests a message's custom data, and each attachment's, under `custom`:
-    // the router's marks and steps are read from there, as Stream Chat's own clients read them.
+    // the router's marks and steps are read from there.
     test('a reply reads its custom data and steps from where Stream nests them', () {
       final event = _read(ChatFixtures.messageNew) as ChatEvent;
       final reply = AIMessage.fromMessage(
         event.message!,
         LiveReasoning(),
-        agentId: 'swift-chat-probe-agent',
+        agentId: 'chat-probe-agent',
       );
 
       expect(event.type, 'message.new');
-      expect(event.cid, 'messaging:swift-chat-probe-8bae6591');
+      expect(event.cid, 'messaging:chat-probe-8bae6591');
       expect(reply.role, MessageRole.assistant);
       expect(reply.isGenerating, isTrue);
       expect(reply.canAsk, isTrue);
@@ -130,7 +130,7 @@ void main() {
       final page = ChannelMessage.page(jsonDecode(ChatFixtures.query));
 
       expect([for (final m in page) m.text], ['older 1', 'older 2']);
-      expect([for (final m in page) m.authorId], ['swift-chat-probe', 'swift-chat-probe']);
+      expect([for (final m in page) m.authorId], ['chat-probe', 'chat-probe']);
       expect(page.every((m) => !m.isDeleted && !m.isThreadReply), isTrue);
     });
 

@@ -85,7 +85,7 @@ final class ChannelMessage {
   /// A reply in a thread the channel does not show.
   final bool isThreadReply;
 
-  /// Written by somebody shadow banned: Stream sends it, and Stream Chat's own clients hide it.
+  /// Written by somebody shadow banned: Stream sends it, and the conversation hides it.
   final bool isShadowed;
 
   /// When Stream last changed it, in nanoseconds since 1970: its `updated_at`, or its `deleted_at`
@@ -135,7 +135,7 @@ final class ChannelMessage {
 }
 
 /// One of a message's attachments: its type, and every other field, its custom data's beside
-/// the rest, as Stream Chat's own clients keep it.
+/// the rest.
 @internal
 @immutable
 final class ChannelAttachment {
