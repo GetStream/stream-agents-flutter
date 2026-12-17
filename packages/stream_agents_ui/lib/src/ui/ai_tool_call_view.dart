@@ -91,8 +91,14 @@ class ToolCallRowContent extends StatelessWidget {
     final detailColor = detailStyle.color ?? defaults.detailStyle.color!;
 
     final translations = AITranslations.of(context);
-    final title = call.displayName.isEmpty ? translations.toolCall : call.displayName;
-    final summary = call.isDeclined ? translations.cancelled : call.summaryText;
+    // What the call is: the agent's title, or the tool's name in the app's language.
+    final what = call.displayTitleText ?? _toolName(translations, call);
+    // While it runs, titled by what it is doing, with what it is under it.
+    final progress = call.isRunning && !call.isDeclined ? call.progressText : null;
+    final title = progress ?? what;
+    final summary = call.isDeclined
+        ? translations.cancelled
+        : call.summaryText ?? (progress != null && progress != what ? what : null);
 
     final Widget indicator;
     final String status;
@@ -169,6 +175,12 @@ class ToolCallRowContent extends StatelessWidget {
       ],
     );
   }
+}
+
+/// [call]'s tool in the app's language, or [AITranslations.toolCall] when that is blank.
+String _toolName(AITranslations translations, AIToolCallPart call) {
+  final name = translations.toolName(call.name).trim();
+  return name.isEmpty ? translations.toolCall : name;
 }
 
 /// Defaults of the agent's tool calls, shared by [AIToolCallView] and `ToolCallsPanel`.

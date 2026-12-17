@@ -70,7 +70,8 @@ class MessageComposerAttachButton extends StatefulWidget {
   /// of the app's own.
   final AIAttachmentPicker? onPickAttachments;
 
-  /// Whether the button opens the menu. It never does while the agent replies.
+  /// Whether the button opens the menu, while the agent replies too. Turning it off closes an
+  /// open menu.
   final bool enabled;
 
   @override
@@ -116,8 +117,6 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
 
   MessageComposerController get _composer => widget.controller;
 
-  bool get _canOpen => widget.enabled && !_composer.isGenerating;
-
   @override
   void initState() {
     super.initState();
@@ -132,7 +131,7 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
       oldWidget.controller.removeListener(_syncComposer);
       widget.controller.addListener(_syncComposer);
     }
-    if (!_canOpen) _close();
+    if (!widget.enabled) _close();
   }
 
   @override
@@ -156,7 +155,6 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
   }
 
   void _syncComposer() {
-    if (!_canOpen) _close();
     // The menu shows whether a chat option is chosen and whether there is room for photos.
     if (mounted) setState(() {});
   }
@@ -313,11 +311,11 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
     final translations = AITranslations.of(context);
     Widget button = Semantics(
       button: true,
-      enabled: _canOpen,
+      enabled: widget.enabled,
       child: Tooltip(
         message: _isOpen ? translations.dismiss : translations.addAttachment,
         child: InkResponse(
-          onTap: _canOpen ? _toggle : null,
+          onTap: widget.enabled ? _toggle : null,
           radius: 16,
           child: SizedBox.square(
             dimension: 48,
