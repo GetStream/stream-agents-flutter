@@ -95,11 +95,7 @@ void main() {
         'package:stream_agents_core/src/',
       ],
       forbiddenDirectLibPackages: const {'stream_core', 'connectivity_plus'},
-      forbiddenPackages: const {
-        'stream_chat',
-        'stream_chat_flutter_ai',
-        'stream_core_flutter',
-      },
+      forbiddenPackages: const {'stream_chat', 'stream_chat_flutter_ai', 'stream_core_flutter'},
     ),
   ];
 
