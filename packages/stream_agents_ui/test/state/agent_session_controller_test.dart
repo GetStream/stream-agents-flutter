@@ -390,22 +390,7 @@ void main() {
       expect(isOfflineError(const CallFailedException('join timed out')), isFalse);
       expect(isOfflineError(StateError('unexpected internal state')), isFalse);
 
-      // Tool name humanization, duration formatting, and AIToolCallPart.
-      expect(const AIToolCallPart(id: '1', name: 'get_weather').displayName, 'Get weather');
-      expect(
-        const AIToolCallPart(id: '2', name: 'searchPortfolio').displayName,
-        'Search portfolio',
-      );
-      expect(
-        const AIToolCallPart(id: '3', name: 'fetch-user-profile').displayName,
-        'Fetch user profile',
-      );
-      expect(
-        const AIToolCallPart(id: '4', name: 'getHTTPResponse').displayName,
-        'Get http response',
-      );
-      expect(const AIToolCallPart(id: '5', name: '').displayName, '');
-
+      // Duration formatting and AIToolCallPart.
       expect(formatToolCallDuration(const Duration(milliseconds: 42), isRunning: true), '0.0s');
       expect(formatToolCallDuration(const Duration(milliseconds: 400), isRunning: true), '0.4s');
       expect(formatToolCallDuration(const Duration(milliseconds: 2750), isRunning: true), '2.7s');
@@ -426,7 +411,7 @@ void main() {
         startedAt: startedAt,
         durationMs: 500,
       );
-      expect(running.displayName, 'Get weather');
+      expect(running.displayTitleText, isNull);
       expect(running.isRunning, isTrue);
       expect(
         running.elapsedAt(startedAt.add(const Duration(milliseconds: 200))),
@@ -469,7 +454,7 @@ void main() {
         startedAt: startedAt,
         durationMs: 650,
       );
-      expect(completed.displayName, 'Checking forecast');
+      expect(completed.displayTitleText, 'Checking forecast');
       expect(completed.isRunning, isFalse);
       expect(
         completed.elapsedAt(startedAt.add(const Duration(seconds: 30))),
@@ -561,7 +546,8 @@ void main() {
       await waitUntil(() => live.activeToolCalls.value.length == 1);
       final startedCall = live.activeToolCalls.value.single;
       expect(startedCall.id, 'tc-live-1');
-      expect(startedCall.displayName, 'Get weather');
+      expect(startedCall.name, 'get_weather');
+      expect(startedCall.displayTitle, isNull);
       expect(startedCall.status, AIToolCallStatus.running);
       // On this device's clock, not the router's started_at, as Kotlin and Swift time it.
       final firstSeenStart = live.toolCallStartTimes.value['tc-live-1']!;
@@ -575,11 +561,10 @@ void main() {
         'status': 'in_progress',
         'progress': 'Fetching forecast...',
       });
-      // Titled by what it is doing while it runs, as Kotlin and Swift title it.
-      await waitUntil(
-        () => live.activeToolCalls.value.single.displayName == 'Fetching forecast...',
-      );
-      expect(live.activeToolCalls.value.single.summary, 'Get weather');
+      // What it is doing while it runs, which the views title it by, as Kotlin and Swift do.
+      await waitUntil(() => live.activeToolCalls.value.single.progress == 'Fetching forecast...');
+      expect(live.activeToolCalls.value.single.displayTitle, isNull);
+      expect(live.activeToolCalls.value.single.summary, isNull);
       expect(live.toolCallStartTimes.value['tc-live-1'], firstSeenStart);
 
       router.latestSocket.send({
@@ -594,7 +579,7 @@ void main() {
       await waitUntil(() => live.activeToolCalls.value.single.status == AIToolCallStatus.completed);
       final finishedCall = live.activeToolCalls.value.single;
       // Once over, its progress is no longer what it is doing.
-      expect(finishedCall.displayName, 'Get weather');
+      expect(finishedCall.progress, isNull);
       expect(finishedCall.summary, isNull);
       expect(finishedCall.duration, const Duration(milliseconds: 420));
       expect(finishedCall.startedAt, firstSeenStart);

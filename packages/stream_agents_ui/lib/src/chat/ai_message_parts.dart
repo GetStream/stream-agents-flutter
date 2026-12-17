@@ -502,6 +502,7 @@ final class AIToolCallPart {
     this.status = AIToolCallStatus.running,
     this.targetUserId,
     this.summary,
+    this.progress,
     this.durationMs,
     this.startedAt,
     this.approval,
@@ -557,6 +558,10 @@ final class AIToolCallPart {
   /// Short outcome or progress summary.
   final String? summary;
 
+  /// What the call says it is doing while it runs, such as `Fetching forecast...`, as the agent
+  /// reported it on the session's socket ([latestAnswer]).
+  final String? progress;
+
   /// Elapsed or final duration in milliseconds.
   final int? durationMs;
 
@@ -572,12 +577,6 @@ final class AIToolCallPart {
   /// [durationMs] as a [Duration].
   Duration? get duration => durationMs == null ? null : Duration(milliseconds: durationMs!);
 
-  /// [displayTitle] if non-empty, otherwise [name] in English words ([humanizeToolName]).
-  ///
-  /// The views show [displayTitleText], or `AITranslations.toolName` of [name] when the agent gave
-  /// the call no title, so that the name is in the app's language.
-  String get displayName => displayTitleText ?? humanizeToolName(name);
-
   /// Non-blank [displayTitle], trimmed, or `null`.
   String? get displayTitleText {
     final title = displayTitle?.trim();
@@ -588,6 +587,12 @@ final class AIToolCallPart {
   String? get summaryText {
     final summary = this.summary;
     return summary == null || summary.trim().isEmpty ? null : summary;
+  }
+
+  /// Non-blank [progress], or `null`.
+  String? get progressText {
+    final progress = this.progress;
+    return progress == null || progress.trim().isEmpty ? null : progress;
   }
 
   /// Whether the call is still under way, so its timer goes on: running, waiting for the person,
@@ -717,24 +722,14 @@ final class AIToolCallPart {
       final raw when raw == 'awaiting_client' => AIToolCallStatus.awaitingClient,
       _ => AIToolCallStatus.running,
     };
-    // Titled by what it is doing while it runs, with what it is in the detail.
-    final title = call.displayTitle.trim().isNotEmpty ? call.displayTitle : null;
-    final base = title ?? humanizeToolName(call.tool);
-    final progress = !call.status.isFinished && call.progress.trim().isNotEmpty
-        ? call.progress
-        : null;
     final failed = call.status == ToolCallStatus.failed || call.status == ToolCallStatus.cancelled;
-    final detail = failed && call.error.trim().isNotEmpty
-        ? call.error
-        : progress != null && progress != base
-        ? base
-        : null;
     return AIToolCallPart(
       id: call.id,
       name: call.tool,
-      displayTitle: progress ?? title,
+      displayTitle: call.displayTitle.trim().isNotEmpty ? call.displayTitle : null,
       status: status,
-      summary: detail,
+      summary: failed && call.error.trim().isNotEmpty ? call.error : null,
+      progress: !call.status.isFinished && call.progress.trim().isNotEmpty ? call.progress : null,
       startedAt: startedAt,
       durationMs: call.duration > Duration.zero
           ? call.duration.inMilliseconds
@@ -752,6 +747,7 @@ final class AIToolCallPart {
     AIToolCallStatus? status,
     String? targetUserId,
     String? summary,
+    String? progress,
     int? durationMs,
     DateTime? startedAt,
     AIToolApproval? approval,
@@ -764,6 +760,7 @@ final class AIToolCallPart {
     status: status ?? this.status,
     targetUserId: targetUserId ?? this.targetUserId,
     summary: summary ?? this.summary,
+    progress: progress ?? this.progress,
     durationMs: durationMs ?? this.durationMs,
     startedAt: startedAt ?? this.startedAt,
     approval: approval ?? this.approval,
@@ -782,6 +779,7 @@ final class AIToolCallPart {
           other.status == status &&
           other.targetUserId == targetUserId &&
           other.summary == summary &&
+          other.progress == progress &&
           other.durationMs == durationMs &&
           other.startedAt == startedAt &&
           other.approval == approval &&
@@ -796,6 +794,7 @@ final class AIToolCallPart {
     status,
     targetUserId,
     summary,
+    progress,
     durationMs,
     startedAt,
     approval,
@@ -804,25 +803,6 @@ final class AIToolCallPart {
 
   @override
   String toString() => 'AIToolCallPart(id: $id, name: $name, status: $status)';
-}
-
-final _camelBoundary = RegExp('([a-z0-9])([A-Z])');
-final _acronymBoundary = RegExp('([A-Z]+)([A-Z][a-z])');
-final _separators = RegExp(r'[_\-./\s]+');
-
-/// A tool's raw [name], such as `get_weather`, `searchPortfolio` or `fetch-user-profile`, as
-/// English words in sentence case: `Get weather`, `Search portfolio`, `Fetch user profile`.
-///
-/// What `DefaultAITranslations.toolName` returns.
-String humanizeToolName(String name) {
-  final spaced = name
-      .replaceAllMapped(_acronymBoundary, (match) => '${match[1]} ${match[2]}')
-      .replaceAllMapped(_camelBoundary, (match) => '${match[1]} ${match[2]}')
-      .replaceAll(_separators, ' ')
-      .trim();
-  if (spaced.isEmpty) return '';
-  final lowered = spaced.toLowerCase();
-  return '${lowered[0].toUpperCase()}${lowered.substring(1)}';
 }
 
 /// Formats a tool call [duration] for compact UI display.

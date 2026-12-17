@@ -478,6 +478,15 @@ void main() {
     });
   });
 
+  test('DefaultAITranslations names a tool by its raw name in English words', () {
+    const english = DefaultAITranslations();
+    expect(english.toolName('get_weather'), 'Get weather');
+    expect(english.toolName('searchPortfolio'), 'Search portfolio');
+    expect(english.toolName('fetch-user-profile'), 'Fetch user profile');
+    expect(english.toolName('getHTTPResponse'), 'Get http response');
+    expect(english.toolName(''), '');
+  });
+
   group('userFacingErrorMessage', () {
     const english = DefaultAITranslations();
 

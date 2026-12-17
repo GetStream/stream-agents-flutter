@@ -147,6 +147,13 @@ The `brand` swatch tints what follows the brand rather than the accent, such as 
 
 A color read from `AITheme.of(context)` is read from `context.streamColorScheme`: `primaryColor` is `accentPrimary`, `onPrimaryColor` is `textOnAccent`, `backgroundColor` is `backgroundApp`, `surfaceColor` is `backgroundSurface`, `surfaceSubtleColor` is `backgroundSurfaceSubtle`, `borderColor` is `borderDefault`, `borderSubtleColor` is `borderSubtle`, `textPrimaryColor`, `textSecondaryColor` and `textTertiaryColor` are `textPrimary`, `textSecondary` and `textTertiary`, and `errorColor`, `successColor` and `warningColor` are `accentError`, `accentSuccess` and `accentWarning`. A component's own colors and text styles stay on `AITheme`'s component themes; a text style set there is laid over the token-colored default, so one that sets only a size keeps its color.
 
+- Removed `AIToolCallPart.displayName`, which named an untitled call in English whatever the app's
+  locale. Use `call.displayTitleText ?? AITranslations.of(context).toolName(call.name)`.
+- The calls of `AIToolCallPart.latestAnswer` keep what a running call is doing in `progress`,
+  rather than in `displayTitle` with the tool's name moved into `summary`. `displayTitle` is the
+  agent's title, and `summary` only says why a call failed. The views title a running call by its
+  progress, with the call's title or tool name under it, as before.
+
 ✅ Added
 
 - Direct `tools:` parameter on `AgentSessionController`, merged with `SessionOptions.tools` so
@@ -154,9 +161,10 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
   `DefaultAITranslations`: every text the chat views draw or read out, for an app to translate.
 - `AITranslations.toolName`: what a tool call the agent gave no title is named, from the tool's raw
-  name, such as `get_weather`. The English `DefaultAITranslations` keeps the name in words
-  (`Get weather`), now public as `humanizeToolName`. `AIToolCallPart.displayTitleText` is the
-  agent's own title, or `null`.
+  name, such as `get_weather`. The English `DefaultAITranslations` puts it in words
+  (`Get weather`); a translation that extends it can fall back to `super.toolName(name)`.
+- `AIToolCallPart.progress`, what a running call says it is doing, and `displayTitleText` and
+  `progressText`, the non-blank title and progress or `null`.
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
   attached photo, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.

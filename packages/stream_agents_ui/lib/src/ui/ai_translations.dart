@@ -361,8 +361,19 @@ class DefaultAITranslations extends AITranslations {
   @override
   String get toolCall => 'Tool call';
 
+  /// [name] as English words in sentence case: `get_weather`, `searchPortfolio` and
+  /// `fetch-user-profile` read as `Get weather`, `Search portfolio` and `Fetch user profile`.
   @override
-  String toolName(String name) => humanizeToolName(name);
+  String toolName(String name) {
+    final spaced = name
+        .replaceAllMapped(_acronymBoundary, (match) => '${match[1]} ${match[2]}')
+        .replaceAllMapped(_camelBoundary, (match) => '${match[1]} ${match[2]}')
+        .replaceAll(_separators, ' ')
+        .trim();
+    if (spaced.isEmpty) return '';
+    final lowered = spaced.toLowerCase();
+    return '${lowered[0].toUpperCase()}${lowered.substring(1)}';
+  }
 
   @override
   String get toolRunning => 'Running';
@@ -575,6 +586,11 @@ class AITranslationsDelegate extends LocalizationsDelegate<AITranslations> {
   @override
   String toString() => 'AITranslationsDelegate(${translations.keys.join(', ')})';
 }
+
+// What [DefaultAITranslations.toolName] splits a tool name at.
+final _camelBoundary = RegExp('([a-z0-9])([A-Z])');
+final _acronymBoundary = RegExp('([A-Z]+)([A-Z][a-z])');
+final _separators = RegExp(r'[_\-./\s]+');
 
 // The shape [AITranslationsDelegate.translations]'s keys take: `nl`, `pt_BR`, `zh_Hant`,
 // `zh_Hant_TW`, `es_419`. Case counts, since [Locale] never normalizes it.
