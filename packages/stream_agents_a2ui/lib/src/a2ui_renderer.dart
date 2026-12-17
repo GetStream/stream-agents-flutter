@@ -77,8 +77,7 @@ final class A2UIRenderer extends AIUIRenderer {
   /// The [onError] gets the problems with a reply's A2UI, with the reply's
   /// message id. Without it, every problem is printed in debug builds only
   /// and nothing reaches a release build, so pass one to hear of problems in
-  /// production, such as to tell the agent. Even with it, messages that
-  /// aren't JSON objects are printed in debug builds only.
+  /// production, such as to tell the agent.
   const A2UIRenderer({
     this.catalog = A2UICatalog.basic,
     this.catalogId = defaultCatalogId,

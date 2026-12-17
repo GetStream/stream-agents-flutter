@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
@@ -24,7 +23,7 @@ void main() {
       _column(['root']),
     ]);
 
-    expect(problems.single.message, contains("component 'root' refers to itself"));
+    expect(problems.map((problem) => problem.message), anyElement(contains("component 'root' refers to itself")));
   });
 
   testWidgets('a finished reply whose components hold each other is reported', (tester) async {
@@ -59,14 +58,16 @@ void main() {
     // The root and 50 levels below it, the deepest a surface builds.
     final problems = await _problemsOf(tester, [
       for (var level = 0; level <= 50; level += 1)
-        {'id': level == 0 ? 'root' : 'c$level', 'component': 'Card', if (level < 50) 'child': 'c${level + 1}'},
+        if (level < 50)
+          {'id': level == 0 ? 'root' : 'c$level', 'component': 'Card', 'child': 'c${level + 1}'}
+        else
+          _textComponent('c$level'),
     ]);
 
     expect(problems, isEmpty);
   });
 
   testWidgets('a finished reply shown again is not checked again', (tester) async {
-    final reports = _captureReports();
     final reply = TestReply(
       'm1',
       a2uiDocument([
@@ -79,12 +80,10 @@ void main() {
 
     await showReplies(tester, harness, [reply]);
 
-    reports.stop();
-    expect(reports.list, hasLength(1));
+    expect(harness.errors, hasLength(1));
   });
 
   testWidgets('a finished reply is checked again when it grows', (tester) async {
-    final reports = _captureReports();
     final first = surfaceMessage([_textComponent('root')]);
     final harness = await pumpReplies(tester, [
       TestReply('m1', a2uiDocument([first])),
@@ -102,8 +101,7 @@ void main() {
       ),
     ]);
 
-    reports.stop();
-    expect(reports.list, hasLength(1));
+    expect(harness.errors, hasLength(1));
   });
 
   testWidgets("a streaming reply's components aren't checked", (tester) async {
@@ -115,7 +113,6 @@ void main() {
   });
 
   testWidgets('a reply is checked once it finishes', (tester) async {
-    final reports = _captureReports();
     final message = surfaceMessage([
       _column(['missing']),
     ]);
@@ -127,25 +124,29 @@ void main() {
       TestReply('m1', a2uiDocument([message])),
     ]);
 
-    reports.stop();
-    expect(reports.list, hasLength(1));
+    expect(harness.errors, hasLength(1));
   });
 
-  testWidgets("a finished reply's problems never reach onError", (tester) async {
-    final reports = _captureReports();
+  testWidgets('a finished reply that ends in the middle of a message is reported', (tester) async {
+    final message = surfaceMessage([_textComponent('root')]);
     final harness = await pumpReplies(tester, [
+      TestReply('m1', a2uiDocument([message, message.substring(0, 20)])),
+    ]);
+
+    expect(harness.errors.single.$1.message, 'The reply ends in the middle of a message, which is left out.');
+  });
+
+  testWidgets('a finished reply without a root component shows its text', (tester) async {
+    await pumpReplies(tester, [
       TestReply(
         'm1',
         a2uiDocument([
-          surfaceMessage([
-            _column(['missing']),
-          ]),
+          surfaceMessage([_textComponent('intro')]),
         ]),
       ),
     ]);
 
-    reports.stop();
-    expect(harness.errors, isEmpty);
+    expect(find.text('text of m1'), findsOneWidget);
   });
 }
 
@@ -153,38 +154,15 @@ Map<String, Object?> _column(List<String> children) => {'id': 'root', 'component
 
 Map<String, Object?> _textComponent(String id) => {'id': id, 'component': 'Text', 'text': id};
 
-// The problems reported in debug builds while a reply of [components] shows.
+// The problems reported through onError while a reply of [components]
+// shows.
 Future<List<A2UIError>> _problemsOf(
   WidgetTester tester,
   List<Map<String, Object?>> components, {
   bool isStreaming = false,
 }) async {
-  final reports = _captureReports();
-  await pumpReplies(tester, [
+  final harness = await pumpReplies(tester, [
     TestReply('m1', a2uiDocument([surfaceMessage(components)], isStreaming: isStreaming)),
   ]);
-  reports.stop();
-  return [
-    for (final details in reports.list)
-      if (details.exception case final A2UIError error) error,
-  ];
-}
-
-// What reaches [FlutterError.onError] from now on. The test calls
-// [_Reports.stop] before it asserts, so a failing expectation is reported as
-// a failure rather than to the capture.
-_Reports _captureReports() {
-  final reports = _Reports(FlutterError.onError);
-  FlutterError.onError = reports.list.add;
-  addTearDown(reports.stop);
-  return reports;
-}
-
-final class _Reports {
-  _Reports(this._previous);
-
-  final FlutterExceptionHandler? _previous;
-  final list = <FlutterErrorDetails>[];
-
-  void stop() => FlutterError.onError = _previous;
+  return [for (final (error, _) in harness.errors) error];
 }

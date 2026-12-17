@@ -285,8 +285,9 @@ pointer `path` to where it is (`/version` for the message's version, `/text` for
 Each problem arrives once, after the frame being built, so you can rebuild in the handler. It arrives again only if the
 reply's messages changed rather than grew. Problems are values and are never thrown.
 
-Without an `onError`, problems are reported in debug builds only. Messages that aren't JSON objects, and a finished
-reply whose components don't form a whole tree, are reported in debug builds only, even with one.
+Without an `onError`, problems are reported in debug builds only, so pass one to hear of them in a release build. A
+finished reply is checked once more: a last message the agent never finished, and components that don't form a whole
+tree, such as a surface with no `root`, are reported too. A finished reply with nothing to draw shows its text instead.
 
 | `A2UIErrorCode` | Means |
 | --- | --- |
