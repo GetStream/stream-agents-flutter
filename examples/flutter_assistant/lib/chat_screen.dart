@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show FlutterView, ImageFilter;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -37,7 +37,7 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   static const _starters = [
     SuggestionCard(
       id: 'calendar',
@@ -91,6 +91,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   final _composer = MessageComposerController(chatOptions: [_thinkHarder], maxAttachments: 10);
   final _composerFocus = FocusNode();
+  final _keyboardUp = ValueNotifier(false);
+  // The window's own insets: the Scaffold takes the keyboard out of its body's MediaQuery.
+  late FlutterView _view;
   String? _pickedPrompt;
 
   late final _chat = AgentChat(
@@ -104,7 +107,19 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _chat.controller.addListener(_foldStartersOnceStarted);
     widget.starters.addListener(_unpickOnClose);
+    WidgetsBinding.instance.addObserver(this);
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _view = View.of(context);
+    didChangeMetrics();
+  }
+
+  // With a hardware keyboard, Gboard keeps a strip of its own over the navigation bar.
+  @override
+  void didChangeMetrics() => _keyboardUp.value = _view.viewInsets.bottom > _view.viewPadding.bottom;
 
   void _pick(SuggestionCard card) {
     _pickedPrompt = card.prompt;
@@ -136,11 +151,13 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _chat.controller.removeListener(_foldStartersOnceStarted);
     widget.starters.removeListener(_unpickOnClose);
     _chat.dispose();
     _composer.dispose();
     _composerFocus.dispose();
+    _keyboardUp.dispose();
     super.dispose();
   }
 
@@ -195,11 +212,14 @@ class _ChatScreenState extends State<ChatScreen> {
                 )
               : isWelcoming
               ? ListenableBuilder(
-                  listenable: Listenable.merge([_composerFocus, _composer]),
+                  listenable: Listenable.merge([_composerFocus, _keyboardUp, _composer]),
                   builder: (context, _) => SuggestionCardDeck(
                     cards: _starters,
                     controller: widget.starters,
-                    isComposing: _composerFocus.hasFocus || _composer.hasContent,
+                    // Android's back button and a hardware keyboard leave the composer focused
+                    // with no keyboard on screen, and the cards in reach.
+                    isComposing:
+                        (_composerFocus.hasFocus && _keyboardUp.value) || _composer.hasContent,
                     header: const DefaultSessionEmptyState(),
                     onSelect: _pick,
                   ),

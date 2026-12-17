@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show FlutterView;
 
 import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
@@ -108,8 +109,8 @@ class AgentSessionView extends StatelessWidget {
   /// closes, which takes the prompt and the focus back unless the prompt was changed.
   ///
   /// The cards blur away while the composer holds text or photos, and while the default
-  /// [MessageComposer] has focus: one from [messageComposerBuilder] hides them only once it holds
-  /// something.
+  /// [MessageComposer] has focus with a keyboard on screen: one from [messageComposerBuilder]
+  /// hides them only once it holds something.
   final List<SuggestionCard> suggestionCards;
 
   /// Whether the [suggestionCards] deck is open as a list, such as for a close button in
@@ -282,7 +283,7 @@ class AgentSessionView extends StatelessWidget {
       _SessionViewState(controller: controller, deck: suggestionCardsController, builder: _build);
 
   Widget _build(BuildContext context, _SessionViewStateBuilderProps props) {
-    final _SessionViewStateBuilderProps(:composerFocus, :deck, :pick) = props;
+    final _SessionViewStateBuilderProps(:composerFocus, :keyboardUp, :deck, :pick) = props;
     final colors = context.streamColorScheme;
     final effectiveSuggestions = suggestionCards.isEmpty ? suggestions : null;
     final emptyContent = emptyBuilder?.call(context);
@@ -324,11 +325,14 @@ class AgentSessionView extends StatelessWidget {
     final suggestionDeck = suggestionCards.isEmpty
         ? const SizedBox.shrink()
         : ListenableBuilder(
-            listenable: Listenable.merge([composerFocus, controller.composer]),
+            listenable: Listenable.merge([composerFocus, keyboardUp, controller.composer]),
             builder: (context, _) => SuggestionCardDeck(
               cards: suggestionCards,
               controller: deck,
-              isComposing: composerFocus.hasFocus || controller.composer.hasContent,
+              // A focused composer is only written in once a keyboard comes up: Android's back
+              // button and a hardware keyboard leave the focus with nothing on screen.
+              isComposing:
+                  (composerFocus.hasFocus && keyboardUp.value) || controller.composer.hasContent,
               onSelect: (card) => pick(card.prompt),
               header: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -538,8 +542,9 @@ class AgentSessionView extends StatelessWidget {
   }
 }
 
-// What the view keeps between builds: the composer's focus, which hides the suggestion cards,
-// whether the deck is open, and the prompt of the card picked from it.
+// What the view keeps between builds: the composer's focus and whether a keyboard is up, which
+// together hide the suggestion cards, whether the deck is open, and the prompt of the card picked
+// from it.
 class _SessionViewState extends StatefulWidget {
   const _SessionViewState({required this.controller, required this.deck, required this.builder});
 
@@ -554,17 +559,22 @@ class _SessionViewState extends StatefulWidget {
 class _SessionViewStateBuilderProps {
   const _SessionViewStateBuilderProps({
     required this.composerFocus,
+    required this.keyboardUp,
     required this.deck,
     required this.pick,
   });
 
   final FocusNode composerFocus;
+  final ValueListenable<bool> keyboardUp;
   final ExpansibleController deck;
   final ValueChanged<String> pick;
 }
 
-class _SessionViewStateState extends State<_SessionViewState> {
+class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindingObserver {
   final _composerFocus = FocusNode();
+  final _keyboardUp = ValueNotifier(false);
+  // The window's own insets: a Scaffold takes the keyboard out of its body's MediaQuery.
+  late FlutterView _view;
   String? _pickedPrompt;
   ExpansibleController? _ownDeck;
   ExpansibleController get _deck => widget.deck ?? (_ownDeck ??= ExpansibleController());
@@ -574,7 +584,19 @@ class _SessionViewStateState extends State<_SessionViewState> {
     super.initState();
     widget.controller.addListener(_foldOnceStarted);
     _deck.addListener(_unpickOnClose);
+    WidgetsBinding.instance.addObserver(this);
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _view = View.of(context);
+    didChangeMetrics();
+  }
+
+  // With a hardware keyboard, Gboard keeps a strip of its own over the navigation bar.
+  @override
+  void didChangeMetrics() => _keyboardUp.value = _view.viewInsets.bottom > _view.viewPadding.bottom;
 
   @override
   void didUpdateWidget(_SessionViewState oldWidget) {
@@ -630,9 +652,11 @@ class _SessionViewStateState extends State<_SessionViewState> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_foldOnceStarted);
     _deck.removeListener(_unpickOnClose);
     _composerFocus.dispose();
+    _keyboardUp.dispose();
     _ownDeck?.dispose();
     super.dispose();
   }
@@ -640,7 +664,12 @@ class _SessionViewStateState extends State<_SessionViewState> {
   @override
   Widget build(BuildContext context) => widget.builder(
     context,
-    _SessionViewStateBuilderProps(composerFocus: _composerFocus, deck: _deck, pick: _pick),
+    _SessionViewStateBuilderProps(
+      composerFocus: _composerFocus,
+      keyboardUp: _keyboardUp,
+      deck: _deck,
+      pick: _pick,
+    ),
   );
 }
 

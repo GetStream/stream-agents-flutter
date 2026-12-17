@@ -226,4 +226,27 @@ void main() {
 
     expect(preview.composer.text, 'Catch me up on my work inbox');
   });
+
+  testWidgets('in AgentSessionView, a focused composer hides the cards only under a keyboard', (
+    tester,
+  ) async {
+    final preview = AgentSessionController.preview(onSend: (_) async => 'On it.');
+    addTearDown(preview.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentSessionView(controller: preview, suggestionCards: cards),
+        ),
+      ),
+    );
+
+    await tester.showKeyboard(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Show suggestions'), findsNothing);
+  });
 }
