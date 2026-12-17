@@ -185,7 +185,19 @@ final class A2UINode extends ChangeNotifier {
       // The flag follows every await of the action, so a call the core sends
       // only once the calls in its arguments answered is the person's act too.
       await runZoned(action, zoneValues: {_openLinkKey: onOpenLink, _userActKey: true});
-    } catch (error) {
+    } catch (error, stack) {
+      // What the core didn't throw is a bug in the app's code, such as its
+      // `onOpenLink`, so it goes to the app's crash reporting too.
+      if (error is! core.A2uiError) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'stream_agents_a2ui',
+            context: ErrorDescription("while running the action of component '$id'"),
+          ),
+        );
+      }
       if (_errorFromAct(error, surfaceId: _surface.id, componentId: id) case final error?) {
         _surface._processor._report(error);
       }
