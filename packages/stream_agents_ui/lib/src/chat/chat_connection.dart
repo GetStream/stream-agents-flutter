@@ -61,18 +61,20 @@ final class ChatFailed extends ChatSignal {
   final StreamException failure;
 }
 
-/// Whether asking again cannot help: a 4xx other than a rate limit.
+/// Whether asking again cannot help: a 4xx other than a timeout or a rate limit.
 @internal
 bool isRefusal(StreamApiException refused) =>
-    refused.statusCode >= 400 && refused.statusCode < 500 && refused.statusCode != 429;
+    refused.statusCode >= 400 &&
+    refused.statusCode < 500 &&
+    refused.statusCode != 408 &&
+    refused.statusCode != 429;
 
 /// The user's one connection to Stream Chat, which every session's channel is watched over and
 /// asked through.
 ///
 /// It reads and never writes: a question goes through the router, which writes both sides of a
 /// conversation. One socket, opened on `/api/v2/connect` with the token in its first frame and
-/// never in its address, kept alive by health checks, and opened again when it drops, as Stream
-/// Chat's Flutter SDK opens its own. Built by `Backend.shared('chat', ...)`, so every session
+/// never in its address, kept alive by health checks, and opened again when it drops. Built by `Backend.shared('chat', ...)`, so every session
 /// shares it and signing out or another user disposes it.
 @internal
 final class ChatConnection {
@@ -125,7 +127,10 @@ final class ChatConnection {
         } on Object catch (error) {
           // Only the network failing is worth another attempt. The app refusing to give one, as
           // when its own session expired, is a refusal, which the connection says.
-          if (!isOfflineError(error)) rethrow;
+          final temporary =
+              isOfflineError(error) ||
+              error is RouterException && (error.status >= 500 || error.status == 429);
+          if (!temporary) rethrow;
           throw StreamNetworkException(
             message: 'could not get a token for Stream Chat',
             cause: error,
@@ -196,6 +201,10 @@ final class ChatConnection {
   // Whether the attempt under way gave up on a refusal, which another attempt cannot get past.
   var _refused = false;
 
+  // How many sockets in a row were refused as expired once open again by the recovery, which
+  // renews the token itself: the second is the token refused again after it was renewed.
+  var _expiredInARow = 0;
+
   var _disposed = false;
   final _closed = Completer<void>();
 
@@ -237,7 +246,8 @@ final class ChatConnection {
           return healthCheck.connectionId!;
         case Connecting() || Authenticating() || Disconnecting() || Connected():
           await Future.any([_ws.connectionState.settled, _closed.future]);
-        case Disconnected() when _recovery.isRecovering:
+        // Paused, the recovery gives up when its wait ends, without a state to say so.
+        case Disconnected() when _recovery.isRecovering && !_reconnection.isPaused:
           await Future.any([_ws.connectionState.firstWhere((it) => it != state), _closed.future]);
         case Initialized() || Disconnected():
           if (_back case final back?) {
@@ -351,7 +361,7 @@ final class ChatConnection {
   Future<String> _attempt() async {
     var canRenew = true;
     _refused = false;
-    _reconnection.resume();
+    if (!_inBackground) _reconnection.resume();
     while (true) {
       if (_disposed) throw letGo;
       // Not awaited: the state has moved on by the time this returns, so the closure waited on
@@ -443,8 +453,15 @@ final class ChatConnection {
     // itself once it gives up.
     if (state is Disconnected && _opening == null) {
       if (failure case final failure?) _fail(failure);
+      if (state.source case ServerInitiated(error: StreamApiException(isTokenExpired: true))) {
+        if (++_expiredInARow == 2) {
+          _reconnection.pause();
+          _fail(state.source.exception);
+        }
+      }
     }
     if (state case Connected(:final healthCheck)) {
+      _expiredInARow = 0;
       final id = healthCheck.connectionId;
       // Sent until a connection opens with them: Stream holds them from then on.
       _includeUserDetails = false;
@@ -509,7 +526,7 @@ final class ChatConnection {
     _back?.complete();
     _back = null;
     // Opened now rather than when a wait to open it again ends, as one dropped meanwhile would.
-    if (_ws.connectionState.value case Initialized() || Disconnected()) {
+    if (_ws.connectionState.value case Initialized() || Disconnected() || Disconnecting()) {
       unawaited(_reopen());
     }
   }
@@ -586,6 +603,8 @@ final class SteadyRetryStrategy implements RetryStrategy {
 // A policy that can be switched off, for while a socket opened again would go unused.
 final class _PausableReconnectionPolicy implements AutomaticReconnectionPolicy {
   var _paused = false;
+
+  bool get isPaused => _paused;
 
   void pause() => _paused = true;
 

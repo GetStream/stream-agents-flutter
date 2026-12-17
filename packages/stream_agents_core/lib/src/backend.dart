@@ -296,8 +296,8 @@ final class Backend {
   /// Every session still following a conversation for them is detached, as
   /// `AgentSession.detach` does: its socket closes and its tools stop answering, while the
   /// conversation stays on the router. The client the app gave with `useVideo` stays
-  /// connected. One that throws while it disconnects is reported as uncaught in the zone this was called in, as on [setUser] with
-  /// another user and on `StreamAgents.disconnect`.
+  /// connected. One that throws while it disconnects is reported as uncaught in the zone this
+  /// was called in, as on [setUser] with another user and on `StreamAgents.disconnect`.
   void clearUser() {
     _identity = null;
     _dropToken();

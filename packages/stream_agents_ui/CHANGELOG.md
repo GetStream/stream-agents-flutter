@@ -234,6 +234,14 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
+- The preview Stream adds for a link in a message's text, which has an `og_scrape_url`, is not
+  shown as an attachment.
+- A message Stream marks shadowed (its author is shadow banned) is left out of the conversation,
+  as a deleted one is, and a message of type `deleted` counts as deleted.
+- A step or source an agent wrote with no `id` takes one from its place on the message, rather
+  than a random one that changed each time the message was read. Such a tool call no longer shows
+  approval or sign-in buttons, since nothing could answer it. `MessagePart.payload` now holds
+  the attachment's own fields too, and `AIMessage.customData` only the message's custom data.
 - A conversation whose Stream Chat channel stops following it, as when Stream refuses the user's
   token for good, shows as `AgentSessionController.error`, and `retry()` opens the channel again.
 - The last screen showing a conversation to close stops Stream watching its channel.
