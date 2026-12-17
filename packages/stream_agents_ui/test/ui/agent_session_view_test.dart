@@ -760,6 +760,34 @@ void main() {
       await dispose(tester, controller);
     });
 
+    testWidgets('an existing conversation whose socket fails to start shows only the failure', (
+      tester,
+    ) async {
+      router.refuseSockets = true;
+      late AgentSessionController controller;
+      await tester.runAsync(
+        () async => controller = AgentSessionController(agents: agents, sessionId: 's9'),
+      );
+      await show(tester, controller);
+      await pumpUntil(tester, () => controller.error.value != null);
+      await tester.pump();
+
+      expect(find.byType(SessionErrorState), findsOneWidget);
+      expect(find.byType(MessageComposer), findsNothing);
+
+      router.refuseSockets = false;
+      // Off the fake clock, which would hold the new socket's timeout past the test.
+      await tester.runAsync(() async => unawaited(controller.retry()));
+      await pumpUntil(tester, () => controller.isConnected.value);
+      await tester.pump();
+
+      expect(router.createdBodies, isEmpty);
+      expect(find.byType(SessionErrorState), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+
+      await dispose(tester, controller);
+    });
+
     testWidgets(
       'a new lazy conversation keeps the composer while it opens, and its failure above it',
       (tester) async {
