@@ -45,7 +45,24 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _voice.addListener(_onVoiceChanged);
+    _voice.liveUITurn.addListener(_passTurnToUI);
+    _passTurnToUI();
     unawaited(_start());
+  }
+
+  // The host gets the live turn alone, so it forgets the turns before it.
+  void _passTurnToUI() {
+    final turn = _voice.liveUITurn.value;
+    final document = turn == null ? null : _uiPartOf(turn);
+    _ui.receive([
+      if (turn != null && document != null)
+        AIMessage(
+          id: turn.id,
+          role: MessageRole.assistant,
+          text: '',
+          parts: [MessagePart.ui(document)],
+        ),
+    ]);
   }
 
   @override
@@ -98,6 +115,7 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _voice.removeListener(_onVoiceChanged);
+    _voice.liveUITurn.removeListener(_passTurnToUI);
     unawaited(_onCall?.cancel());
     _ui.dispose();
     unawaited(_voice.leave());
@@ -421,14 +439,19 @@ class _VoiceLiveUI extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = turn.ui;
-    if (ui == null) return const SizedBox.shrink();
-    final part = AIUIPart(
-      format: AIUIFormat(ui.format),
-      content: ui.content,
-      isStreaming: ui.isStreaming,
-      version: ui.version,
-    );
+    final part = _uiPartOf(turn);
+    if (part == null) return const SizedBox.shrink();
     return AIUIView(host: host, document: part, messageId: turn.id);
   }
+}
+
+AIUIPart? _uiPartOf(Turn turn) {
+  final ui = turn.ui;
+  if (ui == null) return null;
+  return AIUIPart(
+    format: AIUIFormat(ui.format),
+    content: ui.content,
+    isStreaming: ui.isStreaming,
+    version: ui.version,
+  );
 }
