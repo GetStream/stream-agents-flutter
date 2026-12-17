@@ -158,8 +158,7 @@ class _MessageListState extends State<MessageList> {
   late bool _ownsScrollController;
   late Listenable _transcriptListenable;
   final _centerKey = UniqueKey();
-  // Only the latest turn has a global key, which scrolls it to the top.
-  ({String id, GlobalKey key})? _latestTurn;
+  final _turnKeys = <String, GlobalKey>{};
   final _endInView = ValueNotifier<bool>(true);
 
   /// Cached built widgets for completed turns and unchanged messages so streaming tokens only
@@ -213,7 +212,7 @@ class _MessageListState extends State<MessageList> {
       _transcriptListenable.addListener(_onTranscriptChanged);
       _anchorTurnId = null;
       _lastTurnId = null;
-      _latestTurn = null;
+      _turnKeys.clear();
       _clearCaches();
     } else if (_configChanged(oldWidget)) {
       _clearCaches();
@@ -352,7 +351,7 @@ class _MessageListState extends State<MessageList> {
         _scrollingTurnToTop = false;
         return;
       }
-      final turnContext = _latestTurn?.id == turnId ? _latestTurn!.key.currentContext : null;
+      final turnContext = _turnKeys[turnId]?.currentContext;
       if (turnContext == null) {
         _jumpToEnd(1);
         if (attempts > 1) {
@@ -518,11 +517,6 @@ class _MessageListState extends State<MessageList> {
   static bool _asksAgain(AIMessage? question) =>
       question != null && question.text.trim().isNotEmpty && question.attachments.isEmpty;
 
-  GlobalKey _keyForLatest(String turnId) {
-    if (_latestTurn?.id != turnId) _latestTurn = (id: turnId, key: GlobalKey());
-    return _latestTurn!.key;
-  }
-
   Widget _buildTurnWidget(
     BuildContext context,
     _TurnGroup turn, {
@@ -533,6 +527,7 @@ class _MessageListState extends State<MessageList> {
     bool isAnswering = false,
   }) {
     final ctrl = widget.controller;
+    final key = _turnKeys.putIfAbsent(turn.id, GlobalKey.new);
 
     if (!isLatest) {
       final cached = _turnCache[turn.id];
@@ -541,7 +536,7 @@ class _MessageListState extends State<MessageList> {
       }
 
       final built = RepaintBoundary(
-        key: ValueKey<String>(turn.id),
+        key: key,
         child: Padding(
           padding: const EdgeInsets.only(bottom: 20),
           child: Column(
@@ -567,7 +562,7 @@ class _MessageListState extends State<MessageList> {
 
     final lastReply = turn.replies.where((reply) => reply.hasVisibleContent).lastOrNull;
     Widget column = KeyedSubtree(
-      key: _keyForLatest(turn.id),
+      key: key,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -636,8 +631,9 @@ class _MessageListState extends State<MessageList> {
       }
     }
 
-    // Prune stale caches.
+    // Prune stale keys and caches.
     final activeTurnIds = {for (final t in turns) t.id};
+    _turnKeys.removeWhere((id, _) => !activeTurnIds.contains(id));
     _turnCache.removeWhere((id, _) => !activeTurnIds.contains(id));
     final activeMessageIds = <String>{
       for (final m in messages) m.id,
