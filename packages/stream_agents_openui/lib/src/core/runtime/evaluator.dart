@@ -930,6 +930,14 @@ abstract final class PropEvaluator {
       schema: context.schema,
       isBindable: context.isBindable,
       functions: context.functions,
+      reportError: (message) => errors.add(
+        OpenUIError(
+          source: OpenUIErrorSource.runtime,
+          code: OpenUIErrorCode.runtimeError,
+          message: 'Evaluating root failed: $message',
+          statementId: 'root',
+        ),
+      ),
       extraScope: context.extraScope,
     );
     ElementNode? root;

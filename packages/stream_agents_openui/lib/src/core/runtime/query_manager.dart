@@ -425,6 +425,29 @@ final class QueryManager {
     }
   }
 
+  /// Fails the mutation `statementId` without running its tool, for
+  /// `reason`.
+  void rejectMutation(String statementId, String reason) {
+    final mutation = _mutations[statementId];
+    if (_disposed || mutation == null || mutation.isLoading) return;
+    final message = 'Mutation "${mutation.toolName}" did not run: $reason';
+    mutation
+      ..result = OpenUIObject({
+        'status': const OpenUIString('error'),
+        'data': OpenUINull.instance,
+        'error': OpenUIString(message),
+      })
+      ..error = OpenUIError(
+        source: OpenUIErrorSource.mutation,
+        code: OpenUIErrorCode.runtimeError,
+        message: message,
+        statementId: statementId,
+        component: 'Mutation',
+        toolName: mutation.toolName,
+      );
+    _publish();
+  }
+
   /// Stops the refresh timers, keeping the queries and their data; a fetch
   /// asked for while paused waits until [resume].
   void pause() {

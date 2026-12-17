@@ -103,6 +103,10 @@ final class OpenUIRuntime {
   bool _variablesChanged = false;
   bool _stateChanged = false;
   List<OpenUIError> _runtimeErrors = const [];
+  // What evaluating the queries' and mutations' statements, and the last
+  // action or binding, ran into.
+  List<OpenUIError> _statementErrors = const [];
+  List<OpenUIError> _actionErrors = const [];
   bool _disposed = false;
 
   /// The most passes one update evaluates the tree in, when evaluating it
@@ -223,14 +227,28 @@ final class OpenUIRuntime {
     return value == null ? null : OpenUIStore.withoutSecrets(value);
   }
 
-  EvaluationContext _context({Map<String, OpenUIValue> extraScope = const {}}) {
+  EvaluationContext _context({
+    Map<String, OpenUIValue> extraScope = const {},
+    void Function(String message)? reportError,
+  }) {
     return EvaluationContext(
       getState: _read,
       resolveRef: _queries.result,
       schema: _schema,
       isBindable: _isBindable,
       functions: _functions,
+      reportError: reportError,
       extraScope: extraScope,
+    );
+  }
+
+  static OpenUIError _evaluationError(String what, String message, {String? statementId, String? component}) {
+    return OpenUIError(
+      source: OpenUIErrorSource.runtime,
+      code: OpenUIErrorCode.runtimeError,
+      message: 'Evaluating $what failed: $message',
+      statementId: statementId,
+      component: component,
     );
   }
 
@@ -284,22 +302,35 @@ final class OpenUIRuntime {
     if (_streaming.value) return;
     final result = _result;
     final context = _context();
-    OpenUIValue? evaluate(AstNode? node) => node == null ? null : Evaluator.evaluate(node, context);
+    final errors = <OpenUIError>[];
+    OpenUIValue? evaluate(AstNode? node, String statementId, String component) {
+      if (node == null) return null;
+      return Evaluator.evaluate(
+        node,
+        context.copyWith(
+          reportError: (message) => errors.add(
+            _evaluationError('$component "$statementId"', message, statementId: statementId, component: component),
+          ),
+        ),
+      );
+    }
+
+    _statementErrors = errors;
     _queries
       ..updateQueries([
         for (final query in result?.queryStatements ?? const <QueryStatementInfo>[])
           QueryNode(
             statementId: query.statementId,
-            toolName: JS.toStringOrEmpty(evaluate(query.tool)),
-            args: evaluate(query.args) ?? OpenUINull.instance,
-            defaults: evaluate(query.defaults) ?? OpenUINull.instance,
+            toolName: JS.toStringOrEmpty(evaluate(query.tool, query.statementId, 'Query')),
+            args: evaluate(query.args, query.statementId, 'Query') ?? OpenUINull.instance,
+            defaults: evaluate(query.defaults, query.statementId, 'Query') ?? OpenUINull.instance,
             deps: switch (query.deps) {
               final names? when names.isNotEmpty => OpenUIObject({
                 for (final name in names) name: _read(name) ?? OpenUINull.instance,
               }),
               _ => null,
             },
-            refreshSeconds: switch (evaluate(query.refresh)) {
+            refreshSeconds: switch (evaluate(query.refresh, query.statementId, 'Query')) {
               null => null,
               final value => JS.toNumber(value),
             },
@@ -307,7 +338,7 @@ final class OpenUIRuntime {
       ])
       ..updateMutations({
         for (final mutation in result?.mutationStatements ?? const <MutationStatementInfo>[])
-          mutation.statementId: JS.toStringOrEmpty(evaluate(mutation.tool)),
+          mutation.statementId: JS.toStringOrEmpty(evaluate(mutation.tool, mutation.statementId, 'Mutation')),
       });
   }
 
@@ -352,6 +383,8 @@ final class OpenUIRuntime {
         ),
       if (result != null) ...parserErrors(result, _schema),
       ..._runtimeErrors,
+      ..._statementErrors,
+      ..._actionErrors,
       ..._queries.snapshot.errors,
     ];
     if (!listEquals(collected, _errors.value)) _errors.value = collected;
@@ -454,10 +487,20 @@ final class OpenUIRuntime {
         set: (value) {
           if (_disposed) return;
           final entered = value ?? OpenUINull.instance;
+          final errors = <OpenUIError>[];
           final next = expression == null
               ? entered
-              : Evaluator.evaluate(expression, _context(extraScope: {r'$value': entered})) ?? entered;
+              : Evaluator.evaluate(
+                      expression,
+                      _context(
+                        extraScope: {r'$value': entered},
+                        reportError: (message) => errors.add(_evaluationError('the binding of "$target"', message)),
+                      ),
+                    ) ??
+                    entered;
+          _actionErrors = errors;
           _store.set(target, next);
+          _collectErrors();
         },
       );
     }
@@ -591,11 +634,13 @@ final class OpenUIRuntime {
     // once, before a query or mutation runs, which may read it, and at the
     // end. A mutation's wait isn't held, so what happens meanwhile, such as
     // typing in a field, shows at once.
+    _actionErrors = const [];
     _holdUpdates();
     try {
       await _runSteps(action, label: label, formName: formName);
     } finally {
       _releaseUpdates();
+      _collectErrors();
     }
   }
 
@@ -610,7 +655,19 @@ final class OpenUIRuntime {
           final id = JS.toStringOrEmpty(fields['statementId']);
           if (fields['refType'] == const OpenUIString('mutation')) {
             final args = _result?.mutationStatements.where((mutation) => mutation.statementId == id).firstOrNull?.args;
-            final evaluated = args == null ? null : Evaluator.evaluate(args, _context());
+            final problems = <String>[];
+            final evaluated = args == null ? null : Evaluator.evaluate(args, _context(reportError: problems.add));
+            // A tool that may change something never runs with arguments
+            // evaluated only in part, or that aren't an object.
+            final reason =
+                problems.firstOrNull ??
+                (evaluated == null || evaluated is OpenUIObject || evaluated is OpenUINull
+                    ? null
+                    : "its arguments aren't an object");
+            if (reason != null) {
+              _queries.rejectMutation(id, reason);
+              return;
+            }
             final succeeded = await _queries.runMutation(id, evaluated is OpenUIObject ? evaluated.fields : const {});
             if (!succeeded) return;
           } else {
@@ -642,7 +699,13 @@ final class OpenUIRuntime {
             OpenUIString(value: final target),
             OpenUIExpression(node: final value),
           )) {
-            _store.set(target, Evaluator.evaluate(value, _context()));
+            final context = _context(
+              reportError: (message) => _actionErrors = [
+                ..._actionErrors,
+                _evaluationError('@Set of "$target"', message),
+              ],
+            );
+            _store.set(target, Evaluator.evaluate(value, context));
           }
         case OpenUIString(value: ActionStepType.reset):
           final declarations = _result?.stateDeclarations ?? const {};

@@ -172,6 +172,44 @@ void main() {
       expect(tools.calls.single.args, {'title': _v('b')});
     });
 
+    group('with a function that throws', () {
+      late OpenUIRuntime failing;
+
+      setUp(() {
+        failing = OpenUIRuntime(
+          schema: specSchema,
+          isBindable: specBindable,
+          tools: tools,
+          functions: {'Upper': OpenUIFunction((_) => throw StateError('broken'))},
+        );
+      });
+
+      tearDown(() => failing.dispose());
+
+      Iterable<OpenUIError> runtimeErrors() =>
+          failing.errors.value.where((error) => error.code == OpenUIErrorCode.runtimeError);
+
+      test("a mutation whose arguments fail to evaluate doesn't run, and says why", () async {
+        failing.update(
+          'm = Mutation("book", {who: @Upper("a")})\nroot = Stack([Button("Book", @Run(m))])',
+          isStreaming: false,
+        );
+        final button = (failing.root.value!.props['children']! as OpenUIArray).items[0].node;
+        await failing.trigger(label: 'Book', action: button.props['action']);
+
+        expect(tools.calls, isEmpty);
+        expect(runtimeErrors().single.statementId, 'm');
+        expect(runtimeErrors().single.message, contains('broken'));
+      });
+
+      test("a query's tool that fails to evaluate says why", () {
+        failing.update('q = Query(@Upper("list"), {}, null)\nroot = Stack([Text("x")])', isStreaming: false);
+
+        expect(runtimeErrors().single.statementId, 'q');
+        expect(runtimeErrors().single.message, contains('broken'));
+      });
+    });
+
     test('the steps of one action update the reply once', () async {
       runtime.update(
         r'$a = 0'

@@ -92,6 +92,12 @@ Beyond those renames:
 - `lib/src/library/openui_theme.dart`: the source's `OpenUIThemeData.defaults(StreamTheme)` is the
   internal top-level `openUIStreamDefaults(StreamTheme)`, so no public signature names a
   `stream_core_flutter` type; the public docs name none either.
+- `lib/src/core/runtime/openui_runtime.dart`, `query_manager.dart`, `evaluator.dart`: what goes
+  wrong evaluating a query's or mutation's statement, an `@Set`, a binding or the root's
+  expression, such as an `@Fn` that throws, is reported as a `runtime-error` (the source dropped
+  it). A mutation whose arguments ran into such a problem, or aren't an object, doesn't run: it
+  fails with that error (`QueryManager.rejectMutation`) rather than running with `{}`. Tested in
+  `openui_runtime_test.dart`'s `with a function that throws`.
 
 The public API is GetStream/Agents#3277's (every name the barrel exports, with each public member's
 signature) but for `OpenUIThemeData.fromAITheme`, which has nothing to read since `AITheme` holds no
