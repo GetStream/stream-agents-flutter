@@ -38,10 +38,8 @@ class MessageComposerSendButton extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([props.controller, props.dictation]),
       builder: (context, _) {
-        final controller = props.controller;
-        final isGenerating = controller.isGenerating && !props.allowSendWhileGenerating;
         return ComposerActionButton(
-          isGenerating: isGenerating,
+          isGenerating: props.controller.isGenerating,
           canSend: props.canSend,
           // Disabled until the last of the dictation comes in.
           isWaiting: props.dictation.status == DictationStatus.transcribing,
