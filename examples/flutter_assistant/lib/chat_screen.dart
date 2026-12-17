@@ -125,9 +125,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     didChangeMetrics();
   }
 
-  // With a hardware keyboard, Gboard keeps a strip of its own over the navigation bar.
+  // A hardware keyboard still leaves a strip at the bottom, such as Gboard's toolbar or the
+  // navigation bar grown to switch keyboards, far shorter than a keyboard.
   @override
-  void didChangeMetrics() => _keyboardUp.value = _view.viewInsets.bottom > _view.viewPadding.bottom;
+  void didChangeMetrics() => _keyboardUp.value =
+      (_view.viewInsets.bottom - _view.viewPadding.bottom) / _view.devicePixelRatio > 100;
 
   // Android's back button and a hardware keyboard leave the composer focused with no keyboard on
   // screen, and the starters in reach.
