@@ -123,6 +123,10 @@ void main() {
       await pumpCall(untitled, scoped: const _Dutch());
       expect(find.text('Weer ophalen'), findsOneWidget);
 
+      // A tool the translation doesn't name falls back to the English words of its super.
+      await pumpCall(untitled.copyWith(name: 'search_flights'), scoped: const _Dutch());
+      expect(find.text('Search flights'), findsOneWidget);
+
       // The agent's own title is shown as it wrote it.
       await pumpCall(
         untitled.copyWith(displayTitle: 'Checking the forecast'),
