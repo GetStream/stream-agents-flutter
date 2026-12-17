@@ -21,8 +21,10 @@ typedef AIUILinkOpener = void Function(Uri url);
 
 /// What a renderer and an app's components reach of the [AIUIHost] drawing a reply.
 ///
-/// Renderers depend on this interface, so their tests can run on a small host of their own.
-abstract interface class AIUIHosting {
+/// Renderers depend on it, so their tests can run on a small host of their own. Extend it rather
+/// than implementing it: members added in later versions come with a default, so a subclass keeps
+/// compiling, while a class that `implements` it would break.
+abstract class AIUIHosting {
   /// The app's views the agent can place.
   List<AIUIComponent<Object?>> get components;
 
@@ -73,7 +75,7 @@ abstract interface class AIUIHosting {
 ///
 /// AgentSessionView(controller: controller, ui: ui);
 /// ```
-final class AIUIHost implements AIUIHosting {
+final class AIUIHost extends AIUIHosting {
   /// Creates an [AIUIHost].
   ///
   /// [renderers] are asked in order. [tools] are the app's tools a reply's UI can run; only those
@@ -163,9 +165,12 @@ final class AIUIHost implements AIUIHosting {
     final String text;
     try {
       text = (await tool.run(deepUnmodifiable(arguments)! as Map<String, Object?>)).text;
-    } on Object catch (error) {
+    } on Object catch (error, stack) {
+      final reason = _failure(error);
+      // An Error that gives no reason, such as a TypeError, is a bug in the app's tool.
+      if (error is Error && reason == null) _report(error, stack, 'while running the tool $name');
       // A tool that throws fails with its own reason, as the agent would be told.
-      throw AIUIToolException(_failure(error) ?? '$name failed');
+      throw AIUIToolException(reason ?? '$name failed');
     }
     if (text.isEmpty) return null;
     // A tool that answers in words rather than JSON gives the UI its words.
@@ -251,6 +256,13 @@ final class AIUIHost implements AIUIHosting {
       }
       if (position != null) {
         _guarded(_receiving, () => _engine(position).receive(document, messageId));
+      } else if (previous == null || had != null) {
+        reportPartIssue(
+          () =>
+              'No renderer reads the ${document.format} UI'
+              '${document.version == null ? '' : ' (version ${document.version})'} of reply '
+              '$messageId, so it shows only its text, or nothing when it has none.',
+        );
       }
     }
   }

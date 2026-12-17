@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart'
     show Conversation, Responding, ToolCallState, ToolCallStatus, ToolCallStep, TurnUI, Working;
 
+import 'part_issues.dart';
+
 /// What kind of step an [MessagePart] is, such as `ai_reasoning` or `ai_tool_call`.
 extension type const MessagePartKind(String _) implements String {
   /// A round of the model's reasoning (`ai_reasoning`).
@@ -90,14 +92,25 @@ AIUIPart? uiPartFromTurnUI(TurnUI ui) => uiPartFromCustomData({_uiCustomDataKey:
 /// one with nothing in it yet. A program's text is the content as it is; JSON is the content as
 /// JSON text.
 AIUIPart? uiPartFromCustomData(Map<String, Object?> customData) {
-  final fields = deepUnmodifiableJson(customData[_uiCustomDataKey]);
-  if (fields is! Map<String, Object?>) return null;
+  final raw = customData[_uiCustomDataKey];
+  if (raw == null) return null;
+  final fields = deepUnmodifiableJson(raw);
+  if (fields is! Map<String, Object?>) {
+    _reportUIIssue('ai_ui: ignored, expected an object but got ${raw.runtimeType}.');
+    return null;
+  }
   final format = fields['format'];
-  if (format is! String || format.isEmpty) return null;
+  if (format is! String || format.trim().isEmpty) {
+    _reportUIIssue('ai_ui: ignored, it names no `format` (got "$format").');
+    return null;
+  }
   final value = fields['content'];
   if (value == null) return null;
   // A field newer than this SDK can lay its UI out differently.
-  if (fields['v'] case final num v when v > _uiSupportedVersion) return null;
+  if (fields['v'] case final num v when v > _uiSupportedVersion) {
+    _reportUIIssue('ai_ui: ignored `v` $v, newer than the $_uiSupportedVersion this SDK reads.');
+    return null;
+  }
   final String content;
   if (value is String) {
     content = value;
@@ -106,17 +119,29 @@ AIUIPart? uiPartFromCustomData(Map<String, Object?> customData) {
       content = jsonEncode(value);
       // ignore: avoid_catching_errors, jsonEncode reports a value that isn't JSON this way.
     } on JsonUnsupportedObjectError {
+      _reportUIIssue('ai_ui: ignored `content`, a ${value.runtimeType} that is not JSON.');
       return null;
     }
   }
   if (content.trim().isEmpty) return null;
+  final status = fields['status'];
   final version = fields['version'];
   return AIUIPart(
     format: AIUIFormat(format),
     content: content,
-    isStreaming: fields['status'] == 'streaming',
+    isStreaming: status is String && status.toLowerCase() == 'streaming',
     version: version is String && version.trim().isNotEmpty ? version : null,
   );
+}
+
+// A message's UI is read again on every update, so each issue is reported once.
+final _reportedUIIssues = <String>{};
+
+void _reportUIIssue(String issue) {
+  assert(() {
+    if (_reportedUIIssues.add(issue)) reportPartIssue(() => issue);
+    return true;
+  }(), 'unreachable');
 }
 
 /// Where a round of reasoning is — the `status` of an `ai_reasoning` step.

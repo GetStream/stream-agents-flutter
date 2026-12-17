@@ -246,6 +246,41 @@ void main() {
       },
     );
 
+    test('send trims, opens a session that failed to open, and Stop before it opens keeps the text '
+        'but not a UI action', () async {
+      router.failGet = true;
+      final controller = AgentSessionController(agents: agents, sessionId: 'existing-42');
+      await waitUntil(() => !controller.isOpening.value);
+      expect(controller.error.value, isA<RouterException>());
+
+      router.failGet = false;
+      await controller.send('  Hello  ');
+      expect(router.asked.single['text'], 'Hello');
+
+      await controller.send('  ', uiAction: const {'name': 'book'});
+      expect(router.asked, hasLength(1));
+      await controller.close();
+      controller.dispose();
+
+      Future<String> stopWhileOpening(Map<String, Object?>? uiAction) async {
+        router.socketGate = Completer<void>();
+        final waiting = AgentSessionController(agents: agents, sessionId: 'existing-43');
+        final sent = waiting.send('Book it', uiAction: uiAction);
+        await waiting.stop();
+        router.socketGate!.complete();
+        router.socketGate = null;
+        await sent;
+        final draft = waiting.composer.text;
+        await waiting.close();
+        waiting.dispose();
+        return draft;
+      }
+
+      expect(await stopWhileOpening(null), 'Book it');
+      expect(await stopWhileOpening(const {'name': 'book'}), isEmpty);
+      expect(router.asked, hasLength(1));
+    });
+
     test(
       'tracks pendingApprovals, decideTool, and the reconnecting state after a socket drop',
       () async {

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'package:stream_agents_ui/src/chat/chat.dart';
+
 import 'message_composer_controller.dart';
 import 'offline_error.dart';
 
@@ -267,7 +268,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// how long it had run by then, on this device's clock.
   ValueListenable<Map<String, DateTime>> get toolCallStartTimes => _toolCallStartTimes;
 
-  /// Whether the user can send a message right now.
+  /// Whether the composer should offer to send now: false while an attached session opens, or
+  /// after it failed to open. [send] still sends then, opening the session first.
   bool get canSend =>
       !_closed && (_isPreview ? !_isOpening.value : (_sessionId == null || _session != null));
 
@@ -398,7 +400,12 @@ final class AgentSessionController extends ChangeNotifier {
   }) async {
     if (_closed || _disposed) return;
     final trimmed = text.trim();
-    if (trimmed.isEmpty && attachments.isEmpty) return;
+    if (trimmed.isEmpty && attachments.isEmpty) {
+      if (uiAction != null) {
+        reportPartIssue(() => "A UI action wasn't sent: it has no label to send as the question.");
+      }
+      return;
+    }
 
     await _send(
       AIRequestContext(
@@ -1008,7 +1015,8 @@ final class AgentSessionController extends ChangeNotifier {
 
   void _restoreDraft(AIRequestContext request, {List<ComposerAttachment> without = const []}) {
     if (_disposed || _composer.hasContent) return;
-    if (request.isRegenerate) return;
+    // The composer can't carry a UI action, so its label alone would send without it.
+    if (request.isRegenerate || request.uiAction != null) return;
     _restoringDraft = true;
     try {
       _composer.textEditingController.text = request.text;

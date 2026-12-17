@@ -1,9 +1,10 @@
 import 'package:flutter/widgets.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
+
 import 'ai_ui_arguments.dart';
 import 'ai_ui_component_context.dart';
 import 'ai_ui_component_definition.dart';
 import 'ai_ui_entrance.dart';
-import 'json_fields.dart';
 
 /// One of the app's own widgets, such as a map or a place card, that the agent
 /// can use in its generated UI.

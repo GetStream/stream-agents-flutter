@@ -22,19 +22,30 @@ class _CardEngine extends AIUIEngine {
   _CardEngine(this.host);
 
   final AIUIHosting host;
+  final _received = <String, AIUIPart>{};
 
   @override
-  Widget? view(AIUIPart document, String messageId) => TextButton(
-    onPressed: () => host.send(
-      AIUIAction(
-        messageId: messageId,
-        format: document.format,
-        name: 'book',
-        label: 'Book ${document.content}',
+  void receive(AIUIPart document, String messageId) => _received[messageId] = document;
+
+  @override
+  void remove(String messageId) => _received.remove(messageId);
+
+  @override
+  Widget? view(AIUIPart document, String messageId) {
+    final received = _received[messageId];
+    if (received == null) return null;
+    return TextButton(
+      onPressed: () => host.send(
+        AIUIAction(
+          messageId: messageId,
+          format: received.format,
+          name: 'book',
+          label: 'Book ${received.content}',
+        ),
       ),
-    ),
-    child: Text('Card: ${document.content}'),
-  );
+      child: Text('Card: ${received.content}'),
+    );
+  }
 }
 
 void main() {

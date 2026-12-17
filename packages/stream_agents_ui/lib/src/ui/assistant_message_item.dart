@@ -143,7 +143,7 @@ class AssistantMessageItem extends StatelessWidget {
         showReplyActions &&
         !message.isGenerating &&
         !(uiPart?.isStreaming ?? false) &&
-        (message.text.isNotEmpty || message.attachments.isNotEmpty || generatedUI != null);
+        (message.text.trim().isNotEmpty || message.attachments.isNotEmpty || generatedUI != null);
 
     Widget buildActions() {
       Widget actions(AIMessageRating? rating) {

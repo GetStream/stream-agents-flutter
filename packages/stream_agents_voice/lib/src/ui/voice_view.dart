@@ -110,8 +110,8 @@ class VoiceView extends StatefulWidget {
   /// renderers, as `AgentSessionView(ui:)` does in the chat. What the person
   /// does in it reaches the agent through the host's `send`.
   ///
-  /// Each turn's UI is kept in the host, by the turn's id, until the host is disposed: give the
-  /// call a host of its own, disposed with the call's screen, to free it with the call.
+  /// The view passes the host the live turn alone, so the host forgets the UI of every other
+  /// reply: give the call a host of its own, not the chat's, and dispose it with the call's screen.
   final AIUIHost? ui;
 
   /// Optional replacement for the default [VoiceControls].
@@ -150,6 +150,8 @@ class _VoiceViewState extends State<VoiceView> {
   @override
   void initState() {
     super.initState();
+    widget.voice.liveUITurn.addListener(_passTurnToUI);
+    _passTurnToUI();
     if (widget.autoStart) {
       _scheduleAutoStart();
     }
@@ -159,12 +161,42 @@ class _VoiceViewState extends State<VoiceView> {
   void didUpdateWidget(VoiceView oldWidget) {
     super.didUpdateWidget(oldWidget);
     final controllerChanged = !identical(oldWidget.voice, widget.voice);
+    if (controllerChanged) {
+      oldWidget.voice.liveUITurn.removeListener(_passTurnToUI);
+      widget.voice.liveUITurn.addListener(_passTurnToUI);
+    }
+    if (controllerChanged || !identical(oldWidget.ui, widget.ui)) _passTurnToUI();
     if (controllerChanged && _permissionDenied) {
       _permissionDenied = false;
     }
     if (widget.autoStart && (!oldWidget.autoStart || controllerChanged)) {
       _scheduleAutoStart();
     }
+  }
+
+  @override
+  void dispose() {
+    widget.voice.liveUITurn.removeListener(_passTurnToUI);
+    super.dispose();
+  }
+
+  void _passTurnToUI() {
+    final host = widget.ui;
+    if (host == null) return;
+    final turn = widget.voice.liveUITurn.value;
+    final document = switch (turn?.ui) {
+      final ui? => uiPartFromTurnUI(ui),
+      null => null,
+    };
+    host.receive([
+      if (turn != null && document != null)
+        AIMessage(
+          id: turn.id,
+          role: MessageRole.assistant,
+          text: '',
+          parts: [MessagePart.ui(document)],
+        ),
+    ]);
   }
 
   void _scheduleAutoStart() {

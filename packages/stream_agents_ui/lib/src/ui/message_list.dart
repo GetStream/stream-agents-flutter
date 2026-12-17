@@ -833,7 +833,7 @@ class _ScrollToEndButton extends StatelessWidget {
 @internal
 bool replyShows(AIMessage reply, AIUIHost? ui) {
   if (reply.role == MessageRole.user) return true;
-  if (reply.text.isNotEmpty ||
+  if (reply.text.trim().isNotEmpty ||
       reply.parts.any((part) => part.ui == null) ||
       reply.attachments.isNotEmpty ||
       reply.sources.isNotEmpty) {

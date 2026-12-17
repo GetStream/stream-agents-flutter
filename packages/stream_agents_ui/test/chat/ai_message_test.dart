@@ -286,6 +286,28 @@ void main() {
         LiveReasoning(),
       );
       expect(noFormat.parts.lastOrNull?.ui, isNull);
+
+      final shouted = AIMessage.fromMessage(
+        _reply(
+          'm-shouted',
+          extraData: const {
+            'ai_ui': {'format': 'openui', 'status': 'STREAMING', 'content': 'root = Card([])'},
+          },
+        ),
+        LiveReasoning(),
+      );
+      expect(shouted.parts.lastOrNull?.ui?.isStreaming, isTrue);
+
+      final newer = AIMessage.fromMessage(
+        _reply(
+          'm-newer',
+          extraData: const {
+            'ai_ui': {'v': 2, 'format': 'openui', 'content': 'root = Card([])'},
+          },
+        ),
+        LiveReasoning(),
+      );
+      expect(newer.parts.lastOrNull?.ui, isNull);
     });
 
     test(

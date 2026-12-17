@@ -21,6 +21,9 @@
   turn with an `AIUIHost`'s renderers; give the host an `AIUIRenderer` for a format of your own, or
   draw the turn's UI yourself from `VoiceController.liveUITurn`: an `AIUIView` of an `AIUIPart`
   made from its `TurnUI`'s `format`, `content`, `isStreaming` and `version`.
+- A turn whose `TurnUI` names no `format` shows no UI, rather than OpenUI.
+- `VoiceView(ui:)` gives its host the live turn alone, so the host forgets the UI of every other
+  reply: give the call a host of its own, not the chat's.
 
 ✅ Added
 
