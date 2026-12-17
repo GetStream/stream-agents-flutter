@@ -369,6 +369,9 @@ final class _OpenUIReply {
   /// The reply's widget, the same for each of its documents, as it follows
   /// the runtime.
   late final Widget view = _ShownReply(
+    // A slot that moves on to another reply, such as a call's live turn,
+    // shows that reply's own view rather than reusing this one.
+    key: ObjectKey(this),
     reply: this,
     child: OpenUIView(
       runtime: runtime,
@@ -511,7 +514,7 @@ final class _ToolFailure implements Exception {
 // row only to lay it out and drop it, or show its first rows for a frame
 // before it moves to its end.
 class _ShownReply extends StatefulWidget {
-  const _ShownReply({required this.reply, required this.child});
+  const _ShownReply({super.key, required this.reply, required this.child});
 
   final _OpenUIReply reply;
   final Widget child;

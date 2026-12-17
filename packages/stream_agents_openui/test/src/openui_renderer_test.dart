@@ -612,6 +612,36 @@ void main() {
     engine.dispose();
   });
 
+  testWidgets("a view that moves on to another reply runs that reply's queries and stops the first one's", (
+    tester,
+  ) async {
+    final replies = <Object?>[];
+    final host = _Host(
+      tools: {
+        'list': (arguments) {
+          replies.add(arguments['reply']);
+          return null;
+        },
+      },
+    );
+    final engine = OpenUIRenderer().makeEngine(host);
+    AIUIPart reply(int i) => _doc('q = Query("list", {"reply": $i}, [], 5)\nroot = Card([CardHeader("Reply $i")])');
+
+    await _pump(tester, engine, reply(1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(replies, [1]);
+
+    await _pump(tester, engine, reply(2), id: 'r2');
+    await tester.pump(const Duration(seconds: 1));
+    expect(replies, [1, 2]);
+
+    replies.clear();
+    await tester.pump(const Duration(seconds: 10));
+    expect(replies.toSet(), {2});
+    // Disposed here, as its refresh timer must stop before the test ends.
+    engine.dispose();
+  });
+
   testWidgets('a written reply without a root or queries is dropped, so showing it again starts fresh', (tester) async {
     final errors = <OpenUIErrorCode>[];
     final engine = OpenUIRenderer(onError: (error, _) => errors.add(error.code)).makeEngine(_Host());
