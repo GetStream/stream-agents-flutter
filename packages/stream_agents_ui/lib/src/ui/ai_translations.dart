@@ -162,7 +162,11 @@ abstract class AITranslations {
   String get toolCall;
 
   /// What a tool the agent called is named when the agent gave the call no title, from the tool's
-  /// raw [name], such as `get_weather`. Return an empty text for [toolCall] to show instead.
+  /// raw [name], such as `get_weather`.
+  ///
+  /// Return an empty text to show a generic label instead: [toolCall] on a tool call's row,
+  /// [approveAction] on an approval card. For names a translation doesn't cover,
+  /// `const DefaultAITranslations().toolName(name)` gives them in English words.
   String toolName(String name);
 
   /// What a running tool call's status reads as.

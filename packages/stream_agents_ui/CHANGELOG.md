@@ -3,6 +3,14 @@
 💥 Breaking
 
 - The widgets take their colors from Stream's design tokens: the `StreamTheme` of `stream_core_flutter` on `ThemeData.extensions`, or its defaults for the app's brightness when there is none. `stream_agents_ui` depends on `stream_core_flutter` and re-exports `StreamTheme`, `StreamColorScheme` and `StreamThemeExtension`.
+- Removed `AIToolCallPart.displayName`, which named an untitled call in English whatever the app's
+  locale. Use `call.displayTitleText ?? AITranslations.of(context).toolName(call.name)`.
+- The calls `AIToolCallPart.latestAnswer` returns keep what a running call is doing in `progress`,
+  rather than in `displayTitle` with the tool's name moved into `summary`. On those calls
+  `displayTitle` is the agent's title and `summary` only says why a call failed. Tool calls read
+  from a reply's message parts are unchanged: their `summary` still holds a running call's progress.
+  The tool calls panel titles a running call by its progress, with the call's title or tool name
+  under it, as before.
 - `AITheme` holds only component themes, on top of those tokens, and each component theme has a widget that overrides it for the widgets below it, such as `ComposerTheme`:
   - Removed its token fields (`backgroundColor`, `surfaceColor`, `surfaceSubtleColor`, `borderColor`, `borderSubtleColor`, `primaryColor`, `onPrimaryColor`, `textPrimaryColor`, `textSecondaryColor`, `textTertiaryColor`, `errorColor`, `successColor`, `warningColor`), its `AITheme.light()`, `AITheme.dark()` and `AITheme.brand()` factories, `AITheme.maybeOf` and `toThemeData()`.
   - `AITheme.of` returns the registered theme, or an empty one, rather than one with every field filled in.
@@ -146,13 +154,6 @@ The `brand` swatch tints what follows the brand rather than the accent, such as 
 `toThemeData()` also set Material's `colorScheme`, scaffold and app bar from those colors. An app whose own Material widgets relied on it sets them on its `ThemeData`, from the same `StreamColorScheme` (`examples/flutter_demo` shows one way).
 
 A color read from `AITheme.of(context)` is read from `context.streamColorScheme`: `primaryColor` is `accentPrimary`, `onPrimaryColor` is `textOnAccent`, `backgroundColor` is `backgroundApp`, `surfaceColor` is `backgroundSurface`, `surfaceSubtleColor` is `backgroundSurfaceSubtle`, `borderColor` is `borderDefault`, `borderSubtleColor` is `borderSubtle`, `textPrimaryColor`, `textSecondaryColor` and `textTertiaryColor` are `textPrimary`, `textSecondary` and `textTertiary`, and `errorColor`, `successColor` and `warningColor` are `accentError`, `accentSuccess` and `accentWarning`. A component's own colors and text styles stay on `AITheme`'s component themes; a text style set there is laid over the token-colored default, so one that sets only a size keeps its color.
-
-- Removed `AIToolCallPart.displayName`, which named an untitled call in English whatever the app's
-  locale. Use `call.displayTitleText ?? AITranslations.of(context).toolName(call.name)`.
-- The calls of `AIToolCallPart.latestAnswer` keep what a running call is doing in `progress`,
-  rather than in `displayTitle` with the tool's name moved into `summary`. `displayTitle` is the
-  agent's title, and `summary` only says why a call failed. The views title a running call by its
-  progress, with the call's title or tool name under it, as before.
 
 ✅ Added
 

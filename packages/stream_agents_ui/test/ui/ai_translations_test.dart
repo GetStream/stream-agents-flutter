@@ -48,6 +48,14 @@ class _Dutch extends DefaultAITranslations {
   String toolName(String name) => name == 'get_weather' ? 'Weer ophalen' : super.toolName(name);
 }
 
+// Names no tool, so the views fall back to their generic labels.
+class _Nameless extends DefaultAITranslations {
+  const _Nameless();
+
+  @override
+  String toolName(String name) => ' ';
+}
+
 void main() {
   group('AITranslations', () {
     final reply = AIMessage(id: 'a1', role: MessageRole.assistant, text: 'It ships today.');
@@ -148,6 +156,92 @@ void main() {
       expect(find.text('Fetching forecast...'), findsOneWidget);
       expect(find.text('Weer ophalen'), findsOneWidget);
       expect(find.text('Get weather'), findsNothing);
+    });
+
+    testWidgets('titles a tool call by its progress while it runs, with what it is under it', (
+      tester,
+    ) async {
+      Future<void> pumpCall(AIToolCallPart call, {AITranslations? scoped}) {
+        Widget view = AIToolCallView(call: call);
+        if (scoped != null) view = AITranslationsScope(translations: scoped, child: view);
+        return tester.pumpWidget(MaterialApp(home: Scaffold(body: view)));
+      }
+
+      const running = AIToolCallPart(id: 't1', name: 'get_weather');
+
+      // The agent's title goes under the progress, and the tool's name shows nowhere.
+      await pumpCall(running.copyWith(displayTitle: 'Checking the forecast', progress: 'Fetching'));
+      expect(find.text('Fetching'), findsOneWidget);
+      expect(find.text('Checking the forecast'), findsOneWidget);
+      expect(find.text('Get weather'), findsNothing);
+
+      // Progress that says the same as the title shows once.
+      await pumpCall(running.copyWith(displayTitle: 'Fetching', progress: ' Fetching '));
+      expect(find.text('Fetching'), findsOneWidget);
+
+      // A summary goes under the progress, rather than the call's name.
+      await pumpCall(running.copyWith(progress: 'Fetching', summary: 'Halfway there'));
+      expect(find.text('Halfway there'), findsOneWidget);
+      expect(find.text('Get weather'), findsNothing);
+
+      // Once over, the progress is no longer the title.
+      await pumpCall(running.copyWith(progress: 'Fetching', status: AIToolCallStatus.completed));
+      expect(find.text('Get weather'), findsOneWidget);
+      expect(find.text('Fetching'), findsNothing);
+
+      // A declined call says so, whatever it was doing.
+      await pumpCall(
+        running.copyWith(
+          progress: 'Fetching',
+          approval: const AIToolApproval(decision: AIToolApprovalDecision.declined),
+        ),
+      );
+      expect(find.text('Cancelled'), findsWidgets);
+
+      // Without a name, the row says it is a tool call.
+      await pumpCall(const AIToolCallPart(id: 't2', name: '', status: AIToolCallStatus.completed));
+      expect(find.text('Tool call'), findsOneWidget);
+      await pumpCall(
+        running.copyWith(status: AIToolCallStatus.completed),
+        scoped: const _Nameless(),
+      );
+      expect(find.text('Tool call'), findsOneWidget);
+    });
+
+    testWidgets("the chat's approval card names an untitled tool in the app's language", (
+      tester,
+    ) async {
+      Future<void> pumpApproval(AITranslations translations) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AITranslationsScope(
+              translations: translations,
+              child: AIMessagePartsView(
+                parts: [
+                  MessagePart(
+                    id: 't1',
+                    kind: MessagePartKind.toolCall,
+                    payload: const {
+                      'id': 't1',
+                      'name': 'get_weather',
+                      'status': 'awaiting_approval',
+                      'approval': {'message': 'Shares your location.'},
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await pumpApproval(const _Dutch());
+      expect(find.byType(ToolApprovalCard), findsOneWidget);
+      expect(find.text('Weer ophalen'), findsOneWidget);
+
+      // A translation that names no tool shows the generic request.
+      await pumpApproval(const _Nameless());
+      expect(find.text('Approve action'), findsOneWidget);
     });
 
     testWidgets('a scope given other translations rebuilds the views, and the same ones do not', (

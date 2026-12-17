@@ -206,6 +206,6 @@ class AIMessagePartsView extends StatelessWidget {
 /// What [call] is called on its approval card: the agent's title, or the tool's name in the app's
 /// language, or `null` for neither.
 String? _toolName(BuildContext context, AIToolCallPart call) {
-  final name = call.displayTitleText ?? AITranslations.of(context).toolName(call.name);
+  final name = call.displayTitleText ?? AITranslations.of(context).toolName(call.name).trim();
   return name.isEmpty ? null : name;
 }
