@@ -102,7 +102,9 @@ final class OpenUIRenderer extends AIUIRenderer {
   /// the app can send them back to the agent. It also gets what a
   /// component's builder throws, as a [OpenUIErrorCode.renderError]; that
   /// error always goes to [FlutterError.reportError] too, with its stack
-  /// trace.
+  /// trace. What the built widget throws later, while it lays out or paints,
+  /// such as a chart on data it can't draw, reaches only Flutter's own error
+  /// handling.
   ///
   /// Each problem arrives once, after the frame being built, and again only
   /// when the reply is removed and shown again or the agent rewrites it

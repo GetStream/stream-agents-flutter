@@ -377,8 +377,8 @@ ElementNode normalizeOpenUICompositeProps(ElementNode node, {required bool foote
 }
 
 // What [build] builds for the item [node], or nothing when it throws; the
-// error goes to [FlutterError.reportError], as for any component.
-Widget _guarded(ElementNode node, Widget Function() build) {
+// error is reported as for any component.
+Widget _guarded(BuildContext context, ElementNode node, Widget Function() build) {
   try {
     return build();
   } on Object catch (error, stack) {
@@ -390,6 +390,7 @@ Widget _guarded(ElementNode node, Widget Function() build) {
         context: ErrorDescription("while building the OpenUI card item '${node.typeName}'"),
       ),
     );
+    OpenUIViewScope.of(context).onBuildError?.call(node, error, stack);
     return const SizedBox.shrink();
   }
 }
@@ -533,7 +534,7 @@ Widget _block(
       Builder(
         builder: (context) {
           final item = _Item(scope.scopeOf(child));
-          final card = _guarded(openUINodeOf(child), () => build(context, item));
+          final card = _guarded(context, openUINodeOf(child), () => build(context, item));
           if (!tappable) return card;
           return OpenUIPressable(
             onTap: scope.isStreaming
