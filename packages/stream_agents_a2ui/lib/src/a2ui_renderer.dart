@@ -62,6 +62,23 @@ typedef A2UIErrorHandler = void Function(A2UIError error, String messageId);
 ///  * [A2UIThemeData], which overrides the look of every component.
 final class A2UIRenderer extends AIUIRenderer {
   /// Creates a renderer for A2UI 1.0.
+  ///
+  /// The agent's model is told [instructions] before A2UI's own, such as
+  /// which answers to write as UI and when to use the app's components.
+  ///
+  /// The [theme] overrides the look of every reply's surfaces, layered over
+  /// the nearest [A2UITheme]; what neither sets comes from the app's
+  /// `StreamTheme`.
+  ///
+  /// The [mediaUrl] gives the URL each image, video and audio clip loads
+  /// from, or `null` to not load it; by default only web links load, see
+  /// [webUrl].
+  ///
+  /// The [onError] gets the problems with a reply's A2UI, with the reply's
+  /// message id. Without it, every problem is printed in debug builds only
+  /// and nothing reaches a release build, so pass one to hear of problems in
+  /// production, such as to tell the agent. Even with it, messages that
+  /// aren't JSON objects are printed in debug builds only.
   const A2UIRenderer({
     this.catalog = A2UICatalog.basic,
     this.catalogId = defaultCatalogId,

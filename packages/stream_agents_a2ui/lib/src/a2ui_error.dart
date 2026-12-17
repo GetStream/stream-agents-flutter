@@ -7,8 +7,8 @@ import 'package:stream_agents_a2ui/src/a2ui_renderer.dart';
 /// model can't take.
 ///
 /// Problems are reported as values, never thrown, and reach
-/// [A2UIRenderer.onError] with the id of the reply they are in; see
-/// [A2UIRenderer.new] for the ones reported in debug builds only. Two errors
+/// the `onError` given to [A2UIRenderer.new] with the id of the reply they
+/// are in; that constructor says which are printed in debug builds only. Two errors
 /// are `==` when all their fields are.
 @immutable
 final class A2UIError {

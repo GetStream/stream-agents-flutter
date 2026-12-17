@@ -2,7 +2,8 @@ THIRD-PARTY SOFTWARE NOTICES
 
 This package implements A2UI (https://github.com/a2ui-project/a2ui), version 1.0. Its components
 (lib/src/catalog/basic) draw the published A2UI 1.0 basic catalog (catalogs/basic/v1/catalog.json),
-and the text that describes them to an agent follows that catalog. Its tests use the basic
+and the text that describes them to an agent follows that catalog: the opening line and the first
+three of its guidelines (A2UIInstructions.basicGuidelines) are the catalog's own, word for word. Its tests use the basic
 catalog's examples (test/fixtures/upstream_examples). The A2UI conformance suite (conformance/core)
 at commit b3ac4298344c6131bc8a64157357f7609fd826e7, with the catalog fixtures it names, runs against
 it from the unpublished stream_agents_a2ui_conformance package.

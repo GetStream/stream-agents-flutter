@@ -77,10 +77,11 @@ These run on the person's device. Call one as you call a function the catalog do
 
   /// The guidelines for writing with the basic catalog.
   ///
-  /// They are Stream's own, not the ones the basic catalog's document has, whose
-  /// examples write a surface's messages as one JSON array and name the basic
-  /// catalog, where a reply writes one message per line and names the app's
-  /// catalog.
+  /// The opening line and items 1 to 3 are the basic catalog's own
+  /// guidelines, word for word; items 4 and 5 are Stream's. The catalog's
+  /// examples are left out: they write a surface's messages as one JSON array
+  /// and name the basic catalog, where a reply writes one message per line and
+  /// names the app's catalog.
   static const basicGuidelines = r'''
 For layout, use the Row and Column components to organize other components.
 
