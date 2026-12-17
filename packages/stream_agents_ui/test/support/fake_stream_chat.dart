@@ -105,7 +105,7 @@ final class FakeStreamChat {
   var _connections = 0;
   _Socket? _current;
 
-  /// Where the fake is, as `streamChatUrl` takes it.
+  /// Where the fake is, as `Backend.chatUrl` takes it.
   Uri get url => Uri.parse('http://127.0.0.1:${_server.port}');
 
   /// Refuses [token] from now on: a socket presenting it, and a query signed with it, are told it

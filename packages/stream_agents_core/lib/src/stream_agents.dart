@@ -27,10 +27,11 @@ import 'tools.dart';
 /// to the app's backend, which hands down what the app needs.
 ///
 /// Stream is set up once: the key, and the user and token [setUser] is given, are the one
-/// identity for the router, Stream Chat and Stream Video. `session.chat()` and `VoiceSession`
-/// build one client of each per user however many sessions ask, or use the app's own, and
-/// [disconnect] closes the ones built. The user can change while the app runs: [setUser]
-/// again, or [clearUser] to sign out, which disconnects the ones built for the last user.
+/// identity for the router, Stream Chat and Stream Video. One Stream Chat connection and one
+/// Stream Video client are built per user however many sessions ask, or the app's own Stream
+/// Video client is used, and [disconnect] closes the ones built. The user can change while the app
+/// runs: [setUser] again, or [clearUser] to sign out, which disconnects the ones built for the
+/// last user.
 ///
 /// The constructor does no I/O.
 final class StreamAgents {

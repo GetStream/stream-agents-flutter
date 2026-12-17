@@ -68,10 +68,6 @@ final class AIChannelSync {
   /// refused the user's token for good, and with `null` once it follows it again.
   final void Function(AgentsException? failure)? onFailure;
 
-  /// Why the channel stopped following the conversation, until it follows it again.
-  AgentsException? get failure => _failure;
-  AgentsException? _failure;
-
   final ChatChannel? _channel;
 
   final _liveUI = LiveUI();
@@ -182,8 +178,7 @@ final class AIChannelSync {
   void _tellFailure(Object? failure) {
     if (_disconnected || identical(failure, _toldFailure)) return;
     _toldFailure = failure;
-    _failure = failure == null ? null : reportingFailure(failure);
-    onFailure?.call(_failure);
+    onFailure?.call(failure == null ? null : reportingFailure(failure));
   }
 
   void _checkIdle() {

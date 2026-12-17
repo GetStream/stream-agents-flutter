@@ -571,15 +571,16 @@ void main() {
       var now = Duration.zero;
       final retries = SteadyRetryStrategy(elapsed: () => now);
 
-      final first = retries.getDelayAfterTheFailure();
+      retries.incrementConsecutiveFailures();
       retries.resetConsecutiveFailures();
       now += const Duration(seconds: 2);
-      final second = retries.getDelayAfterTheFailure();
-      expect(second, greaterThan(first));
+      retries.getNextRetryDelay();
+      expect(retries.consecutiveFailuresCount, 1);
 
       retries.resetConsecutiveFailures();
       now += const Duration(seconds: 12);
-      expect(retries.getDelayAfterTheFailure(), first);
+      retries.getNextRetryDelay();
+      expect(retries.consecutiveFailuresCount, 0);
     });
   });
 
@@ -704,6 +705,22 @@ void main() {
       stream.device.say(const NetworkLost('wifi'));
       await waitUntil(() => server.hungUp == 1);
       stream.device.say(const NetworkAvailable('wifi'));
+
+      await waitUntil(() => channel.failure != null, timeout: _reconnecting);
+      expect(
+        channel.failure,
+        isA<StreamApiException>().having((e) => e.isTokenExpired, 'expired', true),
+      );
+    });
+
+    // The same when the socket drops while open and the recovery renews the token itself.
+    test('a token refused as expired twice after a drop shows as the channel failing', () async {
+      final server = await stream.start();
+      final channel = await stream.channel();
+      server
+        ..expire(chatToken('ada', 1))
+        ..expire(chatToken('ada', 2))
+        ..drop();
 
       await waitUntil(() => channel.failure != null, timeout: _reconnecting);
       expect(
@@ -1056,7 +1073,7 @@ final class _Waits implements RetryStrategy {
 
 const _failing = '{"StatusCode":500,"code":-1,"message":"something went wrong"}';
 
-/// Long enough for stream_core's backoff, which waits up to 4.5 s before a third attempt.
+/// Long enough for stream_core's backoff, which waits up to 4 s before a third attempt.
 const _reconnecting = Duration(seconds: 15);
 
 WsEvent _read(String frame) => const ChatWsCodec().decode(frame);

@@ -251,7 +251,8 @@ final class AgentSessionController extends ChangeNotifier {
   ValueListenable<bool> get isOffline => _isOffline;
 
   /// Unified error covering open, send (photos that could not be read and generated UI actions
-  /// included), loading older messages, the agent failing to answer, and session failures.
+  /// included), loading older messages, the agent failing to answer, session failures, and the
+  /// conversation's channel no longer following it.
   /// [canRetry] says whether [retry] can help with it.
   ValueListenable<AgentsException?> get error => _error;
 
@@ -363,8 +364,8 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Tries again on [error]: sends again a question that failed to send, loads again older
-  /// messages that failed to load, and opens a session that failed to open, dropped or is
-  /// offline. An error trying again cannot help with ([canRetry] false) is dismissed instead.
+  /// messages that failed to load, opens a session that failed to open, dropped or is offline,
+  /// and opens again the channel of a conversation that stopped following. An error trying again cannot help with ([canRetry] false) is dismissed instead.
   Future<void> retry() async {
     if (_closed || _disposed) return;
     if (!canRetry) {
@@ -819,6 +820,7 @@ final class AgentSessionController extends ChangeNotifier {
 
       _channelSync?.disconnect();
       _channelSync = null;
+      _channelFailure = null;
 
       final AIChannelSync sync;
       try {

@@ -154,12 +154,13 @@ final class ChatChannel {
       _retries.resetConsecutiveFailures();
     } on Object catch (failed) {
       if (_disposed) return;
+      // Over a socket that closed meanwhile, Stream's answer says nothing: the next one is asked.
+      if (_connection.connectionId != id) return;
       if (failed is StreamApiException && isRefusal(failed)) {
         _failure = failed;
         changed();
         return;
       }
-      if (_connection.connectionId != id) return;
       final delay = _retries.getDelayAfterTheFailure();
       if (_retries.consecutiveFailuresCount >= failuresShown && _failure == null) {
         // Still trying, but the messages stay as they were, which the person is told.

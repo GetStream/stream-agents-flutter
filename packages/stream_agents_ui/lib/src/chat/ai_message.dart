@@ -310,8 +310,8 @@ final class AIUIAction {
 
 /// An immutable message in a Stream Agents conversation.
 ///
-/// Backed by a message of a Stream Chat channel, an incognito [TurnMessage], or constructed directly
-/// for previews, tests, and custom feeds.
+/// Backed by a message of a Stream Chat channel, an incognito [TurnMessage], or constructed
+/// directly for previews, tests, and custom feeds.
 @immutable
 final class AIMessage {
   /// Creates an [AIMessage] directly (for previews, tests, and custom feeds).
@@ -592,7 +592,7 @@ MessageAttachment? _shownAttachment(ChannelAttachment attachment) {
   final payload = attachment.payload;
   if (payload['tool_call_id'] != null) return null;
   // The preview Stream adds for a link in the text, which its author did not attach.
-  if (payload['og_scrape_url'] != null && payload['title_link'] != null) return null;
+  if (payload['og_scrape_url'] != null) return null;
   final type = attachment.type;
   if (type
       case 'ai_reasoning' ||
