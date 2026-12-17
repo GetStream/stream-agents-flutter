@@ -115,6 +115,9 @@ final class A2UINode extends ChangeNotifier {
     if (_disposed) return;
     final binding = _node.props.peek()[name];
     if (binding is! core.WritableBinding<Object?>) return;
+    if (name == 'value' && type == 'TextField' && writtenProperty('variant') == 'obscured') {
+      _surface._markSecret(core.DataModel.resolvePath(binding.path, _node.dataPath));
+    }
     try {
       binding.set(value);
     } on core.A2uiError catch (error) {

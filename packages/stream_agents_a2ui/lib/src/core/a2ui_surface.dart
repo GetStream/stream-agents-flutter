@@ -155,8 +155,9 @@ final class A2UISurface extends ChangeNotifier {
   /// what the agent wrote, or what it is bound to at an absolute path of the
   /// data model. A path relative to a template's item and a function call
   /// give `null`, as does a button whose child isn't there, and so does a
-  /// path that holds, is in or is what an `obscured` `TextField` writes, so
-  /// a secret the person typed never becomes the button's text.
+  /// path that holds, is in or is what an `obscured` `TextField` writes,
+  /// including one in a template's item that a person typed into, so a
+  /// secret the person typed never becomes the button's text.
   Object? buttonTextOf(String componentId) {
     if (_disposed) return null;
     final components = _model.componentsModel;
@@ -173,17 +174,24 @@ final class A2UISurface extends ChangeNotifier {
   // of this surface writes: the same path, one that holds it, or one in it.
   bool _readsSecret(String path) {
     final read = _withoutTrailingSlash(path);
+    bool reads(String secret) => read == secret || secret.startsWith('$read/') || read.startsWith('$secret/');
+    if (_secretPaths.any(reads)) return true;
     for (final component in _model.componentsModel.values) {
       if (component.type != 'TextField' || component.properties['variant'] != 'obscured') continue;
       final secret = switch (component.properties['value']) {
         {'@path': final String path} when path.startsWith('/') => _withoutTrailingSlash(path),
         _ => null,
       };
-      if (secret == null) continue;
-      if (read == secret || secret.startsWith('$read/') || read.startsWith('$secret/')) return true;
+      if (secret != null && reads(secret)) return true;
     }
     return false;
   }
+
+  // The absolute paths a person typed a secret into. A field in a template's
+  // item is bound relative to the item, so only its write tells which path.
+  final Set<String> _secretPaths = {};
+
+  void _markSecret(String path) => _secretPaths.add(_withoutTrailingSlash(path));
 
   static String _withoutTrailingSlash(String path) => path.endsWith('/') ? path.substring(0, path.length - 1) : path;
 

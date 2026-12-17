@@ -70,6 +70,34 @@ void main() {
     });
   }
 
+  for (final (name, path, label) in [
+    ('what a person typed into an obscured field of a list item', '/items/0/pin', 'Save'),
+    ('a sibling sharing its prefix', '/items/0/pinHint', 'your birth year'),
+  ]) {
+    testWidgets("a button reading $name is labeled with ${label == 'Save' ? "its event's name" : 'its value'}", (
+      tester,
+    ) async {
+      final harness = await _pumpButton(tester, _pinList(labelPath: path), data: _pins);
+      await tester.enterText(find.byType(EditableText), '1234');
+
+      await tester.tap(find.byType(GestureDetector).last);
+
+      expect(harness.actions.single.label, label);
+    });
+  }
+
+  testWidgets("a button reading an escaped key next to an obscured field's shows its value", (tester) async {
+    final harness = await _pumpButton(
+      tester,
+      _signIn(variant: 'obscured', labelText: {'@path': '/pass~1word'}),
+      data: {'password': 'hunter2', 'pass/word': 'shown'},
+    );
+
+    await tester.tap(find.byType(GestureDetector).last);
+
+    expect(harness.actions.single.label, 'shown');
+  });
+
   testWidgets("a button reading a field that isn't obscured shows its value as the label", (tester) async {
     final harness = await _pumpButton(tester, _signIn(labelText: {'@path': '/password'}), data: {'password': 'pv'});
 
@@ -317,6 +345,47 @@ Future<ReplyHarness> _pumpButton(
 }
 
 // A password field and a Sign in button, the field of [variant].
+const _pins = {
+  'items': [
+    {'pinHint': 'your birth year'},
+  ],
+};
+
+// A list whose item has an obscured field bound relative to the item, and a
+// button below the list whose text reads [labelPath].
+List<Map<String, Object?>> _pinList({required String labelPath}) => [
+  {
+    'id': 'root',
+    'component': 'Column',
+    'children': ['pins', 'save'],
+  },
+  {
+    'id': 'pins',
+    'component': 'List',
+    'children': {'componentId': 'pin', 'path': '/items'},
+  },
+  {
+    'id': 'pin',
+    'component': 'TextField',
+    'label': 'PIN',
+    'variant': 'obscured',
+    'value': {'@path': 'pin'},
+  },
+  {
+    'id': 'save',
+    'component': 'Button',
+    'child': 'label',
+    'action': {
+      'event': {'name': 'save'},
+    },
+  },
+  {
+    'id': 'label',
+    'component': 'Text',
+    'text': {'@path': labelPath},
+  },
+];
+
 List<Map<String, Object?>> _signIn({String? variant, Object labelText = 'Sign in'}) => [
   {
     'id': 'root',
