@@ -62,6 +62,9 @@ sealed class A2UIComponentScope {
   /// A string is returned as it is. A number is written without a decimal
   /// point when it is whole, such as `3` for `3.0`, and a boolean as `true` or
   /// `false`. A list or a map is written as JSON.
+  ///
+  /// OpenUI's `OpenUIComponentScope.string` differs: it gives `null` for
+  /// anything but a string, and its `text` reads as this does.
   String? string(String name);
 
   /// The property [name] as a number, or `null` when it isn't one.
