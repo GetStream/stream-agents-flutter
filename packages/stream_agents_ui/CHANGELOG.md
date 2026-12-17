@@ -2,6 +2,16 @@
 
 💥 Breaking
 
+- `stream_agents_ui` no longer depends on `stream_chat`. It reads a conversation's Stream Chat
+  channel with a small read-only client of its own on `stream_core`: a socket on
+  `/api/v2/connect` with the token in its first frame, and the channel's queries. An app that uses
+  Stream Chat itself adds `stream_chat` on its own, and its `StreamChatClient` and the SDK then
+  hold a socket each.
+- `agents.useChat(client)` is removed. `session.chat()` and `session.shownToolCall(...)` are
+  internal, and `LiveReasoning` and `AIMessage.message` are removed.
+- `LiveUI.overlay(...)` takes each message's id and custom data
+  (`messages.map((m) => (id: m.id, custom: m.extraData)).toList()` for `stream_chat`'s `Message`s)
+  rather than a `List<Message>`.
 - The widgets take their colors from Stream's design tokens: the `StreamTheme` of `stream_core_flutter` on `ThemeData.extensions`, or its defaults for the app's brightness when there is none. `stream_agents_ui` depends on `stream_core_flutter` and re-exports `StreamTheme`, `StreamColorScheme` and `StreamThemeExtension`.
 - `AITheme` holds only component themes, on top of those tokens, and each component theme has a widget that overrides it for the widgets below it, such as `ComposerTheme`:
   - Removed its token fields (`backgroundColor`, `surfaceColor`, `surfaceSubtleColor`, `borderColor`, `borderSubtleColor`, `primaryColor`, `onPrimaryColor`, `textPrimaryColor`, `textSecondaryColor`, `textTertiaryColor`, `errorColor`, `successColor`, `warningColor`), its `AITheme.light()`, `AITheme.dark()` and `AITheme.brand()` factories, `AITheme.maybeOf` and `toThemeData()`.
@@ -219,6 +229,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
+- A conversation whose Stream Chat channel stops following it, as when Stream refuses the user's
+  token for good, shows as `AgentSessionController.error`, and `retry()` opens the channel again.
+- The last screen showing a conversation to close stops Stream watching its channel.
 - A failure the agent reported, or Stream Video or Stream Chat's server answered with, is never
   taken for being offline, whatever its message says.
 - New wording: "Ask anything", "Add attachments", "Send", "Scroll to latest", "Thought process",

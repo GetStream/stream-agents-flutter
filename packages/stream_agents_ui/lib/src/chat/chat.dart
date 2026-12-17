@@ -8,4 +8,4 @@ export 'ai_request_options.dart';
 export 'channel_sync.dart';
 export 'chat_failures.dart';
 export 'photos.dart';
-export 'session_chat.dart';
+export 'session_chat.dart' hide LiveReasoning;
