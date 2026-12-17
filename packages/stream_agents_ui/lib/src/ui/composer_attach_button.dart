@@ -110,16 +110,8 @@ typedef _MenuPlacement = ({bool opensDown, double maxHeight});
 class _MessageComposerAttachButtonState extends State<MessageComposerAttachButton>
     with SingleTickerProviderStateMixin {
   final _menuController = OverlayPortalController();
-  late final _menuAnimation = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 180),
-    reverseDuration: const Duration(milliseconds: 160),
-  )..addStatusListener(_hideClosedMenu);
-  late final _menuCurve = CurvedAnimation(
-    parent: _menuAnimation,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeIn,
-  );
+  late final AnimationController _menuAnimation;
+  late final CurvedAnimation _menuCurve;
   final _ownLink = LayerLink();
   final _ownTargetKey = GlobalKey();
   _MenuPlacement? _placement;
@@ -131,6 +123,16 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
   @override
   void initState() {
     super.initState();
+    _menuAnimation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+      reverseDuration: const Duration(milliseconds: 160),
+    )..addStatusListener(_hideClosedMenu);
+    _menuCurve = CurvedAnimation(
+      parent: _menuAnimation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeIn,
+    );
     unawaited(_checkCamera());
     _composer.addListener(_syncComposer);
   }
