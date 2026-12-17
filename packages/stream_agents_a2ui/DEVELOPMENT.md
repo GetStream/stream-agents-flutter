@@ -7,66 +7,95 @@ The package is a copy of Stream Chat's `stream_chat_flutter_ai_a2ui` 0.3.0, from
 `01fa8b1f0ad96bc10153a563fc20bdde27df7119` (`packages/stream_chat_flutter_ai_a2ui`). Its conformance suites are in
 `../stream_agents_a2ui_conformance`, copied from `stream_chat_flutter_ai_a2ui_conformance` at the same commit.
 
-The copy was made with `cp -R`, not by hand. It copies `lib`, `test`, `doc`, `dart_test.yaml` and `README.md`, renames the barrel to `stream_agents_a2ui.dart`, and
-replaces the package names (`stream_chat_flutter_ai_a2ui` → `stream_agents_a2ui`, the Chat AI barrel →
-`package:stream_agents_ui/stream_agents_ui.dart`). Every later change is a commit of its own, and every file it
-touches is listed below, so the diff against the source reads as this list.
+The copy was made with `cp -R`, not by hand. It copies `lib`, `test`, `doc`, `example`, `dart_test.yaml` and
+`README.md`, renames the barrel to `stream_agents_a2ui.dart`, and replaces the package names
+(`stream_chat_flutter_ai_a2ui` → `stream_agents_a2ui`, the Chat AI barrel →
+`package:stream_agents_ui/stream_agents_ui.dart`).
 
-## Files that differ from the source
+## What changed since
 
-Host rewiring (the host contract of `stream_agents_ui`, `AIToolDefinition` → `AIUIToolDefinition`, the link rule):
+This is a summary by reason, with the files each reason touches. A file can change for more than one. The full record
+is the diff against the source commit, after the renames above.
 
-- `lib/stream_agents_a2ui.dart`: library docs name this SDK and its `AIUIHost` example.
-- `lib/src/a2ui_renderer.dart`: `capabilities` takes `AIUIToolDefinition`; docs.
-- `lib/src/engine/a2ui_instructions.dart`: `toolLine` reads `AIUIToolDefinition.inputSchema` (nullable).
-- `lib/src/core/a2ui_adapter.dart`, `lib/src/core/a2ui_catalogs.dart`: `openUrl` no longer checks
-  `AIUILinkSchemes`; the core's own scheme check stays, and the host's `open` opens only what `canOpen` allows.
-- `lib/src/catalog/a2ui_component_scope.dart`, `lib/src/engine/a2ui_engine.dart`,
-  `lib/src/engine/a2ui_app_components.dart`: imports sorted after the rename.
-- `test/src/engine/a2ui_reply_test_support.dart`: replies are shown through `TestHost`, a small host implementing
-  `AIUIHosting` as the SDK's `AIUIHost` behaves, and `TestReplyView`; tools are `TestHostTool`s.
-- `test/src/engine/*_test.dart`: on `TestHost`, `TestReplyView` and `TestToolCompleted` / `TestToolFailed`; no
-  `StreamTheme`. `a2ui_instructions_test.dart` gives the real `AIUIHost` an `AgentTool` with `readOnlyTools`.
-- `test/src/surface/a2ui_entrance_test.dart`: no `StreamTheme`. `test/src/a2ui_renderer_test.dart`,
-  `test/src/engine/a2ui_app_components_test.dart`, `test/src/examples/a2ui_examples_test.dart`: imports sorted.
-- `lib/src/catalog/a2ui_resolved_theme.dart`, `lib/src/surface/a2ui_surface_view.dart`: import
-  `stream_core_flutter` themselves (the Chat AI barrel re-exported it); `resolve` reads the Stream theme through
-  `a2uiStreamThemeOf`.
-- `lib/src/surface/a2ui_stream_theme.dart`: gains `a2uiStreamThemeOf(context)`, the Stream theme
-  the components are drawn with: the app's `StreamTheme` (`StreamTheme.of`), the one the SDK's other widgets use, or
-  the design system's default for the app's brightness when it has none. `A2UIStreamTheme` installs it, restyled by
-  the renderer's theme, around the card's subtree. The precedence is the renderer's theme (`theme:`, the nearest
-  `A2UITheme`), then the app's `StreamTheme`. Nothing of `stream_core_flutter` or `stream_core` is exported.
-- `test/src/surface/a2ui_surface_view_test.dart`: an app's dark `StreamTheme` and its brand reach the text and a
-  `StreamButton`, including a focused field's outline, and an `A2UIThemeData` value wins over them.
-- `test/src/a2ui_docs_test.dart`: the example app was not copied, so links into `../example` are not followed (a test
-  checks they are only the gallery and its assets); the per-component gallery file, `example/pubspec.yaml` and
-  `docs/a2ui` checks are gone.
-- `test/src/examples/a2ui_component_examples_test.dart`: reads the gallery's component examples from
-  `test/fixtures/components/` (copied unchanged from the source's `example/assets/components/`).
-- `test/fixtures/README.md`: names `components/`.
+### The host
+
+The host contract is `stream_agents_ui`'s: `AIUIPart` for `AIUIDocument`, `AIUIToolDefinition` for
+`AIToolDefinition`, `makeEngine` for `createEngine`, and no link rule of its own (the core's scheme check stays, and the
+host opens only what `canOpen` allows).
+
+- `lib/stream_agents_a2ui.dart`, `lib/src/a2ui_renderer.dart`, `lib/src/engine/a2ui_engine.dart`,
+  `lib/src/engine/a2ui_app_components.dart`, `lib/src/engine/a2ui_instructions.dart`, `lib/src/core/a2ui_adapter.dart`,
+  `lib/src/core/a2ui_catalogs.dart`, `lib/src/catalog/a2ui_component_scope.dart`.
+- Tests: `test/src/engine/a2ui_reply_test_support.dart` shows replies through `TestHost`, a small host implementing
+  `AIUIHosting` as `AIUIHost` behaves; `test/src/engine/a2ui_engine_host_test.dart` runs them through the real
+  `AIUIHost`. The other engine tests and `test/src/a2ui_renderer_test.dart` follow.
+
+### Matching the other Agent SDKs
+
+The public API and the prompt match the Agent SDKs on the other platforms:
+
+- `A2UIRenderer`: `catalog` and `catalogId` are public; `instructions`, `theme`, `mediaUrl` and `onError` are
+  constructor parameters only, with their docs on the constructor. `fence` is an instance getter.
+- An app component's action adds only `component` to its payload. A `Button`'s action carries `surfaceId` and
+  `sourceComponentId`.
+- The instructions list `callRendererFunction` and `agentFunctionResponse` among the messages, and a tool's line gives
+  its arguments' schema whenever it has one. `test/fixtures/reference_a2ui_instructions.json` (renamed from
+  `ios_a2ui_instructions.json`) is the instructions the other Agent SDKs write, which `a2ui_instructions_test.dart`
+  compares against.
+- `A2UIThemeData.fromAITheme` is gone: `AITheme` holds no colors, and the defaults already come from the app's
+  `StreamTheme`.
+
+### Stream's design system
+
+- `lib/src/catalog/a2ui_resolved_theme.dart`, `lib/src/surface/a2ui_surface_view.dart`: import `stream_core_flutter`
+  themselves (the Chat AI barrel re-exported it).
+- `lib/src/surface/a2ui_stream_theme.dart`: gains `a2uiStreamThemeOf(context)`, the app's `StreamTheme`, or the design
+  system's default for the app's brightness when it has none.
+- `lib/src/catalog/a2ui_theme.dart`, `lib/src/catalog/a2ui_theme.g.theme.dart`: `A2UIThemeData` is a `ThemeExtension`
+  an app registers on its `ThemeData`, with a const constructor, and `copyWith`, `lerp` and equality generated by
+  `theme_extensions_builder` (run `dart run build_runner build -d`). `A2UITheme.of` lays the nearest `A2UITheme` over
+  it.
+- Tests: `test/src/surface/a2ui_surface_view_test.dart`, `a2ui_stream_theme_test.dart`, `a2ui_entrance_test.dart`,
+  `test/src/catalog/a2ui_theme_test.dart`, `a2ui_resolved_theme_test.dart`, `test/src/a2ui_test_app.dart`.
+
+### Behaviour
+
+- `lib/src/core/a2ui_node.dart`, `lib/src/core/a2ui_surface.dart`: what a person types into an `obscured` field of a
+  list item never becomes an action's label.
+- `lib/src/core/a2ui_stream.dart`, `lib/src/engine/a2ui_engine.dart`: a finished reply's last message cut off, the
+  topology of its surfaces and messages that aren't JSON are reported through `onError`; a finished reply with no
+  surface to draw shows its text.
+- `lib/src/core/a2ui_node.dart`, `lib/src/core/a2ui_catalogs.dart`: an app's own errors in an action, such as its link
+  opener throwing, go to `FlutterError.reportError` with their stack too.
+- `lib/src/catalog/basic/a2ui_image.dart`, `a2ui_video.dart`, `a2ui_audio_player.dart`, `a2ui_media.dart`: a media URL
+  that loads nothing, and an image that fails to load, are reported once through `onError`; the image shows an icon.
+- `lib/src/localization/a2ui_translations.dart`: keys are read as `AITranslationsDelegate` reads them, through
+  `translationsForLocale`.
+- Tests for each, next to the code's.
+
+### Docs, comments and packaging
+
+- `README.md`, `CHANGELOG.md`, `pubspec.yaml`, `LICENSE` (Apache-2.0, as the other Agent SDKs), `THIRD_PARTY_NOTICES`,
+  `analysis_options.yaml`, `.pubignore`, `DEVELOPMENT.md`: the SDK's own.
+- `lib/src/a2ui_error.dart`, `lib/src/catalog/basic/a2ui_button.dart`, `a2ui_text.dart`,
+  `lib/src/core/a2ui_processor.dart`, `test/src/surface/a2ui_interactive_accessibility_test.dart`: comments no longer
+  name other SDKs.
+- `example/`: on `AIUIHost` and `AIUIView`, without the conversation page, which the SDK's example apps show; it has a
+  language switch. `test/fixtures/README.md`, `test/src/a2ui_docs_test.dart`,
+  `test/src/examples/a2ui_component_examples_test.dart` follow.
 - Golden tests removed: `test/src/a2ui_components_golden_test.dart`, `a2ui_inputs_golden_test.dart`,
-  `a2ui_media_golden_test.dart`, `test/src/goldens/`, `test/flutter_test_config.dart` and `dart_test.yaml` (its only
-  tag was `golden`).
-- `lib/src/catalog/basic/a2ui_text.dart`, `test/src/surface/a2ui_interactive_accessibility_test.dart`: comments no
-  longer name `stream_chat_flutter_ai`.
-
-The public API is GetStream/Agents#3277's (every name the barrel exports, with each public member's signature) but
-for `A2UIThemeData.fromAITheme`, which has nothing to read since `AITheme` holds no colors: the defaults already come
-from the app's `StreamTheme`.
-
-New:
-
-- `DEVELOPMENT.md`: this file.
+  `a2ui_media_golden_test.dart`, `test/src/goldens/`, `test/flutter_test_config.dart` and `dart_test.yaml` (its only tag
+  was `golden`). No package of this SDK has golden tests yet.
+- Lint fixes only: the remaining test files.
 
 ## Stream's design system
 
 The components are drawn with Stream's design system, `stream_core_flutter`, as in the source: `StreamButton`,
 `StreamTextInput`, `StreamCheckbox`, `StreamNetworkImage`, `StreamSheetRoute`, `context.streamIcons` and the theme
 tokens, with `A2UIStreamTheme` restyling the design system's components below a surface. An app's
-`StreamComponentFactory` builders apply to them. `tool/check_boundaries.dart` lets the renderers (and only them)
-depend on `stream_core_flutter` and `stream_core`; `stream_agents_ui`, `stream_agents_core` and `stream_agents_voice`
-stay free of both.
+`StreamComponentFactory` builders apply to them. `stream_agents_ui` depends on `stream_core_flutter` too, and
+re-exports `StreamTheme` and `StreamColorScheme`; `tool/check_boundaries.dart` keeps `stream_core` out of it, and both
+out of `stream_agents_voice`.
 
 This is one of two implementations. The other (GetStream/Agents#3277) replaces the design system with a private
 Material 3 control kit.
