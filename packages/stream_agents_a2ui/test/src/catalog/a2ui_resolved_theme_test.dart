@@ -19,6 +19,12 @@ void main() {
     expect(A2UIResolvedTheme.fromData(const A2UIThemeData(headings: [style]), _light()).headings, [style]);
   });
 
+  test('an empty list of heading styles gives the defaults', () {
+    final light = _light();
+
+    expect(A2UIResolvedTheme.fromData(const A2UIThemeData(headings: []), light).headings, _resolve(light).headings);
+  });
+
   test('heading 1 is the first heading style', () {
     final theme = _resolve(_light());
 
