@@ -621,17 +621,18 @@ final class Conversation {
         if (call == null) {
           return this;
         }
+        final owner = _turnShowing(call);
         // Only a call's first frame starts a turn this never saw begin, as any other event that
         // begins something does; a later one for such a turn is left alone.
         final tracked = _amend(
-          call.turnId,
+          owner,
           (turn) => turn._tracked(call, now),
           startingAt: event.kind == AgentEventKind.toolCallStarted ? now : null,
         );
         // Stopped rather than declined, which the model answers: the router asks for no reply to
         // a call it stopped, so once none of the reply's calls is out, no turn carries it on.
-        if (_isStopped(call) && _owed.contains(call.turnId) && !tracked._isCalling(call.turnId)) {
-          return tracked._ended(call.turnId, now)._rested;
+        if (_isStopped(call) && _owed.contains(owner) && !tracked._isCalling(owner)) {
+          return tracked._ended(owner, now)._rested;
         }
         return tracked;
 
@@ -875,6 +876,17 @@ final class Conversation {
   /// Whether [call] was stopped by the router, rather than declined, which the model answers.
   static bool _isStopped(ToolCallState call) =>
       call.status == ToolCallStatus.cancelled && call.rejectedAt == null;
+
+  /// The agent turn that shows [call]: the one of the latest answer it is already in, else the one
+  /// its frame names. A frame can name another turn of the same answer, and the call stays one
+  /// step.
+  String _turnShowing(ToolCallState call) {
+    for (final turn in turns.reversed) {
+      if (!turn.speaker.isAgent) break;
+      if (turn.steps.any((step) => step is ToolCallStep && step.id == call.id)) return turn.id;
+    }
+    return call.turnId;
+  }
 
   /// The tool calls of agent turn [turnId].
   Iterable<ToolCallState> _callsOf(String turnId) =>

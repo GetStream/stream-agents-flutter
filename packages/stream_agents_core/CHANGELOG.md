@@ -26,6 +26,8 @@
 🐞 Fixed
 
 - A tool call that starts a turn early no longer leads to a duplicate turn.
+- A tool call whose updates name another turn of the same answer stays one step of that answer,
+  rather than showing twice.
 
 ✅ Added
 

@@ -158,7 +158,8 @@ class _MessageListState extends State<MessageList> {
   late bool _ownsScrollController;
   late Listenable _transcriptListenable;
   final _centerKey = UniqueKey();
-  final _turnKeys = <String, GlobalKey>{};
+  // Only the latest turn has a global key, which scrolls it to the top.
+  ({String id, GlobalKey key})? _latestTurn;
   final _endInView = ValueNotifier<bool>(true);
 
   /// Cached built widgets for completed turns and unchanged messages so streaming tokens only
@@ -174,6 +175,7 @@ class _MessageListState extends State<MessageList> {
   String? _lastTurnId;
   var _scrollGeneration = 0;
   var _scrollingTurnToTop = false;
+  var _scrollCheckQueued = false;
   ({double bottom, double height})? _lastRoom;
 
   // The controller itself for [AgentSessionController.canSend], which regenerate follows.
@@ -211,7 +213,7 @@ class _MessageListState extends State<MessageList> {
       _transcriptListenable.addListener(_onTranscriptChanged);
       _anchorTurnId = null;
       _lastTurnId = null;
-      _turnKeys.clear();
+      _latestTurn = null;
       _clearCaches();
     } else if (_configChanged(oldWidget)) {
       _clearCaches();
@@ -279,6 +281,20 @@ class _MessageListState extends State<MessageList> {
   }
 
   void _onScroll() {
+    // The list can move while it lays out its turns: what that changes is built in the next
+    // frame, as the button and the turns are in different build scopes.
+    if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) {
+      return _checkScroll();
+    }
+    if (_scrollCheckQueued) return;
+    _scrollCheckQueued = true;
+    _afterFrame(() {
+      _scrollCheckQueued = false;
+      _checkScroll();
+    });
+  }
+
+  void _checkScroll() {
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
     final inView = position.maxScrollExtent - position.pixels <= 28;
@@ -336,7 +352,7 @@ class _MessageListState extends State<MessageList> {
         _scrollingTurnToTop = false;
         return;
       }
-      final turnContext = _turnKeys[turnId]?.currentContext;
+      final turnContext = _latestTurn?.id == turnId ? _latestTurn!.key.currentContext : null;
       if (turnContext == null) {
         _jumpToEnd(1);
         if (attempts > 1) {
@@ -502,6 +518,11 @@ class _MessageListState extends State<MessageList> {
   static bool _asksAgain(AIMessage? question) =>
       question != null && question.text.trim().isNotEmpty && question.attachments.isEmpty;
 
+  GlobalKey _keyForLatest(String turnId) {
+    if (_latestTurn?.id != turnId) _latestTurn = (id: turnId, key: GlobalKey());
+    return _latestTurn!.key;
+  }
+
   Widget _buildTurnWidget(
     BuildContext context,
     _TurnGroup turn, {
@@ -512,7 +533,6 @@ class _MessageListState extends State<MessageList> {
     bool isAnswering = false,
   }) {
     final ctrl = widget.controller;
-    final key = _turnKeys.putIfAbsent(turn.id, GlobalKey.new);
 
     if (!isLatest) {
       final cached = _turnCache[turn.id];
@@ -521,7 +541,7 @@ class _MessageListState extends State<MessageList> {
       }
 
       final built = RepaintBoundary(
-        key: key,
+        key: ValueKey<String>(turn.id),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 20),
           child: Column(
@@ -547,7 +567,7 @@ class _MessageListState extends State<MessageList> {
 
     final lastReply = turn.replies.where((reply) => reply.hasVisibleContent).lastOrNull;
     Widget column = KeyedSubtree(
-      key: key,
+      key: _keyForLatest(turn.id),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -616,9 +636,8 @@ class _MessageListState extends State<MessageList> {
       }
     }
 
-    // Prune stale keys and caches.
+    // Prune stale caches.
     final activeTurnIds = {for (final t in turns) t.id};
-    _turnKeys.removeWhere((id, _) => !activeTurnIds.contains(id));
     _turnCache.removeWhere((id, _) => !activeTurnIds.contains(id));
     final activeMessageIds = <String>{
       for (final m in messages) m.id,
