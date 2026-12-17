@@ -8,6 +8,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'ai_markdown_body.dart';
 import 'ai_tool_call_view.dart';
+import 'ai_translations.dart';
 import 'streaming_reasoning_view.dart';
 import 'tool_approval_card.dart';
 import 'tool_authorization_card.dart';
@@ -95,7 +96,7 @@ class AIMessagePartsView extends StatelessWidget {
         if (canAsk && call.isAwaitingApproval(userId: userId)) {
           Widget buildApproval(AIToolApprovalState state) => ToolApprovalCard(
             approval: call.approval ?? const AIToolApproval(),
-            toolName: call.displayName.isEmpty ? null : call.displayName,
+            toolName: _toolName(context, call),
             state: state,
             onApprove: () {
               if (onApproveTool case final cb?) {
@@ -200,4 +201,11 @@ class AIMessagePartsView extends StatelessWidget {
       children: children,
     );
   }
+}
+
+/// What [call] is called on its approval card: the agent's title, or the tool's name in the app's
+/// language, or `null` for neither.
+String? _toolName(BuildContext context, AIToolCallPart call) {
+  final name = call.displayTitleText ?? AITranslations.of(context).toolName(call.name);
+  return name.isEmpty ? null : name;
 }

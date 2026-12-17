@@ -572,11 +572,16 @@ final class AIToolCallPart {
   /// [durationMs] as a [Duration].
   Duration? get duration => durationMs == null ? null : Duration(milliseconds: durationMs!);
 
-  /// [displayTitle] if non-empty, otherwise a humanized sentence-cased form of [name].
-  String get displayName {
+  /// [displayTitle] if non-empty, otherwise [name] in English words ([humanizeToolName]).
+  ///
+  /// The views show [displayTitleText], or `AITranslations.toolName` of [name] when the agent gave
+  /// the call no title, so that the name is in the app's language.
+  String get displayName => displayTitleText ?? humanizeToolName(name);
+
+  /// Non-blank [displayTitle], trimmed, or `null`.
+  String? get displayTitleText {
     final title = displayTitle?.trim();
-    if (title != null && title.isNotEmpty) return title;
-    return _humanizeToolName(name);
+    return title == null || title.isEmpty ? null : title;
   }
 
   /// Non-blank [summary], or `null`.
@@ -714,7 +719,7 @@ final class AIToolCallPart {
     };
     // Titled by what it is doing while it runs, with what it is in the detail.
     final title = call.displayTitle.trim().isNotEmpty ? call.displayTitle : null;
-    final base = title ?? _humanizeToolName(call.tool);
+    final base = title ?? humanizeToolName(call.tool);
     final progress = !call.status.isFinished && call.progress.trim().isNotEmpty
         ? call.progress
         : null;
@@ -805,7 +810,11 @@ final _camelBoundary = RegExp('([a-z0-9])([A-Z])');
 final _acronymBoundary = RegExp('([A-Z]+)([A-Z][a-z])');
 final _separators = RegExp(r'[_\-./\s]+');
 
-String _humanizeToolName(String name) {
+/// A tool's raw [name], such as `get_weather`, `searchPortfolio` or `fetch-user-profile`, as
+/// English words in sentence case: `Get weather`, `Search portfolio`, `Fetch user profile`.
+///
+/// What `DefaultAITranslations.toolName` returns.
+String humanizeToolName(String name) {
   final spaced = name
       .replaceAllMapped(_acronymBoundary, (match) => '${match[1]} ${match[2]}')
       .replaceAllMapped(_camelBoundary, (match) => '${match[1]} ${match[2]}')

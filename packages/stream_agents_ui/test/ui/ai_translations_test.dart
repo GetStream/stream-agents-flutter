@@ -43,6 +43,9 @@ class _Dutch extends DefaultAITranslations {
 
   @override
   String get connectionFailed => 'Kon de agent niet bereiken.';
+
+  @override
+  String toolName(String name) => name == 'get_weather' ? 'Weer ophalen' : super.toolName(name);
 }
 
 void main() {
@@ -100,6 +103,47 @@ void main() {
       );
 
       expect(find.byTooltip('Kopiëren'), findsOneWidget);
+    });
+
+    testWidgets("names a tool call without a title in the app's language", (tester) async {
+      Future<void> pumpCall(AIToolCallPart call, {AITranslations? scoped}) {
+        Widget view = AIToolCallView(call: call);
+        if (scoped != null) view = AITranslationsScope(translations: scoped, child: view);
+        return tester.pumpWidget(MaterialApp(home: Scaffold(body: view)));
+      }
+
+      const untitled = AIToolCallPart(
+        id: 't1',
+        name: 'get_weather',
+        status: AIToolCallStatus.completed,
+      );
+      await pumpCall(untitled);
+      expect(find.text('Get weather'), findsOneWidget);
+
+      await pumpCall(untitled, scoped: const _Dutch());
+      expect(find.text('Weer ophalen'), findsOneWidget);
+
+      // The agent's own title is shown as it wrote it.
+      await pumpCall(
+        untitled.copyWith(displayTitle: 'Checking the forecast'),
+        scoped: const _Dutch(),
+      );
+      expect(find.text('Checking the forecast'), findsOneWidget);
+      expect(find.text('Weer ophalen'), findsNothing);
+
+      // A running call without a title says what it is doing, with the tool's name under it.
+      const progress =
+          '{"type":"tool_call.progress","turn_id":"t1","tool_call_id":"c1","tool":"get_weather",'
+          '"status":"in_progress","progress":"Fetching forecast..."}';
+      var conversation = const Conversation();
+      for (final json in ['{"type":"responding","turn_id":"t1"}', progress]) {
+        conversation = conversation.apply(AgentEvent.tryParse(json)!);
+      }
+      final running = AIToolCallPart.latestAnswer(conversation, startedAt: {}).single;
+      await pumpCall(running, scoped: const _Dutch());
+      expect(find.text('Fetching forecast...'), findsOneWidget);
+      expect(find.text('Weer ophalen'), findsOneWidget);
+      expect(find.text('Get weather'), findsNothing);
     });
 
     testWidgets('a scope given other translations rebuilds the views, and the same ones do not', (

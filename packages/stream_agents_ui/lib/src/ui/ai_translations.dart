@@ -161,6 +161,10 @@ abstract class AITranslations {
   /// What a tool call without a name is called.
   String get toolCall;
 
+  /// What a tool the agent called is named when the agent gave the call no title, from the tool's
+  /// raw [name], such as `get_weather`. Return an empty text for [toolCall] to show instead.
+  String toolName(String name);
+
   /// What a running tool call's status reads as.
   String get toolRunning;
 
@@ -356,6 +360,9 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get toolCall => 'Tool call';
+
+  @override
+  String toolName(String name) => humanizeToolName(name);
 
   @override
   String get toolRunning => 'Running';

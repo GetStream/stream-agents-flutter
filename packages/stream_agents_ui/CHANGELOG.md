@@ -153,6 +153,10 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   registering client tools no longer requires wrapping them in `SessionOptions`.
 - `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
   `DefaultAITranslations`: every text the chat views draw or read out, for an app to translate.
+- `AITranslations.toolName`: what a tool call the agent gave no title is named, from the tool's raw
+  name, such as `get_weather`. The English `DefaultAITranslations` keeps the name in words
+  (`Get weather`), now public as `humanizeToolName`. `AIToolCallPart.displayTitleText` is the
+  agent's own title, or `null`.
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
   attached photo, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
