@@ -86,7 +86,7 @@ void main() {
       tester,
       components: [_box()],
       data: {'subscribe': true},
-      theme: A2UIThemeData(accent: accent),
+      theme: const A2UIThemeData(accent: accent),
     );
 
     final style = tester.widget<IconButton>(find.byType(IconButton)).style!;

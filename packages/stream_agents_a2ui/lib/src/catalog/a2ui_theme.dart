@@ -1,7 +1,8 @@
-import 'dart:ui' show lerpDouble;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
+
+part 'a2ui_theme.g.theme.dart';
 
 /// Overrides for the look of a reply's A2UI: the colors, fonts and corners its
 /// components are drawn with.
@@ -11,12 +12,20 @@ import 'package:flutter/material.dart';
 /// covers light and dark mode. Without any overrides, A2UI looks like the rest
 /// of the conversation.
 ///
+/// It is a [ThemeExtension], so an app can set it once for every reply:
+///
 /// ```dart
-/// A2UITheme(
-///   data: A2UIThemeData(accent: const Color(0xFFE65100), cornerRadius: 8),
-///   child: child,
+/// MaterialApp(
+///   theme: ThemeData(
+///     extensions: [
+///       StreamTheme.light(),
+///       const A2UIThemeData(accent: Color(0xFFE65100), cornerRadius: 8),
+///     ],
+///   ),
 /// )
 /// ```
+///
+/// An [A2UITheme] below it, and the renderer's own `theme`, are laid over it.
 ///
 /// Buttons, check boxes, fields, images and sheets are drawn with Stream's
 /// design system, which the package uses internally: around each surface its
@@ -25,12 +34,13 @@ import 'package:flutter/material.dart';
 ///
 /// [copyWith] cannot unset a field: a `null` argument keeps the current value.
 @immutable
-class A2UIThemeData with Diagnosticable {
+@ThemeExtensions(buildContextExtension: false)
+class A2UIThemeData extends ThemeExtension<A2UIThemeData> with _$A2UIThemeData {
   /// Creates an [A2UIThemeData].
   ///
   /// The [headings], when given, are the styles of headings from level 1
-  /// down, at least one. The theme keeps its own copy of them.
-  A2UIThemeData({
+  /// down.
+  const A2UIThemeData({
     this.accent,
     this.onAccent,
     this.text,
@@ -43,31 +53,11 @@ class A2UIThemeData with Diagnosticable {
     this.body,
     this.caption,
     this.label,
-    List<TextStyle>? headings,
+    this.headings,
     this.cornerRadius,
     this.buttonCornerRadius,
     this.controlCornerRadius,
-  }) : assert(headings == null || headings.isNotEmpty, 'An A2UIThemeData needs at least one heading style.'),
-       headings = headings == null ? null : List.unmodifiable(headings);
-
-  /// An [A2UIThemeData] that overrides nothing.
-  const A2UIThemeData.empty()
-    : accent = null,
-      onAccent = null,
-      text = null,
-      secondaryText = null,
-      surface = null,
-      subtleSurface = null,
-      border = null,
-      error = null,
-      warning = null,
-      body = null,
-      caption = null,
-      label = null,
-      headings = null,
-      cornerRadius = null,
-      buttonCornerRadius = null,
-      controlCornerRadius = null;
+  });
 
   /// The color of primary buttons, selected options and the active parts of
   /// controls, such as the selected tab. Defaults to the Stream theme's
@@ -117,7 +107,8 @@ class A2UIThemeData with Diagnosticable {
   /// levels: `headingLg` at the Stream theme's largest text size, then
   /// `headingLg`, `headingMd`, `headingSm`, `headingSm` again and `headingXs`.
   ///
-  /// A level deeper than it has uses the last one.
+  /// A level deeper than it has uses the last one, and an empty list is the
+  /// default.
   final List<TextStyle>? headings;
 
   /// The corner radius of cards, and of the top of sheets. Defaults to the
@@ -135,177 +126,31 @@ class A2UIThemeData with Diagnosticable {
   /// app's text input theme draws them.
   final double? controlCornerRadius;
 
-  /// Returns a copy with the given fields replaced. A `null` argument keeps the
-  /// current value.
-  A2UIThemeData copyWith({
-    Color? accent,
-    Color? onAccent,
-    Color? text,
-    Color? secondaryText,
-    Color? surface,
-    Color? subtleSurface,
-    Color? border,
-    Color? error,
-    Color? warning,
-    TextStyle? body,
-    TextStyle? caption,
-    TextStyle? label,
-    List<TextStyle>? headings,
-    double? cornerRadius,
-    double? buttonCornerRadius,
-    double? controlCornerRadius,
-  }) {
-    return A2UIThemeData(
-      accent: accent ?? this.accent,
-      onAccent: onAccent ?? this.onAccent,
-      text: text ?? this.text,
-      secondaryText: secondaryText ?? this.secondaryText,
-      surface: surface ?? this.surface,
-      subtleSurface: subtleSurface ?? this.subtleSurface,
-      border: border ?? this.border,
-      error: error ?? this.error,
-      warning: warning ?? this.warning,
-      body: body ?? this.body,
-      caption: caption ?? this.caption,
-      label: label ?? this.label,
-      headings: headings ?? this.headings,
-      cornerRadius: cornerRadius ?? this.cornerRadius,
-      buttonCornerRadius: buttonCornerRadius ?? this.buttonCornerRadius,
-      controlCornerRadius: controlCornerRadius ?? this.controlCornerRadius,
-    );
-  }
-
   /// Returns this theme with [other]'s set fields layered on top. Like every
   /// other field, a set text style replaces this one's rather than merging
   /// into it.
   A2UIThemeData merge(A2UIThemeData? other) {
     if (other == null || identical(this, other)) return this;
     return copyWith(
-      accent: other.accent,
-      onAccent: other.onAccent,
-      text: other.text,
-      secondaryText: other.secondaryText,
-      surface: other.surface,
-      subtleSurface: other.subtleSurface,
-      border: other.border,
-      error: other.error,
-      warning: other.warning,
-      body: other.body,
-      caption: other.caption,
-      label: other.label,
-      headings: other.headings,
-      cornerRadius: other.cornerRadius,
-      buttonCornerRadius: other.buttonCornerRadius,
-      controlCornerRadius: other.controlCornerRadius,
-    );
+          accent: other.accent,
+          onAccent: other.onAccent,
+          text: other.text,
+          secondaryText: other.secondaryText,
+          surface: other.surface,
+          subtleSurface: other.subtleSurface,
+          border: other.border,
+          error: other.error,
+          warning: other.warning,
+          body: other.body,
+          caption: other.caption,
+          label: other.label,
+          headings: other.headings,
+          cornerRadius: other.cornerRadius,
+          buttonCornerRadius: other.buttonCornerRadius,
+          controlCornerRadius: other.controlCornerRadius,
+        )
+        as A2UIThemeData;
   }
-
-  /// Linearly interpolates between two [A2UIThemeData]s.
-  ///
-  /// A field only one side sets switches at the midpoint, since `null` means
-  /// "use the default" rather than zero or transparent. Heading lists of the
-  /// same length are interpolated style by style; others switch too.
-  static A2UIThemeData lerp(A2UIThemeData a, A2UIThemeData b, double t) {
-    if (identical(a, b)) return a;
-    return A2UIThemeData(
-      accent: _lerpColor(a.accent, b.accent, t),
-      onAccent: _lerpColor(a.onAccent, b.onAccent, t),
-      text: _lerpColor(a.text, b.text, t),
-      secondaryText: _lerpColor(a.secondaryText, b.secondaryText, t),
-      surface: _lerpColor(a.surface, b.surface, t),
-      subtleSurface: _lerpColor(a.subtleSurface, b.subtleSurface, t),
-      border: _lerpColor(a.border, b.border, t),
-      error: _lerpColor(a.error, b.error, t),
-      warning: _lerpColor(a.warning, b.warning, t),
-      body: _lerpStyle(a.body, b.body, t),
-      caption: _lerpStyle(a.caption, b.caption, t),
-      label: _lerpStyle(a.label, b.label, t),
-      headings: _lerpHeadings(a.headings, b.headings, t),
-      cornerRadius: _lerpDouble(a.cornerRadius, b.cornerRadius, t),
-      buttonCornerRadius: _lerpDouble(a.buttonCornerRadius, b.buttonCornerRadius, t),
-      controlCornerRadius: _lerpDouble(a.controlCornerRadius, b.controlCornerRadius, t),
-    );
-  }
-
-  static T? _swap<T>(T? a, T? b, double t) => t < 0.5 ? a : b;
-
-  static Color? _lerpColor(Color? a, Color? b, double t) =>
-      a != null && b != null ? Color.lerp(a, b, t) : _swap(a, b, t);
-
-  static TextStyle? _lerpStyle(TextStyle? a, TextStyle? b, double t) =>
-      a != null && b != null ? TextStyle.lerp(a, b, t) : _swap(a, b, t);
-
-  static double? _lerpDouble(double? a, double? b, double t) =>
-      a != null && b != null ? lerpDouble(a, b, t) : _swap(a, b, t);
-
-  static List<TextStyle>? _lerpHeadings(List<TextStyle>? a, List<TextStyle>? b, double t) {
-    if (a == null || b == null || a.length != b.length) return _swap(a, b, t);
-    return [for (var i = 0; i < a.length; i++) TextStyle.lerp(a[i], b[i], t)!];
-  }
-
-  @override
-  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-    super.debugFillProperties(properties);
-    properties
-      ..add(ColorProperty('accent', accent, defaultValue: null))
-      ..add(ColorProperty('onAccent', onAccent, defaultValue: null))
-      ..add(ColorProperty('text', text, defaultValue: null))
-      ..add(ColorProperty('secondaryText', secondaryText, defaultValue: null))
-      ..add(ColorProperty('surface', surface, defaultValue: null))
-      ..add(ColorProperty('subtleSurface', subtleSurface, defaultValue: null))
-      ..add(ColorProperty('border', border, defaultValue: null))
-      ..add(ColorProperty('error', error, defaultValue: null))
-      ..add(ColorProperty('warning', warning, defaultValue: null))
-      ..add(DiagnosticsProperty<TextStyle>('body', body, defaultValue: null))
-      ..add(DiagnosticsProperty<TextStyle>('caption', caption, defaultValue: null))
-      ..add(DiagnosticsProperty<TextStyle>('label', label, defaultValue: null))
-      ..add(IterableProperty<TextStyle>('headings', headings, defaultValue: null))
-      ..add(DoubleProperty('cornerRadius', cornerRadius, defaultValue: null))
-      ..add(DoubleProperty('buttonCornerRadius', buttonCornerRadius, defaultValue: null))
-      ..add(DoubleProperty('controlCornerRadius', controlCornerRadius, defaultValue: null));
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is A2UIThemeData &&
-        other.accent == accent &&
-        other.onAccent == onAccent &&
-        other.text == text &&
-        other.secondaryText == secondaryText &&
-        other.surface == surface &&
-        other.subtleSurface == subtleSurface &&
-        other.border == border &&
-        other.error == error &&
-        other.warning == warning &&
-        other.body == body &&
-        other.caption == caption &&
-        other.label == label &&
-        listEquals(other.headings, headings) &&
-        other.cornerRadius == cornerRadius &&
-        other.buttonCornerRadius == buttonCornerRadius &&
-        other.controlCornerRadius == controlCornerRadius;
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    accent,
-    onAccent,
-    text,
-    secondaryText,
-    surface,
-    subtleSurface,
-    border,
-    error,
-    warning,
-    body,
-    caption,
-    label,
-    headings == null ? null : Object.hashAll(headings!),
-    cornerRadius,
-    buttonCornerRadius,
-    controlCornerRadius,
-  );
 }
 
 /// Overrides the A2UI theme for the widgets below it.
@@ -338,10 +183,11 @@ class A2UITheme extends InheritedTheme {
   /// The overrides applied to the subtree.
   final A2UIThemeData data;
 
-  /// The A2UI theme at [context]: the overrides of the nearest [A2UITheme].
+  /// The A2UI theme at [context]: the nearest [A2UITheme]'s overrides laid
+  /// over the [A2UIThemeData] registered on the nearest [Theme].
   ///
-  /// Never `null`; with no [A2UITheme] above, every field is `null` and takes
-  /// its default. A builder of a surface's catalog reads the theme the surface
+  /// Never `null`; with neither, every field is `null` and takes its
+  /// default. A builder of a surface's catalog reads the theme the surface
   /// is drawn with, and resolves the fields it leaves unset from the Stream
   /// theme, as the basic components do:
   ///
@@ -349,7 +195,8 @@ class A2UITheme extends InheritedTheme {
   /// final border = A2UITheme.of(context).border ?? context.streamColorScheme.borderDefault;
   /// ```
   static A2UIThemeData of(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<A2UITheme>()?.data ?? const A2UIThemeData.empty();
+    final registered = Theme.of(context).extension<A2UIThemeData>() ?? const A2UIThemeData();
+    return registered.merge(context.dependOnInheritedWidgetOfExactType<A2UITheme>()?.data);
   }
 
   @override

@@ -8,7 +8,7 @@ import 'package:stream_core_flutter/core.dart';
 // maps; a value the theme sets wins.
 void main() {
   test('a value the theme sets wins over the Stream token', () {
-    final theme = A2UIResolvedTheme.fromData(A2UIThemeData(accent: const Color(0xFFE65100), cornerRadius: 3), _light());
+    final theme = A2UIResolvedTheme.fromData(const A2UIThemeData(accent: Color(0xFFE65100), cornerRadius: 3), _light());
 
     expect((theme.accent, theme.cornerRadius), (const Color(0xFFE65100), 3.0));
   });
@@ -16,7 +16,7 @@ void main() {
   test('heading styles the theme sets win over the Stream ones', () {
     const style = TextStyle(fontSize: 40);
 
-    expect(A2UIResolvedTheme.fromData(A2UIThemeData(headings: const [style]), _light()).headings, [style]);
+    expect(A2UIResolvedTheme.fromData(const A2UIThemeData(headings: [style]), _light()).headings, [style]);
   });
 
   test('heading 1 is the first heading style', () {
@@ -49,10 +49,10 @@ void main() {
       MaterialApp(
         theme: ThemeData(extensions: [StreamTheme.light()]),
         home: A2UITheme(
-          data: A2UIThemeData(accent: const Color(0xFF000001), cornerRadius: 3),
+          data: const A2UIThemeData(accent: Color(0xFF000001), cornerRadius: 3),
           child: Builder(
             builder: (context) {
-              theme = A2UIResolvedTheme.resolve(context, override: A2UIThemeData(cornerRadius: 5));
+              theme = A2UIResolvedTheme.resolve(context, override: const A2UIThemeData(cornerRadius: 5));
               return const SizedBox();
             },
           ),
@@ -243,7 +243,7 @@ void main() {
   });
 }
 
-A2UIResolvedTheme _resolve(StreamTheme stream) => A2UIResolvedTheme.fromData(const A2UIThemeData.empty(), stream);
+A2UIResolvedTheme _resolve(StreamTheme stream) => A2UIResolvedTheme.fromData(const A2UIThemeData(), stream);
 
 StreamTheme _light() => StreamTheme.light();
 

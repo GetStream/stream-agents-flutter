@@ -248,7 +248,7 @@ void main() {
   });
 
   testWidgets("a primary button is drawn in a custom theme's accent", (tester) async {
-    final theme = A2UIThemeData(accent: const Color(0xFFE65100));
+    const theme = A2UIThemeData(accent: Color(0xFFE65100));
     await pumpSurface(
       tester,
       components: _button(variant: 'primary'),

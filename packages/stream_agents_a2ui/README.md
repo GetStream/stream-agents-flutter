@@ -148,20 +148,30 @@ brand and light and dark mode with no setup: `accentPrimary` is the accent, `tex
 colors, text styles, spacing and corner radii are its tokens. An app without a `StreamTheme` gets the design system's
 defaults for its brightness.
 
-Override any value with an `A2UIThemeData`; what you leave unset still comes from the `StreamTheme`.
+Override any value with an `A2UIThemeData`; what you leave unset still comes from the `StreamTheme`. It is a
+`ThemeExtension`, so set it once on your app's theme, next to the `StreamTheme`:
 
 ```dart
-final renderer = A2UIRenderer(theme: A2UIThemeData(accent: const Color(0xFFE65100), cornerRadius: 8));
+MaterialApp(
+  theme: ThemeData(
+    extensions: [
+      StreamTheme.light(),
+      const A2UIThemeData(accent: Color(0xFFE65100), cornerRadius: 8),
+    ],
+  ),
+)
 ```
 
-A value that depends on the context goes in an `A2UITheme` above the conversation, which is read each time a reply
-builds. `A2UITheme.merge` layers over an enclosing one:
+An `A2UITheme` above the conversation is laid over it, for a value that depends on where the conversation shows, and
+`A2UITheme.merge` layers over an enclosing one. The renderer's own `theme` is laid over both:
 
 ```dart
 A2UITheme(
-  data: A2UIThemeData(cornerRadius: 8),
+  data: const A2UIThemeData(cornerRadius: 8),
   child: AgentSessionView(controller: controller, ui: ui),
 )
+
+final renderer = A2UIRenderer(theme: const A2UIThemeData(accent: Color(0xFFE65100)));
 ```
 
 Buttons, fields, check boxes, images and sheets are Stream's design system components, drawn with this theme. To

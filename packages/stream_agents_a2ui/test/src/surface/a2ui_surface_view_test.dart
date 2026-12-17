@@ -151,7 +151,7 @@ void main() {
       components: [
         {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
       ],
-      theme: A2UIThemeData(text: const Color(0xFF123456)),
+      theme: const A2UIThemeData(text: Color(0xFF123456)),
     );
 
     expect(_colorOf(tester, 'Ohrid'), const Color(0xFF123456));
@@ -163,7 +163,7 @@ void main() {
       components: [
         {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
       ],
-      theme: A2UIThemeData(cornerRadius: 3),
+      theme: const A2UIThemeData(cornerRadius: 3),
       brightness: Brightness.dark,
     );
 
@@ -207,7 +207,7 @@ void main() {
       components: [
         {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
       ],
-      theme: A2UIThemeData(text: const Color(0xFF123456)),
+      theme: const A2UIThemeData(text: Color(0xFF123456)),
       streamTheme: StreamTheme(colorScheme: StreamColorScheme.light(textPrimary: const Color(0xFF654321))),
     );
 
@@ -224,7 +224,7 @@ void main() {
     ]);
     await tester.pumpWidget(
       A2UITheme(
-        data: A2UIThemeData(text: const Color(0xFF654321)),
+        data: const A2UIThemeData(text: Color(0xFF654321)),
         child: surfaceApp(processor.surface('s')!),
       ),
     );

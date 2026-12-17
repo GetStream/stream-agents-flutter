@@ -26,7 +26,7 @@ void main() {
 
     // The Stream theme as the surface reads it, with the app's font.
     final stream = StreamTheme.of(tester.element(find.byType(A2UISurfaceView)));
-    final theme = A2UIResolvedTheme.fromData(const A2UIThemeData.empty(), stream);
+    final theme = A2UIResolvedTheme.fromData(const A2UIThemeData(), stream);
     expect(tester.widget<Text>(find.text('Episode 12')).style, theme.caption.copyWith(color: theme.text));
   });
 

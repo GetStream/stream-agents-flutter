@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/src/catalog/a2ui_theme.dart';
 
@@ -14,88 +14,98 @@ final _fields =
     >[
       (
         name: 'accent',
-        one: () => A2UIThemeData(accent: _a),
-        other: () => A2UIThemeData(accent: _b),
+        one: () => const A2UIThemeData(accent: _a),
+        other: () => const A2UIThemeData(accent: _b),
         read: (t) => t.accent,
       ),
       (
         name: 'onAccent',
-        one: () => A2UIThemeData(onAccent: _a),
-        other: () => A2UIThemeData(onAccent: _b),
+        one: () => const A2UIThemeData(onAccent: _a),
+        other: () => const A2UIThemeData(onAccent: _b),
         read: (t) => t.onAccent,
       ),
-      (name: 'text', one: () => A2UIThemeData(text: _a), other: () => A2UIThemeData(text: _b), read: (t) => t.text),
+      (
+        name: 'text',
+        one: () => const A2UIThemeData(text: _a),
+        other: () => const A2UIThemeData(text: _b),
+        read: (t) => t.text,
+      ),
       (
         name: 'secondaryText',
-        one: () => A2UIThemeData(secondaryText: _a),
-        other: () => A2UIThemeData(secondaryText: _b),
+        one: () => const A2UIThemeData(secondaryText: _a),
+        other: () => const A2UIThemeData(secondaryText: _b),
         read: (t) => t.secondaryText,
       ),
       (
         name: 'surface',
-        one: () => A2UIThemeData(surface: _a),
-        other: () => A2UIThemeData(surface: _b),
+        one: () => const A2UIThemeData(surface: _a),
+        other: () => const A2UIThemeData(surface: _b),
         read: (t) => t.surface,
       ),
       (
         name: 'subtleSurface',
-        one: () => A2UIThemeData(subtleSurface: _a),
-        other: () => A2UIThemeData(subtleSurface: _b),
+        one: () => const A2UIThemeData(subtleSurface: _a),
+        other: () => const A2UIThemeData(subtleSurface: _b),
         read: (t) => t.subtleSurface,
       ),
       (
         name: 'border',
-        one: () => A2UIThemeData(border: _a),
-        other: () => A2UIThemeData(border: _b),
+        one: () => const A2UIThemeData(border: _a),
+        other: () => const A2UIThemeData(border: _b),
         read: (t) => t.border,
       ),
-      (name: 'error', one: () => A2UIThemeData(error: _a), other: () => A2UIThemeData(error: _b), read: (t) => t.error),
+      (
+        name: 'error',
+        one: () => const A2UIThemeData(error: _a),
+        other: () => const A2UIThemeData(error: _b),
+        read: (t) => t.error,
+      ),
       (
         name: 'warning',
-        one: () => A2UIThemeData(warning: _a),
-        other: () => A2UIThemeData(warning: _b),
+        one: () => const A2UIThemeData(warning: _a),
+        other: () => const A2UIThemeData(warning: _b),
         read: (t) => t.warning,
       ),
       (
         name: 'body',
-        one: () => A2UIThemeData(body: _small),
-        other: () => A2UIThemeData(body: _large),
+        one: () => const A2UIThemeData(body: _small),
+        other: () => const A2UIThemeData(body: _large),
         read: (t) => t.body,
       ),
       (
         name: 'caption',
-        one: () => A2UIThemeData(caption: _small),
-        other: () => A2UIThemeData(caption: _large),
+        one: () => const A2UIThemeData(caption: _small),
+        other: () => const A2UIThemeData(caption: _large),
         read: (t) => t.caption,
       ),
       (
         name: 'label',
-        one: () => A2UIThemeData(label: _small),
-        other: () => A2UIThemeData(label: _large),
+        one: () => const A2UIThemeData(label: _small),
+        other: () => const A2UIThemeData(label: _large),
         read: (t) => t.label,
       ),
       (
         name: 'headings',
-        one: () => A2UIThemeData(headings: const [_small]),
-        other: () => A2UIThemeData(headings: const [_large]),
+        one: () => const A2UIThemeData(headings: [_small]),
+        other: () => const A2UIThemeData(headings: [_large]),
         read: (t) => t.headings,
       ),
       (
         name: 'cornerRadius',
-        one: () => A2UIThemeData(cornerRadius: 2),
-        other: () => A2UIThemeData(cornerRadius: 4),
+        one: () => const A2UIThemeData(cornerRadius: 2),
+        other: () => const A2UIThemeData(cornerRadius: 4),
         read: (t) => t.cornerRadius,
       ),
       (
         name: 'buttonCornerRadius',
-        one: () => A2UIThemeData(buttonCornerRadius: 2),
-        other: () => A2UIThemeData(buttonCornerRadius: 4),
+        one: () => const A2UIThemeData(buttonCornerRadius: 2),
+        other: () => const A2UIThemeData(buttonCornerRadius: 4),
         read: (t) => t.buttonCornerRadius,
       ),
       (
         name: 'controlCornerRadius',
-        one: () => A2UIThemeData(controlCornerRadius: 2),
-        other: () => A2UIThemeData(controlCornerRadius: 4),
+        one: () => const A2UIThemeData(controlCornerRadius: 2),
+        other: () => const A2UIThemeData(controlCornerRadius: 4),
         read: (t) => t.controlCornerRadius,
       ),
     ];
@@ -112,11 +122,11 @@ void main() {
     });
 
     test("merge keeps the ${field.name} when the other theme doesn't set it", () {
-      expect(field.read(field.one().merge(const A2UIThemeData.empty())), field.read(field.one()));
+      expect(field.read(field.one().merge(const A2UIThemeData())), field.read(field.one()));
     });
 
     test('copyWith of nothing keeps the ${field.name}', () {
-      expect(field.read(field.one().copyWith()), field.read(field.one()));
+      expect(field.read(field.one().copyWith() as A2UIThemeData), field.read(field.one()));
     });
 
     test('themes with another ${field.name} are not equal', () {
@@ -126,107 +136,84 @@ void main() {
     test('themes with another ${field.name} have another hash code', () {
       expect(field.one().hashCode, isNot(field.other().hashCode));
     });
-
-    test('lerp switches the ${field.name} only one theme sets at the midpoint', () {
-      const empty = A2UIThemeData.empty();
-      expect(field.read(A2UIThemeData.lerp(field.one(), empty, 0.4)), field.read(field.one()));
-      expect(field.read(A2UIThemeData.lerp(field.one(), empty, 0.6)), isNull);
-    });
   }
 
   test('merge with null is the theme itself', () {
-    final theme = A2UIThemeData(accent: _a);
+    const theme = A2UIThemeData(accent: _a);
 
     expect(theme.merge(null), same(theme));
   });
 
   test('an empty theme sets nothing', () {
-    expect(const A2UIThemeData.empty(), A2UIThemeData());
+    expect(const A2UIThemeData(), const A2UIThemeData());
   });
 
   test('lerp blends colors both themes set', () {
-    final blended = A2UIThemeData.lerp(A2UIThemeData(accent: _a), A2UIThemeData(accent: _b), 0.5);
+    final blended = _lerp(const A2UIThemeData(accent: _a), const A2UIThemeData(accent: _b), 0.5);
 
     expect(blended.accent, Color.lerp(_a, _b, 0.5));
   });
 
   test('lerp blends radii both themes set', () {
-    final blended = A2UIThemeData.lerp(A2UIThemeData(cornerRadius: 2), A2UIThemeData(cornerRadius: 4), 0.5);
+    final blended = _lerp(const A2UIThemeData(cornerRadius: 2), const A2UIThemeData(cornerRadius: 4), 0.5);
 
     expect(blended.cornerRadius, 3);
-  });
-
-  test('lerp blends heading lists of the same length style by style', () {
-    final blended = A2UIThemeData.lerp(
-      A2UIThemeData(headings: const [_small]),
-      A2UIThemeData(headings: const [_large]),
-      0.5,
-    );
-
-    expect(blended.headings!.single.fontSize, 15);
-  });
-
-  test('a theme with no heading styles asserts', () {
-    expect(() => A2UIThemeData(headings: const []), throwsAssertionError);
-  });
-
-  test('changing the heading styles a theme was made with leaves the theme as it was', () {
-    final headings = [_small];
-    final theme = A2UIThemeData(headings: headings);
-    headings[0] = _large;
-
-    expect(theme.headings, [_small]);
-  });
-
-  test("a theme's heading styles can't be changed", () {
-    expect(() => A2UIThemeData(headings: const [_small]).headings![0] = _large, throwsUnsupportedError);
-  });
-
-  test('themes with equal heading lists in different list objects are equal and hash alike', () {
-    final one = A2UIThemeData(headings: List.of(const [_small]));
-    final other = A2UIThemeData(headings: List.of(const [_small]));
-
-    expect(one, other);
-    expect(one.hashCode, other.hashCode);
   });
 
   testWidgets('of gives an empty theme with no A2UITheme above', (tester) async {
     late A2UIThemeData read;
     await tester.pumpWidget(Builder(builder: (context) => _read(context, (theme) => read = theme)));
 
-    expect(read, const A2UIThemeData.empty());
+    expect(read, const A2UIThemeData());
   });
 
   testWidgets('of gives the nearest A2UITheme', (tester) async {
     late A2UIThemeData read;
     await tester.pumpWidget(
       A2UITheme(
-        data: A2UIThemeData(accent: _a),
+        data: const A2UIThemeData(accent: _a),
         child: A2UITheme(
-          data: A2UIThemeData(cornerRadius: 4),
+          data: const A2UIThemeData(cornerRadius: 4),
           child: Builder(builder: (context) => _read(context, (theme) => read = theme)),
         ),
       ),
     );
 
-    expect(read, A2UIThemeData(cornerRadius: 4));
+    expect(read, const A2UIThemeData(cornerRadius: 4));
+  });
+
+  testWidgets("of lays the nearest A2UITheme over the theme registered on the app's Theme", (tester) async {
+    late A2UIThemeData read;
+    await tester.pumpWidget(
+      Theme(
+        data: ThemeData(extensions: const [A2UIThemeData(accent: _a, cornerRadius: 2)]),
+        child: A2UITheme(
+          data: const A2UIThemeData(cornerRadius: 4),
+          child: Builder(builder: (context) => _read(context, (theme) => read = theme)),
+        ),
+      ),
+    );
+
+    expect(read, const A2UIThemeData(accent: _a, cornerRadius: 4));
   });
 
   testWidgets('merge layers over the enclosing A2UITheme', (tester) async {
     late A2UIThemeData read;
     await tester.pumpWidget(
       A2UITheme(
-        data: A2UIThemeData(accent: _a),
+        data: const A2UIThemeData(accent: _a),
         child: A2UITheme.merge(
-          data: A2UIThemeData(cornerRadius: 4),
+          data: const A2UIThemeData(cornerRadius: 4),
           child: Builder(builder: (context) => _read(context, (theme) => read = theme)),
         ),
       ),
     );
 
-    expect(read, A2UIThemeData(accent: _a, cornerRadius: 4));
+    expect(read, const A2UIThemeData(accent: _a, cornerRadius: 4));
   });
 }
+
+A2UIThemeData _lerp(A2UIThemeData a, A2UIThemeData b, double t) => a.lerp(b, t) as A2UIThemeData;
 
 Widget _read(BuildContext context, void Function(A2UIThemeData theme) onRead) {
   onRead(A2UITheme.of(context));

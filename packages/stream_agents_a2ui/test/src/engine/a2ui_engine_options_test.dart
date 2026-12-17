@@ -62,7 +62,7 @@ void main() {
   });
 
   testWidgets("a reply is drawn with the renderer's theme", (tester) async {
-    final theme = A2UIThemeData(text: const Color(0xFF00FF00));
+    const theme = A2UIThemeData(text: Color(0xFF00FF00));
 
     await pumpReplies(
       tester,
