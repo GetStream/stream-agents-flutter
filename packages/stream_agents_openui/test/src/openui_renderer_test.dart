@@ -487,6 +487,54 @@ void main() {
       expect([for (final call in host.calls) (call.name, call.userInitiated)], [('list', false), ('save', true)]);
     });
 
+    testWidgets("a query doesn't run a tool that isn't read-only, and a mutation runs it as the person asks", (
+      tester,
+    ) async {
+      var bookings = 0;
+      final errors = <OpenUIError>[];
+      final book = AgentTool(
+        name: 'book',
+        description: 'Books',
+        run: (_) async {
+          bookings += 1;
+          return 'true';
+        },
+      );
+      final host = AIUIHost(
+        renderers: [OpenUIRenderer(library: OpenUILibrary.standard, onError: (error, _) => errors.add(error))],
+        tools: [book],
+        send: (_) async {},
+      );
+      addTearDown(host.dispose);
+      const program =
+          'q = Query("book", {}, [])\nm = Mutation("book", {})\nroot = Stack([Button("Book", Action([@Run(m)]))])';
+
+      await tester.pumpWidget(testApp(AIUIView(host: host, document: _doc(program), messageId: 'r1')));
+      await tester.pump(const Duration(seconds: 1));
+      expect(bookings, 0);
+      expect([for (final error in errors) error.code], [OpenUIErrorCode.toolError]);
+
+      await tester.tap(find.text('Book'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(bookings, 1);
+    });
+
+    testWidgets('a reply removed while its query starts never runs the tool', (tester) async {
+      final host = _Host(tools: {'list': (_) => <Object?>[]});
+      final engine = OpenUIRenderer().makeEngine(host);
+      addTearDown(engine.dispose);
+
+      await tester.pumpWidget(
+        testApp(engine.view(_doc('q = Query("list", {}, [])\nroot = Card([CardHeader("A")])'), 'r1')!),
+      );
+      // Runs in the frame the reply shows in, after its query starts.
+      SchedulerBinding.instance.addPostFrameCallback((_) => engine.remove('r1'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(host.calls, isEmpty);
+    });
+
     testWidgets("a tool's arguments carry whole numbers as ints", (tester) async {
       final host = _Host(tools: {'save': (_) => true});
       final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(host);

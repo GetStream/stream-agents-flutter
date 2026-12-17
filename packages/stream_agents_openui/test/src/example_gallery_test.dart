@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_openui/src/chart/chart_view.dart';
+import 'package:stream_agents_openui/src/view/openui_view.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
@@ -59,7 +60,8 @@ void main() {
 
       expect(problems, isEmpty);
       expect(errors, isEmpty);
-      expect(find.byType(AIUIView), findsOneWidget);
+      expect(find.byType(OpenUIView), findsOneWidget);
+      expect(find.descendant(of: find.byType(OpenUIView), matching: find.byType(RichText)), findsWidgets);
       if (file.path.endsWith('06_charts.oui')) expect(find.byType(ChartView), findsNWidgets(10));
     });
   }
