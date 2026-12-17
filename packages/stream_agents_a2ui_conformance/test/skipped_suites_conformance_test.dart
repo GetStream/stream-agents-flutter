@@ -8,7 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'a2ui_conformance.dart';
 
 const _earlierVersions = 'Earlier versions of A2UI: this package reads A2UI 1.0.';
-const _drawn = 'About drawn components, which this package does not draw yet.';
+// The package draws every component, but its conformance harness drives the
+// processor without drawing; the package's own widget tests cover what is drawn.
+const _drawn =
+    "Checks a framework adapter's drawn tree, which this harness doesn't build: it drives the processor without "
+    'drawing.';
 
 // The vendored suites this package doesn't run, each with the reason.
 const _skipped = {
@@ -21,7 +25,9 @@ const _skipped = {
   'catalog': 'Reads and writes catalog documents; this package builds its catalogs in code.',
   'multi_catalog': 'Picks a catalog per component and function call; this package names one catalog per surface.',
   'node_resolution': 'Its fixtures draw from the A2UI 0.9.1 basic catalog, which this package does not read.',
-  'accessibility': _drawn,
+  'accessibility':
+      "Checks a drawn accessibility tree with axe-core, a web tool, which this harness doesn't build: it drives the "
+      'processor without drawing.',
   'adapter_conformance': _drawn,
   'message_processor_scaling': "Compares how long processing takes, and this package's tests don't measure time.",
 };
