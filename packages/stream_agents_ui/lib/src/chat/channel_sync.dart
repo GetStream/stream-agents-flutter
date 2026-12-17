@@ -110,8 +110,8 @@ final class AIChannelSync {
     await _channel?.loadOlderMessages();
   }
 
-  /// Answers a tool call approval from either the agent's channel message ([SessionChat.shownToolCall])
-  /// or [AgentSession.approvals].
+  /// Answers a tool call approval from either the agent's channel message
+  /// ([SessionChat.shownToolCall]) or [AgentSession.approvals].
   void decideTool(String toolCallId, {required bool allowed, String summary = ''}) {
     final shown = session.shownToolCall(_channel?.state.messages ?? const [], toolCallId);
     if (shown != null) {

@@ -367,7 +367,8 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Tries again on [error]: sends again a question that failed to send, loads again older
   /// messages that failed to load, opens a session that failed to open, dropped or is offline,
-  /// and opens again the channel of a conversation that stopped following. An error trying again cannot help with ([canRetry] false) is dismissed instead.
+  /// and opens again the channel of a conversation that stopped following. An error trying again
+  /// cannot help with ([canRetry] false) is dismissed instead.
   Future<void> retry() async {
     if (_closed || _disposed) return;
     if (!canRetry) {

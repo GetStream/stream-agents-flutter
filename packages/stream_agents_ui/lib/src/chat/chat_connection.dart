@@ -74,8 +74,9 @@ bool isRefusal(StreamApiException refused) =>
 ///
 /// It reads and never writes: a question goes through the router, which writes both sides of a
 /// conversation. One socket, opened on `/api/v2/connect` with the token in its first frame and
-/// never in its address, kept alive by health checks, and opened again when it drops. Built by `Backend.shared('chat', ...)`, so every session
-/// shares it and signing out or another user disposes it.
+/// never in its address, kept alive by health checks, and opened again when it drops. Built by
+/// `Backend.shared('chat', ...)`, so every session shares it and signing out or another user
+/// disposes it.
 @internal
 final class ChatConnection {
   ChatConnection._(this._chatUrl, this._apiKey, this._user, this._tokens) {
