@@ -52,7 +52,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
-  http: ^1.6.0
+  http: ^1.7.0
   # The fake speech recognizer the tests put behind the composer's dictation.
   plugin_platform_interface: ^2.1.8
   speech_to_text_platform_interface: ^2.5.0
