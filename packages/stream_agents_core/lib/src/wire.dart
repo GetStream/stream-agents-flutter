@@ -49,11 +49,10 @@ final class HttpWire implements Wire {
   }) async {
     final anonymously = operation == 'createGuestUser' && backend.anonymous;
     final encoded = body == null ? null : jsonEncode(body);
-    // Read before the first attempt, which takes its token for this same user before it
+    // Read before the first try, which takes its token for this same user before it
     // awaits anything: a refusal is sent again only while they are still the one set.
     final sentFor = backend.user?.id;
-    final base = backend.routerUrl;
-    var response = await _attempt(
+    Future<http.Response> sendOnceTo(Uri base) => _sendOnce(
       method,
       path,
       operation: operation,
@@ -62,41 +61,14 @@ final class HttpWire implements Wire {
       anonymously: anonymously,
       base: base,
     );
-    // An app kept in one geography whose request came in through another is refused before the
-    // router does anything, naming the app's region: the request is sent there once, and the
-    // region kept for every request and socket after it once it takes one. Only from the nearest
-    // region, and only to a region's URL, since the request carries the user's token.
-    if (base == Backend.defaultUrl && _wrongRegion(response)) {
-      final named = Backend.regionNamed(response.headers['stream-region-url']);
-      if (named != null) {
-        response = await _attempt(
-          method,
-          path,
-          operation: operation,
-          query: query,
-          body: encoded,
-          anonymously: anonymously,
-          base: named,
-        );
-        if (!_wrongRegion(response)) {
-          backend.region = named;
-        }
-      }
-    }
+    var response = await _sendFollowingRegion(sendOnceTo);
     if (anonymously && response.statusCode == 401) {
       throw const ConfigurationException(_anonymousGuestRefused);
     }
     if (!anonymously &&
         response.statusCode == 401 &&
         expireBackendToken(backend, response.request!.headers, sentFor: sentFor)) {
-      response = await _attempt(
-        method,
-        path,
-        operation: operation,
-        query: query,
-        body: encoded,
-        anonymously: false,
-      );
+      response = await _sendFollowingRegion(sendOnceTo);
     }
     if (response.statusCode < 200 || response.statusCode > 299) {
       throw _refusalOf(response, operation);
@@ -113,14 +85,41 @@ final class HttpWire implements Wire {
     }
   }
 
-  Future<http.Response> _attempt(
+  /// Sends a request with [sendOnceTo] to [Backend.routerUrl], and once more to the app's region
+  /// when the hosted router refuses it with a 403 `wrong_region`.
+  ///
+  /// An app kept in one geography whose request came in through another is refused before the
+  /// router does anything, naming the app's region: the request is sent there once, and the
+  /// region kept for every request and socket after it once it takes one. Only from the nearest
+  /// region, and only to a region's URL, since the request carries the user's token. A request
+  /// tried again with a fresh token goes through here too, so it is followed whichever the
+  /// router checks first.
+  Future<http.Response> _sendFollowingRegion(
+    Future<http.Response> Function(Uri base) sendOnceTo,
+  ) async {
+    final base = backend.routerUrl;
+    final response = await sendOnceTo(base);
+    final named = base == Backend.defaultUrl && _wrongRegion(response)
+        ? Backend.regionNamed(response.headers['stream-region-url'])
+        : null;
+    if (named == null) {
+      return response;
+    }
+    final moved = await sendOnceTo(named);
+    if (!_wrongRegion(moved)) {
+      backend.region = named;
+    }
+    return moved;
+  }
+
+  Future<http.Response> _sendOnce(
     String method,
     String path, {
     required String operation,
     required Map<String, String?> query,
     required String? body,
     required bool anonymously,
-    Uri? base,
+    required Uri base,
   }) async {
     // A redirect is answered as the refusal it is rather than followed, so the credential
     // never goes to another origin.

@@ -46,6 +46,25 @@ void main() {
     expect((await backend.socketUri('/v1/agents/sessions/s1/events')).host, _usEast);
   });
 
+  test('a request retried with a new token follows the wrong_region refusal', () async {
+    var tries = 0;
+    final router = _HostedRouter(
+      (host) => switch (tries++) {
+        0 => _refusal('', status: 401, code: 'unauthenticated'),
+        1 => _refusal('https://$_usEast'),
+        _ => _configs(),
+      },
+    );
+    var tokens = 0;
+    final backend = Backend(apiKey: 'key', httpClient: router)
+      ..setUser(const StreamUser(id: 'ada'), token: () async => 'token${tokens++}');
+    final wire = HttpWire(backend, router);
+
+    await listConfigs(wire);
+    expect(router.asked.map((url) => url.host), [_nearest, _nearest, _usEast]);
+    expect(backend.routerUrl, Uri.parse('https://$_usEast'));
+  });
+
   test('a backend set to a region gets the refusal back', () async {
     final router = _HostedRouter((_) => _refusal('https://$_usEast'));
     final (_, wire) = app(router, url: Backend.regionUrl('europe-west4'));
