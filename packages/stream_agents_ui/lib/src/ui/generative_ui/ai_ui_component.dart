@@ -87,7 +87,9 @@ abstract class AIUIComponent<T> {
   /// [FlutterError.onError].
   ///
   /// The widget is wrapped in an [AIUIEntrance], so it animates in when it
-  /// appears. Renderers call this to place a component.
+  /// appears. Renderers call this to place a component. A renderer that reads
+  /// the arguments and handles their errors itself instead passes [build]
+  /// exactly what [readArguments] returned.
   Widget? view(Map<String, Object?> arguments, AIUIComponentContext context) {
     final T read;
     try {

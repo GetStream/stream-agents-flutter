@@ -55,12 +55,13 @@ final class AIUIComponentDefinition {
   /// `events` read as none. Parameters that aren't listed in `x-order` are
   /// sorted by name.
   ///
-  /// Unlike reading a message's UI, which takes what the agent sends at
-  /// runtime and never throws, this is strict: a definition ships with the app,
-  /// so a mistake in it should fail early. It throws a [FormatException] when
-  /// the definition or one of its events has no name, when `description` isn't
-  /// a string, when `parameters` isn't an object, or when `events` isn't an
-  /// array of objects.
+  /// It throws a [FormatException] when the definition or one of its events
+  /// has no name, when `description` isn't a string, when `parameters` isn't
+  /// an object, or when `events` isn't an array of objects.
+  ///
+  /// Inside `parameters` it is lenient, as JSON Schema readers are: a
+  /// parameter whose schema isn't an object is skipped, and a `required` or
+  /// `x-order` that isn't an array is ignored.
   ///
   /// The definition keeps a copy of [json], so later changes to [json] don't
   /// affect it.

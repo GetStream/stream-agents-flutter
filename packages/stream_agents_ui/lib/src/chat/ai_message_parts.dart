@@ -96,19 +96,21 @@ AIUIPart? uiPartFromCustomData(Map<String, Object?> customData) {
   if (raw == null) return null;
   final fields = deepUnmodifiableJson(raw);
   if (fields is! Map<String, Object?>) {
-    _reportUIIssue('ai_ui: ignored, expected an object but got ${raw.runtimeType}.');
+    reportPartIssueOnce('ai_ui: ignored, expected an object but got ${raw.runtimeType}.');
     return null;
   }
   final format = fields['format'];
   if (format is! String || format.trim().isEmpty) {
-    _reportUIIssue('ai_ui: ignored, it names no `format` (got "$format").');
+    reportPartIssueOnce('ai_ui: ignored, it names no `format` (got "$format").');
     return null;
   }
   final value = fields['content'];
   if (value == null) return null;
   // A field newer than this SDK can lay its UI out differently.
   if (fields['v'] case final num v when v > _uiSupportedVersion) {
-    _reportUIIssue('ai_ui: ignored `v` $v, newer than the $_uiSupportedVersion this SDK reads.');
+    reportPartIssueOnce(
+      'ai_ui: ignored `v` $v, newer than the $_uiSupportedVersion this SDK reads.',
+    );
     return null;
   }
   final String content;
@@ -119,7 +121,7 @@ AIUIPart? uiPartFromCustomData(Map<String, Object?> customData) {
       content = jsonEncode(value);
       // ignore: avoid_catching_errors, jsonEncode reports a value that isn't JSON this way.
     } on JsonUnsupportedObjectError {
-      _reportUIIssue('ai_ui: ignored `content`, a ${value.runtimeType} that is not JSON.');
+      reportPartIssueOnce('ai_ui: ignored `content`, a ${value.runtimeType} that is not JSON.');
       return null;
     }
   }
@@ -132,16 +134,6 @@ AIUIPart? uiPartFromCustomData(Map<String, Object?> customData) {
     isStreaming: status is String && status.toLowerCase() == 'streaming',
     version: version is String && version.trim().isNotEmpty ? version : null,
   );
-}
-
-// A message's UI is read again on every update, so each issue is reported once.
-final _reportedUIIssues = <String>{};
-
-void _reportUIIssue(String issue) {
-  assert(() {
-    if (_reportedUIIssues.add(issue)) reportPartIssue(() => issue);
-    return true;
-  }(), 'unreachable');
 }
 
 /// Where a round of reasoning is — the `status` of an `ai_reasoning` step.

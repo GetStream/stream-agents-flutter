@@ -257,8 +257,12 @@ void main() {
       await controller.send('  Hello  ');
       expect(router.asked.single['text'], 'Hello');
 
+      final reports = <String>[];
+      debugPartIssueReporter = reports.add;
+      addTearDown(() => debugPartIssueReporter = null);
       await controller.send('  ', uiAction: const {'name': 'book'});
       expect(router.asked, hasLength(1));
+      expect(reports.single, contains("A UI action wasn't sent"));
       await controller.close();
       controller.dispose();
 
