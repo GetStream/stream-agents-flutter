@@ -244,9 +244,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - With `showToolCalls: false`, a tool's sign-in that failed or expired still shows in the reply,
   so the person can try it again.
 - A tool call whose updates name another turn of the same answer shows once in the reply and in
-  `ToolCallsPanel`, which failed on the repeated id with "Duplicate keys found".
-- `MessageList` no longer fails with build-scope assertions when the list moves while it lays out
-  its turns, as in voice sessions, or when the screen closes after that.
+  `ToolCallsPanel`. Listed twice, it failed the panel with "Duplicate keys found", which then led to
+  "wrong build scope" assertions in `MessageList` and to `_dependents.isEmpty` when the screen
+  closed.
 
 ## 0.9.0
 

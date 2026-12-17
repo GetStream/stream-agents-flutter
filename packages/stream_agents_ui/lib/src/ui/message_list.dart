@@ -174,7 +174,6 @@ class _MessageListState extends State<MessageList> {
   String? _lastTurnId;
   var _scrollGeneration = 0;
   var _scrollingTurnToTop = false;
-  var _scrollCheckQueued = false;
   ({double bottom, double height})? _lastRoom;
 
   // The controller itself for [AgentSessionController.canSend], which regenerate follows.
@@ -280,20 +279,6 @@ class _MessageListState extends State<MessageList> {
   }
 
   void _onScroll() {
-    // The list can move while it lays out its turns: what that changes is built in the next
-    // frame, as the button and the turns are in different build scopes.
-    if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) {
-      return _checkScroll();
-    }
-    if (_scrollCheckQueued) return;
-    _scrollCheckQueued = true;
-    _afterFrame(() {
-      _scrollCheckQueued = false;
-      _checkScroll();
-    });
-  }
-
-  void _checkScroll() {
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
     final inView = position.maxScrollExtent - position.pixels <= 28;
