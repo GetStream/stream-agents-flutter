@@ -46,9 +46,9 @@ dev_dependencies:
     sdk: flutter
   # The audio tests stand in for the audio plugin.
   just_audio_platform_interface: ^4.6.0
+  theme_extensions_builder: ^7.3.0
   # The video tests stand in for the video plugin.
   video_player_platform_interface: ^6.9.0
-  theme_extensions_builder: ^7.3.0
 
 flutter:
   uses-material-design: true

@@ -11,6 +11,7 @@ workspace:
   - packages/stream_agents_ui
   - packages/stream_agents_voice
   - packages/stream_agents_a2ui
+  - packages/stream_agents_a2ui/example
   - packages/stream_agents_a2ui_conformance
 
 dev_dependencies:
