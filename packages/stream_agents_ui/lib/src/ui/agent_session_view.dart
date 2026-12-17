@@ -281,12 +281,8 @@ class AgentSessionView extends StatelessWidget {
   Widget build(BuildContext context) =>
       _SessionViewState(controller: controller, deck: suggestionCardsController, builder: _build);
 
-  Widget _build(
-    BuildContext context,
-    FocusNode composerFocus,
-    ExpansibleController deck,
-    ValueChanged<String> pick,
-  ) {
+  Widget _build(BuildContext context, _SessionViewStateBuilderProps props) {
+    final _SessionViewStateBuilderProps(:composerFocus, :deck, :pick) = props;
     final colors = context.streamColorScheme;
     final effectiveSuggestions = suggestionCards.isEmpty ? suggestions : null;
     final emptyContent = emptyBuilder?.call(context);
@@ -549,16 +545,22 @@ class _SessionViewState extends StatefulWidget {
 
   final AgentSessionController controller;
   final ExpansibleController? deck;
-  final Widget Function(
-    BuildContext context,
-    FocusNode composerFocus,
-    ExpansibleController deck,
-    ValueChanged<String> pick,
-  )
-  builder;
+  final Widget Function(BuildContext context, _SessionViewStateBuilderProps props) builder;
 
   @override
   State<_SessionViewState> createState() => _SessionViewStateState();
+}
+
+class _SessionViewStateBuilderProps {
+  const _SessionViewStateBuilderProps({
+    required this.composerFocus,
+    required this.deck,
+    required this.pick,
+  });
+
+  final FocusNode composerFocus;
+  final ExpansibleController deck;
+  final ValueChanged<String> pick;
 }
 
 class _SessionViewStateState extends State<_SessionViewState> {
@@ -636,7 +638,10 @@ class _SessionViewStateState extends State<_SessionViewState> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _composerFocus, _deck, _pick);
+  Widget build(BuildContext context) => widget.builder(
+    context,
+    _SessionViewStateBuilderProps(composerFocus: _composerFocus, deck: _deck, pick: _pick),
+  );
 }
 
 class _DefaultConversationFooter extends StatelessWidget {
