@@ -134,25 +134,37 @@ void main() {
     expect(find.text('Camera'), findsNothing);
   });
 
-  testWidgets('the menu closes when the agent starts replying or the composer is disabled', (
-    tester,
-  ) async {
+  testWidgets('the menu closes when the composer is disabled', (tester) async {
     final composer = MessageComposerController();
     addTearDown(composer.dispose);
     await _pumpComposer(tester, composer);
 
     await _openMenu(tester);
-    composer.setGenerating(true);
-    await tester.pumpAndSettle();
-    expect(find.text('Photos'), findsNothing);
-
-    composer.setGenerating(false);
-    await tester.pumpAndSettle();
-    await _openMenu(tester);
     await _pumpComposer(tester, composer, enabled: false);
     await tester.pumpAndSettle();
     expect(find.text('Photos'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the menu opens and stays open while the agent replies', (tester) async {
+    final composer = MessageComposerController(chatOptions: const [_thinkHarder]);
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+    composer.setGenerating(true);
+    await tester.pump();
+
+    await _openMenu(tester);
+    expect(find.text('Photos'), findsOneWidget);
+
+    composer.setGenerating(false);
+    await tester.pumpAndSettle();
+    composer.setGenerating(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Photos'), findsOneWidget);
+
+    await tester.tap(find.text('Think harder'));
+    await tester.pumpAndSettle();
+    expect(composer.selectedChatOption, _thinkHarder);
   });
 
   testWidgets('with the composer full, Photos and Camera add nothing', (tester) async {
@@ -225,7 +237,7 @@ void main() {
   testWidgets("the send button's place shows the slot, send, or stop", (tester) async {
     final composer = MessageComposerController();
     addTearDown(composer.dispose);
-    Future<void> pump({bool allowSendWhileGenerating = false}) async {
+    Future<void> pump() async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -233,7 +245,6 @@ void main() {
               controller: composer,
               onSend: (_, _, _) {},
               onStop: () {},
-              allowSendWhileGenerating: allowSendWhileGenerating,
               trailingBuilder: (_, _) => const Icon(Icons.graphic_eq, key: Key('voice')),
             ),
           ),
@@ -255,9 +266,6 @@ void main() {
       ..setGenerating(true);
     await tester.pump();
     expect(find.byTooltip('Stop generating'), findsOneWidget);
-
-    await pump(allowSendWhileGenerating: true);
-    expect(find.byKey(const Key('voice')), findsOneWidget);
   });
 
   testWidgets('Escape closes the menu', (tester) async {

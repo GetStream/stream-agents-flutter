@@ -90,7 +90,6 @@ class MessageComposer extends StatefulWidget {
     this.minLines = 1,
     this.maxLines = 8,
     this.textInputAction = TextInputAction.newline,
-    this.allowSendWhileGenerating = false,
     this.enabled,
     this.safeArea = true,
     this.padding = const EdgeInsets.all(16),
@@ -118,7 +117,6 @@ class MessageComposer extends StatefulWidget {
     this.minLines = 1,
     this.maxLines = 8,
     this.textInputAction = TextInputAction.newline,
-    this.allowSendWhileGenerating = false,
     this.enabled = true,
     this.safeArea = true,
     this.padding = const EdgeInsets.all(16),
@@ -201,13 +199,6 @@ class MessageComposer extends StatefulWidget {
 
   /// Keyboard action type. Defaults to [TextInputAction.newline].
   final TextInputAction textInputAction;
-
-  /// Whether sending is permitted while the agent is generating a reply.
-  ///
-  /// When it is, the composer shows no stop button: the send button shows whenever there is
-  /// something to send, and [trailingBuilder]'s widget otherwise. The send button is hidden too
-  /// while the composer is disabled.
-  final bool allowSendWhileGenerating;
 
   /// Optional explicit enabled override. Defaults to `session.canSend` or `true`.
   final bool? enabled;
@@ -337,11 +328,19 @@ class _MessageComposerState extends State<MessageComposer> {
     _expandedNotifier.value = _isExpanded;
   }
 
-  bool get _canSend =>
-      _isEnabled &&
-      _dictation.status != DictationStatus.transcribing &&
-      (_composer.hasContent || _dictation.isDictating) &&
-      (!_composer.isGenerating || widget.allowSendWhileGenerating);
+  MessageComposerComponentProps _props({required bool enabled}) => MessageComposerComponentProps(
+    controller: _composer,
+    onSendPressed: _handleSend,
+    onStopPressed: _handleStop,
+    onPickAttachments: widget.onPickAttachments,
+    focusNode: _focusNode,
+    dictation: _dictation,
+    enabled: enabled,
+  );
+
+  // Whether the composer is enabled is read as it sends: the slots' copy follows the session's
+  // notifications, and a session can close without one.
+  bool get _canSend => _props(enabled: _isEnabled).canSend;
 
   void _handleSend() => unawaited(_send());
 
@@ -350,9 +349,10 @@ class _MessageComposerState extends State<MessageComposer> {
     final composer = _composer;
     final dictation = _dictation;
     if (!await dictation.endForSend()) return;
-    // The composer may have moved to another conversation meanwhile, or stopped taking input.
+    // The composer may have moved to another conversation meanwhile, stopped taking input, or
+    // seen a reply start.
     if (!mounted || !identical(dictation, _dictation)) return;
-    if (!_isEnabled || (composer.isGenerating && !widget.allowSendWhileGenerating)) return;
+    if (!_isEnabled || composer.isGenerating) return;
     if (!composer.hasContent) return;
     final text = composer.text;
     final attachments = composer.attachments;
@@ -382,7 +382,7 @@ class _MessageComposerState extends State<MessageComposer> {
     }
     final hardware = HardwareKeyboard.instance;
     if (hardware.isMetaPressed || hardware.isControlPressed) {
-      if (_isEnabled && (!_composer.isGenerating || widget.allowSendWhileGenerating)) {
+      if (_isEnabled && !_composer.isGenerating) {
         _handleSend();
         return KeyEventResult.handled;
       }
@@ -401,16 +401,7 @@ class _MessageComposerState extends State<MessageComposer> {
     final effectiveBorder = widget.borderColor ?? composerTheme.borderColor ?? defaults.borderColor;
     final textStyle = defaults.textStyle.merge(composerTheme.textStyle);
     final placeholderStyle = defaults.placeholderStyle.merge(composerTheme.placeholderStyle);
-    MessageComposerComponentProps props() => MessageComposerComponentProps(
-      controller: composer,
-      onSendPressed: _handleSend,
-      onStopPressed: _handleStop,
-      onPickAttachments: widget.onPickAttachments,
-      focusNode: _focusNode,
-      dictation: _dictation,
-      enabled: _enabledNotifier.value,
-      allowSendWhileGenerating: widget.allowSendWhileGenerating,
-    );
+    MessageComposerComponentProps props() => _props(enabled: _enabledNotifier.value);
 
     Widget? buildLeading() {
       final slotProps = MessageComposerLeadingProps.from(props());
@@ -427,7 +418,7 @@ class _MessageComposerState extends State<MessageComposer> {
       final showsSendButton =
           slotProps.canSend ||
           _dictation.status == DictationStatus.transcribing ||
-          (composer.isGenerating && !slotProps.allowSendWhileGenerating);
+          composer.isGenerating;
       final child = showsSendButton
           ? MessageComposerSendButton(props: slotProps)
           : widget.trailingBuilder?.call(context, slotProps);
