@@ -6,10 +6,10 @@ import 'package:stream_agents_a2ui/src/a2ui_renderer.dart';
 /// or function its catalog doesn't have or that fails, or a value its data
 /// model can't take.
 ///
-/// Problems are reported as values, never thrown, and reach
-/// [A2UIRenderer.onError] with the id of the reply they are in; see
-/// [A2UIRenderer.new] for the ones reported in debug builds only. Two errors
-/// are `==` when all their fields are.
+/// Problems are reported as values, never thrown, and reach the `onError`
+/// given to [A2UIRenderer.new] with the id of the reply they are in; without
+/// one they are printed in debug builds only. Two errors are `==` when all
+/// their fields are.
 @immutable
 final class A2UIError {
   /// Creates an [A2UIError].

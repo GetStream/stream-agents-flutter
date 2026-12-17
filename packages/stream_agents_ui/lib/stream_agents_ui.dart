@@ -13,8 +13,10 @@ export 'src/chat/chat.dart'
     hide
         AIChannelSync,
         debugPartIssueReporter,
+        debugResetPartIssues,
         isChatServerAnswer,
         reportPartIssue,
+        reportPartIssueOnce,
         reportingFailure;
 export 'src/flutter/flutter.dart' hide SpeechPhase, SpeechRecognizer;
 export 'src/state/state.dart';

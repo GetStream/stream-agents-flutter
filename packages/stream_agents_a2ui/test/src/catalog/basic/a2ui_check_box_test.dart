@@ -19,6 +19,39 @@ void main() {
     expect(processor.surface('s')!.read('/subscribe'), isTrue);
   });
 
+  testWidgets("tapping a box in a list's item writes that item's value", (tester) async {
+    final processor = await pumpSurface(
+      tester,
+      components: [
+        {
+          'id': 'root',
+          'component': 'List',
+          'children': {'componentId': 'task', 'path': '/tasks'},
+        },
+        {
+          'id': 'task',
+          'component': 'CheckBox',
+          'label': {'@path': 'title'},
+          'value': {'@path': 'done'},
+        },
+      ],
+      data: {
+        'tasks': [
+          {'title': 'Pack', 'done': false},
+          {'title': 'Book the boat', 'done': false},
+        ],
+      },
+    );
+
+    await tester.tap(find.text('Book the boat'));
+    await tester.pump();
+
+    expect(processor.surface('s')!.read('/tasks'), [
+      {'title': 'Pack', 'done': false},
+      {'title': 'Book the boat', 'done': true},
+    ]);
+  });
+
   testWidgets('tapping the box itself writes the other value', (tester) async {
     final processor = await pumpSurface(tester, components: [_box()], data: {'subscribe': false});
 
@@ -86,7 +119,7 @@ void main() {
       tester,
       components: [_box()],
       data: {'subscribe': true},
-      theme: A2UIThemeData(accent: accent),
+      theme: const A2UIThemeData(accent: accent),
     );
 
     final style = tester.widget<IconButton>(find.byType(IconButton)).style!;

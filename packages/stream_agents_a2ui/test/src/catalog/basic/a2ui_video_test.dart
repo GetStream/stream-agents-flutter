@@ -4,6 +4,7 @@ import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_a2ui/src/a2ui_error.dart';
 import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_media.dart';
 import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
 import 'package:stream_agents_a2ui/src/localization/a2ui_translations.dart';
@@ -145,6 +146,18 @@ void main() {
     await _pumpVideo(tester, video: {'url': 'file:///clip.mp4'});
 
     expect(find.byType(A2UIMediaUnavailable), findsOneWidget);
+  });
+
+  testWidgets('a Video reports a URL and a poster URL that load nothing', (tester) async {
+    installFakeVideoPlatform();
+    final errors = <A2UIError>[];
+
+    await _pumpVideo(tester, video: {'url': 'clip.mp4', 'posterUrl': 'file:///poster.jpg'}, errors: errors);
+
+    expect(errors.map((error) => error.message), [
+      contains("The Video URL 'clip.mp4' is not loaded: it is not a URL with a scheme."),
+      contains("The Poster URL 'file:///poster.jpg' is not loaded: the surface's media URL function refused it."),
+    ]);
   });
 
   testWidgets('a Video whose URL has no scheme shows that it cannot play', (tester) async {
@@ -816,6 +829,7 @@ Future<A2UIProcessor> _pumpVideo(
   required Map<String, Object?> video,
   Map<String, Object?> data = const {},
   A2UIMediaUrl mediaUrl = a2uiWebMediaUrl,
+  List<A2UIError>? errors,
   double width = 400,
 }) {
   return pumpSurface(
@@ -825,6 +839,7 @@ Future<A2UIProcessor> _pumpVideo(
     ],
     data: data,
     mediaUrl: mediaUrl,
+    errors: errors,
     width: width,
   );
 }

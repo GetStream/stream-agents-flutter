@@ -11,9 +11,6 @@ import 'a2ui_test_app.dart';
 // `A2UICatalog.basic` has a section in `doc/components.md` that links its
 // example for the gallery, the JSON in the sections is A2UI the renderer
 // shows, and the links in the documents lead somewhere.
-//
-// The example app the gallery lives in was not copied into this SDK, so the
-// links into it (`../example/`) are the only ones not checked for a target.
 void main() {
   final components = File('doc/components.md').readAsStringSync();
   final sections = _sections(components);
@@ -74,34 +71,20 @@ void main() {
   });
 
   for (final path in _documents) {
-    test('every link in $path to a file or folder outside the example app leads to one', () {
+    test('every link in $path to a file or folder leads to one', () {
       final base = File(path).parent.path;
       final missing = [
         for (final link in _links(File(path).readAsStringSync()))
-          if (!_isExternal(link) && !_isExampleApp(link) && !_exists(path, base, link)) link,
+          if (!_isExternal(link) && !_exists(path, base, link)) link,
       ];
 
       expect(missing, isEmpty);
     });
   }
-
-  test('the links into the example app are the gallery and its assets', () {
-    final example = [
-      for (final path in _documents)
-        for (final link in _links(File(path).readAsStringSync()))
-          if (_isExampleApp(link)) link,
-    ];
-
-    expect(example, everyElement(matches(r'^\.\./example(#components|/assets/[\w/]+\.jsonl?)$')));
-  });
 }
 
 // The published documents of the package.
 const _documents = ['README.md', 'doc/components.md'];
-
-// Whether [link] leads into the example app, which this SDK does not have.
-bool _isExampleApp(String link) =>
-    link == '../example' || link.startsWith('../example/') || link.startsWith('../example#');
 
 // The targets of the links in [markdown]: inline links, with or without a
 // title, reference definitions and `<a href>` links.

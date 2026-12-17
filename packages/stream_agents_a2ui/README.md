@@ -148,20 +148,30 @@ brand and light and dark mode with no setup: `accentPrimary` is the accent, `tex
 colors, text styles, spacing and corner radii are its tokens. An app without a `StreamTheme` gets the design system's
 defaults for its brightness.
 
-Override any value with an `A2UIThemeData`; what you leave unset still comes from the `StreamTheme`.
+Override any value with an `A2UIThemeData`; what you leave unset still comes from the `StreamTheme`. It is a
+`ThemeExtension`, so set it once on your app's theme, next to the `StreamTheme`:
 
 ```dart
-final renderer = A2UIRenderer(theme: A2UIThemeData(accent: const Color(0xFFE65100), cornerRadius: 8));
+MaterialApp(
+  theme: ThemeData(
+    extensions: [
+      StreamTheme.light(),
+      const A2UIThemeData(accent: Color(0xFFE65100), cornerRadius: 8),
+    ],
+  ),
+)
 ```
 
-A value that depends on the context goes in an `A2UITheme` above the conversation, which is read each time a reply
-builds. `A2UITheme.merge` layers over an enclosing one:
+An `A2UITheme` above the conversation is laid over it, for a value that depends on where the conversation shows, and
+`A2UITheme.merge` layers over an enclosing one. The renderer's own `theme` is laid over both:
 
 ```dart
 A2UITheme(
-  data: A2UIThemeData(cornerRadius: 8),
+  data: const A2UIThemeData(cornerRadius: 8),
   child: AgentSessionView(controller: controller, ui: ui),
 )
+
+final renderer = A2UIRenderer(theme: const A2UIThemeData(accent: Color(0xFFE65100)));
 ```
 
 Buttons, fields, check boxes, images and sheets are Stream's design system components, drawn with this theme. To
@@ -285,8 +295,9 @@ pointer `path` to where it is (`/version` for the message's version, `/text` for
 Each problem arrives once, after the frame being built, so you can rebuild in the handler. It arrives again only if the
 reply's messages changed rather than grew. Problems are values and are never thrown.
 
-Without an `onError`, problems are reported in debug builds only. Messages that aren't JSON objects, and a finished
-reply whose components don't form a whole tree, are reported in debug builds only, even with one.
+Without an `onError`, problems are reported in debug builds only, so pass one to hear of them in a release build. A
+finished reply is checked once more: a last message the agent never finished, and components that don't form a whole
+tree, such as a surface with no `root`, are reported too. A finished reply with nothing to draw shows its text instead.
 
 | `A2UIErrorCode` | Means |
 | --- | --- |

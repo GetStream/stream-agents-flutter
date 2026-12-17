@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:stream_agents_ui/internal.dart';
 
 /// The user-facing strings the A2UI components draw themselves.
 ///
@@ -158,10 +159,10 @@ class A2UITranslationsDelegate extends LocalizationsDelegate<A2UITranslations> {
   /// The translations to serve, keyed by the locale each is written for.
   ///
   /// Keys take `Locale.toString()`'s form: a language code (`'nl'`), or a
-  /// language and country joined by an underscore (`'pt_BR'`), not the
-  /// hyphenated BCP-47 form. Case counts: lowercase language, uppercase
-  /// country. A debug-only check rejects any other key, which could never
-  /// match a locale.
+  /// language and country joined by an underscore (`'pt_BR'`). A key matches
+  /// in any case and with `-` for `_`, so `'pt-BR'` serves `pt_BR` too. A
+  /// debug-only check rejects a key that is not a locale key in any form,
+  /// which could never match a locale.
   final Map<String, A2UITranslations> translations;
 
   /// The entry for [locale], or `null`: the exact match if [translations] has
@@ -175,28 +176,7 @@ class A2UITranslationsDelegate extends LocalizationsDelegate<A2UITranslations> {
   /// Throws a [FlutterError] in debug mode if [translations] holds a key that
   /// is not a locale key.
   A2UITranslations? resolve(Locale locale) {
-    assert(() {
-      for (final key in translations.keys) {
-        if (!_localeKey.hasMatch(key)) {
-          throw FlutterError(
-            "A2UITranslationsDelegate was given the key '$key', which is not a locale key.\n"
-            "Keys take Locale.toString()'s form: a lowercase language code such as 'nl', "
-            "optionally followed by a script and an uppercase country, as in 'pt_BR' and "
-            "'zh_Hant_TW'. A key in any other shape can never match a locale.",
-          );
-        }
-      }
-      return true;
-    }(), 'A2UITranslationsDelegate keys must be locale keys.');
-
-    if (translations[locale.toString()] case final exact?) return exact;
-    if (locale.scriptCode case final script?) {
-      if (translations['${locale.languageCode}_$script'] case final scripted?) return scripted;
-    }
-    if (locale.countryCode case final country?) {
-      if (translations['${locale.languageCode}_$country'] case final regional?) return regional;
-    }
-    return translations[locale.languageCode];
+    return translationsForLocale(translations, locale, delegate: 'A2UITranslationsDelegate');
   }
 
   /// Always `true`: a locale [translations] has no entry for is served the
@@ -219,8 +199,3 @@ class A2UITranslationsDelegate extends LocalizationsDelegate<A2UITranslations> {
   @override
   String toString() => 'A2UITranslationsDelegate(${translations.keys.join(', ')})';
 }
-
-// The shape [A2UITranslationsDelegate.translations]'s keys take: `nl`,
-// `pt_BR`, `zh_Hant`, `zh_Hant_TW`, `es_419`. Case counts, since [Locale]
-// never normalizes it.
-final _localeKey = RegExp(r'^[a-z]{2,8}(_[A-Z][a-z]{3})?(_([A-Z]{2}|\d{3}))?$');

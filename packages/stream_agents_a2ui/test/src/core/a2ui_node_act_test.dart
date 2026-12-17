@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/src/a2ui_error.dart';
 import 'package:stream_agents_a2ui/src/core/a2ui_action_event.dart';
@@ -68,13 +69,20 @@ void main() {
 
   test("act reports the app's own link opener throwing, and completes", () async {
     final errors = <A2UIError>[];
+    final crashes = <FlutterErrorDetails>[];
+    final previous = FlutterError.onError;
+    FlutterError.onError = crashes.add;
+    addTearDown(() => FlutterError.onError = previous);
     final root = planSurface(components: _openUrlButton, errors: errors).root!;
 
     await expectLater(root.act('action', onOpenLink: (_) => throw StateError('no browser')), completes);
     await pumpEventQueue();
+    FlutterError.onError = previous;
 
     expect(errors.single.code, isIn([A2UIErrorCode.executionError, A2UIErrorCode.expressionError]));
     expect(errors.single.message, contains('no browser'));
+    expect(crashes.single.exception, isA<StateError>());
+    expect(crashes.single.stack, isNotNull);
   });
 
   test('act completes for a link it has nothing to open with', () async {

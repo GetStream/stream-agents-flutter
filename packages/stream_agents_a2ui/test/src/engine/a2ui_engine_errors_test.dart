@@ -231,18 +231,11 @@ void main() {
     expect(reported.single.exception, isA<A2UIError>());
   });
 
-  testWidgets("a message that isn't JSON is reported in debug builds", (tester) async {
-    final document = a2uiDocument(['{not json}', surfaceMessage(_text)]);
-    final (reported, _) = await _reportsOf(tester, document, onError: true);
-
-    expect(reported.single.exception, contains("isn't a JSON object"));
-  });
-
-  testWidgets("a message that isn't JSON never reaches onError", (tester) async {
+  testWidgets("a message that isn't JSON is reported through onError", (tester) async {
     final document = a2uiDocument(['{not json}', surfaceMessage(_text)]);
     final (_, handled) = await _reportsOf(tester, document, onError: true);
 
-    expect(handled, isEmpty);
+    expect(handled.single.message, contains("isn't a JSON object"));
   });
 }
 

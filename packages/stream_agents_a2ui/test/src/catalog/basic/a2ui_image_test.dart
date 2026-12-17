@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_a2ui/src/a2ui_error.dart';
 import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_image.dart';
 import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_media.dart';
 import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
@@ -126,12 +127,25 @@ void main() {
     expect(_props(tester).placeholderBuilder!(tester.element(_image)), isA<A2UISpinner>());
   });
 
-  testWidgets('an image that cannot load leaves its box empty', (tester) async {
+  testWidgets('an image that cannot load shows an image icon', (tester) async {
     await _pumpImage(tester);
 
-    final empty = _props(tester).errorBuilder!(tester.element(_image), StateError('No image.'), () {});
+    final failed = _props(tester).errorBuilder!(tester.element(_image), StateError('No image.'), () {});
 
-    expect(empty, isA<SizedBox>().having((box) => box.child, 'child', isNull));
+    expect(failed, isA<A2UIMediaUnavailable>());
+  });
+
+  testWidgets('an image that fails to load is reported', (tester) async {
+    final errors = <A2UIError>[];
+    await _pumpImage(tester, errors: errors);
+
+    _props(tester).errorBuilder!(tester.element(_image), StateError('No image.'), () {});
+    await tester.pump();
+
+    expect(
+      errors.single.message,
+      contains("The Image URL 'https://example.com/lake.png' failed to load: Bad state: No image."),
+    );
   });
 
   testWidgets("the app's network image builder loads the image", (tester) async {
@@ -265,6 +279,7 @@ Future<void> _pumpImage(
   Object? description,
   Object? accessibilityLabel,
   Uri? Function(Uri url)? mediaUrl,
+  List<A2UIError>? errors,
   double width = 400,
 }) async {
   await pumpSurface(
@@ -281,6 +296,7 @@ Future<void> _pumpImage(
       },
     ],
     mediaUrl: mediaUrl ?? a2uiWebMediaUrl,
+    errors: errors,
     width: width,
   );
 }

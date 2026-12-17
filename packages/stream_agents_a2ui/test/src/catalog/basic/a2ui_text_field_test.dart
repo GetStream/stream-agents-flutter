@@ -247,7 +247,7 @@ void main() {
     await pumpSurface(
       tester,
       components: [_field(variant: 'obscured')],
-      theme: A2UIThemeData(border: border),
+      theme: const A2UIThemeData(border: border),
     );
 
     final outline = tester.widget<TextField>(find.byType(TextField)).decoration!.enabledBorder! as OutlineInputBorder;

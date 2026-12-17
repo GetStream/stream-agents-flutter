@@ -127,7 +127,7 @@ String updateData(String path, Object? value) {
 }
 
 // The theme a surface under a light Stream theme is drawn with.
-A2UIResolvedTheme lightTheme() => A2UIResolvedTheme.fromData(const A2UIThemeData.empty(), StreamTheme.light());
+A2UIResolvedTheme lightTheme() => A2UIResolvedTheme.fromData(const A2UIThemeData(), StreamTheme.light());
 
 // A root column of [children], each given as a component.
 List<Map<String, Object?>> inColumn(List<Map<String, Object?>> children) => [

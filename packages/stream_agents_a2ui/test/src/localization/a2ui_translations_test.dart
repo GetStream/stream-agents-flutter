@@ -87,8 +87,14 @@ void main() {
     );
   });
 
+  test('a delegate reads a key as AITranslationsDelegate does, in any case and with a hyphen', () {
+    const delegate = A2UITranslationsDelegate({'pt-br': _DutchTranslations()});
+
+    expect(delegate.resolve(const Locale('pt', 'BR')), isA<_DutchTranslations>());
+  });
+
   test('a delegate rejects a key that is not a locale key', () {
-    const delegate = A2UITranslationsDelegate({'nl-NL': _DutchTranslations()});
+    const delegate = A2UITranslationsDelegate({'en_British': _DutchTranslations()});
 
     expect(() => delegate.resolve(const Locale('nl')), throwsFlutterError);
   });

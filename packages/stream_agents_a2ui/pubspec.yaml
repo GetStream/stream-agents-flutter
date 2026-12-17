@@ -30,19 +30,23 @@ dependencies:
   # Plays the audio agents place in their replies.
   just_audio: ^0.10.5
   meta: ^1.16.0
-  # The generative-UI host and the link rule of `internal.dart`.
+  # The generative-UI host (`AIUIHost`, `AIUIRenderer`) the renderer plugs into.
   stream_agents_ui: ^0.9.0
   # Stream's design system: the theme tokens and the buttons, check boxes, fields, images and
   # sheets A2UI components are drawn with, so an app's component builders apply to them too.
   stream_core_flutter: ^0.5.4
+  # The annotation A2UIThemeData's copyWith, lerp and equality are generated from.
+  theme_extensions_builder_annotation: ^7.1.0
   # Plays the videos agents place in their replies.
   video_player: ^2.11.1
 
 dev_dependencies:
+  build_runner: ^2.15.0
   flutter_test:
     sdk: flutter
   # The audio tests stand in for the audio plugin.
   just_audio_platform_interface: ^4.6.0
+  theme_extensions_builder: ^7.3.0
   # The video tests stand in for the video plugin.
   video_player_platform_interface: ^6.9.0
 

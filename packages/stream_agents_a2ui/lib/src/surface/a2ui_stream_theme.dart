@@ -23,7 +23,7 @@ import 'package:stream_core_flutter/core.dart';
 @internal
 class A2UIStreamTheme extends StatelessWidget {
   /// Creates an [A2UIStreamTheme].
-  const A2UIStreamTheme({super.key, required this.theme, this.data = const A2UIThemeData.empty(), required this.child});
+  const A2UIStreamTheme({super.key, required this.theme, this.data = const A2UIThemeData(), required this.child});
 
   /// The theme the design system's components are drawn with.
   final A2UIResolvedTheme theme;

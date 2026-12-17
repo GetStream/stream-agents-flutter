@@ -64,19 +64,20 @@ final class A2UIResolvedTheme {
       body: data.body ?? _colorless(textTheme.bodyDefault),
       caption: data.caption ?? _colorless(textTheme.metadataDefault),
       label: data.label ?? _colorless(textTheme.captionDefault),
-      headings:
-          data.headings ??
-          [
-            // A level-two heading is the large heading style, so a level-one
-            // heading stands above it at the largest text size, with the
-            // large style's line spacing.
-            _colorless(textTheme.headingLg.copyWith(fontSize: largest)),
-            _colorless(textTheme.headingLg),
-            _colorless(textTheme.headingMd),
-            _colorless(textTheme.headingSm),
-            _colorless(textTheme.headingSm),
-            _colorless(textTheme.headingXs),
-          ],
+      headings: switch (data.headings) {
+        final headings? when headings.isNotEmpty => headings,
+        _ => [
+          // A level-two heading is the large heading style, so a level-one
+          // heading stands above it at the largest text size, with the
+          // large style's line spacing.
+          _colorless(textTheme.headingLg.copyWith(fontSize: largest)),
+          _colorless(textTheme.headingLg),
+          _colorless(textTheme.headingMd),
+          _colorless(textTheme.headingSm),
+          _colorless(textTheme.headingSm),
+          _colorless(textTheme.headingXs),
+        ],
+      },
       cornerRadius: data.cornerRadius ?? radius.xl.x,
       buttonCornerRadius: data.buttonCornerRadius ?? radius.max.x,
       controlCornerRadius: data.controlCornerRadius ?? radius.xl.x,

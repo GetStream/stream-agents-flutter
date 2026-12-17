@@ -96,7 +96,7 @@ void main() {
     await pumpSurface(
       tester,
       components: _text,
-      theme: A2UIThemeData(buttonCornerRadius: 2),
+      theme: const A2UIThemeData(buttonCornerRadius: 2),
       streamTheme: StreamTheme(buttonTheme: app),
     );
 
@@ -109,7 +109,7 @@ void main() {
   testWidgets("only buttons in a surface get the A2UI theme's button corners, not other fully round parts", (
     tester,
   ) async {
-    await pumpSurface(tester, components: _text, theme: A2UIThemeData(buttonCornerRadius: 2));
+    await pumpSurface(tester, components: _text, theme: const A2UIThemeData(buttonCornerRadius: 2));
 
     expect(_stream(tester).radius.max, StreamTheme.light().radius.max);
     expect(_stream(tester).textInputTheme, StreamTheme.light().textInputTheme);
@@ -170,17 +170,17 @@ void main() {
 // A theme whose every value differs from the light Stream theme's.
 final _theme = A2UIResolvedTheme.fromData(_overrides, StreamTheme.light());
 
-final _overrides = A2UIThemeData(
-  accent: const Color(0xFF000001),
-  onAccent: const Color(0xFF000002),
-  text: const Color(0xFF000003),
-  secondaryText: const Color(0xFF000004),
-  surface: const Color(0xFF000005),
-  subtleSurface: const Color(0xFF000006),
-  border: const Color(0xFF000007),
-  error: const Color(0xFF000008),
-  warning: const Color(0xFF000009),
-  body: const TextStyle(fontSize: 21),
+const _overrides = A2UIThemeData(
+  accent: Color(0xFF000001),
+  onAccent: Color(0xFF000002),
+  text: Color(0xFF000003),
+  secondaryText: Color(0xFF000004),
+  surface: Color(0xFF000005),
+  subtleSurface: Color(0xFF000006),
+  border: Color(0xFF000007),
+  error: Color(0xFF000008),
+  warning: Color(0xFF000009),
+  body: TextStyle(fontSize: 21),
   cornerRadius: 1,
   buttonCornerRadius: 2,
   controlCornerRadius: 3,

@@ -71,7 +71,14 @@ abstract final class A2UIStream {
   // ASCII, so walking UTF-16 code units never splits a character they could be
   // part of. A quote outside the objects starts no string: text there isn't
   // JSON.
-  static List<String> _split(String text) {
+  static List<String> _split(String text) => _scan(text).messages;
+
+  /// Whether [content] ends inside an object that was never closed, such as
+  /// when the agent stopped in the middle of its last message, which is then
+  /// not one of [messages].
+  static bool endsInMessage(Object? content) => content is String && _scan(content).open;
+
+  static ({List<String> messages, bool open}) _scan(String text) {
     final messages = <String>[];
     var depth = 0;
     var start = 0;
@@ -99,7 +106,7 @@ abstract final class A2UIStream {
         if (depth == 0) messages.add(text.substring(start, index + 1));
       }
     }
-    return messages;
+    return (messages: messages, open: depth > 0);
   }
 
   /// The messages of [latest] after [applied], or `null` when [latest] doesn't

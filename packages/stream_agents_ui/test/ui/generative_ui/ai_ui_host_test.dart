@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart' show debugPartIssueReporter;
 import 'package:stream_agents_ui/src/ui/generative_ui/openable_link.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
@@ -141,6 +142,9 @@ void main() {
 
     test("a document no renderer reads, or one whose renderer shows nothing, shows the reply's "
         'text', () {
+      final reports = <String>[];
+      debugPartIssueReporter = reports.add;
+      addTearDown(() => debugPartIssueReporter = null);
       final host = AIUIHost(
         renderers: [_Renderer(AIUIFormat.openUI, showsNothing: true)],
         send: _ignore,
@@ -148,6 +152,8 @@ void main() {
 
       expect(host.canShow(_document('x', format: const AIUIFormat('acme'))), isFalse);
       expect(_shows(host, _document('x', format: const AIUIFormat('acme')), 'm1'), isFalse);
+      host.receive([_reply('m1', _document('x', format: const AIUIFormat('acme')))]);
+      expect(reports.single, contains('No renderer reads the acme UI'));
       expect(host.canShow(_document('x')), isTrue);
       expect(_shows(host, _document('x'), 'm1'), isFalse);
     });

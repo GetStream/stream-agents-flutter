@@ -87,7 +87,13 @@ final class A2UIEngine extends AIUIEngine {
     // The document asked for now is the reply's latest.
     _received.remove(messageId);
     final reply = (_replies[messageId] ??= _A2UIReply(this, messageId))..update(document);
-    if (reply.processor.surfaceIds.isEmpty) return null;
+    final processor = reply.processor;
+    if (processor.surfaceIds.isEmpty) return null;
+    // A finished reply with nothing to draw, such as one whose agent never
+    // wrote a `root`, shows its text instead.
+    if (!document.isStreaming && processor.surfaceIds.every((id) => processor.surface(id)?.root == null)) {
+      return null;
+    }
     return A2UIReplyView(
       processor: reply.processor,
       catalog: reply.catalog,
@@ -330,7 +336,7 @@ final class _A2UIReply {
       defaultCatalogId: _engine._catalogs.catalogId,
       onAction: (event) => _engine._send(event, this),
       onError: (error) => _engine._handleError(error, this),
-      onUnreadable: () => A2UIEngine._debugReport(_unreadable, messageId),
+      onUnreadable: () => _engine._handleError(_unreadable, this),
       onAgentFunction: (call) => _engine._runTool(call, this),
       onLateAnswer: (name) => A2UIEngine._debugReport(
         "The tool '$name' answered after it timed out at "
@@ -364,7 +370,15 @@ final class _A2UIReply {
   bool _updating = false;
   bool _disposed = false;
 
-  static const _unreadable = "A message of the reply's A2UI isn't a JSON object, so it was skipped.";
+  static const _endsInMessage = A2UIError(
+    code: A2UIErrorCode.validationFailed,
+    message: 'The reply ends in the middle of a message, which is left out.',
+  );
+
+  static const _unreadable = A2UIError(
+    code: A2UIErrorCode.validationFailed,
+    message: "A message of the reply's A2UI isn't a JSON object, so it was skipped.",
+  );
 
   // Applies the messages of [document] not applied yet. Messages that
   // changed, rather than grew, start the surfaces again. Once the agent has
@@ -398,8 +412,8 @@ final class _A2UIReply {
     _setStreaming(document.isStreaming);
     if (document.isStreaming || _checked) return;
     _checked = true;
-    // Only reported in debug builds, so only checked in them.
-    if (kDebugMode) processor.checkTopology((error) => A2UIEngine._debugReport(error, messageId));
+    if (A2UIStream.endsInMessage(document.content)) _engine._handleError(_endsInMessage, this);
+    processor.checkTopology((error) => _engine._handleError(error, this));
   }
 
   // Tells the app's components whether the agent is still writing the

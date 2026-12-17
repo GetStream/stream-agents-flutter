@@ -371,7 +371,20 @@ final class A2UICatalogs {
         expression: 'openUrl',
       );
     }
-    openLink(link);
+    try {
+      openLink(link);
+    } catch (error, stack) {
+      // A bug in the app's own opener, which goes to its crash reporting too.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'stream_agents_a2ui',
+          context: ErrorDescription("while opening the link '$link'"),
+        ),
+      );
+      rethrow;
+    }
   }
 
   // The properties that name other components, for each component type of the

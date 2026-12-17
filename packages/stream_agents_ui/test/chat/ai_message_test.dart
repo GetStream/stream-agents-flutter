@@ -310,6 +310,27 @@ void main() {
       expect(newer.parts.lastOrNull?.ui, isNull);
     });
 
+    test('reports a UI field it drops, once until reset', () {
+      final reports = <String>[];
+      debugResetPartIssues();
+      debugPartIssueReporter = reports.add;
+      addTearDown(() => debugPartIssueReporter = null);
+      AIMessage read(Object ui) =>
+          AIMessage.fromMessage(_reply('m1', extraData: {'ai_ui': ui}), LiveReasoning());
+
+      read({'content': 'root = Card([])'});
+      read({'content': 'root = Card([])'});
+      read('root = Card([])');
+      expect(reports, [
+        'stream_agents_ui: ai_ui: ignored, it names no `format` (got "null").',
+        'stream_agents_ui: ai_ui: ignored, expected an object but got String.',
+      ]);
+
+      debugResetPartIssues();
+      read({'content': 'root = Card([])'});
+      expect(reports, hasLength(3));
+    });
+
     test(
       'deduplicates sources and reflects identity, streamed UI, and reasoningRevision in ==',
       () {
