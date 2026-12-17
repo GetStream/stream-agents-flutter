@@ -89,6 +89,7 @@ final class ChatConnection {
       client: _ws,
       tag: 'SA:Chat:Recovery',
       policies: [_reconnection],
+      retryStrategy: _SteadyRetryStrategy(),
     );
     _http = Dio(BaseOptions(baseUrl: _chatUrl.toString()));
     _http.interceptors.addAll([
@@ -501,6 +502,35 @@ final class ChatConnection {
       default:
         await _ws.disconnect();
     }
+  }
+}
+
+// The waits between attempts to open the socket again, started over only once a socket stayed
+// open [_steadyAfter]. Each socket that opens asks to start over; one Stream closes sooner is one
+// more failure, so the waits grow rather than opening it again at once, again and again.
+final class _SteadyRetryStrategy implements RetryStrategy {
+  static const _steadyAfter = Duration(seconds: 10);
+
+  final _waits = DefaultRetryStrategy();
+  final _clock = Stopwatch()..start();
+  Duration? _openedAt;
+
+  @override
+  int get consecutiveFailuresCount => _waits.consecutiveFailuresCount;
+
+  @override
+  void incrementConsecutiveFailures() => _waits.incrementConsecutiveFailures();
+
+  @override
+  void resetConsecutiveFailures() => _openedAt = _clock.elapsed;
+
+  @override
+  Duration getNextRetryDelay() {
+    if (_openedAt case final openedAt? when _clock.elapsed - openedAt >= _steadyAfter) {
+      _waits.resetConsecutiveFailures();
+    }
+    _openedAt = null;
+    return _waits.getNextRetryDelay();
   }
 }
 
