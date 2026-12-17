@@ -19,3 +19,20 @@ void reportPartIssue(String Function() message) {
     return true;
   }(), 'unreachable');
 }
+
+final _reportedOnce = <String>{};
+
+/// Reports [issue] as [reportPartIssue] does, but only the first time, for
+/// something read again on every update, such as a message's UI.
+void reportPartIssueOnce(String issue) {
+  assert(() {
+    if (_reportedOnce.add(issue)) reportPartIssue(() => issue);
+    return true;
+  }(), 'unreachable');
+}
+
+/// Forgets what [reportPartIssueOnce] has reported, so a test sees it again.
+///
+/// Not exported.
+@visibleForTesting
+void debugResetPartIssues() => _reportedOnce.clear();
