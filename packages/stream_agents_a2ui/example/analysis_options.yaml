@@ -2,6 +2,9 @@
 # analyzed alongside the package. It's demo code, not a published API, so the
 # rules that only make sense for the library are relaxed here.
 analyzer:
+  errors:
+    # As in the package: Flutter 3.47 deprecates `package:flutter/material.dart`.
+    deprecated_member_use: ignore
   exclude:
     - build/**
     - android/**

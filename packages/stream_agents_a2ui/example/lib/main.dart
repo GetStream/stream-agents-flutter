@@ -7,10 +7,6 @@
 // as `PlaceCard` in the Ohrid reply. Its other components there, `TripMap` and
 // `CalendarCheck`, aren't the app's, so they are listed as unknown.
 
-// The SDK's widgets are still built on Material, which Flutter is moving into
-// its own package.
-// ignore_for_file: deprecated_member_use
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -200,9 +196,9 @@ class ExamplesPage extends StatefulWidget {
 class _ExamplesPageState extends State<ExamplesPage> {
   late final Future<List<Example>> _examples = _loadExamples();
 
-  void _open(Widget page) {
+  Future<void> _open(Widget page) async {
     final toggles = context.getInheritedWidgetOfExactType<_Toggles>()!;
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => _Toggles(
           onToggleMode: toggles.onToggleMode,
