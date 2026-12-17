@@ -133,6 +133,12 @@ void main() {
       expect(field.one(), isNot(field.other()));
     });
 
+    test('lerp switches the ${field.name} only one theme sets at the midpoint', () {
+      const empty = A2UIThemeData();
+      expect(field.read(_lerp(field.one(), empty, 0.4)), field.read(field.one()));
+      expect(field.read(_lerp(field.one(), empty, 0.6)), isNull);
+    });
+
     test('themes with another ${field.name} have another hash code', () {
       expect(field.one().hashCode, isNot(field.other().hashCode));
     });
@@ -152,6 +158,24 @@ void main() {
     final blended = _lerp(const A2UIThemeData(accent: _a), const A2UIThemeData(accent: _b), 0.5);
 
     expect(blended.accent, Color.lerp(_a, _b, 0.5));
+  });
+
+  test('lerp blends heading lists of the same length style by style', () {
+    final blended = _lerp(
+      const A2UIThemeData(headings: [_small]),
+      const A2UIThemeData(headings: [_large]),
+      0.5,
+    );
+
+    expect(blended.headings!.single.fontSize, 15);
+  });
+
+  test('themes with equal heading lists in different list objects are equal and hash alike', () {
+    final one = A2UIThemeData(headings: List.of(const [_small]));
+    final other = A2UIThemeData(headings: List.of(const [_small]));
+
+    expect(one, other);
+    expect(one.hashCode, other.hashCode);
   });
 
   test('lerp blends radii both themes set', () {
@@ -213,7 +237,7 @@ void main() {
   });
 }
 
-A2UIThemeData _lerp(A2UIThemeData a, A2UIThemeData b, double t) => a.lerp(b, t) as A2UIThemeData;
+A2UIThemeData _lerp(A2UIThemeData a, A2UIThemeData b, double t) => a.lerp(b, t);
 
 Widget _read(BuildContext context, void Function(A2UIThemeData theme) onRead) {
   onRead(A2UITheme.of(context));

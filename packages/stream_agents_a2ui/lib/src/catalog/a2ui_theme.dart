@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
@@ -151,6 +153,91 @@ class A2UIThemeData extends ThemeExtension<A2UIThemeData> with _$A2UIThemeData {
         )
         as A2UIThemeData;
   }
+
+  // Written by hand, since the generated ones blend a field one side leaves
+  // null through transparent, and compare headings by identity.
+  @override
+  A2UIThemeData lerp(ThemeExtension<A2UIThemeData>? other, double t) {
+    if (other is! A2UIThemeData || identical(this, other)) return this;
+    return A2UIThemeData(
+      accent: _lerpColor(accent, other.accent, t),
+      onAccent: _lerpColor(onAccent, other.onAccent, t),
+      text: _lerpColor(text, other.text, t),
+      secondaryText: _lerpColor(secondaryText, other.secondaryText, t),
+      surface: _lerpColor(surface, other.surface, t),
+      subtleSurface: _lerpColor(subtleSurface, other.subtleSurface, t),
+      border: _lerpColor(border, other.border, t),
+      error: _lerpColor(error, other.error, t),
+      warning: _lerpColor(warning, other.warning, t),
+      body: _lerpStyle(body, other.body, t),
+      caption: _lerpStyle(caption, other.caption, t),
+      label: _lerpStyle(label, other.label, t),
+      headings: _lerpHeadings(headings, other.headings, t),
+      cornerRadius: _lerpDouble(cornerRadius, other.cornerRadius, t),
+      buttonCornerRadius: _lerpDouble(buttonCornerRadius, other.buttonCornerRadius, t),
+      controlCornerRadius: _lerpDouble(controlCornerRadius, other.controlCornerRadius, t),
+    );
+  }
+
+  // A null field means "use the default", which a blend can't reach, so a
+  // field only one side sets switches at the midpoint.
+  static T? _swap<T>(T? a, T? b, double t) => t < 0.5 ? a : b;
+
+  static Color? _lerpColor(Color? a, Color? b, double t) =>
+      a != null && b != null ? Color.lerp(a, b, t) : _swap(a, b, t);
+
+  static TextStyle? _lerpStyle(TextStyle? a, TextStyle? b, double t) =>
+      a != null && b != null ? TextStyle.lerp(a, b, t) : _swap(a, b, t);
+
+  static double? _lerpDouble(double? a, double? b, double t) =>
+      a != null && b != null ? lerpDouble(a, b, t) : _swap(a, b, t);
+
+  static List<TextStyle>? _lerpHeadings(List<TextStyle>? a, List<TextStyle>? b, double t) {
+    if (a == null || b == null || a.length != b.length) return _swap(a, b, t);
+    return [for (var i = 0; i < a.length; i++) TextStyle.lerp(a[i], b[i], t)!];
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is A2UIThemeData &&
+        other.accent == accent &&
+        other.onAccent == onAccent &&
+        other.text == text &&
+        other.secondaryText == secondaryText &&
+        other.surface == surface &&
+        other.subtleSurface == subtleSurface &&
+        other.border == border &&
+        other.error == error &&
+        other.warning == warning &&
+        other.body == body &&
+        other.caption == caption &&
+        other.label == label &&
+        listEquals(other.headings, headings) &&
+        other.cornerRadius == cornerRadius &&
+        other.buttonCornerRadius == buttonCornerRadius &&
+        other.controlCornerRadius == controlCornerRadius;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    accent,
+    onAccent,
+    text,
+    secondaryText,
+    surface,
+    subtleSurface,
+    border,
+    error,
+    warning,
+    body,
+    caption,
+    label,
+    headings == null ? null : Object.hashAll(headings!),
+    cornerRadius,
+    buttonCornerRadius,
+    controlCornerRadius,
+  );
 }
 
 /// Overrides the A2UI theme for the widgets below it.
