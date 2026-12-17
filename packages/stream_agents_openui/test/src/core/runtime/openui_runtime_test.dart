@@ -202,6 +202,39 @@ void main() {
         expect(runtimeErrors().single.message, contains('broken'));
       });
 
+      test(r'an @Set whose value fails to evaluate says why, naming its $variable', () async {
+        failing.update(
+          r'$a = ""'
+          '\nroot = Stack([Button("Go", @Set(\$a, @Upper("x")))])',
+          isStreaming: false,
+        );
+        final button = (failing.root.value!.props['children']! as OpenUIArray).items[0].node;
+        await failing.trigger(label: 'Go', action: button.props['action']);
+
+        expect(runtimeErrors().single.statementId, r'$a');
+        expect(runtimeErrors().single.message, contains('broken'));
+      });
+
+      test(r'a binding whose expression fails to evaluate says why, naming its $variable', () {
+        failing.update(
+          r'$q = ""'
+          '\nroot = Stack([Input("q", "Q", \$q = @Upper(\$value))])',
+          isStreaming: false,
+        );
+        final input = (failing.root.value!.props['children']! as OpenUIArray).items[0].node;
+        failing.stateField('q', binding: input.props['value']).set(_v('hi'));
+
+        expect(runtimeErrors().single.statementId, r'$q');
+        expect(runtimeErrors().single.message, contains('broken'));
+      });
+
+      test('a root whose expression fails to evaluate says why', () {
+        failing.update('root = @Upper("x") == "X" ? Stack([Text("a")]) : Stack([Text("b")])', isStreaming: false);
+
+        expect(runtimeErrors().single.statementId, 'root');
+        expect(runtimeErrors().single.message, contains('broken'));
+      });
+
       test("a query's tool that fails to evaluate says why", () {
         failing.update('q = Query(@Upper("list"), {}, null)\nroot = Stack([Text("x")])', isStreaming: false);
 

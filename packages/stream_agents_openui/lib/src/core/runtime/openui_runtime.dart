@@ -494,7 +494,9 @@ final class OpenUIRuntime {
                       expression,
                       _context(
                         extraScope: {r'$value': entered},
-                        reportError: (message) => errors.add(_evaluationError('the binding of "$target"', message)),
+                        reportError: (message) => errors.add(
+                          _evaluationError('the binding of "$target"', message, statementId: target),
+                        ),
                       ),
                     ) ??
                     entered;
@@ -702,7 +704,7 @@ final class OpenUIRuntime {
             final context = _context(
               reportError: (message) => _actionErrors = [
                 ..._actionErrors,
-                _evaluationError('@Set of "$target"', message),
+                _evaluationError('@Set of "$target"', message, statementId: target),
               ],
             );
             _store.set(target, Evaluator.evaluate(value, context));
