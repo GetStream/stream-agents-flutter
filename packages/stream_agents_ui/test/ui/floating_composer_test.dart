@@ -350,6 +350,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: AgentSessionView(controller: session)),
+      ),
+    );
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(retry, findsNothing);
+    expect(find.byType(MessageComposer), findsOneWidget);
   });
 }
 

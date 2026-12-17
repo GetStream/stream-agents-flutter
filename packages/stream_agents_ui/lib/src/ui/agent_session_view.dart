@@ -43,9 +43,10 @@ import 'tool_calls_panel.dart';
 /// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
 /// While the session opens with nothing in it yet, the screen shows only the connecting view,
-/// and if it fails to open, only the failure with its retry: neither has the composer. A new
-/// lazy conversation is the exception: it opens as the person starts writing, so the composer
-/// stays, and a failure shows in the error banner above it.
+/// and if it fails to open, only the failure with its retry (when [showErrorBanner] is on):
+/// neither has the composer. A new lazy conversation is the
+/// exception: it can be written in before it opens, so the composer stays, and a failure shows
+/// in the error banner above it. So does a failure after the session opened.
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -141,16 +142,19 @@ class AgentSessionView extends StatelessWidget {
   /// Optional footer widget placed beneath the latest turn inside [MessageList].
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
-  /// Optional builder displayed while the session opens with no messages yet, new or existing.
+  /// Optional builder displayed while the session opens with no messages yet, new or existing,
+  /// except a new lazy conversation, which keeps the composer.
   ///
-  /// It fills the screen below the bars, with no composer: the view keeps it clear of the bottom
-  /// safe area, so it needn't pad itself for it.
+  /// It fills the screen below the top bar and header, with no composer: the view keeps it clear
+  /// of the bottom safe area, so it needn't pad itself for it.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional connection failure builder shown when initial open fails with zero messages.
+  /// Optional connection failure builder shown when the session fails to open with no messages
+  /// yet, except a new lazy conversation, whose failure shows in the error banner above the
+  /// composer.
   ///
-  /// It fills the screen below the bars, with no composer: the view keeps it clear of the bottom
-  /// safe area, so it needn't pad itself for it.
+  /// It fills the screen below the top bar and header, with no composer: the view keeps it clear
+  /// of the bottom safe area, so it needn't pad itself for it.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   connectionFailedBuilder;
 
@@ -259,7 +263,7 @@ class AgentSessionView extends StatelessWidget {
   // Whether the session is opening with nothing in it yet, so the connecting view shows in the
   // conversation's place.
   bool _isConnecting(AgentSessionController ctrl) =>
-      ctrl.isOpening.value &&
+      (ctrl.isOpening.value || ctrl.isStartingSession) &&
       ctrl.messages.value.isEmpty &&
       ctrl.pendingMessage.value == null &&
       !ctrl.opensWhileWriting;
@@ -269,6 +273,7 @@ class AgentSessionView extends StatelessWidget {
     final canShowConnectionFailed =
         showErrorBanner &&
         !ctrl.opensWhileWriting &&
+        ctrl.failedToOpen &&
         activeError != null &&
         ctrl.messages.value.isEmpty &&
         ctrl.pendingMessage.value == null &&
@@ -378,11 +383,12 @@ class AgentSessionView extends StatelessWidget {
           },
           child: messageList,
           builder: (context, state, conversationChild) {
-            // Clear of the bottom safe area, as no composer shows with them.
-            Widget clearOfComposer(Widget child) =>
+            // The connecting and failure views take the composer's place, so this keeps them
+            // clear of the bottom safe area.
+            Widget clearOfBottomInset(Widget child) =>
                 SafeArea(top: false, left: false, right: false, child: child);
             if (state.loading) {
-              return clearOfComposer(
+              return clearOfBottomInset(
                 connectingBuilder?.call(context) ??
                     Center(
                       child: Column(
@@ -407,7 +413,7 @@ class AgentSessionView extends StatelessWidget {
               );
             }
             if (state.failed && state.error != null) {
-              return clearOfComposer(
+              return clearOfBottomInset(
                 connectionFailedBuilder?.call(context, state.error!, _retry) ??
                     // Centred in the room left, and scrollable once it outgrows it, as when the
                     // keyboard is up.
@@ -430,8 +436,8 @@ class AgentSessionView extends StatelessWidget {
         );
 
     // The suggestions, the error banner and the composer, over the end of the conversation. None
-    // shows while the session connects with nothing in it yet, or failed to connect: the screen
-    // is the connecting view or the failure's, with its retry.
+    // shows while the session opens with nothing in it yet, or failed to open: the screen is the
+    // connecting view or the failure's, with its retry.
     final composerBar = _SessionSelector<bool>(
       controller: controller,
       select: (ctrl) => _isConnecting(ctrl) || _isConnectionFailed(ctrl),

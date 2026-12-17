@@ -240,11 +240,22 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether the controller is initially opening the session or loading channel history.
   ValueListenable<bool> get isOpening => _isOpening;
 
-  /// Whether this is a new lazy conversation, which opens as the person starts writing: a view
-  /// keeps what they write on screen while it opens, and if that fails, rather than a connecting
-  /// or failure screen.
+  /// Whether the controller was made for a new lazy conversation (no session id), which can be
+  /// written in before it opens. A view keeps the composer, and what was written, on screen while
+  /// it opens and if opening fails, rather than a connecting or failure screen. Stays true after
+  /// the session opens.
   @internal
   bool get opensWhileWriting => _lazy && _sessionId == null;
+
+  /// Whether the session is still opening after [isOpening] turned false, as an existing
+  /// session's socket does once its history has loaded.
+  @internal
+  bool get isStartingSession =>
+      !_closed && !_isOpening.value && _opening != null && _session == null && _openError == null;
+
+  /// Whether opening the session failed, rather than the session failing after it opened.
+  @internal
+  bool get failedToOpen => _openError != null;
 
   /// Whether the underlying session socket is currently connected.
   ValueListenable<bool> get isConnected => _isConnected;
@@ -307,7 +318,9 @@ final class AgentSessionController extends ChangeNotifier {
     return tracked;
   }
 
-  /// Retries opening the session after a failure, publishing any new failure to [error].
+  /// Retries opening the session after a failure, publishing any new failure to [error]. A
+  /// session whose socket stopped for good is opened again: an existing conversation's is
+  /// attached again, and a new conversation gets a new session.
   Future<void> retryOpen() async {
     if (_closed || _disposed) return;
     _openError = null;
@@ -323,6 +336,9 @@ final class AgentSessionController extends ChangeNotifier {
       _syncDerivedState(forceNotify: true);
       return;
     }
+    if (_session case final stopped? when stopped.failure.value != null) {
+      _letGoOfStopped(stopped);
+    }
     _syncDerivedState();
     try {
       await open();
@@ -331,13 +347,15 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Tries again on [error]: sends again a question that failed to send, loads again older
-  /// messages that failed to load, and opens a session that failed to open, dropped or is
-  /// offline. An error trying again cannot help with ([canRetry] false) is dismissed instead.
+  /// Tries again on [error]: opens again a session that failed to open, whose socket stopped for
+  /// good, or is offline, sends again a question that failed to send, and loads again older
+  /// messages that failed to load. An error trying again cannot help with ([canRetry] false) is dismissed instead.
   Future<void> retry() async {
     if (_closed || _disposed) return;
     if (!canRetry) {
       clearError();
+    } else if (_session?.failure.value != null) {
+      await retryOpen();
     } else if (_sendError != null) {
       if (_lastRequest case final request?) {
         await _send(request);
@@ -882,6 +900,29 @@ final class AgentSessionController extends ChangeNotifier {
       if (_applyDerivedState()) changed = true;
       return changed;
     });
+  }
+
+  // An existing conversation's session is attached again, so it is only detached. A new
+  // conversation's is replaced, so the new one is announced and, for a lazy one, deleted on close
+  // unless used.
+  void _letGoOfStopped(AgentSession stopped) {
+    _cancelSessionSubscriptions();
+    _session = null;
+    _sessionFailure = null;
+    if (_sessionId != null) {
+      unawaited(stopped.detach().then<void>((_) {}, onError: (Object _) {}));
+      return;
+    }
+    final unusedLazy = _lazy && !_used;
+    _used = false;
+    _announcedSession = false;
+    if (unusedLazy) {
+      unawaited(_discardSession(stopped));
+    } else if (_closeOnDispose) {
+      unawaited(stopped.close().then<void>((_) {}, onError: (Object _) {}));
+    } else {
+      unawaited(stopped.detach().then<void>((_) {}, onError: (Object _) {}));
+    }
   }
 
   Future<void> _discardSession(AgentSession session) async {
