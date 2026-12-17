@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
+import 'package:stream_agents_a2ui/src/a2ui_error.dart';
 import 'package:stream_agents_a2ui/src/catalog/a2ui_resolved_theme.dart';
 import 'package:stream_agents_a2ui/src/catalog/a2ui_theme.dart';
 import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_media.dart';
@@ -141,6 +142,18 @@ void main() {
     await _pumpAudio(tester, audio: {'url': 'file:///song.mp3'});
 
     expect(tester.widget<A2UIMediaUnavailable>(find.byType(A2UIMediaUnavailable)).icon, Icons.volume_up_rounded);
+  });
+
+  testWidgets('an AudioPlayer reports a URL the media function refuses', (tester) async {
+    installFakeAudioPlatform(tester);
+    final errors = <A2UIError>[];
+
+    await _pumpAudio(tester, audio: {'url': 'file:///song.mp3'}, errors: errors);
+
+    expect(
+      errors.single.message,
+      contains("The Audio URL 'file:///song.mp3' is not loaded: the surface's media URL function refused it."),
+    );
   });
 
   testWidgets('an AudioPlayer whose URL has no scheme shows a speaker', (tester) async {
@@ -578,6 +591,7 @@ Future<A2UIProcessor> _pumpAudio(
   required Map<String, Object?> audio,
   Map<String, Object?> data = const {},
   A2UIMediaUrl mediaUrl = a2uiWebMediaUrl,
+  List<A2UIError>? errors,
   TextDirection direction = TextDirection.ltr,
   double width = 400,
 }) {
@@ -588,6 +602,7 @@ Future<A2UIProcessor> _pumpAudio(
     ],
     data: data,
     mediaUrl: mediaUrl,
+    errors: errors,
     direction: direction,
     width: width,
   );

@@ -31,7 +31,7 @@ import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
 Widget buildA2UIAudioPlayer(BuildContext context, A2UIComponentScope scope) {
   final description = scope.string('description');
   return _A2UIAudioPlayer(
-    source: a2uiReportedMediaSource(context, scope, 'url'),
+    source: a2uiReportedMediaSource(context, scope, 'url', label: 'Audio URL'),
     title: description == null || description.isEmpty ? null : description,
   );
 }

@@ -176,7 +176,7 @@ class A2UIImageView extends StatelessWidget {
       excludeFromSemantics: true,
       placeholderBuilder: (context) => const A2UISpinner(),
       errorBuilder: (context, error, retry) {
-        _problem('load $source', "The Image '$source' failed to load: $error");
+        _problem('load $source', "The Image URL '$source' failed to load: $error");
         return const A2UIMediaUnavailable(icon: Icons.image_outlined);
       },
     );
