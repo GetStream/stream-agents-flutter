@@ -130,7 +130,7 @@ final class AIChannelSync {
     session.decide(toolCallId, allowed: allowed, summary: summary);
   }
 
-  /// Stops watching the channel and session, disposing the channel if this sync opened it.
+  /// Stops watching the channel and session, and disposes the channel.
   void disconnect() {
     if (_disconnected) return;
     _disconnected = true;
@@ -176,9 +176,12 @@ final class AIChannelSync {
     _subscriptions.add(session.conversation.stream.listen(_onConversationChanged));
   }
 
+  // The failure last told, as the channel gave it, to tell another one in its place too.
+  Object? _toldFailure;
+
   void _tellFailure(Object? failure) {
-    if (_disconnected) return;
-    if ((failure == null) == (_failure == null)) return;
+    if (_disconnected || identical(failure, _toldFailure)) return;
+    _toldFailure = failure;
     _failure = failure == null ? null : reportingFailure(failure);
     onFailure?.call(_failure);
   }
@@ -290,7 +293,7 @@ final class AIChannelSync {
     final messages = channel.state.messages;
     for (var i = messages.length - 1; i >= 0; i--) {
       final message = messages[i];
-      if (message.isDeleted) continue;
+      if (message.isDeleted || message.isShadowed) continue;
       return isAssistantStreamMessage(message.custom) && message.custom['generating'] != true;
     }
     return false;

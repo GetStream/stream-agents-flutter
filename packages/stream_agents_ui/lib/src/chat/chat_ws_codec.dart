@@ -22,13 +22,14 @@ final class ChatWsCodec implements WebSocketMessageCodec<WsEvent, WsRequest> {
   @override
   WsEvent decode(Object message) {
     final json = jsonDecode(message.toString());
-    if (json case {'type': final String type}) {
-      final fields = json as Map<String, Object?>;
-      return switch (type) {
-        'connection.ok' || 'health.check' => HealthCheckFrame.fromJson(fields),
-        'connection.error' => ConnectionErrorFrame.fromJson(fields),
-        _ => ChatEvent(type, fields),
-      };
+    if (json is Map<String, Object?>) {
+      if (json['type'] case final String type) {
+        return switch (type) {
+          'connection.ok' || 'health.check' => HealthCheckFrame.fromJson(json),
+          'connection.error' => ConnectionErrorFrame.fromJson(json),
+          _ => ChatEvent(type, json),
+        };
+      }
     }
     throw FormatException('not a Stream Chat frame', message);
   }
@@ -41,8 +42,10 @@ final class HealthCheckFrame extends WsEvent {
   const HealthCheckFrame({required this.connectionId});
 
   /// Reads the frame Stream sent.
-  factory HealthCheckFrame.fromJson(Map<String, Object?> json) =>
-      HealthCheckFrame(connectionId: json['connection_id']! as String);
+  factory HealthCheckFrame.fromJson(Map<String, Object?> json) => switch (json) {
+    {'connection_id': final String id} => HealthCheckFrame(connectionId: id),
+    _ => throw FormatException('a health check without a connection id', json),
+  };
 
   /// The id the connection is known by while it stays open, which a channel is watched with.
   final String connectionId;
@@ -58,8 +61,12 @@ final class ConnectionErrorFrame extends WsEvent {
   const ConnectionErrorFrame({required this.error});
 
   /// Reads the frame Stream sent.
-  factory ConnectionErrorFrame.fromJson(Map<String, Object?> json) =>
-      ConnectionErrorFrame(error: StreamApiError.fromJson(json['error']! as Map<String, Object?>));
+  factory ConnectionErrorFrame.fromJson(Map<String, Object?> json) => switch (json) {
+    {'error': final Map<String, Object?> error} => ConnectionErrorFrame(
+      error: StreamApiError.fromJson(error),
+    ),
+    _ => throw FormatException('a connection error without an error', json),
+  };
 
   /// Why the connection was refused or closed.
   @override

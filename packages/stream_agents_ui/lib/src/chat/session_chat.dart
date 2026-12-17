@@ -195,6 +195,9 @@ final class LiveReasoning {
   }
 }
 
+/// What [LiveUI.overlay] reads of a message: its id and its custom data.
+typedef LiveUIMessage = ({String id, Map<String, Object?> custom});
+
 /// A reply's interactive UI, shown as the session's socket streams it rather than as its message
 /// in Stream Chat catches up.
 ///
@@ -258,10 +261,10 @@ final class LiveUI {
   /// no statement finished yet, or with no content at all, leaves the reply its text.
   ///
   /// While neither a message nor its turn's UI changes, its custom data is the same unmodifiable
-  /// map as the last time, so a caller can keep what it built from it.
-  Map<String, Map<String, Object?>> overlay(
-    List<({String id, Map<String, Object?> custom})> messages,
-  ) {
+  /// map as the last time, so a caller can keep what it built from it. That is known by the
+  /// identity of each message's `custom` map: one changed in place shows the old overlay, and a
+  /// new map each call never hits it.
+  Map<String, Map<String, Object?>> overlay(List<LiveUIMessage> messages) {
     if (_byTurn.isEmpty) return {};
     final latestGenerating = _findLatestGenerating(messages);
     final overlaid = <String, Map<String, Object?>>{};
@@ -284,7 +287,7 @@ final class LiveUI {
     return custom;
   }
 
-  static int _findLatestGenerating(List<({String id, Map<String, Object?> custom})> messages) {
+  static int _findLatestGenerating(List<LiveUIMessage> messages) {
     for (var i = messages.length - 1; i >= 0; i--) {
       final custom = messages[i].custom;
       if (isAssistantStreamMessage(custom) && custom['generating'] == true) return i;
