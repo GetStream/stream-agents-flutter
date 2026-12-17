@@ -61,14 +61,14 @@ final class HttpWire implements Wire {
       anonymously: anonymously,
       base: base,
     );
-    var response = await _sendFollowingRegion(sendOnceTo);
+    var response = await _sendFollowingRegion(sendOnceTo, sentFor: sentFor);
     if (anonymously && response.statusCode == 401) {
       throw const ConfigurationException(_anonymousGuestRefused);
     }
     if (!anonymously &&
         response.statusCode == 401 &&
         expireBackendToken(backend, response.request!.headers, sentFor: sentFor)) {
-      response = await _sendFollowingRegion(sendOnceTo);
+      response = await _sendFollowingRegion(sendOnceTo, sentFor: sentFor);
     }
     if (response.statusCode < 200 || response.statusCode > 299) {
       throw _refusalOf(response, operation);
@@ -93,13 +93,17 @@ final class HttpWire implements Wire {
   /// region kept for every request and socket after it once it takes one. Only from the nearest
   /// region, and only to a region's URL, since the request carries the user's token. A request
   /// tried again with a fresh token goes through here too, so it is followed whichever the
-  /// router checks first.
+  /// router checks first. As on a 401, a refusal is sent again only while [sentFor], the user it
+  /// was made for, is still the one set: once they signed out or another signed in, it is handed
+  /// back.
   Future<http.Response> _sendFollowingRegion(
-    Future<http.Response> Function(Uri base) sendOnceTo,
-  ) async {
+    Future<http.Response> Function(Uri base) sendOnceTo, {
+    required String? sentFor,
+  }) async {
     final base = backend.routerUrl;
     final response = await sendOnceTo(base);
-    final named = base == Backend.defaultUrl && _wrongRegion(response)
+    final named =
+        base == Backend.defaultUrl && _wrongRegion(response) && backend.user?.id == sentFor
         ? Backend.regionNamed(response.headers['stream-region-url'])
         : null;
     if (named == null) {

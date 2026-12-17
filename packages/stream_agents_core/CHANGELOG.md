@@ -41,7 +41,8 @@
   geography that came in through another, is sent once more to the region the router names, and
   every request and socket after it goes straight there. A request sent again with a fresh token
   after a 401 is followed the same way. Only a backend on `Backend.defaultUrl` moves; one set to
-  `Backend.regionUrl` gets the error back.
+  `Backend.regionUrl` gets the error back. As after a 401, the refusal is sent again only while the
+  user it was made for is still set: once they signed out or another signed in, it is handed back.
 
 ## 0.9.0
 
