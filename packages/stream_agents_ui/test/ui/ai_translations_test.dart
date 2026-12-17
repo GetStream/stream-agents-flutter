@@ -586,7 +586,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('web search'), findsOneWidget);
+      // The tool's name, as AITranslations.toolName gives it.
+      expect(find.text('Web search'), findsOneWidget);
     });
   });
 }

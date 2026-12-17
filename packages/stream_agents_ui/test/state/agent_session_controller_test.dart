@@ -412,6 +412,12 @@ void main() {
         durationMs: 500,
       );
       expect(running.displayTitleText, isNull);
+      expect(running.progressText, isNull);
+      expect(
+        running.copyWith(progress: ' Fetching forecast... ').progressText,
+        'Fetching forecast...',
+      );
+      expect(running.copyWith(progress: '  ').progressText, isNull);
       expect(running.isRunning, isTrue);
       expect(
         running.elapsedAt(startedAt.add(const Duration(milliseconds: 200))),

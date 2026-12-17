@@ -589,10 +589,10 @@ final class AIToolCallPart {
     return summary == null || summary.trim().isEmpty ? null : summary;
   }
 
-  /// Non-blank [progress], or `null`.
+  /// Non-blank [progress], trimmed, or `null`.
   String? get progressText {
-    final progress = this.progress;
-    return progress == null || progress.trim().isEmpty ? null : progress;
+    final progress = this.progress?.trim();
+    return progress == null || progress.isEmpty ? null : progress;
   }
 
   /// Whether the call is still under way, so its timer goes on: running, waiting for the person,

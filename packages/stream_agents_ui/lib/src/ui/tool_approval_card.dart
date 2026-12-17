@@ -105,7 +105,7 @@ class ToolApprovalCard extends StatelessWidget {
         allowTitle: activeRequest.approval.allowTitle,
         declineTitle: activeRequest.approval.declineTitle,
       );
-      name = activeRequest.call.name.replaceAll('_', ' ').trim();
+      name = AITranslations.of(context).toolName(activeRequest.call.name).trim();
       handleApprove = () => _onApproveRequest?.call(activeRequest);
       handleDecline = () => _onDeclineRequest?.call(activeRequest);
     } else {
