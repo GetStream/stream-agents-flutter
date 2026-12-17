@@ -240,6 +240,12 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether the controller is initially opening the session or loading channel history.
   ValueListenable<bool> get isOpening => _isOpening;
 
+  /// Whether this is a new lazy conversation, which opens as the person starts writing: a view
+  /// keeps what they write on screen while it opens, and if that fails, rather than a connecting
+  /// or failure screen.
+  @internal
+  bool get opensWhileWriting => _lazy && _sessionId == null;
+
   /// Whether the underlying session socket is currently connected.
   ValueListenable<bool> get isConnected => _isConnected;
 

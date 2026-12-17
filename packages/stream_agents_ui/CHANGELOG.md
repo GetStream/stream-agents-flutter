@@ -191,6 +191,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded. With `allowSendWhileGenerating`, there is no stop button.
+- `AgentSessionView` shows only its connecting view while a session opens with nothing in it yet, a new conversation's too, and only the failure with its retry when it can't open: neither shows the composer, the suggestions or the error banner. The welcome screen and the composer show once the session is open. A new lazy conversation keeps the composer, as it opens while the person writes, and a failure to open shows in the error banner above it. `connectingBuilder` and `connectionFailedBuilder` fill the screen below the bars. The default connecting view reads `AITranslations.connecting`, "Connecting…", under its spinner.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
 - `MessageList` and `AgentSessionView` show `DefaultSessionEmptyState` before the first message,
