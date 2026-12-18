@@ -56,6 +56,8 @@ class SuggestionCardDeck extends StatefulWidget {
   });
 
   /// The suggestions, the first in front of the folded stack.
+  ///
+  /// A picked card that leaves the list drops the pick, and the deck stays open.
   final List<SuggestionCard> cards;
 
   /// Called with a card picked from the open deck, by a tap on it or its button, such as to put
