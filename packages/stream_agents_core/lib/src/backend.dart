@@ -184,6 +184,11 @@ final class Backend {
   /// The public half of a credential, for a router verifying tokens, and the Stream app's key.
   final String apiKey;
 
+  /// Stream Chat, which a session's conversation is kept in. Tests point it at a server of their
+  /// own.
+  @internal
+  Uri chatUrl = Uri.parse('https://chat.stream-io-api.com');
+
   /// Formats a tool failure into the error string sent back to the model, or null to use the
   /// SDK's default message.
   ///
@@ -290,10 +295,9 @@ final class Backend {
   ///
   /// Every session still following a conversation for them is detached, as
   /// `AgentSession.detach` does: its socket closes and its tools stop answering, while the
-  /// conversation stays on the router. The clients the app gave with `useChat` and `useVideo`
-  /// stay connected. One that throws while
-  /// it disconnects is reported as uncaught in the zone this was called in, as on [setUser] with
-  /// another user and on `StreamAgents.disconnect`.
+  /// conversation stays on the router. The client the app gave with `useVideo` stays
+  /// connected. One that throws while it disconnects is reported as uncaught in the zone this
+  /// was called in, as on [setUser] with another user and on `StreamAgents.disconnect`.
   void clearUser() {
     _identity = null;
     _dropToken();
@@ -460,7 +464,7 @@ final class Backend {
   ///
   /// It is never disconnected here, and it stays across [setUser].
   ///
-  /// For chat and rtc, whose `useChat` and `useVideo` are what an app calls.
+  /// For rtc, whose `useVideo` is what an app calls.
   @internal
   void give(String kind, Object client) {
     _given[kind] = client;

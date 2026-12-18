@@ -8,7 +8,6 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'message_composer_controller.dart';
-import 'offline_error.dart';
 
 typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback? onDispose});
 
@@ -173,10 +172,14 @@ final class AgentSessionController extends ChangeNotifier {
 
   AgentSession? _session;
   AIChannelSync? _channelSync;
+  // Why the conversation's channel stopped following it, which shows as the session failing.
+  AgentsException? _channelFailure;
   Future<AgentSession>? _opening;
   Future<void>? _closing;
   AIRequestContext? _lastRequest;
   var _messageCountAtSubmit = 0;
+  // The newest message when the question was sent, which a new newest one answers.
+  String? _lastIdAtSubmit;
 
   AgentsException? _openError;
   AgentsException? _sendError;
@@ -250,7 +253,8 @@ final class AgentSessionController extends ChangeNotifier {
   ValueListenable<bool> get isOffline => _isOffline;
 
   /// Unified error covering open, send (photos that could not be read and generated UI actions
-  /// included), loading older messages, the agent failing to answer, and session failures.
+  /// included), loading older messages, the agent failing to answer, session failures, and the
+  /// conversation's channel no longer following it.
   /// [canRetry] says whether [retry] can help with it.
   ValueListenable<AgentsException?> get error => _error;
 
@@ -317,6 +321,10 @@ final class AgentSessionController extends ChangeNotifier {
       _syncDerivedState(forceNotify: true);
       return;
     }
+    if (_session case final session? when _channelFailure != null) {
+      // Its channel stopped following the conversation, so the channel is opened again.
+      return _reopenChannel(session);
+    }
     _syncDerivedState();
     try {
       await open();
@@ -325,9 +333,42 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
+  Future<void> _reopenChannel(AgentSession session) async {
+    _channelFailure = null;
+    _channelSync?.disconnect();
+    _channelSync = null;
+    _batchUpdate(() => _set(_isOpening, true));
+    _syncDerivedState();
+    try {
+      final sync = await AIChannelSync.open(
+        session,
+        onMessages: _onSyncMessages,
+        onActivity: _onSyncActivity,
+        onFailure: _onSyncFailure,
+      );
+      if (_closed || _disposed || !identical(_session, session)) {
+        sync.disconnect();
+        return;
+      }
+      _channelSync = sync;
+    } on Object catch (error) {
+      if (_closed || _disposed || !identical(_session, session)) return;
+      _channelFailure = reportingFailure(error);
+    }
+    _batchUpdate(() => _set(_isOpening, false));
+    _syncDerivedState(forceNotify: true);
+  }
+
+  void _onSyncFailure(AgentsException? failure) {
+    if (_disposed) return;
+    _channelFailure = failure;
+    _syncDerivedState();
+  }
+
   /// Tries again on [error]: sends again a question that failed to send, loads again older
-  /// messages that failed to load, and opens a session that failed to open, dropped or is
-  /// offline. An error trying again cannot help with ([canRetry] false) is dismissed instead.
+  /// messages that failed to load, opens a session that failed to open, dropped or is offline,
+  /// and opens again the channel of a conversation that stopped following. An error trying again
+  /// cannot help with ([canRetry] false) is dismissed instead.
   Future<void> retry() async {
     if (_closed || _disposed) return;
     if (!canRetry) {
@@ -527,7 +568,13 @@ final class AgentSessionController extends ChangeNotifier {
     try {
       await open();
       if (_closed || _disposed) return;
-      _channelSync!.decideTool(toolCallId, allowed: allowed, summary: summary);
+      // Null while the channel is opened again, or after that failed.
+      final sync = _channelSync;
+      if (sync == null) {
+        throw _channelFailure ??
+            const ConfigurationException('the conversation is opening again: try once it has');
+      }
+      sync.decideTool(toolCallId, allowed: allowed, summary: summary);
       _setToolApprovalState(toolCallId, AIToolApprovalSent(decision));
     } on Object catch (error) {
       if (_disposed) return;
@@ -609,6 +656,7 @@ final class AgentSessionController extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
     _messageCountAtSubmit = _messages.value.length;
+    _lastIdAtSubmit = _messages.value.lastOrNull?.id;
     _awaitingReply = true;
     _batchUpdate(() => _set(_pendingMessage, pending));
     _syncDerivedState();
@@ -776,6 +824,7 @@ final class AgentSessionController extends ChangeNotifier {
 
       _channelSync?.disconnect();
       _channelSync = null;
+      _channelFailure = null;
 
       final AIChannelSync sync;
       try {
@@ -783,6 +832,7 @@ final class AgentSessionController extends ChangeNotifier {
           session,
           onMessages: _onSyncMessages,
           onActivity: _onSyncActivity,
+          onFailure: _onSyncFailure,
         );
       } on Object {
         unawaited(_discardSession(session));
@@ -842,15 +892,20 @@ final class AgentSessionController extends ChangeNotifier {
     if (_disposed) return;
 
     // Clear optimistic pending message once the server/channel has echoed a new message.
+    // By the newest message as well as by how many there are: a channel opened again holds only its
+    // newest page, which may be no longer than what was loaded.
+    final newer =
+        nextMessages.length > _messageCountAtSubmit ||
+        (nextMessages.isNotEmpty && nextMessages.last.id != _lastIdAtSubmit);
     var nextPending = _pendingMessage.value;
-    if (nextPending != null && _sendError == null && nextMessages.length > _messageCountAtSubmit) {
+    if (nextPending != null && _sendError == null && newer) {
       nextPending = null;
     }
 
     // Clear awaitingReply once a reply has appeared or settled.
     final last = nextMessages.lastOrNull;
     if (_awaitingReply && last != null && last.role == MessageRole.assistant) {
-      if (last.isGenerating || nextMessages.length > _messageCountAtSubmit) {
+      if (last.isGenerating || newer) {
         _awaitingReply = false;
       }
     }
@@ -1075,7 +1130,12 @@ final class AgentSessionController extends ChangeNotifier {
   );
 
   AgentsException? _computeError() =>
-      _sendError ?? _agentFailure ?? _loadOlderError ?? _openError ?? _sessionFailure;
+      _sendError ??
+      _agentFailure ??
+      _loadOlderError ??
+      _openError ??
+      _sessionFailure ??
+      _channelFailure;
 
   AIConversationStatus _computeStatus() {
     final current = _messages.value;
