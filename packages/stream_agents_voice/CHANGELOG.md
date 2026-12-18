@@ -10,6 +10,13 @@
   - `contentPadding` is `VoiceView.padding`.
   - `VoiceTheme.maybeOf`, `defaultAgentColors`, `defaultDarkAgentColors`, `defaultUserColors` and `defaultDarkUserColors` are removed. `VoiceGlow` and `VoiceWave` take the `VoiceVisualizationTheme`'s `colors` when given none, and `VoiceVisualizationTheme.paletteOf` gives the palette for the agent listening (`listening: true`) to an app that draws its own.
   - `VoiceTheme.copyWith` and `VoiceTheme.lerp` are generated and return `ThemeExtension<VoiceTheme>`.
+- `AIToolCallPart`, which `VoiceController.toolCalls`, `VoiceBuilder.toolCalls` and
+  `VoiceView.toolCallsBuilder` give, has no `displayName`, and keeps what a running call is doing
+  in `progress` rather than in `displayTitle` and `summary`. See `stream_agents_ui`'s changelog to
+  migrate.
+- `VoiceToolApprovalCard` names a tool without a title through `AITranslations.toolName`, in the
+  app's language and in sentence case (`Web search`), as the chat's approval card does, rather
+  than as `web search`.
 - `VoiceIndicator.isUserSpeaking` is removed: the indicator takes `listeningColors` while its `state` is `VoiceAgentState.listening`.
 - `VoicePresence.statusLabel`, `VoiceSnapshot.statusLabel` and `describeAgentWork` are removed:
   `voiceStatusLabel(presence, VoiceTranslations.of(context), isJoined: ...)` says the status in

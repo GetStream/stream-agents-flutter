@@ -3,6 +3,14 @@
 💥 Breaking
 
 - The widgets take their colors from Stream's design tokens: the `StreamTheme` of `stream_core_flutter` on `ThemeData.extensions`, or its defaults for the app's brightness when there is none. `stream_agents_ui` depends on `stream_core_flutter` and re-exports `StreamTheme`, `StreamColorScheme` and `StreamThemeExtension`.
+- Removed `AIToolCallPart.displayName`, which named an untitled call in English whatever the app's
+  locale. Use `call.displayTitleText ?? AITranslations.of(context).toolName(call.name)`.
+- The calls `AIToolCallPart.latestAnswer` returns keep what a running call is doing in `progress`,
+  rather than in `displayTitle` with the tool's name moved into `summary`. On those calls
+  `displayTitle` is the agent's title and `summary` only says why a call failed. Tool calls read
+  from a reply's message parts are unchanged: their `summary` still holds a running call's progress.
+  The tool calls panel titles a running call by its progress, with the call's title or tool name
+  under it, as before.
 - `AITheme` holds only component themes, on top of those tokens, and each component theme has a widget that overrides it for the widgets below it, such as `ComposerTheme`:
   - Removed its token fields (`backgroundColor`, `surfaceColor`, `surfaceSubtleColor`, `borderColor`, `borderSubtleColor`, `primaryColor`, `onPrimaryColor`, `textPrimaryColor`, `textSecondaryColor`, `textTertiaryColor`, `errorColor`, `successColor`, `warningColor`), its `AITheme.light()`, `AITheme.dark()` and `AITheme.brand()` factories, `AITheme.maybeOf` and `toThemeData()`.
   - `AITheme.of` returns the registered theme, or an empty one, rather than one with every field filled in.
@@ -154,6 +162,11 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   registering client tools no longer requires wrapping them in `SessionOptions`.
 - `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
   `DefaultAITranslations`: every text the chat views draw or read out, for an app to translate.
+- `AITranslations.toolName`: what a tool call the agent gave no title is named, from the tool's raw
+  name, such as `get_weather`. The English `DefaultAITranslations` puts it in words
+  (`Get weather`); a translation that extends it can fall back to `super.toolName(name)`.
+- `AIToolCallPart.progress`, what a running call says it is doing, and `displayTitleText` and
+  `progressText`, the non-blank title and progress or `null`.
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
   attached photo, and older messages loading.
 - "Checking sources…" while the agent checks outside sources without naming a skill.
