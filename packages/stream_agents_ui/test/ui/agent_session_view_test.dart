@@ -818,47 +818,30 @@ void main() {
       },
     );
 
-    testWidgets(
-      'a failure after the session opened shows above the composer, and Retry reopens it',
-      (tester) async {
-        late AgentSessionController controller;
-        await tester.runAsync(() async {
-          controller = AgentSessionController(agents: agents);
-          await controller.open();
+    testWidgets('a failure after the session opened shows above the composer', (tester) async {
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        controller = AgentSessionController(agents: agents);
+        await controller.open();
+      });
+      await show(tester, controller);
+
+      // A frame over the socket's limit stops following the session for good.
+      await tester.runAsync(() async {
+        router.latestSocket.send({
+          'type': 'response_delta',
+          'turn_id': 't1',
+          'text': 'a' * (17 * 1024 * 1024),
         });
-        await show(tester, controller);
+      });
+      await pumpUntil(tester, () => controller.error.value != null);
+      await tester.pump();
 
-        // A frame over the socket's limit stops following the session for good.
-        await tester.runAsync(() async {
-          router.latestSocket.send({
-            'type': 'response_delta',
-            'turn_id': 't1',
-            'text': 'a' * (17 * 1024 * 1024),
-          });
-        });
-        await pumpUntil(tester, () => controller.error.value != null);
-        await tester.pump();
+      expect(find.byType(SessionErrorState), findsNothing);
+      expect(find.byType(AIStatusBanner), findsOneWidget);
+      expect(find.byType(MessageComposer), findsOneWidget);
 
-        expect(find.byType(SessionErrorState), findsNothing);
-        expect(find.byType(AIStatusBanner), findsOneWidget);
-        expect(find.byType(MessageComposer), findsOneWidget);
-
-        expect(find.text('Retry'), findsOneWidget);
-        // Off the fake clock, which would hold the new socket's timeout past the test.
-        await tester.runAsync(() async => unawaited(controller.retry()));
-        await tester.pump();
-        expect(find.text('Connecting…'), findsOneWidget);
-
-        await pumpUntil(tester, () => controller.isConnected.value);
-        await tester.pump();
-        expect(router.createdBodies, hasLength(1));
-        expect(controller.activeSessionId.value, 's1');
-        expect(controller.error.value, isNull);
-        expect(find.byType(AIStatusBanner), findsNothing);
-        expect(find.byType(MessageComposer), findsOneWidget);
-
-        await dispose(tester, controller);
-      },
-    );
+      await dispose(tester, controller);
+    });
   });
 }

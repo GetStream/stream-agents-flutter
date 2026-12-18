@@ -43,8 +43,9 @@ import 'tool_calls_panel.dart';
 /// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
 /// While the session opens with nothing in it yet, the screen shows only the connecting view,
-/// and if it fails to open, only the failure with its retry (when [showErrorBanner] is on):
-/// neither has the composer. A new lazy conversation is the
+/// and if it fails to open, only the failure with its retry (when [showErrorBanner] is on, with
+/// the default error banner or a [connectionFailedBuilder]; an [errorBuilder] shows above the
+/// composer instead): neither has the composer. A new lazy conversation is the
 /// exception: it can be written in before it opens, so the composer stays, and a failure shows
 /// in the error banner above it. So does a failure after the session opened.
 ///
@@ -436,8 +437,7 @@ class AgentSessionView extends StatelessWidget {
         );
 
     // The suggestions, the error banner and the composer, over the end of the conversation. None
-    // shows while the session opens with nothing in it yet, or failed to open: the screen is the
-    // connecting view or the failure's, with its retry.
+    // shows while the screen is the connecting view or the failure's, with its retry.
     final composerBar = _SessionSelector<bool>(
       controller: controller,
       select: (ctrl) => _isConnecting(ctrl) || _isConnectionFailed(ctrl),
@@ -451,8 +451,7 @@ class AgentSessionView extends StatelessWidget {
                   ctrl.messages.value.isEmpty &&
                   ctrl.pendingMessage.value == null &&
                   !ctrl.isOpening.value &&
-                  ctrl.canSend &&
-                  !_isConnectionFailed(ctrl),
+                  ctrl.canSend,
               builder: (context, show, _) {
                 if (!show) return const SizedBox.shrink();
                 if (suggestionsBuilder case final buildSuggestions?) {
@@ -466,29 +465,19 @@ class AgentSessionView extends StatelessWidget {
             ),
           if (showErrorBanner)
             _SessionSelector<
-              ({
-                bool suppressed,
-                AgentsException? error,
-                bool offline,
-                bool retryable,
-                bool dismissable,
-              })
+              ({AgentsException? error, bool offline, bool retryable, bool dismissable})
             >(
               controller: controller,
               select: (ctrl) {
-                final suppressed = _isConnectionFailed(ctrl);
                 final err = ctrl.error.value;
-                final offline = ctrl.isOffline.value || (err != null && isOfflineError(err));
                 return (
-                  suppressed: suppressed,
-                  error: suppressed ? null : err,
-                  offline: !suppressed && offline,
+                  error: err,
+                  offline: ctrl.isOffline.value || (err != null && isOfflineError(err)),
                   retryable: ctrl.canRetry,
                   dismissable: ctrl.canClearError,
                 );
               },
               builder: (context, state, _) {
-                if (state.suppressed) return const SizedBox.shrink();
                 final activeError = state.error;
                 if (activeError != null && errorBuilder != null) {
                   return errorBuilder!(context, activeError, _retry);

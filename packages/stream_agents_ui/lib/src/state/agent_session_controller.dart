@@ -129,9 +129,6 @@ final class AgentSessionController extends ChangeNotifier {
   final StreamAgents? _agents;
   final String? _agent;
   final String? _sessionId;
-  // A new conversation's session whose socket stopped for good, attached again by its id as an
-  // existing conversation's is, so the conversation on screen carries on.
-  String? _stoppedId;
   final SessionOptions _options;
   final bool _lazy;
   final bool _closeOnDispose;
@@ -241,6 +238,9 @@ final class AgentSessionController extends ChangeNotifier {
   ValueListenable<String?> get activeSessionId => _activeSessionId;
 
   /// Whether the controller is initially opening the session or loading channel history.
+  ///
+  /// An existing session's socket can still be opening once this is false, after its history
+  /// loaded: [isConnected] turns true once it is open.
   ValueListenable<bool> get isOpening => _isOpening;
 
   /// Whether the controller was made for a new lazy conversation (no session id), which can be
@@ -321,9 +321,7 @@ final class AgentSessionController extends ChangeNotifier {
     return tracked;
   }
 
-  /// Retries opening the session after a failure, publishing any new failure to [error]. A
-  /// session whose socket stopped for good is attached again by its id, so the conversation
-  /// carries on.
+  /// Retries opening the session after a failure, publishing any new failure to [error].
   Future<void> retryOpen() async {
     if (_closed || _disposed) return;
     _openError = null;
@@ -339,9 +337,6 @@ final class AgentSessionController extends ChangeNotifier {
       _syncDerivedState(forceNotify: true);
       return;
     }
-    if (_session case final stopped? when stopped.failure.value != null) {
-      _letGoOfStopped(stopped);
-    }
     _syncDerivedState();
     try {
       await open();
@@ -350,16 +345,13 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Tries again on [error]: opens again a session that failed to open, whose socket stopped for
-  /// good, or is offline, sends again a question that failed to send, and loads again older
-  /// messages that failed to load. An error trying again cannot help with ([canRetry] false) is
-  /// dismissed instead.
+  /// Tries again on [error]: sends again a question that failed to send, loads again older
+  /// messages that failed to load, and opens a session that failed to open, dropped or is
+  /// offline. An error trying again cannot help with ([canRetry] false) is dismissed instead.
   Future<void> retry() async {
     if (_closed || _disposed) return;
     if (!canRetry) {
       clearError();
-    } else if (_session?.failure.value != null) {
-      await retryOpen();
     } else if (_sendError != null) {
       if (_lastRequest case final request?) {
         await _send(request);
@@ -786,7 +778,7 @@ final class AgentSessionController extends ChangeNotifier {
     final agents = _agents!;
     try {
       final AgentSession session;
-      if (_sessionId ?? _stoppedId case final id?) {
+      if (_sessionId case final id?) {
         session = await agents.sessions.attach(id, tools: _options.tools, start: false);
       } else if (_agent case final agent?) {
         session = await agents.agent(agent).chat(options: _options);
@@ -800,7 +792,7 @@ final class AgentSessionController extends ChangeNotifier {
         throw const AIConversationCancelledException();
       }
 
-      final watching = (_sessionId ?? _stoppedId) != null ? (session.start()..ignore()) : null;
+      final watching = _sessionId != null ? (session.start()..ignore()) : null;
 
       _channelSync?.disconnect();
       _channelSync = null;
@@ -906,26 +898,7 @@ final class AgentSessionController extends ChangeNotifier {
     });
   }
 
-  // The session is attached again by its id, so it is only detached.
-  void _letGoOfStopped(AgentSession stopped) {
-    _cancelSessionSubscriptions();
-    _session = null;
-    _sessionFailure = null;
-    if (_sessionId == null) _stoppedId = stopped.id;
-    unawaited(stopped.detach().then<void>((_) {}, onError: (Object _) {}));
-  }
-
   Future<void> _discardSession(AgentSession session) async {
-    // A stopped session attached again holds the conversation, so only closing the controller
-    // ends it, as close() would have.
-    if (session.id == _stoppedId) {
-      if (_closed) {
-        await _release(session);
-      } else {
-        await session.detach().then<void>((_) {}, onError: (Object _) {});
-      }
-      return;
-    }
     if (_sessionId != null) {
       await session.detach().then<void>((_) {}, onError: (Object _) {});
       return;
@@ -1228,10 +1201,7 @@ final class AgentSessionController extends ChangeNotifier {
       });
     }
 
-    if (session != null) await _release(session);
-  }
-
-  Future<void> _release(AgentSession session) async {
+    if (session == null) return;
     final deleteUnusedLazy = _sessionId == null && _lazy && !_used;
     if (_closeOnDispose || deleteUnusedLazy) {
       await session.close().then<void>((_) {}, onError: (Object _) {});
