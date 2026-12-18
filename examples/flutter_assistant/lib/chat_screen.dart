@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show FlutterView, ImageFilter;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -7,7 +7,6 @@ import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import 'agent_chat.dart';
-import 'assistant.dart';
 import 'brand_theme.dart';
 import 'smooth_size.dart';
 import 'voice_screen.dart';
@@ -23,6 +22,7 @@ class ChatScreen extends StatefulWidget {
     required this.sessionId,
     required this.onStarted,
     required this.starters,
+    required this.writing,
   });
 
   /// The conversation to carry on, or null for a new one.
@@ -34,11 +34,15 @@ class ChatScreen extends StatefulWidget {
   /// Whether a new conversation's starters are open as a list, so the app bar can close them.
   final ExpansibleController starters;
 
+  /// Whether the person is writing with no starter picked, which hides the starters, and so the
+  /// app bar's button that closes them.
+  final ValueNotifier<bool> writing;
+
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   static const _starters = [
     SuggestionCard(
       id: 'calendar',
@@ -92,6 +96,10 @@ class _ChatScreenState extends State<ChatScreen> {
 
   final _composer = MessageComposerController(chatOptions: [_thinkHarder], maxAttachments: 10);
   final _composerFocus = FocusNode();
+  final _keyboardUp = ValueNotifier(false);
+  // The window's own insets: the Scaffold takes the keyboard out of its body's MediaQuery.
+  late FlutterView _view;
+  String? _pickedPrompt;
 
   late final _chat = AgentChat(
     widget.sessionId,
@@ -103,6 +111,51 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _chat.controller.addListener(_foldStartersOnceStarted);
+    widget.starters.addListener(_unpickOnClose);
+    WidgetsBinding.instance.addObserver(this);
+    for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
+      listenable.addListener(_syncWriting);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _view = View.of(context);
+    didChangeMetrics();
+  }
+
+  // A hardware keyboard still leaves a strip at the bottom, such as Gboard's toolbar or the
+  // navigation bar grown to switch keyboards, far shorter than a keyboard.
+  @override
+  void didChangeMetrics() => _keyboardUp.value =
+      (_view.viewInsets.bottom - _view.viewPadding.bottom) / _view.devicePixelRatio > 100;
+
+  // Android's back button and a hardware keyboard leave the composer focused with no keyboard on
+  // screen, and the starters in reach.
+  bool get _isComposing => (_composerFocus.hasFocus && _keyboardUp.value) || _composer.hasContent;
+
+  void _syncWriting() => widget.writing.value = _pickedPrompt == null && _isComposing;
+
+  void _pick(SuggestionCard card) {
+    _pickedPrompt = card.prompt;
+    _composer.textEditingController.value = TextEditingValue(
+      text: card.prompt,
+      selection: TextSelection.collapsed(offset: card.prompt.length),
+    );
+    _composerFocus.requestFocus();
+  }
+
+  // Closing the starters takes the picked prompt back out, with the focus it gave the composer,
+  // unless it was changed.
+  void _unpickOnClose() {
+    if (widget.starters.isExpanded) return;
+    if (_pickedPrompt case final prompt? when _composer.text == prompt) {
+      _composerFocus.unfocus();
+      _composer.text = '';
+    }
+    _pickedPrompt = null;
+    _syncWriting();
   }
 
   // The starters give way to the conversation, which the app bar's ✕ has no business closing.
@@ -115,10 +168,16 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
+      listenable.removeListener(_syncWriting);
+    }
     _chat.controller.removeListener(_foldStartersOnceStarted);
+    widget.starters.removeListener(_unpickOnClose);
     _chat.dispose();
     _composer.dispose();
     _composerFocus.dispose();
+    _keyboardUp.dispose();
     super.dispose();
   }
 
@@ -173,16 +232,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 )
               : isWelcoming
               ? ListenableBuilder(
-                  listenable: Listenable.merge([_composerFocus, _composer]),
+                  listenable: Listenable.merge([_composerFocus, _keyboardUp, _composer]),
                   builder: (context, _) => SuggestionCardDeck(
                     cards: _starters,
                     controller: widget.starters,
-                    isComposing: _composerFocus.hasFocus || _composer.hasContent,
-                    header: const _Welcome(),
-                    onSelect: (card) {
-                      widget.starters.collapse();
-                      unawaited(_chat.controller.send(card.prompt));
-                    },
+                    isComposing: _isComposing,
+                    header: const DefaultSessionEmptyState(),
+                    onSelect: _pick,
                   ),
                 )
               : NotificationListener<ScrollUpdateNotification>(
@@ -332,46 +388,6 @@ class _Frosted extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// What a new conversation shows before anything is said.
-class _Welcome extends StatelessWidget {
-  const _Welcome();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.streamColorScheme;
-    final text = context.streamTextTheme;
-    final spacing = context.streamSpacing;
-    return Padding(
-      padding: EdgeInsets.all(spacing.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: spacing.xs,
-        children: [
-          Icon(context.streamIcons.messageBubbles, size: 44, color: colors.accentPrimary),
-          Text(
-            _greeting,
-            style: text.headingMd.copyWith(color: colors.textPrimary),
-            textAlign: TextAlign.center,
-          ),
-          Text(
-            'Ask me anything, show me a photo, or tap the waveform to talk.',
-            style: text.bodyDefault.copyWith(color: colors.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
-  String get _greeting => 'Good ${_partOfDay(DateTime.now().hour)}, ${Assistant.userName}';
-
-  static String _partOfDay(int hour) {
-    if (hour < 12) return 'morning';
-    if (hour < 18) return 'afternoon';
-    return 'evening';
-  }
 }
 
 /// A failure above the composer: a tint of the error color with a hairline of it, the message, and
