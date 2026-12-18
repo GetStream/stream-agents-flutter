@@ -260,7 +260,7 @@ class AgentSessionView extends StatelessWidget {
   /// Optional markdown link tap handler forwarded to [MessageList].
   final MarkdownTapLinkCallback? onTapLink;
 
-  void _sendSuggestion(String text) => unawaited(controller.send(text));
+  void _sendSuggestion(String text) => unawaited(controller.createResponse(text));
 
   void _retry() => unawaited(controller.retry());
 
@@ -716,7 +716,7 @@ class _DefaultConversationFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final retryAuth = controller.hasSignInHandler
-        ? (AIToolCallPart call) => unawaited(controller.authorizeTool(call))
+        ? (AIToolCallPart call) => unawaited(controller.retryToolAuthorization(call))
         : null;
     return _SessionSelector<
       ({List<AIToolCallPart> calls, AIAgentActivity? activity, bool thinking})
