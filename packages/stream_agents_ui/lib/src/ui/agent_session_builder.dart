@@ -79,8 +79,7 @@ final class AgentSessionSnapshot {
   /// Whether the user can currently send a message.
   final bool canSend;
 
-  /// Active session identifier ([AgentSessionController.activeSessionId]), or `null` while there
-  /// is none yet.
+  /// Active session identifier, or `null` until there is one.
   final String? activeSessionId;
 
   /// Current unified session error, or `null` when healthy.
