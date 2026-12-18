@@ -5,11 +5,16 @@ publish_to: none
 environment:
   sdk: ^3.12.0
 
-# The example apps are left out: they keep their own lockfile and resolve on their own.
+# The apps under examples/ are left out: they keep their own lockfile and resolve on their own.
+# The A2UI gallery in packages/stream_agents_a2ui/example is a member, so it resolves with the
+# package it shows.
 workspace:
   - packages/stream_agents_core
   - packages/stream_agents_ui
   - packages/stream_agents_voice
+  - packages/stream_agents_a2ui
+  - packages/stream_agents_a2ui/example
+  - packages/stream_agents_a2ui_conformance
 
 dev_dependencies:
   melos: ^8.1.0
