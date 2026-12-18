@@ -187,7 +187,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - The error banner above the composer has a Dismiss button, `AITranslations.dismiss`, for a failed
   send, the agent failing to answer, a failed load of older messages, and a new conversation that
   failed to open while a question waited, which the next send opens again. An existing
-  conversation that failed to open keeps its failure until it is retried.
+  conversation that failed to open keeps its failure until it is retried, unless it was made with
+  `AgentSessionController.create`, whose next question opens it again.
 - The agent failing to answer shows in the error banner, "The agent couldn't answer."
   (`AITranslations.agentCouldNotAnswer`), with Dismiss and no Retry.
 - `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
@@ -201,6 +202,10 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionView.suggestionCards`: before the first message, a `SuggestionCardDeck` in the conversation's place, under the empty state, in place of the `suggestions` chips. It shows while a message can be sent. Picking a card puts its prompt in the session's composer, to send as it is or change first, and focuses the default composer; closing the deck takes the prompt and the focus back unless the prompt was changed. The cards hide while the composer holds something, or while the default composer has focus with a keyboard on screen. An optional `suggestionCardsController` opens and closes the deck from outside, such as from a close button in the top bar.
 - `FloatingComposer`, which floats a composer over a screen of your own built around `MessageList`, as `AgentSessionView` does. A `MessageComposer` in it fades what scrolls beneath it into the page under its field: `backgroundApp`, or the color of a `ComposerFadeColor` above it for a page of another color. Anything else that floats with it paints its own background.
 - Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`), `messageAttachmentsTheme` (`MessageAttachmentsTheme`) and `attachMenuTheme` (`AttachMenuTheme`), the menu the composer's `+` button opens, whose items' icons, titles and descriptions resolve by state, such as disabled, along with their highlight while pressed or hovered and the chosen chat option's check. Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, icons and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
+- `AgentSessionController.create`, which opens the session a `createSession` function makes, such as with `agents.chat()` or `agents.sessions.attach(id, start: false)`. `retry`, `retryOpen` or the next question call it again after it threw; a session it made whose channel or socket could not open is kept and opened again as it is, unless it has stopped since. An `Error` it throws, such as a failed cast, is a bug in it and is also reported to `FlutterError.onError`. A session returned before its socket opened is started while its channel loads, so its history shows first. With `startsImmediately: false` the session opens when the person starts writing, asks something or starts voice, or when `open` is called. It never deletes a session.
+- `AgentSessionController.fromSession`, which follows a session that is already open, and detaches it on `close` and `dispose` unless `closeOnDispose` is `true`.
+- `AgentSessionController.createResponse`, `interrupt` and `connectTool(toolCallId, url)`, the names for asking the agent, stopping its reply and signing in for a connector's tool call. `createResponse` takes what `send` took, `uiAction` included. `connectTool` opens the page only while the call waits for the sign-in.
+- `AgentSessionController.retryToolAuthorization`, which opens a connector's sign-in page again while its call still waits for it, and once the call failed or was cancelled for a sign-in that expired or failed asks the agent to start a new one, with a question sent as the person's, such as "Please try connecting Gmail again."
 
 🔄 Changed
 
@@ -209,7 +214,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded.
 - `MessageComposer`'s `+` button opens its menu while the agent replies too, so photos and a chat option can go with the next message as it is written.
 - `AgentSessionView` shows only its connecting view while a session with nothing in it and nothing sent yet opens, its socket included, and only the failure with its retry if it can't open, with `showErrorBanner` on and the default error banner or a `connectionFailedBuilder`. Neither shows the composer, the suggestions or the error banner, so a new conversation that isn't lazy can no longer be written in while it opens.
-- A new lazy conversation keeps the composer while it opens, and a failure to open shows in the error banner above it, as does a failure after the session opened. The suggestions hide while the session has failed to open.
+- A new lazy conversation, or one made with `AgentSessionController.create` and `startsImmediately: false`, keeps the composer while it opens, and a failure to open shows in the error banner above it, as does a failure after the session opened. The suggestions hide while the session has failed to open.
 - `connectingBuilder` and `connectionFailedBuilder` fill the screen below the top bar and header rather than the room above the composer, so a builder that padded itself for the composer no longer needs to.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
@@ -251,6 +256,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AIReplyActionsView` shows regenerate before the thumbs, and "Copied" for 1.5 seconds.
 - `StreamAgentsFlutter.ensureInitialized()` registers the device's IANA zone, read with
   `flutter_timezone`, so sessions are opened in it unless the app names another.
+- Deprecated `AgentSessionController.send`, `stop` and `authorizeTool`. Use `createResponse`, `interrupt`, and `connectTool` or `retryToolAuthorization`. `authorizeTool` still opens the page of a sign-in to try again, which it now tells by the rule below.
+- "Try again" shows on a connector's tool call only once the call itself failed or was cancelled, and its sign-in failed or expired or, having no status, the call's summary says the sign-in expired or did not go through. `AIToolCallPart.canRetryAuthorization` says which, and a reply keeps such a call among its tool calls by the same rule. A call that still waits for a sign-in that failed or expired keeps its sign-in card, which says so.
+- "Try again" on a connector sign-in that expired or failed asks the agent to start a new sign-in, with `AgentSessionController.retryToolAuthorization`, rather than opening the same page again: the question shows in the conversation as the person's. An `onAuthorizeTool` of the app's own is still called instead.
 
 🐞 Fixed
 
