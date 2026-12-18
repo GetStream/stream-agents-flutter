@@ -24,3 +24,7 @@ runs:
     - name: 🔍 Analyze stream_agents_a2ui
       shell: bash
       run: cd packages/stream_agents_a2ui/lib && dart analyze --no-fatal-warnings . && cd .. && flutter test
+
+    - name: 🔍 Analyze stream_agents_openui
+      shell: bash
+      run: cd packages/stream_agents_openui/lib && dart analyze --no-fatal-warnings . && cd .. && flutter test

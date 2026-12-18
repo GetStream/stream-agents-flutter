@@ -108,9 +108,24 @@ void main() {
       },
     ),
     ..._checkRenderer(
+      root: workspaceRoot.resolve('packages/stream_agents_openui/'),
+      packageName: 'stream_agents_openui',
+      otherRenderer: 'stream_agents_a2ui',
+      owned: const {
+        'chart': ['fl_chart'],
+      },
+      isolatedArea: 'chart',
+    ),
+    ..._checkRenderer(
       root: workspaceRoot.resolve('packages/stream_agents_a2ui_conformance/'),
       packageName: 'stream_agents_a2ui_conformance',
       otherRenderer: 'stream_agents_openui',
+      owned: const {},
+    ),
+    ..._checkRenderer(
+      root: workspaceRoot.resolve('packages/stream_agents_openui_conformance/'),
+      packageName: 'stream_agents_openui_conformance',
+      otherRenderer: 'stream_agents_a2ui',
       owned: const {},
     ),
   ];

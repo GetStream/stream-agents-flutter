@@ -4,16 +4,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
-import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart' as genui_ai;
-import 'package:stream_chat_flutter_ai_a2ui/stream_chat_flutter_ai_a2ui.dart';
-import 'package:stream_chat_flutter_ai_openui/stream_chat_flutter_ai_openui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import 'agent_chat.dart';
 import 'brand_theme.dart';
 import 'permissions.dart';
 import 'smooth_size.dart';
-import 'trip_components.dart';
 
 /// Talking to Juno, full screen, in the conversation that was open.
 ///
@@ -41,29 +37,32 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
   /// Follows whether the agent is on the call, once the call's session is known.
   StreamSubscription<Conversation>? _onCall;
 
-  late final genui_ai.AIUIHost _voiceUI = genui_ai.AIUIHost(
-    components: TripComponents.all,
-    renderers: [
-      A2UIRenderer(onError: (error, _) => debugPrint('Voice A2UI: $error')),
-      OpenUIRenderer(onError: (error, _) => debugPrint('Voice OpenUI: $error')),
-    ],
-    send: (action) => widget.chat.sendUIAction(
-      AIUIAction(
-        messageId: action.messageId,
-        format: AIUIFormat(action.format),
-        name: action.name,
-        label: action.label,
-        payload: action.payload,
-      ),
-    ),
-  );
+  /// Shows the UI of what Juno says on the call, for as long as the call screen is open.
+  late final AIUIHost _ui = widget.chat.makeUI();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _voice.addListener(_onVoiceChanged);
+    _voice.liveUITurn.addListener(_passTurnToUI);
+    _passTurnToUI();
     unawaited(_start());
+  }
+
+  // The host gets the live turn alone, so it forgets the turns before it.
+  void _passTurnToUI() {
+    final turn = _voice.liveUITurn.value;
+    final document = turn == null ? null : _uiPartOf(turn);
+    _ui.receive([
+      if (turn != null && document != null)
+        AIMessage(
+          id: turn.id,
+          role: MessageRole.assistant,
+          text: '',
+          parts: [MessagePart.ui(document)],
+        ),
+    ]);
   }
 
   @override
@@ -116,8 +115,9 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _voice.removeListener(_onVoiceChanged);
+    _voice.liveUITurn.removeListener(_passTurnToUI);
     unawaited(_onCall?.cancel());
-    _voiceUI.dispose();
+    _ui.dispose();
     unawaited(_voice.leave());
     super.dispose();
   }
@@ -315,7 +315,7 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
                                       child: AgentChatScope(
                                         chat: widget.chat,
                                         child: BrandThemeScope(
-                                          child: _VoiceLiveUI(host: _voiceUI, turn: turn),
+                                          child: _VoiceLiveUI(host: _ui, turn: turn),
                                         ),
                                       ),
                                     ),
@@ -429,49 +429,29 @@ class _CallControls extends StatelessWidget {
   }
 }
 
-class _VoiceTurnMessage with genui_ai.AIMessage {
-  _VoiceTurnMessage(this.turn, this.uiDocument);
-
-  final Turn turn;
-
-  @override
-  final genui_ai.AIUIDocument uiDocument;
-
-  @override
-  String get id => turn.id;
-
-  @override
-  genui_ai.AIMessageRole get role => genui_ai.AIMessageRole.assistant;
-
-  @override
-  String get text => turn.text;
-
-  @override
-  bool get isGenerating => turn.ui?.isStreaming ?? false;
-
-  @override
-  List<genui_ai.AIMessagePart> get parts => const [];
-
-  @override
-  List<genui_ai.AIMessageAttachment> get attachments => const [];
-
-  @override
-  String? reasoningText(genui_ai.AIReasoningPart step) => null;
-}
-
+/// The card of Juno's latest reply on the call, drawn by the call's host, which sends a tap on it
+/// to the conversation as the chat does.
 class _VoiceLiveUI extends StatelessWidget {
   const _VoiceLiveUI({required this.host, required this.turn});
 
-  final genui_ai.AIUIHost host;
+  final AIUIHost host;
   final Turn turn;
 
   @override
   Widget build(BuildContext context) {
-    final ui = turn.ui;
-    if (ui == null) return const SizedBox.shrink();
-    final document = genui_ai.AIUIDocument.fromCustomData({'ai_ui': ui.customData});
-    if (document == null) return const SizedBox.shrink();
-    host.receive([_VoiceTurnMessage(turn, document)]);
-    return genui_ai.AIUIView(host: host, document: document, messageId: turn.id);
+    final part = _uiPartOf(turn);
+    if (part == null) return const SizedBox.shrink();
+    return AIUIView(host: host, document: part, messageId: turn.id);
   }
+}
+
+AIUIPart? _uiPartOf(Turn turn) {
+  final ui = turn.ui;
+  if (ui == null) return null;
+  return AIUIPart(
+    format: AIUIFormat(ui.format),
+    content: ui.content,
+    isStreaming: ui.isStreaming,
+    version: ui.version,
+  );
 }
