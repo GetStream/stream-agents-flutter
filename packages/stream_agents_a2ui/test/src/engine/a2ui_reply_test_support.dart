@@ -129,7 +129,7 @@ final class TestTool implements TestHostTool {
 // behaves: actions are sent in order, a tool that isn't read-only runs only
 // when the person asks, a link opens only when [canOpen] lets it, and each
 // reply's widget is asked of the engine once per document.
-final class TestHost implements AIUIHosting {
+final class TestHost extends AIUIHosting {
   TestHost({
     required this.renderer,
     this.components = const [],
