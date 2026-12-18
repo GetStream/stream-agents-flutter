@@ -249,8 +249,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
 
-    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
     addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Show suggestions'), findsNothing);
   });
@@ -258,15 +262,20 @@ void main() {
   testWidgets(
     'in AgentSessionView, a picked card whose conversation fails to open folds the deck',
     (tester) async {
+      final overrides = HttpOverrides.current;
+      addTearDown(() => HttpOverrides.global = overrides);
       HttpOverrides.global = null;
       late FakeTestRouter router;
+      late StreamAgents agents;
       late AgentSessionController preview;
       await tester.runAsync(() async {
         router = await FakeTestRouter.start();
-        final agents = StreamAgents(url: router.url, customerId: 'acme')
+        agents = StreamAgents(url: router.url, customerId: 'acme')
           ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
         preview = AgentSessionController(agents: agents, lazy: true);
       });
+      addTearDown(agents.close);
+      addTearDown(() => tester.runAsync(router.close));
       addTearDown(preview.dispose);
       final controller = ExpansibleController();
       addTearDown(controller.dispose);
