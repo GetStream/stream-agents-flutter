@@ -198,7 +198,7 @@ void main() {
     expect(preview.composer.text, isEmpty);
 
     controller.expand();
-    await preview.send('Catch me up on my inbox');
+    await preview.createResponse('Catch me up on my inbox');
     await tester.pumpAndSettle();
     expect(controller.isExpanded, isFalse);
     expect(find.byType(SuggestionCardDeck), findsNothing);

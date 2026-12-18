@@ -296,7 +296,7 @@ void main() {
         ),
       );
 
-      await preview.send('Hi');
+      await preview.createResponse('Hi');
       await tester.pump();
       expect(find.textContaining('something went wrong'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
@@ -569,7 +569,7 @@ void main() {
         equals(snapshots.first.hashCode),
       );
 
-      await preview.send('Another prompt');
+      await preview.createResponse('Another prompt');
       await tester.pump();
       expect(find.text('msgs:4'), findsOneWidget);
 
@@ -592,7 +592,7 @@ void main() {
       await tester.pump();
       expect(snapshots.length, countBeforeOldUpdate);
 
-      await previewB.send('Hello B');
+      await previewB.createResponse('Hello B');
       await tester.pump();
       expect(find.text('msgsB:2'), findsOneWidget);
 
@@ -613,7 +613,7 @@ void main() {
         controller = AgentSessionController(agents: agents);
         await controller.open();
 
-        await controller.send('First question');
+        await controller.createResponse('First question');
         router.latestSocket
           ..send({'type': 'responding', 'turn_id': 't1'})
           ..send({'type': 'responded', 'turn_id': 't1', 'text': 'First reply.'});
@@ -648,7 +648,7 @@ void main() {
 
       // Send a second prompt and stream multiple deltas on the new turn.
       await tester.runAsync(() async {
-        await controller.send('Second question');
+        await controller.createResponse('Second question');
         router.latestSocket
           ..send({'type': 'responding', 'turn_id': 't2'})
           ..send({'type': 'response_delta', 'turn_id': 't2', 'text': 'Streaming '});

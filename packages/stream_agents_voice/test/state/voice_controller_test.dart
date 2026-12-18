@@ -427,6 +427,29 @@ void main() {
     );
 
     test(
+      'starting voice opens a session made with createSession that had not opened yet',
+      () async {
+        var made = 0;
+        final session = AgentSessionController.create(
+          startsImmediately: false,
+          createSession: () {
+            made += 1;
+            return agents.chat();
+          },
+        );
+        addTearDown(session.dispose);
+        await pumpEventQueue();
+        expect(made, 0);
+
+        await session.voice.start();
+        expect(session.activeSessionId.value, 's1');
+        expect(router.voiceStartedIds, ['s1']);
+
+        await session.close();
+      },
+    );
+
+    test(
       'AgentSessionVoice lazily attaches session.voice, awaits voice.leave before close, and disposes '
       'safely during active or starting calls',
       () async {

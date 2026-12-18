@@ -199,7 +199,7 @@ void main() {
 
     final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
     height.value = 80;
-    unawaited(session.send('A new question'));
+    unawaited(session.createResponse('A new question'));
     // The reply never comes, so its typing indicator never settles: frames are pumped instead.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
