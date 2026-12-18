@@ -72,6 +72,18 @@ void main() {
             'status': 'expired',
           },
         }, id: 'expired'),
+        // Its sign-in expired, but the call itself went through: nothing to try again.
+        AIToolCallPart.fromJson(const {
+          'id': 'connected-late',
+          'name': 'gmail',
+          'status': 'completed',
+          'authorization': {
+            'provider': 'gmail',
+            'title': 'Connect Gmail',
+            'url': 'https://example.com/connect',
+            'status': 'expired',
+          },
+        }, id: 'connected-late'),
       ];
       expect(reply[3].isRunning, isTrue, reason: 'its timer goes on, as in Kotlin and Swift');
       List<String> ids(List<AIToolCallPart> calls) => [for (final call in calls) call.id];
@@ -81,6 +93,7 @@ void main() {
         'asking',
         'queued',
         'expired',
+        'connected-late',
       ]);
       expect(ids(AIToolCallPart.shown(reply, saying: 'Here.')), ['asking', 'queued', 'expired']);
       expect(ids(AIToolCallPart.shown(reply, saying: 'Here.', keepingFailures: true)), [

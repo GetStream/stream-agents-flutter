@@ -632,14 +632,28 @@ final class AIToolCallPart {
       hasPayloadId &&
       status == AIToolCallStatus.awaitingAuthorization &&
       authorization != null &&
-      authorization!.status == null &&
+      (authorization!.status == null || authorization!.canRetry) &&
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
 
   /// Whether [userId] (or anyone if `targetUserId` is unset) can retry an expired or failed
   /// connector authorization on this call.
   bool canRetryAuthorization({String? userId}) =>
-      (authorization?.canRetry ?? false) &&
+      _authorizationFailed &&
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
+
+  // How the router summarises a call whose sign-in failed or expired, for a sign-in with no status.
+  static const _authorizationFailedSummaries = {
+    'The sign-in did not go through',
+    'The sign-in expired',
+  };
+
+  bool get _authorizationFailed {
+    final authorization = this.authorization;
+    if (authorization == null) return false;
+    if (status != AIToolCallStatus.failed && status != AIToolCallStatus.cancelled) return false;
+    if (authorization.status == null) return _authorizationFailedSummaries.contains(summary);
+    return authorization.canRetry;
+  }
 
   /// The calls of the agent's latest answer in [conversation], every turn of it since the person
   /// last spoke, while the agent works on them: all of them until it starts to talk, then those
@@ -696,7 +710,7 @@ final class AIToolCallPart {
     return [
       for (final call in calls)
         if (call.isRunning ||
-            (call.authorization?.canRetry ?? false) ||
+            call.canRetryAuthorization() ||
             (keepingFailures && call.status == AIToolCallStatus.failed))
           call,
     ];
