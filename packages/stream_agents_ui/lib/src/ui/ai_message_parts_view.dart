@@ -59,8 +59,8 @@ class AIMessagePartsView extends StatelessWidget {
   /// Optional explicit decline handler overriding [controller]'s `decideTool`.
   final ValueChanged<AIToolCallPart>? onDeclineTool;
 
-  /// Optional explicit sign-in handler overriding [controller]'s `connectTool`, and its
-  /// `retryToolAuthorization` for a sign-in that expired or failed.
+  /// Optional explicit sign-in handler overriding [controller]'s `connectTool` and
+  /// `retryToolAuthorization`.
   final ValueChanged<AIToolCallPart>? onAuthorizeTool;
 
   /// Optional explicit decline-authorization handler overriding [controller]'s

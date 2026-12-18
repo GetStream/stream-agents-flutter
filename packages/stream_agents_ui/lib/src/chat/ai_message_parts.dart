@@ -441,7 +441,7 @@ final class AIToolAuthorization {
   /// Terminal outcome once settled, or `null` while pending.
   final AIToolAuthorizationStatus? status;
 
-  /// Whether this sign-in attempt failed or expired.
+  /// Whether this sign-in attempt failed or expired and can be retried.
   bool get canRetry =>
       status == AIToolAuthorizationStatus.expired || status == AIToolAuthorizationStatus.failed;
 
@@ -636,7 +636,7 @@ final class AIToolCallPart {
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
 
   /// Whether [userId] (or anyone if `targetUserId` is unset) can retry an expired or failed
-  /// connector authorization that ended this call.
+  /// connector authorization on this call.
   bool canRetryAuthorization({String? userId}) =>
       _authorizationFailed &&
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
