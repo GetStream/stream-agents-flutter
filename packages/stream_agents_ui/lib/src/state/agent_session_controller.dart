@@ -18,9 +18,7 @@ typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback?
 /// pagination, tool-call tracking, tool approvals, connector authorizations, and [composer] —
 /// with zero transport-wrapper indirection.
 ///
-/// Make one with [AgentSessionController.create] or [AgentSessionController.fromSession], or with
-/// the unnamed constructor in one of three connection modes, plus zero-network
-/// [AgentSessionController.preview]:
+/// Supports three connection modes plus zero-network [AgentSessionController.preview]:
 ///
 /// * **Eager** (`lazy: false`, `sessionId: null`): opens immediately on construction (unless
 ///   `autoOpen: false`).
@@ -278,8 +276,8 @@ final class AgentSessionController extends ChangeNotifier {
   ValueListenable<Map<String, AIToolAuthorizationState>> get toolAuthorizationStates =>
       _toolAuthorizationStates;
 
-  /// Active session id: non-null immediately for an attached session, upon open for a session
-  /// opened immediately, or once one opened later has been used.
+  /// Active session id: non-null immediately for an attached session, upon open for an eager new
+  /// session, or once a lazy session has been used.
   ValueListenable<String?> get activeSessionId => _activeSessionId;
 
   /// Whether the controller is initially opening the session or loading channel history.
@@ -431,8 +429,8 @@ final class AgentSessionController extends ChangeNotifier {
   bool get _clearsOpenError => _openError != null && !_isPreview && _sessionId == null;
 
   /// Clears a failed send, taking back the question that could not be sent, the agent failing to
-  /// answer, a failed load of older messages, and a failure to open that the next send opens
-  /// again. A question whose photos could not be read goes back to the composer without them.
+  /// answer, a failed load of older messages, and a new conversation's failure to open. A
+  /// question whose photos could not be read goes back to the composer without them.
   void clearError() {
     if (_disposed) return;
     if (_sendError != null) {
@@ -630,7 +628,7 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Launches the sign-in flow at [url] for connector tool call [toolCallId] via `onSignIn`.
+  /// Launches the sign-in flow for a connector tool call via `onSignIn`.
   ///
   /// Opens only the page the newest message that may ask this user ([AIMessage.canAsk]) shows for
   /// the call, and only when it is [url]: anybody in a channel can post a step with a page of their
@@ -1472,7 +1470,7 @@ extension AgentSessionControllerInternal on AgentSessionController {
   /// Whether [AgentSessionController.dispose] has already been called.
   bool get isDisposed => _disposed;
 
-  /// Opens the session, verifies it has not been closed, and marks it as used.
+  /// Opens the session, verifies it has not been closed, and marks a lazy session as used.
   Future<AgentSession> openAndMarkUsed() async {
     final session = await open();
     _checkNotClosed();
