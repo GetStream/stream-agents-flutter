@@ -441,8 +441,7 @@ final class AIToolAuthorization {
   /// Terminal outcome once settled, or `null` while pending.
   final AIToolAuthorizationStatus? status;
 
-  /// Whether this sign-in attempt failed or expired. Its call offers to try again once the call
-  /// failed or was cancelled too: [AIToolCallPart.canRetryAuthorization].
+  /// Whether this sign-in attempt failed or expired.
   bool get canRetry =>
       status == AIToolAuthorizationStatus.expired || status == AIToolAuthorizationStatus.failed;
 
@@ -628,8 +627,7 @@ final class AIToolCallPart {
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
 
   /// Whether this call is awaiting authorization from [userId] (or anyone if `targetUserId` is
-  /// unset): it still waits, and its sign-in has no outcome yet, or failed or expired, which keeps
-  /// its card on screen.
+  /// unset).
   bool isAwaitingAuthorization({String? userId}) =>
       hasPayloadId &&
       status == AIToolCallStatus.awaitingAuthorization &&
@@ -638,19 +636,23 @@ final class AIToolCallPart {
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
 
   /// Whether [userId] (or anyone if `targetUserId` is unset) can retry an expired or failed
-  /// connector authorization on this call: the call failed or was cancelled, and its sign-in
-  /// failed or expired, which a sign-in with no status says in the call's [summary].
+  /// connector authorization that ended this call.
   bool canRetryAuthorization({String? userId}) =>
-      _signInFailed &&
+      _authorizationFailed &&
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
 
-  static const _signInFailedSummaries = {'The sign-in did not go through', 'The sign-in expired'};
+  // How the router summarises a call whose sign-in failed or expired, for a sign-in with no status.
+  static const _authorizationFailedSummaries = {
+    'The sign-in did not go through',
+    'The sign-in expired',
+  };
 
-  bool get _signInFailed {
-    final signIn = authorization;
-    if (signIn == null) return false;
+  bool get _authorizationFailed {
+    final authorization = this.authorization;
+    if (authorization == null) return false;
     if (status != AIToolCallStatus.failed && status != AIToolCallStatus.cancelled) return false;
-    return signIn.status == null ? _signInFailedSummaries.contains(summary) : signIn.canRetry;
+    if (authorization.status == null) return _authorizationFailedSummaries.contains(summary);
+    return authorization.canRetry;
   }
 
   /// The calls of the agent's latest answer in [conversation], every turn of it since the person
