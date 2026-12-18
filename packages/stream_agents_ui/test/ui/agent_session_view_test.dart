@@ -851,8 +851,8 @@ void main() {
 
         await pumpUntil(tester, () => controller.isConnected.value);
         await tester.pump();
-        expect(router.createdBodies, hasLength(2));
-        expect(controller.activeSessionId.value, 's2');
+        expect(router.createdBodies, hasLength(1));
+        expect(controller.activeSessionId.value, 's1');
         expect(controller.error.value, isNull);
         expect(find.byType(AIStatusBanner), findsNothing);
         expect(find.byType(MessageComposer), findsOneWidget);
