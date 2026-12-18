@@ -46,10 +46,9 @@ import 'tool_calls_panel.dart';
 /// While the session opens with nothing in it yet, the screen shows only the connecting view,
 /// and if it fails to open, only the failure with its retry (when [showErrorBanner] is on, with
 /// the default error banner or a [connectionFailedBuilder]; an [errorBuilder] shows above the
-/// composer instead): neither has the composer. A conversation that opens once the person writes
-/// (a new lazy one, or one made with `startsImmediately: false`) is the exception: it can be
-/// written in before it opens, so the composer stays, and a failure shows in the error banner
-/// above it. So does a failure after the session opened.
+/// composer instead): neither has the composer. A new lazy conversation is the
+/// exception: it can be written in before it opens, so the composer stays, and a failure shows
+/// in the error banner above it. So does a failure after the session opened.
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -152,15 +151,15 @@ class AgentSessionView extends StatelessWidget {
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
   /// Optional builder displayed while the session opens with no messages yet, new or existing,
-  /// except one that opens once the person writes, which keeps the composer.
+  /// except a new lazy conversation, which keeps the composer.
   ///
   /// It fills the screen below the top bar and header, with no composer: the view keeps it clear
   /// of the bottom safe area, so it needn't pad itself for it.
   final WidgetBuilder? connectingBuilder;
 
   /// Optional connection failure builder shown when the session fails to open with no messages
-  /// yet, except for a conversation that opens once the person writes, whose failure shows in the
-  /// error banner above the composer.
+  /// yet, except a new lazy conversation, whose failure shows in the error banner above the
+  /// composer.
   ///
   /// It fills the screen below the top bar and header, with no composer: the view keeps it clear
   /// of the bottom safe area, so it needn't pad itself for it.
