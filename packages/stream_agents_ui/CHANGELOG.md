@@ -208,6 +208,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageComposer`'s `+` button opens its menu while the agent replies too, so photos and a chat option can go with the next message as it is written.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
+- `MessageComposer`'s attach menu shrinks back into its corner and fades out when closed, over 160 ms, rather than vanishing, and grows in over 180 ms with a short rise. With the system's reduced motion on, it only fades.
 - `MessageList` and `AgentSessionView` show `DefaultSessionEmptyState` before the first message,
   where they were blank. To keep them blank, pass `emptyContent: const SizedBox.shrink()` to
   `MessageList`, or `emptyBuilder: (_) => const SizedBox.shrink()` to `AgentSessionView`.
