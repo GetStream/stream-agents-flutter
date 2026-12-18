@@ -255,7 +255,7 @@ void main() {
         LiveReasoning(),
         live: {'ai_ui': _ui('streamed')},
       );
-      expect(overlaid.uiDocument?.content, 'streamed');
+      expect(overlaid.parts.lastOrNull?.ui?.content, 'streamed');
 
       final custom = AIMessage.fromMessage(
         _reply('m1', extraData: {'interrupted': true}),
@@ -274,20 +274,61 @@ void main() {
         ),
         LiveReasoning(),
       );
-      expect(blankUi.uiDocument, isNull);
+      expect(blankUi.parts.lastOrNull?.ui, isNull);
 
-      final defaultFormat = AIMessage.fromMessage(
+      final noFormat = AIMessage.fromMessage(
         _reply(
-          'm-default-format',
+          'm-no-format',
           extraData: const {
-            'ai_ui': {'status': 'STREAMING', 'content': 'root = Card([])'},
+            'ai_ui': {'status': 'streaming', 'content': 'root = Card([])'},
           },
         ),
         LiveReasoning(),
       );
-      expect(defaultFormat.uiDocument?.format, 'openui');
-      expect(defaultFormat.uiDocument?.isStreaming, isTrue);
-      expect(defaultFormat.uiDocument?.content, 'root = Card([])');
+      expect(noFormat.parts.lastOrNull?.ui, isNull);
+
+      final shouted = AIMessage.fromMessage(
+        _reply(
+          'm-shouted',
+          extraData: const {
+            'ai_ui': {'format': 'openui', 'status': 'STREAMING', 'content': 'root = Card([])'},
+          },
+        ),
+        LiveReasoning(),
+      );
+      expect(shouted.parts.lastOrNull?.ui?.isStreaming, isTrue);
+
+      final newer = AIMessage.fromMessage(
+        _reply(
+          'm-newer',
+          extraData: const {
+            'ai_ui': {'v': 2, 'format': 'openui', 'content': 'root = Card([])'},
+          },
+        ),
+        LiveReasoning(),
+      );
+      expect(newer.parts.lastOrNull?.ui, isNull);
+    });
+
+    test('reports a UI field it drops, once until reset', () {
+      final reports = <String>[];
+      debugResetPartIssues();
+      debugPartIssueReporter = reports.add;
+      addTearDown(() => debugPartIssueReporter = null);
+      AIMessage read(Object ui) =>
+          AIMessage.fromMessage(_reply('m1', extraData: {'ai_ui': ui}), LiveReasoning());
+
+      read({'content': 'root = Card([])'});
+      read({'content': 'root = Card([])'});
+      read('root = Card([])');
+      expect(reports, [
+        'stream_agents_ui: ai_ui: ignored, it names no `format` (got "null").',
+        'stream_agents_ui: ai_ui: ignored, expected an object but got String.',
+      ]);
+
+      debugResetPartIssues();
+      read({'content': 'root = Card([])'});
+      expect(reports, hasLength(3));
     });
 
     test(
