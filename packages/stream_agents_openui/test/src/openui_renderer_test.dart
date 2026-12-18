@@ -8,7 +8,7 @@ import 'package:stream_core_flutter/core.dart';
 import 'openui_test_app.dart';
 
 // A host whose sends, links, tools and saved state the test reads.
-final class _Host implements AIUIHosting {
+final class _Host extends AIUIHosting {
   _Host({this.components = const [], this.tools = const {}, this.schemes = const {'http', 'https', 'mailto'}});
 
   @override
