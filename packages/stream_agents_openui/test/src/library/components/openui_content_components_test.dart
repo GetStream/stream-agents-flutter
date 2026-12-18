@@ -15,7 +15,7 @@ import '../../openui_test_app.dart';
 void main() {
   for (final (name, stream) in [('light', StreamTheme.light()), ('dark', StreamTheme.dark())]) {
     group('drawn with the theme ($name)', () {
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData.empty(), stream);
+      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), stream);
 
       testWidgets('Callout tints its surface with its variant color and draws its title and description', (
         tester,
@@ -105,7 +105,7 @@ void main() {
             'root = Card([MarkDownRenderer("a **b**"), MarkDownRenderer("c", "sunk"), MarkDownRenderer("d", "card")])',
       );
 
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData.empty(), StreamTheme.light());
+      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light());
       expect(_styleOf(tester, 'b').fontWeight, FontWeight.bold);
       final colors = tester
           .widgetList<DecoratedBox>(find.byType(DecoratedBox))
@@ -368,7 +368,7 @@ root = Card([MarkDownRenderer("x", \$variant)])
       expect(find.text('Beta'), findsOneWidget);
 
       expect(find.text('3'), findsOneWidget);
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData.empty(), StreamTheme.light());
+      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light());
       final badge = tester
           .widgetList<DecoratedBox>(find.byType(DecoratedBox))
           .where(

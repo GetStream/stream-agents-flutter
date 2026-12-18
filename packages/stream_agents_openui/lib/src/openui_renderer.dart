@@ -78,7 +78,8 @@ final class OpenUIRenderer extends AIUIRenderer {
   final String? instructions;
 
   /// Overrides for the look of every reply's components, layered over the
-  /// nearest [OpenUITheme], or `null` for none.
+  /// nearest [OpenUITheme] and the [OpenUIThemeData] registered on the app's
+  /// theme, or `null` for none.
   ///
   /// What neither sets comes from the app's `StreamTheme`, or the design
   /// system's defaults for its brightness, when the reply is built.

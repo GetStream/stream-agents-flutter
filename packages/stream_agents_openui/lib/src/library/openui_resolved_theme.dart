@@ -8,7 +8,8 @@ import 'package:stream_core_flutter/core.dart';
 /// which the OpenUI components draw with.
 ///
 /// Resolution order is: the view's own theme, then the nearest [OpenUITheme],
-/// then the defaults from the app's [StreamTheme].
+/// then the [OpenUIThemeData] registered on the app's theme, then the defaults
+/// from the app's [StreamTheme].
 ///
 /// Internal to the package.
 @immutable
@@ -32,7 +33,7 @@ final class OpenUIResolvedTheme {
   /// This theme with [body] in place of its body style and [text] in place of
   /// its primary text color, each when given.
   OpenUIResolvedTheme copyWith({TextStyle? body, Color? text}) =>
-      OpenUIResolvedTheme._(_data.copyWith(body: body, text: text));
+      OpenUIResolvedTheme._(_data.copyWith(body: body, text: text) as OpenUIThemeData);
 
   /// See [OpenUIThemeData.accent].
   Color get accent => _data.accent!;
@@ -76,8 +77,8 @@ final class OpenUIResolvedTheme {
   /// See [OpenUIThemeData.neutral].
   Color get neutral => _data.neutral!;
 
-  /// See [OpenUIThemeData.chartPalette].
-  List<Color>? get chartPalette => _data.chartPalette;
+  /// See [OpenUIThemeData.chartPalette]. `null` when it is unset or empty.
+  List<Color>? get chartPalette => (_data.chartPalette?.isEmpty ?? true) ? null : _data.chartPalette;
 
   /// See [OpenUIThemeData.xsSpacing].
   double get xsSpacing => _data.xsSpacing!;

@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart' show StreamTheme;
+import 'package:theme_extensions_builder_annotation/theme_extensions_builder_annotation.dart';
+
+part 'openui_theme.g.theme.dart';
 
 /// Gives the OpenUI components below [child] the look in [data]: their
 /// colors, spacing, corner radii and text styles.
@@ -14,10 +17,13 @@ import 'package:stream_core_flutter/core.dart' show StreamTheme;
 ///
 /// ```dart
 /// OpenUITheme(
-///   data: OpenUIThemeData(accent: const Color(0xFFE65100)),
+///   data: const OpenUIThemeData(accent: Color(0xFFE65100)),
 ///   child: conversation,
 /// )
 /// ```
+///
+/// It is laid over the [OpenUIThemeData] registered on the app's [Theme], and
+/// the renderer's own `theme` is laid over it.
 ///
 /// The components of Stream's design system that OpenUI components are drawn
 /// with, which the package uses internally, take the theme's colors, spacing,
@@ -42,18 +48,20 @@ class OpenUITheme extends InheritedTheme {
   /// defaults.
   final OpenUIThemeData data;
 
-  /// The data of the nearest [OpenUITheme] at [context].
+  /// The OpenUI theme at [context]: the nearest [OpenUITheme]'s data laid
+  /// over the [OpenUIThemeData] registered on the nearest [Theme].
   ///
-  /// Never `null`; with no [OpenUITheme] above, every value is `null` and
-  /// takes its default from the app's `StreamTheme` and brightness. Builders of the components
-  /// draw with the theme the view resolves from it, and an app that reads
-  /// a value resolves it the same way:
+  /// Never `null`; with neither, every value is `null` and takes its default
+  /// from the app's `StreamTheme` and brightness. Builders of the components
+  /// draw with the theme the view resolves from it, and an app that reads a
+  /// value resolves it the same way:
   ///
   /// ```dart
   /// final accent = OpenUITheme.of(context).accent ?? context.streamColorScheme.accentPrimary;
   /// ```
   static OpenUIThemeData of(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<OpenUITheme>()?.data ?? const OpenUIThemeData.empty();
+    final registered = Theme.of(context).extension<OpenUIThemeData>() ?? const OpenUIThemeData();
+    return registered.merge(context.dependOnInheritedWidgetOfExactType<OpenUITheme>()?.data);
   }
 
   @override
@@ -76,18 +84,29 @@ class OpenUITheme extends InheritedTheme {
 /// from the app's `StreamTheme` and brightness at build time, so one instance
 /// covers light and dark mode.
 ///
+/// It is a [ThemeExtension], so an app can set it once for every reply:
+///
 /// ```dart
-/// OpenUIThemeData(accent: const Color(0xFFE65100), cornerRadius: 8)
+/// MaterialApp(
+///   theme: ThemeData(
+///     extensions: [
+///       StreamTheme.light(),
+///       const OpenUIThemeData(accent: Color(0xFFE65100), cornerRadius: 8),
+///     ],
+///   ),
+/// )
 /// ```
+///
+/// An [OpenUITheme] below it, and the renderer's own `theme`, are laid over it.
 ///
 /// [copyWith] cannot unset a field: a `null` argument keeps the current value.
 @immutable
-class OpenUIThemeData with Diagnosticable {
+@ThemeExtensions(buildContextExtension: false)
+class OpenUIThemeData extends ThemeExtension<OpenUIThemeData> with _$OpenUIThemeData, Diagnosticable {
   /// Creates an [OpenUIThemeData].
   ///
-  /// The [chartPalette], when given, is the colors of a chart's series, at
-  /// least one. The theme keeps its own copy of it.
-  OpenUIThemeData({
+  /// The [chartPalette], when given, is the colors of a chart's series.
+  const OpenUIThemeData({
     this.accent,
     this.onAccent,
     this.text,
@@ -102,7 +121,7 @@ class OpenUIThemeData with Diagnosticable {
     this.error,
     this.info,
     this.neutral,
-    List<Color>? chartPalette,
+    this.chartPalette,
     this.xsSpacing,
     this.sSpacing,
     this.mSpacing,
@@ -121,44 +140,7 @@ class OpenUIThemeData with Diagnosticable {
     this.caption,
     this.code,
     this.metric,
-  }) : assert(chartPalette == null || chartPalette.isNotEmpty, 'An OpenUIThemeData needs at least one chart color.'),
-       chartPalette = chartPalette == null ? null : List.unmodifiable(chartPalette);
-
-  /// An [OpenUIThemeData] that overrides nothing.
-  const OpenUIThemeData.empty()
-    : accent = null,
-      onAccent = null,
-      text = null,
-      secondaryText = null,
-      tertiaryText = null,
-      surface = null,
-      sunkenSurface = null,
-      subtleFill = null,
-      border = null,
-      success = null,
-      warning = null,
-      error = null,
-      info = null,
-      neutral = null,
-      chartPalette = null,
-      xsSpacing = null,
-      sSpacing = null,
-      mSpacing = null,
-      lSpacing = null,
-      xlSpacing = null,
-      xxlSpacing = null,
-      smallCornerRadius = null,
-      mediumCornerRadius = null,
-      cornerRadius = null,
-      pillCornerRadius = null,
-      title = null,
-      heading = null,
-      body = null,
-      bodyLarge = null,
-      bodySmall = null,
-      caption = null,
-      code = null,
-      metric = null;
+  });
 
   /// The color of links, selected controls and primary buttons.
   ///
@@ -234,7 +216,7 @@ class OpenUIThemeData with Diagnosticable {
   ///
   /// Defaults to eight fixed colors that a brand does not change, the same in every Stream Agents SDK: `0xFF4078F5`,
   /// `0xFF1CB59E`, `0xFFFA9E29`, `0xFFE04A75`, `0xFF8C61ED`, `0xFF29ADE0`, `0xFF9EB833` and `0xFFED6945`. A chart with
-  /// more series than colors cycles through them.
+  /// more series than colors cycles through them, and an empty list is the default.
   final List<Color>? chartPalette;
 
   /// The extra small space, in logical pixels.
@@ -365,163 +347,94 @@ class OpenUIThemeData with Diagnosticable {
     );
   }
 
-  /// Returns a copy with the given fields replaced. A `null` argument keeps the
-  /// current value.
-  OpenUIThemeData copyWith({
-    Color? accent,
-    Color? onAccent,
-    Color? text,
-    Color? secondaryText,
-    Color? tertiaryText,
-    Color? surface,
-    Color? sunkenSurface,
-    Color? subtleFill,
-    Color? border,
-    Color? success,
-    Color? warning,
-    Color? error,
-    Color? info,
-    Color? neutral,
-    List<Color>? chartPalette,
-    double? xsSpacing,
-    double? sSpacing,
-    double? mSpacing,
-    double? lSpacing,
-    double? xlSpacing,
-    double? xxlSpacing,
-    double? smallCornerRadius,
-    double? mediumCornerRadius,
-    double? cornerRadius,
-    double? pillCornerRadius,
-    TextStyle? title,
-    TextStyle? heading,
-    TextStyle? body,
-    TextStyle? bodyLarge,
-    TextStyle? bodySmall,
-    TextStyle? caption,
-    TextStyle? code,
-    TextStyle? metric,
-  }) {
-    return OpenUIThemeData(
-      accent: accent ?? this.accent,
-      onAccent: onAccent ?? this.onAccent,
-      text: text ?? this.text,
-      secondaryText: secondaryText ?? this.secondaryText,
-      tertiaryText: tertiaryText ?? this.tertiaryText,
-      surface: surface ?? this.surface,
-      sunkenSurface: sunkenSurface ?? this.sunkenSurface,
-      subtleFill: subtleFill ?? this.subtleFill,
-      border: border ?? this.border,
-      success: success ?? this.success,
-      warning: warning ?? this.warning,
-      error: error ?? this.error,
-      info: info ?? this.info,
-      neutral: neutral ?? this.neutral,
-      chartPalette: chartPalette ?? this.chartPalette,
-      xsSpacing: xsSpacing ?? this.xsSpacing,
-      sSpacing: sSpacing ?? this.sSpacing,
-      mSpacing: mSpacing ?? this.mSpacing,
-      lSpacing: lSpacing ?? this.lSpacing,
-      xlSpacing: xlSpacing ?? this.xlSpacing,
-      xxlSpacing: xxlSpacing ?? this.xxlSpacing,
-      smallCornerRadius: smallCornerRadius ?? this.smallCornerRadius,
-      mediumCornerRadius: mediumCornerRadius ?? this.mediumCornerRadius,
-      cornerRadius: cornerRadius ?? this.cornerRadius,
-      pillCornerRadius: pillCornerRadius ?? this.pillCornerRadius,
-      title: title ?? this.title,
-      heading: heading ?? this.heading,
-      body: body ?? this.body,
-      bodyLarge: bodyLarge ?? this.bodyLarge,
-      bodySmall: bodySmall ?? this.bodySmall,
-      caption: caption ?? this.caption,
-      code: code ?? this.code,
-      metric: metric ?? this.metric,
-    );
-  }
-
   /// Returns this theme with [other]'s set fields layered on top. Like every
   /// other field, a set text style replaces this one's rather than merging
   /// into it.
   OpenUIThemeData merge(OpenUIThemeData? other) {
     if (other == null || identical(this, other)) return this;
     return copyWith(
-      accent: other.accent,
-      onAccent: other.onAccent,
-      text: other.text,
-      secondaryText: other.secondaryText,
-      tertiaryText: other.tertiaryText,
-      surface: other.surface,
-      sunkenSurface: other.sunkenSurface,
-      subtleFill: other.subtleFill,
-      border: other.border,
-      success: other.success,
-      warning: other.warning,
-      error: other.error,
-      info: other.info,
-      neutral: other.neutral,
-      chartPalette: other.chartPalette,
-      xsSpacing: other.xsSpacing,
-      sSpacing: other.sSpacing,
-      mSpacing: other.mSpacing,
-      lSpacing: other.lSpacing,
-      xlSpacing: other.xlSpacing,
-      xxlSpacing: other.xxlSpacing,
-      smallCornerRadius: other.smallCornerRadius,
-      mediumCornerRadius: other.mediumCornerRadius,
-      cornerRadius: other.cornerRadius,
-      pillCornerRadius: other.pillCornerRadius,
-      title: other.title,
-      heading: other.heading,
-      body: other.body,
-      bodyLarge: other.bodyLarge,
-      bodySmall: other.bodySmall,
-      caption: other.caption,
-      code: other.code,
-      metric: other.metric,
-    );
+          accent: other.accent,
+          onAccent: other.onAccent,
+          text: other.text,
+          secondaryText: other.secondaryText,
+          tertiaryText: other.tertiaryText,
+          surface: other.surface,
+          sunkenSurface: other.sunkenSurface,
+          subtleFill: other.subtleFill,
+          border: other.border,
+          success: other.success,
+          warning: other.warning,
+          error: other.error,
+          info: other.info,
+          neutral: other.neutral,
+          chartPalette: other.chartPalette,
+          xsSpacing: other.xsSpacing,
+          sSpacing: other.sSpacing,
+          mSpacing: other.mSpacing,
+          lSpacing: other.lSpacing,
+          xlSpacing: other.xlSpacing,
+          xxlSpacing: other.xxlSpacing,
+          smallCornerRadius: other.smallCornerRadius,
+          mediumCornerRadius: other.mediumCornerRadius,
+          cornerRadius: other.cornerRadius,
+          pillCornerRadius: other.pillCornerRadius,
+          title: other.title,
+          heading: other.heading,
+          body: other.body,
+          bodyLarge: other.bodyLarge,
+          bodySmall: other.bodySmall,
+          caption: other.caption,
+          code: other.code,
+          metric: other.metric,
+        )
+        as OpenUIThemeData;
   }
 
-  /// Linearly interpolates between two [OpenUIThemeData]s.
+  // Written by hand, since the generated one blends a field one side leaves
+  // null through transparent, and switches palettes whole.
+
+  /// Linearly interpolates between this theme and [other].
   ///
   /// A field only one side sets switches at the midpoint, since `null` means
   /// "use the default" rather than zero or transparent. Chart palettes of the
   /// same length are interpolated color by color; others switch too.
-  static OpenUIThemeData lerp(OpenUIThemeData a, OpenUIThemeData b, double t) {
-    if (identical(a, b)) return a;
+  @override
+  OpenUIThemeData lerp(ThemeExtension<OpenUIThemeData>? other, double t) {
+    if (other is! OpenUIThemeData || identical(this, other)) return this;
     return OpenUIThemeData(
-      accent: _lerpColor(a.accent, b.accent, t),
-      onAccent: _lerpColor(a.onAccent, b.onAccent, t),
-      text: _lerpColor(a.text, b.text, t),
-      secondaryText: _lerpColor(a.secondaryText, b.secondaryText, t),
-      tertiaryText: _lerpColor(a.tertiaryText, b.tertiaryText, t),
-      surface: _lerpColor(a.surface, b.surface, t),
-      sunkenSurface: _lerpColor(a.sunkenSurface, b.sunkenSurface, t),
-      subtleFill: _lerpColor(a.subtleFill, b.subtleFill, t),
-      border: _lerpColor(a.border, b.border, t),
-      success: _lerpColor(a.success, b.success, t),
-      warning: _lerpColor(a.warning, b.warning, t),
-      error: _lerpColor(a.error, b.error, t),
-      info: _lerpColor(a.info, b.info, t),
-      neutral: _lerpColor(a.neutral, b.neutral, t),
-      chartPalette: _lerpPalette(a.chartPalette, b.chartPalette, t),
-      xsSpacing: _lerpDouble(a.xsSpacing, b.xsSpacing, t),
-      sSpacing: _lerpDouble(a.sSpacing, b.sSpacing, t),
-      mSpacing: _lerpDouble(a.mSpacing, b.mSpacing, t),
-      lSpacing: _lerpDouble(a.lSpacing, b.lSpacing, t),
-      xlSpacing: _lerpDouble(a.xlSpacing, b.xlSpacing, t),
-      xxlSpacing: _lerpDouble(a.xxlSpacing, b.xxlSpacing, t),
-      smallCornerRadius: _lerpDouble(a.smallCornerRadius, b.smallCornerRadius, t),
-      mediumCornerRadius: _lerpDouble(a.mediumCornerRadius, b.mediumCornerRadius, t),
-      cornerRadius: _lerpDouble(a.cornerRadius, b.cornerRadius, t),
-      pillCornerRadius: _lerpDouble(a.pillCornerRadius, b.pillCornerRadius, t),
-      title: _lerpStyle(a.title, b.title, t),
-      heading: _lerpStyle(a.heading, b.heading, t),
-      body: _lerpStyle(a.body, b.body, t),
-      bodyLarge: _lerpStyle(a.bodyLarge, b.bodyLarge, t),
-      bodySmall: _lerpStyle(a.bodySmall, b.bodySmall, t),
-      caption: _lerpStyle(a.caption, b.caption, t),
-      code: _lerpStyle(a.code, b.code, t),
-      metric: _lerpStyle(a.metric, b.metric, t),
+      accent: _lerpColor(accent, other.accent, t),
+      onAccent: _lerpColor(onAccent, other.onAccent, t),
+      text: _lerpColor(text, other.text, t),
+      secondaryText: _lerpColor(secondaryText, other.secondaryText, t),
+      tertiaryText: _lerpColor(tertiaryText, other.tertiaryText, t),
+      surface: _lerpColor(surface, other.surface, t),
+      sunkenSurface: _lerpColor(sunkenSurface, other.sunkenSurface, t),
+      subtleFill: _lerpColor(subtleFill, other.subtleFill, t),
+      border: _lerpColor(border, other.border, t),
+      success: _lerpColor(success, other.success, t),
+      warning: _lerpColor(warning, other.warning, t),
+      error: _lerpColor(error, other.error, t),
+      info: _lerpColor(info, other.info, t),
+      neutral: _lerpColor(neutral, other.neutral, t),
+      chartPalette: _lerpPalette(chartPalette, other.chartPalette, t),
+      xsSpacing: _lerpDouble(xsSpacing, other.xsSpacing, t),
+      sSpacing: _lerpDouble(sSpacing, other.sSpacing, t),
+      mSpacing: _lerpDouble(mSpacing, other.mSpacing, t),
+      lSpacing: _lerpDouble(lSpacing, other.lSpacing, t),
+      xlSpacing: _lerpDouble(xlSpacing, other.xlSpacing, t),
+      xxlSpacing: _lerpDouble(xxlSpacing, other.xxlSpacing, t),
+      smallCornerRadius: _lerpDouble(smallCornerRadius, other.smallCornerRadius, t),
+      mediumCornerRadius: _lerpDouble(mediumCornerRadius, other.mediumCornerRadius, t),
+      cornerRadius: _lerpDouble(cornerRadius, other.cornerRadius, t),
+      pillCornerRadius: _lerpDouble(pillCornerRadius, other.pillCornerRadius, t),
+      title: _lerpStyle(title, other.title, t),
+      heading: _lerpStyle(heading, other.heading, t),
+      body: _lerpStyle(body, other.body, t),
+      bodyLarge: _lerpStyle(bodyLarge, other.bodyLarge, t),
+      bodySmall: _lerpStyle(bodySmall, other.bodySmall, t),
+      caption: _lerpStyle(caption, other.caption, t),
+      code: _lerpStyle(code, other.code, t),
+      metric: _lerpStyle(metric, other.metric, t),
     );
   }
 

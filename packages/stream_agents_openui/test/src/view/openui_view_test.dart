@@ -99,7 +99,7 @@ void main() {
     );
 
     expect(inside.size, 40);
-    expect(inside.color, OpenUIResolvedTheme.fromData(const OpenUIThemeData.empty(), StreamTheme.light()).text);
+    expect(inside.color, OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light()).text);
   });
 
   group('a component type without a builder', () {
@@ -150,7 +150,7 @@ void main() {
       expect(spinner, findsOneWidget);
       expect(tester.getSize(spinner), const Size(16, 16));
       final view = tester.getRect(find.byType(OpenUIView));
-      final spacing = OpenUIResolvedTheme.fromData(const OpenUIThemeData.empty(), StreamTheme.light()).sSpacing;
+      final spacing = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light()).sSpacing;
       expect(tester.getTopRight(spinner), view.topRight + Offset(-spacing, spacing));
 
       tools.calls.single.answer.complete(const OpenUINumber(1));
@@ -174,7 +174,7 @@ void main() {
         ),
       );
 
-      final spacing = OpenUIResolvedTheme.fromData(const OpenUIThemeData.empty(), StreamTheme.light()).sSpacing;
+      final spacing = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light()).sSpacing;
       expect(
         tester.getTopLeft(find.byType(StreamLoadingSpinner)),
         tester.getTopLeft(find.byType(OpenUIView)) + Offset(spacing, spacing),
@@ -219,7 +219,7 @@ void main() {
     await pumpOpenUI(
       tester,
       runtime,
-      theme: OpenUIThemeData(accent: teal),
+      theme: const OpenUIThemeData(accent: teal),
       stream: StreamTheme(colorScheme: StreamColorScheme.light(accentPrimary: const Color(0xFF8E24AA))),
       program: '$_card\nq = Query("list", {}, null)',
     );
@@ -232,12 +232,12 @@ void main() {
     final runtime = testRuntime();
     addTearDown(runtime.dispose);
     const teal = Color(0xFF008080);
-    final theme = OpenUIThemeData(
+    const theme = OpenUIThemeData(
       accent: teal,
       border: teal,
       mSpacing: 99,
       pillCornerRadius: 7,
-      body: const TextStyle(fontSize: 31),
+      body: TextStyle(fontSize: 31),
     );
     await pumpOpenUI(tester, runtime, theme: theme, program: '$_card\nq = Query("list", {}, null)');
 
@@ -255,7 +255,7 @@ void main() {
     final runtime = testRuntime();
     addTearDown(runtime.dispose);
     const style = TextStyle(fontSize: 31);
-    final theme = OpenUIThemeData(
+    const theme = OpenUIThemeData(
       title: style,
       heading: style,
       body: style,

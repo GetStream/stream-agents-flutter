@@ -299,7 +299,7 @@ void main() {
 
       testWidgets("draws with its own theme over the app's Stream theme", (tester) async {
         const red = Color(0xFFFF0000);
-        await pumpUnder(tester, OpenUIRenderer(theme: OpenUIThemeData(accent: red)));
+        await pumpUnder(tester, OpenUIRenderer(theme: const OpenUIThemeData(accent: red)));
 
         expect(buttonColor(tester), red);
       });

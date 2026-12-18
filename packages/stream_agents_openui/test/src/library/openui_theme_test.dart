@@ -9,7 +9,12 @@ import '../openui_test_app.dart';
 
 // The theme the components draw with under [stream], with [data] in an
 // OpenUITheme around when given.
-Future<OpenUIResolvedTheme> _resolve(WidgetTester tester, {StreamTheme? stream, OpenUIThemeData? data}) async {
+Future<OpenUIResolvedTheme> _resolve(
+  WidgetTester tester, {
+  StreamTheme? stream,
+  OpenUIThemeData? registered,
+  OpenUIThemeData? data,
+}) async {
   late OpenUIResolvedTheme resolved;
   Widget child = Builder(
     builder: (context) {
@@ -19,7 +24,9 @@ Future<OpenUIResolvedTheme> _resolve(WidgetTester tester, {StreamTheme? stream, 
     },
   );
   if (data != null) child = OpenUITheme(data: data, child: child);
-  await tester.pumpWidget(testApp(child, stream: stream));
+  await tester.pumpWidget(testApp(child, stream: stream, openUI: registered));
+  // A change of the app's theme animates in.
+  await tester.pumpAndSettle();
   return resolved;
 }
 
@@ -75,41 +82,42 @@ OpenUIThemeData _all({Color color = _red, double size = 1, TextStyle style = con
 // [data] with the field [name] replaced by [value], through copyWith.
 OpenUIThemeData _with(OpenUIThemeData data, String name, Object value) {
   return switch (name) {
-    'accent' => data.copyWith(accent: value as Color),
-    'onAccent' => data.copyWith(onAccent: value as Color),
-    'text' => data.copyWith(text: value as Color),
-    'secondaryText' => data.copyWith(secondaryText: value as Color),
-    'tertiaryText' => data.copyWith(tertiaryText: value as Color),
-    'surface' => data.copyWith(surface: value as Color),
-    'sunkenSurface' => data.copyWith(sunkenSurface: value as Color),
-    'subtleFill' => data.copyWith(subtleFill: value as Color),
-    'border' => data.copyWith(border: value as Color),
-    'success' => data.copyWith(success: value as Color),
-    'warning' => data.copyWith(warning: value as Color),
-    'error' => data.copyWith(error: value as Color),
-    'info' => data.copyWith(info: value as Color),
-    'neutral' => data.copyWith(neutral: value as Color),
-    'chartPalette' => data.copyWith(chartPalette: value as List<Color>),
-    'xsSpacing' => data.copyWith(xsSpacing: value as double),
-    'sSpacing' => data.copyWith(sSpacing: value as double),
-    'mSpacing' => data.copyWith(mSpacing: value as double),
-    'lSpacing' => data.copyWith(lSpacing: value as double),
-    'xlSpacing' => data.copyWith(xlSpacing: value as double),
-    'xxlSpacing' => data.copyWith(xxlSpacing: value as double),
-    'smallCornerRadius' => data.copyWith(smallCornerRadius: value as double),
-    'mediumCornerRadius' => data.copyWith(mediumCornerRadius: value as double),
-    'cornerRadius' => data.copyWith(cornerRadius: value as double),
-    'pillCornerRadius' => data.copyWith(pillCornerRadius: value as double),
-    'title' => data.copyWith(title: value as TextStyle),
-    'heading' => data.copyWith(heading: value as TextStyle),
-    'body' => data.copyWith(body: value as TextStyle),
-    'bodyLarge' => data.copyWith(bodyLarge: value as TextStyle),
-    'bodySmall' => data.copyWith(bodySmall: value as TextStyle),
-    'caption' => data.copyWith(caption: value as TextStyle),
-    'code' => data.copyWith(code: value as TextStyle),
-    'metric' => data.copyWith(metric: value as TextStyle),
-    _ => throw ArgumentError(name),
-  };
+        'accent' => data.copyWith(accent: value as Color),
+        'onAccent' => data.copyWith(onAccent: value as Color),
+        'text' => data.copyWith(text: value as Color),
+        'secondaryText' => data.copyWith(secondaryText: value as Color),
+        'tertiaryText' => data.copyWith(tertiaryText: value as Color),
+        'surface' => data.copyWith(surface: value as Color),
+        'sunkenSurface' => data.copyWith(sunkenSurface: value as Color),
+        'subtleFill' => data.copyWith(subtleFill: value as Color),
+        'border' => data.copyWith(border: value as Color),
+        'success' => data.copyWith(success: value as Color),
+        'warning' => data.copyWith(warning: value as Color),
+        'error' => data.copyWith(error: value as Color),
+        'info' => data.copyWith(info: value as Color),
+        'neutral' => data.copyWith(neutral: value as Color),
+        'chartPalette' => data.copyWith(chartPalette: value as List<Color>),
+        'xsSpacing' => data.copyWith(xsSpacing: value as double),
+        'sSpacing' => data.copyWith(sSpacing: value as double),
+        'mSpacing' => data.copyWith(mSpacing: value as double),
+        'lSpacing' => data.copyWith(lSpacing: value as double),
+        'xlSpacing' => data.copyWith(xlSpacing: value as double),
+        'xxlSpacing' => data.copyWith(xxlSpacing: value as double),
+        'smallCornerRadius' => data.copyWith(smallCornerRadius: value as double),
+        'mediumCornerRadius' => data.copyWith(mediumCornerRadius: value as double),
+        'cornerRadius' => data.copyWith(cornerRadius: value as double),
+        'pillCornerRadius' => data.copyWith(pillCornerRadius: value as double),
+        'title' => data.copyWith(title: value as TextStyle),
+        'heading' => data.copyWith(heading: value as TextStyle),
+        'body' => data.copyWith(body: value as TextStyle),
+        'bodyLarge' => data.copyWith(bodyLarge: value as TextStyle),
+        'bodySmall' => data.copyWith(bodySmall: value as TextStyle),
+        'caption' => data.copyWith(caption: value as TextStyle),
+        'code' => data.copyWith(code: value as TextStyle),
+        'metric' => data.copyWith(metric: value as TextStyle),
+        _ => throw ArgumentError(name),
+      }
+      as OpenUIThemeData;
 }
 
 // The value of the field [name] of [data].
@@ -300,7 +308,7 @@ void main() {
     final defaults = await _resolve(tester);
     final theme = await _resolve(
       tester,
-      data: OpenUIThemeData(accent: _red, mSpacing: 99, body: const TextStyle(fontSize: 31)),
+      data: const OpenUIThemeData(accent: _red, mSpacing: 99, body: TextStyle(fontSize: 31)),
     );
 
     expect(theme.accent, _red);
@@ -312,10 +320,10 @@ void main() {
     expect(theme.title, defaults.title);
   });
 
-  testWidgets('of gives the nearest OpenUITheme data as it is, and empty data without one', (tester) async {
+  testWidgets('of gives the nearest OpenUITheme data, and empty data without one', (tester) async {
     late OpenUIThemeData inside;
     late OpenUIThemeData outside;
-    final data = OpenUIThemeData(accent: _red);
+    const data = OpenUIThemeData(accent: _red);
     await tester.pumpWidget(
       testApp(
         Builder(
@@ -335,14 +343,31 @@ void main() {
       ),
     );
 
-    expect(outside, const OpenUIThemeData.empty());
-    expect(inside, same(data));
+    expect(outside, const OpenUIThemeData());
+    expect(inside, data);
     expect(inside.surface, isNull);
   });
 
+  testWidgets("an OpenUIThemeData registered on the app's theme applies, under the nearest OpenUITheme", (
+    tester,
+  ) async {
+    const registered = OpenUIThemeData(accent: _red, border: _red);
+    final defaults = await _resolve(tester);
+
+    final alone = await _resolve(tester, registered: registered);
+    expect((alone.accent, alone.border, alone.surface), (_red, _red, defaults.surface));
+
+    final under = await _resolve(
+      tester,
+      registered: registered,
+      data: const OpenUIThemeData(accent: _blue),
+    );
+    expect((under.accent, under.border), (_blue, _red));
+  });
+
   testWidgets('a change of the OpenUITheme rebuilds what reads it', (tester) async {
-    expect((await _resolve(tester, data: OpenUIThemeData(accent: _red))).accent, _red);
-    expect((await _resolve(tester, data: OpenUIThemeData(accent: _blue))).accent, _blue);
+    expect((await _resolve(tester, data: const OpenUIThemeData(accent: _red))).accent, _red);
+    expect((await _resolve(tester, data: const OpenUIThemeData(accent: _blue))).accent, _blue);
   });
 
   testWidgets('wrap carries the theme to another route', (tester) async {
@@ -350,7 +375,7 @@ void main() {
     await tester.pumpWidget(
       testApp(
         OpenUITheme(
-          data: OpenUIThemeData(accent: _red),
+          data: const OpenUIThemeData(accent: _red),
           child: Builder(
             builder: (context) {
               captured = InheritedTheme.capture(from: context, to: null);
@@ -383,9 +408,9 @@ void main() {
       await tester.pumpWidget(
         testApp(
           OpenUITheme(
-            data: OpenUIThemeData(accent: _red, border: _red),
+            data: const OpenUIThemeData(accent: _red, border: _red),
             child: OpenUITheme.merge(
-              data: OpenUIThemeData(accent: _blue),
+              data: const OpenUIThemeData(accent: _blue),
               child: Builder(
                 builder: (context) {
                   resolved = OpenUITheme.of(context);
@@ -406,7 +431,7 @@ void main() {
       await tester.pumpWidget(
         testApp(
           OpenUITheme.merge(
-            data: OpenUIThemeData(accent: _blue),
+            data: const OpenUIThemeData(accent: _blue),
             child: Builder(
               builder: (context) {
                 resolved = OpenUITheme.of(context);
@@ -421,37 +446,22 @@ void main() {
     });
   });
 
-  group('empty', () {
-    test('overrides nothing', () {
-      const empty = OpenUIThemeData.empty();
-
-      for (final name in _allNames) {
-        expect(_read(empty, name), isNull, reason: name);
-      }
-      expect(empty, OpenUIThemeData());
-    });
-  });
-
-  test('the chart palette is copied and not empty', () {
-    final palette = [_red];
-    final data = OpenUIThemeData(chartPalette: palette);
-    palette.add(_blue);
-
-    expect(data.chartPalette, [_red]);
-    expect(() => data.chartPalette!.add(_blue), throwsUnsupportedError);
-    expect(() => OpenUIThemeData(chartPalette: const []), throwsAssertionError);
+  test('a theme with no arguments overrides nothing', () {
+    for (final name in _allNames) {
+      expect(_read(const OpenUIThemeData(), name), isNull, reason: name);
+    }
   });
 
   group('merge', () {
     test('takes what the other sets and keeps the rest', () {
-      final a = OpenUIThemeData(
+      const a = OpenUIThemeData(
         accent: _red,
         border: _red,
         xsSpacing: 1,
         sSpacing: 2,
-        body: const TextStyle(fontSize: 1),
+        body: TextStyle(fontSize: 1),
       );
-      final b = OpenUIThemeData(accent: _blue, sSpacing: 9, cornerRadius: 9);
+      const b = OpenUIThemeData(accent: _blue, sSpacing: 9, cornerRadius: 9);
       final merged = a.merge(b);
 
       expect(merged.accent, _blue);
@@ -460,20 +470,20 @@ void main() {
       expect(merged.sSpacing, 9);
       expect(merged.cornerRadius, 9);
       expect(merged.body, a.body);
-      expect(const OpenUIThemeData.empty().merge(b), b);
+      expect(const OpenUIThemeData().merge(b), b);
       expect(a.merge(null), same(a));
       expect(a.merge(a), same(a));
     });
 
     test('replaces each value the other sets', () {
-      expect(const OpenUIThemeData.empty().merge(_all(color: _red)), _all(color: _red));
-      expect(_all(color: _blue).merge(const OpenUIThemeData.empty()), _all(color: _blue));
+      expect(const OpenUIThemeData().merge(_all(color: _red)), _all(color: _red));
+      expect(_all(color: _blue).merge(const OpenUIThemeData()), _all(color: _blue));
     });
 
     test('replaces a text style as a whole', () {
-      final merged = OpenUIThemeData(
-        body: const TextStyle(fontWeight: FontWeight.bold),
-      ).merge(OpenUIThemeData(body: const TextStyle(fontSize: 5)));
+      final merged = const OpenUIThemeData(
+        body: TextStyle(fontWeight: FontWeight.bold),
+      ).merge(const OpenUIThemeData(body: TextStyle(fontSize: 5)));
 
       expect(merged.body, const TextStyle(fontSize: 5));
     });
@@ -499,49 +509,49 @@ void main() {
 
   group('lerp', () {
     test('blends values set on both sides and switches the others at the middle', () {
-      final a = OpenUIThemeData(
+      const a = OpenUIThemeData(
         accent: _black,
         border: _red,
-        chartPalette: const [_black],
+        chartPalette: [_black],
         mSpacing: 0,
         lSpacing: 1,
         smallCornerRadius: 0,
-        body: const TextStyle(fontSize: 10),
+        body: TextStyle(fontSize: 10),
       );
-      final b = OpenUIThemeData(
+      const b = OpenUIThemeData(
         accent: _white,
-        chartPalette: const [_white],
+        chartPalette: [_white],
         mSpacing: 10,
         smallCornerRadius: 10,
-        body: const TextStyle(fontSize: 20),
+        body: TextStyle(fontSize: 20),
       );
 
-      final half = OpenUIThemeData.lerp(a, b, 0.5);
+      final half = a.lerp(b, 0.5);
       final mid = Color.lerp(_black, _white, 0.5);
       expect(half.accent, mid);
       expect(half.chartPalette, [mid]);
       expect(half.border, isNull);
-      expect(OpenUIThemeData.lerp(a, b, 0.4).border, _red);
+      expect(a.lerp(b, 0.4).border, _red);
       expect(half.mSpacing, 5);
       expect(half.lSpacing, isNull);
-      expect(OpenUIThemeData.lerp(a, b, 0.4).lSpacing, 1);
+      expect(a.lerp(b, 0.4).lSpacing, 1);
       expect(half.smallCornerRadius, 5);
       expect(half.body!.fontSize, 15);
-      expect(OpenUIThemeData.lerp(a, a, 0.5), same(a));
+      expect(a.lerp(a, 0.5), same(a));
     });
 
     test('a palette whose length changes switches at the middle', () {
-      final a = OpenUIThemeData(chartPalette: const [_red]);
-      final b = OpenUIThemeData(chartPalette: const [_blue, _blue]);
+      const a = OpenUIThemeData(chartPalette: [_red]);
+      const b = OpenUIThemeData(chartPalette: [_blue, _blue]);
 
-      expect(OpenUIThemeData.lerp(a, b, 0.4).chartPalette, [_red]);
-      expect(OpenUIThemeData.lerp(a, b, 0.5).chartPalette, [_blue, _blue]);
+      expect(a.lerp(b, 0.4).chartPalette, [_red]);
+      expect(a.lerp(b, 0.5).chartPalette, [_blue, _blue]);
     });
 
     test('every value blends', () {
       final from = _all(color: _black, size: 0, style: const TextStyle(fontSize: 0));
       final to = _all(color: _white, size: 10, style: const TextStyle(fontSize: 10));
-      final half = OpenUIThemeData.lerp(from, to, 0.5);
+      final half = from.lerp(to, 0.5);
 
       for (final name in _colorNames) {
         expect(_read(half, name), Color.lerp(_black, _white, 0.5), reason: name);
@@ -577,7 +587,7 @@ void main() {
 
   test('debugFillProperties lists the set values only', () {
     final builder = DiagnosticPropertiesBuilder();
-    OpenUIThemeData(accent: _red, cornerRadius: 4).debugFillProperties(builder);
+    const OpenUIThemeData(accent: _red, cornerRadius: 4).debugFillProperties(builder);
     final shown = builder.properties.where((p) => !p.isFiltered(DiagnosticLevel.info)).map((p) => p.name);
 
     expect(shown, ['accent', 'cornerRadius']);

@@ -187,14 +187,33 @@ A reply's OpenUI is drawn with the app's `StreamTheme`, the one the rest of the 
 app's brand and light and dark mode: `accentPrimary` is the accent, `textOnAccent` the text on it,
 `backgroundSurfaceCard` a card, `backgroundSurface` what is set into a card, and the text, border, error, success and
 warning colors, text styles, spacing and corner radii are its tokens. An app without a `StreamTheme` gets the design
-system's defaults for its brightness. An `OpenUIThemeData` given to the renderer, or an `OpenUITheme` above the
-conversation, overrides any of its colors, spacing, corner radii and text styles; the values it leaves unset still
-come from the `StreamTheme`:
+system's defaults for its brightness.
+
+Override any of its colors, spacing, corner radii and text styles with an `OpenUIThemeData`; the values it leaves unset
+still come from the `StreamTheme`. It is a `ThemeExtension`, so set it once on your app's theme, next to the
+`StreamTheme`:
 
 ```dart
-final renderer = OpenUIRenderer(
-  theme: OpenUIThemeData(accent: const Color(0xFFE65100)),
-);
+MaterialApp(
+  theme: ThemeData(
+    extensions: [
+      StreamTheme.light(),
+      const OpenUIThemeData(accent: Color(0xFFE65100), cornerRadius: 8),
+    ],
+  ),
+)
+```
+
+An `OpenUITheme` above the conversation is laid over it, for a value that depends on where the conversation shows, and
+`OpenUITheme.merge` layers over an enclosing one. The renderer's own `theme` is laid over both:
+
+```dart
+OpenUITheme(
+  data: const OpenUIThemeData(cornerRadius: 8),
+  child: AgentSessionView(controller: controller, ui: ui),
+)
+
+final renderer = OpenUIRenderer(theme: const OpenUIThemeData(accent: Color(0xFFE65100)));
 ```
 
 Buttons, check boxes, switches, fields, list tiles, images, spinners, sheets, the image viewer and the icons are Stream's

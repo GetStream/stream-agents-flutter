@@ -621,7 +621,7 @@ root = Stack([Buttons([Button("A very long first button label here"), Button("A 
           runtime,
           program: 'root = Stack([IconButton("Refresh", Icon("refresh")$shape)])',
           library: _library,
-          theme: OpenUIThemeData(smallCornerRadius: 3),
+          theme: const OpenUIThemeData(smallCornerRadius: 3),
         );
 
         expect(shapeOf(tester), const RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(3))));

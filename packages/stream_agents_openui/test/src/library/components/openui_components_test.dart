@@ -9,7 +9,7 @@ import '../../openui_test_app.dart';
 void main() {
   for (final (name, stream) in [('light', StreamTheme.light()), ('dark', StreamTheme.dark())]) {
     group('drawn with the theme ($name)', () {
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData.empty(), stream);
+      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), stream);
 
       testWidgets('Card is a bordered surface as wide as its space, with its children in a column', (tester) async {
         final runtime = testRuntime();
@@ -61,10 +61,10 @@ void main() {
 
   testWidgets('a theme given to the view restyles the components', (tester) async {
     const teal = Color(0xFF008080);
-    final theme = OpenUIThemeData(
+    const theme = OpenUIThemeData(
       surface: teal,
       text: teal,
-      body: const TextStyle(fontSize: 23),
+      body: TextStyle(fontSize: 23),
     );
     final runtime = testRuntime();
     addTearDown(runtime.dispose);
@@ -91,7 +91,7 @@ void main() {
   });
 
   group('TextContent', () {
-    final styles = OpenUIResolvedTheme.fromData(const OpenUIThemeData.empty(), StreamTheme.light());
+    final styles = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light());
 
     for (final (size, expected, weight) in [
       ('small', styles.bodySmall, styles.bodySmall.fontWeight),
@@ -160,7 +160,7 @@ void main() {
       await pumpOpenUI(
         tester,
         runtime,
-        theme: OpenUIThemeData(accent: red),
+        theme: const OpenUIThemeData(accent: red),
       );
       expect(_styleOf(tester, 'go').color, red);
     });

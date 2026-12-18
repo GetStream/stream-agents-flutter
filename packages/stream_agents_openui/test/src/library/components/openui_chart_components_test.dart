@@ -352,7 +352,7 @@ void main() {
     });
 
     testWidgets("a palette in the renderer theme takes the place of the surrounding chart theme's", (tester) async {
-      await drawIn(tester, theme: OpenUIThemeData(chartPalette: palette));
+      await drawIn(tester, theme: const OpenUIThemeData(chartPalette: palette));
 
       expect(tester.widget<ChartView>(find.byType(ChartView)).theme!.seriesColors, palette);
       expect(tester.renderObject(painted), partsIn(palette));
@@ -385,9 +385,18 @@ void main() {
     });
 
     testWidgets('a chart palette in the renderer theme takes the place of the default one', (tester) async {
-      await _draw(tester, nine, theme: OpenUIThemeData(chartPalette: palette));
+      await _draw(tester, nine, theme: const OpenUIThemeData(chartPalette: palette));
 
       expect(barColors(tester), [for (var i = 0; i < 9; i++) palette[i % palette.length]]);
+    });
+
+    testWidgets('an empty chart palette in the renderer theme draws with the default one', (tester) async {
+      await _draw(tester, nine);
+      final defaults = barColors(tester);
+
+      await _draw(tester, nine, theme: const OpenUIThemeData(chartPalette: []));
+
+      expect(barColors(tester), defaults);
     });
 
     testWidgets("the legend's text and the chart's chrome take the renderer theme's colors", (tester) async {
@@ -396,7 +405,7 @@ void main() {
       final chart = await _draw(
         tester,
         'PieChart(["A", "B"], [40, 60])',
-        theme: OpenUIThemeData(secondaryText: secondary, border: border),
+        theme: const OpenUIThemeData(secondaryText: secondary, border: border),
       );
 
       final legendText = find.descendant(of: find.byKey(ChartView.legendKey), matching: find.text('A'));
