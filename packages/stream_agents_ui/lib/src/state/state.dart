@@ -6,3 +6,4 @@ export 'ai_conversation_list_controller.dart';
 export 'dictation_controller.dart';
 export 'message_composer_controller.dart';
 export 'offline_error.dart';
+export 'session_connection_state.dart';
