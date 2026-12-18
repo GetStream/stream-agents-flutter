@@ -29,6 +29,7 @@ final class FakeTestRouter {
   bool failGet = false;
   List<String> page = const [];
   Completer<void>? socketGate;
+  bool refuseSockets = false;
 
   Uri get url => Uri.parse('http://127.0.0.1:${_server.port}');
 
@@ -59,6 +60,10 @@ final class FakeTestRouter {
     if (WebSocketTransformer.isUpgradeRequest(request)) {
       if (socketGate case final gate?) {
         await gate.future;
+      }
+      if (refuseSockets) {
+        await _writeError(request, 503, 'socket unavailable');
+        return;
       }
       final testSocket = await _upgradeSocket(request, onCommand: commands.add);
       sockets.add(testSocket);
