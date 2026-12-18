@@ -441,7 +441,8 @@ final class AIToolAuthorization {
   /// Terminal outcome once settled, or `null` while pending.
   final AIToolAuthorizationStatus? status;
 
-  /// Whether this sign-in attempt failed or expired and can be retried.
+  /// Whether this sign-in attempt failed or expired. Its call offers to try again once the call
+  /// failed or was cancelled too: [AIToolCallPart.canRetryAuthorization].
   bool get canRetry =>
       status == AIToolAuthorizationStatus.expired || status == AIToolAuthorizationStatus.failed;
 
@@ -627,19 +628,30 @@ final class AIToolCallPart {
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
 
   /// Whether this call is awaiting authorization from [userId] (or anyone if `targetUserId` is
-  /// unset).
+  /// unset): it still waits, and its sign-in has no outcome yet, or failed or expired, which keeps
+  /// its card on screen.
   bool isAwaitingAuthorization({String? userId}) =>
       hasPayloadId &&
       status == AIToolCallStatus.awaitingAuthorization &&
       authorization != null &&
-      authorization!.status == null &&
+      (authorization!.status == null || authorization!.canRetry) &&
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
 
   /// Whether [userId] (or anyone if `targetUserId` is unset) can retry an expired or failed
-  /// connector authorization on this call.
+  /// connector authorization on this call: the call failed or was cancelled, and its sign-in
+  /// failed or expired, which a sign-in with no status says in the call's [summary].
   bool canRetryAuthorization({String? userId}) =>
-      (authorization?.canRetry ?? false) &&
+      _signInFailed &&
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
+
+  static const _signInFailedSummaries = {'The sign-in did not go through', 'The sign-in expired'};
+
+  bool get _signInFailed {
+    final signIn = authorization;
+    if (signIn == null) return false;
+    if (status != AIToolCallStatus.failed && status != AIToolCallStatus.cancelled) return false;
+    return signIn.status == null ? _signInFailedSummaries.contains(summary) : signIn.canRetry;
+  }
 
   /// The calls of the agent's latest answer in [conversation], every turn of it since the person
   /// last spoke, while the agent works on them: all of them until it starts to talk, then those
@@ -696,7 +708,7 @@ final class AIToolCallPart {
     return [
       for (final call in calls)
         if (call.isRunning ||
-            (call.authorization?.canRetry ?? false) ||
+            call.canRetryAuthorization() ||
             (keepingFailures && call.status == AIToolCallStatus.failed))
           call,
     ];

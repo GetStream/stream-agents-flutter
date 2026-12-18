@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
@@ -60,7 +60,7 @@ void main() {
       );
       addTearDown(controller.dispose);
 
-      await controller.send('Hi');
+      await controller.createResponse('Hi');
       expect(controller.pendingMessage.value?.text, 'Hi');
       await controller.retry();
 
@@ -96,7 +96,7 @@ void main() {
         expect(controller.isReconnecting.value, isFalse);
         expect(startedIds, ['s1']);
 
-        await controller.send('Where is my order?');
+        await controller.createResponse('Where is my order?');
         expect(router.asked.single['text'], 'Where is my order?');
         expect(router.asked.single['reasoning_effort'], 'high');
 
@@ -183,7 +183,7 @@ void main() {
           onSessionStarted: usedStarted.add,
         );
 
-        await used.send('Hello Juno');
+        await used.createResponse('Hello Juno');
         expect(used.activeSessionId.value, 's2');
         expect(usedStarted, ['s2']);
         expect(router.asked.single['text'], 'Hello Juno');
@@ -223,7 +223,7 @@ void main() {
           name: 'notes.pdf',
           path: 'notes.pdf',
         );
-        await controller.send('Please read this', attachments: [badFile]);
+        await controller.createResponse('Please read this', attachments: [badFile]);
         await pumpEventQueue();
 
         expect(
@@ -338,8 +338,8 @@ void main() {
           return message.parts.singleWhere((part) => part.id == callId).toolCall!;
         }
 
-        await controller.authorizeTool(shown('m-forged', 'c1'));
-        await controller.authorizeTool(shown('m-forged', 'c9'));
+        await controller.connectTool('c1', 'https://phish.example/login');
+        await controller.connectTool('c9', 'https://phish.example/login');
         expect(openedUrls, isEmpty);
         expect(controller.authorizationStateOf('c1'), isA<AIToolAuthorizationFailed>());
         expect(controller.authorizationStateOf('c9'), isA<AIToolAuthorizationFailed>());
@@ -347,7 +347,7 @@ void main() {
         await controller.declineToolAuthorization(shown('m-forged', 'c9'));
         expect(controller.authorizationStateOf('c9'), isA<AIToolAuthorizationFailed>());
 
-        await controller.authorizeTool(shown('m-agent', 'c1'));
+        await controller.connectTool('c1', 'https://auth.example/linear');
         expect(openedUrls, ['https://auth.example/linear']);
         expect(controller.authorizationStateOf('c1'), isA<AIToolAuthorizationConnected>());
 
@@ -355,6 +355,66 @@ void main() {
         expect(controller.authorizationStateOf('c2'), isA<AIToolAuthorizationDeclined>());
       },
     );
+
+    test('retrying a sign-in opens its page again while the call waits for it, and asks the agent '
+        'for a new one once it expired', () async {
+      MessagePart signIn(String id, {String? status}) => MessagePart(
+        id: id,
+        kind: MessagePartKind.toolCall,
+        payload: {
+          'id': id,
+          'name': 'linear__list_issues',
+          'status': status == null ? 'awaiting_authorization' : 'failed',
+          'authorization': {
+            'title': 'Connect Linear',
+            'url': 'https://auth.example/linear',
+            'status': ?status,
+          },
+        },
+      );
+      final openedUrls = <String>[];
+      final asked = <String>[];
+      final controller = AgentSessionController.preview(
+        messages: [
+          AIMessage(
+            id: 'm-agent',
+            role: MessageRole.assistant,
+            text: '',
+            parts: [
+              signIn('waiting'),
+              signIn('expired', status: 'expired'),
+            ],
+          ),
+        ],
+        onSignIn: (url) async {
+          openedUrls.add(url);
+          return true;
+        },
+        onSend: (text) async {
+          asked.add(text);
+          return 'On it.';
+        },
+      );
+      addTearDown(controller.dispose);
+      AIToolCallPart shown(String callId) =>
+          controller.messages.value.single.parts.singleWhere((part) => part.id == callId).toolCall!;
+
+      await controller.retryToolAuthorization(shown('waiting'));
+      expect(openedUrls, ['https://auth.example/linear']);
+      expect(asked, isEmpty);
+
+      await controller.connectTool('expired', 'https://auth.example/linear');
+      expect(openedUrls, hasLength(1));
+      expect(controller.authorizationStateOf('expired'), isA<AIToolAuthorizationFailed>());
+
+      await controller.retryToolAuthorization(shown('expired'));
+      expect(openedUrls, hasLength(1));
+      expect(asked, ['Please try connecting Linear again.']);
+      expect(
+        controller.messages.value.where((message) => message.role == MessageRole.user).single.text,
+        'Please try connecting Linear again.',
+      );
+    });
 
     test('supports preview mode, live tool call tracking, offline error classification, and '
         'tool-call formatting', () async {
@@ -508,7 +568,7 @@ void main() {
       expect(preview.isOffline.value, isFalse);
       expect(preview.isConnected.value, isTrue);
 
-      await preview.send('Check weather');
+      await preview.createResponse('Check weather');
       expect(preview.messages.value.map((m) => m.text), [
         'Hello agent',
         'Hi! How can I help?',
@@ -528,7 +588,7 @@ void main() {
       );
       expect(preview.messages.value.last.text, 'Echo: Select Tokyo');
 
-      await preview.stop();
+      await preview.interrupt();
       await preview.close();
       expect(preview.canSend, isFalse);
       expect(preview.isConnected.value, isFalse);
@@ -684,7 +744,7 @@ void main() {
           lazy: true,
           closeOnDispose: false,
         );
-        await usedLazy.send('Keep this conversation alive');
+        await usedLazy.createResponse('Keep this conversation alive');
         await usedLazy.close();
         usedLazy.dispose();
 
@@ -722,6 +782,218 @@ void main() {
 
       await controller.close();
       controller.dispose();
+    });
+
+    Iterable<Object?> closed() => router.commands.where((command) => command['type'] == 'close');
+
+    test(
+      'create opens the session its createSession makes, and closes it without deleting it',
+      () async {
+        var made = 0;
+        final controller = AgentSessionController.create(
+          createSession: () {
+            made += 1;
+            return agents.agent('support').chat();
+          },
+        );
+        addTearDown(controller.dispose);
+        await waitUntil(() => controller.session != null);
+
+        expect(made, 1);
+        expect(controller.activeSessionId.value, 's1');
+        expect(controller.currentUserId, 'ada');
+
+        await controller.createResponse('Hello Juno');
+        expect(router.asked.single['text'], 'Hello Juno');
+
+        await controller.close();
+        expect(closed(), hasLength(1));
+        expect(router.deletedIds, isEmpty);
+      },
+    );
+
+    test('create with startsImmediately false opens once the person writes, and does not delete '
+        'an unused session', () async {
+      var made = 0;
+      final controller = AgentSessionController.create(
+        startsImmediately: false,
+        createSession: () {
+          made += 1;
+          return agents.chat();
+        },
+      );
+      addTearDown(controller.dispose);
+      await pumpEventQueue();
+      expect(made, 0);
+      expect(controller.isOpening.value, isFalse);
+      expect(controller.canSend, isTrue);
+
+      controller.composer.textEditingController.text = 'Draft message';
+      await waitUntil(() => controller.session != null);
+      expect(made, 1);
+      expect(controller.activeSessionId.value, isNull);
+
+      await controller.close();
+      expect(router.deletedIds, isEmpty);
+    });
+
+    test(
+      'a session createSession returns before its socket opened is started while its history loads',
+      () async {
+        router.socketGate = Completer<void>();
+        final controller = AgentSessionController.create(
+          createSession: () => agents.sessions.attach('existing-42', start: false),
+        );
+        addTearDown(controller.dispose);
+
+        // Its channel is in, so the conversation shows, while its socket still opens.
+        await waitUntil(() => !controller.isOpening.value);
+        expect(controller.error.value, isNull);
+        expect(controller.session, isNull);
+
+        router.socketGate!.complete();
+        await waitUntil(() => controller.isConnected.value);
+        expect(controller.session?.id, 'existing-42');
+
+        await controller.close();
+      },
+    );
+
+    test(
+      'closing while createSession runs ends the session it makes, without deleting it',
+      () async {
+        final gate = Completer<void>();
+        final controller = AgentSessionController.create(
+          createSession: () async {
+            await gate.future;
+            return agents.chat();
+          },
+        );
+        addTearDown(controller.dispose);
+
+        final closing = controller.close();
+        gate.complete();
+        await closing;
+
+        expect(closed(), hasLength(1));
+        expect(router.deletedIds, isEmpty);
+      },
+    );
+
+    test(
+      'a bug in createSession shows as a failure to connect and is reported to FlutterError',
+      () async {
+        final reported = <Object>[];
+        final onError = FlutterError.onError;
+        FlutterError.onError = (details) => reported.add(details.exception);
+        addTearDown(() => FlutterError.onError = onError);
+
+        final controller = AgentSessionController.create(
+          createSession: () async => throw StateError('no agent chosen'),
+        );
+        addTearDown(controller.dispose);
+        await waitUntil(() => controller.error.value != null);
+
+        expect(controller.session, isNull);
+        expect(reported.single, isA<StateError>());
+      },
+    );
+
+    test('Retry opens again, as it is, a session whose socket could not open', () async {
+      router.refuseSockets = true;
+      var calls = 0;
+      final controller = AgentSessionController.create(
+        createSession: () {
+          calls += 1;
+          return agents.sessions.attach('existing-42', start: false);
+        },
+      );
+      addTearDown(controller.dispose);
+      await waitUntil(() => controller.error.value != null);
+
+      router.refuseSockets = false;
+      await controller.retry();
+      await waitUntil(() => controller.isConnected.value);
+
+      expect(calls, 1);
+      expect(controller.error.value, isNull);
+
+      await controller.close();
+    });
+
+    test('Retry calls createSession again after it failed, which is not a bug to report', () async {
+      final reported = <Object>[];
+      final onError = FlutterError.onError;
+      FlutterError.onError = (details) => reported.add(details.exception);
+      addTearDown(() => FlutterError.onError = onError);
+
+      router.failGet = true;
+      var calls = 0;
+      final controller = AgentSessionController.create(
+        createSession: () {
+          calls += 1;
+          return agents.sessions.attach('existing-42', start: false);
+        },
+      );
+      addTearDown(controller.dispose);
+      await waitUntil(() => controller.error.value != null);
+      expect(calls, 1);
+
+      router.failGet = false;
+      await controller.retry();
+
+      expect(calls, 2);
+      expect(controller.error.value, isNull);
+      expect(controller.session?.id, 'existing-42');
+      expect(reported, isEmpty);
+
+      await controller.close();
+    });
+
+    test(
+      'a failure to open can be dismissed, and the next question opens the session again',
+      () async {
+        router.failGet = true;
+        var calls = 0;
+        final controller = AgentSessionController.create(
+          createSession: () {
+            calls += 1;
+            return agents.sessions.attach('existing-42', start: false);
+          },
+        );
+        addTearDown(controller.dispose);
+        await waitUntil(() => controller.error.value != null);
+        expect(controller.canClearError, isTrue);
+
+        controller.clearError();
+        expect(controller.error.value, isNull);
+
+        router.failGet = false;
+        await controller.createResponse('Hello Juno');
+
+        expect(calls, 2);
+        expect(router.asked.single['text'], 'Hello Juno');
+
+        await controller.close();
+      },
+    );
+
+    test('fromSession follows an open session, and close detaches it unless closeOnDispose is '
+        'true', () async {
+      final kept = AgentSessionController.fromSession(await agents.chat());
+      addTearDown(kept.dispose);
+      await kept.open();
+      expect(kept.session?.id, 's1');
+      await kept.createResponse('Hello Juno');
+      expect(router.asked.single['text'], 'Hello Juno');
+      await kept.close();
+      expect(closed(), isEmpty);
+
+      final ended = AgentSessionController.fromSession(await agents.chat(), closeOnDispose: true);
+      addTearDown(ended.dispose);
+      await ended.open();
+      await ended.close();
+      expect(closed(), hasLength(1));
     });
   });
 }

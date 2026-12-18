@@ -59,7 +59,8 @@ class AIMessagePartsView extends StatelessWidget {
   /// Optional explicit decline handler overriding [controller]'s `decideTool`.
   final ValueChanged<AIToolCallPart>? onDeclineTool;
 
-  /// Optional explicit sign-in handler overriding [controller]'s `authorizeTool`.
+  /// Optional explicit sign-in handler overriding [controller]'s `connectTool`, and its
+  /// `retryToolAuthorization` for a sign-in that expired or failed.
   final ValueChanged<AIToolCallPart>? onAuthorizeTool;
 
   /// Optional explicit decline-authorization handler overriding [controller]'s
@@ -139,7 +140,7 @@ class AIMessagePartsView extends StatelessWidget {
                     if (onAuthorizeTool case final cb?) {
                       cb(call);
                     } else if (controller case final ctrl?) {
-                      unawaited(ctrl.authorizeTool(call));
+                      unawaited(ctrl.connectTool(call.id, '${call.authorization!.launchUrl}'));
                     }
                   },
             onDecline: !canDecline
@@ -184,7 +185,7 @@ class AIMessagePartsView extends StatelessWidget {
                       if (onAuthorizeTool case final cb?) {
                         cb(retryCall);
                       } else if (controller case final ctrl?) {
-                        unawaited(ctrl.authorizeTool(retryCall));
+                        unawaited(ctrl.retryToolAuthorization(retryCall));
                       }
                     },
             ),
