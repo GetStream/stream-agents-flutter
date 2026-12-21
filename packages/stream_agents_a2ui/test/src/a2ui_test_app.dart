@@ -2,32 +2,68 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_catalog.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_resolved_theme.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_theme.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_action_event.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
-import 'package:stream_agents_a2ui/src/localization/a2ui_translations.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
-// Shows a surface of [components] and [data], the way a reply shows it, in a
-// box at most [width] wide, and returns the processor, disposed when the test
-// ends. The events of the surface's actions go to [events], and the links
-// they open to [onOpenLink]. With [translations], the app sits under an
-// [A2UITranslationsScope] of them.
-Future<A2UIProcessor> pumpSurface(
+// A reply whose A2UI an [AIUIHost] shows, and what its UI did: the actions it
+// sent, the links it opened and the errors its renderer reported.
+final class TestSurface {
+  TestSurface._(this._tester, this.host, this._messages, this._isStreaming);
+
+  final WidgetTester _tester;
+  final AIUIHost host;
+  final List<String> _messages;
+  bool _isStreaming;
+  final actions = <AIUIAction>[];
+  final links = <Uri>[];
+  final errors = <A2UIError>[];
+  final _document = ValueNotifier<AIUIPart?>(null);
+
+  static const messageId = 'reply';
+
+  // The reply's A2UI as it stands.
+  AIUIPart get document => _document.value!;
+
+  // Adds [messages] to the reply's A2UI and shows it again.
+  Future<void> apply(List<String> messages, {bool? isStreaming}) async {
+    _messages.addAll(messages);
+    _isStreaming = isStreaming ?? _isStreaming;
+    _receive();
+    await _tester.pump();
+  }
+
+  void _receive() {
+    final document = AIUIPart(
+      format: AIUIFormat.a2ui,
+      version: A2UIRenderer.version,
+      isStreaming: _isStreaming,
+      content: _messages.join('\n'),
+    );
+    host.receive([
+      AIMessage(id: messageId, role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
+    ]);
+    _document.value = document;
+  }
+}
+
+// Shows the reply of [messages], or the surface `s` of [components] and
+// [data], the way a conversation shows it, through an [AIUIHost] with an
+// [A2UIRenderer] of [catalog], [theme] and [mediaUrl], in a box at most
+// [width] wide. The host is disposed when the test ends. With [translations],
+// the app sits under an [A2UITranslationsScope] of them.
+Future<TestSurface> pumpSurface(
   WidgetTester tester, {
-  required List<Map<String, Object?>> components,
+  List<Map<String, Object?>> components = const [],
   Map<String, Object?> data = const {},
+  List<String>? messages,
+  bool isStreaming = false,
   A2UICatalog catalog = A2UICatalog.basic,
   A2UIThemeData? theme,
-  A2UIMediaUrl mediaUrl = a2uiWebMediaUrl,
-  List<A2UIError>? errors,
-  List<A2UIActionEvent>? events,
-  A2UIOpenLink? onOpenLink,
+  A2UIMediaUrl mediaUrl = A2UIRenderer.webUrl,
+  List<AIUIComponent<Object?>> appComponents = const [],
+  List<AgentTool> tools = const [],
+  Set<String> readOnlyTools = const {},
   TextDirection direction = TextDirection.ltr,
   double width = 400,
   Brightness brightness = Brightness.light,
@@ -35,15 +71,26 @@ Future<A2UIProcessor> pumpSurface(
   StreamTheme? streamTheme,
   A2UITranslations? translations,
 }) async {
-  final processor = A2UIProcessor(catalogs: A2UICatalogs(), onError: errors?.add, onAction: events?.add);
-  addTearDown(processor.dispose);
-  processor.apply([createSurface(components, data: data)]);
+  late final TestSurface surface;
+  final host = AIUIHost(
+    renderers: [
+      A2UIRenderer(catalog: catalog, theme: theme, mediaUrl: mediaUrl, onError: (error, _) => surface.errors.add(error)),
+    ],
+    components: appComponents,
+    tools: tools,
+    readOnlyTools: readOnlyTools,
+    open: (url) => surface.links.add(url),
+    send: (action) async => surface.actions.add(action),
+  );
+  addTearDown(host.dispose);
+  surface = TestSurface._(tester, host, [...?messages ?? [createSurface(components, data: data)]], isStreaming)
+    .._receive();
   final app = surfaceApp(
-    processor.surface('s')!,
-    catalog: catalog,
-    theme: theme,
-    mediaUrl: mediaUrl,
-    onOpenLink: onOpenLink,
+    ValueListenableBuilder(
+      valueListenable: surface._document,
+      builder: (context, document, _) =>
+          AIUIView(host: host, document: document!, messageId: TestSurface.messageId),
+    ),
     direction: direction,
     width: width,
     brightness: brightness,
@@ -51,17 +98,14 @@ Future<A2UIProcessor> pumpSurface(
     streamTheme: streamTheme,
   );
   await tester.pumpWidget(translations == null ? app : A2UITranslationsScope(translations: translations, child: app));
-  return processor;
+  return surface;
 }
 
-// An app that shows [surface] at the top of a box at most [width] wide, under
-// a Stream theme of [brightness], or [streamTheme], with the component [builders] of the app, if any.
+// An app that shows [child] at the top of a box at most [width] wide, under a
+// Stream theme of [brightness], or [streamTheme], with the component
+// [builders] of the app, if any.
 Widget surfaceApp(
-  A2UISurface surface, {
-  A2UICatalog catalog = A2UICatalog.basic,
-  A2UIThemeData? theme,
-  A2UIMediaUrl mediaUrl = a2uiWebMediaUrl,
-  A2UIOpenLink? onOpenLink,
+  Widget child, {
   TextDirection direction = TextDirection.ltr,
   double width = 400,
   Brightness brightness = Brightness.light,
@@ -81,15 +125,7 @@ Widget surfaceApp(
           alignment: AlignmentDirectional.topStart,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: width),
-            child: SingleChildScrollView(
-              child: A2UISurfaceView(
-                surface: surface,
-                catalog: catalog,
-                theme: theme,
-                mediaUrl: mediaUrl,
-                onOpenLink: onOpenLink,
-              ),
-            ),
+            child: SingleChildScrollView(child: child),
           ),
         ),
       ),
@@ -98,36 +134,52 @@ Widget surfaceApp(
 }
 
 // The message that creates surface `s` with [components], if any, and [data].
-String createSurface(List<Map<String, Object?>> components, {Map<String, Object?> data = const {}}) {
+String createSurface(
+  List<Map<String, Object?>> components, {
+  String surfaceId = 's',
+  Map<String, Object?> data = const {},
+  String catalogId = A2UIRenderer.defaultCatalogId,
+  bool sendDataModel = false,
+}) {
   return jsonEncode({
     'version': '1.0',
     'createSurface': {
-      'surfaceId': 's',
-      'catalogId': A2UICatalogs.defaultCatalogId,
+      'surfaceId': surfaceId,
+      'catalogId': catalogId,
       'dataModel': data,
+      if (sendDataModel) 'sendDataModel': true,
       if (components.isNotEmpty) 'components': components,
     },
   });
 }
 
 // The message that adds [components] to surface `s`.
-String updateComponents(List<Map<String, Object?>> components) {
+String updateComponents(List<Map<String, Object?>> components, {String surfaceId = 's'}) {
   return jsonEncode({
     'version': '1.0',
-    'updateComponents': {'surfaceId': 's', 'components': components},
+    'updateComponents': {'surfaceId': surfaceId, 'components': components},
   });
 }
 
 // The message that sets [path] of surface `s`'s data model to [value].
-String updateData(String path, Object? value) {
+String updateData(String path, Object? value, {String surfaceId = 's'}) {
   return jsonEncode({
     'version': '1.0',
-    'updateDataModel': {'surfaceId': 's', 'path': path, 'value': value},
+    'updateDataModel': {'surfaceId': surfaceId, 'path': path, 'value': value},
   });
 }
 
-// The theme a surface under a light Stream theme is drawn with.
-A2UIResolvedTheme lightTheme() => A2UIResolvedTheme.fromData(const A2UIThemeData(), StreamTheme.light());
+// The message that deletes surface `s`.
+String deleteSurface({String surfaceId = 's'}) {
+  return jsonEncode({
+    'version': '1.0',
+    'deleteSurface': {'surfaceId': surfaceId},
+  });
+}
+
+// The colors of a light Stream theme, which a surface draws with unless its
+// theme sets others.
+final StreamColorScheme lightColors = StreamTheme.light().colorScheme;
 
 // A root column of [children], each given as a component.
 List<Map<String, Object?>> inColumn(List<Map<String, Object?>> children) => [
