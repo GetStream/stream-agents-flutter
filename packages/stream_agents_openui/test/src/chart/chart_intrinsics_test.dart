@@ -10,6 +10,8 @@ void main() {
   const series = '["A", "B", "C"], [Series("S", [3, 2, 1])]';
   for (final chart in [
     'BarChart($series)',
+    'LineChart($series)',
+    'AreaChart($series)',
     'HorizontalBarChart($series)',
     'RadarChart($series)',
     'PieChart($parts)',
@@ -17,6 +19,7 @@ void main() {
     'PieChart($parts, "pie", "semiCircular")',
     'RadialChart($parts)',
     'SingleStackedBarChart($parts)',
+    'ScatterChart([ScatterSeries("S", [Point(1, 2), Point(3, 4)])])',
   ]) {
     testWidgets('a $chart sits in a table cell', (tester) async {
       final reply = await pumpReply(tester, 'root = Card([Table([Col("Chart", [$chart])])])');
