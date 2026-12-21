@@ -67,7 +67,8 @@ void main() {
   });
 }
 
-// Shows the Ohrid example on a screen tall enough for all of it; gives the reply and the scope of its root `Card`.
+// Shows the Ohrid example on a screen tall enough for all of it; gives the
+// reply and the scope of its root `Card`.
 Future<(TestReply, OpenUIComponentScope)> _pumpOhrid(WidgetTester tester) async {
   tester.view.physicalSize = Size(400 * tester.view.devicePixelRatio, 4000 * tester.view.devicePixelRatio);
   addTearDown(tester.view.reset);
