@@ -292,7 +292,7 @@ class A2UIMediaUnavailable extends StatelessWidget {
 ///
 /// A URL the agent wrote that loads nothing, one without a scheme or one the
 /// surface's media function refuses, is reported once through the
-/// processor's `onError` as the [label], such as `Video URL`, so the agent
+/// renderer's `onError` as the [label], such as `Video URL`, so the agent
 /// can correct it.
 ///
 /// Internal to the package.

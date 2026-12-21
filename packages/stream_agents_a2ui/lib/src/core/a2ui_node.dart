@@ -110,7 +110,7 @@ final class A2UINode extends ChangeNotifier {
   ///
   /// Does nothing when the property isn't bound; see [canWrite]. A path that
   /// can't be written, such as one below a string, is reported through the
-  /// processor's `onError` and changes nothing.
+  /// renderer's `onError` and changes nothing.
   void write(String name, Object? value) {
     if (_disposed) return;
     final binding = _node.props.peek()[name];
@@ -127,7 +127,7 @@ final class A2UINode extends ChangeNotifier {
   }
 
   /// Reports [message], a problem with what the agent wrote for this node's
-  /// component, through the processor's `onError` as a `VALIDATION_FAILED`
+  /// component, through the renderer's `onError` as a `VALIDATION_FAILED`
   /// that names the component, once for each [key] while the node lasts.
   ///
   /// The report goes out after the build that found the problem, as the app
@@ -147,7 +147,7 @@ final class A2UINode extends ChangeNotifier {
   }
 
   /// Reports [error], which the builder of this component threw, through the
-  /// processor's `onError` as an `EXECUTION_ERROR` that names the component.
+  /// renderer's `onError` as an `EXECUTION_ERROR` that names the component.
   void reportBuildError(Object error) {
     if (_disposed) return;
     _surface._processor._report(
@@ -166,7 +166,7 @@ final class A2UINode extends ChangeNotifier {
   /// the values it asks for read from the data model, as the agent wrote the
   /// surface to send them. One that calls a function runs it when the
   /// surface's catalog can, and otherwise sends it to the agent. A function
-  /// that fails is reported through the processor's `onError`, as is any
+  /// that fails is reported through the renderer's `onError`, as is any
   /// other problem, so this doesn't throw. Completes once the action has run,
   /// and does nothing when the property holds no action or this node is
   /// disposed, such as when a button whose surface was just deleted is tapped
@@ -213,7 +213,7 @@ final class A2UINode extends ChangeNotifier {
   /// such as one calling a function that fails, fails with its own message,
   /// or "This value could not be checked.", as does one whose result is
   /// neither a boolean nor a result with one, which is reported through the
-  /// processor's `onError`. Otherwise a failing check gives
+  /// renderer's `onError`. Otherwise a failing check gives
   /// its own message ahead of the one of the function its condition calls;
   /// a result read from the data model gives the result's message ahead of
   /// the check's. A disposed node has no failing checks.

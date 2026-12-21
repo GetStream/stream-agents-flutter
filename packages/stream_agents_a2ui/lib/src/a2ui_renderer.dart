@@ -75,9 +75,10 @@ final class A2UIRenderer extends AIUIRenderer {
   /// [webUrl].
   ///
   /// The [onError] gets the problems with a reply's A2UI, with the reply's
-  /// message id. Without it, every problem is printed in debug builds only
-  /// and nothing reaches a release build, so pass one to hear of problems in
-  /// production, such as to tell the agent.
+  /// message id, each once, after the frame being built, and again only after
+  /// the reply's messages changed rather than grew. Without it, every problem
+  /// is printed in debug builds only and nothing reaches a release build, so
+  /// pass one to hear of problems in production, such as to tell the agent.
   const A2UIRenderer({
     this.catalog = A2UICatalog.basic,
     this.catalogId = defaultCatalogId,
@@ -104,31 +105,19 @@ final class A2UIRenderer extends AIUIRenderer {
   /// no catalog gets too.
   final String catalogId;
 
-  /// What the agent's model is told before A2UI's own instructions, such as
-  /// which answers to write as UI and when to use the app's components, or
-  /// `null` for nothing; see [capabilities].
+  /// See the constructor.
   @internal
   final String? instructions;
 
-  /// Overrides for the look of every reply's surfaces, layered over the
-  /// nearest [A2UITheme], or `null` for none.
-  ///
-  /// What neither sets comes from the app's `StreamTheme`, or the design
-  /// system's defaults for its brightness, when the reply is built.
+  /// See the constructor.
   @internal
   final A2UIThemeData? theme;
 
-  /// The function that gives the URL each image, video and audio clip loads
-  /// from, or `null` to not load it. By default only web links load; see
-  /// [webUrl].
+  /// See the constructor.
   @internal
   final A2UIMediaUrl mediaUrl;
 
-  /// The function that gets the problems with a reply's A2UI, with the
-  /// reply's message id, or `null` to report them in debug builds only.
-  ///
-  /// Each problem arrives once, after the frame being built, and again only
-  /// after the reply's messages changed rather than grew.
+  /// See the constructor.
   @internal
   final A2UIErrorHandler? onError;
 

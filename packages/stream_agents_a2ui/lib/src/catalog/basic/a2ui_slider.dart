@@ -14,7 +14,7 @@ import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
 /// bindings. A value outside the range shows at the nearer end but is left as
 /// the agent wrote it; it changes once the person moves the slider. Once the slider shows, a value that isn't there
 /// yet is written as `min`, as is one that isn't a number, which is reported
-/// through the processor's `onError`. A slider whose `value` isn't bound to the data model shows its
+/// through the renderer's `onError`. A slider whose `value` isn't bound to the data model shows its
 /// value fainter, and can't be moved.
 ///
 /// Internal to the package.

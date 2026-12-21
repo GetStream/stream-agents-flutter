@@ -62,9 +62,6 @@ sealed class A2UIComponentScope {
   /// A string is returned as it is. A number is written without a decimal
   /// point when it is whole, such as `3` for `3.0`, and a boolean as `true` or
   /// `false`. A list or a map is written as JSON.
-  ///
-  /// OpenUI's `OpenUIComponentScope.string` differs: it gives `null` for
-  /// anything but a string, and its `text` reads as this does.
   String? string(String name);
 
   /// The property [name] as a number, or `null` when it isn't one.
@@ -151,7 +148,7 @@ sealed class A2UIComponentScope {
   /// Completes once the action has run. When this component has no action,
   /// see [hasAction], it runs nothing, and only opens the modal it is the
   /// trigger of. A problem with the action, or with opening the modal, is
-  /// reported through the processor's `onError`, not thrown.
+  /// reported through the renderer's `onError`, not thrown.
   Future<void> performAction();
 
   /// The messages of this component's checks that fail now and block it,
@@ -239,7 +236,7 @@ const a2uiReadOnlyOpacity = 0.5;
 
 /// Reports [message], a problem with what the agent wrote for the component
 /// [scope] reads, such as a bound value it can't be read as, through the
-/// processor's `onError`, once for each [key] while the component lasts.
+/// renderer's `onError`, once for each [key] while the component lasts.
 ///
 /// Internal to the package.
 @internal
@@ -251,7 +248,7 @@ void a2uiReportOnce(A2UIComponentScope scope, String key, String message) {
 }
 
 /// Reports [error], which code drawing the component [scope] reads threw,
-/// through the processor's `onError` as an `EXECUTION_ERROR`, after the
+/// through the renderer's `onError` as an `EXECUTION_ERROR`, after the
 /// frame, as the app may rebuild in its `onError`.
 ///
 /// Internal to the package.
