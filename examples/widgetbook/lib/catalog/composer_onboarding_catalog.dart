@@ -44,8 +44,8 @@ WidgetbookComponent _buildChatComposerComponent() => WidgetbookComponent(
                 return AgentSessionController.preview(
                   composer: composer,
                   status: isGenerating
-                      ? AIConversationStatus.streaming
-                      : AIConversationStatus.ready,
+                      ? const ThinkingStatusStreaming()
+                      : const ThinkingStatusIdle(),
                   onSend: (text) async => 'Sent: $text',
                 );
               },

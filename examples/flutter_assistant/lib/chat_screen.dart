@@ -203,7 +203,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       widget.sessionId != null && _chat.controller.connection.value is! SessionConnectionReady;
 
   VoidCallback? _retryAction(AgentSessionSnapshot snapshot) {
-    if (snapshot.status == AIConversationStatus.error && _chat.controller.canRetry) {
+    if (snapshot.status case ThinkingStatusError(canRetry: true)) {
       return () => unawaited(_chat.controller.retry());
     }
     if (snapshot.error != null && _isOpeningExisting) {
@@ -218,7 +218,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final controller = _chat.controller;
     if (!controller.canClearError) return null;
     if (!_isOpeningExisting) return controller.clearError;
-    if (snapshot.status != AIConversationStatus.error) return null;
+    if (snapshot.status is! ThinkingStatusError) return null;
     return () {
       controller.clearError();
       unawaited(controller.retryOpen());
@@ -230,7 +230,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return AgentSessionBuilder(
       controller: _chat.controller,
       builder: (context, snapshot, _) {
-        final activity = snapshot.activity;
+        final working = switch (snapshot.status) {
+          final ThinkingStatusThinking thinking
+              when thinking.label != null || thinking.skills.isNotEmpty =>
+            thinking,
+          _ => null,
+        };
         final showInitialLoader =
             snapshot.connection is SessionConnectionConnecting &&
             snapshot.messages.isEmpty &&
@@ -283,14 +288,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           animates: message.uiDocument != null && message.isGenerating,
                           child: defaultView,
                         ),
-                        footer:
-                            snapshot.status.isAnswering &&
-                                activity != null &&
-                                (activity.text != null || activity.skills.isNotEmpty)
+                        footer: working != null
                             ? AITypingIndicatorView(
                                 text:
-                                    activity.text ??
-                                    AITranslations.of(context).workingOn(activity.skills),
+                                    working.label ??
+                                    AITranslations.of(context).workingOn(working.skills),
                               )
                             : null,
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

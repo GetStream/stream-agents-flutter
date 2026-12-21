@@ -23,11 +23,21 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
     WidgetbookUseCase(
       name: 'Interactive Playground',
       builder: (context) {
-        final status = context.knobs.object.dropdown<AIConversationStatus>(
+        final status = context.knobs.object.dropdown<ThinkingStatus>(
           label: 'Status',
-          options: AIConversationStatus.values,
-          initialOption: AIConversationStatus.ready,
-          labelBuilder: (value) => value.name,
+          options: const [
+            ThinkingStatusIdle(),
+            ThinkingStatusThinking(label: 'Checking courier updates…'),
+            ThinkingStatusStreaming(),
+            ThinkingStatusError(message: 'Agent temporarily unavailable'),
+          ],
+          initialOption: const ThinkingStatusIdle(),
+          labelBuilder: (value) => switch (value) {
+            ThinkingStatusIdle() => 'idle',
+            ThinkingStatusThinking() => 'thinking',
+            ThinkingStatusStreaming() => 'streaming',
+            ThinkingStatusError() => 'error',
+          },
         );
         final isReconnecting = context.knobs.boolean(label: 'Reconnecting Banner');
         final isOffline = context.knobs.boolean(label: 'Offline Banner');
@@ -59,12 +69,6 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
               isOffline: isOffline,
               error: hasError
                   ? const RouterException(503, 'Agent temporarily unavailable', requestId: 'req_9f')
-                  : null,
-              activity: status.isAnswering
-                  ? const AIAgentActivity(
-                      state: AIAgentActivityState.thinking,
-                      text: 'Checking courier updates…',
-                    )
                   : null,
               activeToolCalls: showActiveTools ? previewActiveToolCalls : const [],
               onSend: (text) async => 'Preview reply to "$text".',
@@ -350,7 +354,7 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
                         'AgentSessionBuilder · Live Snapshot',
                         style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.w600),
                       ),
-                      Text('status: ${snapshot.status.name}'),
+                      Text('status: ${snapshot.status}'),
                       Text('messages: ${snapshot.messages.length}'),
                       Text('connection: ${snapshot.connection}'),
                       Text('isConnected: ${snapshot.isConnected} · canSend: ${snapshot.canSend}'),
