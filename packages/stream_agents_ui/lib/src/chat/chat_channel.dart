@@ -103,6 +103,13 @@ final class ChatChannel {
     unawaited(_queue.close());
   }
 
+  // Stopped following for good, the channel no longer waits to watch again: [watchAgainNow] then
+  // says so, and Retry opens a new one.
+  void _stopTrying() {
+    _reminder?.cancel();
+    _reminder = null;
+  }
+
   /// Watches the channel again now rather than after the wait, when watching it again failed and
   /// is still being tried. Returns whether it is, as a channel Stream refused for good is not.
   bool watchAgainNow() {
@@ -120,6 +127,7 @@ final class ChatChannel {
   // new one.
   void _onConnectionClosed() {
     if (_disposed) return;
+    _stopTrying();
     _failure = ChatConnection.letGo;
     changed();
   }
@@ -151,6 +159,7 @@ final class ChatChannel {
           changed();
         }
       case ChatFailed(:final failure):
+        _stopTrying();
         _failure = failure;
         changed();
     }

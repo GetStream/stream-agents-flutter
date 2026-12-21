@@ -364,8 +364,9 @@ final class AgentSessionController extends ChangeNotifier {
     _syncDerivedState(forceNotify: true);
   }
 
+  // A channel opened again as the controller closed is let go without changing what it shows.
   void _onSyncFailure(AgentsException? failure) {
-    if (_disposed) return;
+    if (_disposed || _closed) return;
     _channelFailure = failure;
     _syncDerivedState();
   }
@@ -894,7 +895,7 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   void _onSyncMessages(List<AIMessage> nextMessages, bool hasOlder) {
-    if (_disposed) return;
+    if (_disposed || _closed) return;
 
     // Clear optimistic pending message once the server/channel has echoed a new message.
     // By the newest message as well as by how many there are: a channel opened again holds only its
@@ -926,7 +927,7 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   void _onSyncActivity(AIAgentActivity? nextActivity) {
-    if (_disposed) return;
+    if (_disposed || _closed) return;
     if (nextActivity?.state == AIAgentActivityState.error) {
       _awaitingReply = false;
     }
@@ -1224,8 +1225,6 @@ final class AgentSessionController extends ChangeNotifier {
       if (_opening case final opening?) {
         await opening.then<void>((_) {}, onError: (Object _) {});
       }
-      // Settled first, so what the reopened channel says lands before the reset below.
-      await _reopening;
       _cancelSessionSubscriptions();
       _channelSync?.disconnect();
       _channelSync = null;
