@@ -123,6 +123,11 @@ final class OpenUIRenderer extends AIUIRenderer {
   @override
   AIUIFormat get format => AIUIFormat.openUI;
 
+  /// Whether a reply's UI written in OpenUI Lang `version` is shown: no
+  /// version, `1`, or any `1.x`. A reply of another version shows its text.
+  @override
+  bool supports(String? version) => version == null || version == '1' || version.startsWith('1.');
+
   /// The label of the fenced block the agent writes a reply's OpenUI in,
   /// `openui-lang`, under `fence`, and the instructions the agent's model
   /// needs, under `instructions`.

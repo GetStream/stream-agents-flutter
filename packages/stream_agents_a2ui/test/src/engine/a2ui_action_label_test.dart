@@ -39,6 +39,10 @@ void main() {
       labels[name] = surface.actions.single.label;
     }
 
-    expect(labels, {for (final entry in cases) entry['name']: entry['label']});
+    // The host sends an action whose words come out blank with its name instead.
+    expect(labels, {
+      for (final entry in cases)
+        entry['name']: (entry['label']! as String).trim().isEmpty ? entry['name'] : entry['label'],
+    });
   });
 }

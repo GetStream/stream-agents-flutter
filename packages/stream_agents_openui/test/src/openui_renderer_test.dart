@@ -146,6 +146,22 @@ final class _Broken extends AIUIComponent<Object?> {
 }
 
 void main() {
+  test('reads OpenUI Lang 1 and no version', () {
+    final renderer = OpenUIRenderer();
+
+    for (final version in [null, '1', '1.0', '1.1']) {
+      expect(renderer.supports(version), isTrue, reason: '$version');
+    }
+  });
+
+  test('reads no other version', () {
+    final renderer = OpenUIRenderer();
+
+    for (final version in ['2', '2.0', '0.9', '']) {
+      expect(renderer.supports(version), isFalse, reason: version);
+    }
+  });
+
   group('capabilities', () {
     test('give the fence and the instructions, with the app instructions first', () {
       final renderer = OpenUIRenderer(instructions: 'Answer trips as UI.');
@@ -178,6 +194,21 @@ void main() {
   });
 
   group('view', () {
+    for (final chart in [
+      'LineChart(["Jan", "Feb"], [s])',
+      'AreaChart(["Jan", "Feb"], [s])',
+      'ScatterChart([ScatterSeries("A", [Point(1, 2), Point(3, 4)])])',
+    ]) {
+      testWidgets('draws ${chart.split('(').first} in a table cell', (tester) async {
+        final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(_Host());
+        addTearDown(engine.dispose);
+
+        await _pump(tester, engine, _doc('s = Series("S", [1, 2])\nroot = Table([Col("Chart", [$chart])])'));
+
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('shows nothing while the program has no root, then draws it', (tester) async {
       final engine = OpenUIRenderer().makeEngine(_Host());
       addTearDown(engine.dispose);

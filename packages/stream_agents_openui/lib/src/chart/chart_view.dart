@@ -97,8 +97,8 @@ class ChartView extends StatelessWidget {
         USpecKind.pie => _NoIntrinsics(child: _buildPieChart(chartTheme, slices, hasLegend: hasLegend)),
         USpecKind.bar => _NoIntrinsics(child: _buildBarChart(context, chartTheme, horizontal: false)),
         USpecKind.horizontalBar => _NoIntrinsics(child: _buildBarChart(context, chartTheme, horizontal: true)),
-        USpecKind.scatter => _buildScatterChart(chartTheme, bubble: false),
-        USpecKind.bubble => _buildScatterChart(chartTheme, bubble: true),
+        USpecKind.scatter => _NoIntrinsics(child: _buildScatterChart(chartTheme, bubble: false)),
+        USpecKind.bubble => _NoIntrinsics(child: _buildScatterChart(chartTheme, bubble: true)),
         USpecKind.histogram => _buildHistogramChart(chartTheme),
         // The theme is handed over rather than the resolved values: the grid
         // resolves from the same context with the same override, so the two
@@ -111,7 +111,7 @@ class ChartView extends StatelessWidget {
           strings: strings,
           semanticsLabel: '',
         ),
-        USpecKind.line || USpecKind.area => _buildLineChart(chartTheme),
+        USpecKind.line || USpecKind.area => _NoIntrinsics(child: _buildLineChart(chartTheme)),
         USpecKind.radar => _NoIntrinsics(child: _buildRadarChart(chartTheme)),
         USpecKind.radial => _buildRadialChart(chartTheme, slices),
         USpecKind.singleStackedBar => _buildSingleStackedBar(chartTheme, slices, hasLegend: hasLegend),

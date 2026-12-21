@@ -3,7 +3,7 @@
 Show the interactive UI an agent writes in [A2UI](https://a2ui.org) 1.0 in its replies: cards, forms, lists, buttons and
 more, drawn in your app's `StreamTheme`, in light and dark.
 
-This package is a renderer for the generative UI of [`stream_agents_ui`](../stream_agents_ui). When the person taps a
+This package is a renderer for the generative UI of [`stream_agents_ui`](https://pub.dev/packages/stream_agents_ui). When the person taps a
 button, the agent gets it as their next message.
 
 - [Installation](#installation)
