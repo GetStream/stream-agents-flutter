@@ -829,7 +829,8 @@ class _ScrollToEndButton extends StatelessWidget {
 }
 
 /// Whether [reply] shows anything: content of its own, its text, steps, attachments or sources,
-/// or else the interactive UI it wrote, once [ui] draws it.
+/// or else the interactive UI it wrote: once [ui] draws it while it is being written, and when
+/// one of [ui]'s renderers reads it after.
 @internal
 bool replyShows(AIMessage reply, AIUIHost? ui) {
   if (reply.role == MessageRole.user) return true;
@@ -841,5 +842,10 @@ bool replyShows(AIMessage reply, AIUIHost? ui) {
   }
   final document = reply.parts.reversed.map((part) => part.ui).nonNulls.firstOrNull;
   if (ui == null || document == null) return false;
-  return AIUIView(host: ui, document: document, messageId: reply.id).canShow;
+  // The thinking indicator stays until the reply's UI draws, while a finished reply's UI isn't
+  // built before its row is.
+  if (reply.isGenerating || document.isStreaming) {
+    return AIUIView(host: ui, document: document, messageId: reply.id).canShow;
+  }
+  return ui.canShow(document);
 }

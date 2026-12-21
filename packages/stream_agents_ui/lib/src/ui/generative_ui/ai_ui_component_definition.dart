@@ -3,13 +3,11 @@ import 'ai_ui_parameter.dart';
 import 'ai_ui_schema.dart';
 import 'json_fields.dart';
 
-/// Describes an app component to the agent: its name, what it shows, the
-/// parameters the agent fills in, and the events it reports.
+/// Describes an app component to the agent: its name, what it shows, the parameters the agent fills
+/// in, and the events it reports.
 ///
-/// The description converts to and from JSON, so one file can be shared by
-/// the app on every platform and by the agent's backend, which uses it to
-/// teach the model about the component. The parameters are written as a JSON
-/// Schema object, like a tool's, with their order kept in `x-order`:
+/// It converts to and from JSON. The parameters are written as a JSON Schema object, like a tool's,
+/// with their order kept in `x-order`:
 ///
 /// ```json
 /// {
@@ -51,20 +49,17 @@ final class AIUIComponentDefinition {
 
   /// Reads a definition from [json].
   ///
-  /// A missing `description` reads as empty, and missing `parameters` or
-  /// `events` read as none. Parameters that aren't listed in `x-order` are
-  /// sorted by name.
+  /// A missing `description` reads as empty, and missing `parameters` or `events` read as none.
+  /// Parameters that aren't listed in `x-order` are sorted by name.
   ///
-  /// It throws a [FormatException] when the definition or one of its events
-  /// has no name, when `description` isn't a string, when `parameters` isn't
-  /// an object, or when `events` isn't an array of objects.
+  /// It throws a [FormatException] when the definition or one of its events has no name, when
+  /// `description` isn't a string, when `parameters` isn't an object, or when `events` isn't an
+  /// array of objects.
   ///
-  /// Inside `parameters` it is lenient, as JSON Schema readers are: a
-  /// parameter whose schema isn't an object is skipped, and a `required` or
-  /// `x-order` that isn't an array is ignored.
+  /// Inside `parameters` it is lenient, as JSON Schema readers are: a parameter whose schema isn't
+  /// an object is skipped, and a `required` or `x-order` that isn't an array is ignored.
   ///
-  /// The definition keeps a copy of [json], so later changes to [json] don't
-  /// affect it.
+  /// The definition keeps a copy of [json], so later changes to [json] don't affect it.
   factory AIUIComponentDefinition.fromJson(Map<String, Object?> json) {
     final fields = deepUnmodifiable(json)! as Map<String, Object?>;
     return AIUIComponentDefinition(
@@ -88,19 +83,17 @@ final class AIUIComponentDefinition {
   /// Tells the agent what the component shows and when to use it.
   final String description;
 
-  /// The values the agent fills in, in order. The order matters for formats
-  /// such as OpenUI, which pass arguments by position.
+  /// The values the agent fills in, in order. The order matters for formats such as OpenUI, which
+  /// pass arguments by position.
   final List<AIUIParameter> parameters;
 
   /// The events the component reports when the person uses it.
   final List<AIUIComponentEvent> events;
 
-  /// [parameters] as a JSON Schema object, the same way a tool's parameters
-  /// are written.
+  /// [parameters] as a JSON Schema object, the same way a tool's parameters are written.
   Map<String, Object?> get parametersSchema => objectSchema(parameters);
 
-  /// The definition as JSON, in the shape [AIUIComponentDefinition.fromJson]
-  /// reads.
+  /// The definition as JSON, in the shape [AIUIComponentDefinition.fromJson] reads.
   Map<String, Object?> toJson() => <String, Object?>{
     'name': name,
     'description': description,
@@ -126,8 +119,7 @@ final class AIUIComponentDefinition {
       'AIUIComponentDefinition(name: $name, parameters: $parameters, events: $events)';
 }
 
-/// An event a component reports when the person uses it, such as tapping a
-/// place.
+/// An event a component reports when the person uses it, such as tapping a place.
 ///
 /// Two events are `==` when all their fields are.
 @immutable

@@ -6,8 +6,8 @@ import 'ai_ui_component_context.dart';
 import 'ai_ui_component_definition.dart';
 import 'ai_ui_entrance.dart';
 
-/// One of the app's own widgets, such as a map or a place card, that the agent
-/// can use in its generated UI.
+/// One of the app's own widgets, such as a map or a place card, that the agent can use in its
+/// generated UI.
 ///
 /// A component has three parts:
 /// - a [definition] that tells the agent its name, its parameters and its
@@ -15,9 +15,9 @@ import 'ai_ui_entrance.dart';
 /// - [readArguments], which turns the values the agent filled in into a [T]
 /// - [build], which builds the widget from that [T]
 ///
-/// The agent places a component by its name, so the same component works in
-/// every format. A component can also load its own data on the device, such
-/// as the person's calendar, without sending it to the agent.
+/// The agent places a component by its name, so the same component works in every format. A
+/// component can also load its own data on the device, such as the person's calendar, without
+/// sending it to the agent.
 ///
 /// ```dart
 /// class PlaceCardComponent extends AIUIComponent<String> {
@@ -44,9 +44,7 @@ import 'ai_ui_entrance.dart';
 /// }
 /// ```
 ///
-/// Extend it rather than implementing it. Members added in later versions come
-/// with a default, so a subclass keeps compiling, while a class that
-/// `implements` it would break.
+/// Extend it; don't implement it.
 abstract class AIUIComponent<T> {
   /// Creates an [AIUIComponent].
   const AIUIComponent();
@@ -54,42 +52,37 @@ abstract class AIUIComponent<T> {
   /// Describes the component to the agent.
   AIUIComponentDefinition get definition;
 
-  /// The name the agent uses to place the component: the [definition]'s
-  /// name.
+  /// The name the agent uses to place the component: the [definition]'s name.
   String get name => definition.name;
 
   /// Turns the values the agent filled in into the [T] that [build] uses.
   ///
-  /// Throws a [FormatException] when the values are incomplete or have the
-  /// wrong type, as [AIUIArguments]' getters do. The component then shows
-  /// nothing, which is what happens while the agent is still writing them,
-  /// and the mismatch is reported as the agent's arguments not fitting.
+  /// Throws a [FormatException] when the values are incomplete or have the wrong type, as
+  /// [AIUIArguments]' getters do. The component then shows nothing, which is what happens while the
+  /// agent is still writing them, and the mismatch is reported as the agent's arguments not
+  /// fitting.
   ///
   /// Any other exception is treated as a bug in the app and reported through
-  /// [FlutterError.reportError]. So a check that throws something else on a
-  /// bad value, such as `MyEnum.values.byName(...)`, which throws an
-  /// [ArgumentError], should be wrapped to throw a [FormatException] instead.
+  /// [FlutterError.reportError]. So a check that throws something else on a bad value, such as
+  /// `MyEnum.values.byName(...)`, which throws an [ArgumentError], should be wrapped to throw a
+  /// [FormatException] instead.
   T readArguments(AIUIArguments arguments);
 
   /// Builds the widget for the [arguments] that [readArguments] returned.
   ///
-  /// When the person interacts with it, the widget tells the agent with
-  /// `ui.emit`.
+  /// When the person interacts with it, the widget tells the agent with `ui.emit`.
   Widget build(BuildContext context, T arguments, AIUIComponentContext ui);
 
-  /// The component's widget for the [arguments] the agent wrote, or `null`
-  /// when [readArguments] throws, such as while the agent is still writing
-  /// them.
+  /// The component's widget for the [arguments] the agent wrote, or `null` when [readArguments]
+  /// throws, such as while the agent is still writing them.
   ///
-  /// A [FormatException], which [AIUIArguments] throws, means the agent's
-  /// arguments don't fit, and is reported in debug builds once the UI is
-  /// written. Anything else is the app's own error, and is reported to
-  /// [FlutterError.onError].
+  /// A [FormatException], which [AIUIArguments] throws, means the agent's arguments don't fit, and
+  /// is reported in debug builds once the UI is written. Anything else is the app's own error, and
+  /// is reported to [FlutterError.onError].
   ///
-  /// The widget is wrapped in an [AIUIEntrance], so it animates in when it
-  /// appears. Renderers call this to place a component. A renderer that reads
-  /// the arguments and handles their errors itself instead passes [build]
-  /// exactly what [readArguments] returned.
+  /// The widget is wrapped in an [AIUIEntrance], so it animates in when it appears. Renderers call
+  /// this to place a component. A renderer that reads the arguments and handles their errors itself
+  /// instead passes [build] exactly what [readArguments] returned.
   Widget? view(Map<String, Object?> arguments, AIUIComponentContext context) {
     final T read;
     try {

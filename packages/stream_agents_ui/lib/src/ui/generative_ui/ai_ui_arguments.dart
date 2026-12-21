@@ -4,14 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'ai_ui_component.dart';
 import 'json_fields.dart';
 
-/// The values an agent filled in for an [AIUIComponent]'s parameters, with
-/// typed getters for reading them.
+/// The values an agent filled in for an [AIUIComponent]'s parameters, with typed getters for
+/// reading them.
 ///
-/// Each getter takes a parameter's name from the component's definition, such
-/// as `start_date`, and throws a [FormatException] when the value is missing or
-/// has the wrong type. The component then shows nothing, which is what should
-/// happen while the agent is still writing the values. Values the component
-/// doesn't read are ignored.
+/// Each getter takes a parameter's name from the component's definition, such as `start_date`, and
+/// throws a [FormatException] when the value is missing or has the wrong type. The component then
+/// shows nothing, which is what should happen while the agent is still writing the values. Values
+/// the component doesn't read are ignored.
 ///
 /// ```dart
 /// class TripArguments {
@@ -51,18 +50,17 @@ final class AIUIArguments {
 
   /// The whole number at [key].
   ///
-  /// `3.0` also reads as `3`. A number with a fraction, such as `2.5`, throws,
-  /// and so does one of 2^63 or more in size.
+  /// `3.0` also reads as `3`. A number with a fraction, such as `2.5`, throws, and so does one of
+  /// 2^63 or more in size.
   int integer(String key) => _integer(_value(key), _where(key));
 
   /// The `true` or `false` at [key].
   bool boolean(String key) => _boolean(_value(key), _where(key));
 
-  /// The date at [key], written either as a date and time, such as
-  /// `2026-11-14T09:30:00Z`, or as a day, such as `2026-11-14`.
+  /// The date at [key], written either as a date and time, such as `2026-11-14T09:30:00Z`, or as a
+  /// day, such as `2026-11-14`.
   ///
-  /// A date and time follows RFC 3339 and is returned in UTC. These variations
-  /// are also accepted:
+  /// A date and time follows RFC 3339 and is returned in UTC. These variations are also accepted:
   /// - no time zone offset, which is read as UTC
   /// - an offset without a colon (`+0200`) or with hours only (`+02`)
   /// - no seconds, when the time ends in `Z` (`09:30Z`)
@@ -70,11 +68,11 @@ final class AIUIArguments {
   ///
   /// Fractions of a second need an offset: `2026-11-14T09:30:00.5` throws.
   ///
-  /// A day must be written exactly as `yyyy-MM-dd`, and is returned as
-  /// midnight at the start of that day in the device's time zone.
+  /// A day must be written exactly as `yyyy-MM-dd`, and is returned as midnight at the start of
+  /// that day in the device's time zone.
   ///
-  /// Dates that aren't on the calendar, such as `2026-02-30`, throw instead of
-  /// rolling over to the next month, and so do years before 1.
+  /// Dates that aren't on the calendar, such as `2026-02-30`, throw instead of rolling over to the
+  /// next month, and so do years before 1.
   DateTime date(String key) => _date(_value(key), _where(key));
 
   /// The link at [key], such as an image's address.
@@ -103,12 +101,11 @@ final class AIUIArguments {
   /// The array of links at [key], each read like [url].
   List<Uri> urls(String key) => _list(key, _url);
 
-  /// The array of objects at [key], whose values are read with the same
-  /// getters.
+  /// The array of objects at [key], whose values are read with the same getters.
   List<AIUIArguments> objects(String key) => _list(key, _object);
 
-  /// Reads an optional parameter: returns `null` when the agent left [key] out
-  /// or wrote `null`, and otherwise reads it with [read].
+  /// Reads an optional parameter: returns `null` when the agent left [key] out or wrote `null`, and
+  /// otherwise reads it with [read].
   ///
   /// It still throws when the value has the wrong type.
   ///
@@ -120,7 +117,6 @@ final class AIUIArguments {
 
   Object _value(String key) => json[key] ?? (throw FormatException('"$key" is missing'));
 
-  // Each item of the array at [key], read by [read].
   List<T> _list<T>(String key, _Read<T> read) => switch (_value(key)) {
     final List<Object?> items => List.unmodifiable([
       for (final (index, item) in items.indexed) read(item, '${_where(key)}[$index]'),
@@ -143,8 +139,7 @@ final class AIUIArguments {
   String toString() => 'AIUIArguments(keys: [${json.keys.join(', ')}])';
 }
 
-// Reads one argument, named [where] in the error it throws when it doesn't
-// fit.
+// Reads one argument, named [where] in the error it throws when it doesn't fit.
 typedef _Read<T> = T Function(Object? value, String where);
 
 String _string(Object? value, String where) =>
@@ -153,8 +148,8 @@ String _string(Object? value, String where) =>
 double _number(Object? value, String where) =>
     value is num ? value.toDouble() : throw FormatException('$where is not a number');
 
-// The size a whole number must be below to read as an `int`: 2^63, the limit
-// of an `int` on the VM. The web, whose `int`s go further, gets the same limit.
+// The size a whole number must be below to read as an `int`: 2^63, the limit of an `int` on the VM.
+// The web, whose `int`s go further, gets the same limit.
 const _kIntLimit = 9223372036854775808.0;
 
 int _integer(Object? value, String where) {
@@ -194,13 +189,12 @@ final _moment = RegExp(
   r'(?:([Zz])|([+-])(\d{2})(?::?(\d{2}))?)?$',
 );
 
-// A moment, or the start of a day written as `yyyy-MM-dd` and nothing else,
-// when the calendar has it.
+// A moment, or the start of a day written as `yyyy-MM-dd` and nothing else, when the calendar has
+// it.
 DateTime? _parseDate(String text) => _parseMoment(text) ?? _parseDay(text);
 
-// A moment in RFC 3339, or one of the variations agents write: no offset,
-// read as UTC; an offset without a colon or with hours only; no seconds before
-// a `Z`; one-digit fields.
+// A moment in RFC 3339, or one of the variations agents write: no offset, read as UTC; an offset
+// without a colon or with hours only; no seconds before a `Z`; one-digit fields.
 DateTime? _parseMoment(String text) {
   final match = _moment.firstMatch(text);
   if (match == null) return null;

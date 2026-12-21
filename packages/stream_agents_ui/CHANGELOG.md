@@ -106,25 +106,21 @@ Row(
 - A question that failed to send stays shown with the error, rather than going back to the
   composer: Retry sends it again and Dismiss takes it back. One whose photos could not be read
   offers no Retry, and Dismiss puts it back in the composer without those photos.
-- `AgentSessionController.sendUIAction` is removed. Send what the person did in a reply's UI as
-  their next question with `send(action.label, uiAction: action.json)`: it shows, fails and is
-  retried like any question.
-- `AgentSessionController.send` sends its text trimmed, and sends nothing without text or an
-  attachment, a `uiAction` included. It waits for a session that is still opening, as an attached
-  one is while its history loads, and opens again one that failed to open, rather than sending
-  nothing. `stop` takes such a question back, and puts its text back in the composer unless it
-  carried a `uiAction`.
-- A reply's interactive UI is its last part: a `MessagePart` of kind `MessagePartKind.ui`
-  (`ai_ui`) whose `ui` is an `AIUIPart`, which replaces `AIUIDocument`. `AIMessage.uiDocument`
-  and its constructor parameter are removed: pass `parts: [MessagePart.ui(AIUIPart(...))]`.
-  `AIUIPart.content` is always a `String`: UI a message carries as JSON is its JSON text. A
-  message's UI that names no `format`, or a blank one, is none, rather than OpenUI, and a blank
-  `version` is none.
+- `AgentSessionController.sendUIAction` is removed: use `send(action.label, uiAction:
+  action.json)`, which shows, fails and is retried like any question.
+- `AgentSessionController.send` sends its text trimmed, and nothing without text or an attachment.
+  It waits for a session still opening, and opens again one that failed to open.
+- `AgentSessionController.stop` takes back a question waiting for its session, and puts its text
+  in the composer unless it carried a `uiAction`.
+- `AIMessage.uiDocument` and `AIUIDocument` are removed: a reply's UI is its last part,
+  `MessagePart.ui` (`AIUIPart`).
+- `AIUIPart.content` is always a `String`, JSON as its text. UI with no or a blank `format` is
+  none rather than OpenUI, and a blank `version` is none.
 - `AIMessage.parts` ends with the reply's `ui` part, when it wrote UI: a view of its own that goes
   through the parts skips it, as `part.ui != null`. `MessagePart.tryParse` returns `null` for an
   `ai_ui` attachment, since a reply's UI comes from its custom data.
 - A reply with only UI, and no text, steps, attachments or sources, is left out of `MessageList`
-  when no renderer of its `ui:` host draws it, or there is no host. Debug builds say why.
+  when no renderer of its `ui:` host reads it, or there is no host. Debug builds say why.
 - `AssistantMessageItem` shows the reply actions once the reply's UI has finished streaming too,
   and for a reply with only attachments.
 - `uiBuilder` and `AIUIBuilder` are removed from `AgentSessionView`, `MessageList` and
@@ -187,10 +183,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   `AgentSessionView`, `MessageList` and `AssistantMessageItem` take one as `ui:`.
 - `AIUIAction.customData`: the action under `ai_ui_action`, for a chat that carries it on the
   person's message.
-- `AIUIComponent`, `AIUIComponentDefinition` and `AIUIArguments`: an app's own components for the
-  renderers to draw, with `AIUIParameter` and `AIUIParameterType` for what the agent fills in,
-  `AIUIComponentEvent` for what they tell it, `AIUIComponentContext` for what they reach while they
-  build, and `AIUIEntrance`, the animation a component appears with.
+- `AIUIComponent` and `AIUIComponentDefinition`: the app's own components the agent places, with
+  `AIUIArguments`, `AIUIParameter`, `AIUIParameterType`, `AIUIComponentEvent`,
+  `AIUIComponentContext` and `AIUIEntrance`.
 - `AIUIRenderer` and `AIUIEngine`: draw a format of the app's own. `AIUIHosting` is what a renderer
   and the app's components reach of the host.
 - `AIUIToolDefinition` and `AIUIToolException`: the app's tools a reply's UI runs on the device
