@@ -481,7 +481,7 @@ void main() {
   });
 
   group('AIUIComponentDefinition', () {
-    test('of two parameters of one name keeps the first, as Kotlin does', () {
+    test('keeps the first of two parameters with the same name', () {
       const definition = AIUIComponentDefinition(
         name: 'place_card',
         description: 'A place.',

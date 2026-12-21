@@ -104,6 +104,7 @@ void main() {
     late _CardRenderer renderer;
     late AgentSessionController controller;
     late AIUIHost host;
+    late List<AIUIAction> sent;
 
     void start(List<AIMessage> messages) {
       renderer = _CardRenderer();
@@ -113,9 +114,13 @@ void main() {
           ...messages,
         ],
       );
+      sent = [];
       host = AIUIHost(
         renderers: [renderer],
-        send: (action) => controller.send(action.label, uiAction: action.json),
+        send: (action) {
+          sent.add(action);
+          return controller.send(action.label, uiAction: action.json);
+        },
       );
       addTearDown(() {
         host.dispose();
@@ -129,9 +134,7 @@ void main() {
       ),
     );
 
-    testWidgets("a reply's card shows in place of its text, and a tap reaches the agent", (
-      tester,
-    ) async {
+    testWidgets("a reply's card shows in place of its text", (tester) async {
       start([_reply('m1', AIUIFormat.openUI)]);
 
       await tester.pumpWidget(app());
@@ -140,11 +143,27 @@ void main() {
       expect(find.text('Card: Ohrid'), findsOneWidget);
       expect(find.text('The plan in words'), findsNothing);
       expect(renderer.received, ['m1']);
+    });
+
+    testWidgets("a tap on a reply's card sends its action as the person's question", (
+      tester,
+    ) async {
+      start([_reply('m1', AIUIFormat.openUI)]);
+      await tester.pumpWidget(app());
+      await tester.pump();
 
       await tester.tap(find.text('Card: Ohrid'));
       await tester.pump();
       await tester.pump();
 
+      expect(sent, [
+        const AIUIAction(
+          messageId: 'm1',
+          format: AIUIFormat.openUI,
+          name: 'book',
+          label: 'Book Ohrid',
+        ),
+      ]);
       expect(
         controller.messages.value.where((message) => message.role == MessageRole.user).last.text,
         'Book Ohrid',

@@ -1,8 +1,6 @@
-/// The entrance animation of generated UI: when each part animates in, and
-/// how.
+/// The entrance animation of generated UI: when each part animates in, and how.
 ///
-/// Internal and not exported. `AIUIEntrance` and `AIUIView` are the public
-/// widgets built on it.
+/// Internal and not exported. `AIUIEntrance` and `AIUIView` are the public widgets built on it.
 library;
 
 import 'dart:math' as math;
@@ -14,8 +12,8 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-/// Staggers the parts of one reply's UI that start animating at the same time,
-/// so they animate one after another rather than all at once.
+/// Staggers the parts of one reply's UI that start animating at the same time, so they animate one
+/// after another rather than all at once.
 @internal
 class AIUICascade {
   /// The delay between one part starting to animate and the next.
@@ -26,8 +24,8 @@ class AIUICascade {
 
   Duration _next = Duration.zero;
 
-  /// Reserves the next slot for a part that appears now, and returns how long
-  /// that part waits before it starts animating.
+  /// Reserves the next slot for a part that appears now, and returns how long that part waits
+  /// before it starts animating.
   Duration delay() {
     final now = Duration(microseconds: clock.now().microsecondsSinceEpoch);
     final start = _min(_max(now, _next), now + longestWait);
@@ -39,9 +37,8 @@ class AIUICascade {
   static Duration _max(Duration a, Duration b) => a > b ? a : b;
 }
 
-/// Tracks, for one part of a reply's UI and everything inside it, whether a
-/// part appearing now should animate on its own or simply appear as part of
-/// the UI around it.
+/// Tracks, for one part of a reply's UI and everything inside it, whether a part appearing now
+/// should animate on its own or simply appear as part of the UI around it.
 @internal
 class AIUIStage {
   /// The stage of a reply's whole UI.
@@ -54,12 +51,12 @@ class AIUIStage {
   /// The reply's [AIUICascade], shared by all its parts.
   final AIUICascade cascade;
 
-  /// Whether parts appearing inside this one now are still part of its own
-  /// entrance. True until this part has been on screen for a frame or two.
+  /// Whether parts appearing inside this one now are still part of its own entrance. True until
+  /// this part has been on screen for a frame or two.
   bool carries = true;
 
-  /// Whether a part appearing inside this one now should skip its own
-  /// animation, because this part, or one around it, is still appearing.
+  /// Whether a part appearing inside this one now should skip its own animation, because this part,
+  /// or one around it, is still appearing.
   bool get isCarried => carries || (_parent?.isCarried ?? false);
 
   /// A stage for a part inside this one.
@@ -83,13 +80,12 @@ class AIUIStageScope extends InheritedWidget {
   bool updateShouldNotify(AIUIStageScope oldWidget) => oldWidget.stage != stage;
 }
 
-/// Animates [child] in when it first appears. [child] is either a reply's
-/// whole UI ([isStage]) or one part of it.
+/// Animates [child] in when it first appears. [child] is either a reply's whole UI ([isStage]) or
+/// one part of it.
 ///
-/// The whole UI animates only if it first appears while the agent is still
-/// writing it ([isStreaming]). A part animates only if it appears after the
-/// UI around it is already on screen, waiting its turn in the cascade.
-/// Otherwise it appears together with the UI around it.
+/// The whole UI animates only if it first appears while the agent is still writing it
+/// ([isStreaming]). A part animates only if it appears after the UI around it is already on screen,
+/// waiting its turn in the cascade. Otherwise it appears together with the UI around it.
 @internal
 class AIUIEntering extends StatefulWidget {
   /// Creates an [AIUIEntering].
@@ -136,10 +132,9 @@ class _AIUIEnteringState extends State<AIUIEntering> with SingleTickerProviderSt
       _stage = around.child();
       if (!around.isCarried) _comeIn(around.cascade.delay());
     }
-    // Parts that appear in this part's first frame, or in the frame after it,
-    // are part of its own entrance and don't animate separately. The extra
-    // frame covers engines that add parts in a post-frame callback, as they're
-    // told to. Parts that appear later animate on their own.
+    // Parts that appear in this part's first frame, or in the frame after it, are part of its own
+    // entrance and don't animate separately. The extra frame covers engines that add parts in a
+    // post-frame callback, as they're told to. Parts that appear later animate on their own.
     SchedulerBinding.instance.addPostFrameCallback((_) {
       SchedulerBinding.instance
         ..addPostFrameCallback((_) => _stage?.carries = false)
@@ -188,8 +183,7 @@ const _kSpringDuration = Duration(milliseconds: 900);
 // How long the spring takes to swing once, in seconds, were it not damped.
 const _kSpringPeriod = 0.7;
 
-// How damped the spring is: just under 1, so it overshoots a little before it
-// settles.
+// How damped the spring is: just under 1, so it overshoots a little before it settles.
 const _kSpringDampingRatio = 0.88;
 
 // A spring that comes to rest in about [_kSpringPeriod], overshooting a little.
@@ -211,9 +205,8 @@ class _SpringCurve extends Curve {
       _simulation.x(t * _kSpringDuration.inMicroseconds / Duration.microsecondsPerSecond);
 }
 
-// How a part looks while animating in, as [progress] goes from 0 to 1: it
-// starts invisible, a little lower, slightly smaller and blurred. When
-// [moves] is false, only the fade is applied.
+// How a part looks while animating in, as [progress] goes from 0 to 1: it starts invisible, a
+// little lower, slightly smaller and blurred. When [moves] is false, only the fade is applied.
 class _AIUIEntranceEffect extends StatelessWidget {
   const _AIUIEntranceEffect({required this.progress, required this.moves, required this.child});
 

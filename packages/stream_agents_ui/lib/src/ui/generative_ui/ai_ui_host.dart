@@ -19,11 +19,9 @@ typedef AIUIActionSender = Future<void> Function(AIUIAction action);
 /// Opens a link from a reply's UI.
 typedef AIUILinkOpener = void Function(Uri url);
 
-/// What a renderer and an app's components reach of the [AIUIHost] drawing a reply.
+/// What a renderer and an app's components can reach of the [AIUIHost] drawing a reply.
 ///
-/// Renderers depend on it, so their tests can run on a small host of their own. Extend it rather
-/// than implementing it: members added in later versions come with a default, so a subclass keeps
-/// compiling, while a class that `implements` it would break.
+/// Extend it; don't implement it.
 abstract class AIUIHosting {
   /// The app's views the agent can place.
   List<AIUIComponent<Object?>> get components;
@@ -34,10 +32,10 @@ abstract class AIUIHosting {
   /// Sends [action] to the agent as the person's next message. Actions are sent in order.
   Future<void> send(AIUIAction action);
 
-  /// Runs one of the app's tools on this device and returns what it said, decoded from JSON when
-  /// it is JSON.
+  /// Runs one of the app's tools on this device and returns what it said.
   ///
-  /// A tool that is not read-only runs only when [userInitiated] is true.
+  /// What it said is decoded from JSON when it is JSON. A tool that is not read-only runs only when
+  /// [userInitiated] is true.
   ///
   /// Throws an [AIUIToolException] when there is no such tool, it may not run, or it fails.
   Future<Object?> runTool(
@@ -46,8 +44,10 @@ abstract class AIUIHosting {
     bool userInitiated = false,
   });
 
-  /// Whether a reply's UI may open [url]: a link of one of the host's link schemes, with a host
-  /// of its own when it is a web link.
+  /// Whether a reply's UI may open [url].
+  ///
+  /// It may open a link of one of the host's link schemes, with a host of its own when it is a web
+  /// link.
   bool canOpen(Uri url);
 
   /// Opens [url] from a reply's UI, when [canOpen] lets it.
@@ -60,11 +60,10 @@ abstract class AIUIHosting {
   void setState(String messageId, Object? state);
 }
 
-/// Draws the generated UI of an agent's replies with its [renderers], and sends what the person
-/// does in it back to the agent.
+/// Draws the generated UI of an agent's replies with its [renderers].
 ///
-/// Pass one to `AgentSessionView(ui:)`. It holds each reply's state, so it lives as long as the
-/// conversation's screen, and [dispose] frees it.
+/// What the person does in it goes back to the agent. Pass one to `AgentSessionView(ui:)`. It holds
+/// each reply's state, so it lives as long as the conversation's screen, and [dispose] frees it.
 ///
 /// ```dart
 /// final ui = AIUIHost(
@@ -76,12 +75,11 @@ abstract class AIUIHosting {
 /// AgentSessionView(controller: controller, ui: ui);
 /// ```
 final class AIUIHost extends AIUIHosting {
-  /// Creates an [AIUIHost].
+  /// Creates a host that draws replies with the first of [renderers] that reads their format.
   ///
-  /// [renderers] are asked in order. [tools] are the app's tools a reply's UI can run; only those
-  /// [readOnlyTools] names run without the person asking. [linkSchemes] are the kinds of link a
-  /// reply's UI may open, web and email links by default. [open] opens them, by default in another
-  /// app. [send] sends what the person did to the agent.
+  /// A reply's UI can run any of [tools], but only [readOnlyTools] without the person asking, and
+  /// opens links of [linkSchemes] with [open] (another app by default). What the person does goes
+  /// to the agent through [send].
   AIUIHost({
     required List<AIUIRenderer> renderers,
     List<AIUIComponent<Object?>> components = const [],
@@ -116,8 +114,8 @@ final class AIUIHost extends AIUIHosting {
   final _engines = <int, AIUIEngine>{};
   final _states = <String, Object?>{};
   final _received = <String, AIUIPart>{};
-  // The widget each reply's engine built for its latest document, so the list and the reply's
-  // row agree on whether the reply shows UI.
+  // The widget each reply's engine built for its latest document, so every view of a reply shows
+  // the same one.
   final _built = <String, (AIUIPart, Widget?)>{};
   Future<void> _lastSend = Future<void>.value();
   bool _isDisposed = false;
@@ -132,11 +130,11 @@ final class AIUIHost extends AIUIHosting {
   /// shows.
   bool canShow(AIUIPart document) => _positionOf(document) != null;
 
-  /// Sends [action] to the agent once the actions before it are sent, so the agent gets them in
-  /// the order they happened.
+  /// Sends [action] to the agent after the actions before it.
   ///
-  /// Completes once it is sent, or with the error, which is also reported to
-  /// [FlutterError.onError]; later actions are still sent. Does nothing once the host is disposed.
+  /// The agent gets them in the order they happened. Completes once it is sent, or with the error,
+  /// which is also reported to [FlutterError.onError]; later actions are still sent. Does nothing
+  /// once the host is disposed.
   @override
   Future<void> send(AIUIAction action) {
     if (_isDisposed) return Future<void>.value();
@@ -217,13 +215,13 @@ final class AIUIHost extends AIUIHosting {
     }
   }
 
-  /// Passes the conversation's [messages] to the renderers, so each reply's engine knows its
-  /// document and forgets the replies that are gone.
+  /// Passes the conversation's [messages] to the renderers.
   ///
   /// Each new or changed document goes to its engine, oldest first, whether or not the reply is on
   /// screen. A reply that left the conversation, or lost its UI, is removed from its engine and
-  /// its state is forgotten. `MessageList` calls it when it is given the host. Does nothing once
-  /// the host is disposed.
+  /// its state is forgotten. `MessageList` calls it when it is given the host: call it with the
+  /// conversation's messages each time they change when you show replies yourself, with a list of
+  /// your own or [AIUIView]. Does nothing once the host is disposed.
   void receive(List<AIMessage> messages) {
     if (_isDisposed) return;
     final documents = [
@@ -267,11 +265,11 @@ final class AIUIHost extends AIUIHosting {
     }
   }
 
-  /// What the app draws, for the agent's instructions:
-  /// `{v: 1, renderers: [...], components: [...]}`.
+  /// What the app draws, for the agent's instructions.
   ///
-  /// Each renderer adds what [AIUIRenderer.capabilities] says, given the app's components and
-  /// tools sorted by name. The result is a new copy each time.
+  /// It reads `{v: 1, renderers: [...], components: [...]}`. Each renderer adds what
+  /// [AIUIRenderer.capabilities] says, given the app's components and tools sorted by name. The
+  /// result is a new copy each time.
   Map<String, Object?> get capabilities => <String, Object?>{
     'v': 1,
     'renderers': [
@@ -284,8 +282,9 @@ final class AIUIHost extends AIUIHosting {
     'components': [for (final component in components) component.definition.toJson()],
   };
 
-  /// Frees every engine. The host draws nothing afterwards, sends no actions, and [runTool]
-  /// throws.
+  /// Frees every engine.
+  ///
+  /// The host draws nothing afterwards, sends no actions, and [runTool] throws.
   void dispose() {
     _isDisposed = true;
     for (final engine in _engines.values) {
@@ -297,7 +296,6 @@ final class AIUIHost extends AIUIHosting {
     _received.clear();
   }
 
-  // The app's tools, each once, sorted by name.
   List<AIUIToolDefinition> get _toolDefinitions => List.unmodifiable(
     <AIUIToolDefinition>[
       for (final tool in _tools.values)
@@ -330,7 +328,6 @@ final class AIUIHost extends AIUIHosting {
     return position < 0 ? null : position;
   }
 
-  // The engine of the renderer at [position], made the first time it is needed.
   AIUIEngine _engine(int position) =>
       _engines.putIfAbsent(position, () => renderers[position].makeEngine(this));
 
@@ -410,7 +407,9 @@ class AIUIView extends StatelessWidget {
   /// The reply's id.
   final String messageId;
 
-  /// Whether the host draws something for the reply; when not, the reply's text shows instead.
+  /// Whether the host draws something for the reply.
+  ///
+  /// When it doesn't, show the reply's text instead.
   bool get canShow => host._content(document, messageId) != null;
 
   @override

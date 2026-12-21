@@ -69,8 +69,6 @@ final class TurnUI {
   final String content;
 
   /// The UI as a message's `ai_ui` custom field holds it.
-  ///
-  /// The shape `stream_agents_ui` reads under that key into a message's UI part.
   Map<String, Object?> get customData => {
     'v': 1,
     'format': format,
