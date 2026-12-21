@@ -11,6 +11,7 @@ import 'message_composer_controller.dart';
 import 'offline_error.dart';
 import 'session_connection_state.dart';
 import 'thinking_status.dart';
+import 'thinking_status_notifier.dart';
 
 typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback? onDispose});
 
@@ -205,7 +206,7 @@ final class AgentSessionController extends ChangeNotifier {
   late final ValueNotifier<SessionConnectionState> _connection;
   final _messages = ValueNotifier<List<AIMessage>>(const []);
   final _pendingMessage = ValueNotifier<AIPendingMessage?>(null);
-  final _status = _StatusNotifier();
+  final _status = ThinkingStatusNotifier();
   final _activity = ValueNotifier<AIAgentActivity?>(null);
   final _hasOlderMessages = ValueNotifier<bool>(false);
   final _isLoadingOlderMessages = ValueNotifier<bool>(false);
@@ -1570,28 +1571,5 @@ extension AgentSessionControllerInternal on AgentSessionController {
     final hook = (onBeforeClose: onBeforeClose, onDispose: onDispose);
     _lifecycleHooks.add(hook);
     return () => _lifecycleHooks.remove(hook);
-  }
-}
-
-// Takes a new error whose cause differs even when it says the same, which [ThinkingStatusError]'s
-// equality leaves out, so [AgentSessionController.status] never keeps an older failure's cause.
-final class _StatusNotifier extends ChangeNotifier implements ValueListenable<ThinkingStatus> {
-  ThinkingStatus _value = const ThinkingStatusIdle();
-
-  @override
-  ThinkingStatus get value => _value;
-
-  set value(ThinkingStatus next) => update(next);
-
-  bool update(ThinkingStatus next) {
-    final current = _value;
-    final sameCause = switch ((current, next)) {
-      (ThinkingStatusError(cause: final a), ThinkingStatusError(cause: final b)) => identical(a, b),
-      _ => true,
-    };
-    if (current == next && sameCause) return false;
-    _value = next;
-    notifyListeners();
-    return true;
   }
 }

@@ -719,15 +719,17 @@ class _DefaultConversationFooter extends StatelessWidget {
         ? (AIToolCallPart call) => unawaited(controller.retryToolAuthorization(call))
         : null;
     return _SessionSelector<
-      ({List<AIToolCallPart> calls, ThinkingStatusThinking? working, bool thinking})
+      ({List<AIToolCallPart> calls, ThinkingStatusThinking? workingStatus, bool thinking})
     >(
       controller: controller,
       equals: (a, b) =>
-          a.working == b.working && a.thinking == b.thinking && listEquals(a.calls, b.calls),
+          a.workingStatus == b.workingStatus &&
+          a.thinking == b.thinking &&
+          listEquals(a.calls, b.calls),
       select: (ctrl) {
         final calls = _pendingFooterToolCalls(ctrl);
         final status = ctrl.status.value;
-        final working = switch (status) {
+        final workingStatus = switch (status) {
           ThinkingStatusThinking(:final label, :final skills, :final isWorking)
               when label != null || skills.isNotEmpty || isWorking =>
             status,
@@ -735,15 +737,15 @@ class _DefaultConversationFooter extends StatelessWidget {
         };
         final thinking =
             status.isBusy &&
-            working == null &&
+            workingStatus == null &&
             calls.isEmpty &&
             !_latestTurnHasVisibleAssistant(ctrl);
-        return (calls: calls, working: working, thinking: thinking);
+        return (calls: calls, workingStatus: workingStatus, thinking: thinking);
       },
       builder: (context, state, _) {
         final hasCalls = state.calls.isNotEmpty;
         final typingText = _typingText(
-          state.working,
+          state.workingStatus,
           thinking: state.thinking,
           translations: AITranslations.of(context),
         );
@@ -779,10 +781,10 @@ class _DefaultConversationFooter extends StatelessWidget {
   // What the typing indicator says: the agent's own words, the skills it uses, that it checks
   // sources, or that it thinks; null when it shows nothing.
   String? _typingText(
-    ThinkingStatusThinking? working, {
+    ThinkingStatusThinking? workingStatus, {
     required bool thinking,
     required AITranslations translations,
-  }) => switch (working) {
+  }) => switch (workingStatus) {
     ThinkingStatusThinking(:final label?) => label,
     ThinkingStatusThinking(:final skills) when skills.isNotEmpty => translations.workingOn(skills),
     ThinkingStatusThinking() => translations.checkingSources,
