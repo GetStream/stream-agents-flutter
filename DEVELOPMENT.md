@@ -73,6 +73,10 @@ The five published packages (`stream_agents_core`, `stream_agents_ui`, `stream_a
 `stream_agents_openui` and `stream_agents_voice`) release together, at one version. The two
 conformance packages are tests only and never published.
 
+A package that isn't on pub.dev yet is published by hand first, at the release's version, and gets
+automated publishing turned on, before the release is tagged: `release_publish` publishes through
+OIDC, which pub.dev allows only for a package set up for it, and skips a version already published.
+
 1. Open a pull request titled `chore(repo): release vX.Y.Z` that raises `version` in all five
    `pubspec.yaml` files (and the constraints in the root `pubspec.yaml`'s `melos` section), and
    moves each package's `## Upcoming` changelog entries under a `## X.Y.Z` heading.

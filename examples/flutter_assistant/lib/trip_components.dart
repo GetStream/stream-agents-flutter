@@ -188,9 +188,8 @@ class _PlaceCardState extends State<PlaceCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 4,
                     children: [
-                      // The title stays the agent's and three summary lines are kept while it
-                      // loads, so the card does not change height when its summary arrives. A
-                      // place with no summary gives the lines up, as it does the photo's place.
+                      // Three summary lines are kept while it loads, so the card keeps its
+                      // height; a place with no summary gives them up.
                       Text(
                         widget.title,
                         style: text.bodyEmphasis.copyWith(color: colors.textPrimary),

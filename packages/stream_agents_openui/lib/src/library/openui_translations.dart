@@ -364,7 +364,7 @@ class DefaultOpenUITranslations extends OpenUITranslations {
 /// ```dart
 /// OpenUITranslationsScope(
 ///   translations: const DutchOpenUITranslations(),
-///   child: OpenUIView(...),
+///   child: AgentSessionView(controller: controller, ui: ui),
 /// )
 /// ```
 ///

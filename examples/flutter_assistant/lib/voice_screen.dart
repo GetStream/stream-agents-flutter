@@ -38,6 +38,9 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
   StreamSubscription<Conversation>? _onCall;
 
   /// Shows the UI of what Juno says on the call, for as long as the call screen is open.
+  ///
+  /// A host of its own: the call passes it the live turn alone, which would clear the UI of the
+  /// chat's other replies from the chat's host.
   late final AIUIHost _ui = widget.chat.makeUI();
 
   @override

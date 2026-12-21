@@ -434,11 +434,11 @@ final class _OpenUIReply {
   // The state changes while the reply builds too, such as when a field saves
   // its default, and the host may notify its listeners when it is set, so it
   // is given once the frame ends. What the reply held when it changed is what
-  // the host gets, also when the reply is removed in between.
+  // the host gets, unless the reply is removed in between.
   void _saveState(Map<String, OpenUIValue> values) {
     final state = openUIPlainJsonObject(values);
     _engine._whenNotBuilding(() {
-      if (!_engine._disposed) _engine._host.setState(messageId, state);
+      if (_engine._shows(this)) _engine._host.setState(messageId, state);
     });
   }
 

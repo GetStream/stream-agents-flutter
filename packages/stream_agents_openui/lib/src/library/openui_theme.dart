@@ -26,8 +26,7 @@ part 'openui_theme.g.theme.dart';
 /// the renderer's own `theme` is laid over it.
 ///
 /// The components of Stream's design system that OpenUI components are drawn
-/// with, which the package uses internally, take the theme's colors, spacing,
-/// corner radii and text styles too.
+/// with take the theme's colors, spacing, corner radii and text styles too.
 ///
 /// Nesting one inside another replaces rather than layers, the way [IconTheme]
 /// does; use [OpenUITheme.merge] to add to an enclosing scope instead.
@@ -37,7 +36,11 @@ class OpenUITheme extends InheritedTheme {
 
   /// A scope layering [data] over the enclosing [OpenUITheme] rather than
   /// replacing it.
-  static Widget merge({Key? key, required OpenUIThemeData data, required Widget child}) => Builder(
+  static Widget merge({
+    Key? key,
+    required OpenUIThemeData data,
+    required Widget child,
+  }) => Builder(
     builder: (context) {
       final outer = context.dependOnInheritedWidgetOfExactType<OpenUITheme>()?.data;
       return OpenUITheme(key: key, data: outer?.merge(data) ?? data, child: child);
@@ -214,9 +217,9 @@ class OpenUIThemeData extends ThemeExtension<OpenUIThemeData> with _$OpenUITheme
 
   /// The colors of a chart's series, in order.
   ///
-  /// Defaults to eight fixed colors that a brand does not change, the same in every Stream Agents SDK: `0xFF4078F5`,
-  /// `0xFF1CB59E`, `0xFFFA9E29`, `0xFFE04A75`, `0xFF8C61ED`, `0xFF29ADE0`, `0xFF9EB833` and `0xFFED6945`. A chart with
-  /// more series than colors cycles through them, and an empty list is the default.
+  /// Defaults to eight fixed colors that a brand does not change: `0xFF4078F5`, `0xFF1CB59E`, `0xFFFA9E29`,
+  /// `0xFFE04A75`, `0xFF8C61ED`, `0xFF29ADE0`, `0xFF9EB833` and `0xFFED6945`. A chart with more series than colors
+  /// cycles through them, and an empty list is the default.
   final List<Color>? chartPalette;
 
   /// The extra small space, in logical pixels.

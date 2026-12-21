@@ -54,8 +54,6 @@ final class OpenUIRenderer extends AIUIRenderer {
   ///
   /// The agent writes with [library], which is [OpenUILibrary.chat] by
   /// default.
-  ///
-  /// Not `const`: [OpenUILibrary.chat] is built once, when it is first used.
   OpenUIRenderer({
     OpenUILibrary? library,
     this.instructions,

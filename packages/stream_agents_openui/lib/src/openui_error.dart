@@ -12,10 +12,7 @@ import 'package:flutter/foundation.dart';
 final class OpenUIError {
   /// Creates an error from [source] with [code] and [message].
   ///
-  /// The [statementId], [component] and [path] say where the problem is,
-  /// [toolName] names the tool a query or mutation called, [hint] says how to
-  /// fix it, and [isWarning] marks a problem the program still renders
-  /// despite.
+  /// If [isWarning] is true, the program still renders despite the problem.
   const OpenUIError({
     required this.source,
     required this.code,

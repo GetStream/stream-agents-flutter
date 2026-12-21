@@ -2,7 +2,7 @@
 analyzer:
   errors:
     # Since Flutter 3.47, `package:flutter/material.dart` is deprecated in favour of `material_ui`
-    # in a package whose dependencies reach `material_ui` (here through chewie and fl_chart), so
+    # in a package whose dependencies reach `material_ui` (here through fl_chart), so
     # every import of it reports. The repository moves to `material_ui` all at once (see
     # `migrate_design_widgets` in the root analysis_options.yaml); until then this stays off.
     deprecated_member_use: ignore
