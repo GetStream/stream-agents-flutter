@@ -236,8 +236,9 @@ final class ChatConnection {
   };
 
   /// The id of the open socket, once there is one, waiting while it opens, which may be until the
-  /// network or the app comes back. A connection Stream refused for good, or that was closed, is
-  /// opened again. Throws a [ConfigurationException] once [dispose]d.
+  /// app comes back. A connection Stream refused for good, or that was closed, is opened again.
+  /// Throws a [StreamNetworkException] while the network is gone and the socket closed, and a
+  /// [ConfigurationException] once [dispose]d.
   Future<String> connected() async {
     while (true) {
       if (_disposed) throw letGo;
@@ -251,6 +252,9 @@ final class ChatConnection {
         case Disconnected() when _recovery.isRecovering && !_reconnection.isPaused:
           await Future.any([_ws.connectionState.firstWhere((it) => it != state), _closed.future]);
         case Initialized() || Disconnected():
+          if (_offline) {
+            throw StreamNetworkException(message: 'the network is unreachable');
+          }
           if (_back case final back?) {
             await Future.any([back.future, _closed.future]);
             continue;
@@ -388,6 +392,8 @@ final class ChatConnection {
           // A disconnect made here, for the app or the network gone, waits for them to be back.
           if (source is UserInitiated && _back != null) {
             await Future.any([_back!.future, _closed.future]);
+            // A token renewed before the wait may have expired during it.
+            canRenew = true;
             continue;
           }
           // A drop opening it again could get past, such as the network not back yet, is no
