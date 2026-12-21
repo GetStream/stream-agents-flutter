@@ -325,7 +325,9 @@ final class AgentSessionController extends ChangeNotifier {
     }
     if (_reopening case final reopening?) return reopening;
     if (_session case final session? when _channelFailure != null) {
-      // Its channel stopped following the conversation, so the channel is opened again.
+      // A channel still trying to watch the conversation again is asked to now, keeping what it
+      // holds; one that stopped following it for good is opened again.
+      if (_channelSync?.watchAgainNow() ?? false) return;
       return _reopening = _reopenChannel(session).whenComplete(() => _reopening = null);
     }
     _syncDerivedState();
@@ -1222,6 +1224,8 @@ final class AgentSessionController extends ChangeNotifier {
       if (_opening case final opening?) {
         await opening.then<void>((_) {}, onError: (Object _) {});
       }
+      // Settled first, so what the reopened channel says lands before the reset below.
+      await _reopening;
       _cancelSessionSubscriptions();
       _channelSync?.disconnect();
       _channelSync = null;
