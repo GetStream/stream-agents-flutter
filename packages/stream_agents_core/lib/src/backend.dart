@@ -184,8 +184,7 @@ final class Backend {
   /// The public half of a credential, for a router verifying tokens, and the Stream app's key.
   final String apiKey;
 
-  /// Stream Chat, which a session's conversation is kept in. Tests point it at a server of their
-  /// own.
+  /// The Stream Chat host that conversations are read from.
   @internal
   Uri chatUrl = Uri.parse('https://chat.stream-io-api.com');
 

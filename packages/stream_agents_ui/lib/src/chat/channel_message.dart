@@ -79,17 +79,18 @@ final class ChannelMessage {
   /// Who wrote it, the author's user id.
   final String authorId;
 
-  /// Marked deleted: a message deleted for good is gone instead.
+  /// Whether it is marked deleted: a message deleted for good is gone instead.
   final bool isDeleted;
 
-  /// A reply in a thread the channel does not show.
+  /// Whether it is a reply in a thread the channel does not show.
   final bool isThreadReply;
 
-  /// Written by somebody shadow banned: Stream sends it, and the conversation hides it.
+  /// Whether somebody shadow banned wrote it: Stream sends it, and the conversation hides it.
   final bool isShadowed;
 
-  /// When Stream last changed it, in nanoseconds since 1970: its `updated_at`, or its `deleted_at`
-  /// once deleted, since deleting it leaves `updated_at` as it was. Null when it carries neither.
+  /// When Stream last changed it, in nanoseconds since 1970: when it was last updated, or when it
+  /// was deleted once it is, since deleting it does not count as an update. Null when it carries
+  /// neither.
   final num? changedAt;
 
   /// The message's custom data, such as the router's `ai_generated` and `generating`.

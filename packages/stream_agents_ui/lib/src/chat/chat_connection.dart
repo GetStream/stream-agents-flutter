@@ -73,10 +73,9 @@ bool isRefusal(StreamApiException refused) =>
 /// asked through.
 ///
 /// It reads and never writes: a question goes through the router, which writes both sides of a
-/// conversation. One socket, opened on `/api/v2/connect` with the token in its first frame and
-/// never in its address, kept alive by health checks, and opened again when it drops. Built by
-/// `Backend.shared('chat', ...)`, so every session shares it and signing out or another user
-/// disposes it.
+/// conversation. One socket, authenticated after it opens rather than by its address, kept alive
+/// by health checks, and opened again when it drops. Built by `Backend.shared('chat', ...)`, so
+/// every session shares it and signing out or another user disposes it.
 @internal
 final class ChatConnection {
   ChatConnection._(this._chatUrl, this._apiKey, this._user, this._tokens) {
@@ -292,8 +291,8 @@ final class ChatConnection {
     _unwatching[cid] = (connectionId: connectionId, done: done);
   }
 
-  /// Asks for channel [cid] (`POST /api/v2/chat/channels/{type}/{id}/query`) with [body] and, to
-  /// watch it, the socket [connectionId] it is watched over.
+  /// Asks for channel [cid] with [body] and, to watch it, the socket [connectionId] it is watched
+  /// over.
   ///
   /// A token Stream says has expired is renewed, and the query asked once more. Throws the
   /// [StreamException] Stream answered with, or an [UnreadableException] for an answer that is
@@ -332,8 +331,8 @@ final class ChatConnection {
     await _signals.close();
   }
 
-  // Sends [body] to channel [cid]'s [action] (`POST /api/v2/chat/channels/{type}/{id}/{action}`),
-  // with the socket it is for, and answers what Stream answered.
+  // Sends [body] to channel [cid]'s [action], with the socket it is for, and answers what Stream
+  // answered.
   Future<Object?> _post(
     ChannelId cid,
     String action,

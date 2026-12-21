@@ -29,7 +29,7 @@ final class ChatChannel {
   /// How many times in a row watching the channel again has to fail before [failure] says so.
   static const failuresShown = 3;
 
-  /// The channel.
+  /// The id of the Stream Chat channel this follows.
   final ChannelId cid;
 
   final ChatConnection _connection;

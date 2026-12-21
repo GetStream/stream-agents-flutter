@@ -4,8 +4,7 @@ import 'channel_message.dart';
 import 'chat_event.dart';
 import 'session_chat.dart';
 
-/// The messages of a Stream Chat channel as far as they are loaded, and what its live updates
-/// carry, so what a channel's answers and events mean is tested without a network.
+/// The loaded messages of a Stream Chat channel, kept current by its live events.
 @internal
 final class ChannelState {
   /// Oldest first, as the channel shows them: a thread's replies are not among them, and a

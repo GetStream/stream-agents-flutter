@@ -2,11 +2,8 @@
 
 💥 Breaking
 
-- `stream_agents_ui` no longer depends on `stream_chat`. It reads a conversation's Stream Chat
-  channel with a small read-only client of its own on `stream_core`: a socket on
-  `/api/v2/connect` with the token in its first frame, and the channel's queries. An app that uses
-  Stream Chat itself adds `stream_chat` on its own, and its `StreamChatClient` and the SDK then
-  hold a socket each.
+- `stream_agents_ui` no longer depends on `stream_chat`; it reads the conversation's channel
+  itself. An app that also uses Stream Chat adds `stream_chat` on its own.
 - `agents.useChat(client)` is removed. `session.chat()` and `session.shownToolCall(...)` are
   internal, `SessionChat` and `LiveReasoning` are no longer exported, and `AIMessage.message` is
   removed. Its replacements: `AgentSessionController.decideTool` answers a tool call approval,
@@ -204,6 +201,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
   app's own banner to offer Dismiss, and `canRetry`: whether `retry` can help with it.
 - `AgentSessionController.send(uiAction:)` and `AIRequestContext.uiAction`.
+- `AIMessage.authorId` is the id of the user who wrote the message in Stream Chat.
 - A failed load of older messages shows in the error banner.
 - `MessageComposer.leadingBuilder` and `trailingBuilder`, two slots in the field built from `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. `leadingBuilder` builds what sits at the start of the field in place of the `+` button, from `MessageComposerLeadingProps`; `trailingBuilder` builds what sits in the send button's place whenever neither the send nor the stop button shows, from `MessageComposerTrailingProps`, and is empty by default. The builders run again as the composer changes, so they can read `props.controller` directly; one that returns `null` leaves its slot empty.
 - `MessageComposerAttachButton`, the `+` button, for an app to place outside the field.
@@ -247,15 +245,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
-- The preview Stream adds for a link in a message's text, which has an `og_scrape_url`, is not
-  shown as an attachment.
-- `AIMessage.authorId` is the id of the user who wrote the message in Stream Chat.
+- Link previews Stream adds to a message's text are no longer shown as attachments.
 - A message Stream marks shadowed (its author is shadow banned) is left out of the conversation,
   as a deleted one is, and a message of type `deleted` counts as deleted.
-- A step or source an agent wrote with no `id` takes one from its place on the message, rather
-  than a random one that changed each time the message was read. Such a tool call no longer shows
-  approval or sign-in buttons, since nothing could answer it. `MessagePart.payload` now holds
-  the attachment's own fields too, and `AIMessage.customData` only the message's custom data.
 - A conversation whose Stream Chat channel stops following it, as when Stream refuses the user's
   token for good or watching it keeps failing, shows as `AgentSessionController.error`, and
   `retry()` opens the channel again. Watching it again clears the error once it succeeds.
@@ -275,6 +267,10 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🐞 Fixed
 
+- A step or source an agent wrote with no `id` takes one from its place on the message, rather
+  than a random one that changed each time the message was read. Such a tool call no longer shows
+  approval or sign-in buttons, since nothing could answer it. `MessagePart.payload` now holds
+  the attachment's own fields too, and `AIMessage.customData` only the message's custom data.
 - The composer no longer stays on stop when the reply comes in through Stream Chat while the
   session's socket is down.
 - The widgets take every color from Stream's design tokens, and no longer from the app's Material `ColorScheme`: an app without one no longer gets Material's purple in the buttons, spinners, text selection, markdown and the chat-option sheet. The buttons of `ToolApprovalCard`, `ToolAuthorizationCard`, `SessionErrorState` and `OfflineBanner` are `stream_core_flutter`'s `StreamButton`.
