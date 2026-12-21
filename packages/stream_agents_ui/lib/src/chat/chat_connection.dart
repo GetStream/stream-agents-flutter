@@ -252,7 +252,7 @@ final class ChatConnection {
           await Future.any([_ws.connectionState.firstWhere((it) => it != state), _closed.future]);
         case Initialized() || Disconnected():
           if (_offline) {
-            throw StreamNetworkException(message: 'the network is unreachable');
+            throw const StreamNetworkException(message: 'the network is unreachable');
           }
           if (_back case final back?) {
             await Future.any([back.future, _closed.future]);
