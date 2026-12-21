@@ -640,6 +640,20 @@ void main() {
       ]);
       expect(preview.status.value, const ThinkingStatusIdle());
 
+      final workingPreview = AgentSessionController.preview(
+        status: const ThinkingStatusThinking(),
+        // ignore: deprecated_member_use_from_same_package, a preview made the earlier way.
+        activity: const AIAgentActivity(
+          state: AIAgentActivityState.checkingExternalSources,
+          skills: ['web_search'],
+        ),
+      );
+      addTearDown(workingPreview.dispose);
+      expect(
+        workingPreview.status.value,
+        const ThinkingStatusThinking(skills: ['web_search'], isWorking: true),
+      );
+
       await preview.sendUIAction(
         const AIUIAction(
           messageId: 'm-2',
