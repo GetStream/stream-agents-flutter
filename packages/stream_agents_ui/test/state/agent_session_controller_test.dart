@@ -356,24 +356,22 @@ void main() {
       },
     );
 
-    test('retrying a sign-in opens its page again while the call waits for it, and asks the agent '
-        'for a new one once it expired', () async {
-      MessagePart signIn(String id, {String? status}) => MessagePart(
-        id: id,
-        kind: MessagePartKind.toolCall,
-        payload: {
-          'id': id,
-          'name': 'linear__list_issues',
-          'status': status == null ? 'awaiting_authorization' : 'failed',
-          'authorization': {
-            'title': 'Connect Linear',
-            'url': 'https://auth.example/linear',
-            'status': ?status,
-          },
+    MessagePart signIn(String id, {String? status}) => MessagePart(
+      id: id,
+      kind: MessagePartKind.toolCall,
+      payload: {
+        'id': id,
+        'name': 'linear__list_issues',
+        'status': status == null ? 'awaiting_authorization' : 'failed',
+        'authorization': {
+          'title': 'Connect Linear',
+          'url': 'https://auth.example/linear',
+          'status': ?status,
         },
-      );
-      final openedUrls = <String>[];
-      final asked = <String>[];
+      },
+    );
+
+    AgentSessionController signInPreview({required List<String> openedUrls, List<String>? asked}) {
       final controller = AgentSessionController.preview(
         messages: [
           AIMessage(
@@ -391,24 +389,46 @@ void main() {
           return true;
         },
         onSend: (text) async {
-          asked.add(text);
+          asked?.add(text);
           return 'On it.';
         },
       );
       addTearDown(controller.dispose);
-      AIToolCallPart shown(String callId) =>
-          controller.messages.value.single.parts.singleWhere((part) => part.id == callId).toolCall!;
+      return controller;
+    }
 
-      await controller.retryToolAuthorization(shown('waiting'));
+    AIToolCallPart shownCall(AgentSessionController controller, String callId) =>
+        controller.messages.value.single.parts.singleWhere((part) => part.id == callId).toolCall!;
+
+    test('retrying a sign-in opens its page again while the call waits for it', () async {
+      final openedUrls = <String>[];
+      final asked = <String>[];
+      final controller = signInPreview(openedUrls: openedUrls, asked: asked);
+
+      await controller.retryToolAuthorization(shownCall(controller, 'waiting'));
+
       expect(openedUrls, ['https://auth.example/linear']);
       expect(asked, isEmpty);
+    });
+
+    test('connecting a sign-in that expired fails without opening its page', () async {
+      final openedUrls = <String>[];
+      final controller = signInPreview(openedUrls: openedUrls);
 
       await controller.connectTool('expired', 'https://auth.example/linear');
-      expect(openedUrls, hasLength(1));
-      expect(controller.authorizationStateOf('expired'), isA<AIToolAuthorizationFailed>());
 
-      await controller.retryToolAuthorization(shown('expired'));
-      expect(openedUrls, hasLength(1));
+      expect(openedUrls, isEmpty);
+      expect(controller.authorizationStateOf('expired'), isA<AIToolAuthorizationFailed>());
+    });
+
+    test('retrying a sign-in that expired asks the agent for a new one', () async {
+      final openedUrls = <String>[];
+      final asked = <String>[];
+      final controller = signInPreview(openedUrls: openedUrls, asked: asked);
+
+      await controller.retryToolAuthorization(shownCall(controller, 'expired'));
+
+      expect(openedUrls, isEmpty);
       expect(asked, ['Please try connecting Linear again.']);
       expect(
         controller.messages.value.where((message) => message.role == MessageRole.user).single.text,
@@ -786,34 +806,41 @@ void main() {
 
     Iterable<Object?> closed() => router.commands.where((command) => command['type'] == 'close');
 
-    test(
-      'create opens the session its createSession makes, and closes it without deleting it',
-      () async {
-        var made = 0;
-        final controller = AgentSessionController.create(
-          createSession: () {
-            made += 1;
-            return agents.agent('support').chat();
-          },
-        );
-        addTearDown(controller.dispose);
-        await waitUntil(() => controller.session != null);
+    test('create opens the session its createSession makes', () async {
+      var made = 0;
+      final controller = AgentSessionController.create(
+        createSession: () {
+          made += 1;
+          return agents.agent('support').chat();
+        },
+      );
+      addTearDown(controller.dispose);
+      await waitUntil(() => controller.session != null);
 
-        expect(made, 1);
-        expect(controller.activeSessionId.value, 's1');
-        expect(controller.currentUserId, 'ada');
+      expect(made, 1);
+      expect(controller.activeSessionId.value, 's1');
+      expect(controller.currentUserId, 'ada');
 
-        await controller.createResponse('Hello Juno');
-        expect(router.asked.single['text'], 'Hello Juno');
+      await controller.createResponse('Hello Juno');
+      expect(router.asked.single['text'], 'Hello Juno');
 
-        await controller.close();
-        expect(closed(), hasLength(1));
-        expect(router.deletedIds, isEmpty);
-      },
-    );
+      await controller.close();
+    });
 
-    test('create with startsImmediately false opens once the person writes, and does not delete '
-        'an unused session', () async {
+    test('create closes its session on close without deleting it', () async {
+      final controller = AgentSessionController.create(
+        createSession: () => agents.agent('support').chat(),
+      );
+      addTearDown(controller.dispose);
+      await waitUntil(() => controller.session != null);
+
+      await controller.close();
+
+      expect(closed(), hasLength(1));
+      expect(router.deletedIds, isEmpty);
+    });
+
+    test('create with startsImmediately false opens once the person writes', () async {
       var made = 0;
       final controller = AgentSessionController.create(
         startsImmediately: false,
@@ -834,8 +861,23 @@ void main() {
       expect(controller.activeSessionId.value, isNull);
 
       await controller.close();
-      expect(router.deletedIds, isEmpty);
     });
+
+    test(
+      'create with startsImmediately false does not delete a session nothing was asked in',
+      () async {
+        final controller = AgentSessionController.create(
+          startsImmediately: false,
+          createSession: () => agents.chat(),
+        );
+        addTearDown(controller.dispose);
+        await controller.open();
+
+        await controller.close();
+
+        expect(router.deletedIds, isEmpty);
+      },
+    );
 
     test(
       'a session createSession returns before its socket opened is started while its history loads',
@@ -978,21 +1020,38 @@ void main() {
       },
     );
 
-    test('fromSession follows an open session, and close detaches it unless closeOnDispose is '
-        'true', () async {
-      final kept = AgentSessionController.fromSession(await agents.chat());
-      addTearDown(kept.dispose);
-      await kept.open();
-      expect(kept.session?.id, 's1');
-      await kept.createResponse('Hello Juno');
-      expect(router.asked.single['text'], 'Hello Juno');
-      await kept.close();
-      expect(closed(), isEmpty);
+    test('fromSession follows an open session', () async {
+      final controller = AgentSessionController.fromSession(await agents.chat());
+      addTearDown(controller.dispose);
+      await controller.open();
 
-      final ended = AgentSessionController.fromSession(await agents.chat(), closeOnDispose: true);
-      addTearDown(ended.dispose);
-      await ended.open();
-      await ended.close();
+      expect(controller.session?.id, 's1');
+      await controller.createResponse('Hello Juno');
+      expect(router.asked.single['text'], 'Hello Juno');
+
+      await controller.close();
+    });
+
+    test('fromSession detaches its session on close', () async {
+      final controller = AgentSessionController.fromSession(await agents.chat());
+      addTearDown(controller.dispose);
+      await controller.open();
+
+      await controller.close();
+
+      expect(closed(), isEmpty);
+    });
+
+    test('fromSession with closeOnDispose true closes its session on close', () async {
+      final controller = AgentSessionController.fromSession(
+        await agents.chat(),
+        closeOnDispose: true,
+      );
+      addTearDown(controller.dispose);
+      await controller.open();
+
+      await controller.close();
+
       expect(closed(), hasLength(1));
     });
   });
