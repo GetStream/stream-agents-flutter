@@ -1,7 +1,7 @@
 # OpenUI for Stream Agents
 
 Shows the interactive UI that an agent writes in [OpenUI Lang](https://github.com/thesysdev/openui) 1.0 in its
-replies, through the generative UI of [`stream_agents_ui`](../stream_agents_ui), in your app's `StreamTheme`.
+replies, through the generative UI of [`stream_agents_ui`](https://pub.dev/packages/stream_agents_ui), in your app's `StreamTheme`.
 
 ## Installation
 

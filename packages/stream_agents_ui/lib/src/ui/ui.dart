@@ -36,7 +36,7 @@ export 'generative_ui/ai_ui_tool_definition.dart';
 export 'message_attachments_theme.dart';
 export 'message_composer.dart' hide ComposerFloats;
 export 'message_composer_props.dart';
-export 'message_list.dart' hide replyShows;
+export 'message_list.dart';
 export 'reasoning_theme.dart';
 export 'session_empty_state.dart';
 export 'session_error_state.dart' show OfflineBanner, SessionErrorState, userFacingErrorMessage;

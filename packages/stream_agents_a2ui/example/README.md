@@ -9,7 +9,7 @@ catalog and of the Ohrid trip example the Stream agent backend gives its model, 
 One page for each of the 18 components of `A2UICatalog.basic`, from `assets/components/<name>.json` (`audio_player` for
 `AudioPlayer`). A page shows one to three surfaces, each captioned with what it shows: the component's variants, and
 the cases that need care, such as a secret `TextField`, a `Slider` whose `value` isn't bound to the data model, and a
-`Button` that a failing check disables. The [component reference](../doc/components.md) links each page, and a test
+`Button` that a failing check disables. The [component reference](https://github.com/GetStream/stream-agents-flutter/blob/main/packages/stream_agents_a2ui/doc/components.md) links each page, and a test
 keeps them in step.
 
 Each page is a file of the same shape as the published examples: a `name`, a `description` and the A2UI `messages`.

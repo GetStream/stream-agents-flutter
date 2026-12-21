@@ -831,7 +831,8 @@ class _ScrollToEndButton extends StatelessWidget {
 /// Whether [reply] shows anything: content of its own, its text, steps, attachments or sources,
 /// or else the interactive UI it wrote: once [ui] draws it while it is being written, and when
 /// one of [ui]'s renderers reads it after.
-@internal
+///
+/// [MessageList] leaves out a reply that shows nothing. A list of your own can do the same.
 bool replyShows(AIMessage reply, AIUIHost? ui) {
   if (reply.role == MessageRole.user) return true;
   if (reply.text.trim().isNotEmpty ||
