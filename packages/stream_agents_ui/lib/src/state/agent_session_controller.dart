@@ -94,19 +94,24 @@ final class AgentSessionController extends ChangeNotifier {
   /// [close] and [dispose] detach it unless [closeOnDispose] is `true`.
   AgentSessionController.fromSession(
     AgentSession session, {
-    bool closeOnDispose = false,
+    this._closeOnDispose = false,
     MessageComposerController? composer,
-    Future<bool> Function(String url)? onSignIn,
-    AgentRequestOptions Function(AIRequestContext request)? requestBuilder,
-    Future<void> Function(AIMessage reply, AIMessageRating? rating)? onRate,
-  }) : this.create(
-         createSession: () async => session,
-         closeOnDispose: closeOnDispose,
-         composer: composer,
-         onSignIn: onSignIn,
-         requestBuilder: requestBuilder,
-         onRate: onRate,
-       );
+    this._onSignIn,
+    this._requestBuilder,
+    this._onRate,
+  }) : _createSession = (() async => session),
+       _agents = null,
+       _sessionId = null,
+       _opensWhileWriting = false,
+       _announcesOnOpen = true,
+       _onSessionStarted = null,
+       _ownsComposer = composer == null,
+       _isPreview = false,
+       _previewOnSend = null,
+       _composer = composer ?? MessageComposerController() {
+    _current = session;
+    _start(true);
+  }
 
   /// Creates a zero-network session controller pre-populated with preview state for widget
   /// previews, demos, and tests.
@@ -261,8 +266,11 @@ final class AgentSessionController extends ChangeNotifier {
   /// The composer controller associated with this session.
   MessageComposerController get composer => _composer;
 
-  /// The underlying [AgentSession], once opened, or `null`.
-  AgentSession? get session => _readySession;
+  /// The [AgentSession] this controller follows: the one given to [fromSession], or the one
+  /// made for it as soon as it is made, before it is open. A session whose socket stopped for
+  /// good stays until [retry] makes another. `null` before one is made, after a session the
+  /// controller made itself failed to open, and once closed.
+  AgentSession? get session => _closed ? null : _current;
 
   AgentSession? get _readySession => _state is SessionConnectionReady ? _current : null;
 
@@ -384,8 +392,10 @@ final class AgentSessionController extends ChangeNotifier {
       return Future<AgentSession>.error(const AIConversationCancelledException());
     }
     if (_readySession case final existing?) return Future<AgentSession>.syncValue(existing);
-    if (_opening case final inFlight?) return inFlight;
+    return _opening ?? _startOpening();
+  }
 
+  Future<AgentSession> _startOpening() {
     late final Future<AgentSession> tracked;
     tracked = _doOpen().whenComplete(() {
       if (identical(_opening, tracked)) {
@@ -412,31 +422,60 @@ final class AgentSessionController extends ChangeNotifier {
       _syncDerivedState(forceNotify: true);
       return;
     }
+    await _openAgain();
+  }
+
+  // Opens the session again, making another in place of one whose socket stopped for good.
+  Future<void> _openAgain() async {
+    final Future<AgentSession> opening;
+    if (_readySession case final session? when session.failure.value != null) {
+      opening = _opening ?? _startOpening();
+    } else {
+      opening = open();
+    }
     try {
-      await open();
+      await opening;
     } on Object {
-      // Published to [error].
+      // Published to [connection].
     }
   }
 
-  /// Tries again on [error]: sends again a question that failed to send, loads again older
-  /// messages that failed to load, and opens a session that failed to open, dropped or is
-  /// offline. An error trying again cannot help with ([canRetry] false) is dismissed instead.
+  /// Tries again on what failed: opens again a session that failed to open, sending the question
+  /// that waited for it, or whose socket stopped for good ([AgentSession.failure]); sends again a
+  /// question that failed to send; loads again older messages that failed to load; and opens
+  /// again a session that is offline. An error trying again cannot help with (`canRetry` false on
+  /// [ThinkingStatusError]) is dismissed instead. Does nothing when nothing failed.
   Future<void> retry() async {
     if (_closed || _disposed) return;
-    if (!canRetry) {
-      clearError();
-    } else if (_sendError != null) {
-      if (_lastRequest case final request?) {
-        await _send(request);
+    final unsent = switch ((_sendError, _lastRequest)) {
+      (final error?, final request?) when error is! UnreadablePhotosException => request,
+      _ => null,
+    };
+    if (_state is SessionConnectionFailed) {
+      if (unsent != null) {
+        await _send(unsent);
       } else {
-        clearError();
+        await retryOpen();
       }
-    } else if (_loadOlderError != null) {
-      _loadOlderError = null;
-      _syncDerivedState();
-      await loadOlderMessages();
-    } else {
+    } else if (_sessionFailure != null && !_isPreview) {
+      await _openAgain();
+      if (unsent != null && _readySession != null) await _send(unsent);
+    } else if (_sendError != null || _agentFailure != null || _loadOlderError != null) {
+      if (!canRetry) {
+        clearError();
+      } else if (_sendError != null) {
+        if (_lastRequest case final request?) {
+          await _send(request);
+        } else {
+          clearError();
+        }
+      } else if (_loadOlderError != null) {
+        _loadOlderError = null;
+        _syncDerivedState();
+        await loadOlderMessages();
+      }
+    } else if (_isOffline.value || _isPreview) {
+      // A preview shows reconnecting only as it was made: trying again shows it connected.
       await retryOpen();
     }
   }
@@ -981,7 +1020,11 @@ final class AgentSessionController extends ChangeNotifier {
         session = previous;
       } else {
         session = await _newSession();
-        _current = session;
+        if (previous != null && !identical(previous, session)) {
+          _cancelSessionSubscriptions();
+          _sessionFailure = null;
+        }
+        _hold(session);
         if (previous != null && !identical(previous, session)) {
           // Could not finish opening and has stopped since, so another takes its place. One the
           // new session carries on is only detached: ending it would end the new one's too.
@@ -1042,7 +1085,7 @@ final class AgentSessionController extends ChangeNotifier {
       final unopened = _current;
       if (_closed) {
         if (unopened != null) {
-          _current = null;
+          _hold(null);
           await _discardSession(unopened);
         }
         throw const AIConversationCancelledException();
@@ -1050,7 +1093,7 @@ final class AgentSessionController extends ChangeNotifier {
       // A session the controller made itself is let go of, and made again by the next attempt.
       // One from `createSession` stays in hand, and the next attempt opens it again.
       if (_makesSession && unopened != null) {
-        _current = null;
+        _hold(null);
         unawaited(_discardSession(unopened));
       }
       final failure = reportingFailure(error);
@@ -1417,6 +1460,12 @@ final class AgentSessionController extends ChangeNotifier {
     if (_set(_connection, _state)) changed = true;
     return changed;
   });
+
+  void _hold(AgentSession? session) {
+    if (identical(_current, session)) return;
+    _current = session;
+    _batchUpdate(() => true);
+  }
 
   void _syncDerivedState({bool forceNotify = false}) {
     if (_disposed) return;

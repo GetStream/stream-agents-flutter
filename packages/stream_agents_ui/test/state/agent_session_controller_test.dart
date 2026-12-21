@@ -992,7 +992,7 @@ void main() {
         await waitUntil(() => !controller.isOpening.value);
         expect(controller.connection.value, const SessionConnectionConnecting());
         expect(controller.error.value, isNull);
-        expect(controller.session, isNull);
+        expect(controller.session?.id, 'existing-42');
 
         router.socketGate!.complete();
         await waitUntil(() => controller.isConnected.value);
@@ -1091,6 +1091,39 @@ void main() {
       await controller.close();
     });
 
+    test('Retry makes a new session in place of one whose socket stopped for good', () async {
+      var calls = 0;
+      final controller = AgentSessionController.create(
+        createSession: () {
+          calls += 1;
+          return agents.chat();
+        },
+      );
+      addTearDown(controller.dispose);
+      await waitUntil(() => controller.session?.isConnected.value ?? false);
+      final stopped = controller.session!;
+
+      router
+        ..refuseSockets = true
+        ..failGet = true
+        ..failGetStatus = 403;
+      await router.latestSocket.drop();
+      await waitUntil(() => stopped.failure.value != null, timeout: const Duration(seconds: 10));
+      expect(controller.connection.value, const SessionConnectionReady());
+
+      router
+        ..refuseSockets = false
+        ..failGet = false;
+      await controller.retry();
+
+      expect(calls, 2);
+      expect(controller.session, isNot(same(stopped)));
+      expect(controller.session?.failure.value, isNull);
+      expect(controller.connection.value, const SessionConnectionReady());
+
+      await controller.close();
+    });
+
     test('Retry calls createSession again after it failed, which is not a bug to report', () async {
       final reported = <Object>[];
       final onError = FlutterError.onError;
@@ -1151,11 +1184,12 @@ void main() {
     );
 
     test('fromSession follows an open session', () async {
-      final controller = AgentSessionController.fromSession(await agents.chat());
+      final session = await agents.chat();
+      final controller = AgentSessionController.fromSession(session);
       addTearDown(controller.dispose);
+      expect(controller.session, same(session));
       await controller.open();
 
-      expect(controller.session?.id, 's1');
       await controller.createResponse('Hello Juno');
       expect(router.asked.single['text'], 'Hello Juno');
 
@@ -1169,6 +1203,7 @@ void main() {
 
       await controller.close();
 
+      expect(controller.session, isNull);
       expect(closed(), isEmpty);
     });
 
