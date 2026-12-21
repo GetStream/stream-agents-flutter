@@ -725,12 +725,13 @@ void main() {
       await tester.runAsync(() async {
         router.latestSocket
           ..send({'type': 'task_settled', 'turn_id': 't1', 'task_id': 'k1'})
-          ..send({'type': 'response_delta', 'turn_id': 't1', 'delta': 'Today'})
+          ..send({'type': 'response_delta', 'turn_id': 't1', 'text': 'Today'})
           ..send({'type': 'delegated', 'turn_id': 't1', 'task_id': 'k2', 'skill': 'calendar'});
         await waitUntil(
           // ignore: deprecated_member_use_from_same_package, the skill the reply waits on.
           () => controller.activity.value?.skills.contains('calendar') ?? false,
         );
+        expect(controller.messages.value.last.text, 'Today');
         expect(controller.status.value, const ThinkingStatusStreaming());
       });
       await tester.pump();

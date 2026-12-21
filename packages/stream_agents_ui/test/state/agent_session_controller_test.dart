@@ -126,8 +126,9 @@ void main() {
 
         router.latestSocket
           ..send({'type': 'responding', 'turn_id': 't1'})
-          ..send({'type': 'response_delta', 'turn_id': 't1', 'delta': 'It arrives'});
-        await waitUntil(() => controller.status.value == const ThinkingStatusStreaming());
+          ..send({'type': 'response_delta', 'turn_id': 't1', 'text': 'It arrives'});
+        await waitUntil(() => controller.messages.value.lastOrNull?.text == 'It arrives');
+        expect(controller.status.value, const ThinkingStatusStreaming());
         expect(controller.status.value.isBusy, isTrue);
 
         router.latestSocket.send({
