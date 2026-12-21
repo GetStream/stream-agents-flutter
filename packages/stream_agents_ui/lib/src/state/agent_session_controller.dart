@@ -186,9 +186,8 @@ final class AgentSessionController extends ChangeNotifier {
     _connection = ValueNotifier<SessionConnectionState>(state);
     _messages.value = List<AIMessage>.unmodifiable(_previewMessages);
     _hasMessages.value = messages.isNotEmpty;
-    _status.value = status == const ThinkingStatusThinking()
-        ? _thinkingFrom(activity) ?? status
-        : status;
+    if (activity != null) _previewWorkingOn(activity);
+    _status.value = status == const ThinkingStatusThinking() ? _working ?? status : status;
     _activity.value = activity;
     _isConnected.value = isConnected;
     _isReconnecting.value = isReconnecting;
@@ -231,6 +230,10 @@ final class AgentSessionController extends ChangeNotifier {
   final _status = ThinkingStatusNotifier();
   // ignore: deprecated_member_use_from_same_package, the activity kept for [activity].
   final _activity = ValueNotifier<AIAgentActivity?>(null);
+  // What the agent is doing about the latest question, as its session says or a preview was
+  // made with; and whether it failed to answer, until it answers again.
+  ThinkingStatusThinking? _working;
+  var _unanswered = false;
   final _hasOlderMessages = ValueNotifier<bool>(false);
   final _isLoadingOlderMessages = ValueNotifier<bool>(false);
   final _ratings = ValueNotifier<Map<String, AIMessageRating>>(const {});
@@ -648,7 +651,7 @@ final class AgentSessionController extends ChangeNotifier {
     _batchUpdate(() {
       var changed = false;
       if (_setPending(null)) changed = true;
-      if (_isPreview && _set(_activity, null)) changed = true;
+      if (_isPreview) _working = null;
       return changed;
     });
     _syncDerivedState();
@@ -955,23 +958,20 @@ final class AgentSessionController extends ChangeNotifier {
     final respond = _previewOnSend;
     if (respond == null) {
       _awaitingReply = false;
-      _batchUpdate(() => _set(_activity, null));
+      _working = null;
       _syncDerivedState();
       return;
     }
 
     _awaitingReply = true;
-    _batchUpdate(
-      // ignore: deprecated_member_use_from_same_package, the activity kept for [activity].
-      () => _set(_activity, const AIAgentActivity(state: AIAgentActivityState.thinking)),
-    );
+    _working = const ThinkingStatusThinking();
     _syncDerivedState();
 
     try {
       final replyText = await respond(request.text);
       if (_closed || _disposed || stops != _stops) {
         _awaitingReply = false;
-        _batchUpdate(() => _set(_activity, null));
+        _working = null;
         _syncDerivedState();
         return;
       }
@@ -983,12 +983,8 @@ final class AgentSessionController extends ChangeNotifier {
         ),
       );
       _awaitingReply = false;
-      _batchUpdate(() {
-        var changed = false;
-        if (_set(_activity, null)) changed = true;
-        if (_setMessages(List<AIMessage>.unmodifiable(_previewMessages))) changed = true;
-        return changed;
-      });
+      _working = null;
+      _batchUpdate(() => _setMessages(List<AIMessage>.unmodifiable(_previewMessages)));
       _syncDerivedState();
     } on Object catch (error) {
       _awaitingReply = false;
@@ -1007,7 +1003,7 @@ final class AgentSessionController extends ChangeNotifier {
               createdAt: DateTime.now(),
             ),
           );
-          _set(_activity, null);
+          _working = null;
           return true;
         });
         _syncDerivedState();
@@ -1127,7 +1123,7 @@ final class AgentSessionController extends ChangeNotifier {
       final sync = await AIChannelSync.open(
         session,
         onMessages: _onSyncMessages,
-        onActivity: _onSyncActivity,
+        onAgentState: _onAgentState,
       );
 
       if (_closed) {
@@ -1220,20 +1216,49 @@ final class AgentSessionController extends ChangeNotifier {
     });
   }
 
-  // ignore: deprecated_member_use_from_same_package, the activity kept for [activity].
-  void _onSyncActivity(AIAgentActivity? nextActivity) {
+  void _onAgentState(ConversationState? state) {
     if (_disposed) return;
-    // ignore: deprecated_member_use_from_same_package, the activity kept for [activity].
-    if (nextActivity?.state == AIAgentActivityState.error) {
-      _awaitingReply = false;
-    }
-    _batchUpdate(() {
-      var changed = false;
-      if (_set(_activity, nextActivity)) changed = true;
-      if (_applyDerivedState()) changed = true;
-      return changed;
-    });
+    _working = switch (state) {
+      Responding() => const ThinkingStatusThinking(),
+      Working(:final skills) => ThinkingStatusThinking(skills: skills, isWorking: true),
+      _ => null,
+    };
+    _syncDerivedState();
   }
+
+  // ignore: deprecated_member_use_from_same_package, kept for [activity].
+  void _previewWorkingOn(AIAgentActivity activity) {
+    // ignore: deprecated_member_use_from_same_package, kept for [activity].
+    if (activity.state == AIAgentActivityState.error) {
+      _unanswered = true;
+      return;
+    }
+    _working = ThinkingStatusThinking(
+      label: activity.text,
+      skills: activity.skills,
+      // ignore: deprecated_member_use_from_same_package, kept for [activity].
+      isWorking: activity.state == AIAgentActivityState.checkingExternalSources,
+    );
+  }
+
+  // What [activity] says, from what the agent is doing.
+  // ignore: deprecated_member_use_from_same_package, kept for [activity].
+  AIAgentActivity? get _deprecatedActivity => _unanswered
+      // ignore: deprecated_member_use_from_same_package, kept for [activity].
+      ? const AIAgentActivity(state: AIAgentActivityState.error)
+      : switch (_working) {
+          null => null,
+          // ignore: deprecated_member_use_from_same_package, kept for [activity].
+          final working => AIAgentActivity(
+            state: working.isWorking
+                // ignore: deprecated_member_use_from_same_package, kept for [activity].
+                ? AIAgentActivityState.checkingExternalSources
+                // ignore: deprecated_member_use_from_same_package, kept for [activity].
+                : AIAgentActivityState.thinking,
+            text: working.label,
+            skills: working.skills,
+          ),
+        };
 
   // Lets go of a session that did not finish opening.
   Future<void> _discardSession(AgentSession session) async {
@@ -1255,12 +1280,14 @@ final class AgentSessionController extends ChangeNotifier {
   void _onAgentEvent(AgentEvent event) {
     if (_disposed) return;
     if (event.kind == AgentEventKind.responding) {
-      if (_agentFailure == null && !_stoppedActivity) return;
+      if (_agentFailure == null && !_stoppedActivity && !_unanswered) return;
       _agentFailure = null;
       _stoppedActivity = false;
+      _unanswered = false;
     } else if (const {'llm', 'sts'}.contains(event['context'])) {
       _awaitingReply = false;
       _stoppedActivity = false;
+      _unanswered = true;
       final error = event.error;
       _agentFailure = ReportedException(
         code: error?.code ?? '',
@@ -1460,21 +1487,6 @@ final class AgentSessionController extends ChangeNotifier {
           _ => null,
         };
 
-  // ignore: deprecated_member_use_from_same_package, the activity kept for [activity].
-  static ThinkingStatusThinking? _thinkingFrom(AIAgentActivity? activity) => switch (activity) {
-    // ignore: deprecated_member_use_from_same_package, the activity kept for [activity].
-    AIAgentActivity(:final state, :final text, :final skills)
-        // ignore: deprecated_member_use_from_same_package, the activity kept for [activity].
-        when state != AIAgentActivityState.error =>
-      ThinkingStatusThinking(
-        label: text,
-        skills: skills,
-        // ignore: deprecated_member_use_from_same_package, the activity kept for [activity].
-        isWorking: state == AIAgentActivityState.checkingExternalSources,
-      ),
-    _ => null,
-  };
-
   ThinkingStatus _computeStatus() {
     final current = _messages.value;
     for (var i = current.length - 1; i >= 0; i--) {
@@ -1483,9 +1495,7 @@ final class AgentSessionController extends ChangeNotifier {
         return const ThinkingStatusStreaming();
       }
     }
-    if (!_stoppedActivity) {
-      if (_thinkingFrom(_activity.value) case final thinking?) return thinking;
-    }
+    if (_working case final working? when !_unanswered && !_stoppedActivity) return working;
     if ((_pendingMessage.value != null && _sendError == null) || _awaitingReply) {
       return const ThinkingStatusThinking();
     }
@@ -1530,6 +1540,7 @@ final class AgentSessionController extends ChangeNotifier {
     }
     _composer.setGenerating(nextStatus.isBusy);
     var changed = false;
+    if (_set(_activity, _deprecatedActivity)) changed = true;
     if (_setStatus(nextStatus)) changed = true;
     if (_set(_isOpening, _computeOpening())) changed = true;
     if (_set(_isConnected, connected)) changed = true;
