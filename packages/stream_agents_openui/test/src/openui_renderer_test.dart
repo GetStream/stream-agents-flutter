@@ -146,6 +146,22 @@ final class _Broken extends AIUIComponent<Object?> {
 }
 
 void main() {
+  test('reads OpenUI Lang 1 and no version', () {
+    final renderer = OpenUIRenderer();
+
+    for (final version in [null, '1', '1.0', '1.1']) {
+      expect(renderer.supports(version), isTrue, reason: '$version');
+    }
+  });
+
+  test('reads no other version', () {
+    final renderer = OpenUIRenderer();
+
+    for (final version in ['2', '2.0', '0.9', '']) {
+      expect(renderer.supports(version), isFalse, reason: version);
+    }
+  });
+
   group('capabilities', () {
     test('give the fence and the instructions, with the app instructions first', () {
       final renderer = OpenUIRenderer(instructions: 'Answer trips as UI.');

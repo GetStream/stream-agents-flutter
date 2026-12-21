@@ -16,7 +16,8 @@ import 'package:stream_core_flutter/core.dart';
 /// its root down, each built by its type's builder in [library] and drawn
 /// with [theme].
 ///
-/// It shows nothing while the program has no root, and follows the program
+/// It shows nothing while the program has no root, or a small spinner while
+/// the root waits on a query that is loading, and follows the program
 /// as the reply streams and its state changes. While a query of the program
 /// is loading, the whole view is dimmed, with a small spinner at its top end.
 /// A component whose type has no builder shows nothing; in debug builds,
@@ -104,7 +105,17 @@ class OpenUIView extends StatelessWidget {
                 listenable: Listenable.merge([runtime.root, runtime.streaming]),
                 builder: (context, _) {
                   final root = runtime.root.value;
-                  if (root == null) return const SizedBox.shrink();
+                  if (root == null) {
+                    return ValueListenableBuilder(
+                      valueListenable: runtime.isQueryLoading,
+                      builder: (context, isLoading, _) => isLoading
+                          ? Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: StreamLoadingSpinner(size: StreamLoadingSpinnerSize.xs),
+                            )
+                          : const SizedBox.shrink(),
+                    );
+                  }
                   return OpenUIViewScope(
                     runtime: runtime,
                     library: library,
