@@ -16,19 +16,6 @@ import 'fake_stream_chat.dart';
 
 /// A Stream Chat for one test, and the user's agents client pointed at it.
 final class ChatHarness {
-  ChatHarness() {
-    _ping = (ChatConnection.pingInterval, ChatConnection.pongTimeout);
-    _timing = (chatBackgroundKeepAlive, chatNetworkDebounce);
-    _signals = deviceSignals;
-    chatBackgroundKeepAlive = const Duration(milliseconds: 50);
-    chatNetworkDebounce = const Duration(milliseconds: 50);
-    deviceSignals = () => device;
-  }
-
-  late final (Duration, Duration) _ping;
-  late final (Duration, Duration) _timing;
-  late final DeviceSignals Function() _signals;
-
   final device = FakeDeviceSignals();
   late FakeStreamChat server;
   late StreamAgents agents;
@@ -62,10 +49,21 @@ final class ChatHarness {
     return server;
   }
 
-  Future<ChatConnection> connect() async {
+  /// Opens a connection to the fake, told of the app and the network by [device], with short
+  /// waits for both unless [backgroundKeepAlive] says otherwise.
+  Future<ChatConnection> connect({
+    Duration backgroundKeepAlive = const Duration(milliseconds: 50),
+    Duration pingInterval = WebSocketHealthMonitor.defaultPingInterval,
+    Duration pongTimeout = WebSocketHealthMonitor.defaultPongTimeout,
+  }) async {
     final connection = await ChatConnection.open(
       agents.backend,
       await agents.backend.streamCredentials(),
+      backgroundKeepAlive: backgroundKeepAlive,
+      networkDebounce: const Duration(milliseconds: 50),
+      pingInterval: pingInterval,
+      pongTimeout: pongTimeout,
+      device: device,
     );
     connections.add(connection);
     return connection;
@@ -87,11 +85,6 @@ final class ChatHarness {
     }
     agents.close();
     await server.close();
-    ChatConnection.pingInterval = _ping.$1;
-    ChatConnection.pongTimeout = _ping.$2;
-    chatBackgroundKeepAlive = _timing.$1;
-    chatNetworkDebounce = _timing.$2;
-    deviceSignals = _signals;
   }
 }
 

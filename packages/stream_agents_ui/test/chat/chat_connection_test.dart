@@ -4,7 +4,6 @@ import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/channel_message.dart';
 import 'package:stream_agents_ui/src/chat/chat_channel.dart';
-import 'package:stream_agents_ui/src/chat/chat_connection.dart';
 import 'package:stream_core/stream_core.dart';
 import 'package:test/test.dart';
 
@@ -43,9 +42,8 @@ void main() {
     // A socket Stream answers stays open, and says it is there with a health check every
     // interval, which Stream reads as the client being alive.
     test('an answered socket stays open and says it is alive', () async {
-      ChatConnection.pingInterval = const Duration(milliseconds: 3500);
       final server = await stream.start();
-      final connection = await stream.connect();
+      final connection = await stream.connect(pingInterval: const Duration(milliseconds: 3500));
 
       await waitUntil(() => server.clientFrames.length >= 2, timeout: const Duration(seconds: 15));
 
@@ -56,10 +54,11 @@ void main() {
 
     // A socket Stream stopped answering is let go, rather than read on forever, and opened again.
     test('a socket Stream stops answering is let go and opened again', () async {
-      ChatConnection.pingInterval = const Duration(milliseconds: 300);
-      ChatConnection.pongTimeout = const Duration(milliseconds: 150);
       final server = await stream.start(answersHealthChecks: false);
-      final connection = await stream.connect();
+      final connection = await stream.connect(
+        pingInterval: const Duration(milliseconds: 300),
+        pongTimeout: const Duration(milliseconds: 150),
+      );
 
       await waitUntil(
         () => (connection.connectionId ?? 'conn-1') != 'conn-1',
@@ -164,9 +163,8 @@ void main() {
     // A socket the OS closes while the app is in the background is not refused: it says nothing
     // of a failure, and opens again once the app is back.
     test('a socket dropped in the background is no failure and opens again on return', () async {
-      chatBackgroundKeepAlive = const Duration(seconds: 10);
       final server = await stream.start(page: [chatMessage('m1')]);
-      final connection = await stream.connect();
+      final connection = await stream.connect(backgroundKeepAlive: const Duration(seconds: 10));
       final channel = ChatChannel(ChannelId.parse('messaging:c1'), connection);
       await channel.start();
       addTearDown(channel.dispose);

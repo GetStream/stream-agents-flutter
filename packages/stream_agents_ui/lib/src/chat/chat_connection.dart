@@ -13,16 +13,6 @@ import 'chat_event.dart';
 import 'chat_ws_codec.dart';
 import 'offline_error.dart';
 
-/// How long the chat socket is kept once the app is in the background, so a reply in flight
-/// can still arrive.
-@visibleForTesting
-Duration chatBackgroundKeepAlive = const Duration(seconds: 15);
-
-/// How long the network has to stay gone, or back, before the chat socket is closed or opened
-/// for it, so a handover between networks does not drop it.
-@visibleForTesting
-Duration chatNetworkDebounce = const Duration(seconds: 3);
-
 /// What a [ChatConnection] tells every channel watched over it.
 @internal
 sealed class ChatSignal {
@@ -78,7 +68,17 @@ bool isRefusal(StreamApiException refused) =>
 /// every session shares it and signing out or another user disposes it.
 @internal
 final class ChatConnection {
-  ChatConnection._(this._chatUrl, this._apiKey, this._user, this._tokens) {
+  ChatConnection._(
+    this._chatUrl,
+    this._apiKey,
+    this._user,
+    this._tokens,
+    this._backgroundKeepAlive,
+    this._networkDebounce, {
+    required Duration pingInterval,
+    required Duration pongTimeout,
+    required DeviceSignals device,
+  }) {
     _ws = StreamWebSocketClient(
       tag: 'SA:Chat:Ws',
       messageCodec: const ChatWsCodec(),
@@ -108,14 +108,28 @@ final class ChatConnection {
     _following
       ..add(_ws.events.listen(_onFrame))
       ..add(_ws.connectionState.listen(_onState));
-    _device = deviceSignals()..listen(_onDevice, onCall: () => false);
+    _device = device..listen(_onDevice, onCall: () => false);
   }
 
   /// Opens the connection as [credentials]' user, with their token, asking [backend] for a fresh
   /// one each time Stream says the last expired.
   ///
+  /// In the background the socket is kept [backgroundKeepAlive], so a reply in flight can still
+  /// arrive. The network has to stay gone, or back, [networkDebounce] before the socket is closed
+  /// or opened for it, so a handover between networks does not drop it. A health check goes every
+  /// [pingInterval], and one unanswered for [pongTimeout] takes the socket for gone. [device] says
+  /// when the app goes to the background and the network goes, the app's own signals by default.
+  ///
   /// Throws what Stream refused the connection with.
-  static Future<ChatConnection> open(Backend backend, StreamCredentials credentials) async {
+  static Future<ChatConnection> open(
+    Backend backend,
+    StreamCredentials credentials, {
+    Duration backgroundKeepAlive = const Duration(seconds: 15),
+    Duration networkDebounce = const Duration(seconds: 3),
+    Duration pingInterval = WebSocketHealthMonitor.defaultPingInterval,
+    Duration pongTimeout = WebSocketHealthMonitor.defaultPongTimeout,
+    DeviceSignals? device,
+  }) async {
     String? unused = credentials.token;
     final renew = backend.streamTokenRenewer(credentials.token);
     final tokens = TokenManager(
@@ -145,6 +159,11 @@ final class ChatConnection {
       credentials.apiKey,
       credentials.user,
       tokens,
+      backgroundKeepAlive,
+      networkDebounce,
+      pingInterval: pingInterval,
+      pongTimeout: pongTimeout,
+      device: device ?? deviceSignals(),
     );
     try {
       await connection._open();
@@ -155,13 +174,8 @@ final class ChatConnection {
     return connection;
   }
 
-  /// How often the socket says it is there.
-  @visibleForTesting
-  static Duration pingInterval = WebSocketHealthMonitor.defaultPingInterval;
-
-  /// How long an unanswered health check is waited on before the socket is taken for gone.
-  @visibleForTesting
-  static Duration pongTimeout = WebSocketHealthMonitor.defaultPongTimeout;
+  final Duration _backgroundKeepAlive;
+  final Duration _networkDebounce;
 
   // Stream Chat, the socket's and the queries' host.
   final Uri _chatUrl;
@@ -504,7 +518,7 @@ final class ChatConnection {
     // A socket the OS closes meanwhile is not opened again while it cannot be used.
     _reconnection.pause();
     _keepAlive?.cancel();
-    _keepAlive = Timer(chatBackgroundKeepAlive, () => unawaited(_close()));
+    _keepAlive = Timer(_backgroundKeepAlive, () => unawaited(_close()));
   }
 
   void _onForeground() {
@@ -517,7 +531,7 @@ final class ChatConnection {
 
   void _settle(void Function() then) {
     _settling?.cancel();
-    _settling = Timer(chatNetworkDebounce, then);
+    _settling = Timer(_networkDebounce, then);
   }
 
   void _away() => _back ??= Completer<void>();
