@@ -230,7 +230,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return AgentSessionBuilder(
       controller: _chat.controller,
       builder: (context, snapshot, _) {
-        final working = switch (snapshot.status) {
+        final workingStatus = switch (snapshot.status) {
           final ThinkingStatusThinking thinking
               when thinking.label != null || thinking.skills.isNotEmpty =>
             thinking,
@@ -288,11 +288,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           animates: message.uiDocument != null && message.isGenerating,
                           child: defaultView,
                         ),
-                        footer: working != null
+                        footer: workingStatus != null
                             ? AITypingIndicatorView(
                                 text:
-                                    working.label ??
-                                    AITranslations.of(context).workingOn(working.skills),
+                                    workingStatus.label ??
+                                    AITranslations.of(context).workingOn(workingStatus.skills),
                               )
                             : null,
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
