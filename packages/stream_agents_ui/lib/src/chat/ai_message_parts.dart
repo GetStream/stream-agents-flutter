@@ -77,10 +77,10 @@ final class AIUIPart {
       '${content.length} chars)';
 }
 
-/// The custom data key a message carries its interactive UI under.
+// The custom data key a message carries its interactive UI under.
 const _uiCustomDataKey = 'ai_ui';
 
-/// The newest `v` of a message's `ai_ui` this SDK reads.
+// The newest `v` of a message's `ai_ui` this SDK reads.
 const _uiSupportedVersion = 1;
 
 /// The UI of a turn, or `null` when it names no format or has nothing in it.
