@@ -47,7 +47,6 @@ class AgentChat {
       requestBuilder: requestOptionsFor,
     );
     controller.addListener(_onControllerChanged);
-    controller.activeSessionId.addListener(_onSessionUsed);
     _boundSession = controller.session;
   }
 
@@ -78,8 +77,8 @@ class AgentChat {
 
   // A new conversation's session is in use once something was asked in it or said on its call.
   void _onSessionUsed() {
-    final id = controller.activeSessionId.value;
-    if (id == null || _used) return;
+    final id = controller.session?.id;
+    if (id == null || !controller.hasMessages.value || _used) return;
     _used = true;
     if (_sessionId == null) _onSessionStarted?.call(id);
   }
@@ -159,6 +158,7 @@ class AgentChat {
 
   void _onControllerChanged() {
     if (_closed) return;
+    _onSessionUsed();
     final current = controller.session;
     if (identical(current, _boundSession)) return;
     _boundSession = current;
@@ -287,7 +287,6 @@ class AgentChat {
   void dispose() {
     unawaited(close());
     controller.removeListener(_onControllerChanged);
-    controller.activeSessionId.removeListener(_onSessionUsed);
     controller.dispose();
     _ui?.dispose();
     _reservations.dispose();

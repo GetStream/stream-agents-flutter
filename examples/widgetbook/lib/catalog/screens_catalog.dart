@@ -64,12 +64,20 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
             config: config,
             create: (_) => AgentSessionController.preview(
               messages: previewSeededMessages,
-              status: status,
+              status: hasError
+                  ? const ThinkingStatusError(
+                      message: 'Agent temporarily unavailable',
+                      cause: RouterException(
+                        503,
+                        'Agent temporarily unavailable',
+                        requestId: 'req_9f',
+                      ),
+                    )
+                  : status,
+              // The only way a preview shows the reconnecting banner, which has no session.
+              // ignore: deprecated_member_use
               isReconnecting: isReconnecting,
               isOffline: isOffline,
-              error: hasError
-                  ? const RouterException(503, 'Agent temporarily unavailable', requestId: 'req_9f')
-                  : null,
               activeToolCalls: showActiveTools ? previewActiveToolCalls : const [],
               onSend: (text) async => 'Preview reply to "$text".',
               onSignIn: (_) async => true,
@@ -120,10 +128,8 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
         appBar: AppBar(title: const Text('Opening Session')),
         body: PreviewControllerHost<AgentSessionController, String>(
           config: 'connecting',
-          create: (_) => AgentSessionController.preview(
-            connection: const SessionConnectionConnecting(),
-            isConnected: false,
-          ),
+          create: (_) =>
+              AgentSessionController.preview(connection: const SessionConnectionConnecting()),
           builder: (context, controller) => AgentSessionView(controller: controller),
         ),
       ),
@@ -141,7 +147,6 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
                   ? const TransportException('Network unreachable')
                   : const RouterException(502, 'Upstream gateway timed out', requestId: 'req_404');
               return AgentSessionController.preview(
-                isConnected: false,
                 connection: SessionConnectionFailed(
                   message: failure.message,
                   cause: failure,
@@ -357,7 +362,7 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
                       Text('status: ${snapshot.status}'),
                       Text('messages: ${snapshot.messages.length}'),
                       Text('connection: ${snapshot.connection}'),
-                      Text('isConnected: ${snapshot.isConnected} · canSend: ${snapshot.canSend}'),
+                      Text('hasMessages: ${snapshot.hasMessages}'),
                       Text('activeToolCalls: ${snapshot.activeToolCalls.length}'),
                     ],
                   ),

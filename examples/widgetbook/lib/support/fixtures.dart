@@ -242,9 +242,8 @@ Your package is **out for delivery** and scheduled to arrive before **5:00 PM to
 Delivery confidence score: $\hat{p} = \frac{1}{1 + e^{-z}} \approx 0.96$
 
 ```dart
-final session = AgentSessionController(
-  agents: agents,
-  agent: 'support',
+final session = AgentSessionController.create(
+  createSession: () => agents.agent('support').chat(),
 );
 ```
 

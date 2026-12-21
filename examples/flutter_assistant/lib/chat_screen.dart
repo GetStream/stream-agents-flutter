@@ -192,23 +192,39 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
+  // What failed: a question, the answer or older messages; opening the session; or its socket,
+  // stopped for good.
+  AgentsException? _failure(AgentSessionSnapshot snapshot) => switch (snapshot) {
+    AgentSessionSnapshot(status: ThinkingStatusError(:final cause?)) => cause,
+    AgentSessionSnapshot(connection: SessionConnectionFailed(:final cause?)) => cause,
+    _ => _chat.controller.session?.failure.value,
+  };
+
   String? _failureText(AgentSessionSnapshot snapshot, String? toolFailure) =>
-      switch (snapshot.error) {
+      switch (_failure(snapshot)) {
         final error? => userFacingErrorMessage(error, translations: AITranslations.of(context)),
         null => toolFailure,
       };
+
+  // The session's socket dropped and is being opened again.
+  bool get _isReconnecting {
+    final session = _chat.controller.session;
+    return _chat.controller.connection.value is SessionConnectionReady &&
+        session != null &&
+        !session.isConnected.value &&
+        session.failure.value == null &&
+        session.state is! Ended;
+  }
 
   // A conversation from the list whose session is not open yet, or could not be opened.
   bool get _isOpeningExisting =>
       widget.sessionId != null && _chat.controller.connection.value is! SessionConnectionReady;
 
   VoidCallback? _retryAction(AgentSessionSnapshot snapshot) {
-    if (snapshot.status case ThinkingStatusError(canRetry: true)) {
-      return () => unawaited(_chat.controller.retry());
+    if (snapshot.status case ThinkingStatusError(:final canRetry)) {
+      return canRetry ? () => unawaited(_chat.controller.retry()) : null;
     }
-    if (snapshot.error != null && _isOpeningExisting) {
-      return () => unawaited(_chat.controller.retryOpen());
-    }
+    if (_failure(snapshot) != null) return () => unawaited(_chat.controller.retry());
     return null;
   }
 
@@ -216,13 +232,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   // asked in it that failed can be taken back, and the conversation is then opened again.
   VoidCallback? _dismissAction(AgentSessionSnapshot snapshot) {
     final controller = _chat.controller;
-    if (!controller.canClearError) return null;
-    if (!_isOpeningExisting) return controller.clearError;
-    if (snapshot.status is! ThinkingStatusError) return null;
-    return () {
-      controller.clearError();
-      unawaited(controller.retryOpen());
-    };
+    if (snapshot.status is ThinkingStatusError) {
+      if (!_isOpeningExisting) return controller.clearError;
+      return () {
+        controller.clearError();
+        unawaited(controller.open().then<void>((_) {}, onError: (Object _) {}));
+      };
+    }
+    if (snapshot.connection is SessionConnectionFailed && !_isOpeningExisting) {
+      return controller.clearError;
+    }
+    return null;
   }
 
   @override
@@ -314,7 +334,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (snapshot.isReconnecting && failure == null)
+        if (_isReconnecting && failure == null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _Frosted(
