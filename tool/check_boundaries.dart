@@ -118,11 +118,7 @@ void main() {
       },
       isolatedArea: 'chart',
       publicTests: true,
-      notYetPublicTests: const [
-        'test/src/chart/',
-        'test/src/core/',
-        'test/src/openui_test_app.dart',
-      ],
+      notYetPublicTests: const ['test/src/chart/', 'test/src/core/'],
     ),
     ..._checkRenderer(
       root: workspaceRoot.resolve('packages/stream_agents_a2ui_conformance/'),
@@ -314,8 +310,9 @@ List<String> _checkLayeredPackage({
 /// - [isolatedArea] imports nothing else of its package, the rest of the package reaches it only
 ///   through its barrel (`lib/src/<area>/<area>.dart`), and the package's barrel exports none of it.
 /// - With [publicTests], its tests reach every package only through its public libraries: no
-///   `src/`, no `internal.dart`, and no relative path out of `test/`, but for the
-///   [notYetPublicTests] paths, which move to the public API next.
+///   `src/`, no `internal.dart`, no `file:` URI and no relative path out of `test/`. The
+///   [notYetPublicTests] paths, which move to the public API next, are skipped, and no other test
+///   imports them.
 List<String> _checkRenderer({
   required Uri root,
   required String packageName,
@@ -347,7 +344,11 @@ List<String> _checkRenderer({
     for (final MapEntry(key: path, value: uris) in _directives(root, 'test/').entries) {
       if (notYetPublicTests.any(path.startsWith)) continue;
       for (final uri in uris) {
-        if (nonPublic.hasMatch(uri) || _leavesDir(path, uri, ['test/'])) {
+        final resolved = Uri.parse(path).resolveUri(Uri.parse(uri)).normalizePath().toString();
+        if (nonPublic.hasMatch(resolved) ||
+            resolved.startsWith('file:') ||
+            !uri.contains(':') && !resolved.startsWith('test/') ||
+            !uri.contains(':') && notYetPublicTests.any(resolved.startsWith)) {
           violations.add('[$packageName test reaches past the public API] $path: $uri');
         }
       }
