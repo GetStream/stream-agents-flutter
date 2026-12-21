@@ -736,6 +736,28 @@ void main() {
       await dispose(tester, controller);
     });
 
+    testWidgets('a question stopped while the session opens keeps the composer', (tester) async {
+      router.socketGate = Completer<void>();
+      late AgentSessionController controller;
+      await tester.runAsync(() async => controller = AgentSessionController(agents: agents));
+      await show(tester, controller);
+      unawaited(controller.send('Where is my order?'));
+      await tester.pump();
+
+      await controller.stop();
+      await tester.pump();
+      expect(controller.isOpening.value, isTrue);
+      expect(find.text('Connecting…'), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+
+      router.socketGate!.complete();
+      await pumpUntil(tester, () => controller.isConnected.value);
+      await tester.pump();
+      expect(controller.composer.textEditingController.text, 'Where is my order?');
+
+      await dispose(tester, controller);
+    });
+
     testWidgets('an existing conversation shows the connecting view until its socket opens', (
       tester,
     ) async {
@@ -788,35 +810,50 @@ void main() {
       await dispose(tester, controller);
     });
 
-    testWidgets(
-      'a new lazy conversation keeps the composer while it opens, and its failure above it',
-      (tester) async {
-        late AgentSessionController controller;
-        await tester.runAsync(() async {
-          await router.goAway();
-          controller = AgentSessionController(agents: agents, lazy: true);
-        });
-        await show(tester, controller);
+    testWidgets('a new lazy conversation keeps the composer while it opens', (tester) async {
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        await router.goAway();
+        controller = AgentSessionController(agents: agents, lazy: true);
+      });
+      await show(tester, controller);
 
-        await tester.enterText(find.byType(TextField), 'Where is my order?');
-        await tester.pump();
-        expect(controller.isOpening.value, isTrue);
-        expect(find.text('Connecting…'), findsNothing);
-        expect(find.byType(MessageComposer), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Where is my order?');
+      await tester.pump();
+      expect(controller.isOpening.value, isTrue);
+      expect(find.text('Connecting…'), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+      expect(find.text('Where is my order?'), findsOneWidget);
 
-        await pumpUntil(tester, () => controller.error.value != null);
-        await tester.pump();
-        expect(find.byType(SessionErrorState), findsNothing);
-        expect(find.text('Where is my order?'), findsOneWidget);
-        final banner = find.byWidgetPredicate((w) => w is AIStatusBanner || w is OfflineBanner);
-        expect(
-          tester.getRect(banner).bottom,
-          lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
-        );
+      await pumpUntil(tester, () => controller.error.value != null);
+      await dispose(tester, controller);
+    });
 
-        await dispose(tester, controller);
-      },
-    );
+    testWidgets('a new lazy conversation that fails to open shows the failure above the composer', (
+      tester,
+    ) async {
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        await router.goAway();
+        controller = AgentSessionController(agents: agents, lazy: true);
+      });
+      await show(tester, controller);
+
+      await tester.enterText(find.byType(TextField), 'Where is my order?');
+      await pumpUntil(tester, () => controller.error.value != null);
+      await tester.pump();
+
+      expect(find.byType(SessionErrorState), findsNothing);
+      expect(find.text('Track my order'), findsNothing);
+      expect(find.text('Where is my order?'), findsOneWidget);
+      final banner = find.byWidgetPredicate((w) => w is AIStatusBanner || w is OfflineBanner);
+      expect(
+        tester.getRect(banner).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
+      );
+
+      await dispose(tester, controller);
+    });
 
     testWidgets('a failure after the session opened shows above the composer', (tester) async {
       late AgentSessionController controller;
@@ -838,8 +875,10 @@ void main() {
       await tester.pump();
 
       expect(find.byType(SessionErrorState), findsNothing);
-      expect(find.byType(AIStatusBanner), findsOneWidget);
-      expect(find.byType(MessageComposer), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(AIStatusBanner)).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
+      );
 
       await dispose(tester, controller);
     });

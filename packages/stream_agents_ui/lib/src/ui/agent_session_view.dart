@@ -43,12 +43,11 @@ import 'tool_calls_panel.dart';
 /// The composer, with the suggestions and the error banner above it, floats over the end of the
 /// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
-/// While the session opens with nothing in it yet, the screen shows only the connecting view,
-/// and if it fails to open, only the failure with its retry (when [showErrorBanner] is on, with
+/// While a session with nothing in it and nothing sent yet opens, only the connecting view shows.
+/// If it fails to open, only the failure with its retry shows, when [showErrorBanner] is on with
 /// the default error banner or a [connectionFailedBuilder]; an [errorBuilder] shows above the
-/// composer instead): neither has the composer. A new lazy conversation is the
-/// exception: it can be written in before it opens, so the composer stays, and a failure shows
-/// in the error banner above it. So does a failure after the session opened.
+/// composer instead. Neither shows the composer. A new lazy conversation keeps the composer, and
+/// its failure shows in the error banner above it, as does a failure after the session opened.
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -150,19 +149,16 @@ class AgentSessionView extends StatelessWidget {
   /// Optional footer widget placed beneath the latest turn inside [MessageList].
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
-  /// Optional builder displayed while the session opens with no messages yet, new or existing,
-  /// except a new lazy conversation, which keeps the composer.
+  /// Optional builder displayed while the session opens with no messages and nothing sent yet.
   ///
-  /// It fills the screen below the top bar and header, with no composer: the view keeps it clear
-  /// of the bottom safe area, so it needn't pad itself for it.
+  /// It fills the screen below the top bar and header in place of the composer, clear of the bottom
+  /// safe area. A new lazy conversation keeps the composer instead.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional connection failure builder shown when the session fails to open with no messages
-  /// yet, except a new lazy conversation, whose failure shows in the error banner above the
-  /// composer.
+  /// Optional builder displayed when the session fails to open with no messages yet.
   ///
-  /// It fills the screen below the top bar and header, with no composer: the view keeps it clear
-  /// of the bottom safe area, so it needn't pad itself for it.
+  /// It fills the screen below the top bar and header in place of the composer, clear of the bottom
+  /// safe area. A new lazy conversation shows the failure in the error banner instead.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   connectionFailedBuilder;
 
@@ -268,12 +264,13 @@ class AgentSessionView extends StatelessWidget {
 
   void _retry() => unawaited(controller.retry());
 
-  // Whether the session is opening with nothing in it yet, so the connecting view shows in the
-  // conversation's place.
+  // Whether the session is opening with nothing in it and nothing sent yet, so the connecting view
+  // shows in the conversation's place. A question stopped while it waited keeps the composer.
   bool _isConnecting(AgentSessionController ctrl) =>
       (ctrl.isOpening.value || ctrl.isStartingSession) &&
       ctrl.messages.value.isEmpty &&
       ctrl.pendingMessage.value == null &&
+      !ctrl.hasSent &&
       !ctrl.opensWhileWriting;
 
   bool _isConnectionFailed(AgentSessionController ctrl) {
@@ -459,6 +456,7 @@ class AgentSessionView extends StatelessWidget {
                   ctrl.messages.value.isEmpty &&
                   ctrl.pendingMessage.value == null &&
                   !ctrl.isOpening.value &&
+                  !ctrl.failedToOpen &&
                   ctrl.canSend,
               builder: (context, show, _) {
                 if (!show) return const SizedBox.shrink();

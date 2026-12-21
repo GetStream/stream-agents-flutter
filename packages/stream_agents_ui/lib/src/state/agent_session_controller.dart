@@ -243,10 +243,9 @@ final class AgentSessionController extends ChangeNotifier {
   /// loaded: [isConnected] turns true once it is open.
   ValueListenable<bool> get isOpening => _isOpening;
 
-  /// Whether the controller was made for a new lazy conversation (no session id), which can be
-  /// written in before it opens. A view keeps the composer, and what was written, on screen while
-  /// it opens and if opening fails, rather than a connecting or failure screen. Stays true after
-  /// the session opens.
+  /// Whether this is a new lazy conversation, which can be written in before it opens.
+  ///
+  /// Stays true after the session opens.
   @internal
   bool get opensWhileWriting => _lazy && _sessionId == null;
 
@@ -259,6 +258,10 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether opening the session failed, rather than the session failing after it opened.
   @internal
   bool get failedToOpen => _openError != null;
+
+  /// Whether a question was sent, even one stopped or taken back since.
+  @internal
+  bool get hasSent => _lastRequest != null;
 
   /// Whether the underlying session socket is currently connected.
   ValueListenable<bool> get isConnected => _isConnected;

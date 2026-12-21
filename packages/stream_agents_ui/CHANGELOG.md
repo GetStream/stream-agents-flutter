@@ -165,6 +165,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AITranslations.toolName`: what a tool call the agent gave no title is named, from the tool's raw
   name, such as `get_weather`. The English `DefaultAITranslations` puts it in words
   (`Get weather`); a translation that extends it can fall back to `super.toolName(name)`.
+- `AITranslations.connecting`, "Connecting…", under the spinner of `AgentSessionView`'s default
+  connecting view.
 - `AIToolCallPart.progress`, what a running call says it is doing, and `displayTitleText` and
   `progressText`, the non-blank title and progress or `null`.
 - What screen readers say for a tool call's status, opening and closing a round of reasoning, an
@@ -206,7 +208,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded.
 - `MessageComposer`'s `+` button opens its menu while the agent replies too, so photos and a chat option can go with the next message as it is written.
-- `AgentSessionView` shows only its connecting view until a session with nothing in it yet is open, its socket included, and only the failure with its retry when it can't open, with `showErrorBanner` on and the default error banner or a `connectionFailedBuilder`: neither shows the composer, the suggestions or the error banner. The welcome screen, the suggestions and the composer show once the session is open, so a new conversation that isn't lazy can no longer be written in or sent to while it opens. A new lazy conversation keeps the composer, as it can be written in before it opens, and a failure to open shows in the error banner above it, as does a failure after the session opened. `connectingBuilder` and `connectionFailedBuilder` fill the screen below the top bar and header rather than the room above the composer, so a builder that padded itself for the composer no longer needs to. The default connecting view reads `AITranslations.connecting`, "Connecting…", under its spinner.
+- `AgentSessionView` shows only its connecting view while a session with nothing in it and nothing sent yet opens, its socket included, and only the failure with its retry if it can't open, with `showErrorBanner` on and the default error banner or a `connectionFailedBuilder`. Neither shows the composer, the suggestions or the error banner, so a new conversation that isn't lazy can no longer be written in while it opens.
+- A new lazy conversation keeps the composer while it opens, and a failure to open shows in the error banner above it, as does a failure after the session opened. The suggestions hide while the session has failed to open.
+- `connectingBuilder` and `connectionFailedBuilder` fill the screen below the top bar and header rather than the room above the composer, so a builder that padded itself for the composer no longer needs to.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
 - `MessageList` and `AgentSessionView` show `DefaultSessionEmptyState` before the first message,
