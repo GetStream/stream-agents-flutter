@@ -1,7 +1,7 @@
 import 'dart:ui' show CheckedState, Tristate;
 
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart' show Icons;
+import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
 import 'package:stream_core_flutter/core.dart';
 
