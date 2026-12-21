@@ -175,11 +175,12 @@ final class AgentSessionController extends ChangeNotifier {
   // Why the conversation's channel stopped following it, which shows as the session failing.
   AgentsException? _channelFailure;
   Future<AgentSession>? _opening;
+  Future<void>? _reopening;
   Future<void>? _closing;
   AIRequestContext? _lastRequest;
   var _messageCountAtSubmit = 0;
-  // The newest message when the question was sent, which a new newest one answers.
-  String? _lastIdAtSubmit;
+  // The messages there when the question was sent: a newest message not among them answers it.
+  var _idsAtSubmit = const <String>{};
 
   AgentsException? _openError;
   AgentsException? _sendError;
@@ -321,9 +322,10 @@ final class AgentSessionController extends ChangeNotifier {
       _syncDerivedState(forceNotify: true);
       return;
     }
+    if (_reopening case final reopening?) return reopening;
     if (_session case final session? when _channelFailure != null) {
       // Its channel stopped following the conversation, so the channel is opened again.
-      return _reopenChannel(session);
+      return _reopening = _reopenChannel(session).whenComplete(() => _reopening = null);
     }
     _syncDerivedState();
     try {
@@ -656,7 +658,7 @@ final class AgentSessionController extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
     _messageCountAtSubmit = _messages.value.length;
-    _lastIdAtSubmit = _messages.value.lastOrNull?.id;
+    _idsAtSubmit = {for (final message in _messages.value) message.id};
     _awaitingReply = true;
     _batchUpdate(() => _set(_pendingMessage, pending));
     _syncDerivedState();
@@ -896,7 +898,7 @@ final class AgentSessionController extends ChangeNotifier {
     // newest page, which may be no longer than what was loaded.
     final newer =
         nextMessages.length > _messageCountAtSubmit ||
-        (nextMessages.isNotEmpty && nextMessages.last.id != _lastIdAtSubmit);
+        (nextMessages.isNotEmpty && !_idsAtSubmit.contains(nextMessages.last.id));
     var nextPending = _pendingMessage.value;
     if (nextPending != null && _sendError == null && newer) {
       nextPending = null;

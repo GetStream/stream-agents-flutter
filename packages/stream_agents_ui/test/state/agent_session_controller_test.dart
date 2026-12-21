@@ -141,6 +141,37 @@ void main() {
       expect([for (final m in controller.messages.value) m.id], ['echo']);
     });
 
+    test('a question stays pending when the newest message is deleted', () async {
+      final chat = await FakeStreamChat.start(
+        page: [
+          chatMessage('question', text: 'Where is my order?', author: 'ada'),
+          chatMessage('answer', text: 'It shipped.'),
+        ],
+      );
+      router.conversationId = 'messaging:c1';
+      final keyed = StreamAgents(url: router.url, apiKey: 'key')
+        // ignore: invalid_use_of_internal_member
+        ..backend.chatUrl = chat.url
+        ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+      final controller = AgentSessionController(agents: keyed, sessionId: 's1');
+      addTearDown(() async {
+        await controller.close();
+        controller.dispose();
+        await keyed.disconnect();
+        keyed.close();
+        await chat.close();
+      });
+      await controller.open();
+      await controller.send('Hi');
+
+      chat.send(chatEvent('message.deleted', chatMessage('answer', deleted: true), hard: true));
+      await waitUntil(() => controller.messages.value.length == 1);
+      expect(controller.pendingMessage.value?.text, 'Hi');
+
+      chat.send(chatEvent('message.new', chatMessage('echo', text: 'Hi', author: 'ada')));
+      await waitUntil(() => controller.pendingMessage.value == null);
+    });
+
     test(
       'eager open streams replies and keeps session on close, and sendUIAction sends payloads',
       () async {
