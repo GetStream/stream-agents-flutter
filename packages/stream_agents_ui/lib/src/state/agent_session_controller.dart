@@ -298,9 +298,11 @@ final class AgentSessionController extends ChangeNotifier {
   /// session, or once a lazy session has been used.
   ValueListenable<String?> get activeSessionId => _activeSessionId;
 
-  /// Where opening the session is: idle until a session that opens on demand is needed,
-  /// connecting, ready once its conversation shows and its socket is open, or failed. A socket
-  /// that drops or stops after that leaves it ready: [isReconnecting] and [error] say so.
+  /// How far opening the session has got.
+  ///
+  /// Idle until a session that opens on demand is needed, then connecting, and ready once its
+  /// conversation shows and its socket is open, or failed. A socket that drops or stops after that
+  /// leaves it ready; [isReconnecting] and [error] report that.
   ValueListenable<SessionConnectionState> get connection => _connection;
 
   /// Whether the controller is initially opening the session or loading channel history.

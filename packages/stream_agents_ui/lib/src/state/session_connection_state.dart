@@ -1,15 +1,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
-/// Where an `AgentSessionController` is with its session.
+/// How far an `AgentSessionController` has got in opening its session.
+///
+/// See also:
+///
+///  * `AgentSessionController.connection`, which publishes it.
+///  * `AgentSessionSnapshot.connection`, which carries it to builders.
 @immutable
 sealed class SessionConnectionState {
   /// Creates a [SessionConnectionState].
   const SessionConnectionState();
 }
 
-/// Nothing is open yet. `open()` opens the session, as do, depending on how the controller was
-/// made, the first question, the person writing or a call.
+/// Nothing is open yet.
+///
+/// `open()` opens the session, as do, depending on how the controller was made, the first
+/// question, the person writing or a call.
 final class SessionConnectionIdle extends SessionConnectionState {
   /// Creates a [SessionConnectionIdle] state.
   const SessionConnectionIdle();
