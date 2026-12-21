@@ -132,13 +132,23 @@ final class AIUIHost extends AIUIHosting {
 
   /// Sends [action] to the agent after the actions before it.
   ///
-  /// The agent gets them in the order they happened. Completes once it is sent, or with the error,
+  /// The agent gets them in the order they happened. An action without a label goes with its name
+  /// as the label, since the label is the question the person sends. Completes once it is sent, or with the error,
   /// which is also reported to [FlutterError.onError]; later actions are still sent. Does nothing
   /// once the host is disposed.
   @override
   Future<void> send(AIUIAction action) {
     if (_isDisposed) return Future<void>.value();
-    final sent = _lastSend.then((_) => _sendAction(action));
+    final labeled = action.label.trim().isNotEmpty
+        ? action
+        : AIUIAction(
+            messageId: action.messageId,
+            format: action.format,
+            name: action.name,
+            label: action.name,
+            payload: action.payload,
+          );
+    final sent = _lastSend.then((_) => _sendAction(labeled));
     // The next action waits for this one, whether it was sent or not.
     _lastSend = sent.then<void>(
       (_) {},
