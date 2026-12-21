@@ -58,47 +58,47 @@ void receiveReplies(AIUIHost host, List<HarnessReply> replies) =>
     host.receive([for (final reply in replies) reply.message]);
 
 // What one of the app's tools answered: an output, or why it failed.
-sealed class TestToolResult {
-  const TestToolResult();
+sealed class HarnessToolResult {
+  const HarnessToolResult();
 }
 
 // A tool that answered [output].
-final class TestToolCompleted extends TestToolResult {
-  const TestToolCompleted(this.output);
+final class HarnessToolCompleted extends HarnessToolResult {
+  const HarnessToolCompleted(this.output);
 
   final Object? output;
 }
 
 // A tool that failed, saying [reason].
-final class TestToolFailed extends TestToolResult {
-  const TestToolFailed(this.reason);
+final class HarnessToolFailed extends HarnessToolResult {
+  const HarnessToolFailed(this.reason);
 
   final String reason;
 }
 
 // One of the app's tools, given to an [AIUIHost], read-only when [isReadOnly].
-abstract class TestHostTool {
+abstract class HarnessHostTool {
   String get name;
 
   bool get isReadOnly;
 
-  Future<TestToolResult> run(Map<String, Object?> arguments);
+  Future<HarnessToolResult> run(Map<String, Object?> arguments);
 
   AgentTool get agentTool => AgentTool(
     name: name,
     description: 'A test tool',
     run: (arguments) async => switch (await run(arguments.raw)) {
-      TestToolCompleted(output: null) => '',
-      TestToolCompleted(output: final String output) => output,
-      TestToolCompleted(:final output) => jsonEncode(output),
-      TestToolFailed(:final reason) => throw Exception(reason),
+      HarnessToolCompleted(output: null) => '',
+      HarnessToolCompleted(output: final String output) => output,
+      HarnessToolCompleted(:final output) => jsonEncode(output),
+      HarnessToolFailed(:final reason) => throw Exception(reason),
     },
   );
 }
 
 // One of the app's tools, which records the arguments of each run. One that
 // [holds] answers only when the test completes [pending].
-final class HarnessTool extends TestHostTool {
+final class HarnessTool extends HarnessHostTool {
   HarnessTool(this.name, {this.isReadOnly = true, this.output, this.holds = false});
 
   @override
@@ -108,13 +108,13 @@ final class HarnessTool extends TestHostTool {
   final Object? output;
   final bool holds;
   final runs = <Map<String, Object?>>[];
-  Completer<TestToolResult>? pending;
+  Completer<HarnessToolResult>? pending;
 
   @override
-  Future<TestToolResult> run(Map<String, Object?> arguments) {
+  Future<HarnessToolResult> run(Map<String, Object?> arguments) {
     runs.add(arguments);
     if (holds) return (pending = Completer()).future;
-    return Future.value(TestToolCompleted(output));
+    return Future.value(HarnessToolCompleted(output));
   }
 }
 
@@ -123,7 +123,7 @@ final class HarnessTool extends TestHostTool {
 AIUIHost testHost({
   required A2UIRenderer renderer,
   List<AIUIComponent<Object?>> components = const [],
-  List<TestHostTool> tools = const [],
+  List<HarnessHostTool> tools = const [],
   required AIUIActionSender send,
   AIUILinkOpener? open,
 }) {
@@ -161,7 +161,7 @@ Future<ReplyHarness> pumpReplies(
   WidgetTester tester,
   List<HarnessReply> replies, {
   A2UIRenderer Function(A2UIErrorHandler onError)? renderer,
-  List<TestHostTool> tools = const [],
+  List<HarnessHostTool> tools = const [],
   List<AIUIComponent<Object?>> components = const [],
 }) async {
   late final ReplyHarness harness;

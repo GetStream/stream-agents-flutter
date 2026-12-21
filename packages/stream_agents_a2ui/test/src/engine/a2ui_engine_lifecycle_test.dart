@@ -188,7 +188,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     harness.host.dispose();
-    city.pending!.complete(const TestToolCompleted('Ohrid'));
+    city.pending!.complete(const HarnessToolCompleted('Ohrid'));
     await tester.pump();
 
     expect(tester.takeException(), isNull);
@@ -205,7 +205,7 @@ void main() {
     );
 
     await showReplies(tester, harness, const []);
-    city.pending!.complete(const TestToolCompleted('Ohrid'));
+    city.pending!.complete(const HarnessToolCompleted('Ohrid'));
     await tester.pump();
 
     expect(tester.takeException(), isNull);
