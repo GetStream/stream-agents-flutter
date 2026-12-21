@@ -18,8 +18,9 @@
 /// ```
 ///
 /// An `A2UIThemeData` overrides the look of the components, whose unset values
-/// come from the app's `StreamTheme`, and an `A2UICatalog` holds their builders, each of which can be drawn another way. A builder draws
-/// with the surface's theme through `A2UITheme.of`:
+/// come from the app's `StreamTheme`, and an `A2UICatalog` holds their
+/// builders, each of which can be drawn another way. A builder draws with the
+/// surface's theme through `A2UITheme.of`:
 ///
 /// ```dart
 /// // In a `static final` field: a catalog made in `build` is a new one each

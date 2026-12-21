@@ -22,7 +22,7 @@ import 'package:stream_core_flutter/core.dart';
 /// The box shows the subtle surface color, with a spinner while the image
 /// loads. An image that can't load, whose URL has no scheme, or whose URL the
 /// surface's media function refuses, shows an image icon instead, and is
-/// reported once through the processor's `onError`, so the agent can correct
+/// reported once through the renderer's `onError`, so the agent can correct
 /// it. Its `description`
 /// is its accessibility label; when the agent writes neither a description
 /// nor an accessibility label, or writes them empty, assistive technologies

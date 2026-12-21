@@ -26,7 +26,7 @@ import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
 /// limited by a `min` and `max` that are times, and the other inputs by ones
 /// that are dates or dates and times. A bound that isn't a date or time, or a
 /// `min` after the `max`, limits nothing, and is reported through the
-/// processor's `onError`. An input whose `value` isn't bound to the data
+/// renderer's `onError`. An input whose `value` isn't bound to the data
 /// model shows fainter, and a tap opens nothing. The messages of the input's
 /// failing checks show below it.
 ///

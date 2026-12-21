@@ -29,10 +29,8 @@ part 'a2ui_theme.g.theme.dart';
 ///
 /// An [A2UITheme] below it, and the renderer's own `theme`, are laid over it.
 ///
-/// Buttons, check boxes, fields, images and sheets are drawn with Stream's
-/// design system, which the package uses internally: around each surface its
-/// colors, body text and corner radii are this theme's, so those components
-/// follow it.
+/// Buttons, check boxes, fields, images and sheets are Stream design system
+/// components, so they follow this theme's colors, body text and corner radii.
 ///
 /// [copyWith] cannot unset a field: a `null` argument keeps the current value.
 @immutable
@@ -128,6 +126,8 @@ class A2UIThemeData extends ThemeExtension<A2UIThemeData> with _$A2UIThemeData {
   /// app's text input theme draws them.
   final double? controlCornerRadius;
 
+  // Written by hand: `@ThemeExtensions` generates no `merge`.
+
   /// Returns this theme with [other]'s set fields layered on top. Like every
   /// other field, a set text style replaces this one's rather than merging
   /// into it.
@@ -154,8 +154,9 @@ class A2UIThemeData extends ThemeExtension<A2UIThemeData> with _$A2UIThemeData {
         as A2UIThemeData;
   }
 
-  // Written by hand, since the generated ones blend a field one side leaves
-  // null through transparent, and compare headings by identity.
+  // `lerp`, `==` and `hashCode` are written by hand: the generated `lerp`
+  // blends a field one side leaves null through transparent, and the
+  // generated `==` compares headings by identity.
   @override
   A2UIThemeData lerp(ThemeExtension<A2UIThemeData>? other, double t) {
     if (other is! A2UIThemeData || identical(this, other)) return this;

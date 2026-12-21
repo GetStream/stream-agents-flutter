@@ -96,6 +96,3 @@ tokens, with `A2UIStreamTheme` restyling the design system's components below a 
 `StreamComponentFactory` builders apply to them. `stream_agents_ui` depends on `stream_core_flutter` too, and
 re-exports `StreamTheme` and `StreamColorScheme`; `tool/check_boundaries.dart` keeps `stream_core` out of it, and both
 out of `stream_agents_voice`.
-
-This is one of two implementations. The other (GetStream/Agents#3277) replaces the design system with a private
-Material 3 control kit.

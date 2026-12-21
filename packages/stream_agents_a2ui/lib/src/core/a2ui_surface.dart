@@ -5,7 +5,7 @@ part of 'a2ui_adapter.dart';
 ///
 /// Obtained from [A2UIProcessor.surface]. Its components are resolved against
 /// its data model as they arrive, and problems in them, such as a type the
-/// catalog doesn't have, are reported through the processor's `onError`
+/// catalog doesn't have, are reported through the renderer's `onError`
 /// shortly after.
 ///
 /// It notifies its listeners when its [root] changes, such as when the root
@@ -136,7 +136,7 @@ final class A2UISurface extends ChangeNotifier {
   ///
   /// The [path] is a JSON pointer, such as `/form/email`; `/` is the whole
   /// model. A path that can't be read, such as one with a `~` that isn't `~0`
-  /// or `~1`, is reported through the processor's `onError` and gives `null`.
+  /// or `~1`, is reported through the renderer's `onError` and gives `null`.
   /// After this surface is disposed, every path gives `null`.
   Object? read(String path) {
     if (_disposed) return null;
@@ -222,7 +222,7 @@ final class A2UISurface extends ChangeNotifier {
   ///
   /// A `null` [value] clears what is there: a key is removed, and an item of a
   /// list becomes `null`. A [path] that can't be written, such as one below a
-  /// string, is reported through the processor's `onError` and changes
+  /// string, is reported through the renderer's `onError` and changes
   /// nothing.
   void write(String path, Object? value) {
     // A disposed data model can't be written.

@@ -88,7 +88,7 @@ class DefaultA2UITranslations extends A2UITranslations {
 /// ```dart
 /// A2UITranslationsScope(
 ///   translations: const DutchA2UITranslations(),
-///   child: A2UIRenderer(...),
+///   child: AgentSessionView(controller: controller, ui: ui),
 /// )
 /// ```
 ///
