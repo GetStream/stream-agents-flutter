@@ -117,7 +117,7 @@ void main() {
       },
       isolatedArea: 'chart',
       publicTests: true,
-      notYetPublicTests: const ['test/src/chart/', 'test/src/core/'],
+      notYetPublicTests: const ['test/src/core/'],
     ),
     ..._checkRenderer(
       root: workspaceRoot.resolve('packages/stream_agents_a2ui_conformance/'),
