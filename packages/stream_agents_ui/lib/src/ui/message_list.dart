@@ -565,7 +565,7 @@ class _MessageListState extends State<MessageList> {
                 regenerates:
                     widget.actions.contains(MessageListAction.regenerate) &&
                     !isAnswering &&
-                    ctrl.canSend &&
+                    ctrl.acceptsQuestions &&
                     _asksAgain(turn.user) &&
                     reply == lastReply,
               ),

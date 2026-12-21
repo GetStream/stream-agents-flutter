@@ -1,3 +1,5 @@
+// The agent's activity is passed on for AgentSessionController.activity while it is kept.
+// ignore_for_file: deprecated_member_use_from_same_package
 // Tests exercise internal AIChannelSync directly without exposing it publicly.
 
 import 'dart:convert';

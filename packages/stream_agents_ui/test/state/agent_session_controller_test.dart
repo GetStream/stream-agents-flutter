@@ -1,3 +1,6 @@
+// These tests keep covering the deprecated members while they are kept.
+// ignore_for_file: deprecated_member_use_from_same_package
+
 import 'dart:async';
 import 'dart:io';
 
@@ -110,7 +113,6 @@ void main() {
     test('a preview made with an activity shows its label and skills', () {
       final controller = AgentSessionController.preview(
         status: const ThinkingStatusThinking(),
-        // ignore: deprecated_member_use_from_same_package, a preview made the earlier way.
         activity: const AIAgentActivity(
           state: AIAgentActivityState.checkingExternalSources,
           skills: ['web_search'],
@@ -283,32 +285,27 @@ void main() {
     );
 
     test(
-      'progressive attach supports retryOpen recovery, and an unreadable photo fails the send',
+      'an attached session that failed to open opens on Retry, and an unreadable photo fails the '
+      'send',
       () async {
         router.failGet = true;
-        final controller = AgentSessionController(agents: agents, sessionId: 'existing-42');
-
-        expect(controller.activeSessionId.value, 'existing-42');
-        expect(controller.canSend, isFalse);
+        final controller = AgentSessionController.create(
+          createSession: () => agents.sessions.attach('existing-42', start: false),
+        );
+        addTearDown(controller.dispose);
 
         await waitUntil(() => controller.connection.value is SessionConnectionFailed);
-        expect(controller.error.value, isA<RouterException>());
         expect(
           (controller.connection.value as SessionConnectionFailed).cause,
-          same(controller.error.value),
+          isA<RouterException>(),
         );
-        expect(controller.canSend, isFalse);
 
-        // Retrying once the router recovers succeeds and enables sending.
         router.failGet = false;
-        await controller.retryOpen();
+        await controller.retry();
 
-        expect(controller.error.value, isNull);
+        expect(controller.connection.value, const SessionConnectionReady());
         expect(controller.session?.id, 'existing-42');
-        expect(controller.isConnected.value, isTrue);
-        expect(controller.canSend, isTrue);
         expect(router.createdBodies, isEmpty);
-        expect(router.arrived, contains('GET /v1/agents/sessions/existing-42'));
 
         final badFile = ComposerAttachment.fromBytes(
           bytes: Uint8List.fromList([1, 2, 3]),
@@ -318,29 +315,26 @@ void main() {
         await controller.createResponse('Please read this', attachments: [badFile]);
         await pumpEventQueue();
 
-        expect(
-          controller.error.value,
-          isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
-        );
         expect(controller.pendingMessage.value?.text, 'Please read this');
         expect(
           controller.status.value,
           isA<ThinkingStatusError>()
-              .having((s) => s.cause, 'cause', isA<UnreadablePhotosException>())
+              .having(
+                (s) => s.cause,
+                'cause',
+                isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
+              )
               .having((s) => s.canRetry, 'canRetry', isFalse),
         );
-        expect(controller.canRetry, isFalse);
         expect(router.asked, isEmpty);
 
         controller.clearError();
-        expect(controller.error.value, isNull);
         expect(controller.status.value, const ThinkingStatusIdle());
         expect(controller.pendingMessage.value, isNull);
         expect(controller.composer.text, 'Please read this');
         expect(controller.composer.attachments, isEmpty);
 
         await controller.close();
-        controller.dispose();
       },
     );
 
@@ -988,7 +982,6 @@ void main() {
         addTearDown(controller.dispose);
 
         // Its channel is in, so the conversation shows, while its socket still opens.
-        // ignore: deprecated_member_use_from_same_package, the one read of the history being in.
         await waitUntil(() => !controller.isOpening.value);
         expect(controller.connection.value, const SessionConnectionConnecting());
         expect(controller.error.value, isNull);
@@ -1095,7 +1088,9 @@ void main() {
       final controller = AgentSessionController.create(createSession: agents.chat);
       addTearDown(controller.dispose);
       await controller.open();
+      expect(controller.hasMessages.value, isFalse);
       await controller.createResponse('Where is my order?');
+      expect(controller.hasMessages.value, isTrue);
       router.latestSocket
         ..send({'type': 'responding', 'turn_id': 't1'})
         ..send({'type': 'response_delta', 'turn_id': 't1', 'text': 'It arrives'});

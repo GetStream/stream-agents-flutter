@@ -225,7 +225,7 @@ class MessageComposer extends StatefulWidget {
 class _MessageComposerState extends State<MessageComposer> {
   MessageComposerController get _composer => widget.session?.composer ?? widget.controller!;
 
-  bool get _isEnabled => widget.enabled ?? widget.session?.canSend ?? true;
+  bool get _isEnabled => widget.enabled ?? widget.session?.acceptsQuestions ?? true;
 
   late final ValueNotifier<bool> _enabledNotifier;
   late final ValueNotifier<bool> _expandedNotifier;

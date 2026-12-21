@@ -1,5 +1,7 @@
 // Sibling Flutter package bridging internal hooks in stream_agents_core.
 // ignore_for_file: invalid_use_of_internal_member
+// The agent's activity is passed on for AgentSessionController.activity while it is kept.
+// ignore_for_file: deprecated_member_use_from_same_package
 
 import 'dart:async';
 

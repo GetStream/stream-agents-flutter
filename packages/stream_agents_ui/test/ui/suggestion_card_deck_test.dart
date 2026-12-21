@@ -1,3 +1,6 @@
+// These tests keep covering the deprecated members while they are kept.
+// ignore_for_file: deprecated_member_use_from_same_package
+
 import 'dart:io';
 
 // ignore: deprecated_member_use

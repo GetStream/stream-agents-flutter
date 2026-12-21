@@ -159,13 +159,15 @@ class AgentSessionView extends StatelessWidget {
   ///
   /// It fills the screen below the top bar and header in place of the composer, clear of the bottom
   /// safe area. A new lazy conversation shows the failure in the error banner instead.
-  final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
+  final Widget Function(BuildContext context, SessionConnectionFailed failed, VoidCallback retry)?
   connectionFailedBuilder;
 
-  /// Optional inline error banner builder.
+  /// Optional inline error banner builder, for a question, the answer or older messages that
+  /// failed ([AgentSessionController.status]), a failure to open shown inline, and a session whose
+  /// socket stopped for good.
   ///
   /// `retry` is [AgentSessionController.retry], which only dismisses an error trying again cannot
-  /// help with: read [AgentSessionController.canRetry] to leave Retry out for one.
+  /// help with: read `canRetry` on a [ThinkingStatusError] to leave Retry out for one.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
@@ -268,28 +270,18 @@ class AgentSessionView extends StatelessWidget {
   // shows in the conversation's place. A question stopped while it waited keeps the composer.
   bool _isConnecting(AgentSessionController ctrl) =>
       ctrl.connection.value is SessionConnectionConnecting &&
-      ctrl.messages.value.isEmpty &&
-      ctrl.pendingMessage.value == null &&
+      !ctrl.hasMessages.value &&
       !ctrl.hasSent &&
       !ctrl.opensWhileWriting;
 
-  bool _isConnectionFailed(AgentSessionController ctrl) {
-    final activeError = ctrl.error.value;
-    final canShowConnectionFailed =
-        showErrorBanner &&
-        !ctrl.opensWhileWriting &&
-        ctrl.connection.value is SessionConnectionFailed &&
-        activeError != null &&
-        ctrl.messages.value.isEmpty &&
-        ctrl.pendingMessage.value == null;
-    return canShowConnectionFailed &&
-        (connectionFailedBuilder != null ||
-            (errorBuilder == null &&
-                (!ctrl.canSend ||
-                    !ctrl.isConnected.value ||
-                    ctrl.isOffline.value ||
-                    ctrl.status.value is! ThinkingStatusError)));
-  }
+  // Whether the failure to open fills the screen, in the conversation's and the composer's place,
+  // rather than showing in the error banner.
+  bool _isConnectionFailed(AgentSessionController ctrl) =>
+      showErrorBanner &&
+      !ctrl.opensWhileWriting &&
+      ctrl.connection.value is SessionConnectionFailed &&
+      !ctrl.hasMessages.value &&
+      (connectionFailedBuilder != null || errorBuilder == null);
 
   @override
   Widget build(BuildContext context) =>
@@ -365,25 +357,46 @@ class AgentSessionView extends StatelessWidget {
             ),
           );
 
+    Widget connectingView(BuildContext context) =>
+        connectingBuilder?.call(context) ??
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: context.streamSpacing.sm,
+            children: [
+              CircularProgressIndicator.adaptive(
+                valueColor: AlwaysStoppedAnimation(
+                  ConversationTheme.of(context).loadingIndicatorColor ??
+                      context.streamColorScheme.textSecondary,
+                ),
+              ),
+              Text(
+                AITranslations.of(context).connecting,
+                style: context.streamTextTheme.bodyDefault.copyWith(
+                  color: context.streamColorScheme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        );
+
     final body =
         _SessionSelector<
-          ({bool loading, bool failed, AgentsException? error, bool offline, bool deck})
+          ({bool loading, SessionConnectionFailed? failed, bool offline, bool deck, bool reopening})
         >(
           controller: controller,
           select: (ctrl) {
-            final hasMessages = ctrl.messages.value.isNotEmpty;
             final loading = _isConnecting(ctrl);
-            final failed = !loading && _isConnectionFailed(ctrl);
+            final failed = !loading && _isConnectionFailed(ctrl)
+                ? ctrl.connection.value as SessionConnectionFailed
+                : null;
+            final hasMessages = ctrl.hasMessages.value;
             return (
               loading: loading,
               failed: failed,
-              error: failed ? ctrl.error.value : null,
-              offline: failed && ctrl.isOffline.value,
-              deck:
-                  suggestionCards.isNotEmpty &&
-                  !hasMessages &&
-                  ctrl.pendingMessage.value == null &&
-                  ctrl.canSend,
+              offline: failed != null && ctrl.isOffline.value,
+              deck: suggestionCards.isNotEmpty && !hasMessages && ctrl.acceptsQuestions,
+              reopening: hasMessages && ctrl.connection.value is SessionConnectionConnecting,
             );
           },
           child: messageList,
@@ -392,34 +405,10 @@ class AgentSessionView extends StatelessWidget {
             // clear of the bottom safe area.
             Widget clearOfBottomInset(Widget child) =>
                 SafeArea(top: false, left: false, right: false, child: child);
-            if (state.loading) {
+            if (state.loading) return clearOfBottomInset(connectingView(context));
+            if (state.failed case final failed?) {
               return clearOfBottomInset(
-                connectingBuilder?.call(context) ??
-                    Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: context.streamSpacing.sm,
-                        children: [
-                          CircularProgressIndicator.adaptive(
-                            valueColor: AlwaysStoppedAnimation(
-                              ConversationTheme.of(context).loadingIndicatorColor ??
-                                  context.streamColorScheme.textSecondary,
-                            ),
-                          ),
-                          Text(
-                            AITranslations.of(context).connecting,
-                            style: context.streamTextTheme.bodyDefault.copyWith(
-                              color: context.streamColorScheme.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-              );
-            }
-            if (state.failed && state.error != null) {
-              return clearOfBottomInset(
-                connectionFailedBuilder?.call(context, state.error!, _retry) ??
+                connectionFailedBuilder?.call(context, failed, _retry) ??
                     // Centred in the room left, and scrollable once it outgrows it, as when the
                     // keyboard is up.
                     LayoutBuilder(
@@ -427,8 +416,8 @@ class AgentSessionView extends StatelessWidget {
                         child: ConstrainedBox(
                           constraints: BoxConstraints(minHeight: constraints.maxHeight),
                           child: SessionErrorState(
-                            error: state.error!,
-                            isOffline: state.offline ? true : null,
+                            error: failed.cause ?? failed,
+                            isOffline: failed.isOffline || state.offline ? true : null,
                             onRetry: _retry,
                           ),
                         ),
@@ -436,7 +425,20 @@ class AgentSessionView extends StatelessWidget {
                     ),
               );
             }
-            return state.deck ? suggestionDeck : conversationChild!;
+            final conversation = state.deck ? suggestionDeck : conversationChild!;
+            if (!state.reopening) return conversation;
+            return Stack(
+              children: [
+                conversation,
+                // Centred in the room above the composer floating over the conversation.
+                Positioned.fill(
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                    child: Center(child: connectingView(context)),
+                  ),
+                ),
+              ],
+            );
           },
         );
 
@@ -452,11 +454,9 @@ class AgentSessionView extends StatelessWidget {
             _SessionSelector<bool>(
               controller: controller,
               select: (ctrl) =>
-                  ctrl.messages.value.isEmpty &&
-                  ctrl.pendingMessage.value == null &&
-                  ctrl.connection.value is! SessionConnectionConnecting &&
+                  !ctrl.hasMessages.value &&
                   ctrl.connection.value is! SessionConnectionFailed &&
-                  ctrl.canSend,
+                  ctrl.acceptsQuestions,
               builder: (context, show, _) {
                 if (!show) return const SizedBox.shrink();
                 if (suggestionsBuilder case final buildSuggestions?) {
@@ -469,19 +469,9 @@ class AgentSessionView extends StatelessWidget {
               },
             ),
           if (showErrorBanner)
-            _SessionSelector<
-              ({AgentsException? error, bool offline, bool retryable, bool dismissable})
-            >(
+            _SessionSelector<_Banner>(
               controller: controller,
-              select: (ctrl) {
-                final err = ctrl.error.value;
-                return (
-                  error: err,
-                  offline: ctrl.isOffline.value || (err != null && isOfflineError(err)),
-                  retryable: ctrl.canRetry,
-                  dismissable: ctrl.canClearError,
-                );
-              },
+              select: _bannerOf,
               builder: (context, state, _) {
                 final activeError = state.error;
                 if (activeError != null && errorBuilder != null) {
@@ -537,8 +527,9 @@ class AgentSessionView extends StatelessWidget {
             builder: (context, snapshot, _) => buildHeader(context, snapshot),
           ),
         if (showReconnectingBanner)
-          ValueListenableBuilder<bool>(
-            valueListenable: controller.isReconnecting,
+          _SessionSelector<bool>(
+            controller: controller,
+            select: (ctrl) => ctrl.showsReconnecting,
             builder: (context, reconnecting, _) {
               if (!reconnecting) return const SizedBox.shrink();
               if (reconnectingBuilder case final buildReconnecting?) {
@@ -675,10 +666,11 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
   void _foldOnceStarted() {
     final session = widget.controller;
     final openFailed =
-        session.error.value != null && session.connection.value is! SessionConnectionConnecting;
-    if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
+        session.connection.value is SessionConnectionFailed ||
+        session.session?.failure.value != null;
+    if (session.hasMessages.value) {
       _deck.collapse();
-    } else if ((!session.canSend || openFailed) && _deck.isExpanded) {
+    } else if ((!session.acceptsQuestions || openFailed) && _deck.isExpanded) {
       _pickedPrompt = null;
       _deck.collapse();
     }
@@ -817,6 +809,43 @@ class _DefaultConversationFooter extends StatelessWidget {
     }
     return false;
   }
+}
+
+// What the error banner over the composer shows, in this order: a question, the answer or older
+// messages that failed; a failure to open shown inline; the session's socket stopped for good; or
+// no network.
+typedef _Banner = ({AgentsException? error, bool offline, bool retryable, bool dismissable});
+
+_Banner _bannerOf(AgentSessionController ctrl) {
+  final offline = ctrl.isOffline.value;
+  if (ctrl.status.value case ThinkingStatusError(:final cause?, :final canRetry)) {
+    return (
+      error: cause,
+      offline: offline || isOfflineError(cause),
+      retryable: canRetry,
+      dismissable: true,
+    );
+  }
+  if (ctrl.connection.value case SessionConnectionFailed(
+    :final cause?,
+    isOffline: final failedOffline,
+  )) {
+    return (
+      error: cause,
+      offline: offline || failedOffline || isOfflineError(cause),
+      retryable: true,
+      dismissable: ctrl.dismissesOpenFailure,
+    );
+  }
+  if (ctrl.session?.failure.value case final failure?) {
+    return (
+      error: failure,
+      offline: offline || isOfflineError(failure),
+      retryable: true,
+      dismissable: false,
+    );
+  }
+  return (error: null, offline: offline, retryable: true, dismissable: false);
 }
 
 class _SessionSelector<T> extends StatefulWidget {

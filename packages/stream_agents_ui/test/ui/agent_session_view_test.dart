@@ -1,3 +1,6 @@
+// These tests keep covering the deprecated members while they are kept.
+// ignore_for_file: deprecated_member_use_from_same_package
+
 import 'dart:async';
 import 'dart:io';
 
@@ -311,6 +314,50 @@ void main() {
       await tester.pump();
       expect(find.textContaining('something went wrong'), findsNothing);
       expect(preview.error.value, isNull);
+    });
+
+    testWidgets('while the session opens again, the conversation stays with the connecting view '
+        'over it', (tester) async {
+      final preview = AgentSessionController.preview(
+        messages: [
+          AIMessage(id: 'm-user', role: MessageRole.user, text: 'Hi'),
+          AIMessage(id: 'm-reply', role: MessageRole.assistant, text: 'Hello there'),
+        ],
+        connection: const SessionConnectionConnecting(),
+      );
+      addTearDown(preview.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AgentSessionView(controller: preview)),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Hello there'), findsOneWidget);
+      expect(find.text('Connecting…'), findsOneWidget);
+      expect(find.byType(MessageComposer), findsOneWidget);
+    });
+
+    testWidgets("a failure to open fills the screen, given to the app's builder", (tester) async {
+      final preview = AgentSessionController.preview(
+        connection: const SessionConnectionFailed(message: 'No network', isOffline: true),
+      );
+      addTearDown(preview.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AgentSessionView(
+              controller: preview,
+              connectionFailedBuilder: (_, failed, _) =>
+                  Text('${failed.message}, offline: ${failed.isOffline}'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('No network, offline: true'), findsOneWidget);
+      expect(find.byType(MessageComposer), findsNothing);
     });
 
     testWidgets('a conversation that failed to open cannot dismiss its failure', (tester) async {
@@ -729,10 +776,7 @@ void main() {
           ..send({'type': 'task_settled', 'turn_id': 't1', 'task_id': 'k1'})
           ..send({'type': 'response_delta', 'turn_id': 't1', 'text': 'Today'})
           ..send({'type': 'delegated', 'turn_id': 't1', 'task_id': 'k2', 'skill': 'calendar'});
-        await waitUntil(
-          // ignore: deprecated_member_use_from_same_package, the skill the reply waits on.
-          () => controller.activity.value?.skills.contains('calendar') ?? false,
-        );
+        await waitUntil(() => controller.activity.value?.skills.contains('calendar') ?? false);
         expect(controller.messages.value.last.text, 'Today');
         expect(controller.status.value, const ThinkingStatusStreaming());
       });
@@ -834,7 +878,6 @@ void main() {
         () async => controller = AgentSessionController(agents: agents, sessionId: 's9'),
       );
       await show(tester, controller);
-      // ignore: deprecated_member_use_from_same_package, the one read of the history being in.
       await pumpUntil(tester, () => !controller.isOpening.value);
       await tester.pump();
       expect(controller.connection.value, const SessionConnectionConnecting());
@@ -881,36 +924,35 @@ void main() {
       await dispose(tester, controller);
     });
 
-    testWidgets(
-      'a conversation that opens once written in shows suggestions again once it is open',
-      (tester) async {
-        router.socketGate = Completer<void>();
-        late AgentSessionController controller;
-        await tester.runAsync(
-          () async => controller = AgentSessionController.create(
-            createSession: () => agents.sessions.attach('s9', start: false),
-            startsImmediately: false,
-          ),
-        );
-        await show(tester, controller);
-        expect(find.text('Track my order'), findsOneWidget);
+    testWidgets('a conversation that opens once written in keeps its suggestions while it opens', (
+      tester,
+    ) async {
+      router.socketGate = Completer<void>();
+      late AgentSessionController controller;
+      await tester.runAsync(
+        () async => controller = AgentSessionController.create(
+          createSession: () => agents.sessions.attach('s9', start: false),
+          startsImmediately: false,
+        ),
+      );
+      await show(tester, controller);
+      expect(find.text('Track my order'), findsOneWidget);
 
-        await tester.enterText(find.byType(TextField), 'Where');
-        await tester.pump();
-        // ignore: deprecated_member_use_from_same_package, the one read of the history being in.
-        await pumpUntil(tester, () => !controller.isOpening.value);
-        await tester.pump();
-        expect(find.text('Track my order'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'Where');
+      await tester.pump();
+      await pumpUntil(tester, () => !controller.isOpening.value);
+      await tester.pump();
+      expect(controller.connection.value, const SessionConnectionConnecting());
+      expect(find.text('Track my order'), findsOneWidget);
 
-        router.socketGate!.complete();
-        await pumpUntil(tester, () => controller.isConnected.value);
-        await tester.pump();
-        expect(controller.connection.value, const SessionConnectionReady());
-        expect(find.text('Track my order'), findsOneWidget);
+      router.socketGate!.complete();
+      await pumpUntil(tester, () => controller.isConnected.value);
+      await tester.pump();
+      expect(controller.connection.value, const SessionConnectionReady());
+      expect(find.text('Track my order'), findsOneWidget);
 
-        await dispose(tester, controller);
-      },
-    );
+      await dispose(tester, controller);
+    });
 
     testWidgets('a new lazy conversation keeps the composer while it opens', (tester) async {
       late AgentSessionController controller;
@@ -958,10 +1000,11 @@ void main() {
       await dispose(tester, controller);
     });
 
-    testWidgets('a failure after the session opened shows above the composer', (tester) async {
+    testWidgets('a session that stopped after it opened shows above the composer, and Retry opens '
+        'another', (tester) async {
       late AgentSessionController controller;
       await tester.runAsync(() async {
-        controller = AgentSessionController(agents: agents);
+        controller = AgentSessionController.create(createSession: agents.chat);
         await controller.open();
       });
       await show(tester, controller);
@@ -974,7 +1017,7 @@ void main() {
           'text': 'a' * (17 * 1024 * 1024),
         });
       });
-      await pumpUntil(tester, () => controller.error.value != null);
+      await pumpUntil(tester, () => controller.session?.failure.value != null);
       await tester.pump();
 
       expect(controller.connection.value, const SessionConnectionReady());
@@ -983,6 +1026,14 @@ void main() {
         tester.getRect(find.byType(AIStatusBanner)).bottom,
         lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
       );
+
+      expect(find.text('Retry'), findsOneWidget);
+      // What the banner's Retry calls, run outside the test's fake clock as the session's
+      // socket needs.
+      await tester.runAsync(controller.retry);
+      await pumpUntil(tester, () => controller.session?.isConnected.value ?? false);
+      await tester.pump();
+      expect(find.byType(AIStatusBanner), findsNothing);
 
       await dispose(tester, controller);
     });

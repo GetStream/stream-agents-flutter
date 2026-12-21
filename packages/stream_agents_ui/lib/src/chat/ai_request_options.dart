@@ -271,6 +271,7 @@ enum AIConversationStatus {
 }
 
 /// Coarse activity state reported by the agent while working on a reply.
+@Deprecated('Use AgentSessionController.status: ThinkingStatusThinking and ThinkingStatusError.')
 enum AIAgentActivityState {
   /// The model is thinking before emitting text.
   thinking,
@@ -283,9 +284,15 @@ enum AIAgentActivityState {
 }
 
 /// Live activity status reported by the agent while answering a turn.
+@Deprecated(
+  'Use AgentSessionController.status: ThinkingStatusThinking carries the label and skills.',
+)
 @immutable
 final class AIAgentActivity {
   /// Creates an [AIAgentActivity].
+  @Deprecated(
+    'Use AgentSessionController.status: ThinkingStatusThinking carries the label and skills.',
+  )
   const AIAgentActivity({required this.state, this.text, this.skills = const []});
 
   /// High-level activity category.
