@@ -194,6 +194,21 @@ void main() {
   });
 
   group('view', () {
+    for (final chart in [
+      'LineChart(["Jan", "Feb"], [s])',
+      'AreaChart(["Jan", "Feb"], [s])',
+      'ScatterChart([ScatterSeries("A", [Point(1, 2), Point(3, 4)])])',
+    ]) {
+      testWidgets('draws ${chart.split('(').first} in a table cell', (tester) async {
+        final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(_Host());
+        addTearDown(engine.dispose);
+
+        await _pump(tester, engine, _doc('s = Series("S", [1, 2])\nroot = Table([Col("Chart", [$chart])])'));
+
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('shows nothing while the program has no root, then draws it', (tester) async {
       final engine = OpenUIRenderer().makeEngine(_Host());
       addTearDown(engine.dispose);
