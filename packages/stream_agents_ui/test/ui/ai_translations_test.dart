@@ -1,6 +1,3 @@
-// These tests keep covering the deprecated members while they are kept.
-// ignore_for_file: deprecated_member_use_from_same_package
-
 import 'dart:typed_data';
 
 // ignore: deprecated_member_use
@@ -404,6 +401,7 @@ void main() {
             ],
           ),
         ],
+        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
         isReconnecting: true,
         composer: MessageComposerController()
           ..addAttachments([
@@ -425,12 +423,15 @@ void main() {
         status: const ThinkingStatusThinking(isWorking: true),
       );
       final offline = AgentSessionController.preview(
+        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
         isConnected: false,
         isOffline: true,
+        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
         error: const TransportException('failed host lookup'),
       );
       final unreadPhoto = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
+        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
         error: const UnreadablePhotosException(['receipt.jpg']),
       );
       addTearDown(unreadPhoto.dispose);

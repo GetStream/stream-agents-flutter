@@ -236,6 +236,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       if (!_isOpeningExisting) return controller.clearError;
       return () {
         controller.clearError();
+        // A failure to open shows through `connection`.
         unawaited(controller.open().then<void>((_) {}, onError: (Object _) {}));
       };
     }

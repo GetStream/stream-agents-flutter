@@ -75,10 +75,10 @@ class AgentChat {
     return session;
   }
 
-  // A new conversation's session is in use once something was asked in it or said on its call.
+  // A new conversation's session is in use once something asked in it or said on its call shows.
   void _onSessionUsed() {
     final id = controller.session?.id;
-    if (id == null || !controller.hasMessages.value || _used) return;
+    if (id == null || controller.messages.value.isEmpty || _used) return;
     _used = true;
     if (_sessionId == null) _onSessionStarted?.call(id);
   }

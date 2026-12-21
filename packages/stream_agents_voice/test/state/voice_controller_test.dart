@@ -1,6 +1,3 @@
-// These tests keep covering the deprecated members while they are kept.
-// ignore_for_file: deprecated_member_use
-
 import 'dart:async';
 import 'dart:io';
 
@@ -398,6 +395,7 @@ void main() {
           approval: const ToolApproval('Send email?'),
           run: (_) => 'ok',
         );
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         final live = AgentSessionController(agents: agents, tools: [approvalTool]);
         await live.open();
         router.latestSocket.send({
@@ -445,6 +443,7 @@ void main() {
         expect(made, 0);
 
         await session.voice.start();
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(session.activeSessionId.value, 's1');
         expect(router.voiceStartedIds, ['s1']);
 
@@ -457,19 +456,23 @@ void main() {
       'safely during active or starting calls',
       () async {
         // 1. Lazy creation, identity caching, openAndMarkUsed, and chat-to-voice handoff.
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         final handoff = AgentSessionController(agents: agents, lazy: true);
         final voice = handoff.voice;
         expect(handoff.voice, same(voice));
 
         await voice.start();
         expect(handoff.session, isNotNull);
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(handoff.activeSessionId.value, 's1');
         expect(router.voiceStartedIds, ['s1']);
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(handoff.isConnected.value, isTrue);
 
         // Leaving voice calls stopVoice while keeping the chat session open and connected.
         await voice.leave();
         expect(router.voiceStoppedIds, ['s1']);
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(handoff.isConnected.value, isTrue);
 
         // 2. Calling session.close() while voice is active awaits voice.leave() BEFORE closing
@@ -498,12 +501,14 @@ void main() {
         expect(handoff.voice, same(voice));
 
         // 3. Accessing session.voice for the first time AFTER session.dispose() throws StateError.
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         final untouched = AgentSessionController(agents: agents, autoOpen: false);
         untouched.dispose();
         expect(() => untouched.voice, throwsStateError);
 
         // 4. Direct session.dispose() (without prior session.close()) while voice is active
         //    tears down cleanly without "used after dispose" errors and leaves voice before closing.
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         final directDisposeActive = AgentSessionController(agents: agents, lazy: true);
         await directDisposeActive.voice.start();
         expect(router.voiceStartedIds, contains('s2'));
@@ -520,6 +525,7 @@ void main() {
 
         // 5. Direct session.dispose() while voice is still starting (in-flight startVoice)
         //    aborts cleanly without crashing or leaking.
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         final directDisposeStarting = AgentSessionController(agents: agents, lazy: true);
         final startGate = router.startVoiceGate = Completer<void>();
         final starting = directDisposeStarting.voice.start();
@@ -536,6 +542,7 @@ void main() {
 
         // 6. Manual voice.dispose() while active still delays a subsequent session.close() until
         //    voice stop finishes.
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         final manualVoiceDispose = AgentSessionController(agents: agents, lazy: true);
         await manualVoiceDispose.voice.start();
         expect(router.voiceStartedIds, contains('s4'));
@@ -570,6 +577,7 @@ void main() {
         previewDirectDispose.dispose();
 
         // 8. Closing an idle session whose .voice getter was accessed (never started) succeeds.
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         final idleSession = AgentSessionController(agents: agents, autoOpen: false);
         expect(idleSession.voice.isJoined.value, isFalse);
         await idleSession.close();

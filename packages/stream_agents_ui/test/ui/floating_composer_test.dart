@@ -1,6 +1,3 @@
-// These tests keep covering the deprecated members while they are kept.
-// ignore_for_file: deprecated_member_use_from_same_package
-
 import 'dart:async';
 
 // ignore: deprecated_member_use
@@ -318,7 +315,9 @@ void main() {
 
   testWidgets('a connection failure shows with Retry tappable and no composer', (tester) async {
     final session = AgentSessionController.preview(
+      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
       isConnected: false,
+      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
       error: const SocketClosedException(1006, 'gone'),
     );
     addTearDown(session.dispose);

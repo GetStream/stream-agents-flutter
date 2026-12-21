@@ -1,6 +1,3 @@
-// These tests keep covering the deprecated members while they are kept.
-// ignore_for_file: deprecated_member_use_from_same_package
-
 import 'dart:io';
 
 // ignore: deprecated_member_use
@@ -262,47 +259,48 @@ void main() {
     expect(find.bySemanticsLabel('Show suggestions'), findsNothing);
   });
 
-  testWidgets(
-    'in AgentSessionView, a picked card whose conversation fails to open folds the deck',
-    (tester) async {
-      final overrides = HttpOverrides.current;
-      addTearDown(() => HttpOverrides.global = overrides);
-      HttpOverrides.global = null;
-      late FakeTestRouter router;
-      late StreamAgents agents;
-      late AgentSessionController preview;
-      await tester.runAsync(() async {
-        router = await FakeTestRouter.start();
-        agents = StreamAgents(url: router.url, customerId: 'acme')
-          ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
-        preview = AgentSessionController(agents: agents, lazy: true);
-      });
-      addTearDown(agents.close);
-      addTearDown(() => tester.runAsync(router.close));
-      addTearDown(preview.dispose);
-      final controller = ExpansibleController();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: AgentSessionView(
-              controller: preview,
-              suggestionCards: cards,
-              suggestionCardsController: controller,
-            ),
+  testWidgets('in AgentSessionView, a picked card whose conversation fails to open folds the deck', (
+    tester,
+  ) async {
+    final overrides = HttpOverrides.current;
+    addTearDown(() => HttpOverrides.global = overrides);
+    HttpOverrides.global = null;
+    late FakeTestRouter router;
+    late StreamAgents agents;
+    late AgentSessionController preview;
+    await tester.runAsync(() async {
+      router = await FakeTestRouter.start();
+      agents = StreamAgents(url: router.url, customerId: 'acme')
+        ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
+      preview = AgentSessionController(agents: agents, lazy: true);
+    });
+    addTearDown(agents.close);
+    addTearDown(() => tester.runAsync(router.close));
+    addTearDown(preview.dispose);
+    final controller = ExpansibleController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentSessionView(
+            controller: preview,
+            suggestionCards: cards,
+            suggestionCardsController: controller,
           ),
         ),
-      );
+      ),
+    );
 
-      await tester.tap(find.bySemanticsLabel('Show suggestions'));
-      await tester.pumpAndSettle();
-      await tester.runAsync(router.close);
-      await tester.tap(find.text('Summarize inbox'));
-      await pumpUntil(tester, () => preview.error.value != null);
-      await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(router.close);
+    await tester.tap(find.text('Summarize inbox'));
+    // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
+    await pumpUntil(tester, () => preview.error.value != null);
+    await tester.pumpAndSettle();
 
-      expect(controller.isExpanded, isFalse);
-      expect(preview.composer.text, 'Catch me up on my inbox');
-    },
-  );
+    expect(controller.isExpanded, isFalse);
+    expect(preview.composer.text, 'Catch me up on my inbox');
+  });
 }

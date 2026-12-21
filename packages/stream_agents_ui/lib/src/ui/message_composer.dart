@@ -202,7 +202,7 @@ class MessageComposer extends StatefulWidget {
   final TextInputAction textInputAction;
 
   /// Optional explicit enabled override. Defaults to `true`, and to `false` once `session` is
-  /// closed.
+  /// closed or while a preview `session` connects.
   final bool? enabled;
 
   /// Whether to wrap the composer in a bottom [SafeArea]. Defaults to `true`.

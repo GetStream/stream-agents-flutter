@@ -62,12 +62,15 @@ final class AgentSessionController extends ChangeNotifier {
        _isPreview = false,
        _previewOnSend = null,
        _composer = composer ?? MessageComposerController() {
+    _tools = options.withTools(tools).tools;
     _start(autoOpen ?? (!lazy || _sessionId != null), activeSessionId: _sessionId);
   }
 
   /// Opens the session [createSession] makes and follows its conversation.
   ///
-  /// [createSession] is called again when opening is retried after it threw. If
+  /// [createSession] is called again when opening is retried after it threw, and when [retry]
+  /// replaces a session whose socket stopped for good: to keep the conversation then, return one
+  /// that carries on the same session, as `agents.sessions.attach(id, start: false)` makes. If
   /// [startsImmediately] is `false`, the session opens once the person writes in [composer], asks
   /// something or starts voice, or when [open] is called. [close] and [dispose] end the session
   /// unless [closeOnDispose] is `false`, which detaches it; it is never deleted.
@@ -112,6 +115,7 @@ final class AgentSessionController extends ChangeNotifier {
        _previewOnSend = null,
        _composer = composer ?? MessageComposerController() {
     _current = session;
+    _replacesStopped = false;
     _start(true);
   }
 
@@ -169,6 +173,8 @@ final class AgentSessionController extends ChangeNotifier {
               )
             : const SessionConnectionReady());
     _state = state;
+    // A preview made connecting with messages shows them opening again.
+    _reopening = true;
     _previewConnected = isConnected;
     _previewReconnecting = isReconnecting;
     _previewOffline = isOffline || (connection is SessionConnectionFailed && connection.isOffline);
@@ -273,6 +279,12 @@ final class AgentSessionController extends ChangeNotifier {
   String? _stoppedReplyId;
   var _stoppedActivity = false;
   var _stops = 0;
+  var _replacesStopped = true;
+  List<AgentTool> _tools = const [];
+  Future<void>? _retrying;
+  // Whether [_doOpen] runs again after the session was open or failed, rather than for the
+  // first time.
+  var _reopening = false;
   var _closed = false;
   var _disposed = false;
 
@@ -280,9 +292,10 @@ final class AgentSessionController extends ChangeNotifier {
   MessageComposerController get composer => _composer;
 
   /// The [AgentSession] this controller follows: the one given to [fromSession], or the one
-  /// made for it as soon as it is made, before it is open. A session whose socket stopped for
-  /// good stays until [retry] makes another. `null` before one is made, after a session the
-  /// controller made itself failed to open, and once closed.
+  /// `createSession` made, as soon as it is made, before it is open. It stays while it fails to
+  /// open, and once its socket stopped for good until [retry] makes another; [fromSession]'s
+  /// session is never replaced. `null` before one is made, after a session the controller made
+  /// itself failed to open, and once closed.
   AgentSession? get session => _closed ? null : _current;
 
   AgentSession? get _readySession => _state is SessionConnectionReady ? _current : null;
@@ -364,6 +377,16 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether the session's socket dropped and is being opened again, or a preview was made so.
   @internal
   bool get showsReconnecting => _isReconnecting.value;
+
+  /// Whether the session opens again after it was open or failed, as on [retry], rather than for
+  /// the first time.
+  @internal
+  bool get isReopening => _reopening && _state is SessionConnectionConnecting;
+
+  /// Whether [retry] can replace a session whose socket stopped for good: not the one given to
+  /// [fromSession].
+  @internal
+  bool get replacesStopped => _replacesStopped;
 
   /// Whether [clearError] dismisses a failure to open: for every controller but a preview.
   @internal
@@ -480,12 +503,17 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Tries again on what failed: opens again a session that failed to open, sending the question
-  /// that waited for it, or whose socket stopped for good ([AgentSession.failure]); sends again a
-  /// question that failed to send; loads again older messages that failed to load; and opens
-  /// again a session that is offline. An error trying again cannot help with (`canRetry` false on
-  /// [ThinkingStatusError]) is dismissed instead. Does nothing when nothing failed.
-  Future<void> retry() async {
-    if (_closed || _disposed) return;
+  /// that waited for it, or whose socket stopped for good ([AgentSession.failure]), which another
+  /// session from `createSession` replaces; sends again a question that failed to send; and loads
+  /// again older messages that failed to load. An error trying again cannot help with (`canRetry`
+  /// false on [ThinkingStatusError]) is dismissed instead. Does nothing when nothing failed,
+  /// except in a preview, which then shows as open and connected.
+  Future<void> retry() {
+    if (_closed || _disposed) return Future<void>.value();
+    return _retrying ??= _retryOnce().whenComplete(() => _retrying = null);
+  }
+
+  Future<void> _retryOnce() async {
     final unsent = switch ((_sendError, _lastRequest)) {
       (final error?, final request?) when error is! UnreadablePhotosException => request,
       _ => null,
@@ -496,7 +524,7 @@ final class AgentSessionController extends ChangeNotifier {
       } else {
         await _retryOpen();
       }
-    } else if (_sessionFailure != null && !_isPreview) {
+    } else if (_sessionFailure != null && _replacesStopped) {
       await _openAgain();
       if (unsent != null && _readySession != null) await _send(unsent);
     } else if (_sendError != null || _agentFailure != null || _loadOlderError != null) {
@@ -513,8 +541,7 @@ final class AgentSessionController extends ChangeNotifier {
         _syncDerivedState();
         await loadOlderMessages();
       }
-    } else if (_isOffline.value || _isPreview) {
-      // A preview shows reconnecting only as it was made: trying again shows it connected.
+    } else if (_isPreview) {
       await _retryOpen();
     }
   }
@@ -531,8 +558,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
   /// agent failing to answer, a failed load of older messages, or a failure to open.
   @Deprecated(
-    'clearError dismisses a ThinkingStatusError in status and a SessionConnectionFailed in '
-    'connection.',
+    'clearError dismisses a ThinkingStatusError in status, and a SessionConnectionFailed in '
+    'connection but in a preview.',
   )
   bool get canClearError =>
       _sendError != null || _agentFailure != null || _loadOlderError != null || _clearsOpenError;
@@ -618,13 +645,6 @@ final class AgentSessionController extends ChangeNotifier {
     if (_disposed) return;
     _stops += 1;
     _awaitingReply = false;
-    if (!_isPreview) {
-      _stoppedReplyId = _messages.value
-          .where((m) => m.role == MessageRole.assistant && m.isGenerating)
-          .lastOrNull
-          ?.id;
-      _stoppedActivity = true;
-    }
     _batchUpdate(() {
       var changed = false;
       if (_setPending(null)) changed = true;
@@ -643,7 +663,15 @@ final class AgentSessionController extends ChangeNotifier {
       // ignore: avoid_catching_errors, interrupt reports a session that isn't running this way.
     } on StateError {
       // Session not started or already closed.
+      return;
     }
+    // Only once the router was told: a reply it keeps writing keeps its stop button.
+    _stoppedReplyId = _messages.value
+        .where((m) => m.role == MessageRole.assistant && m.isGenerating)
+        .lastOrNull
+        ?.id;
+    _stoppedActivity = true;
+    _syncDerivedState();
   }
 
   /// Use [interrupt].
@@ -971,8 +999,7 @@ final class AgentSessionController extends ChangeNotifier {
         _previewMessages.remove(userMsg);
         _batchUpdate(() {
           _setMessages(List<AIMessage>.unmodifiable(_previewMessages));
-          _set(
-            _pendingMessage,
+          _setPending(
             AIPendingMessage(
               id: userMsg.id,
               text: userMsg.text,
@@ -1030,7 +1057,16 @@ final class AgentSessionController extends ChangeNotifier {
   bool get _makesSession => _agents != null;
 
   Future<AgentSession> _newSession() async {
-    if (_makesSession) return _createSession();
+    if (_makesSession) {
+      // A session whose socket stopped is carried on, so its conversation stays.
+      if ((_current, _agents) case (
+        final stopped?,
+        final agents?,
+      ) when stopped.failure.value != null) {
+        return agents.sessions.attach(stopped.id, tools: _tools, start: false);
+      }
+      return _createSession();
+    }
     // A bug in the app's own function, which the failure to connect on screen would hide.
     try {
       return await _createSession();
@@ -1052,6 +1088,7 @@ final class AgentSessionController extends ChangeNotifier {
     // An earlier attempt's history, kept while it failed, gives way to this attempt's.
     _channelSync?.disconnect();
     _channelSync = null;
+    _reopening = _state is SessionConnectionReady || _state is SessionConnectionFailed;
     _state = const SessionConnectionConnecting();
     _syncOpening();
 
@@ -1163,7 +1200,6 @@ final class AgentSessionController extends ChangeNotifier {
       final stillWriting = nextMessages.any((m) => m.id == stopped && m.isGenerating);
       final newer = nextMessages.any((m) => m.id != stopped && m.isGenerating);
       if (!stillWriting || newer) _stoppedReplyId = null;
-      if (newer) _stoppedActivity = false;
     }
 
     // Clear awaitingReply once a reply has appeared or settled.
@@ -1224,6 +1260,7 @@ final class AgentSessionController extends ChangeNotifier {
       _stoppedActivity = false;
     } else if (const {'llm', 'sts'}.contains(event['context'])) {
       _awaitingReply = false;
+      _stoppedActivity = false;
       final error = event.error;
       _agentFailure = ReportedException(
         code: error?.code ?? '',

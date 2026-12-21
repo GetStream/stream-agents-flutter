@@ -176,7 +176,7 @@ class _MessageListState extends State<MessageList> {
   var _scrollingTurnToTop = false;
   ({double bottom, double height})? _lastRoom;
 
-  // The controller itself for [AgentSessionController.canSend], which regenerate follows.
+  // The controller itself for whether it takes a question, which regenerate follows.
   Listenable _buildTranscriptListenable(AgentSessionController ctrl) => Listenable.merge([
     ctrl,
     ctrl.messages,

@@ -27,7 +27,6 @@ final class FakeTestRouter {
 
   var _nextSessionNumber = 1;
   bool failGet = false;
-  int failGetStatus = 503;
   String conversationId = '';
   bool failQuery = false;
   List<String> page = const [];
@@ -124,7 +123,7 @@ final class FakeTestRouter {
 
       if (segments.length == 4 && method == 'GET') {
         if (failGet) {
-          await _writeError(request, failGetStatus, 'get unavailable');
+          await _writeError(request, 503, 'get unavailable');
           return;
         }
         await _writeJson(request, _sessionJson(id: id));
