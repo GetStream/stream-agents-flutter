@@ -43,7 +43,7 @@ void main() {
                 suggestions: const ['Check order A-1042', 'Return an item'],
                 emptyBuilder: (_) => const Text('Welcome to Support'),
                 headerBuilder: (_, snapshot) => Text('Header:${snapshot.messages.length}'),
-                footerBuilder: (_, snapshot) => Text('Footer:${snapshot.status.name}'),
+                footerBuilder: (_, snapshot) => Text('Footer:${snapshot.status}'),
                 composerTrailingBuilder: (_, _) => IconButton(
                   tooltip: 'Start voice',
                   onPressed: () => voiceTapped = true,
@@ -57,7 +57,7 @@ void main() {
 
         expect(find.text('Header:0'), findsOneWidget);
         expect(find.text('Welcome to Support'), findsOneWidget);
-        expect(find.text('Footer:ready'), findsOneWidget);
+        expect(find.text('Footer:ThinkingStatusIdle()'), findsOneWidget);
         expect(find.text('Check order A-1042'), findsOneWidget);
         expect(find.text('Return an item'), findsOneWidget);
 
@@ -676,6 +676,65 @@ void main() {
       // Completed turn 1 messages must not have rebuilt across the streaming deltas.
       expect(buildsById[firstUserId], userBuildsBefore);
       expect(buildsById[firstReplyId], replyBuildsBefore);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await controller.close();
+        controller.dispose();
+        agents.close();
+        await router.close();
+      });
+    });
+    testWidgets('names the skills the agent works with until its reply is being written', (
+      tester,
+    ) async {
+      late FakeTestRouter router;
+      late StreamAgents agents;
+      late AgentSessionController controller;
+
+      await tester.runAsync(() async {
+        router = await FakeTestRouter.start();
+        agents = StreamAgents(url: router.url, customerId: 'acme')
+          ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+        controller = AgentSessionController(agents: agents);
+        await controller.open();
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AgentSessionView(controller: controller)),
+        ),
+      );
+
+      await tester.runAsync(() async {
+        await controller.createResponse('What is new in Sofia?');
+        router.latestSocket.send({
+          'type': 'delegated',
+          'turn_id': 't1',
+          'task_id': 'k1',
+          'skill': 'web_search',
+        });
+        await waitUntil(
+          () =>
+              controller.status.value is ThinkingStatusThinking &&
+              (controller.status.value as ThinkingStatusThinking).isWorking,
+        );
+      });
+      await tester.pump();
+      expect(find.text('Working on web search'), findsOneWidget);
+
+      await tester.runAsync(() async {
+        router.latestSocket
+          ..send({'type': 'task_settled', 'turn_id': 't1', 'task_id': 'k1'})
+          ..send({'type': 'response_delta', 'turn_id': 't1', 'delta': 'Today'})
+          ..send({'type': 'delegated', 'turn_id': 't1', 'task_id': 'k2', 'skill': 'calendar'});
+        await waitUntil(
+          // ignore: deprecated_member_use_from_same_package, the skill the reply waits on.
+          () => controller.activity.value?.skills.contains('calendar') ?? false,
+        );
+        expect(controller.status.value, const ThinkingStatusStreaming());
+      });
+      await tester.pump();
+      expect(find.text('Working on calendar'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(() async {

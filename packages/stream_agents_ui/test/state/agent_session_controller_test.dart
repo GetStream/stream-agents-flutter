@@ -44,8 +44,27 @@ void main() {
             .having((e) => e.message, 'message', 'too many requests'),
       );
       expect(controller.canRetry, isFalse);
+      expect(
+        controller.status.value,
+        isA<ThinkingStatusError>()
+            .having((s) => s.message, 'message', 'too many requests')
+            .having((s) => s.cause, 'cause', same(controller.error.value))
+            .having((s) => s.canRetry, 'canRetry', isFalse),
+      );
+
+      // A later failure that says the same carries its own details.
+      router.latestSocket.sendRaw(
+        '{"type":"error","context":"sts","code":"rate_limit_exceeded","error":"too many requests"}',
+      );
+      await waitUntil(() => (controller.error.value as ReportedException?)?.context == 'sts');
+      expect(
+        controller.status.value,
+        isA<ThinkingStatusError>().having((s) => s.cause, 'cause', same(controller.error.value)),
+      );
+
       await controller.retry();
       expect(controller.error.value, isNull);
+      expect(controller.status.value, const ThinkingStatusIdle());
       expect(router.asked, isEmpty);
       await controller.close();
     });
@@ -62,11 +81,15 @@ void main() {
 
       await controller.createResponse('Hi');
       expect(controller.pendingMessage.value?.text, 'Hi');
+      expect(
+        controller.status.value,
+        const ThinkingStatusError(message: 'the router answered 500: something went wrong'),
+      );
       await controller.retry();
 
       expect(controller.pendingMessage.value, isNull);
       expect([for (final m in controller.messages.value) m.text], ['Hi', 'Hello!']);
-      expect(controller.status.value, AIConversationStatus.ready);
+      expect(controller.status.value, const ThinkingStatusIdle());
     });
 
     test(
@@ -99,12 +122,21 @@ void main() {
         await controller.createResponse('Where is my order?');
         expect(router.asked.single['text'], 'Where is my order?');
         expect(router.asked.single['reasoning_effort'], 'high');
+        expect(controller.status.value, const ThinkingStatusThinking());
 
         router.latestSocket
           ..send({'type': 'responding', 'turn_id': 't1'})
-          ..send({'type': 'responded', 'turn_id': 't1', 'text': 'It arrives tomorrow.'});
+          ..send({'type': 'response_delta', 'turn_id': 't1', 'delta': 'It arrives'});
+        await waitUntil(() => controller.status.value == const ThinkingStatusStreaming());
+        expect(controller.status.value.isBusy, isTrue);
 
+        router.latestSocket.send({
+          'type': 'responded',
+          'turn_id': 't1',
+          'text': 'It arrives tomorrow.',
+        });
         await waitUntil(() => controller.messages.value.lastOrNull?.text == 'It arrives tomorrow.');
+        await waitUntil(() => controller.status.value == const ThinkingStatusIdle());
 
         // Direct rating updates optimistic ratings map and forwards to onRate.
         final reply = controller.messages.value.last;
@@ -235,12 +267,18 @@ void main() {
           isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
         );
         expect(controller.pendingMessage.value?.text, 'Please read this');
-        expect(controller.status.value, AIConversationStatus.error);
+        expect(
+          controller.status.value,
+          isA<ThinkingStatusError>()
+              .having((s) => s.cause, 'cause', isA<UnreadablePhotosException>())
+              .having((s) => s.canRetry, 'canRetry', isFalse),
+        );
         expect(controller.canRetry, isFalse);
         expect(router.asked, isEmpty);
 
         controller.clearError();
         expect(controller.error.value, isNull);
+        expect(controller.status.value, const ThinkingStatusIdle());
         expect(controller.pendingMessage.value, isNull);
         expect(controller.composer.text, 'Please read this');
         expect(controller.composer.attachments, isEmpty);
@@ -600,7 +638,7 @@ void main() {
         'Check weather',
         'Echo: Check weather',
       ]);
-      expect(preview.status.value, AIConversationStatus.ready);
+      expect(preview.status.value, const ThinkingStatusIdle());
 
       await preview.sendUIAction(
         const AIUIAction(

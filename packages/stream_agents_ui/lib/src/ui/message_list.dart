@@ -663,7 +663,7 @@ class _MessageListState extends State<MessageList> {
 
     final latestTurn = turns.last;
     final latestHasVisibleAssistant = latestTurn.replies.any((r) => r.hasVisibleContent);
-    final showThinking = status.isAnswering && !latestHasVisibleAssistant && widget.footer == null;
+    final showThinking = status.isBusy && !latestHasVisibleAssistant && widget.footer == null;
 
     final anchorIndex = turns.indexWhere((t) => t.id == _anchorTurnId);
     final split = anchorIndex < 0 ? 0 : anchorIndex;
@@ -744,7 +744,7 @@ class _MessageListState extends State<MessageList> {
                         isLatest: isLatest,
                         minLatestHeight: minLatestHeight,
                         showThinkingIndicator: showThinking,
-                        isAnswering: status.isAnswering,
+                        isAnswering: status.isBusy,
                         footer: isLatest ? widget.footer : null,
                       );
                     },

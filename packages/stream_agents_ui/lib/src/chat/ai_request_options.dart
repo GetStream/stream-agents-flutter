@@ -252,6 +252,7 @@ final class AIPendingMessage {
 }
 
 /// High-level turn status of a conversation with an agent.
+@Deprecated('Use ThinkingStatus instead.')
 enum AIConversationStatus {
   /// Idle and ready for the next message.
   ready,
