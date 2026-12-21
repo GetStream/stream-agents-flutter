@@ -75,8 +75,6 @@ abstract base class OpenUIComponentScope {
 
   /// The prop [name] when it is a string, or `null` otherwise, so a number or
   /// a boolean reads as `null`. [text] reads those as text too.
-  ///
-  /// A2UI's `A2UIComponentScope.string` differs: it reads as [text] does.
   String? string(String name);
 
   /// The prop [name] as the text it reads as, or `null` when it is missing or
