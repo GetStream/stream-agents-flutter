@@ -276,7 +276,6 @@ void main() {
   });
 }
 
-// Shows [program] drawn with [library].
 Future<TestReply> _pump(WidgetTester tester, OpenUILibrary library, String program, {bool isStreaming = false}) {
   return pumpReply(tester, program, library: library, isStreaming: isStreaming);
 }

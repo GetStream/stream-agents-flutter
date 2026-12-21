@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../openui_test_reply.dart';
@@ -27,7 +26,7 @@ Future<void> _update(WidgetTester tester, TestReply reply, String program, {bool
 Future<void> _showAgain(WidgetTester tester, TestReply reply) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
-    testApp(AIUIView(host: reply.host, document: reply.document, messageId: TestReply.messageId)),
+    testApp(reply.view()),
   );
 }
 
@@ -79,7 +78,7 @@ void main() {
           child: testApp(
             Directionality(
               textDirection: TextDirection.rtl,
-              child: AIUIView(host: reply.host, document: reply.document, messageId: TestReply.messageId),
+              child: reply.view(),
             ),
           ),
         ),
@@ -630,6 +629,7 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))]), Tex
       await tester.pump();
 
       expect(reply.actions.single.label, 'And Rome?');
+      expect(reply.actions.single.payload.containsKey('message'), isFalse);
     });
 
     testWidgets('nothing runs while the reply streams', (tester) async {

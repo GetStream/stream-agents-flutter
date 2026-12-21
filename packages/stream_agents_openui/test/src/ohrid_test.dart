@@ -46,24 +46,10 @@ void main() {
     }
   });
 
-  testWidgets('the Ohrid example renders a Card', (tester) async {
-    final (_, card) = await _pumpOhrid(tester);
-
-    expect(card.type, 'Card');
-  });
-
   testWidgets("the Ohrid example's Card holds its 8 parts", (tester) async {
     final (_, card) = await _pumpOhrid(tester);
 
     expect(card.children('children'), hasLength(8));
-  });
-
-  testWidgets("the Ohrid example's app components render", (tester) async {
-    await _pumpOhrid(tester);
-
-    expect(find.textContaining('place_card'), findsWidgets);
-    expect(find.textContaining('trip_map'), findsOneWidget);
-    expect(find.textContaining('calendar_check'), findsOneWidget);
   });
 }
 

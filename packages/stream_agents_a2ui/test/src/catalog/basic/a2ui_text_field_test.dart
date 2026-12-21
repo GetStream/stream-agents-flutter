@@ -1,26 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
 
 void main() {
   testWidgets('typing writes the text to the data model', (tester) async {
-    final surface = await _pumpField(tester);
+    final surface = await pumpWithSend(tester, [_field(id: 'name')]);
 
     await tester.enterText(find.byType(TextField), 'Ada');
 
-    expect(await _dataModel(tester, surface), {'name': 'Ada'});
+    expect(await sentDataModel(tester, surface), {'name': 'Ada'});
   });
 
   testWidgets('a field keeps a leading space the person types', (tester) async {
-    final surface = await _pumpField(tester);
+    final surface = await pumpWithSend(tester, [_field(id: 'name')]);
 
     await tester.enterText(find.byType(TextField), ' Ada');
 
-    expect(await _dataModel(tester, surface), {'name': ' Ada'});
+    expect(await sentDataModel(tester, surface), {'name': ' Ada'});
   });
 
   testWidgets("a field doesn't capitalize what the person types", (tester) async {
@@ -36,22 +35,12 @@ void main() {
   });
 
   testWidgets('a field shows in a surface with no Material around it', (tester) async {
-    final host = AIUIHost(renderers: [const A2UIRenderer()], send: (action) async {});
-    addTearDown(host.dispose);
-    final document = AIUIPart(
-      format: AIUIFormat.a2ui,
-      version: A2UIRenderer.version,
-      isStreaming: false,
-      content: createSurface([_field()]),
-    );
-    host.receive([
-      AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
-    ]);
+    final surface = await pumpSurface(tester, components: [_field()]);
 
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(extensions: [StreamTheme.light()]),
-        home: AIUIView(host: host, document: document, messageId: 'reply'),
+        home: surface.view(),
       ),
     );
 
@@ -99,14 +88,11 @@ void main() {
   });
 
   testWidgets("a field whose value is written as text doesn't write to the data model", (tester) async {
-    final surface = await _pumpField(
-      tester,
-      field: _field(id: 'name', value: 'Fixed'),
-    );
+    final surface = await pumpWithSend(tester, [_field(id: 'name', value: 'Fixed')]);
 
     await tester.enterText(find.byType(TextField), 'Changed');
 
-    expect(await _dataModel(tester, surface), isEmpty);
+    expect(await sentDataModel(tester, surface), isEmpty);
   });
 
   testWidgets('a change from elsewhere shows in a field nobody is typing in', (tester) async {
@@ -349,8 +335,9 @@ void main() {
   });
 
   testWidgets("typing into the app's text input through its props' controller writes the value", (tester) async {
-    final surface = await _pumpField(
+    final surface = await pumpWithSend(
       tester,
+      [_field(id: 'name')],
       builders: StreamComponentBuilders(
         textInput: (context, props) => Material(
           child: TextField(controller: props.controller, onChanged: props.onChanged),
@@ -360,13 +347,14 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Ada');
 
-    expect(await _dataModel(tester, surface), {'name': 'Ada'});
+    expect(await sentDataModel(tester, surface), {'name': 'Ada'});
   });
 
   testWidgets("the app's text input writes the value through its props' onChanged", (tester) async {
     late StreamTextInputProps props;
-    final surface = await _pumpField(
+    final surface = await pumpWithSend(
       tester,
+      [_field(id: 'name')],
       builders: StreamComponentBuilders(
         textInput: (context, value) {
           props = value;
@@ -377,7 +365,7 @@ void main() {
 
     props.onChanged!('Ada');
 
-    expect(await _dataModel(tester, surface), {'name': 'Ada'});
+    expect(await sentDataModel(tester, surface), {'name': 'Ada'});
   });
 
   testWidgets("the app's text input is read-only when the field's value isn't bound", (tester) async {
@@ -520,44 +508,4 @@ Map<String, Object?> _field({
     'checks': ?checks,
     'accessibility': ?accessibility,
   };
-}
-
-// Shows [field], or a field bound to `/name`, above a button labelled Send
-// that sends the surface's data model.
-Future<TestSurface> _pumpField(
-  WidgetTester tester, {
-  Map<String, Object?>? field,
-  StreamComponentBuilders? builders,
-}) {
-  return pumpSurface(
-    tester,
-    messages: [
-      createSurface(
-        [
-          ...inColumn([
-            field ?? _field(id: 'name'),
-            {
-              'id': 'send',
-              'component': 'Button',
-              'child': 'sendLabel',
-              'action': {
-                'event': {'name': 'send'},
-              },
-            },
-          ]),
-          {'id': 'sendLabel', 'component': 'Text', 'text': 'Send'},
-        ],
-        sendDataModel: true,
-      ),
-    ],
-    builders: builders,
-  );
-}
-
-// The data model of the surface [_pumpField] showed, as a tap on Send sends
-// it.
-Future<Object?> _dataModel(WidgetTester tester, TestSurface surface) async {
-  await tester.tap(find.text('Send'));
-  await tester.pump();
-  return surface.actions.last.payload['dataModel'];
 }

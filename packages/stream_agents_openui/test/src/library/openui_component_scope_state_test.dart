@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../openui_test_reply.dart';
 
@@ -107,7 +106,7 @@ void main() {
 
     captured.stateField('n').set('later');
     await tester.pumpWidget(
-      testApp(AIUIView(host: reply.host, document: reply.document, messageId: TestReply.messageId)),
+      testApp(reply.view()),
     );
     await tester.tap(find.text('Go'));
     await tester.pump();
@@ -157,20 +156,33 @@ void main() {
     expect(scope.stringList('value'), isEmpty);
   });
 
-  testWidgets('OpenUIStateField.set writes JSON', (tester) async {
+  testWidgets('OpenUIStateField.set writes JSON, which the form sends', (tester) async {
     late OpenUIComponentScope input;
     final library = OpenUILibrary.standard.replacing('Input', (context, scope) {
       input = scope;
       return const SizedBox();
     });
-    await _pump(tester, 'root = Stack([Input("n")])', library: library);
+    final reply = await _pump(
+      tester,
+      'root = Stack([Form("f", Buttons([Button("Go")]), [Input("n")])])',
+      library: library,
+    );
 
     input.stateField('n').set({
       'a': [1, true, null],
     });
+    await tester.tap(find.text('Go'));
+    await tester.pump();
 
-    expect(input.stateField('n').value, {
-      'a': [1, true, null],
+    expect(reply.actions.single.payload['values'], {
+      'f': {
+        'n': {
+          'value': {
+            'a': [1, true, null],
+          },
+          'componentType': 'Input',
+        },
+      },
     });
   });
 
@@ -210,7 +222,6 @@ final _library = OpenUILibrary.standard.replacing('Input', (context, scope) {
   });
 });
 
-// Shows [program] drawn with [library], [_library] by default.
 Future<TestReply> _pump(WidgetTester tester, String program, {OpenUILibrary? library}) {
   return pumpReply(tester, program, library: library ?? _library);
 }

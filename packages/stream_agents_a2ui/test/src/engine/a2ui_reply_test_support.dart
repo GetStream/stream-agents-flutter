@@ -6,44 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
-// The message that creates surface [surfaceId] with [components] and [data].
-String surfaceMessage(
-  List<Map<String, Object?>> components, {
-  String surfaceId = 's',
-  Map<String, Object?> data = const {},
-  bool sendDataModel = false,
-}) {
-  return jsonEncode({
-    'version': '1.0',
-    'createSurface': {
-      'surfaceId': surfaceId,
-      'catalogId': A2UIRenderer.defaultCatalogId,
-      'dataModel': data,
-      if (sendDataModel) 'sendDataModel': true,
-      if (components.isNotEmpty) 'components': components,
-    },
-  });
-}
-
-// The message that adds [components] to surface [surfaceId].
-String componentsMessage(List<Map<String, Object?>> components, {String surfaceId = 's'}) {
-  return jsonEncode({
-    'version': '1.0',
-    'updateComponents': {'surfaceId': surfaceId, 'components': components},
-  });
-}
-
-// The message that deletes surface [surfaceId].
-String deleteMessage({String surfaceId = 's'}) {
-  return jsonEncode({
-    'version': '1.0',
-    'deleteSurface': {'surfaceId': surfaceId},
-  });
-}
-
 // A reply's A2UI document of [messages], one per line.
 AIUIPart a2uiDocument(List<String> messages, {bool isStreaming = false}) {
-  return AIUIPart(format: AIUIFormat.a2ui, version: '1.0', isStreaming: isStreaming, content: messages.join('\n'));
+  return AIUIPart(
+    format: AIUIFormat.a2ui,
+    version: A2UIRenderer.version,
+    isStreaming: isStreaming,
+    content: messages.join('\n'),
+  );
 }
 
 // A button `go` saying [text], whose action names [event].
@@ -67,8 +37,8 @@ List<Map<String, Object?>> buttonSaying(
 }
 
 // An agent's reply whose UI is [uiDocument].
-final class TestReply {
-  TestReply(this.id, this.uiDocument);
+final class HarnessReply {
+  HarnessReply(this.id, this.uiDocument);
 
   final String id;
 
@@ -84,7 +54,7 @@ final class TestReply {
 
 // Passes the UI of [replies] to [host], as a conversation does when they
 // change.
-void receiveReplies(AIUIHost host, List<TestReply> replies) =>
+void receiveReplies(AIUIHost host, List<HarnessReply> replies) =>
     host.receive([for (final reply in replies) reply.message]);
 
 // What one of the app's tools answered: an output, or why it failed.
@@ -128,8 +98,8 @@ abstract class TestHostTool {
 
 // One of the app's tools, which records the arguments of each run. One that
 // [holds] answers only when the test completes [pending].
-final class TestTool extends TestHostTool {
-  TestTool(this.name, {this.isReadOnly = true, this.output, this.holds = false});
+final class HarnessTool extends TestHostTool {
+  HarnessTool(this.name, {this.isReadOnly = true, this.output, this.holds = false});
 
   @override
   final String name;
@@ -180,7 +150,7 @@ final class ReplyHarness {
   final errors = <(A2UIError, String)>[];
 
   // Passes the UI of [replies] to the host.
-  void receive(List<TestReply> replies) => receiveReplies(host, replies);
+  void receive(List<HarnessReply> replies) => receiveReplies(host, replies);
 }
 
 // Shows [replies] through a host with [renderer]'s format, the way a
@@ -189,7 +159,7 @@ final class ReplyHarness {
 // when the test ends.
 Future<ReplyHarness> pumpReplies(
   WidgetTester tester,
-  List<TestReply> replies, {
+  List<HarnessReply> replies, {
   A2UIRenderer Function(A2UIErrorHandler onError)? renderer,
   List<TestHostTool> tools = const [],
   List<AIUIComponent<Object?>> components = const [],
@@ -211,7 +181,7 @@ Future<ReplyHarness> pumpReplies(
 
 // Shows [replies] again in [harness], as a conversation does when they
 // change.
-Future<void> showReplies(WidgetTester tester, ReplyHarness harness, List<TestReply> replies) async {
+Future<void> showReplies(WidgetTester tester, ReplyHarness harness, List<HarnessReply> replies) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Material(

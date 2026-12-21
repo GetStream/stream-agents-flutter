@@ -4,7 +4,7 @@ import '../../openui_test_reply.dart';
 
 void main() {
   group('a value an action sends', () {
-    // The value [value] of the program's state reaches the app as, in the
+    // What the program's state value [value] reaches the app as, in the
     // params of a button's action.
     Future<Object?> sent(WidgetTester tester, String value) async {
       final reply = await pumpReply(
@@ -35,6 +35,19 @@ void main() {
 
     testWidgets('gives a number that is not finite as null', (tester) async {
       expect(await sent(tester, '1e400'), isNull);
+    });
+
+    testWidgets('gives NaN as null', (tester) async {
+      final reply = await pumpReply(
+        tester,
+        'n = 1e400 - 1e400\nroot = Card([TextContent("" + n), Buttons([Button("Go", {type: "custom", params: {v: n}})])])',
+      );
+      expect(find.text('NaN'), findsOneWidget);
+
+      await tester.tap(find.text('Go'));
+      await tester.pump();
+      expect((reply.actions.single.payload['params']! as Map)['v'], isNull);
+      expect((reply.actions.single.payload['params']! as Map).containsKey('v'), isTrue);
     });
 
     testWidgets('gives the whole numbers inside lists and maps as ints', (tester) async {

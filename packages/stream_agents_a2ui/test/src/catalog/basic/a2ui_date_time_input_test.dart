@@ -5,6 +5,7 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
+import 'a2ui_date_time_test_support.dart';
 
 void main() {
   testWidgets('an input shows its date in the device format', (tester) async {
@@ -87,7 +88,7 @@ void main() {
   testWidgets('picking a day writes it as a date', (tester) async {
     final surface = await pumpWithSend(tester, [_input(id: 'day')], data: {'day': '2026-10-02'});
 
-    await _pickDay(tester, '15');
+    await pickDay(tester, '15');
 
     expect((await sentDataModel(tester, surface))['day'], '2026-10-15');
   });
@@ -110,7 +111,7 @@ void main() {
       data: {'day': '2026-10-02T19:30:00+05:45'},
     );
 
-    await _pickDay(tester, '15');
+    await pickDay(tester, '15');
 
     expect(find.byType(TimePickerDialog), findsOneWidget);
   });
@@ -124,13 +125,13 @@ void main() {
       data: {'day': '2026-10-02T19:30:00+05:45'},
     );
 
-    await _pickDay(tester, '15');
+    await pickDay(tester, '15');
     await tester.tap(find.text(const DefaultMaterialLocalizations().okButtonLabel));
     await tester.pumpAndSettle();
 
     final shown = DateTime.utc(2026, 10, 2, 13, 45).toLocal();
     final picked = DateTime(2026, 10, 15, shown.hour, shown.minute);
-    expect((await sentDataModel(tester, surface))['day'], _withDeviceOffset(picked));
+    expect((await sentDataModel(tester, surface))['day'], withDeviceOffset(picked));
   });
 
   testWidgets('a date and time written in UTC shows as the same moment on the device clock', (tester) async {
@@ -155,12 +156,12 @@ void main() {
       data: {'day': '2026-10-15T08:00:00'},
     );
 
-    await _pickDay(tester, '15');
+    await pickDay(tester, '15');
     await tester.tap(find.text(const DefaultMaterialLocalizations().okButtonLabel));
     await tester.pumpAndSettle();
 
     final kept = DateTime(2026, 10, 15, 10);
-    expect((await sentDataModel(tester, surface))['day'], _withDeviceOffset(kept));
+    expect((await sentDataModel(tester, surface))['day'], withDeviceOffset(kept));
   });
 
   testWidgets('a time picked after the maximum on its day becomes the maximum', (tester) async {
@@ -170,12 +171,12 @@ void main() {
       data: {'day': '2026-10-15T19:00:00'},
     );
 
-    await _pickDay(tester, '15');
+    await pickDay(tester, '15');
     await tester.tap(find.text(const DefaultMaterialLocalizations().okButtonLabel));
     await tester.pumpAndSettle();
 
     final kept = DateTime(2026, 10, 15, 17);
-    expect((await sentDataModel(tester, surface))['day'], _withDeviceOffset(kept));
+    expect((await sentDataModel(tester, surface))['day'], withDeviceOffset(kept));
   });
 
   testWidgets('a time picked on a day before the maximum day keeps its time', (tester) async {
@@ -185,12 +186,12 @@ void main() {
       data: {'day': '2026-10-14T19:00:00'},
     );
 
-    await _pickDay(tester, '14');
+    await pickDay(tester, '14');
     await tester.tap(find.text(const DefaultMaterialLocalizations().okButtonLabel));
     await tester.pumpAndSettle();
 
     final kept = DateTime(2026, 10, 14, 19);
-    expect((await sentDataModel(tester, surface))['day'], _withDeviceOffset(kept));
+    expect((await sentDataModel(tester, surface))['day'], withDeviceOffset(kept));
   });
 
   testWidgets('a time picked before a minimum time becomes the minimum', (tester) async {
@@ -347,12 +348,12 @@ void main() {
       data: {'day': '2026-10-02T19:30:00'},
     );
 
-    await _pickDay(tester, '15');
+    await pickDay(tester, '15');
     await tester.tap(find.text(const DefaultMaterialLocalizations().okButtonLabel));
     await tester.pumpAndSettle();
 
     final picked = DateTime(2026, 10, 15, 19, 30);
-    expect((await sentDataModel(tester, surface))['day'], _withDeviceOffset(picked));
+    expect((await sentDataModel(tester, surface))['day'], withDeviceOffset(picked));
   });
 
   testWidgets("a maximum time doesn't limit the days", (tester) async {
@@ -509,22 +510,3 @@ final _frame = find
     .first;
 
 ShapeDecoration _frameOf(WidgetTester tester) => tester.widget<Container>(_frame).decoration! as ShapeDecoration;
-
-// [wall] as a date and time with the device's offset from UTC, or Z at none.
-String _withDeviceOffset(DateTime wall) {
-  String digits(int value, int width) => '$value'.padLeft(width, '0');
-  final minutes = wall.timeZoneOffset.inMinutes;
-  final offset = minutes == 0
-      ? 'Z'
-      : '${minutes < 0 ? '-' : '+'}${digits(minutes.abs() ~/ 60, 2)}:${digits(minutes.abs() % 60, 2)}';
-  return '${digits(wall.year, 4)}-${digits(wall.month, 2)}-${digits(wall.day, 2)}'
-      'T${digits(wall.hour, 2)}:${digits(wall.minute, 2)}:00$offset';
-}
-
-Future<void> _pickDay(WidgetTester tester, String day) async {
-  await tester.tap(find.byType(Icon));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(day));
-  await tester.tap(find.text(const DefaultMaterialLocalizations().okButtonLabel));
-  await tester.pumpAndSettle();
-}

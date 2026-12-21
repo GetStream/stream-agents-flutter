@@ -6,8 +6,9 @@ import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
-// A reply whose A2UI an [AIUIHost] shows, and what its UI did: the actions it
-// sent, the links it opened and the errors its renderer reported.
+// A reply whose A2UI [host] shows: its [document] as it stands, and what its
+// UI did, the actions it sent, the links it opened and the errors its
+// renderer reported.
 final class TestSurface {
   TestSurface._(this._tester, this.host, this._messages, this._isStreaming);
 
@@ -65,8 +66,6 @@ Future<TestSurface> pumpSurface(
   A2UIThemeData? theme,
   A2UIMediaUrl mediaUrl = A2UIRenderer.webUrl,
   List<AIUIComponent<Object?>> appComponents = const [],
-  List<AgentTool> tools = const [],
-  Set<String> readOnlyTools = const {},
   TextDirection direction = TextDirection.ltr,
   double width = 400,
   Brightness brightness = Brightness.light,
@@ -85,8 +84,6 @@ Future<TestSurface> pumpSurface(
       ),
     ],
     components: appComponents,
-    tools: tools,
-    readOnlyTools: readOnlyTools,
     open: (url) => surface.links.add(url),
     send: (action) async => surface.actions.add(action),
   );

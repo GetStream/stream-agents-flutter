@@ -31,8 +31,20 @@ void main() {
 
   testWidgets('an empty list of heading styles gives the defaults', (tester) async {
     await _pumpText(tester, '# Ohrid', theme: const A2UIThemeData(headings: []));
+    final sheet = _styleSheet(tester);
+    final text = _appText(tester);
 
-    expect(_styleSheet(tester).h1!.fontSize, _light.typography.fontSize.xxl);
+    expect(sheet.h1, _sameButColor(text.headingLg.copyWith(fontSize: _light.typography.fontSize.xxl)));
+    expect(
+      [sheet.h2, sheet.h3, sheet.h4, sheet.h5, sheet.h6],
+      [
+        _sameButColor(text.headingLg),
+        _sameButColor(text.headingMd),
+        _sameButColor(text.headingSm),
+        _sameButColor(text.headingSm),
+        _sameButColor(text.headingXs),
+      ],
+    );
   });
 
   testWidgets('a level 1 heading is in the first heading style', (tester) async {
@@ -313,28 +325,8 @@ Future<void> _pumpCheckedSlider(WidgetTester tester, {required String severity})
 // Shows [_cardAndSlider] under an [A2UITheme] of [data], through a renderer
 // whose own theme is [renderer].
 Future<void> _pumpUnderA2UITheme(WidgetTester tester, A2UIThemeData data, {required A2UIThemeData renderer}) async {
-  final host = AIUIHost(
-    renderers: [A2UIRenderer(theme: renderer)],
-    send: (action) async {},
-  );
-  addTearDown(host.dispose);
-  final document = AIUIPart(
-    format: AIUIFormat.a2ui,
-    version: A2UIRenderer.version,
-    isStreaming: false,
-    content: createSurface(_cardAndSlider, data: _size),
-  );
-  host.receive([
-    AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
-  ]);
-  await tester.pumpWidget(
-    surfaceApp(
-      A2UITheme(
-        data: data,
-        child: AIUIView(host: host, document: document, messageId: 'reply'),
-      ),
-    ),
-  );
+  final surface = await pumpSurface(tester, components: _cardAndSlider, data: _size, theme: renderer);
+  await tester.pumpWidget(surfaceApp(A2UITheme(data: data, child: surface.view())));
 }
 
 // The text styles of the app's Stream theme.

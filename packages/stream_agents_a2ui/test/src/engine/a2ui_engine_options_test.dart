@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
@@ -22,7 +23,7 @@ void main() {
     await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([message])),
+        HarnessReply('m1', a2uiDocument([message])),
       ],
       renderer: (onError) => A2UIRenderer(catalogId: 'acme:catalog', onError: onError),
     );
@@ -36,7 +37,7 @@ void main() {
     await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([surfaceMessage(_text)])),
+        HarnessReply('m1', a2uiDocument([createSurface(_text)])),
       ],
       renderer: (onError) => A2UIRenderer(catalog: catalog, onError: onError),
     );
@@ -45,7 +46,7 @@ void main() {
   });
 
   testWidgets("a reply's media loads through the renderer's media function", (tester) async {
-    final audio = surfaceMessage([
+    final audio = createSurface([
       {'id': 'root', 'component': 'AudioPlayer', 'url': 'https://example.com/song.mp3'},
     ]);
 
@@ -54,7 +55,7 @@ void main() {
     await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([audio])),
+        HarnessReply('m1', a2uiDocument([audio])),
       ],
       renderer: (onError) => A2UIRenderer(
         mediaUrl: (url) {
@@ -76,7 +77,7 @@ void main() {
     await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([surfaceMessage(_text)])),
+        HarnessReply('m1', a2uiDocument([createSurface(_text)])),
       ],
       renderer: (onError) => A2UIRenderer(theme: theme, onError: onError),
     );

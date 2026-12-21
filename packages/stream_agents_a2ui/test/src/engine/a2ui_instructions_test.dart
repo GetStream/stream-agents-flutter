@@ -183,6 +183,8 @@ void main() {
       );
       final catalog = _catalogLine(text, 'app');
 
+      expect(text, contains('## Catalog Guidelines'));
+      expect(text, contains("## The app's tools"));
       expect(text.indexOf('## Catalog Guidelines'), lessThan(text.indexOf("## The app's tools")));
       expect(text, endsWith('\n\n- `tool`\n\n## The catalog `app`\n\n```json\n$catalog\n```'));
     });

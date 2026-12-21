@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../a2ui_test_app.dart';
+import 'a2ui_date_time_test_support.dart';
 
 // The values a DateTimeInput writes when a person picks, and how it reads the
 // values an agent writes, seen in what it shows.
@@ -13,7 +14,7 @@ void main() {
     testWidgets('a date is written as its day', (tester) async {
       final surface = await _pumpInput(tester, '2026-09-20');
 
-      await _pickDay(tester, '25');
+      await pickDay(tester, '25');
 
       expect((await sentDataModel(tester, surface))['day'], '2026-09-25');
     });
@@ -32,17 +33,17 @@ void main() {
     testWidgets("a date and time is written with the device's offset from UTC", (tester) async {
       final surface = await _pumpInput(tester, '2026-09-20T19:30:00', enableDate: true, enableTime: true);
 
-      await _pickDay(tester, '25');
+      await pickDay(tester, '25');
       await tester.tap(find.text(_localizations.okButtonLabel));
       await tester.pumpAndSettle();
 
-      expect((await sentDataModel(tester, surface))['day'], _withDeviceOffset(DateTime(2026, 9, 25, 19, 30)));
+      expect((await sentDataModel(tester, surface))['day'], withDeviceOffset(DateTime(2026, 9, 25, 19, 30)));
     });
 
     testWidgets('a year before 1000 is written with four digits', (tester) async {
       final surface = await _pumpInput(tester, '0976-01-01', min: '0976-01-01', max: '0976-01-31');
 
-      await _pickDay(tester, '2');
+      await pickDay(tester, '2');
 
       expect((await sentDataModel(tester, surface))['day'], '0976-01-02');
     });
@@ -55,10 +56,13 @@ void main() {
       expect(find.text(_localizations.formatShortDate(DateTime(2026, 10, 2))), findsOneWidget);
     });
 
-    testWidgets('a time with seconds is read as that time', (tester) async {
-      await _pumpInput(tester, '19:00:30', enableTime: true);
+    testWidgets('a time with seconds is read as that time, and sent back with them while not edited', (
+      tester,
+    ) async {
+      final surface = await _pumpInput(tester, '19:00:30', enableTime: true);
 
       expect(find.text(_time(DateTime(1970, 1, 1, 19))), findsOneWidget);
+      expect((await sentDataModel(tester, surface))['day'], '19:00:30');
     });
 
     testWidgets('a time without seconds is read as that time', (tester) async {
@@ -73,10 +77,20 @@ void main() {
       expect(find.text(_dateAndTime(DateTime(2026, 10, 2, 19))), findsOneWidget);
     });
 
+    // In a device at UTC, a Z read as no offset at all would pass too.
     testWidgets('a date and time with Z is read at no offset', (tester) async {
-      await _pumpInput(tester, '2026-10-02T19:00:00Z', enableDate: true, enableTime: true);
-
+      final surface = await _pumpInput(tester, '2026-10-02T19:00:00Z', enableDate: true, enableTime: true);
       expect(find.text(_dateAndTime(DateTime.utc(2026, 10, 2, 19).toLocal())), findsOneWidget);
+
+      await tester.tap(find.byType(Icon));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_localizations.okButtonLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_localizations.okButtonLabel));
+      await tester.pumpAndSettle();
+
+      final sent = DateTime.parse((await sentDataModel(tester, surface))['day']! as String);
+      expect(sent.isAtSameMomentAs(DateTime.utc(2026, 10, 2, 19)), isTrue, reason: '$sent');
     });
 
     testWidgets('a date and time with an offset is read with it, at its own clock', (tester) async {
@@ -133,7 +147,8 @@ void main() {
     testWidgets("an empty text isn't read, and shows nothing", (tester) async {
       await _pumpInput(tester, '');
 
-      expect(find.text(''), findsOneWidget);
+      final field = find.ancestor(of: find.byType(Icon), matching: find.byType(Row));
+      expect(find.descendant(of: field, matching: find.text('')), findsOneWidget);
     });
   });
 
@@ -174,17 +189,6 @@ String _time(DateTime wall) => _localizations.formatTimeOfDay(TimeOfDay.fromDate
 
 String _dateAndTime(DateTime wall) => '${_localizations.formatShortDate(wall)}, ${_time(wall)}';
 
-// [wall] as a date and time with the device's offset from UTC, or Z at none.
-String _withDeviceOffset(DateTime wall) {
-  String digits(int value, int width) => '$value'.padLeft(width, '0');
-  final minutes = wall.timeZoneOffset.inMinutes;
-  final offset = minutes == 0
-      ? 'Z'
-      : '${minutes < 0 ? '-' : '+'}${digits(minutes.abs() ~/ 60, 2)}:${digits(minutes.abs() % 60, 2)}';
-  return '${digits(wall.year, 4)}-${digits(wall.month, 2)}-${digits(wall.day, 2)}'
-      'T${digits(wall.hour, 2)}:${digits(wall.minute, 2)}:00$offset';
-}
-
 // Shows an input of [value], bound to `/day`, above a Send button, on a
 // surface that sends its data model with an action.
 Future<TestSurface> _pumpInput(
@@ -195,47 +199,20 @@ Future<TestSurface> _pumpInput(
   String? min,
   String? max,
 }) {
-  return pumpSurface(
+  return pumpWithSend(
     tester,
-    messages: [
-      createSurface(
-        [
-          {
-            'id': 'root',
-            'component': 'Column',
-            'children': ['day', 'send'],
-          },
-          {
-            'id': 'day',
-            'component': 'DateTimeInput',
-            'label': 'Arrival',
-            'value': {'@path': '/day'},
-            'enableDate': ?enableDate,
-            'enableTime': ?enableTime,
-            'min': ?min,
-            'max': ?max,
-          },
-          {
-            'id': 'send',
-            'component': 'Button',
-            'child': 'send_label',
-            'action': {
-              'event': {'name': 'send'},
-            },
-          },
-          {'id': 'send_label', 'component': 'Text', 'text': 'Send'},
-        ],
-        data: {'day': value},
-        sendDataModel: true,
-      ),
+    [
+      {
+        'id': 'day',
+        'component': 'DateTimeInput',
+        'label': 'Arrival',
+        'value': {'@path': '/day'},
+        'enableDate': ?enableDate,
+        'enableTime': ?enableTime,
+        'min': ?min,
+        'max': ?max,
+      },
     ],
+    data: {'day': value},
   );
-}
-
-Future<void> _pickDay(WidgetTester tester, String day) async {
-  await tester.tap(find.byType(Icon));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(day));
-  await tester.tap(find.text(_localizations.okButtonLabel));
-  await tester.pumpAndSettle();
 }
