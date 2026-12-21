@@ -768,9 +768,6 @@ class _MessageListState extends State<MessageList> {
                 valueListenable: _endInView,
                 builder: (context, endInView, _) {
                   if (endInView) return const SizedBox.shrink();
-                  // The circle sits on the composer's top edge, not above the list's own bottom
-                  // padding too. Its 48-point tap area reaches 4 points into the composer's strip
-                  // above the field, which lets taps through.
                   return Positioned(
                     left: 0,
                     right: 0,
