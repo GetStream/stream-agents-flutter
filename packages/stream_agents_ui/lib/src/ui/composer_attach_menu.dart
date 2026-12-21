@@ -32,9 +32,9 @@ class ComposerAttachMenuItem {
 
 /// The menu the composer's `+` button opens: a card of items, its sections apart by a hairline.
 ///
-/// [sections] are listed top to bottom as they show. It fades and grows in from the corner nearest
-/// the button, its bottom start corner, or its top start corner when it [opensDown], as
-/// [animation] runs forward, and shrinks back into it as it runs in reverse. Taller than
+/// [sections] are listed top to bottom as they show. As [animation] runs forward, the menu fades
+/// and grows in from the corner nearest the button: its bottom start corner, or its top start
+/// corner when it [opensDown]. In reverse it shrinks back into that corner. Taller than
 /// [maxHeight], it scrolls.
 @internal
 class ComposerAttachMenu extends StatelessWidget {
@@ -101,7 +101,6 @@ class ComposerAttachMenu extends StatelessWidget {
       ),
     );
 
-    // With reduced motion the menu only fades.
     if (MediaQuery.disableAnimationsOf(context)) {
       return FadeTransition(opacity: animation, child: menu);
     }

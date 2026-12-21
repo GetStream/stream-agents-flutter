@@ -115,6 +115,7 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
   final _ownLink = LayerLink();
   final _ownTargetKey = GlobalKey();
   _MenuPlacement? _placement;
+  Widget? _shownMenu;
   bool _isOpen = false;
   bool _hasCamera = false;
 
@@ -127,6 +128,8 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
       vsync: this,
       duration: const Duration(milliseconds: 180),
       reverseDuration: const Duration(milliseconds: 160),
+      // With animations disabled the menu still fades, rather than vanishing in a frame.
+      animationBehavior: AnimationBehavior.preserve,
     )..addStatusListener(_hideClosedMenu);
     _menuCurve = CurvedAnimation(
       parent: _menuAnimation,
@@ -193,7 +196,6 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
       });
       return;
     }
-    // The menu stays up while it shrinks away, and is taken down once it has.
     _menuAnimation.reverse();
     HardwareKeyboard.instance.removeHandler(_handleEscape);
     setState(() => _isOpen = false);
@@ -295,36 +297,45 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
       if (_measure(context, targetKey, gap) != _placement) setState(() {});
     });
     final opensDown = placement.opensDown;
-    // While it shrinks away, the menu and its barrier take no taps, so the page under it does.
-    return IgnorePointer(
-      ignoring: !_isOpen,
-      child: Stack(
-        children: [
-          // Catches taps outside the menu, the button's too, which close it. Unlike a modal barrier
-          // it leaves the button in the semantics tree, where it reads Dismiss. Inside the field's
-          // tap region, so closing the menu leaves the focus on the field's text.
-          Positioned.fill(
-            child: TextFieldTapRegion(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: _close,
+    // While it shrinks away, the menu and its barrier take no taps, so the page under it does, and
+    // a screen reader no longer reaches its items.
+    return ExcludeSemantics(
+      excluding: !_isOpen,
+      child: IgnorePointer(
+        ignoring: !_isOpen,
+        child: Stack(
+          children: [
+            // Catches taps outside the menu, the button's too, which close it. Unlike a modal
+            // barrier it leaves the button in the semantics tree, where it reads Dismiss. Inside the
+            // field's tap region, so closing the menu leaves the focus on the field's text.
+            Positioned.fill(
+              child: TextFieldTapRegion(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: _close,
+                ),
               ),
             ),
-          ),
-          CompositedTransformFollower(
-            link: link,
-            targetAnchor:
-                (opensDown ? AlignmentDirectional.bottomStart : AlignmentDirectional.topStart)
-                    .resolve(direction),
-            followerAnchor:
-                (opensDown ? AlignmentDirectional.topStart : AlignmentDirectional.bottomStart)
-                    .resolve(direction),
-            offset: Offset(0, opensDown ? gap : -gap),
-            // Picking an item keeps focus on the field the menu belongs to.
-            child: TextFieldTapRegion(child: _buildMenu(context, placement)),
-          ),
-        ],
+            CompositedTransformFollower(
+              link: link,
+              targetAnchor:
+                  (opensDown ? AlignmentDirectional.bottomStart : AlignmentDirectional.topStart)
+                      .resolve(direction),
+              followerAnchor:
+                  (opensDown ? AlignmentDirectional.topStart : AlignmentDirectional.bottomStart)
+                      .resolve(direction),
+              offset: Offset(0, opensDown ? gap : -gap),
+              // Picking an item keeps focus on the field the menu belongs to. While it shrinks away
+              // it shows what it showed open, so a chat option picked doesn't flip its check.
+              child: TextFieldTapRegion(
+                child: _isOpen || _shownMenu == null
+                    ? _shownMenu = _buildMenu(context, placement)
+                    : _shownMenu!,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

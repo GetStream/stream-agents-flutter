@@ -119,28 +119,31 @@ void main() {
     expect(find.text('Photos'), findsNothing);
   });
 
-  testWidgets('with reduced motion the menu only fades', (tester) async {
+  testWidgets('with animations disabled the menu still fades out, without shrinking', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final composer = MessageComposerController();
     addTearDown(composer.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: child!,
-        ),
-        home: Scaffold(
-          bottomNavigationBar: MessageComposer.standalone(
-            controller: composer,
-            onSend: (_, _, _) {},
-          ),
-        ),
-      ),
-    );
+    await _pumpComposer(tester, composer);
     await _openMenu(tester);
-
     final photos = find.text('Photos');
-    expect(find.ancestor(of: photos, matching: find.byType(FadeTransition)), findsWidgets);
-    expect(find.ancestor(of: photos, matching: find.byType(ScaleTransition)), findsNothing);
+    final open = tester.getRect(photos);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+
+    expect(tester.getRect(photos), open);
+    final fades = find.ancestor(of: photos, matching: find.byType(FadeTransition));
+    final opacities = tester.widgetList<FadeTransition>(fades).map((fade) => fade.opacity.value);
+    expect(opacities, contains(inExclusiveRange(0, 1)));
+
+    await tester.pumpAndSettle();
+    expect(photos, findsNothing);
   });
 
   testWidgets('Photos asks for what the composer still takes and adds the picks', (tester) async {
