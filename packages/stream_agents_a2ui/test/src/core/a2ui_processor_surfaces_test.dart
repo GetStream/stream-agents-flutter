@@ -1,102 +1,58 @@
-import 'dart:convert';
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
+
+import '../a2ui_test_app.dart';
 
 void main() {
-  test('surfaceIds lists the surfaces in the order they were created', () {
-    final processor = _processor()..apply([_createSurface('b'), _createSurface('a')]);
+  testWidgets("a reply's surfaces show in the order they were created", (tester) async {
+    await pumpSurface(tester, messages: [_titled('b', 'Struga'), _titled('a', 'Ohrid')]);
 
-    expect(processor.surfaceIds, ['b', 'a']);
+    expect(tester.getTopLeft(find.text('Struga')).dy, lessThan(tester.getTopLeft(find.text('Ohrid')).dy));
   });
 
-  test('a deleteSurface message removes the surface', () {
-    final processor = _processor()
-      ..apply([_createSurface('plan')])
-      ..apply([_deleteSurface('plan')]);
+  testWidgets('a deleteSurface message removes the surface', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_titled('plan', 'Ohrid')], isStreaming: true);
 
-    expect(processor.surface('plan'), isNull);
+    await surface.apply([deleteSurface(surfaceId: 'plan')]);
+
+    expect(find.text('Ohrid'), findsNothing);
   });
 
-  test("surface returns null for an id the processor doesn't have", () {
-    final processor = _processor()..apply([_createSurface('plan')]);
+  testWidgets('a data update keeps the surfaces as they are', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_titled('plan', 'Ohrid')], isStreaming: true);
 
-    expect(processor.surface('other'), isNull);
+    await surface.apply([updateData('/title', 'Struga', surfaceId: 'plan')]);
+
+    expect(find.text('Ohrid'), findsOneWidget);
   });
 
-  test('surface returns the surface with the id', () {
-    final processor = _processor()..apply([_createSurface('plan')]);
+  testWidgets('a surface deleted and created again under its id shows the new one', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_titled('plan', 'Ohrid')], isStreaming: true);
 
-    expect(processor.surface('plan')!.id, 'plan');
+    await surface.apply([deleteSurface(surfaceId: 'plan'), _titled('plan', 'Struga')]);
+
+    expect(find.text('Ohrid'), findsNothing);
+    expect(find.text('Struga'), findsOneWidget);
   });
 
-  test('apply notifies once when it creates surfaces', () {
-    final processor = _processor();
-    var notified = 0;
-    processor
-      ..addListener(() => notified += 1)
-      ..apply([_createSurface('a'), _createSurface('b')]);
+  testWidgets('a surface deleted and created again under its id keeps nothing of the old one', (tester) async {
+    final field = [
+      {
+        'id': 'root',
+        'component': 'TextField',
+        'label': 'Email',
+        'value': {'@path': '/email'},
+      },
+    ];
+    final surface = await pumpSurface(tester, messages: [createSurface(field)], isStreaming: true);
+    await tester.enterText(find.byType(EditableText), 'ada@example.com');
 
-    expect(notified, 1);
-  });
+    await surface.apply([deleteSurface(), createSurface(field)]);
 
-  test("apply doesn't notify when the surfaces stay the same", () {
-    final processor = _processor()..apply([_createSurface('plan')]);
-    var notified = 0;
-    processor
-      ..addListener(() => notified += 1)
-      ..apply([_updateDataModel('plan')]);
-
-    expect(notified, 0);
-  });
-
-  test('apply notifies when it deletes a surface', () {
-    final processor = _processor()..apply([_createSurface('plan')]);
-    var notified = 0;
-    processor
-      ..addListener(() => notified += 1)
-      ..apply([_deleteSurface('plan')]);
-
-    expect(notified, 1);
-  });
-
-  test('apply notifies when a surface is deleted and created again under its id', () {
-    final processor = _processor()..apply([_createSurface('plan')]);
-    var notified = 0;
-    processor
-      ..addListener(() => notified += 1)
-      ..apply([_deleteSurface('plan'), _createSurface('plan')]);
-
-    expect(notified, 1);
-  });
-
-  test('a surface deleted and created again under its id is a new surface', () {
-    final processor = _processor()..apply([_createSurface('plan')]);
-    final before = processor.surface('plan');
-
-    processor.apply([_deleteSurface('plan'), _createSurface('plan')]);
-
-    expect(processor.surface('plan'), isNot(same(before)));
+    expect(find.text('ada@example.com'), findsNothing);
   });
 }
 
-String _createSurface(String surfaceId) => jsonEncode({
-  'version': '1.0',
-  'createSurface': {'surfaceId': surfaceId, 'catalogId': A2UICatalogs.defaultCatalogId},
-});
-
-String _deleteSurface(String surfaceId) => jsonEncode({
-  'version': '1.0',
-  'deleteSurface': {'surfaceId': surfaceId},
-});
-
-String _updateDataModel(String surfaceId) => jsonEncode({
-  'version': '1.0',
-  'updateDataModel': {'surfaceId': surfaceId, 'path': '/title', 'value': 'Ohrid'},
-});
-
-A2UIProcessor _processor() {
-  final processor = A2UIProcessor(catalogs: A2UICatalogs());
-  addTearDown(processor.dispose);
-  return processor;
-}
+String _titled(String surfaceId, String title) => createSurface([
+  {'id': 'root', 'component': 'Text', 'text': title},
+], surfaceId: surfaceId);

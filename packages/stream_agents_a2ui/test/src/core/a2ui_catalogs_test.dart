@@ -1,93 +1,87 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+
+import '../a2ui_test_app.dart';
+import 'a2ui_test_surfaces.dart';
 
 void main() {
   test("the app's catalog id is getstream.io:app-catalog by default", () {
-    expect(A2UICatalogs().catalogId, 'getstream.io:app-catalog');
+    expect(const A2UIRenderer().capabilities(const [], const [])['catalog_id'], 'getstream.io:app-catalog');
   });
 
-  test("a surface in the app's catalog gets the basic components", () {
-    final surface = _surfaceWithText(catalogs: A2UICatalogs(), catalogId: A2UICatalogs.defaultCatalogId);
+  testWidgets("a surface in the app's catalog gets the basic components", (tester) async {
+    await _pumpText(tester, catalogId: A2UIRenderer.defaultCatalogId);
 
-    expect(surface.root!.isResolved, isTrue);
+    expect(find.text('Ohrid'), findsOneWidget);
   });
 
-  test('a surface in the basic catalog gets the basic components', () {
-    final surface = _surfaceWithText(catalogs: A2UICatalogs(), catalogId: A2UICatalogs.basicCatalogId);
+  testWidgets('a surface in the basic catalog gets the basic components', (tester) async {
+    await _pumpText(tester, catalogId: A2UIRenderer.basicCatalogId);
 
-    expect(surface.root!.isResolved, isTrue);
+    expect(find.text('Ohrid'), findsOneWidget);
   });
 
-  test("a surface in an app's catalog named otherwise gets the basic components", () {
-    final surface = _surfaceWithText(
-      catalogs: A2UICatalogs(catalogId: 'acme'),
-      catalogId: 'acme',
+  testWidgets("a surface in an app's catalog named otherwise gets the basic components", (tester) async {
+    await _pumpText(tester, catalogId: 'acme', rendererCatalogId: 'acme');
+
+    expect(find.text('Ohrid'), findsOneWidget);
+  });
+
+  testWidgets("an app's catalog named like the basic catalog is the basic catalog", (tester) async {
+    final errors = await _pumpText(
+      tester,
+      catalogId: A2UIRenderer.basicCatalogId,
+      rendererCatalogId: A2UIRenderer.basicCatalogId,
     );
 
-    expect(surface.root!.isResolved, isTrue);
+    expect(find.text('Ohrid'), findsOneWidget);
+    expect(errors, isEmpty);
   });
 
-  test("an app's catalog named like the basic catalog is the basic catalog", () {
-    final surface = _surfaceWithText(
-      catalogs: A2UICatalogs(catalogId: A2UICatalogs.basicCatalogId),
-      catalogId: A2UICatalogs.basicCatalogId,
-    );
-
-    expect(surface.root!.isResolved, isTrue);
-  });
-
-  test("a surface in the app's catalog gets the basic functions", () {
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      jsonEncode({
-        'version': '1.0',
-        'createSurface': {
-          'surfaceId': 'plan',
-          'catalogId': A2UICatalogs.defaultCatalogId,
-          'dataModel': {'place': 'Ohrid'},
-          'components': [
-            {
-              'id': 'root',
-              'component': 'Text',
-              'text': {
-                '@call': 'formatString',
-                'args': {'value': r'A weekend in ${/place}'},
-              },
-            },
-          ],
+  testWidgets("a surface in the app's catalog gets the basic functions", (tester) async {
+    await pumpSurface(
+      tester,
+      data: {'place': 'Ohrid'},
+      components: [
+        {
+          'id': 'root',
+          'component': 'Text',
+          'text': {
+            '@call': 'formatString',
+            'args': {'value': r'A weekend in ${/place}'},
+          },
         },
-      }),
-    ]);
+      ],
+    );
 
-    expect(processor.surface('plan')!.root!.property('text'), 'A weekend in Ohrid');
+    expect(find.text('A weekend in Ohrid'), findsOneWidget);
   });
 
-  test('one catalogs object serves several processors', () {
-    final catalogs = A2UICatalogs();
-    final first = _surfaceWithText(catalogs: catalogs, catalogId: A2UICatalogs.defaultCatalogId);
-    final second = _surfaceWithText(catalogs: catalogs, catalogId: A2UICatalogs.defaultCatalogId);
+  testWidgets("one renderer serves several replies' surfaces", (tester) async {
+    await showReplies(tester, testHost(), {
+      'first': a2uiReply([_text('Ohrid', catalogId: A2UIRenderer.defaultCatalogId)]),
+      'second': a2uiReply([_text('Struga', catalogId: A2UIRenderer.defaultCatalogId)]),
+    });
 
-    expect(first.root!.isResolved && second.root!.isResolved, isTrue);
+    expect(find.text('Ohrid'), findsOneWidget);
+    expect(find.text('Struga'), findsOneWidget);
   });
 }
 
-A2UISurface _surfaceWithText({required A2UICatalogs catalogs, required String catalogId}) {
-  final processor = A2UIProcessor(catalogs: catalogs);
-  addTearDown(processor.dispose);
-  processor.apply([
-    jsonEncode({
-      'version': '1.0',
-      'createSurface': {
-        'surfaceId': 'plan',
-        'catalogId': catalogId,
-        'components': [
-          {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
-        ],
-      },
-    }),
-  ]);
-  return processor.surface('plan')!;
+String _text(String text, {required String catalogId}) => createSurface([
+  {'id': 'root', 'component': 'Text', 'text': text},
+], catalogId: catalogId);
+
+// Shows a surface of [catalogId] through a renderer of [rendererCatalogId],
+// and gives the problems reported.
+Future<List<A2UIError>> _pumpText(
+  WidgetTester tester, {
+  required String catalogId,
+  String rendererCatalogId = A2UIRenderer.defaultCatalogId,
+}) async {
+  final errors = <A2UIError>[];
+  await showReplies(tester, testHost(errors: errors, catalogId: rendererCatalogId), {
+    'm': a2uiReply([_text('Ohrid', catalogId: catalogId)]),
+  });
+  return errors;
 }

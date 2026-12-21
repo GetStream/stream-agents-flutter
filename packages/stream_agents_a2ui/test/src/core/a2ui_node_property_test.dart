@@ -1,162 +1,191 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_test_surfaces.dart';
 
+// What a component reads: its properties, bound or not, and its children.
 void main() {
-  test('children lists the children of a Column in order', () {
-    final root = planSurface().root!;
+  testWidgets('the children of a Column are in order', (tester) async {
+    final probe = await pumpPlan(tester, {'Column'});
 
-    expect(root.children('children').map((node) => node.id), ['title', 'pace', 'email', 'update']);
+    expect(probe['root'].children().map((child) => child.id), ['title', 'pace', 'email', 'update']);
   });
 
-  test('children is empty for a property that holds no components', () {
-    final root = planSurface().root!;
+  testWidgets('a property that holds no components has no children', (tester) async {
+    final probe = await pumpPlan(tester, {'Column'});
 
-    expect(root.children('justify'), isEmpty);
+    expect(probe['root'].children('justify'), isEmpty);
   });
 
-  test('property reads a literal value', () {
-    final title = rootChild(planSurface(), 'title');
+  testWidgets('a literal value shows as the agent wrote it', (tester) async {
+    await pumpPlan(tester, const {});
 
-    expect(title.property('text'), 'A weekend in Ohrid');
+    expect(find.text('A weekend in Ohrid'), findsOneWidget);
   });
 
-  test('property reads a bound value from the data model', () {
-    final email = rootChild(planSurface(), 'email');
+  testWidgets('a bound value shows the value of the data model', (tester) async {
+    await pumpPlan(tester, const {});
 
-    expect(email.property('value'), 'person@example.com');
+    expect(find.text('person@example.com'), findsOneWidget);
   });
 
-  test("property is null for a property the component doesn't set", () {
-    final title = rootChild(planSurface(), 'title');
+  testWidgets("a property the component doesn't set reads null", (tester) async {
+    final probe = await pumpPlan(tester, {'Text'});
 
-    expect(title.property('variant'), isNull);
+    expect(probe['title'].value('variant'), isNull);
   });
 
-  test('property is null for an action', () {
-    final update = rootChild(planSurface(), 'update');
+  testWidgets('an action reads null', (tester) async {
+    final probe = await pumpPlan(tester, {'Button'});
 
-    expect(update.property('action'), isNull);
+    expect(probe['update'].value('action'), isNull);
   });
 
-  test('property gives the components inside a value as nodes', () {
-    final tabs = _tabs().root!.property('tabs')! as List<Object?>;
+  testWidgets('a component inside a value reads as a child', (tester) async {
+    final probe = await _pumpTabs(tester);
 
-    expect(((tabs.single! as Map<String, Object?>)['child']! as A2UINode).id, 'saturday');
+    final tabs = probe['root'].value('tabs')! as List<Object?>;
+
+    expect(((tabs.single! as Map<String, Object?>)['child']! as A2UIChild).id, 'saturday');
   });
 
-  test("a value property gives can't be changed", () {
-    final tabs = _tabs().root!.property('tabs')! as List<Object?>;
+  testWidgets("a value a component reads can't be changed", (tester) async {
+    final probe = await _pumpTabs(tester);
+
+    final tabs = probe['root'].value('tabs')! as List<Object?>;
 
     expect(() => tabs.add(null), throwsUnsupportedError);
   });
 
-  test("an object inside a value property gives can't be changed", () {
-    final tabs = _tabs().root!.property('tabs')! as List<Object?>;
+  testWidgets("an object inside a value a component reads can't be changed", (tester) async {
+    final probe = await _pumpTabs(tester);
+
+    final tabs = probe['root'].value('tabs')! as List<Object?>;
 
     expect(() => (tabs.single! as Map<String, Object?>)['title'] = 'Sunday', throwsUnsupportedError);
   });
 
-  test('a bound property follows a change to the data model', () {
-    final surface = planSurface();
-    final email = rootChild(surface, 'email');
+  testWidgets("a bound value follows the agent's change to the data model", (tester) async {
+    final surface = await pumpSurface(tester, components: planComponents, data: planData, isStreaming: true);
 
-    surface.write('/email', 'other@example.com');
+    await surface.apply([updateData('/pace/0', 'packed')]);
 
-    expect(email.property('value'), 'other@example.com');
+    expect(find.text('packed'), findsOneWidget);
   });
 
-  test('a node notifies when a value it is bound to changes', () {
-    final surface = planSurface();
-    final email = rootChild(surface, 'email');
-    var notified = 0;
-    email.addListener(() => notified += 1);
+  testWidgets('a bound value follows what a person enters for it', (tester) async {
+    await pumpSurface(
+      tester,
+      components: inColumn([
+        {
+          'id': 'field',
+          'component': 'TextField',
+          'label': 'Email',
+          'value': {'@path': '/email'},
+        },
+        {
+          'id': 'echo',
+          'component': 'Text',
+          'text': {
+            '@call': 'formatString',
+            'args': {'value': r'Sent to ${/email}'},
+          },
+        },
+      ]),
+      data: planData,
+    );
 
-    surface.write('/email', 'other@example.com');
+    await tester.enterText(find.byType(EditableText), 'other@example.com');
+    await tester.pump();
 
-    expect(notified, 1);
+    expect(find.text('Sent to other@example.com'), findsOneWidget);
   });
 
-  test('a node notifies when a child that was on its way arrives', () {
-    final processor = testProcessor()
-      ..apply([
-        createPlanSurface(),
-        updatePlanComponents(
-          components: [
-            {'id': 'root', 'component': 'Card', 'child': 'later'},
-          ],
-        ),
-      ]);
-    final card = processor.surface('plan')!.root!;
-    var notified = 0;
-    card.addListener(() => notified += 1);
+  testWidgets('a child that was on its way shows once it arrives', (tester) async {
+    final surface = await pumpSurface(
+      tester,
+      components: [
+        {'id': 'root', 'component': 'Card', 'child': 'later'},
+      ],
+      isStreaming: true,
+    );
 
-    processor.apply([
-      updatePlanComponents(
-        components: [
-          {'id': 'later', 'component': 'Text', 'text': 'Arrived'},
-        ],
-      ),
+    await surface.apply([
+      updateComponents([
+        {'id': 'later', 'component': 'Text', 'text': 'Arrived'},
+      ]),
     ]);
 
-    expect(notified, 1);
+    expect(find.text('Arrived'), findsOneWidget);
   });
 
-  test('template children give one node per item, each with its own key', () {
-    final items = _placesList().root!.children('children');
+  testWidgets('template children are one child per item, each with its own key', (tester) async {
+    final probe = ScopeProbe({'List'});
 
-    expect({for (final item in items) item.key}, hasLength(2));
+    await _pumpPlaces(tester, probe.catalog);
+
+    expect({for (final child in probe['root'].children()) child.key}, hasLength(2));
   });
 
-  test('a template child reads its own item', () {
-    final items = _placesList().root!.children('children');
+  testWidgets('a template child reads its own item', (tester) async {
+    await _pumpPlaces(tester, A2UICatalog.basic);
 
-    expect(items.map((item) => item.property('text')), ['Kaneo', 'Plaošnik']);
+    expect(find.text('Kaneo'), findsOneWidget);
+    expect(find.text('Plaošnik'), findsOneWidget);
   });
 
-  test('isResolved is true for a component of the catalog', () {
-    final title = rootChild(planSurface(), 'title');
-
-    expect(title.isResolved, isTrue);
-  });
-
-  test("isResolved is false for a type the catalog doesn't have", () {
-    final surface = planSurface(
+  testWidgets("a component of a type the catalog doesn't have shows nothing, and is reported", (tester) async {
+    final surface = await pumpSurface(
+      tester,
       components: [
         {'id': 'root', 'component': 'TripMap'},
       ],
+      isStreaming: true,
     );
 
-    expect(surface.root!.isResolved, isFalse);
+    expect(find.byType(Text), findsNothing);
+    expect(surface.errors.single.code, A2UIErrorCode.unknownComponentType);
   });
 
-  test('isResolved is false for a component that would hold itself', () {
-    final surface = planSurface(
+  testWidgets("a component that would hold itself isn't its own child", (tester) async {
+    final probe = ScopeProbe({'Card'});
+
+    await pumpSurface(
+      tester,
       components: [
         {'id': 'root', 'component': 'Card', 'child': 'inner'},
         {'id': 'inner', 'component': 'Card', 'child': 'inner'},
       ],
+      catalog: probe.catalog,
+      isStreaming: true,
     );
 
-    final inner = surface.root!.children('child').single;
-
-    expect(inner.children('child').single.isResolved, isFalse);
+    expect(probe['root'].child()?.id, 'inner');
+    expect(probe['inner'].child(), isNull);
   });
 
-  test("isResolved is false for a child that hasn't arrived yet", () {
-    final surface = planSurface(
+  testWidgets("a child that hasn't arrived yet isn't a child", (tester) async {
+    final probe = ScopeProbe({'Card'});
+
+    await pumpSurface(
+      tester,
       components: [
         {'id': 'root', 'component': 'Card', 'child': 'later'},
       ],
+      catalog: probe.catalog,
+      isStreaming: true,
     );
 
-    expect(surface.root!.children('child').single.isResolved, isFalse);
+    expect(probe['root'].child(), isNull);
   });
 }
 
-A2UISurface _tabs() {
-  return planSurface(
+Future<ScopeProbe> _pumpTabs(WidgetTester tester) async {
+  final probe = ScopeProbe({'Tabs'});
+  await pumpSurface(
+    tester,
     components: [
       {
         'id': 'root',
@@ -167,11 +196,14 @@ A2UISurface _tabs() {
       },
       {'id': 'saturday', 'component': 'Text', 'text': 'Kaneo'},
     ],
+    catalog: probe.catalog,
   );
+  return probe;
 }
 
-A2UISurface _placesList() {
-  return planSurface(
+Future<void> _pumpPlaces(WidgetTester tester, A2UICatalog catalog) async {
+  await pumpSurface(
+    tester,
     components: [
       {
         'id': 'root',
@@ -190,5 +222,6 @@ A2UISurface _placesList() {
         {'name': 'Plaošnik'},
       ],
     },
+    catalog: catalog,
   );
 }

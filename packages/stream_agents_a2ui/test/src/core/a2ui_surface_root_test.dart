@@ -1,81 +1,75 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_test_surfaces.dart';
 
 void main() {
-  test('root is null until the root component arrives', () {
-    final processor = testProcessor()..apply([createPlanSurface()]);
+  testWidgets('a surface shows nothing until its root component arrives', (tester) async {
+    await pumpSurface(tester, messages: [createSurface(const [], data: planData)], isStreaming: true);
 
-    expect(processor.surface('plan')!.root, isNull);
+    expect(find.byType(Text), findsNothing);
   });
 
-  test('the surface notifies when the root component arrives', () {
-    final processor = testProcessor()..apply([createPlanSurface()]);
-    var notified = 0;
-    processor.surface('plan')!.addListener(() => notified += 1);
+  testWidgets('a surface shows its root component once it arrives', (tester) async {
+    final surface = await pumpSurface(tester, messages: [createSurface(const [], data: planData)], isStreaming: true);
 
-    processor.apply([updatePlanComponents()]);
+    await surface.apply([updateComponents(planComponents)]);
 
-    expect(notified, 1);
+    expect(find.text('A weekend in Ohrid'), findsOneWidget);
   });
 
-  test('root has the id root', () {
-    final surface = planSurface();
+  testWidgets('the root is the component with the id root', (tester) async {
+    await pumpSurface(
+      tester,
+      components: [
+        {'id': 'main', 'component': 'Text', 'text': 'Not the root'},
+      ],
+      isStreaming: true,
+    );
 
-    expect(surface.root!.id, 'root');
+    expect(find.text('Not the root'), findsNothing);
   });
 
-  test("root has its component's type", () {
-    final surface = planSurface();
+  testWidgets("the root is built as its component's type", (tester) async {
+    final probe = ScopeProbe({'Column'});
 
-    expect(surface.root!.type, 'Column');
+    await pumpSurface(tester, components: planComponents, data: planData, catalog: probe.catalog);
+
+    expect(probe['root'].type, 'Column');
   });
 
-  test('root is the same node each time it is asked for', () {
-    final surface = planSurface();
+  testWidgets('a replaced root shows the replacing component', (tester) async {
+    final surface = await pumpSurface(tester, components: planComponents, data: planData, isStreaming: true);
 
-    expect(surface.root, same(surface.root));
-  });
-
-  test('the surface notifies when the root component is replaced', () {
-    final processor = testProcessor()..apply([createPlanSurface(), updatePlanComponents()]);
-    final surface = processor.surface('plan')!;
-    var notified = 0;
-    surface.addListener(() => notified += 1);
-
-    processor.apply([
-      updatePlanComponents(
-        components: [
-          {'id': 'root', 'component': 'Text', 'text': 'Replaced'},
-        ],
-      ),
+    await surface.apply([
+      updateComponents([
+        {'id': 'root', 'component': 'Text', 'text': 'Replaced'},
+      ]),
     ]);
 
-    // The core replaces a root of another type in one batch: one change.
-    expect(notified, 1);
+    expect(find.text('Replaced'), findsOneWidget);
+    expect(find.text('A weekend in Ohrid'), findsNothing);
   });
 
-  test('root is the replacing component once the root is replaced', () {
-    final processor = testProcessor()..apply([createPlanSurface(), updatePlanComponents()]);
-    final surface = processor.surface('plan')!;
+  testWidgets('a deleted surface shows nothing', (tester) async {
+    final surface = await pumpSurface(tester, components: planComponents, data: planData, isStreaming: true);
 
-    processor.apply([
-      updatePlanComponents(
-        components: [
-          {'id': 'root', 'component': 'Text', 'text': 'Replaced'},
-        ],
-      ),
-    ]);
+    await surface.apply([deleteSurface()]);
 
-    expect(surface.root!.type, 'Text');
+    expect(find.text('A weekend in Ohrid'), findsNothing);
   });
 
-  test('root is null once the surface is deleted', () {
-    final processor = testProcessor()..apply([createPlanSurface(), updatePlanComponents()]);
-    final surface = processor.surface('plan')!;
+  testWidgets('a surface whose messages change, rather than grow, shows nothing of before', (tester) async {
+    final host = testHost();
+    await showReplies(tester, host, {
+      'm': a2uiReply([createSurface(planComponents, data: planData)], isStreaming: true),
+    });
 
-    processor.apply([deletePlanSurface()]);
+    await showReplies(tester, host, {
+      'm': a2uiReply([createSurface(const [])], isStreaming: true),
+    });
 
-    expect(surface.root, isNull);
+    expect(find.text('A weekend in Ohrid'), findsNothing);
   });
 }

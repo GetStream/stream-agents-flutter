@@ -1,14 +1,12 @@
-import 'dart:convert';
-
-import 'package:a2ui_core/a2ui_core.dart' as core;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_action_event.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
-// A small trip-planning surface the node and surface tests share: a column
-// with a title, a bound text, an email field and a button whose action names
-// an event.
+import '../a2ui_test_app.dart';
+
+// A small trip-planning surface the tests share: a column with a title, a
+// bound text, an email field and a button whose action names an event.
 
 const planComponents = [
   {
@@ -50,72 +48,81 @@ const planData = {
   'email': 'person@example.com',
 };
 
-String createPlanSurface({Map<String, Object?> data = planData}) {
-  return jsonEncode({
-    'version': '1.0',
-    'createSurface': {'surfaceId': 'plan', 'catalogId': A2UICatalogs.defaultCatalogId, 'dataModel': data},
-  });
-}
-
-String updatePlanComponents({List<Map<String, Object?>> components = planComponents}) {
-  return jsonEncode({
-    'version': '1.0',
-    'updateComponents': {'surfaceId': 'plan', 'components': components},
-  });
-}
-
-String deletePlanSurface() {
-  return jsonEncode({
-    'version': '1.0',
-    'deleteSurface': {'surfaceId': 'plan'},
-  });
-}
-
-// A processor disposed when the test ends.
-A2UIProcessor testProcessor({List<A2UIActionEvent>? events, List<A2UIError>? errors}) {
-  final processor = A2UIProcessor(catalogs: A2UICatalogs(), onAction: events?.add, onError: errors?.add);
-  addTearDown(processor.dispose);
-  return processor;
-}
-
-// The plan surface with [components] and [data], from a processor disposed
-// when the test ends.
-A2UISurface planSurface({
-  List<Map<String, Object?>> components = planComponents,
-  Map<String, Object?> data = planData,
-  List<A2UIActionEvent>? events,
-  List<A2UIError>? errors,
-  A2UIProcessor? processor,
-}) {
-  final target = (processor ?? testProcessor(events: events, errors: errors))
-    ..apply([createPlanSurface(data: data), updatePlanComponents(components: components)]);
-  return target.surface('plan')!;
-}
-
-// The child with [id] of the root of [surface].
-A2UINode rootChild(A2UISurface surface, String id) {
-  return surface.root!.children('children').singleWhere((node) => node.id == id);
-}
-
-// A core whose first message fails as a fault of its own would, rather than as
-// an A2UI error, and which keeps sending actions after it is disposed.
-final class FaultyCore extends core.MessageProcessor<core.ComponentApi> {
-  FaultyCore(
-    List<core.Catalog<core.ComponentApi, core.FunctionImplementation>> catalogs,
-    void Function(core.A2uiRendererAction action) onAction,
-  ) : super(catalogs: catalogs, onAction: onAction);
-
-  bool _failed = false;
-
-  @override
-  void processMessages(Object? payload, {bool isUserActivated = false, core.ValidationConfig? validationConfig}) {
-    if (!_failed) {
-      _failed = true;
-      throw StateError('core fault');
+// The basic catalog, whose components of [types] also keep the scope they
+// were last built with, by id, so a test can read and write through it.
+final class ScopeProbe {
+  ScopeProbe(Set<String> types) {
+    var catalog = A2UICatalog.basic;
+    for (final type in types) {
+      final builder = A2UICatalog.basic[type]!;
+      catalog = catalog.replacing(type, (context, scope) {
+        scopes[scope.id] = scope;
+        return builder(context, scope);
+      });
     }
-    super.processMessages(payload, isUserActivated: isUserActivated, validationConfig: validationConfig);
+    this.catalog = catalog;
   }
 
-  @override
-  void dispose() {}
+  late final A2UICatalog catalog;
+  final scopes = <String, A2UIComponentScope>{};
+
+  A2UIComponentScope operator [](String id) => scopes[id]!;
+}
+
+// Shows the plan surface, whose components of [types] keep their scopes.
+Future<ScopeProbe> pumpPlan(WidgetTester tester, Set<String> types) async {
+  final probe = ScopeProbe(types);
+  await pumpSurface(tester, components: planComponents, data: planData, catalog: probe.catalog);
+  return probe;
+}
+
+// A reply's A2UI of [messages], one per line.
+AIUIPart a2uiReply(List<String> messages, {bool isStreaming = false}) {
+  return AIUIPart(
+    format: AIUIFormat.a2ui,
+    version: A2UIRenderer.version,
+    isStreaming: isStreaming,
+    content: messages.join('\n'),
+  );
+}
+
+// The agent's message [id] whose UI is [document].
+AIMessage replyMessage(String id, AIUIPart document) {
+  return AIMessage(id: id, role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]);
+}
+
+// Shows [replies], by message id, through [host], one below the other, as a
+// conversation does.
+Future<void> showReplies(WidgetTester tester, AIUIHost host, Map<String, AIUIPart> replies) async {
+  host.receive([for (final MapEntry(:key, :value) in replies.entries) replyMessage(key, value)]);
+  await tester.pumpWidget(
+    surfaceApp(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final MapEntry(:key, :value) in replies.entries) AIUIView(host: host, document: value, messageId: key),
+        ],
+      ),
+    ),
+  );
+}
+
+// A host of one [A2UIRenderer] whose problems go to [errors], disposed when
+// the test ends.
+AIUIHost testHost({
+  List<A2UIError>? errors,
+  String catalogId = A2UIRenderer.defaultCatalogId,
+  A2UIErrorHandler? onError,
+  Set<String> linkSchemes = AIUIHost.defaultLinkSchemes,
+  AIUILinkOpener? open,
+  List<AIUIAction>? actions,
+}) {
+  final host = AIUIHost(
+    renderers: [A2UIRenderer(catalogId: catalogId, onError: onError ?? (error, _) => errors?.add(error))],
+    linkSchemes: linkSchemes,
+    open: open ?? (_) {},
+    send: (action) async => actions?.add(action),
+  );
+  addTearDown(host.dispose);
+  return host;
 }

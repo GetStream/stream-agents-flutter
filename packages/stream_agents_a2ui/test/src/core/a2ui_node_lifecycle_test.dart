@@ -1,85 +1,83 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_test_surfaces.dart';
 
+// A component that leaves its surface's tree, read through the scope it was
+// last built with.
 void main() {
-  test('a node is disposed when its component leaves the tree', () {
-    final (:processor, :title) = _planWithTitle();
+  testWidgets('a component that leaves the tree is no longer shown', (tester) async {
+    final (:surface, probe: _) = await _pumpPlan(tester);
 
-    _dropTitle(processor);
+    await surface.apply([_onlyUnderRoot('pace')]);
 
-    expect(() => title.addListener(() {}), _throwsDisposed);
+    expect(find.text('A weekend in Ohrid'), findsNothing);
   });
 
-  test('a node is disposed when its surface is deleted', () {
-    final (:processor, :title) = _planWithTitle();
+  testWidgets('a component that left the tree reads no properties', (tester) async {
+    final (:surface, :probe) = await _pumpPlan(tester);
+    final title = probe['title'];
 
-    processor.apply([deletePlanSurface()]);
+    await surface.apply([_onlyUnderRoot('pace')]);
 
-    expect(() => title.addListener(() {}), _throwsDisposed);
+    expect(title.value('text'), isNull);
   });
 
-  test('a disposed node has no properties', () {
-    final (:processor, :title) = _planWithTitle();
+  testWidgets('a component of a deleted surface reads no properties', (tester) async {
+    final (:surface, :probe) = await _pumpPlan(tester);
+    final title = probe['title'];
 
-    _dropTitle(processor);
+    await surface.apply([deleteSurface()]);
 
-    expect(title.property('text'), isNull);
+    expect(title.value('text'), isNull);
   });
 
-  test('a disposed node has no children', () {
-    final processor = testProcessor()..apply([createPlanSurface(), updatePlanComponents()]);
-    final root = processor.surface('plan')!.root!;
+  testWidgets('a component of a deleted surface has no children', (tester) async {
+    final (:surface, :probe) = await _pumpPlan(tester);
+    final root = probe['root'];
 
-    processor.apply([deletePlanSurface()]);
+    await surface.apply([deleteSurface()]);
 
-    expect(root.children('children'), isEmpty);
+    expect(root.children(), isEmpty);
   });
 
-  test('a disposed node writes nothing', () {
-    final processor = testProcessor()..apply([createPlanSurface(), updatePlanComponents()]);
-    final surface = processor.surface('plan')!;
-    final email = rootChild(surface, 'email');
-    processor.apply([
-      updatePlanComponents(
-        components: [
-          {
-            'id': 'root',
-            'component': 'Column',
-            'children': ['title'],
-          },
-        ],
-      ),
-    ]);
+  testWidgets('a component that left the tree writes nothing', (tester) async {
+    final (:surface, :probe) = await _pumpPlan(tester);
+    final email = probe['email'];
+    await surface.apply([_onlyUnderRoot('title')]);
 
     email.write('value', 'other@example.com');
-
-    expect(surface.read('/email'), 'person@example.com');
-  });
-}
-
-({A2UIProcessor processor, A2UINode title}) _planWithTitle() {
-  final processor = testProcessor()..apply([createPlanSurface(), updatePlanComponents()]);
-  return (processor: processor, title: rootChild(processor.surface('plan')!, 'title'));
-}
-
-// Leaves only `pace` under the root, so the title's component leaves the tree.
-void _dropTitle(A2UIProcessor processor) {
-  processor.apply([
-    updatePlanComponents(
-      components: [
+    await surface.apply([
+      updateComponents([
         {
           'id': 'root',
           'component': 'Column',
-          'children': ['pace'],
+          'children': ['title', 'email'],
         },
-      ],
-    ),
-  ]);
+      ]),
+    ]);
+
+    expect(find.text('person@example.com'), findsOneWidget);
+  });
 }
 
-/// What adding a listener to a disposed notifier throws: a [FlutterError] before Flutter 3.50, a
-/// [StateError] since, where `ChangeNotifier` comes from `package:listen`.
-final _throwsDisposed = throwsA(anyOf(isA<FlutterError>(), isA<StateError>()));
+Future<({TestSurface surface, ScopeProbe probe})> _pumpPlan(WidgetTester tester) async {
+  final probe = ScopeProbe({'Column', 'Text', 'TextField'});
+  final surface = await pumpSurface(
+    tester,
+    components: planComponents,
+    data: planData,
+    catalog: probe.catalog,
+    isStreaming: true,
+  );
+  return (surface: surface, probe: probe);
+}
+
+// Leaves only the component [id] under the root.
+String _onlyUnderRoot(String id) => updateComponents([
+  {
+    'id': 'root',
+    'component': 'Column',
+    'children': [id],
+  },
+]);

@@ -1,38 +1,44 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_test_surfaces.dart';
 
 void main() {
-  test('canWrite is true for a property bound to the data model', () {
-    final email = rootChild(planSurface(), 'email');
+  testWidgets('a property bound to the data model is bound', (tester) async {
+    final probe = await pumpPlan(tester, {'TextField'});
 
-    expect(email.canWrite('value'), isTrue);
+    expect(probe['email'].isBound('value'), isTrue);
   });
 
-  test('canWrite is false for a literal property', () {
-    final title = rootChild(planSurface(), 'title');
+  testWidgets('a literal property is not bound', (tester) async {
+    final probe = await pumpPlan(tester, {'Text'});
 
-    expect(title.canWrite('text'), isFalse);
+    expect(probe['title'].isBound('text'), isFalse);
   });
 
-  test('write changes the data model path the property is bound to', () {
-    final surface = planSurface();
+  testWidgets('a write changes the data model path the property is bound to', (tester) async {
+    final probe = await pumpPlan(tester, {'TextField'});
 
-    rootChild(surface, 'email').write('value', 'other@example.com');
+    probe['email'].write('value', 'other@example.com');
+    await tester.pump();
 
-    expect(surface.read('/email'), 'other@example.com');
+    expect(find.text('other@example.com'), findsOneWidget);
   });
 
-  test("write does nothing for a property that isn't bound", () {
-    final title = rootChild(planSurface(), 'title')..write('text', 'Something else');
+  testWidgets("a write does nothing for a property that isn't bound", (tester) async {
+    final probe = await pumpPlan(tester, {'Text'});
 
-    expect(title.property('text'), 'A weekend in Ohrid');
+    probe['title'].write('text', 'Something else');
+    await tester.pump();
+
+    expect(find.text('A weekend in Ohrid'), findsOneWidget);
   });
 
-  test("write reports a path that can't be written", () {
-    final errors = <A2UIError>[];
-    final surface = planSurface(
+  testWidgets("a write to a path that can't be written is reported", (tester) async {
+    final surface = await pumpSurface(
+      tester,
       components: [
         {
           'id': 'root',
@@ -42,11 +48,11 @@ void main() {
         },
       ],
       data: {'name': 'Ana'},
-      errors: errors,
     );
 
-    surface.root!.write('value', 'Ana');
+    await tester.enterText(find.byType(EditableText), 'Ana');
+    await tester.pump();
 
-    expect(errors.single.code, A2UIErrorCode.dataError);
+    expect(surface.errors.single.code, A2UIErrorCode.dataError);
   });
 }
