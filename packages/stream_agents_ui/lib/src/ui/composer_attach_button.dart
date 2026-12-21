@@ -36,7 +36,7 @@ typedef AIAttachmentPicker =
 /// Row(
 ///   crossAxisAlignment: CrossAxisAlignment.end,
 ///   children: [
-///     MessageComposerAttachButton(controller: session.composer, enabled: session.canSend),
+///     MessageComposerAttachButton(controller: session.composer),
 ///     Expanded(child: MessageComposer(session: session, enableAttachments: false)),
 ///   ],
 /// )

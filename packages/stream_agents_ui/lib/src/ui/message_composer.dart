@@ -68,7 +68,7 @@ typedef AIComposerSendCallback =
 /// Row(
 ///   crossAxisAlignment: CrossAxisAlignment.end,
 ///   children: [
-///     MessageComposerAttachButton(controller: session.composer, enabled: session.canSend),
+///     MessageComposerAttachButton(controller: session.composer),
 ///     Expanded(child: MessageComposer(session: session, enableAttachments: false)),
 ///   ],
 /// )
@@ -201,7 +201,8 @@ class MessageComposer extends StatefulWidget {
   /// Keyboard action type. Defaults to [TextInputAction.newline].
   final TextInputAction textInputAction;
 
-  /// Optional explicit enabled override. Defaults to `session.canSend` or `true`.
+  /// Optional explicit enabled override. Defaults to `true`, and to `false` once `session` is
+  /// closed.
   final bool? enabled;
 
   /// Whether to wrap the composer in a bottom [SafeArea]. Defaults to `true`.
