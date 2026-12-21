@@ -32,14 +32,6 @@ final class AgentSessionController extends ChangeNotifier {
   /// can come back to so [close] and [dispose] call [AgentSession.detach] instead (leaving the
   /// session running on the router while still closing and deleting an unused pre-warmed lazy
   /// session).
-  ///
-  /// [lazy] waits until the person starts writing, asks something or starts voice; [sessionId]
-  /// attaches to that session, showing its history while its socket opens.
-  ///
-  /// Use [AgentSessionController.create]: `createSession: () => agents.chat(options: options)`,
-  /// `agents.agent(agent).chat(...)` or `agents.sessions.attach(sessionId, start: false)`, with
-  /// `startsImmediately: false` for [lazy]. A lazy conversation's session that was never used is
-  /// not deleted by [create]: the app deletes it after [close] if it wants it gone.
   @Deprecated('Use AgentSessionController.create.')
   AgentSessionController({
     required StreamAgents this._agents,
@@ -68,9 +60,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Opens the session [createSession] makes and follows its conversation.
   ///
-  /// [createSession] is called again when opening is retried after it threw, and when [retry]
-  /// replaces a session whose socket stopped for good: to keep the conversation then, return one
-  /// that carries on the same session, as `agents.sessions.attach(id, start: false)` makes. If
+  /// [createSession] is called again when opening is retried after it threw. If
   /// [startsImmediately] is `false`, the session opens once the person writes in [composer], asks
   /// something or starts voice, or when [open] is called. [close] and [dispose] end the session
   /// unless [closeOnDispose] is `false`, which detaches it; it is never deleted.
@@ -225,10 +215,8 @@ final class AgentSessionController extends ChangeNotifier {
   final _pendingMessage = ValueNotifier<AIPendingMessage?>(null);
   final _hasMessages = ValueNotifier<bool>(false);
   final _status = ThinkingStatusNotifier();
-  // ignore: deprecated_member_use_from_same_package, the activity kept for [activity].
+  // ignore: deprecated_member_use_from_same_package, kept for [activity].
   final _activity = ValueNotifier<AIAgentActivity?>(null);
-  // What the agent is doing about the latest question, as its session says or a preview was
-  // made with; and whether it failed to answer, until it answers again.
   ThinkingStatusThinking? _working;
   var _unanswered = false;
   final _hasOlderMessages = ValueNotifier<bool>(false);
@@ -274,8 +262,6 @@ final class AgentSessionController extends ChangeNotifier {
   var _announcedSession = false;
   var _restoringDraft = false;
   var _awaitingReply = false;
-  // A reply the person stopped, and whether the agent's activity is ignored until it answers
-  // again: the channel says both are done a moment later.
   String? _stoppedReplyId;
   var _stoppedActivity = false;
   var _stops = 0;
@@ -287,11 +273,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// The composer controller associated with this session.
   MessageComposerController get composer => _composer;
 
-  /// The [AgentSession] this controller follows: the one given to [fromSession], or the one
-  /// `createSession` made, as soon as it is made, before it is open. It stays while it fails to
-  /// open, and once its socket stopped for good until [retry] makes another; [fromSession]'s
-  /// session is never replaced. `null` before one is made, after a session the controller made
-  /// itself failed to open, and once closed.
+  /// The [AgentSession] this controller follows, from when it is made or given, before it is open.
+  /// `null` before then and once closed.
   AgentSession? get session => _closed ? null : _current;
 
   AgentSession? get _readySession => _state is SessionConnectionReady ? _current : null;
@@ -339,7 +322,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Active session id: non-null immediately for an attached session, upon open for an eager new
   /// session, or once a lazy session has been used.
-  @Deprecated('Use session?.id, with hasMessages to tell whether it is in use.')
+  @Deprecated('Use session?.id.')
   ValueListenable<String?> get activeSessionId => _activeSessionId;
 
   /// How far opening the session has got.
@@ -426,7 +409,6 @@ final class AgentSessionController extends ChangeNotifier {
     return _connect();
   }
 
-  // Opens the session, in place of one whose socket stopped for good too. One attempt at a time.
   Future<AgentSession> _connect() {
     if (_opening case final inFlight?) return inFlight;
     late final Future<AgentSession> tracked;
@@ -440,11 +422,9 @@ final class AgentSessionController extends ChangeNotifier {
   @Deprecated('Use retry, which opens again a session that failed to open or stopped.')
   Future<void> retryOpen() => retry();
 
-  /// Tries again on what failed: opens again a session that failed to open, sending the question
-  /// that waited for it, or whose socket stopped for good ([AgentSession.failure]); sends again a
-  /// question that failed to send; and loads again older messages that failed to load. An error
-  /// trying again cannot help with (`canRetry` false on [ThinkingStatusError]) is dismissed
-  /// instead. Does nothing when nothing failed, but in a preview, which then shows as open.
+  /// Tries again on what failed: opening the session, the session's socket ([AgentSession.failure]),
+  /// a question, or older messages. An error trying again cannot help with (`canRetry` false on
+  /// [ThinkingStatusError]) is dismissed instead.
   Future<void> retry() {
     if (_closed || _disposed) return Future<void>.value();
     return _retrying ??= _retryOnce().whenComplete(() => _retrying = null);
@@ -1187,7 +1167,6 @@ final class AgentSessionController extends ChangeNotifier {
     );
   }
 
-  // What [activity] says, from what the agent is doing.
   // ignore: deprecated_member_use_from_same_package, kept for [activity].
   AIAgentActivity? get _deprecatedActivity => _unanswered
       // ignore: deprecated_member_use_from_same_package, kept for [activity].

@@ -294,7 +294,11 @@ void main() {
         final unwatched = await h.agents
             .agent('support')
             .chat(options: const SessionOptions(watch: false));
-        final sync = await AIChannelSync.open(unwatched, onMessages: (_, _) {}, onAgentState: (_) {});
+        final sync = await AIChannelSync.open(
+          unwatched,
+          onMessages: (_, _) {},
+          onAgentState: (_) {},
+        );
         h.track(sync.disconnect);
         expect(sync.session, same(unwatched));
       });

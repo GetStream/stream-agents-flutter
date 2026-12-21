@@ -75,10 +75,12 @@ class AgentChat {
     return session;
   }
 
-  // A new conversation's session is in use once something asked in it or said on its call shows.
+  // A new conversation's session is in use once the person's first question reached it: one that
+  // could not be sent leaves it unused.
   void _onSessionUsed() {
     final id = controller.session?.id;
-    if (id == null || controller.messages.value.isEmpty || _used) return;
+    final asked = controller.messages.value.any((message) => message.role == MessageRole.user);
+    if (id == null || !asked || _used) return;
     _used = true;
     if (_sessionId == null) _onSessionStarted?.call(id);
   }
