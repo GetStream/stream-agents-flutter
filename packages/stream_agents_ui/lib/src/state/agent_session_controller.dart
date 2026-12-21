@@ -259,6 +259,10 @@ final class AgentSessionController extends ChangeNotifier {
   var _announcedSession = false;
   var _restoringDraft = false;
   var _awaitingReply = false;
+  // A reply the person stopped, and whether the agent's activity is ignored until it answers
+  // again: the channel says both are done a moment later.
+  String? _stoppedReplyId;
+  var _stoppedActivity = false;
   var _stops = 0;
   var _closed = false;
   var _disposed = false;
@@ -585,6 +589,13 @@ final class AgentSessionController extends ChangeNotifier {
     if (_disposed) return;
     _stops += 1;
     _awaitingReply = false;
+    if (!_isPreview) {
+      _stoppedReplyId = _messages.value
+          .where((m) => m.role == MessageRole.assistant && m.isGenerating)
+          .lastOrNull
+          ?.id;
+      _stoppedActivity = true;
+    }
     _batchUpdate(() {
       var changed = false;
       if (_set(_pendingMessage, null)) changed = true;
@@ -817,6 +828,8 @@ final class AgentSessionController extends ChangeNotifier {
     );
     _messageCountAtSubmit = _messages.value.length;
     _awaitingReply = true;
+    _stoppedReplyId = null;
+    _stoppedActivity = false;
     _batchUpdate(() => _set(_pendingMessage, pending));
     _syncDerivedState();
 
@@ -1116,6 +1129,13 @@ final class AgentSessionController extends ChangeNotifier {
       nextPending = null;
     }
 
+    if (_stoppedReplyId case final stopped?) {
+      final stillWriting = nextMessages.any((m) => m.id == stopped && m.isGenerating);
+      final newer = nextMessages.any((m) => m.id != stopped && m.isGenerating);
+      if (!stillWriting || newer) _stoppedReplyId = null;
+      if (newer) _stoppedActivity = false;
+    }
+
     // Clear awaitingReply once a reply has appeared or settled.
     final last = nextMessages.lastOrNull;
     if (_awaitingReply && last != null && last.role == MessageRole.assistant) {
@@ -1167,8 +1187,9 @@ final class AgentSessionController extends ChangeNotifier {
   void _onAgentEvent(AgentEvent event) {
     if (_disposed) return;
     if (event.kind == AgentEventKind.responding) {
-      if (_agentFailure == null) return;
+      if (_agentFailure == null && !_stoppedActivity) return;
       _agentFailure = null;
+      _stoppedActivity = false;
     } else if (const {'llm', 'sts'}.contains(event['context'])) {
       _awaitingReply = false;
       final error = event.error;
@@ -1385,11 +1406,13 @@ final class AgentSessionController extends ChangeNotifier {
     final current = _messages.value;
     for (var i = current.length - 1; i >= 0; i--) {
       final m = current[i];
-      if (m.role == MessageRole.assistant && m.isGenerating) {
+      if (m.role == MessageRole.assistant && m.isGenerating && m.id != _stoppedReplyId) {
         return const ThinkingStatusStreaming();
       }
     }
-    if (_thinkingFrom(_activity.value) case final thinking?) return thinking;
+    if (!_stoppedActivity) {
+      if (_thinkingFrom(_activity.value) case final thinking?) return thinking;
+    }
     if ((_pendingMessage.value != null && _sendError == null) || _awaitingReply) {
       return const ThinkingStatusThinking();
     }

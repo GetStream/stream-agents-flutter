@@ -1091,6 +1091,26 @@ void main() {
       await controller.close();
     });
 
+    test('Stop ends the reply at once, until the agent answers again', () async {
+      final controller = AgentSessionController.create(createSession: agents.chat);
+      addTearDown(controller.dispose);
+      await controller.open();
+      await controller.createResponse('Where is my order?');
+      router.latestSocket
+        ..send({'type': 'responding', 'turn_id': 't1'})
+        ..send({'type': 'response_delta', 'turn_id': 't1', 'text': 'It arrives'});
+      await waitUntil(() => controller.status.value == const ThinkingStatusStreaming());
+
+      await controller.interrupt();
+      expect(controller.status.value, const ThinkingStatusIdle());
+      expect(controller.composer.isGenerating, isFalse);
+
+      router.latestSocket.send({'type': 'responding', 'turn_id': 't2'});
+      await waitUntil(() => controller.status.value == const ThinkingStatusThinking());
+
+      await controller.close();
+    });
+
     test('Retry makes a new session in place of one whose socket stopped for good', () async {
       var calls = 0;
       final controller = AgentSessionController.create(
