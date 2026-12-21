@@ -201,8 +201,7 @@ class MessageComposer extends StatefulWidget {
   /// Keyboard action type. Defaults to [TextInputAction.newline].
   final TextInputAction textInputAction;
 
-  /// Optional explicit enabled override. Defaults to `true`, and to `false` once `session` is
-  /// closed or while a preview `session` connects.
+  /// Whether the composer can be written in and sent from. Defaults to `true`.
   final bool? enabled;
 
   /// Whether to wrap the composer in a bottom [SafeArea]. Defaults to `true`.
@@ -226,7 +225,7 @@ class MessageComposer extends StatefulWidget {
 class _MessageComposerState extends State<MessageComposer> {
   MessageComposerController get _composer => widget.session?.composer ?? widget.controller!;
 
-  bool get _isEnabled => widget.enabled ?? widget.session?.acceptsQuestions ?? true;
+  bool get _isEnabled => widget.enabled ?? true;
 
   late final ValueNotifier<bool> _enabledNotifier;
   late final ValueNotifier<bool> _expandedNotifier;

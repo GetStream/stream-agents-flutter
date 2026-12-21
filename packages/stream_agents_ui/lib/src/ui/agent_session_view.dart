@@ -395,8 +395,8 @@ class AgentSessionView extends StatelessWidget {
               loading: loading,
               failed: failed,
               offline: failed != null && ctrl.isOffline.value,
-              deck: suggestionCards.isNotEmpty && !hasMessages && ctrl.acceptsQuestions,
-              reopening: hasMessages && ctrl.isReopening,
+              deck: suggestionCards.isNotEmpty && !hasMessages,
+              reopening: hasMessages && ctrl.connection.value is SessionConnectionConnecting,
             );
           },
           child: messageList,
@@ -461,9 +461,7 @@ class AgentSessionView extends StatelessWidget {
             _SessionSelector<bool>(
               controller: controller,
               select: (ctrl) =>
-                  !ctrl.hasMessages.value &&
-                  ctrl.connection.value is! SessionConnectionFailed &&
-                  ctrl.acceptsQuestions,
+                  !ctrl.hasMessages.value && ctrl.connection.value is! SessionConnectionFailed,
               builder: (context, show, _) {
                 if (!show) return const SizedBox.shrink();
                 if (suggestionsBuilder case final buildSuggestions?) {
@@ -538,7 +536,7 @@ class AgentSessionView extends StatelessWidget {
         if (showReconnectingBanner)
           _SessionSelector<bool>(
             controller: controller,
-            select: (ctrl) => ctrl.showsReconnecting,
+            select: _isReconnecting,
             builder: (context, reconnecting, _) {
               if (!reconnecting) return const SizedBox.shrink();
               if (reconnectingBuilder case final buildReconnecting?) {
@@ -679,7 +677,7 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
         session.session?.failure.value != null;
     if (session.hasMessages.value) {
       _deck.collapse();
-    } else if ((!session.acceptsQuestions || openFailed) && _deck.isExpanded) {
+    } else if (openFailed && _deck.isExpanded) {
       _pickedPrompt = null;
       _deck.collapse();
     }
@@ -852,7 +850,7 @@ _Banner _bannerOf(AgentSessionController ctrl) {
       message: message,
       offline: offline || failedOffline || isOfflineError(cause),
       retryable: true,
-      dismissable: ctrl.dismissesOpenFailure,
+      dismissable: true,
     );
   }
   if (ctrl.session?.failure.value case final failure?) {
@@ -860,11 +858,25 @@ _Banner _bannerOf(AgentSessionController ctrl) {
       error: failure,
       message: null,
       offline: offline || isOfflineError(failure),
-      retryable: ctrl.replacesStopped,
+      retryable: true,
       dismissable: false,
     );
   }
   return (error: null, message: null, offline: offline, retryable: true, dismissable: false);
+}
+
+// Whether the session's socket dropped and is being opened again. A preview has no session, so
+// what it was made with stands in.
+bool _isReconnecting(AgentSessionController ctrl) {
+  final session = ctrl.session;
+  if (session == null) {
+    // ignore: deprecated_member_use_from_same_package, the preview's own.
+    return ctrl.isReconnecting.value;
+  }
+  return ctrl.connection.value is SessionConnectionReady &&
+      !session.isConnected.value &&
+      session.failure.value == null &&
+      session.state is! Ended;
 }
 
 class _SessionSelector<T> extends StatefulWidget {

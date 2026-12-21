@@ -115,7 +115,6 @@ final class AgentSessionController extends ChangeNotifier {
        _previewOnSend = null,
        _composer = composer ?? MessageComposerController() {
     _current = session;
-    _replacesStopped = false;
     _start(true);
   }
 
@@ -173,8 +172,6 @@ final class AgentSessionController extends ChangeNotifier {
               )
             : const SessionConnectionReady());
     _state = state;
-    // A preview made connecting with messages shows them opening again.
-    _reopening = true;
     _previewConnected = isConnected;
     _previewReconnecting = isReconnecting;
     _previewOffline = isOffline || (connection is SessionConnectionFailed && connection.isOffline);
@@ -282,12 +279,8 @@ final class AgentSessionController extends ChangeNotifier {
   String? _stoppedReplyId;
   var _stoppedActivity = false;
   var _stops = 0;
-  var _replacesStopped = true;
   List<AgentTool> _tools = const [];
   Future<void>? _retrying;
-  // Whether [_doOpen] runs again after the session was open or failed, rather than for the
-  // first time.
-  var _reopening = false;
   var _closed = false;
   var _disposed = false;
 
@@ -373,28 +366,6 @@ final class AgentSessionController extends ChangeNotifier {
   @internal
   bool get hasSent => _lastRequest != null;
 
-  /// Whether a question can be asked: until closed, and for a preview not while it connects.
-  @internal
-  bool get acceptsQuestions => _acceptsQuestions;
-
-  /// Whether the session's socket dropped and is being opened again, or a preview was made so.
-  @internal
-  bool get showsReconnecting => _isReconnecting.value;
-
-  /// Whether the session opens again after it was open or failed, as on [retry], rather than for
-  /// the first time.
-  @internal
-  bool get isReopening => _reopening && _state is SessionConnectionConnecting;
-
-  /// Whether [retry] can replace a session whose socket stopped for good: not the one given to
-  /// [fromSession].
-  @internal
-  bool get replacesStopped => _replacesStopped;
-
-  /// Whether [clearError] dismisses a failure to open: for every controller but a preview.
-  @internal
-  bool get dismissesOpenFailure => _clearsOpenError;
-
   /// Whether the underlying session socket is currently connected.
   @Deprecated("Use session?.isConnected: the session's socket.")
   ValueListenable<bool> get isConnected => _isConnected;
@@ -432,9 +403,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether the user can send a message right now: until [close], a question asked before the
   /// session is open waits for it.
   @Deprecated('A question can be asked until close, and waits for the session to open.')
-  bool get canSend => _acceptsQuestions;
-
-  bool get _acceptsQuestions => !_closed && (!_isPreview || _state is! SessionConnectionConnecting);
+  bool get canSend => !_closed && (!_isPreview || _state is! SessionConnectionConnecting);
 
   /// Current rating for [messageId], or `null` if unrated.
   AIMessageRating? ratingOf(String messageId) => _ratings.value[messageId];
@@ -527,7 +496,7 @@ final class AgentSessionController extends ChangeNotifier {
       } else {
         await _retryOpen();
       }
-    } else if (_sessionFailure != null && _replacesStopped) {
+    } else if (_sessionFailure != null && !_isPreview) {
       await _openAgain();
       if (unsent != null && _readySession != null) await _send(unsent);
     } else if (_sendError != null || _agentFailure != null || _loadOlderError != null) {
@@ -567,7 +536,7 @@ final class AgentSessionController extends ChangeNotifier {
   bool get canClearError =>
       _sendError != null || _agentFailure != null || _loadOlderError != null || _clearsOpenError;
 
-  bool get _clearsOpenError => _state is SessionConnectionFailed && !_isPreview;
+  bool get _clearsOpenError => _state is SessionConnectionFailed;
 
   /// Clears a failed send, taking back the question that could not be sent, the agent failing to
   /// answer, a failed load of older messages, and a failure to open, after which the next question
@@ -598,7 +567,7 @@ final class AgentSessionController extends ChangeNotifier {
     Map<String, Object?>? uiAction,
     bool isRegenerate = false,
   }) async {
-    if (_closed || _disposed || !_acceptsQuestions) return;
+    if (_closed || _disposed) return;
     final trimmed = text.trim();
     if (trimmed.isEmpty && attachments.isEmpty && uiAction == null) return;
 
@@ -630,7 +599,7 @@ final class AgentSessionController extends ChangeNotifier {
   );
 
   Future<void> _send(AIRequestContext request) async {
-    if (_closed || _disposed || !_acceptsQuestions) return;
+    if (_closed || _disposed) return;
     if (_isPreview) {
       await _performPreviewSend(request);
       return;
@@ -721,7 +690,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Re-asks the user prompt immediately preceding [reply], if one exists.
   Future<void> regenerate(AIMessage reply) async {
-    if (_closed || _disposed || !_acceptsQuestions) return;
+    if (_closed || _disposed) return;
     final current = _messages.value;
     final index = current.indexWhere((m) => m.id == reply.id);
     if (index <= 0) return;
@@ -1084,7 +1053,6 @@ final class AgentSessionController extends ChangeNotifier {
     // An earlier attempt's history, kept while it failed, gives way to this attempt's.
     _channelSync?.disconnect();
     _channelSync = null;
-    _reopening = _state is SessionConnectionReady || _state is SessionConnectionFailed;
     _state = const SessionConnectionConnecting();
     _syncOpening();
 

@@ -364,11 +364,13 @@ void main() {
       expect(find.byType(MessageComposer), findsNothing);
     });
 
-    testWidgets("a preview's failure to open offers no Dismiss", (tester) async {
+    testWidgets('a failure to open with messages on screen can be dismissed', (tester) async {
       final preview = AgentSessionController.preview(
         messages: [AIMessage(id: 'm-user', role: MessageRole.user, text: 'Hi')],
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        error: const RouterException(503, 'agent unavailable'),
+        connection: const SessionConnectionFailed(
+          message: 'agent unavailable',
+          cause: RouterException(503, 'agent unavailable'),
+        ),
       );
       addTearDown(preview.dispose);
       await tester.pumpWidget(
@@ -379,7 +381,10 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('agent unavailable'), findsOneWidget);
-      expect(find.text('Dismiss'), findsNothing);
+      await tester.tap(find.text('Dismiss'));
+      await tester.pump();
+      expect(find.textContaining('agent unavailable'), findsNothing);
+      expect(preview.connection.value, const SessionConnectionIdle());
     });
 
     testWidgets('supports preview slots, cited sources, audio attachments, SourcesRow, and '
