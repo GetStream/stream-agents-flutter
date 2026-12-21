@@ -1011,8 +1011,9 @@ final class AgentSessionController extends ChangeNotifier {
         throw const AIConversationCancelledException();
       }
 
-      _state = const SessionConnectionReady();
+      // Followed first, so an update it makes comes before the session shows as open.
       _followSession(session);
+      _state = const SessionConnectionReady();
       // One update, so what listens reads the open session, its socket and its id together.
       _batchUpdate(() {
         _applyDerivedState();
