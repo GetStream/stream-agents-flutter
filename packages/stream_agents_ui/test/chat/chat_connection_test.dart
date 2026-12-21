@@ -115,20 +115,19 @@ void main() {
     });
 
     // The network going closes the socket, rather than reading on a connection nothing comes
-    // over, and a channel asking for it meanwhile is told it is offline rather than kept waiting:
-    // the socket opens again once the network is back.
+    // over, and nothing opens it while it is gone: the socket opens again once it is back.
     test('the network going lets the socket go until it comes back', () async {
       final server = await stream.start();
       final connection = await stream.connect();
 
       stream.device.say(const NetworkLost('wifi'));
       await waitUntil(() => server.hungUp == 1 && connection.connectionId == null);
-      await expectLater(connection.connected(), throwsA(isA<StreamNetworkException>()));
+      final waiting = connection.connected();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(server.upgrades, hasLength(1));
 
       stream.device.say(const NetworkAvailable('wifi'));
-      await waitUntil(() => connection.connectionId == 'conn-2');
-      expect(await connection.connected(), 'conn-2');
+      expect(await waiting, 'conn-2');
     });
 
     // A socket that fails to open once the network is back, for a reason another attempt can get

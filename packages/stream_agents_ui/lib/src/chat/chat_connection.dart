@@ -235,10 +235,10 @@ final class ChatConnection {
     _ => null,
   };
 
-  /// The id of the open socket, once there is one, waiting while it opens, which may be until the
-  /// app comes back. A connection Stream refused for good, or that was closed, is opened again.
-  /// Throws a [StreamNetworkException] while the network is gone and the socket closed, and a
-  /// [ConfigurationException] once [dispose]d.
+  /// The id of the open socket, once there is one, waiting while it opens or, let go while the
+  /// app or the network was away, until they are back. One never opened, or that Stream refused
+  /// for good, is opened now, and throws what that fails with. Throws a [ConfigurationException]
+  /// once [dispose]d.
   Future<String> connected() async {
     while (true) {
       if (_disposed) throw letGo;
@@ -251,14 +251,9 @@ final class ChatConnection {
         // Paused, the recovery gives up when its wait ends, without a state to say so.
         case Disconnected() when _recovery.isRecovering && !_reconnection.isPaused:
           await Future.any([_ws.connectionState.firstWhere((it) => it != state), _closed.future]);
+        case Disconnected() when !_refused && _back != null:
+          await Future.any([_back!.future, _closed.future]);
         case Initialized() || Disconnected():
-          if (_offline) {
-            throw const StreamNetworkException(message: 'the network is unreachable');
-          }
-          if (_back case final back?) {
-            await Future.any([back.future, _closed.future]);
-            continue;
-          }
           return _open();
       }
     }
@@ -533,6 +528,8 @@ final class ChatConnection {
     _back?.complete();
     _back = null;
     // Opened now rather than when a wait to open it again ends, as one dropped meanwhile would.
+    // One Stream refused for good waits for a channel to ask for it.
+    if (_refused) return;
     if (_ws.connectionState.value case Initialized() || Disconnected() || Disconnecting()) {
       unawaited(_reopen());
     }

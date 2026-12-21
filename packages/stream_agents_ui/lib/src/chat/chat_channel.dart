@@ -61,8 +61,8 @@ final class ChatChannel {
   var _disposed = false;
 
   /// Watches the channel and reads its newest messages, then follows it. Throws what Stream
-  /// refused it with, a [StreamNetworkException] while the network is gone, and a
-  /// [ConfigurationException] once the connection is disposed.
+  /// refused it with, what opening the connection failed with, and a [ConfigurationException]
+  /// once the connection is disposed.
   Future<void> start() async {
     if (_subscription != null || _disposed) throw StateError('a channel starts once');
     // Subscribed before it asks, so nothing said meanwhile is missed: a single-subscription
