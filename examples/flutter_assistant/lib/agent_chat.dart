@@ -41,7 +41,6 @@ class AgentChat {
            options ?? SessionOptions(returnUrl: Assistant.returnUrl, tools: Assistant.tools) {
     controller = AgentSessionController.create(
       createSession: _openSession,
-      // A new conversation opens once it is written or talked to.
       startsImmediately: sessionId != null && (autoOpen ?? true),
       composer: composer,
       onSignIn: onSignIn ?? _signIn,
@@ -58,13 +57,13 @@ class AgentChat {
   final SessionOptions _options;
   final ValueChanged<String>? _onSessionStarted;
 
-  /// The session a new conversation opened, which it carries on if it has to be opened again,
-  /// so no second one is made and left behind.
+  // The session a new conversation opened, which it carries on if it has to be opened again,
+  // so no second one is made and left behind.
   String? _openedId;
   var _used = false;
 
-  /// Carries on the conversation's session, which shows from its channel while its socket opens,
-  /// or starts one for a new conversation.
+  // Carries on the conversation's session, which shows from its channel while its socket opens,
+  // or starts one for a new conversation.
   Future<AgentSession> _openSession() async {
     if (_sessionId ?? _openedId case final id?) {
       return _agents.sessions.attach(id, tools: _options.tools, start: false);

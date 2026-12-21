@@ -641,7 +641,7 @@ final class AIToolCallPart {
       _authorizationFailed &&
       (targetUserId == null || targetUserId!.isEmpty || userId == null || targetUserId == userId);
 
-  // How the router summarises a call whose sign-in failed or expired, for a sign-in with no status.
+  // Summaries of a call whose sign-in failed or expired, when the sign-in has no status.
   static const _authorizationFailedSummaries = {
     'The sign-in did not go through',
     'The sign-in expired',

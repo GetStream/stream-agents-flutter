@@ -60,16 +60,12 @@ final class AgentSessionController extends ChangeNotifier {
     _start(autoOpen ?? (!lazy || _sessionId != null), activeSessionId: _sessionId);
   }
 
-  /// Creates a session controller that opens the session [createSession] makes and follows its
-  /// conversation. A session returned before its socket opened is started while its history loads.
+  /// Opens the session [createSession] makes and follows its conversation.
   ///
-  /// [createSession] is called again when opening is retried after it threw.
-  ///
-  /// When [startsImmediately] is `false`, the session opens once the person starts writing in
-  /// [composer], asks something or starts voice, or when [open] is called.
-  ///
-  /// When [closeOnDispose] is `true` (the default), [close] and [dispose] end the session; `false`
-  /// detaches it instead. A session is never deleted.
+  /// [createSession] is called again when opening is retried after it threw. If
+  /// [startsImmediately] is `false`, the session opens once the person writes in [composer], asks
+  /// something or starts voice, or when [open] is called. [close] and [dispose] end the session
+  /// unless [closeOnDispose] is `false`, which detaches it; it is never deleted.
   AgentSessionController.create({
     required this._createSession,
     this._closeOnDispose = true,
@@ -90,8 +86,9 @@ final class AgentSessionController extends ChangeNotifier {
     _start(startsImmediately);
   }
 
-  /// Creates a session controller that follows [session], already open. [close] and [dispose]
-  /// detach it unless [closeOnDispose] is `true`.
+  /// Follows [session], which is already open.
+  ///
+  /// [close] and [dispose] detach it unless [closeOnDispose] is `true`.
   AgentSessionController.fromSession(
     AgentSession session, {
     bool closeOnDispose = false,
@@ -628,11 +625,10 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Launches the sign-in flow for a connector tool call via `onSignIn`.
+  /// Opens [url], the sign-in page for [toolCallId], with `onSignIn`.
   ///
-  /// Opens only the page the newest message that may ask this user ([AIMessage.canAsk]) shows for
-  /// the call, and only when it is [url]: anybody in a channel can post a step with a page of their
-  /// own under a real call's id.
+  /// Fails [toolCallId]'s sign-in instead unless the newest message that may ask this user
+  /// ([AIMessage.canAsk]) shows it waiting for a sign-in at [url].
   Future<void> connectTool(String toolCallId, String url) =>
       _authorizeTool(toolCallId, Uri.tryParse(url), retry: false);
 
@@ -671,8 +667,10 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Retries a connector sign-in that expired or failed: opens [call]'s sign-in page again while
-  /// it still waits, and otherwise asks the agent to start a new one.
+  /// Retries [call]'s connector sign-in that expired or failed.
+  ///
+  /// Opens the sign-in page again while [call] still waits for it, and otherwise asks the agent to
+  /// start a new sign-in.
   Future<void> retryToolAuthorization(AIToolCallPart call) async {
     if (_closed || _disposed) return;
     final shown = _shownAuthorizationCall(call.id, retry: true);
@@ -915,10 +913,10 @@ final class AgentSessionController extends ChangeNotifier {
 
   Future<AgentSession> _newSession() async {
     if (_makesSession) return _createSession();
+    // A bug in the app's own function, which the failure to connect on screen would hide.
     try {
       return await _createSession();
-      // A bug in the app's own function, which the failure to connect on screen would hide.
-      // ignore: avoid_catching_errors, reported and thrown on, not handled.
+      // ignore: avoid_catching_errors
     } on Error catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(
