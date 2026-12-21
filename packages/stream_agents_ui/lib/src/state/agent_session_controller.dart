@@ -1016,28 +1016,15 @@ final class AgentSessionController extends ChangeNotifier {
       _state = const SessionConnectionReady();
       // One update, so what listens reads the open session, its socket and its id together.
       _batchUpdate(() {
-        _applyDerivedState();
         if (_announcesOnOpen) _set(_activeSessionId, session.id);
+        _applyDerivedState();
         return true;
       });
       if (_announcesOnOpen) {
         _announceSession(session.id);
       }
       return session;
-    } on Object catch (error, stack) {
-      // Thrown once open, as by the app's onSessionStarted: the session stays open.
-      if (_state is SessionConnectionReady) {
-        FlutterError.reportError(
-          FlutterErrorDetails(
-            exception: error,
-            stack: stack,
-            library: 'stream_agents_ui',
-            context: ErrorDescription('once the session opened'),
-          ),
-        );
-        _syncDerivedState(forceNotify: true);
-        rethrow;
-      }
+    } on Object catch (error) {
       final unopened = _current;
       if (_closed) {
         if (unopened != null) {
@@ -1228,8 +1215,19 @@ final class AgentSessionController extends ChangeNotifier {
     final shouldNotifyCallback = !_announcedSession;
     _announcedSession = true;
     _batchUpdate(() => _set(_activeSessionId, id));
-    if (shouldNotifyCallback) {
+    if (!shouldNotifyCallback) return;
+    try {
       _onSessionStarted?.call(id);
+    } on Object catch (error, stack) {
+      // The app's own failure: it fails neither the open nor the question being sent.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'stream_agents_ui',
+          context: ErrorDescription('while calling onSessionStarted'),
+        ),
+      );
     }
   }
 

@@ -948,26 +948,30 @@ void main() {
       },
     );
 
-    test('an onSessionStarted that throws is reported, and the session stays open', () async {
-      final reported = <Object>[];
-      final onError = FlutterError.onError;
-      FlutterError.onError = (details) => reported.add(details.exception);
-      addTearDown(() => FlutterError.onError = onError);
+    test(
+      'an onSessionStarted that throws is reported, and a question asked while the session opens '
+      'is sent',
+      () async {
+        final reported = <Object>[];
+        final onError = FlutterError.onError;
+        FlutterError.onError = (details) => reported.add(details.exception);
+        addTearDown(() => FlutterError.onError = onError);
 
-      final controller = AgentSessionController(
-        agents: agents,
-        onSessionStarted: (_) => throw StateError('app bug'),
-      );
-      addTearDown(controller.dispose);
-      await waitUntil(() => reported.isNotEmpty);
+        final controller = AgentSessionController(
+          agents: agents,
+          onSessionStarted: (_) => throw StateError('app bug'),
+        );
+        addTearDown(controller.dispose);
+        await controller.createResponse('Where is my order?');
 
-      expect(reported.single, isA<StateError>());
-      expect(controller.connection.value, const SessionConnectionReady());
-      expect(controller.session, isNotNull);
-      expect(controller.error.value, isNull);
+        expect(reported.single, isA<StateError>());
+        expect(router.asked.single['text'], 'Where is my order?');
+        expect(controller.connection.value, const SessionConnectionReady());
+        expect(controller.error.value, isNull);
 
-      await controller.close();
-    });
+        await controller.close();
+      },
+    );
 
     test('Retry opens again, as it is, a session whose socket could not open', () async {
       router.refuseSockets = true;
