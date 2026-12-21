@@ -96,21 +96,13 @@ void main() {
       },
     );
 
-    testWidgets('shows errorBuilder with retry, SessionErrorState fallback, and reconnectingBuilder states', (
-      tester,
-    ) async {
+    testWidgets('shows errorBuilder with retry, and SessionErrorState without one', (tester) async {
       // Custom errorBuilder retries cleanly via preview controller without real-socket stalls.
       final failed = AgentSessionController.preview(
         // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
         isConnected: false,
         // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
         error: const RouterException(503, 'get unavailable'),
-      );
-      final reconnecting = AgentSessionController.preview(
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        isConnected: false,
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        isReconnecting: true,
       );
       final offlineFailed = AgentSessionController.preview(
         // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
@@ -123,7 +115,6 @@ void main() {
       );
       addTearDown(() {
         failed.dispose();
-        reconnecting.dispose();
         offlineFailed.dispose();
       });
 
@@ -156,24 +147,6 @@ void main() {
       expect(find.text('ReconnectingCustom'), findsNothing);
       // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
       expect(failed.isConnected.value, isTrue);
-
-      // Reconnecting controller renders reconnectingBuilder and clears on reconnect/retry.
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: AgentSessionView(
-              controller: reconnecting,
-              reconnectingBuilder: (_, _) => const Text('ReconnectingCustom'),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.text('ReconnectingCustom'), findsOneWidget);
-
-      await reconnecting.retry();
-      await tester.pump();
-      expect(find.text('ReconnectingCustom'), findsNothing);
 
       // Default SessionErrorState when no custom errorBuilder is provided.
       await tester.pumpWidget(
@@ -839,6 +812,31 @@ void main() {
         controller.dispose();
       });
     }
+
+    testWidgets('a dropped socket shows the reconnecting banner until it opens again', (
+      tester,
+    ) async {
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        controller = AgentSessionController.create(createSession: agents.chat);
+        await controller.open();
+      });
+      await show(tester, controller);
+      expect(find.text('Reconnecting…'), findsNothing);
+
+      final gate = router.socketGate = Completer<void>();
+      await tester.runAsync(() => router.latestSocket.drop());
+      await pumpUntil(tester, () => !(controller.session?.isConnected.value ?? true));
+      await tester.pump();
+      expect(find.text('Reconnecting…'), findsOneWidget);
+
+      gate.complete();
+      await pumpUntil(tester, () => controller.session?.isConnected.value ?? false);
+      await tester.pump();
+      expect(find.text('Reconnecting…'), findsNothing);
+
+      await dispose(tester, controller);
+    });
 
     testWidgets('a new conversation shows only the connecting view until it opens', (tester) async {
       late AgentSessionController controller;

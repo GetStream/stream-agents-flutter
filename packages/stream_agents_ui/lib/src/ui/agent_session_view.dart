@@ -864,15 +864,11 @@ _Banner _bannerOf(AgentSessionController ctrl) {
   return (error: null, message: null, offline: offline, retryable: true, dismissable: false);
 }
 
-// Whether the session's socket dropped and is being opened again. A preview has no session, so
-// what it was made with stands in.
+// Whether the session's socket dropped and is being opened again.
 bool _isReconnecting(AgentSessionController ctrl) {
   final session = ctrl.session;
-  if (session == null) {
-    // ignore: deprecated_member_use_from_same_package, the preview's own.
-    return ctrl.isReconnecting.value;
-  }
-  return ctrl.connection.value is SessionConnectionReady &&
+  return session != null &&
+      ctrl.connection.value is SessionConnectionReady &&
       !session.isConnected.value &&
       session.failure.value == null &&
       session.state is! Ended;

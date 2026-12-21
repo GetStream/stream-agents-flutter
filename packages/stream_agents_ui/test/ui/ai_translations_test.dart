@@ -401,8 +401,6 @@ void main() {
             ],
           ),
         ],
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        isReconnecting: true,
         composer: MessageComposerController()
           ..addAttachments([
             ComposerAttachment.fromLoader(name: 'receipt.jpg', readBytes: () async => Uint8List(0)),
@@ -558,7 +556,6 @@ void main() {
         'allow',
         'signInExpired',
         'connectTo',
-        'reconnecting',
         'connecting',
         'thinking',
         'workingOn',

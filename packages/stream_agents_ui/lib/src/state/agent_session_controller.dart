@@ -174,7 +174,8 @@ final class AgentSessionController extends ChangeNotifier {
     _connection = ValueNotifier<SessionConnectionState>(state);
     _messages.value = List<AIMessage>.unmodifiable(_previewMessages);
     _hasMessages.value = messages.isNotEmpty;
-    if (activity != null) _previewWorkingOn(activity);
+    // ignore: deprecated_member_use_from_same_package, the deprecated preview activity.
+    if (activity != null) _applyPreviewActivity(activity);
     _status.value = status == const ThinkingStatusThinking() ? _working ?? status : status;
     _activity.value = activity;
     _isConnected.value = isConnected;
@@ -1171,9 +1172,8 @@ final class AgentSessionController extends ChangeNotifier {
     _syncDerivedState();
   }
 
-  // ignore: deprecated_member_use_from_same_package, kept for [activity].
-  void _previewWorkingOn(AIAgentActivity activity) {
-    // ignore: deprecated_member_use_from_same_package, kept for [activity].
+  @Deprecated('Only for the deprecated AgentSessionController.preview activity.')
+  void _applyPreviewActivity(AIAgentActivity activity) {
     if (activity.state == AIAgentActivityState.error) {
       _unanswered = true;
       return;
@@ -1181,23 +1181,18 @@ final class AgentSessionController extends ChangeNotifier {
     _working = ThinkingStatusThinking(
       label: activity.text,
       skills: activity.skills,
-      // ignore: deprecated_member_use_from_same_package, kept for [activity].
       isWorking: activity.state == AIAgentActivityState.checkingExternalSources,
     );
   }
 
-  // ignore: deprecated_member_use_from_same_package, kept for [activity].
-  AIAgentActivity? get _deprecatedActivity => _unanswered
-      // ignore: deprecated_member_use_from_same_package, kept for [activity].
+  @Deprecated('Only for the deprecated AgentSessionController.activity.')
+  AIAgentActivity? get _currentActivity => _unanswered
       ? const AIAgentActivity(state: AIAgentActivityState.error)
       : switch (_working) {
           null => null,
-          // ignore: deprecated_member_use_from_same_package, kept for [activity].
           final working => AIAgentActivity(
             state: working.isWorking
-                // ignore: deprecated_member_use_from_same_package, kept for [activity].
                 ? AIAgentActivityState.checkingExternalSources
-                // ignore: deprecated_member_use_from_same_package, kept for [activity].
                 : AIAgentActivityState.thinking,
             text: working.label,
             skills: working.skills,
@@ -1484,7 +1479,8 @@ final class AgentSessionController extends ChangeNotifier {
     }
     _composer.setGenerating(nextStatus.isBusy);
     var changed = false;
-    if (_set(_activity, _deprecatedActivity)) changed = true;
+    // ignore: deprecated_member_use_from_same_package, kept for the deprecated activity.
+    if (_set(_activity, _currentActivity)) changed = true;
     if (_setStatus(nextStatus)) changed = true;
     if (_set(_isOpening, _computeOpening())) changed = true;
     if (_set(_isConnected, connected)) changed = true;

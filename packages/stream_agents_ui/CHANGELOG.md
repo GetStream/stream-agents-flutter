@@ -266,8 +266,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   asked until the controller is closed.
 - Deprecated `AgentSessionController.isConnected` and `isReconnecting`, the same on
   `AgentSessionSnapshot`, and the `isConnected` and `isReconnecting` parameters of
-  `AgentSessionController.preview`. Use the session's `isConnected` and `failure`; a preview, which
-  has no session, shows the reconnecting banner only through its deprecated `isReconnecting`.
+  `AgentSessionController.preview`. Use the session's `isConnected` and `failure`. A preview, which
+  has no session, no longer shows the reconnecting banner.
   `AgentSessionView`'s reconnecting banner still shows while the session's socket opens again.
 - Deprecated the unnamed `AgentSessionController` constructor. Use `AgentSessionController.create`:
   `createSession: () => agents.chat(options: options)`, `agents.agent(agent).chat(...)` or
