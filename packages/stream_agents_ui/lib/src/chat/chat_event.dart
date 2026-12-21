@@ -3,8 +3,8 @@ import 'package:stream_core/stream_core.dart';
 
 import 'channel_message.dart';
 
-/// One of a channel's events, as Stream Chat's v2 connect writes it: custom data nested under
-/// `custom`, as the message's and each attachment's.
+/// One of a channel's events, as the chat socket carries it, its message's and attachments'
+/// custom data included.
 ///
 /// The frame is kept whole, so a type this SDK does not read still decodes, and is skipped where
 /// it is handed on.

@@ -16,8 +16,8 @@ import 'session_chat.dart';
 /// Direct synchronizer between an [AgentSession] (plus its optional Stream Chat [ChatChannel])
 /// and reactive [AIMessage] snapshots owned by `AgentSessionController`.
 ///
-/// Folds [LiveReasoning], [LiveUI], upward pagination, live agent activity, and direct tool
-/// approval decisions (`shownToolCall` -> `decideShown` / `decide`).
+/// Folds [LiveUI], upward pagination, live agent activity, and direct tool approval decisions
+/// (`shownToolCall` -> `decideShown` / `decide`).
 @internal
 final class AIChannelSync {
   /// Creates an [AIChannelSync] bound to [session] and optional already-watched [_channel],

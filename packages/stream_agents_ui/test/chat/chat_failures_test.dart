@@ -36,4 +36,15 @@ void main() {
       isFalse,
     );
   });
+
+  test('the app refusing to renew the token is reported as itself, not as being offline', () {
+    const refused = RouterException(401, 'session expired');
+
+    final reported = reportingFailure(
+      const StreamAuthenticationException(message: 'could not load a token', cause: refused),
+    );
+
+    expect(reported, same(refused));
+    expect(isOfflineError(reported), isFalse);
+  });
 }

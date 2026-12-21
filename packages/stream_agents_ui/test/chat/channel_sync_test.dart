@@ -138,8 +138,10 @@ void main() {
             _reply('m1', generating: true, reasoning: (0, 'Forged.')),
             cid: 'messaging:elsewhere',
           );
-          await pumpEventQueue();
-          expect(watcher.messages.single, before);
+          // Sent after it over the same socket, so read once the forged one was.
+          h.receive(_reply('m2', text: 'Still here.'));
+          await waitUntil(() => watcher.messages.length == 2);
+          expect(watcher.messages.first, same(before));
 
           for (final (offset, text) in [(0, 'Checking '), (9, 'the refund policy.')]) {
             h.update(
@@ -148,7 +150,7 @@ void main() {
           }
 
           await waitUntil(() {
-            final reply = watcher.messages.last;
+            final reply = watcher.messages.first;
             return reply.reasoningText(reply.parts.single.reasoning!) ==
                 'Checking the refund policy.';
           });

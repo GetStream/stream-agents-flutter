@@ -124,16 +124,16 @@ final class ChatConnection {
         final String token;
         try {
           token = unused ?? await renew();
-        } on Object catch (error) {
+        } on Object catch (error, stack) {
           // Only the network failing is worth another attempt. The app refusing to give one, as
           // when its own session expired, is a refusal, which the connection says.
           final temporary =
               isOfflineError(error) ||
               error is RouterException && (error.status >= 500 || error.status == 429);
           if (!temporary) rethrow;
-          throw StreamNetworkException(
-            message: 'could not get a token for Stream Chat',
-            cause: error,
+          Error.throwWithStackTrace(
+            StreamNetworkException(message: 'could not get a token for Stream Chat', cause: error),
+            stack,
           );
         }
         unused = null;
@@ -215,7 +215,8 @@ final class ChatConnection {
   Timer? _keepAlive;
   Timer? _settling;
 
-  /// What the connection hears from here on: each socket that opens, and every event.
+  /// What the connection hears from here on: each socket that opens, every event, and Stream
+  /// refusing the connection for good.
   Stream<ChatSignal> get signals => _signals.stream;
 
   /// The id of the socket open now, or null while there is none.

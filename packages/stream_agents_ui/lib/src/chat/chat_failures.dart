@@ -9,6 +9,9 @@ import 'package:stream_core/stream_core.dart';
 /// said in its own message: its `toString` lists its fields, its status and code among them.
 @internal
 AgentsException reportingFailure(Object error) => switch (error) {
+  // The app's own refusal to give a token, such as the router refusing to renew it, is reported as
+  // itself rather than as the connection failing.
+  StreamAuthenticationException(cause: final AgentsException refused) => refused,
   StreamApiException(:final message) when message.trim().isNotEmpty => TransportException(
     error,
     description: message,

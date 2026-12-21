@@ -346,7 +346,7 @@ final class AIMessage {
            ? const {}
            : deepUnmodifiableJson(customData)! as Map<String, Object?>;
 
-  /// Creates an [AIMessage] from a Stream Chat channel [message], which asks the person to allow
+  /// Creates an [AIMessage] from a message of a Stream Chat channel, which asks the person to allow
   /// a call or to sign in only when the session's agent, [agentId], wrote it ([canAsk]).
   @internal
   AIMessage.fromMessage(
@@ -409,8 +409,8 @@ final class AIMessage {
   /// carries a tool call step, so a custom feed passes `false` for one the agent did not write.
   final bool canAsk;
 
-  /// The id of the user who wrote the message in Stream Chat, empty for an incognito turn or a
-  /// message built directly.
+  /// The id of the user who wrote the message in Stream Chat, empty for an incognito turn and
+  /// unless given for a message built directly.
   final String authorId;
 
   final LiveReasoning? _reasoning;

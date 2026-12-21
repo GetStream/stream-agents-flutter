@@ -144,7 +144,7 @@ final class ChannelAttachment {
   ChannelAttachment({required this.type, Map<String, Object?> payload = const {}})
     : payload = deepUnmodifiableJson(payload)! as Map<String, Object?>;
 
-  /// Reads one attachment of a message: its `custom` merged in, its own fields winning.
+  /// Reads one attachment of a message, its custom data merged in and its own fields winning.
   factory ChannelAttachment.fromJson(Map<String, Object?> json) {
     final fields = {...json};
     final type = fields.remove('type');

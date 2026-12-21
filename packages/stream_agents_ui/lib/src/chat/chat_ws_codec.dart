@@ -5,12 +5,11 @@ import 'package:stream_core/stream_core.dart';
 
 import 'chat_event.dart';
 
-/// Encodes what the chat socket sends and decodes what Stream Chat's v2 connect writes.
+/// Encodes what the chat socket sends and decodes what Stream Chat writes to it.
 ///
-/// `connection.ok` and `health.check` are [HealthCheckFrame]s, which keep the socket alive and,
-/// the first time, open it; `connection.error` is a [ConnectionErrorFrame]; anything else with a
-/// type is a [ChatEvent]. A frame that is not a JSON object with a type throws, and the socket
-/// drops it.
+/// Stream's health checks are [HealthCheckFrame]s, which keep the socket alive and, the first
+/// time, open it; its refusal is a [ConnectionErrorFrame]; anything else with a type is a
+/// [ChatEvent]. A frame that is not a JSON object with a type throws, and the socket drops it.
 @internal
 final class ChatWsCodec implements WebSocketMessageCodec<WsEvent, WsRequest> {
   /// Creates a [ChatWsCodec].

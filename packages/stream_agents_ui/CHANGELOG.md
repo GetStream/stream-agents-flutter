@@ -247,7 +247,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
 - Link previews Stream adds to a message's text are no longer shown as attachments.
 - A message Stream marks shadowed (its author is shadow banned) is left out of the conversation,
-  as a deleted one is, and a message of type `deleted` counts as deleted.
+  as a deleted one is, and a message Stream marks deleted in any way counts as deleted.
 - A conversation whose Stream Chat channel stops following it, as when Stream refuses the user's
   token for good or watching it keeps failing, shows as `AgentSessionController.error`, and
   `retry()` opens the channel again. Watching it again clears the error once it succeeds.

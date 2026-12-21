@@ -14,8 +14,8 @@ import 'chat_connection.dart';
 /// it, so an update that arrives while a query is answered is applied after what the query says.
 /// Each time the connection's socket opens again, the channel is watched with it and its newest
 /// messages read again. When Stream fails that, the channel waits to ask again without holding up
-/// the read: a socket that opens meanwhile is watched at once. The last channel following a
-/// channel to go stops watching it ([ChatConnection.leave]).
+/// the read: a socket that opens meanwhile is watched at once. Once the last [ChatChannel]
+/// following a Stream channel goes, Stream stops sending its events ([ChatConnection.leave]).
 @internal
 final class ChatChannel {
   /// Creates a [ChatChannel] for [cid], to be watched over [connection] once [start]ed, waiting
@@ -61,7 +61,8 @@ final class ChatChannel {
   var _disposed = false;
 
   /// Watches the channel and reads its newest messages, then follows it. Throws what Stream
-  /// refused it with.
+  /// refused it with, a [StreamNetworkException] while the network is gone, and a
+  /// [ConfigurationException] once the connection is disposed.
   Future<void> start() async {
     if (_subscription != null || _disposed) throw StateError('a channel starts once');
     // Subscribed before it asks, so nothing said meanwhile is missed: a single-subscription
@@ -95,7 +96,7 @@ final class ChatChannel {
     if (_disposed) return;
     _disposed = true;
     _reminder?.cancel();
-    // Only a channel that started follows the channel, and so leaves it.
+    // Only a ChatChannel that started joined the connection, and so leaves it.
     if (_subscription != null) _connection.leave(cid);
     unawaited(_subscription?.cancel());
     _subscription = null;
