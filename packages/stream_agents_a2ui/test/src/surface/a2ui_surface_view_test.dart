@@ -8,14 +8,14 @@ import '../a2ui_test_app.dart';
 
 void main() {
   testWidgets('a surface shows in an app with no Stream theme of its own', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: _reply()));
+    await tester.pumpWidget(MaterialApp(home: await _reply(tester)));
 
     expect(tester.takeException(), isNull);
     expect(find.text('Ohrid'), findsOneWidget);
   });
 
   testWidgets("a surface takes the app's colors again when the app switches from light to dark", (tester) async {
-    final reply = _reply();
+    final reply = await _reply(tester);
     Widget app(Brightness brightness) => surfaceApp(reply, brightness: brightness);
     Color? color() => DefaultTextStyle.of(tester.element(find.text('Ohrid'))).style.color;
 
@@ -40,7 +40,7 @@ void main() {
   });
 
   testWidgets('a surface shows its root once it arrives', (tester) async {
-    final surface = await pumpSurface(tester, components: const []);
+    final surface = await pumpSurface(tester, components: const [], isStreaming: true);
 
     await surface.apply([
       updateComponents([
@@ -199,10 +199,11 @@ void main() {
   });
 
   testWidgets('an A2UITheme above the surface is used', (tester) async {
+    final reply = await _reply(tester);
     await tester.pumpWidget(
       A2UITheme(
         data: const A2UIThemeData(text: Color(0xFF654321)),
-        child: surfaceApp(_reply()),
+        child: surfaceApp(reply),
       ),
     );
 
@@ -236,31 +237,22 @@ void main() {
       ],
     );
 
-    await surface.apply([_deleteSurface]);
+    await surface.apply([deleteSurface()]);
     await tester.pump();
 
     expect(find.text('Ohrid'), findsNothing);
   });
 }
 
-const _deleteSurface = '{"version": "1.0", "deleteSurface": {"surfaceId": "s"}}';
-
-// The reply showing a surface with the text `Ohrid`, through a host the test
-// disposes.
-AIUIView _reply() {
-  final host = AIUIHost(renderers: [const A2UIRenderer()], send: (_) async {});
-  addTearDown(host.dispose);
-  final document = AIUIPart(
-    format: AIUIFormat.a2ui,
-    version: A2UIRenderer.version,
-    content: createSurface([
+// Shows a reply of a surface with the text `Ohrid`, and gives its view.
+Future<AIUIView> _reply(WidgetTester tester) async {
+  final surface = await pumpSurface(
+    tester,
+    components: [
       {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
-    ]),
+    ],
   );
-  host.receive([
-    AIMessage(id: 'm1', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
-  ]);
-  return AIUIView(host: host, document: document, messageId: 'm1');
+  return surface.view();
 }
 
 Color? _colorOf(WidgetTester tester, String text) {

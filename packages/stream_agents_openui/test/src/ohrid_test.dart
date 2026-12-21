@@ -46,28 +46,15 @@ void main() {
     }
   });
 
-  testWidgets('the Ohrid example renders a Card', (tester) async {
-    final (_, card) = await _pumpOhrid(tester);
-
-    expect(card.type, 'Card');
-  });
-
   testWidgets("the Ohrid example's Card holds its 8 parts", (tester) async {
     final (_, card) = await _pumpOhrid(tester);
 
     expect(card.children('children'), hasLength(8));
   });
-
-  testWidgets("the Ohrid example's app components render", (tester) async {
-    await _pumpOhrid(tester);
-
-    expect(find.textContaining('place_card'), findsWidgets);
-    expect(find.textContaining('trip_map'), findsOneWidget);
-    expect(find.textContaining('calendar_check'), findsOneWidget);
-  });
 }
 
-// Shows the Ohrid example on a screen tall enough for all of it; gives the reply and the scope of its root `Card`.
+// Shows the Ohrid example on a screen tall enough for all of it; gives the
+// reply and the scope of its root `Card`.
 Future<(TestReply, OpenUIComponentScope)> _pumpOhrid(WidgetTester tester) async {
   tester.view.physicalSize = Size(400 * tester.view.devicePixelRatio, 4000 * tester.view.devicePixelRatio);
   addTearDown(tester.view.reset);

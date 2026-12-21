@@ -166,7 +166,6 @@ Future<void> _pumpPath(WidgetTester tester, String path) async {
   );
 }
 
-// A root row of [child].
 List<Map<String, Object?>> _inRow(Map<String, Object?> child) => [
   {
     'id': 'root',

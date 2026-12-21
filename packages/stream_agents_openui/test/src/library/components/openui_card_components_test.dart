@@ -94,9 +94,9 @@ void main() {
       testWidgets('Text and BoldText draw in their sizes with subtext below', (tester) async {
         await draw(tester, 'Text("text", "Plain", "note", "text", "sm"), BoldText("text", "Bold", "", "text", "lg")');
 
-        expect(_styleOf(tester, 'Plain').fontSize, stream.textTheme.captionDefault.fontSize);
-        expect(_styleOf(tester, 'Bold').fontSize, stream.textTheme.headingMd.fontSize);
-        expect(_styleOf(tester, 'Bold').fontWeight, FontWeight.w600);
+        expect(styleOf(tester, 'Plain').fontSize, stream.textTheme.captionDefault.fontSize);
+        expect(styleOf(tester, 'Bold').fontSize, stream.textTheme.headingMd.fontSize);
+        expect(styleOf(tester, 'Bold').fontWeight, FontWeight.w600);
         expect(tester.widget<Text>(find.text('note')).style!.color, stream.colorScheme.textSecondary);
       });
 
@@ -176,7 +176,7 @@ void main() {
         expect(tester.getSize(find.byType(Icon)), const Size(44 * 0.45, 44 * 0.45));
         expect(tester.widget<Icon>(find.byType(Icon)).color, stream.colorScheme.textOnAccent);
         expect(tester.getTopLeft(find.text('Title')).dx, greaterThan(tester.getTopLeft(find.byType(Icon)).dx));
-        expect(_styleOf(tester, 'Title').fontWeight, FontWeight.w600);
+        expect(styleOf(tester, 'Title').fontWeight, FontWeight.w600);
       });
 
       testWidgets('IconText with the vertical layout puts the title below the badge', (tester) async {
@@ -290,7 +290,7 @@ void main() {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: UnconstrainedBox(
-              child: SizedBox(width: 1000, child: _viewOf(reply)),
+              child: SizedBox(width: 1000, child: reply.view()),
             ),
           ),
         ),
@@ -353,7 +353,7 @@ void main() {
           child: testApp(
             Directionality(
               textDirection: direction ?? TextDirection.ltr,
-              child: _viewOf(reply),
+              child: reply.view(),
             ),
           ),
         ),
@@ -453,7 +453,7 @@ void main() {
       await pumpReply(tester, 'root = Card([SnippetCardBlock([$snippet, $snippet], "carousel")])');
 
       expect(find.byType(SingleChildScrollView), findsNothing);
-      expect(_styleOf(tester, '9').fontSize, _light.textTheme.metadataDefault.fontSize);
+      expect(styleOf(tester, '9').fontSize, _light.textTheme.metadataDefault.fontSize);
     });
 
     testWidgets('lay out in columns by width, up to three, and stretch to the row height', (tester) async {
@@ -518,7 +518,7 @@ void main() {
 
       expect(find.text('Hot'), findsOneWidget);
       expect(tester.widget<Text>(find.text('Plain title')).style!.color, _light.colorScheme.textSecondary);
-      expect(_styleOf(tester, 'Body A').fontWeight, FontWeight.w600);
+      expect(styleOf(tester, 'Body A').fontWeight, FontWeight.w600);
       expect(
         tester.getSize(find.ancestor(of: find.text('Plain title'), matching: find.byType(ClipRRect)).first).height,
         greaterThanOrEqualTo(100),
@@ -543,7 +543,7 @@ void main() {
       );
 
       expect(tester.widget<Text>(find.text('Title')).style!.color, Colors.white.withValues(alpha: 0.9));
-      expect(_styleOf(tester, 'Body').color, Colors.white);
+      expect(styleOf(tester, 'Body').color, Colors.white);
       expect(
         tester.getSize(find.ancestor(of: find.text('Title'), matching: find.byType(ClipRRect)).first).height,
         greaterThanOrEqualTo(150),
@@ -572,28 +572,10 @@ void main() {
 
       expect(find.text('Head'), findsOneWidget);
       // A body Text is drawn extra small.
-      expect(_styleOf(tester, 'Line').fontSize, _light.textTheme.metadataDefault.fontSize);
+      expect(styleOf(tester, 'Line').fontSize, _light.textTheme.metadataDefault.fontSize);
       expect(find.text('USD 9'), findsOneWidget);
       expect(find.text('Buy'), findsOneWidget);
       expect(tester.getTopLeft(find.text('USD 9')).dy, greaterThan(tester.getTopLeft(find.text('Line')).dy));
     });
   });
-}
-
-// The view of [reply], to show in a tree of the test's own.
-Widget _viewOf(TestReply reply) => AIUIView(host: reply.host, document: reply.document, messageId: TestReply.messageId);
-
-TextStyle _styleOf(WidgetTester tester, String text) {
-  final paragraph = tester.widget<RichText>(
-    find.byWidgetPredicate((widget) => widget is RichText && widget.text.toPlainText().contains(text)).first,
-  );
-  TextStyle? found;
-  paragraph.text.visitChildren((span) {
-    if (span is TextSpan && span.text != null && span.text!.contains(text)) {
-      found = span.style;
-      return false;
-    }
-    return true;
-  });
-  return paragraph.text.style!.merge(found);
 }

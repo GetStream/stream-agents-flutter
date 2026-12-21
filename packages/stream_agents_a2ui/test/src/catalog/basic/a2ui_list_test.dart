@@ -122,10 +122,32 @@ void main() {
     });
   }
 
-  testWidgets('align center places a child of a vertical list in the middle', (tester) async {
-    await _pumpList(tester, align: 'center', variants: const ['icon', 'avatar']);
+  testWidgets('align center places a child in the middle of a vertical list as wide as its widest child', (
+    tester,
+  ) async {
+    await pumpSurface(
+      tester,
+      components: [
+        {
+          'id': 'root',
+          'component': 'Column',
+          'children': ['list'],
+          'align': 'start',
+        },
+        {
+          'id': 'list',
+          'component': 'List',
+          'children': ['i0', 'i1'],
+          'align': 'center',
+        },
+        iconImage('i0'),
+        iconImage('i1', variant: 'avatar'),
+      ],
+      width: 300,
+      mediaUrl: (url) => null,
+    );
 
-    expect(imageOffset(tester, 'i0', imageBox('i1')).dx, (48 - 24) / 2);
+    expect(imageOffset(tester, 'i0', find.byType(AIUIView)).dx, (48 - 24) / 2);
   });
 
   testWidgets('a vertical divider in a centered horizontal list is as tall as the list', (tester) async {
@@ -185,7 +207,6 @@ Finder _verticalLine() => find.byWidgetPredicate((widget) => widget is SizedBox 
 Future<void> _pumpList(
   WidgetTester tester, {
   String? direction,
-  String? align,
   List<String> variants = const ['icon', 'icon'],
 }) async {
   final images = [
@@ -199,7 +220,6 @@ Future<void> _pumpList(
         'component': 'List',
         'children': [for (final image in images) image['id']],
         'direction': ?direction,
-        'align': ?align,
       },
       ...images,
     ],

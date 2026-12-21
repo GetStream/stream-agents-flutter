@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
@@ -108,10 +109,10 @@ void main() {
     await pumpReplies(
       tester,
       [
-        TestReply(
+        HarnessReply(
           'm1',
           a2uiDocument([
-            surfaceMessage(const [
+            createSurface(const [
               {'id': 'root', 'component': 'PlaceCard'},
             ]),
           ]),
@@ -137,10 +138,8 @@ void main() {
   });
 }
 
-// Where the type differs from the fixture's: a word starting with `ß` keeps
-// it, as Dart has no capital for it, where the fixture writes `SS`.
-// A first letter whose capital is more than one letter is kept as written,
-// so the type is the same on the web.
+// Where the type differs from the fixture's: a first letter whose capital is
+// more than one letter, as `ß`'s is `SS`, is kept as written.
 const _differences = {'ßeta_card': 'ßetaCard'};
 
 // The types the agent is told it can place of the app's [components], and
@@ -160,7 +159,7 @@ const _differences = {'ßeta_card': 'ßetaCard'};
   final host = AIUIHost(renderers: [renderer], components: components, send: (_) async {});
   try {
     receiveReplies(host, [
-      TestReply('m1', a2uiDocument([surfaceMessage(const [])])),
+      HarnessReply('m1', a2uiDocument([createSurface(const [])])),
     ]);
   } finally {
     FlutterError.onError = onError;

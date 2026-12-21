@@ -27,14 +27,6 @@ String _form(String fields) =>
 root = Stack([Form("f", Buttons([Button("Go", @ToAssistant("Go"))]), [$fields])])
 ''';
 
-// The value the form `f` sends for its field [name] when the person taps Go.
-Future<Object?> _sent(WidgetTester tester, TestReply reply, String name) async {
-  await tester.tap(find.text('Go'));
-  await tester.pump();
-  final values = reply.actions.last.payload['values'] as Map?;
-  return ((values?['f'] as Map?)?[name] as Map?)?['value'];
-}
-
 void main() {
   group('a form spread over tabs', () {
     testWidgets('blocks a submit from another tab and shows the tab with the error', (tester) async {
@@ -80,7 +72,7 @@ void main() {
         ),
       );
 
-      expect(await _sent(tester, reply, 'plan'), 'pro');
+      expect(await sentValue(tester, reply, 'plan', button: 'Go'), 'pro');
       expect(reply.actions, hasLength(1));
     });
 
@@ -90,7 +82,7 @@ void main() {
         _form(_tabs('TextContent("One")', 'FormControl("Phone", Input("phone", "", "text", {required: true}, "123"))')),
       );
 
-      expect(await _sent(tester, reply, 'phone'), isNull);
+      expect(await sentValue(tester, reply, 'phone', button: 'Go'), isNull);
       expect(reply.actions, hasLength(1));
     });
 
@@ -106,7 +98,7 @@ void main() {
 
       await _update(tester, reply, program('pro'));
 
-      expect(await _sent(tester, reply, 'plan'), 'pro');
+      expect(await sentValue(tester, reply, 'plan', button: 'Go'), 'pro');
     });
 
     testWidgets('a reply written again drops the rules of what it no longer holds', (tester) async {

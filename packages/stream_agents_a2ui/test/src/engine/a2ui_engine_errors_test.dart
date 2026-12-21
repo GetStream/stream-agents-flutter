@@ -5,12 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
   testWidgets("each problem with a reply's A2UI reaches onError with the reply's id", (tester) async {
     final harness = await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([surfaceMessage(_unknown)])),
+      HarnessReply('m1', a2uiDocument([createSurface(_unknown)])),
     ]);
 
     expect(harness.errors.single.$1.code, A2UIErrorCode.unknownComponentType);
@@ -21,7 +22,7 @@ void main() {
     final harness = await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([surfaceMessage(_video)])),
+        HarnessReply('m1', a2uiDocument([createSurface(_video)])),
       ],
       renderer: (onError) => A2UIRenderer(catalog: A2UICatalog.basic.removing(['Video']), onError: onError),
     );
@@ -32,7 +33,7 @@ void main() {
 
   testWidgets('a component of the catalog is not reported', (tester) async {
     final harness = await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([surfaceMessage(_video)])),
+      HarnessReply('m1', a2uiDocument([createSurface(_video)])),
     ]);
 
     expect(harness.errors, isEmpty);
@@ -40,7 +41,7 @@ void main() {
 
   testWidgets('a problem found again reaches onError once', (tester) async {
     final harness = await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([_versioned('0.8'), _versioned('0.8')])),
+      HarnessReply('m1', a2uiDocument([_versioned('0.8'), _versioned('0.8')])),
     ]);
 
     expect(harness.errors, hasLength(1));
@@ -48,11 +49,11 @@ void main() {
 
   testWidgets('a problem is reported again once its reply starts over', (tester) async {
     final harness = await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([_versioned('0.8'), surfaceMessage(_text)], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([_versioned('0.8'), createSurface(_text)], isStreaming: true)),
     ]);
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([_versioned('0.8'), surfaceMessage(_shown('Changed'))])),
+      HarnessReply('m1', a2uiDocument([_versioned('0.8'), createSurface(_shown('Changed'))])),
     ]);
 
     expect(harness.errors, hasLength(2));
@@ -65,7 +66,7 @@ void main() {
       // A message of another version is reported as it is applied, while the
       // reply's view builds.
       [
-        TestReply('m1', a2uiDocument([surfaceMessage(_text).replaceFirst('"1.0"', '"0.9"')])),
+        HarnessReply('m1', a2uiDocument([createSurface(_text).replaceFirst('"1.0"', '"0.9"')])),
       ],
       renderer: (_) => A2UIRenderer(onError: (_, _) => phases.add(SchedulerBinding.instance.schedulerPhase)),
     );
@@ -79,7 +80,7 @@ void main() {
     await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([_versioned('0.8'), _versioned('0.7')])),
+        HarnessReply('m1', a2uiDocument([_versioned('0.8'), _versioned('0.7')])),
       ],
       renderer: (_) => A2UIRenderer(
         onError: (error, _) {
@@ -98,17 +99,17 @@ void main() {
     tester,
   ) async {
     final reports = _captureReports();
-    final first = surfaceMessage(_text);
+    final first = createSurface(_text);
     final harness = await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([first], isStreaming: true)),
+        HarnessReply('m1', a2uiDocument([first], isStreaming: true)),
       ],
       renderer: (_) => A2UIRenderer(onError: (_, _) => throw StateError('The app failed.')),
     );
 
     harness.receive([
-      TestReply('m1', a2uiDocument([first, _versioned('0.8'), surfaceMessage(_shown('Later'), surfaceId: 'later')])),
+      HarnessReply('m1', a2uiDocument([first, _versioned('0.8'), createSurface(_shown('Later'), surfaceId: 'later')])),
     ]);
     await tester.pump();
 
@@ -131,7 +132,7 @@ void main() {
       send: (_) async {},
     );
     addTearDown(host.dispose);
-    receiveReplies(host, [TestReply('m1', document)]);
+    receiveReplies(host, [HarnessReply('m1', document)]);
 
     await tester.pumpWidget(
       Directionality(
@@ -146,8 +147,8 @@ void main() {
   });
 
   testWidgets("an onError that removes its reply stops the reply's tools from running", (tester) async {
-    final city = TestTool('city', output: 'Ohrid');
-    final cityText = surfaceMessage([
+    final city = HarnessTool('city', output: 'Ohrid');
+    final cityText = createSurface([
       {
         'id': 'root',
         'component': 'Text',
@@ -162,7 +163,7 @@ void main() {
       send: (_) async {},
     );
     addTearDown(host.dispose);
-    receiveReplies(host, [TestReply('m1', document)]);
+    receiveReplies(host, [HarnessReply('m1', document)]);
 
     await tester.pumpWidget(
       Directionality(
@@ -181,14 +182,14 @@ void main() {
     harness = await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([surfaceMessage(_text)], isStreaming: true)),
+        HarnessReply('m1', a2uiDocument([createSurface(_text)], isStreaming: true)),
       ],
       renderer: (_) => A2UIRenderer(onError: (_, _) => harness.receive(const [])),
     );
 
     // Outside a build, so the problem reaches onError while the reply applies.
     harness.receive([
-      TestReply('m1', a2uiDocument([surfaceMessage(_text), _versioned('0.8')])),
+      HarnessReply('m1', a2uiDocument([createSurface(_text), _versioned('0.8')])),
     ]);
     await tester.pump();
 
@@ -197,20 +198,20 @@ void main() {
 
   testWidgets('a reply the host receives again from onError applies its messages in order', (tester) async {
     late final ReplyHarness harness;
-    final first = surfaceMessage(_text);
-    final create = surfaceMessage(_text, surfaceId: 'late');
-    final grown = [first, _versioned('0.8'), create, componentsMessage(_shown('Arrived'), surfaceId: 'late')];
+    final first = createSurface(_text);
+    final create = createSurface(_text, surfaceId: 'late');
+    final grown = [first, _versioned('0.8'), create, updateComponents(_shown('Arrived'), surfaceId: 'late')];
     var receivedAgain = false;
     harness = await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([first], isStreaming: true)),
+        HarnessReply('m1', a2uiDocument([first], isStreaming: true)),
       ],
       renderer: (_) => A2UIRenderer(
         onError: (_, _) {
           if (receivedAgain) return;
           receivedAgain = true;
-          harness.receive([TestReply('m1', a2uiDocument(grown, isStreaming: true))]);
+          harness.receive([HarnessReply('m1', a2uiDocument(grown, isStreaming: true))]);
         },
       ),
     );
@@ -218,7 +219,7 @@ void main() {
     // Outside a build, so the version problem reaches onError while the
     // messages before the last one apply.
     harness.receive([
-      TestReply('m1', a2uiDocument([first, _versioned('0.8'), create], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([first, _versioned('0.8'), create], isStreaming: true)),
     ]);
     await tester.pump();
 
@@ -226,13 +227,13 @@ void main() {
   });
 
   testWidgets('without onError, a problem is reported to FlutterError.onError', (tester) async {
-    final (reported, _) = await _reportsOf(tester, a2uiDocument([surfaceMessage(_unknown)]), onError: false);
+    final (reported, _) = await _reportsOf(tester, a2uiDocument([createSurface(_unknown)]), onError: false);
 
     expect(reported.single.exception, isA<A2UIError>());
   });
 
   testWidgets("a message that isn't JSON is reported through onError", (tester) async {
-    final document = a2uiDocument(['{not json}', surfaceMessage(_text)]);
+    final document = a2uiDocument(['{not json}', createSurface(_text)]);
     final (_, handled) = await _reportsOf(tester, document, onError: true);
 
     expect(handled.single.message, contains("isn't a JSON object"));
@@ -265,7 +266,7 @@ Future<(List<FlutterErrorDetails>, List<A2UIError>)> _reportsOf(
   final handled = <A2UIError>[];
   await pumpReplies(
     tester,
-    [TestReply('m1', document)],
+    [HarnessReply('m1', document)],
     renderer: (_) => A2UIRenderer(onError: onError ? (error, _) => handled.add(error) : null),
   );
   FlutterError.onError = previous;
@@ -273,7 +274,7 @@ Future<(List<FlutterErrorDetails>, List<A2UIError>)> _reportsOf(
 }
 
 // A message of A2UI [version], which isn't read.
-String _versioned(String version) => surfaceMessage(_text).replaceFirst('"1.0"', '"$version"');
+String _versioned(String version) => createSurface(_text).replaceFirst('"1.0"', '"$version"');
 
 // What reaches [FlutterError.onError] from now on. The test calls
 // [_Reports.stop] before it asserts, so a failing expectation is reported as

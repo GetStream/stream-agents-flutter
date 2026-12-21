@@ -38,6 +38,13 @@ void main() {
       });
     });
 
+    testWidgets('opens the url of a single open_url action', (tester) async {
+      final reply = await tap(tester, '{type: "open_url", url: "https://a.dev", params: {keep: 1}}');
+
+      expect(reply.links, [Uri.parse('https://a.dev')]);
+      expect(reply.actions, isEmpty);
+    });
+
     testWidgets('runs a single action with no type as a continue_conversation, and leaves out an empty context', (
       tester,
     ) async {

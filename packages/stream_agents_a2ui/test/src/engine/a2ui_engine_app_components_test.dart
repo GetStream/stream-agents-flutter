@@ -85,8 +85,8 @@ void main() {
     final harness = await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([message])),
-        TestReply('m2', a2uiDocument([message])),
+        HarnessReply('m1', a2uiDocument([message])),
+        HarnessReply('m2', a2uiDocument([message])),
       ],
       components: const [_PlaceCard()],
     );
@@ -219,9 +219,9 @@ void main() {
     await tester.pumpWidget(
       Builder(
         builder: (context) {
-          final finished = TestReply('m1', a2uiDocument([message]));
+          final finished = HarnessReply('m1', a2uiDocument([message]));
           harness.receive([finished]);
-          AIUIView(host: harness.host, document: finished.uiDocument!, messageId: 'm1');
+          expect(AIUIView(host: harness.host, document: finished.uiDocument!, messageId: 'm1').canShow, isTrue);
           harness.receive(const []);
           return const SizedBox();
         },
@@ -240,7 +240,7 @@ void main() {
     expect(find.text('Writing'), findsOneWidget);
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([message])),
+      HarnessReply('m1', a2uiDocument([message])),
     ]);
 
     expect(find.text('Done'), findsOneWidget);
@@ -265,7 +265,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([message])),
+      HarnessReply('m1', a2uiDocument([message])),
     ]);
     await tester.pump();
 
@@ -532,7 +532,7 @@ Future<ReplyHarness> _pumpMessages(
 }) {
   return pumpReplies(
     tester,
-    [TestReply('m1', a2uiDocument(messages, isStreaming: isStreaming))],
+    [HarnessReply('m1', a2uiDocument(messages, isStreaming: isStreaming))],
     components: components,
     renderer: renderer,
   );

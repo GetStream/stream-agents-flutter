@@ -3,19 +3,20 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../a2ui_test_app.dart';
 import '../catalog/basic/a2ui_media_fakes.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
   testWidgets('a streaming reply without a surface yet shows its text', (tester) async {
-    await pumpReplies(tester, [TestReply('m1', a2uiDocument(const [], isStreaming: true))]);
+    await pumpReplies(tester, [HarnessReply('m1', a2uiDocument(const [], isStreaming: true))]);
 
     expect(find.text('text of m1'), findsOneWidget);
   });
 
   testWidgets('a streaming reply whose surface has no component yet shows its surface', (tester) async {
     await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([surfaceMessage(const [])], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([createSurface(const [])], isStreaming: true)),
     ]);
 
     expect(find.text('text of m1'), findsNothing);
@@ -23,17 +24,17 @@ void main() {
 
   testWidgets('a finished reply without a surface shows its text', (tester) async {
     await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument(const ['Not A2UI'])),
+      HarnessReply('m1', a2uiDocument(const ['Not A2UI'])),
     ]);
 
     expect(find.text('text of m1'), findsOneWidget);
   });
 
   testWidgets('a streaming reply shows its surface once it arrives', (tester) async {
-    final harness = await pumpReplies(tester, [TestReply('m1', a2uiDocument(const [], isStreaming: true))]);
+    final harness = await pumpReplies(tester, [HarnessReply('m1', a2uiDocument(const [], isStreaming: true))]);
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([surfaceMessage(_text('Hello'))], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([createSurface(_text('Hello'))], isStreaming: true)),
     ]);
 
     expect(find.text('Hello'), findsOneWidget);
@@ -41,11 +42,11 @@ void main() {
 
   testWidgets('the Ohrid reply streams in line by line, each part as it arrives', (tester) async {
     final lines = File('test/fixtures/ohrid_prompt_example.jsonl').readAsLinesSync();
-    final harness = await pumpReplies(tester, [TestReply('m1', a2uiDocument(const [], isStreaming: true))]);
+    final harness = await pumpReplies(tester, [HarnessReply('m1', a2uiDocument(const [], isStreaming: true))]);
 
     for (var count = 1; count <= lines.length; count += 1) {
       await showReplies(tester, harness, [
-        TestReply('m1', a2uiDocument(lines.sublist(0, count), isStreaming: count < lines.length)),
+        HarnessReply('m1', a2uiDocument(lines.sublist(0, count), isStreaming: count < lines.length)),
       ]);
       expect(tester.takeException(), isNull, reason: 'after line $count');
     }
@@ -54,7 +55,7 @@ void main() {
   });
 
   testWidgets('a reply that grows keeps what the person typed', (tester) async {
-    final first = surfaceMessage([
+    final first = createSurface([
       {
         'id': 'root',
         'component': 'Column',
@@ -63,12 +64,12 @@ void main() {
       ..._field('field'),
     ]);
     final harness = await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([first], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([first], isStreaming: true)),
     ]);
     await tester.enterText(find.byType(EditableText), 'typed');
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([first, componentsMessage(_text('More', id: 'more'))], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([first, updateComponents(_text('More', id: 'more'))], isStreaming: true)),
     ]);
 
     expect(find.text('typed'), findsOneWidget);
@@ -76,11 +77,11 @@ void main() {
 
   testWidgets('a reply whose earlier message changed starts again with the new one', (tester) async {
     final harness = await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([surfaceMessage(_text('First draft'))], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([createSurface(_text('First draft'))], isStreaming: true)),
     ]);
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([surfaceMessage(_text('Second draft'))], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([createSurface(_text('Second draft'))], isStreaming: true)),
     ]);
 
     expect(find.text('First draft'), findsNothing);
@@ -89,11 +90,11 @@ void main() {
 
   testWidgets('audio that started while the reply streamed keeps playing when it finishes', (tester) async {
     final platform = installFakeAudioPlatform(tester);
-    final audio = surfaceMessage([
+    final audio = createSurface([
       {'id': 'root', 'component': 'AudioPlayer', 'url': 'https://example.com/song.mp3'},
     ]);
     final harness = await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([audio], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([audio], isStreaming: true)),
     ]);
     // The audio player comes in as the reply streams.
     await tester.pumpAndSettle();
@@ -103,7 +104,7 @@ void main() {
     await _until(tester, () => platform.players.last.plays > 0);
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([audio])),
+      HarnessReply('m1', a2uiDocument([audio])),
     ]);
     await _settle(tester);
 
@@ -113,11 +114,11 @@ void main() {
 
   testWidgets("a reply's surfaces show in the order the agent created them, 12 apart", (tester) async {
     await pumpReplies(tester, [
-      TestReply(
+      HarnessReply(
         'm1',
         a2uiDocument([
-          surfaceMessage(_text('First'), surfaceId: 'a'),
-          surfaceMessage(_text('Second'), surfaceId: 'b'),
+          createSurface(_text('First'), surfaceId: 'a'),
+          createSurface(_text('Second'), surfaceId: 'b'),
         ]),
       ),
     ]);
@@ -129,12 +130,12 @@ void main() {
 
   testWidgets('a surface the agent deleted leaves the reply', (tester) async {
     await pumpReplies(tester, [
-      TestReply(
+      HarnessReply(
         'm1',
         a2uiDocument([
-          surfaceMessage(_text('Gone'), surfaceId: 'a'),
-          surfaceMessage(_text('Kept'), surfaceId: 'b'),
-          deleteMessage(surfaceId: 'a'),
+          createSurface(_text('Gone'), surfaceId: 'a'),
+          createSurface(_text('Kept'), surfaceId: 'b'),
+          deleteSurface(surfaceId: 'a'),
         ]),
       ),
     ]);
@@ -145,7 +146,7 @@ void main() {
 
   testWidgets('a reply from history shows its surface at once', (tester) async {
     await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([surfaceMessage(_text('Hello'))])),
+      HarnessReply('m1', a2uiDocument([createSurface(_text('Hello'))])),
     ]);
 
     final opacity = tester.widget<Opacity>(

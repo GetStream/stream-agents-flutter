@@ -41,14 +41,6 @@ void main() {
 
   for (final file in files) {
     testWidgets('${file.uri.pathSegments.last} reads without a problem and draws', (tester) async {
-      final errors = <OpenUIError>[];
-      final host = AIUIHost(
-        renderers: [OpenUIRenderer(library: library, onError: (error, _) => errors.add(error))],
-        send: (_) async {},
-      );
-      addTearDown(host.dispose);
-      final document = AIUIPart(format: AIUIFormat.openUI, content: file.readAsStringSync());
-
       // The test font is wider than any real one, so a label that fits on a
       // device can overflow here; anything else reported is a problem.
       final problems = <FlutterErrorDetails>[];
@@ -56,15 +48,16 @@ void main() {
       FlutterError.onError = (details) {
         if (!details.exceptionAsString().contains('overflowed')) problems.add(details);
       };
+      final TestReply reply;
       try {
-        await tester.pumpWidget(testApp(AIUIView(host: host, document: document, messageId: 'r1')));
+        reply = await pumpReply(tester, file.readAsStringSync(), library: library);
         await tester.pump(const Duration(seconds: 1));
       } finally {
         FlutterError.onError = previous;
       }
 
       expect(problems, isEmpty);
-      expect(errors, isEmpty);
+      expect(reply.errors, isEmpty);
       expect(find.descendant(of: find.byType(AIUIView), matching: find.byType(RichText)), findsWidgets);
       if (file.path.endsWith('06_charts.oui')) {
         expect(find.byType(_Chart), findsNWidgets(10));

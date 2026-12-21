@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 // The renderer behind the SDK's own AIUIHost, as an app shows it.
@@ -70,7 +71,7 @@ Future<_Harness> _pump(WidgetTester tester, List<Map<String, Object?>> component
     open: harness.opened.add,
   );
   addTearDown(host.dispose);
-  final document = a2uiDocument([surfaceMessage(components)]);
+  final document = a2uiDocument([createSurface(components)]);
   await tester.pumpWidget(
     MaterialApp(
       home: Material(

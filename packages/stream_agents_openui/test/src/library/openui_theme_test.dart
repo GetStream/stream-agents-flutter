@@ -44,7 +44,7 @@ Future<void> _pumpAround(
   StreamTheme? stream,
   OpenUIThemeData? registered,
 }) async {
-  final view = AIUIView(host: reply.host, document: reply.document, messageId: TestReply.messageId);
+  final view = reply.view();
   await tester.pumpWidget(
     testApp(
       OpenUITheme(data: data, child: view),
@@ -282,6 +282,42 @@ void main() {
       });
     });
   }
+
+  testWidgets("each text role draws in its Stream token's type, in the component's own color", (tester) async {
+    final light = StreamTheme.light();
+    TextStyle red(TextStyle token) => token.copyWith(color: _red, fontFamily: 'Tokens');
+    final tokens = StreamTextTheme(
+      headingMd: red(light.textTheme.headingMd),
+      headingSm: red(light.textTheme.headingSm),
+      bodyDefault: red(light.textTheme.bodyDefault),
+      captionDefault: red(light.textTheme.captionDefault),
+      metadataDefault: red(light.textTheme.metadataDefault),
+    );
+    final stream = StreamTheme(textTheme: tokens);
+    await pumpReply(
+      tester,
+      'root = Card([BoldText("text", "Title", "", "text", "lg"), BoldText("text", "Heading", "", "text", "md"), '
+      'Text("text", "Body", "", "text", "md"), '
+      'Text("text", "Small", "", "text", "sm"), Text("text", "Caption", "", "text", "xs")])',
+      stream: stream,
+    );
+
+    for (final (text, token) in [
+      ('Title', tokens.headingMd),
+      ('Heading', tokens.headingSm),
+      ('Body', tokens.bodyDefault),
+      ('Small', tokens.captionDefault),
+      ('Caption', tokens.metadataDefault),
+    ]) {
+      final style = styleOf(tester, text);
+      expect(
+        (style.fontSize, style.fontWeight, style.height, style.fontFamily),
+        (token.fontSize, token.fontWeight, token.height, token.fontFamily),
+        reason: text,
+      );
+      expect(style.color, light.colorScheme.textPrimary, reason: text);
+    }
+  });
 
   testWidgets('spacing and radii come from the Stream tokens', (tester) async {
     final stream =

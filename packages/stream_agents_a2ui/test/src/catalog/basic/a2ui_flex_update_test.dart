@@ -49,7 +49,8 @@ void main() {
   testWidgets("a row's dry layout is the size it lays out at", (tester) async {
     await _pumpRow(tester, children: [iconImage('a'), _text('b', _longText())]);
 
-    final row = tester.renderObject<RenderBox>(find.byType(AIUIView));
+    final row = flexHolding(tester, imageBox('a'), find.text(_longText()));
+    expect(row.size.width, 300);
     expect(row.getDryLayout(row.constraints), row.size);
   });
 
@@ -61,7 +62,8 @@ void main() {
       mediaUrl: (url) => null,
     );
 
-    final column = tester.renderObject<RenderBox>(find.byType(AIUIView));
+    final column = flexHolding(tester, imageBox('a'), find.text(_longText()));
+    expect(column.size.width, 300);
     expect(column.getDryLayout(column.constraints), column.size);
   });
 
@@ -74,7 +76,9 @@ void main() {
       width: 300,
     );
 
-    final line = tester.renderObject<RenderBox>(find.byType(AIUIView));
+    final drawn = find.byWidgetPredicate((widget) => widget is SizedBox && widget.height == 1);
+    final line = tester.renderObject(drawn).parent! as RenderBox;
+    expect(line.size.width, 300);
     expect(line.getDryLayout(line.constraints), line.size);
   });
 }
