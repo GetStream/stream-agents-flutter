@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_media.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
 import 'a2ui_reply_test_support.dart';
@@ -50,15 +49,25 @@ void main() {
       {'id': 'root', 'component': 'AudioPlayer', 'url': 'https://example.com/song.mp3'},
     ]);
 
+    final asked = <Uri>[];
+
     await pumpReplies(
       tester,
       [
         TestReply('m1', a2uiDocument([audio])),
       ],
-      renderer: (onError) => A2UIRenderer(mediaUrl: (_) => null, onError: onError),
+      renderer: (onError) => A2UIRenderer(
+        mediaUrl: (url) {
+          asked.add(url);
+          return null;
+        },
+        onError: onError,
+      ),
     );
 
-    expect(find.byType(A2UIPlayButton), findsNothing);
+    expect(asked, contains(Uri.parse('https://example.com/song.mp3')));
+    expect(find.bySemanticsLabel('Play'), findsNothing);
+    expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
   });
 
   testWidgets("a reply is drawn with the renderer's theme", (tester) async {

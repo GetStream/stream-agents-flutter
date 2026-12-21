@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
 // Only web links load by default.
 void main() {
   for (final link in ['https://example.com/a.png', 'http://example.com/a.png', 'HTTP://example.com/a.png']) {
     test('$link loads', () {
-      expect(a2uiWebMediaUrl(Uri.parse(link)), Uri.parse(link));
+      expect(A2UIRenderer.webUrl(Uri.parse(link)), Uri.parse(link));
     });
   }
 
@@ -16,7 +16,7 @@ void main() {
     'ftp://example.com/a.png',
   ]) {
     test('$link does not load', () {
-      expect(a2uiWebMediaUrl(Uri.parse(link)), isNull);
+      expect(A2UIRenderer.webUrl(Uri.parse(link)), isNull);
     });
   }
 }

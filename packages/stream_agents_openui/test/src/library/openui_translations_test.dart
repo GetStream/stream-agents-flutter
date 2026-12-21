@@ -1,14 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_action_event.dart';
-import 'package:stream_agents_openui/src/core/runtime/form_validation.dart';
-import 'package:stream_agents_openui/src/library/openui_library.dart';
-import 'package:stream_agents_openui/src/library/openui_translations.dart';
-import 'package:stream_agents_openui/src/library/support/openui_actions.dart';
-import 'package:stream_agents_openui/src/view/openui_view.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
-import '../openui_test_app.dart';
+import '../openui_test_reply.dart';
 
 // German-like texts for the few the tests read; the rest stay English. It
 // writes numbers itself, as a translation does.
@@ -106,25 +102,49 @@ const _form = '''
 root = Card([Form("f", Buttons([Button("Go", @ToAssistant("go"), "primary")]), [FormControl("Name", Input("name", "", "text", {required: true})), FormControl("Code", Input("code", "", "text", {minLength: 3}))])])
 ''';
 
-// Pumps the view of [program] read with [library], under [translations] when
-// given; returns the actions it runs.
-Future<List<OpenUIActionEvent>> _pumpIn(
+// Pumps a reply of [program] read with [library], under [translations] when
+// given; returns the actions it sends.
+Future<List<AIUIAction>> _pumpIn(
   WidgetTester tester,
   String program,
   OpenUITranslations? translations, {
   OpenUILibrary? library,
 }) async {
-  final lib = library ?? OpenUILibrary.chat;
-  final runtime = testRuntime(library: lib);
-  addTearDown(runtime.dispose);
-  final events = <OpenUIActionEvent>[];
-  runtime.actions.listen(events.add);
-  runtime.update(program, isStreaming: false);
-  Widget view = OpenUIView(runtime: runtime, library: lib);
+  final actions = <AIUIAction>[];
+  final host = AIUIHost(
+    renderers: [OpenUIRenderer(library: library)],
+    send: (action) async => actions.add(action),
+  );
+  addTearDown(host.dispose);
+  final document = AIUIPart(format: AIUIFormat.openUI, isStreaming: false, content: program);
+  host.receive([
+    AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
+  ]);
+  Widget view = AIUIView(host: host, document: document, messageId: 'reply');
   if (translations != null) view = OpenUITranslationsScope(translations: translations, child: view);
   await tester.pumpWidget(testApp(view));
   await tester.pump();
-  return events;
+  return actions;
+}
+
+// A form with a field for each rule, each given a value its rule fails.
+const _rules = r'''
+root = Card([Form("f", Buttons([Button("Go", @ToAssistant("go"), "primary")]), [FormControl("Required", Input("required", "", "text", {required: true})), FormControl("Options", CheckBoxGroup("options", [CheckBoxItem("A", "", "a")], {required: true})), FormControl("Email", Input("email", "", "text", {email: true})), FormControl("Url", Input("url", "", "text", {url: true})), FormControl("Numeric", Input("numeric", "", "text", {numeric: true})), FormControl("Min", Input("min", "", "number", {min: 1.5})), FormControl("Max", Input("max", "", "number", {max: 2.5})), FormControl("MinLength", Input("minLength", "", "text", {minLength: 3})), FormControl("MaxLength", Input("maxLength", "", "text", {maxLength: 4})), FormControl("Pattern", Input("pattern", "", "text", {pattern: "^[0-9]+$"}))])])
+''';
+
+// Pumps [_rules] under [translations], fills each field with a value its rule
+// fails and submits the form.
+Future<void> _failEveryRule(WidgetTester tester, OpenUITranslations? translations) async {
+  tester.view.physicalSize = const Size(2400, 9000);
+  addTearDown(tester.view.reset);
+  await _pumpIn(tester, _rules, translations);
+  final fields = find.byType(EditableText);
+  const values = ['not an email', 'not a url', 'x', '1', '3', 'ab', 'abcde', 'abc'];
+  for (final (index, value) in values.indexed) {
+    await tester.enterText(fields.at(index + 1), value);
+  }
+  await tester.tap(find.text('Go'));
+  await tester.pump();
 }
 
 void main() {
@@ -163,36 +183,39 @@ void main() {
     expect(find.text('Mindestens 0,5'), findsOneWidget);
   });
 
-  for (final (error, message) in [
-    (const FormValidationError(FormValidationErrorCode.required), '#required'),
-    (const FormValidationError(FormValidationErrorCode.requiredOption), '#requiredOption'),
-    (const FormValidationError(FormValidationErrorCode.email), '#email'),
-    (const FormValidationError(FormValidationErrorCode.url), '#url'),
-    (const FormValidationError(FormValidationErrorCode.numeric), '#numeric'),
-    (const FormValidationError(FormValidationErrorCode.min, 1000), '#min 1000'),
-    (const FormValidationError(FormValidationErrorCode.max, 2.5), '#max 2.5'),
-    (const FormValidationError(FormValidationErrorCode.minLength, 3), '#minLength 3'),
-    (const FormValidationError(FormValidationErrorCode.maxLength, 4), '#maxLength 4'),
-    (const FormValidationError(FormValidationErrorCode.pattern), '#pattern'),
-  ]) {
-    test('the ${error.code.name} error comes from its translation', () {
-      expect(openUIValidationMessage(const _Marked(), error), message);
-    });
-  }
+  testWidgets('each form error comes from its translation', (tester) async {
+    await _failEveryRule(tester, const _Marked());
 
-  // The texts of the errors the other tests don't read in English.
-  for (final (error, message) in [
-    (const FormValidationError(FormValidationErrorCode.requiredOption), 'At least one option is required'),
-    (const FormValidationError(FormValidationErrorCode.email), 'Please enter a valid email'),
-    (const FormValidationError(FormValidationErrorCode.url), 'Please enter a valid URL'),
-    (const FormValidationError(FormValidationErrorCode.numeric), 'Must be a number'),
-    (const FormValidationError(FormValidationErrorCode.maxLength, 4), 'Must be no more than 4 characters'),
-    (const FormValidationError(FormValidationErrorCode.pattern), 'Invalid format'),
-  ]) {
-    test('the English text of the ${error.code.name} error is "$message"', () {
-      expect(openUIValidationMessage(const DefaultOpenUITranslations(), error), message);
-    });
-  }
+    for (final message in [
+      '#required',
+      '#requiredOption',
+      '#email',
+      '#url',
+      '#numeric',
+      '#min 1.5',
+      '#max 2.5',
+      '#minLength 3',
+      '#maxLength 4',
+      '#pattern',
+    ]) {
+      expect(find.text(message), findsOneWidget, reason: message);
+    }
+  });
+
+  testWidgets('the form errors read in English without translations', (tester) async {
+    await _failEveryRule(tester, null);
+
+    for (final message in [
+      'At least one option is required',
+      'Please enter a valid email',
+      'Please enter a valid URL',
+      'Must be a number',
+      'Must be no more than 4 characters',
+      'Invalid format',
+    ]) {
+      expect(find.text(message), findsOneWidget, reason: message);
+    }
+  });
 
   testWidgets("a card item without a title runs its action with the translations' label", (tester) async {
     final events = await _pumpIn(
@@ -221,7 +244,7 @@ void main() {
     testWidgets('a $kind card item that shows no title runs its action labeled in English', (tester) async {
       final events = await _pumpIn(tester, 'root = Card([$program])', null);
 
-      await tester.tap(find.byType(OpenUIPressable));
+      await tester.tap(find.byType(FocusableActionDetector).last);
       await tester.pump();
 
       expect(events.single.label, '$kind card 1');

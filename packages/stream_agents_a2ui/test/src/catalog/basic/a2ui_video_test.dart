@@ -4,11 +4,8 @@ import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_media.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
-import 'package:stream_agents_a2ui/src/localization/a2ui_translations.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
@@ -91,7 +88,7 @@ void main() {
     await tester.pump();
 
     expect(
-      (poster: _posterUrl(tester), spinners: find.byType(A2UISpinner).evaluate().length),
+      (poster: _posterUrl(tester), spinners: find.byType(CircularProgressIndicator).evaluate().length),
       (
         poster: _poster,
         spinners: 1,
@@ -137,7 +134,7 @@ void main() {
 
     await _pumpVideo(tester, video: {'url': 'file:///clip.mp4'});
 
-    expect(find.byType(A2UIPlayButton), findsNothing);
+    expect(find.bySemanticsLabel('Play'), findsNothing);
   });
 
   testWidgets('a Video whose URL the media function refuses shows that it cannot play', (tester) async {
@@ -145,16 +142,15 @@ void main() {
 
     await _pumpVideo(tester, video: {'url': 'file:///clip.mp4'});
 
-    expect(find.byType(A2UIMediaUnavailable), findsOneWidget);
+    expect(find.byIcon(Icons.smart_display_outlined), findsOneWidget);
   });
 
   testWidgets('a Video reports a URL and a poster URL that load nothing', (tester) async {
     installFakeVideoPlatform();
-    final errors = <A2UIError>[];
 
-    await _pumpVideo(tester, video: {'url': 'clip.mp4', 'posterUrl': 'file:///poster.jpg'}, errors: errors);
+    final surface = await _pumpVideo(tester, video: {'url': 'clip.mp4', 'posterUrl': 'file:///poster.jpg'});
 
-    expect(errors.map((error) => error.message), [
+    expect(surface.errors.map((error) => error.message), [
       contains("The Video URL 'clip.mp4' is not loaded: it is not a URL with a scheme."),
       contains("The Poster URL 'file:///poster.jpg' is not loaded: the surface's media URL function refused it."),
     ]);
@@ -165,7 +161,7 @@ void main() {
 
     await _pumpVideo(tester, video: {'url': 'clip.mp4'});
 
-    expect(find.byType(A2UIMediaUnavailable), findsOneWidget);
+    expect(find.byIcon(Icons.smart_display_outlined), findsOneWidget);
   });
 
   testWidgets('a Video whose URL has no scheme does not call the media function', (tester) async {
@@ -194,7 +190,7 @@ void main() {
       },
     );
 
-    expect(find.byType(A2UIMediaUnavailable), findsOneWidget);
+    expect(find.byIcon(Icons.smart_display_outlined), findsOneWidget);
   });
 
   testWidgets('a Video shows no poster when the media function refuses the poster URL', (tester) async {
@@ -218,7 +214,7 @@ void main() {
 
   testWidgets('a Video lets its player go when its URL changes', (tester) async {
     final platform = installFakeVideoPlatform();
-    final processor = await _pumpVideo(
+    final surface = await _pumpVideo(
       tester,
       video: {
         'url': {'@path': '/trailer'},
@@ -227,8 +223,7 @@ void main() {
     );
     await _playAndLoad(tester, platform);
 
-    processor.apply([updateData('/trailer', 'https://example.com/other.mp4')]);
-    await tester.pump();
+    await surface.apply([updateData('/trailer', 'https://example.com/other.mp4')]);
     await _settle(tester);
 
     expect(platform.disposed, [0]);
@@ -236,7 +231,7 @@ void main() {
 
   testWidgets('a Video shows its play button again when its URL changes', (tester) async {
     final platform = installFakeVideoPlatform();
-    final processor = await _pumpVideo(
+    final surface = await _pumpVideo(
       tester,
       video: {
         'url': {'@path': '/trailer'},
@@ -245,15 +240,14 @@ void main() {
     );
     await _playAndLoad(tester, platform);
 
-    processor.apply([updateData('/trailer', 'https://example.com/other.mp4')]);
-    await tester.pump();
+    await surface.apply([updateData('/trailer', 'https://example.com/other.mp4')]);
 
     expect(find.bySemanticsLabel('Play'), findsOneWidget);
   });
 
   testWidgets('a Video keeps its player when only its poster changes', (tester) async {
     final platform = installFakeVideoPlatform();
-    final processor = await _pumpVideo(
+    final surface = await _pumpVideo(
       tester,
       video: {
         'url': _clip,
@@ -263,8 +257,7 @@ void main() {
     );
     await _playAndLoad(tester, platform);
 
-    processor.apply([updateData('/poster', 'https://example.com/other.jpg')]);
-    await tester.pump();
+    await surface.apply([updateData('/poster', 'https://example.com/other.jpg')]);
     await tester.pump();
 
     expect(
@@ -384,17 +377,7 @@ void main() {
   testWidgets('a Video labels its play button with the translations around it', (tester) async {
     installFakeVideoPlatform();
 
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      createSurface([
-        {'id': 'root', 'component': 'Video', 'url': _clip},
-      ]),
-    ]);
-
-    await tester.pumpWidget(
-      A2UITranslationsScope(translations: const _DutchTranslations(), child: surfaceApp(processor.surface('s')!)),
-    );
+    await _pumpVideo(tester, video: {'url': _clip}, translations: const _DutchTranslations());
 
     expect(find.bySemanticsLabel('Afspelen'), findsOneWidget);
   });
@@ -402,16 +385,7 @@ void main() {
   testWidgets('a Video labels its pause button with the translations around it', (tester) async {
     final platform = installFakeVideoPlatform();
 
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      createSurface([
-        {'id': 'root', 'component': 'Video', 'url': _clip},
-      ]),
-    ]);
-    await tester.pumpWidget(
-      A2UITranslationsScope(translations: const _DutchTranslations(), child: surfaceApp(processor.surface('s')!)),
-    );
+    await _pumpVideo(tester, video: {'url': _clip}, translations: const _DutchTranslations());
     await tester.tap(find.bySemanticsLabel('Afspelen'));
     await tester.pump();
     platform.initialize(0);
@@ -467,7 +441,7 @@ void main() {
 
     await _pumpVideo(tester, video: {'url': _clip});
 
-    expect(tester.getSize(find.byType(A2UIMediaBox)).height, 200.0);
+    expect(tester.getSize(_box).height, 200.0);
   });
 
   testWidgets('a Video is as wide as it is given', (tester) async {
@@ -475,7 +449,7 @@ void main() {
 
     await _pumpVideo(tester, video: {'url': _clip}, width: 300);
 
-    expect(tester.getSize(find.byType(A2UIMediaBox)).width, 300.0);
+    expect(tester.getSize(_box).width, 300.0);
   });
 
   testWidgets('a Video in a row that does not limit its width is 16 by 9', (tester) async {
@@ -494,7 +468,7 @@ void main() {
       ],
     );
 
-    expect(tester.getSize(find.byType(A2UIMediaBox)), const Size(200 * 16 / 9, 200));
+    expect(tester.getSize(_box), const Size(200 * 16 / 9, 200));
   });
 
   testWidgets('a Video hides its poster from assistive technologies', (tester) async {
@@ -510,7 +484,7 @@ void main() {
 
     await _pumpVideo(tester, video: {'url': _clip, 'posterUrl': _poster});
 
-    expect(tester.widget<A2UIPlayButton>(find.byType(A2UIPlayButton)).color, const Color(0xFFFFFFFF));
+    expect(tester.widget<Icon>(find.byIcon(Icons.play_circle_filled_rounded)).color, const Color(0xFFFFFFFF));
   });
 
   testWidgets('a Video that is paused offers to play it again', (tester) async {
@@ -545,25 +519,30 @@ void main() {
     platform.position = FakeVideoPlayerPlatform.videoDuration ~/ 2;
     await tester.pump(const Duration(seconds: 1));
 
-    expect(tester.widget<A2UIMediaProgress>(find.byType(A2UIMediaProgress)).played, 0.5);
+    expect(_played(tester), 0.5);
   });
 
   testWidgets('a Video lets its player go when it is hidden', (tester) async {
     final platform = installFakeVideoPlatform();
     final shown = ValueNotifier(true);
     addTearDown(shown.dispose);
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      createSurface([
+    final host = AIUIHost(renderers: [const A2UIRenderer()], send: (action) async {});
+    addTearDown(host.dispose);
+    final document = AIUIPart(
+      format: AIUIFormat.a2ui,
+      version: A2UIRenderer.version,
+      content: createSurface([
         {'id': 'root', 'component': 'Video', 'url': _clip},
       ]),
+    );
+    host.receive([
+      AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
     ]);
     await tester.pumpWidget(
       ValueListenableBuilder(
         valueListenable: shown,
         builder: (context, isShown, child) => TickerMode(enabled: isShown, child: child!),
-        child: surfaceApp(processor.surface('s')!),
+        child: surfaceApp(AIUIView(host: host, document: document, messageId: 'reply')),
       ),
     );
     await _playAndLoad(tester, platform);
@@ -602,7 +581,7 @@ void main() {
       ],
     );
 
-    expect(tester.getRect(find.byType(A2UIMediaBox)).right, lessThanOrEqualTo(400.0));
+    expect(tester.getRect(_box).right, lessThanOrEqualTo(400.0));
   });
 
   testWidgets('a Video that plays can be measured without being laid out', (tester) async {
@@ -610,7 +589,7 @@ void main() {
     await _pumpVideo(tester, video: {'url': _clip});
     await _playAndLoad(tester, platform);
 
-    final box = tester.renderObject<RenderBox>(find.byType(A2UIMediaBox));
+    final box = tester.renderObject(_box).parent! as RenderBox;
 
     expect(box.getDryLayout(const BoxConstraints(maxWidth: 300)), const Size(300, 200));
   });
@@ -620,7 +599,10 @@ void main() {
 
     await _pumpVideo(tester, video: {'url': _clip, 'posterUrl': _poster});
 
-    expect(tester.widget<A2UIMediaBox>(find.byType(A2UIMediaBox)).color, const Color(0xFF000000));
+    expect(
+      tester.widget<ColoredBox>(find.descendant(of: _box, matching: find.byType(ColoredBox)).first).color,
+      const Color(0xFF000000),
+    );
   });
 
   testWidgets('a Video draws a shadow under its play button over a poster', (tester) async {
@@ -628,7 +610,7 @@ void main() {
 
     await _pumpVideo(tester, video: {'url': _clip, 'posterUrl': _poster});
 
-    expect(tester.widget<A2UIPlayButton>(find.byType(A2UIPlayButton)).hasShadow, isTrue);
+    expect(tester.widget<Icon>(find.byIcon(Icons.play_circle_filled_rounded)).shadows, isNotEmpty);
   });
 
   testWidgets('a Video shows its play button again when it cannot start playing', (tester) async {
@@ -722,7 +704,7 @@ void main() {
 
   testWidgets('a Video does not play a video that loads after its URL changed', (tester) async {
     final platform = installFakeVideoPlatform();
-    final processor = await _pumpVideo(
+    final surface = await _pumpVideo(
       tester,
       video: {
         'url': {'@path': '/trailer'},
@@ -732,8 +714,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Play'));
     await tester.pump();
 
-    processor.apply([updateData('/trailer', 'https://example.com/other.mp4')]);
-    await tester.pump();
+    await surface.apply([updateData('/trailer', 'https://example.com/other.mp4')]);
     platform.initialize(0);
     await tester.pump();
     await tester.pump();
@@ -752,7 +733,7 @@ void main() {
 
   testWidgets('a Video keeps playing when its surface rebuilds with the same URL', (tester) async {
     final platform = installFakeVideoPlatform();
-    final processor = await _pumpVideo(
+    final surface = await _pumpVideo(
       tester,
       video: {
         'url': {'@path': '/trailer'},
@@ -761,8 +742,7 @@ void main() {
     );
     await _playAndLoad(tester, platform);
 
-    processor.apply([updateData('/trailer', _clip)]);
-    await tester.pump();
+    await surface.apply([updateData('/trailer', _clip)]);
     await tester.pump();
     await _settle(tester);
 
@@ -800,7 +780,7 @@ void main() {
 
   testWidgets('a Video does not report the failure of a player it let go of', (tester) async {
     final platform = installFakeVideoPlatform();
-    final processor = await _pumpVideo(
+    final surface = await _pumpVideo(
       tester,
       video: {
         'url': {'@path': '/trailer'},
@@ -809,8 +789,7 @@ void main() {
     );
     await tester.tap(find.bySemanticsLabel('Play'));
     await tester.pump();
-    processor.apply([updateData('/trailer', 'https://example.com/other.mp4')]);
-    await tester.pump();
+    await surface.apply([updateData('/trailer', 'https://example.com/other.mp4')]);
 
     platform.fail(0);
     await tester.pump();
@@ -821,16 +800,28 @@ void main() {
 }
 
 // The navigator the surface shows in.
-NavigatorState _navigator(WidgetTester tester) => Navigator.of(tester.element(find.byType(A2UIMediaBox)));
+NavigatorState _navigator(WidgetTester tester) => Navigator.of(tester.element(_box));
+
+// The box a Video draws in, with the corners of fields.
+final _box = find.byWidgetPredicate(
+  (widget) => widget is ClipRRect && widget.borderRadius == BorderRadius.circular(StreamTheme.light().radius.xl.x),
+);
+
+// How much of the bar under a Video that plays is filled in the accent color.
+double? _played(WidgetTester tester) {
+  final played = find.byWidgetPredicate((widget) => widget is ColoredBox && widget.color == lightColors.accentPrimary);
+  final bar = find.ancestor(of: played, matching: find.byType(FractionallySizedBox)).first;
+  return tester.widget<FractionallySizedBox>(bar).widthFactor;
+}
 
 // Shows a surface whose root is a Video with the properties [video].
-Future<A2UIProcessor> _pumpVideo(
+Future<TestSurface> _pumpVideo(
   WidgetTester tester, {
   required Map<String, Object?> video,
   Map<String, Object?> data = const {},
-  A2UIMediaUrl mediaUrl = a2uiWebMediaUrl,
-  List<A2UIError>? errors,
+  A2UIMediaUrl mediaUrl = A2UIRenderer.webUrl,
   double width = 400,
+  A2UITranslations? translations,
 }) {
   return pumpSurface(
     tester,
@@ -839,8 +830,8 @@ Future<A2UIProcessor> _pumpVideo(
     ],
     data: data,
     mediaUrl: mediaUrl,
-    errors: errors,
     width: width,
+    translations: translations,
   );
 }
 

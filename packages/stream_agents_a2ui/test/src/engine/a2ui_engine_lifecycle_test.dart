@@ -9,7 +9,7 @@ void main() {
     final city = TestTool('city', output: 'Ohrid');
     final harness = await pumpReplies(tester, const [], tools: [city]);
 
-    harness.host.receive([
+    harness.receive([
       TestReply('m1', a2uiDocument([surfaceMessage(_cityText)])),
     ]);
     await tester.pump();
@@ -30,7 +30,7 @@ void main() {
       TestReply('m1', a2uiDocument([surfaceMessage(_text('Hello'))], isStreaming: true)),
     ]);
 
-    harness.host.receive([
+    harness.receive([
       TestReply('m1', a2uiDocument([surfaceMessage(_text('Hello')), componentsMessage(_text('Bye'))])),
     ]);
     await tester.pump();
@@ -51,10 +51,10 @@ void main() {
         home: Material(
           child: Column(
             children: [
-              TestReplyView(host: harness.host, document: shown.uiDocument!, messageId: 'm1'),
+              AIUIView(host: harness.host, document: shown.uiDocument!, messageId: 'm1'),
               Builder(
                 builder: (context) {
-                  harness.host.receive([grown]);
+                  harness.receive([grown]);
                   return const SizedBox();
                 },
               ),
@@ -73,7 +73,7 @@ void main() {
     final shown = TestReply('m1', a2uiDocument([surfaceMessage(_text('Hello'))], isStreaming: true));
     final harness = await pumpReplies(tester, [shown]);
     final grown = TestReply('m1', a2uiDocument([surfaceMessage(_text('Hello')), componentsMessage(_text('Bye'))]));
-    harness.host.receive([grown]);
+    harness.receive([grown]);
 
     // An app hands the host a stale reply while the screen builds, and the
     // view then asks for the reply's latest document.
@@ -84,12 +84,12 @@ void main() {
             children: [
               Builder(
                 builder: (context) {
-                  harness.host.receive([shown]);
+                  harness.receive([shown]);
                   return const SizedBox();
                 },
               ),
               Builder(
-                builder: (context) => TestReplyView(host: harness.host, document: grown.uiDocument!, messageId: 'm1'),
+                builder: (context) => AIUIView(host: harness.host, document: grown.uiDocument!, messageId: 'm1'),
               ),
             ],
           ),
@@ -131,7 +131,7 @@ void main() {
     await tester.pumpWidget(
       Builder(
         builder: (context) {
-          harness.host.receive([reply]);
+          harness.receive([reply]);
           return const SizedBox();
         },
       ),

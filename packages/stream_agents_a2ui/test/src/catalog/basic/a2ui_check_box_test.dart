@@ -1,30 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_theme.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
 
 void main() {
   testWidgets('tapping an unchecked box writes true', (tester) async {
-    final processor = await pumpSurface(tester, components: [_box()], data: {'subscribe': false});
+    final surface = await pumpWithSend(tester, [_box(id: 'box')], data: {'subscribe': false});
 
     await tester.tap(find.text('Subscribe'));
     await tester.pump();
 
-    expect(processor.surface('s')!.read('/subscribe'), isTrue);
+    expect((await sentDataModel(tester, surface))['subscribe'], isTrue);
   });
 
   testWidgets("tapping a box in a list's item writes that item's value", (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpWithSend(
       tester,
-      components: [
+      [
         {
-          'id': 'root',
+          'id': 'box',
           'component': 'List',
           'children': {'componentId': 'task', 'path': '/tasks'},
         },
@@ -46,19 +44,19 @@ void main() {
     await tester.tap(find.text('Book the boat'));
     await tester.pump();
 
-    expect(processor.surface('s')!.read('/tasks'), [
+    expect((await sentDataModel(tester, surface))['tasks'], [
       {'title': 'Pack', 'done': false},
       {'title': 'Book the boat', 'done': true},
     ]);
   });
 
   testWidgets('tapping the box itself writes the other value', (tester) async {
-    final processor = await pumpSurface(tester, components: [_box()], data: {'subscribe': false});
+    final surface = await pumpWithSend(tester, [_box(id: 'box')], data: {'subscribe': false});
 
     await tester.tap(find.byType(StreamCheckbox));
     await tester.pump();
 
-    expect(processor.surface('s')!.read('/subscribe'), isTrue);
+    expect((await sentDataModel(tester, surface))['subscribe'], isTrue);
   });
 
   testWidgets('a box is one stop when moving focus with the keyboard', (tester) async {
@@ -85,32 +83,31 @@ void main() {
   });
 
   testWidgets('tapping a checked box writes false', (tester) async {
-    final processor = await pumpSurface(tester, components: [_box()], data: {'subscribe': true});
+    final surface = await pumpWithSend(tester, [_box(id: 'box')], data: {'subscribe': true});
 
     await tester.tap(find.text('Subscribe'));
     await tester.pump();
 
-    expect(processor.surface('s')!.read('/subscribe'), isFalse);
+    expect((await sentDataModel(tester, surface))['subscribe'], isFalse);
   });
 
   testWidgets('a box whose value is written as true stays as it is when tapped', (tester) async {
-    final processor = await pumpSurface(tester, components: [_box(value: true)]);
+    final surface = await pumpWithSend(tester, [_box(id: 'box', value: true)]);
 
     await tester.tap(find.text('Subscribe'));
     await tester.pump();
 
-    expect(processor.surface('s')!.read('/'), isEmpty);
+    expect(await sentDataModel(tester, surface), isEmpty);
   });
 
   testWidgets('a box whose value is written as true is fainter, and reported', (tester) async {
-    final errors = <A2UIError>[];
-    await pumpSurface(tester, components: [_box(value: true)], errors: errors);
+    final surface = await pumpSurface(tester, components: [_box(value: true)]);
 
     expect(
       tester.widget<Opacity>(find.ancestor(of: find.text('Subscribe'), matching: find.byType(Opacity)).first).opacity,
       lessThan(1),
     );
-    expect(errors.single.code, A2UIErrorCode.validationFailed);
+    expect(surface.errors.single.code, A2UIErrorCode.validationFailed);
   });
 
   testWidgets('a checked box is drawn in the accent color', (tester) async {
@@ -129,9 +126,9 @@ void main() {
 
   testWidgets("the app's check box builder writes the value through the props", (tester) async {
     late StreamCheckboxProps props;
-    final processor = await pumpSurface(
+    final surface = await pumpWithSend(
       tester,
-      components: [_box()],
+      [_box(id: 'box')],
       data: {'subscribe': false},
       builders: StreamComponentBuilders(
         checkbox: (context, value) {
@@ -143,7 +140,7 @@ void main() {
 
     props.onChanged!(true);
 
-    expect(processor.surface('s')!.read('/subscribe'), isTrue);
+    expect((await sentDataModel(tester, surface))['subscribe'], isTrue);
   });
 
   testWidgets("the app's check box builder is given no way to change a box whose value isn't bound", (tester) async {
@@ -163,16 +160,21 @@ void main() {
   });
 
   testWidgets('a box shows under a Material 2 theme with no Material around it', (tester) async {
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      createSurface([_box()], data: {'subscribe': true}),
+    final host = AIUIHost(renderers: [const A2UIRenderer()], send: (action) async {});
+    addTearDown(host.dispose);
+    final document = AIUIPart(
+      format: AIUIFormat.a2ui,
+      version: A2UIRenderer.version,
+      content: createSurface([_box()], data: {'subscribe': true}),
+    );
+    host.receive([
+      AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
     ]);
 
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(useMaterial3: false, extensions: [StreamTheme.light()]),
-        home: A2UISurfaceView(surface: processor.surface('s')!),
+        home: AIUIView(host: host, document: document, messageId: 'reply'),
       ),
     );
 
@@ -245,12 +247,13 @@ void main() {
 }
 
 Map<String, Object?> _box({
+  String id = 'root',
   Object value = const {'@path': '/subscribe'},
   List<Map<String, Object?>>? checks,
   Map<String, Object?>? accessibility,
 }) {
   return {
-    'id': 'root',
+    'id': id,
     'component': 'CheckBox',
     'label': 'Subscribe',
     'value': value,

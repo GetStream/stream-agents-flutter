@@ -1,11 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_node.dart';
-import 'package:stream_agents_openui/src/core/openui_runtime.dart';
-import 'package:stream_agents_openui/src/library/openui_component_scope.dart';
-import 'package:stream_agents_openui/src/library/openui_library.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 
-import '../openui_test_app.dart';
+import '../openui_test_reply.dart';
 
 void main() {
   testWidgets('children gives the components of a list prop in order', (tester) async {
@@ -99,14 +96,8 @@ void main() {
       keys.add([for (final child in scope.children('children')) child.key]);
       return const SizedBox();
     });
-    final runtime = await _pump(
-      tester,
-      library,
-      'root = Card([a, b])\nb = TextContent("B")',
-      isStreaming: true,
-    );
-    runtime.update('root = Card([a, b])\nb = TextContent("B")\na = TextContent("A")', isStreaming: false);
-    await tester.pump();
+    final reply = await _pump(tester, library, 'root = Card([a, b])\nb = TextContent("B")', isStreaming: true);
+    await reply.update('root = Card([a, b])\nb = TextContent("B")\na = TextContent("A")', isStreaming: false);
 
     expect(keys.last.last, keys.first.single);
   });
@@ -264,7 +255,7 @@ void main() {
 
   testWidgets('scopeOf gives a child whose stateField is kept in the form this component is in', (tester) async {
     late OpenUIComponentScope input;
-    final runtime = await _pump(
+    final reply = await _pump(
       tester,
       OpenUILibrary.standard.replacing('FormControl', (context, scope) {
         input = scope.scopeOf(scope.child('input')!);
@@ -274,30 +265,28 @@ void main() {
     );
 
     input.stateField('n').set('v');
+    await tester.tap(find.text('Go'));
+    await tester.pump();
 
-    expect(runtime.fieldValue('f', 'n'), const OpenUIString('v'));
+    expect(reply.actions.single.payload['values'], {
+      'f': {
+        'n': {'value': 'v', 'componentType': 'Input'},
+      },
+    });
   });
 }
 
-// Pumps [program] drawn with [library].
-Future<OpenUIRuntime> _pump(
-  WidgetTester tester,
-  OpenUILibrary library,
-  String program, {
-  bool isStreaming = false,
-}) async {
-  final runtime = testRuntime(library: library);
-  addTearDown(runtime.dispose);
-  await pumpOpenUI(tester, runtime, library: library, program: program, isStreaming: isStreaming);
-  return runtime;
+// Shows [program] drawn with [library].
+Future<TestReply> _pump(WidgetTester tester, OpenUILibrary library, String program, {bool isStreaming = false}) {
+  return pumpReply(tester, program, library: library, isStreaming: isStreaming);
 }
 
-// Pumps [program] with the chat `Card` drawn by [buildCard].
+// Shows [program] with the chat `Card` drawn by [buildCard].
 Future<void> _pumpCard(WidgetTester tester, String program, OpenUIComponentBuilder buildCard) {
   return _pump(tester, OpenUILibrary.chat.replacing('Card', buildCard), program);
 }
 
-// Pumps [program] with a `Table`'s columns, each `Col` drawn by [buildCol].
+// Shows [program] with a `Table`'s columns, each `Col` drawn by [buildCol].
 Future<void> _pumpColumns(WidgetTester tester, String program, OpenUIComponentBuilder buildCol) {
   final library = OpenUILibrary.chat
       .replacing('Table', (context, scope) => scope.buildProp('columns'))

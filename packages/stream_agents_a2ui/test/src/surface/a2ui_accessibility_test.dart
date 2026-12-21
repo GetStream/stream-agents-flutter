@@ -78,33 +78,33 @@ void main() {
   });
 
   testWidgets('a politely live component announces its new text politely', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [_boundText(live: 'polite')],
       data: {'status': 'Active'},
     );
 
-    processor.apply([updateData('/status', 'Offline')]);
+    await surface.apply([updateData('/status', 'Offline')]);
     await tester.pump();
 
     expect(tester.takeAnnouncements().map((it) => (it.message, it.assertiveness)), [('Offline', Assertiveness.polite)]);
   });
 
   testWidgets('an assertively live component announces its new text assertively', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [_boundText(live: 'assertive')],
       data: {'status': 'Active'},
     );
 
-    processor.apply([updateData('/status', 'Offline')]);
+    await surface.apply([updateData('/status', 'Offline')]);
     await tester.pump();
 
     expect(tester.takeAnnouncements().map((it) => it.assertiveness), [Assertiveness.assertive]);
   });
 
   testWidgets('a live component with a label announces its label', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [
         _text(
@@ -120,7 +120,7 @@ void main() {
       data: {'status': 'Active'},
     );
 
-    processor.apply([updateData('/status', 'Offline')]);
+    await surface.apply([updateData('/status', 'Offline')]);
     await tester.pump();
 
     expect(tester.takeAnnouncements().map((it) => it.message), ['Status is Offline']);
@@ -138,25 +138,25 @@ void main() {
   });
 
   testWidgets('a component that is not live announces nothing when it changes', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [_boundText(live: 'off')],
       data: {'status': 'Active'},
     );
 
-    processor.apply([updateData('/status', 'Offline')]);
+    await surface.apply([updateData('/status', 'Offline')]);
     await tester.pump();
 
     expect(tester.takeAnnouncements(), isEmpty);
   });
 
   testWidgets('a live component announces nothing when it changes but its text stays the same', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [_liveText()],
     );
 
-    processor.apply([
+    await surface.apply([
       updateComponents([_liveText(variant: 'caption')]),
     ]);
     await tester.pump();
@@ -165,20 +165,20 @@ void main() {
   });
 
   testWidgets('a hidden live component announces nothing when it changes', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [_boundText(live: 'assertive', hidden: true)],
       data: {'status': 'Active'},
     );
 
-    processor.apply([updateData('/status', 'Offline')]);
+    await surface.apply([updateData('/status', 'Offline')]);
     await tester.pump();
 
     expect(tester.takeAnnouncements(), isEmpty);
   });
 
   testWidgets('a live component restored after its surface was released announces its changes', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [_boundText(live: 'polite')],
       data: {'status': 'Active'},
@@ -187,12 +187,12 @@ void main() {
     // Two messages in one frame, as while the agent streams: the first
     // releases the tree and the second restores it, so the component's widget
     // is given a new node for the same component.
-    processor.apply([
+    await surface.apply([
       updateComponents(_overTheCap()),
       updateComponents([_boundText(live: 'polite')]),
     ]);
     await tester.pump();
-    processor.apply([updateData('/status', 'Offline')]);
+    await surface.apply([updateData('/status', 'Offline')]);
     await tester.pump();
 
     expect(tester.takeAnnouncements().map((it) => it.message), ['Offline']);
@@ -210,13 +210,13 @@ void main() {
   });
 
   testWidgets('a live component with an empty accessibility label announces its new text', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [_boundText(live: 'polite', label: '')],
       data: {'status': 'Active'},
     );
 
-    processor.apply([updateData('/status', 'Offline')]);
+    await surface.apply([updateData('/status', 'Offline')]);
     await tester.pump();
 
     expect(tester.takeAnnouncements().map((it) => it.message), ['Offline']);

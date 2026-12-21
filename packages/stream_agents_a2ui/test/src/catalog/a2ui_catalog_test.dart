@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_catalog.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
 
@@ -73,25 +73,20 @@ void main() {
     expect(find.text('Ohrid'), findsNothing);
   });
 
-  testWidgets('a type with no builder is logged once, however many components have it', (tester) async {
-    final printed = <String>[];
-    final previous = debugPrint;
-    debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
-    try {
-      await pumpSurface(
-        tester,
-        components: inColumn([
-          {'id': 'a', 'component': 'Divider'},
-          {'id': 'b', 'component': 'Divider'},
-        ]),
-        catalog: A2UICatalog.basic.removing(['Divider']),
-      );
-    } finally {
-      // The test framework checks it is restored before tear-down runs.
-      debugPrint = previous;
-    }
+  testWidgets('each component of a removed type is reported as one the catalog does not have', (tester) async {
+    final surface = await pumpSurface(
+      tester,
+      components: inColumn([
+        {'id': 'a', 'component': 'Divider'},
+        {'id': 'b', 'component': 'Divider'},
+      ]),
+      catalog: A2UICatalog.basic.removing(['Divider']),
+    );
 
-    expect(printed.where((line) => line.contains("'Divider'")), hasLength(1));
+    expect(surface.errors.map((error) => error.code), [
+      A2UIErrorCode.unknownComponentType,
+      A2UIErrorCode.unknownComponentType,
+    ]);
   });
 
   test('a removed type has no builder', () {
@@ -114,21 +109,47 @@ void main() {
     expect(A2UICatalog.basic.replacing('Text', (context, scope) => const SizedBox()), isNot(A2UICatalog.basic));
   });
 
-  test('builders added to a catalog draw the types it has no builder for', () {
-    Widget place(BuildContext context, A2UIComponentScope scope) => const SizedBox();
+  testWidgets("the app's components draw the types the catalog has no builder for", (tester) async {
+    await pumpSurface(
+      tester,
+      components: [
+        {'id': 'root', 'component': 'PlaceCard'},
+      ],
+      appComponents: const [_AppComponent('place_card')],
+    );
 
-    final catalog = a2uiCatalogAdding(A2UICatalog.basic, {'PlaceCard': place});
-
-    expect(catalog['PlaceCard'], same(place));
+    expect(find.text("the app's place_card"), findsOneWidget);
   });
 
-  test("a builder added for a type the catalog has keeps the catalog's own", () {
-    Widget card(BuildContext context, A2UIComponentScope scope) => const SizedBox();
+  testWidgets("an app's component of a type the catalog has leaves the catalog's own", (tester) async {
+    await pumpSurface(
+      tester,
+      components: [
+        {'id': 'root', 'component': 'Card', 'child': 'title'},
+        {..._text, 'id': 'title'},
+      ],
+      appComponents: const [_AppComponent('card')],
+    );
+    tester.takeException();
 
-    final catalog = a2uiCatalogAdding(A2UICatalog.basic, {'Card': card});
-
-    expect(catalog['Card'], same(A2UICatalog.basic['Card']));
+    expect(find.text('Ohrid'), findsOneWidget);
+    expect(find.text("the app's card"), findsNothing);
   });
 }
 
 const _text = {'id': 'root', 'component': 'Text', 'text': 'Ohrid'};
+
+final class _AppComponent extends AIUIComponent<Object?> {
+  const _AppComponent(this._name);
+
+  final String _name;
+
+  @override
+  AIUIComponentDefinition get definition => AIUIComponentDefinition(name: _name, description: 'A place');
+
+  @override
+  Object? readArguments(AIUIArguments arguments) => null;
+
+  @override
+  Widget build(BuildContext context, Object? arguments, AIUIComponentContext ui) => Text("the app's $_name");
+}

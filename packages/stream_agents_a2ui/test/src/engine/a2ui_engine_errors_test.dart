@@ -107,7 +107,7 @@ void main() {
       renderer: (_) => A2UIRenderer(onError: (_, _) => throw StateError('The app failed.')),
     );
 
-    harness.host.receive([
+    harness.receive([
       TestReply('m1', a2uiDocument([first, _versioned('0.8'), surfaceMessage(_shown('Later'), surfaceId: 'later')])),
     ]);
     await tester.pump();
@@ -120,8 +120,8 @@ void main() {
   testWidgets('an onError that removes its reply gets no more of its problems', (tester) async {
     final seen = <A2UIError>[];
     final document = a2uiDocument([_versioned('0.8'), _versioned('0.7')]);
-    late final TestHost host;
-    host = TestHost(
+    late final AIUIHost host;
+    host = testHost(
       renderer: A2UIRenderer(
         onError: (error, _) {
           seen.add(error);
@@ -131,13 +131,13 @@ void main() {
       send: (_) async {},
     );
     addTearDown(host.dispose);
-    host.receive([TestReply('m1', document)]);
+    receiveReplies(host, [TestReply('m1', document)]);
 
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
         child: Builder(
-          builder: (context) => TestReplyView(host: host, document: document, messageId: 'm1'),
+          builder: (context) => AIUIView(host: host, document: document, messageId: 'm1'),
         ),
       ),
     );
@@ -155,20 +155,20 @@ void main() {
       },
     ], surfaceId: 'city');
     final document = a2uiDocument([_versioned('0.8'), cityText]);
-    late final TestHost host;
-    host = TestHost(
+    late final AIUIHost host;
+    host = testHost(
       renderer: A2UIRenderer(onError: (_, _) => host.receive(const [])),
       tools: [city],
       send: (_) async {},
     );
     addTearDown(host.dispose);
-    host.receive([TestReply('m1', document)]);
+    receiveReplies(host, [TestReply('m1', document)]);
 
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
         child: Builder(
-          builder: (context) => TestReplyView(host: host, document: document, messageId: 'm1'),
+          builder: (context) => AIUIView(host: host, document: document, messageId: 'm1'),
         ),
       ),
     );
@@ -183,11 +183,11 @@ void main() {
       [
         TestReply('m1', a2uiDocument([surfaceMessage(_text)], isStreaming: true)),
       ],
-      renderer: (_) => A2UIRenderer(onError: (_, _) => harness.host.receive(const [])),
+      renderer: (_) => A2UIRenderer(onError: (_, _) => harness.receive(const [])),
     );
 
     // Outside a build, so the problem reaches onError while the reply applies.
-    harness.host.receive([
+    harness.receive([
       TestReply('m1', a2uiDocument([surfaceMessage(_text), _versioned('0.8')])),
     ]);
     await tester.pump();
@@ -210,14 +210,14 @@ void main() {
         onError: (_, _) {
           if (receivedAgain) return;
           receivedAgain = true;
-          harness.host.receive([TestReply('m1', a2uiDocument(grown, isStreaming: true))]);
+          harness.receive([TestReply('m1', a2uiDocument(grown, isStreaming: true))]);
         },
       ),
     );
 
     // Outside a build, so the version problem reaches onError while the
     // messages before the last one apply.
-    harness.host.receive([
+    harness.receive([
       TestReply('m1', a2uiDocument([first, _versioned('0.8'), create], isStreaming: true)),
     ]);
     await tester.pump();

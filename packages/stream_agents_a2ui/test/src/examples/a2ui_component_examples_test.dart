@@ -2,15 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_catalog.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
 
 // The gallery's component examples, `example/assets/components/<name>.json`
-// (every component has one: see `a2ui_docs_test.dart`), build their surfaces and show them. A few of them show an edge case on
-// purpose, so what they report is listed here: nothing else may be reported.
+// (every component has one: see `a2ui_docs_test.dart`), build their
+// surfaces and show them. A few of them show an edge case on purpose, so what they report is listed here: nothing else may be reported.
 void main() {
   final files = Directory('example/assets/components').listSync().whereType<File>().toList()
     ..sort((a, b) => a.path.compareTo(b.path));
@@ -20,23 +19,21 @@ void main() {
 
     testWidgets('$name shows its surfaces and reports only what it shows on purpose', (tester) async {
       final errors = <A2UIError>[];
-      final processor = A2UIProcessor(catalogs: A2UICatalogs(), onError: errors.add);
-      addTearDown(processor.dispose);
       final json = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
 
       expect(json['name'], isA<String>());
       expect(json['description'], isA<String>());
-      processor.apply([for (final message in json['messages']! as List<Object?>) jsonEncode(message)]);
+      final surfaces = _messagesBySurface(json['messages']! as List<Object?>);
 
-      expect(processor.surfaceIds, isNotEmpty);
+      expect(surfaces, isNotEmpty);
       // The page shows its own component.
       expect(_types(json), contains(_typeOf(name)), reason: name);
-      for (final surfaceId in processor.surfaceIds) {
-        expect(processor.surface(surfaceId)!.root, isNotNull, reason: surfaceId);
-        await tester.pumpWidget(surfaceApp(processor.surface(surfaceId)!));
+      for (final MapEntry(key: surfaceId, value: messages) in surfaces.entries) {
+        final surface = await pumpSurface(tester, messages: messages);
         await tester.pump();
+        expect(find.byType(AIUIEntrance), findsWidgets, reason: surfaceId);
+        errors.addAll(surface.errors);
       }
-      await tester.pump();
 
       expect([for (final error in errors) _reported(error)], unorderedEquals(_expectedReports[name] ?? const []));
     });
@@ -72,6 +69,17 @@ String _typeOf(String name) => A2UICatalog.basic.types.singleWhere((type) => _sn
 
 String _snake(String type) {
   return type.replaceAllMapped(RegExp('(?<!^)[A-Z]'), (match) => '_${match[0]}').toLowerCase();
+}
+
+// The messages of each surface the agent [messages] write, by the surface's
+// id, in the order the surfaces are created.
+Map<String, List<String>> _messagesBySurface(List<Object?> messages) {
+  final surfaces = <String, List<String>>{};
+  for (final message in messages.cast<Map<String, Object?>>()) {
+    final body = message.values.whereType<Map<String, Object?>>().single;
+    surfaces.putIfAbsent(body['surfaceId']! as String, () => []).add(jsonEncode(message));
+  }
+  return surfaces;
 }
 
 String _reported(A2UIError error) => error.message;

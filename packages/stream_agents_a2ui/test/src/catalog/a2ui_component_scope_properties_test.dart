@@ -51,7 +51,7 @@ void main() {
 
   testWidgets('a builder builds again with the new value when the data model changes', (tester) async {
     final reads = <Object?>[];
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [
         {
@@ -64,8 +64,7 @@ void main() {
       catalog: _probe((scope) => reads.add(scope.value('text'))),
     );
 
-    processor.apply([updateData('/city', 'Struga')]);
-    await tester.pump();
+    await surface.apply([updateData('/city', 'Struga')]);
 
     expect(reads.last, 'Struga');
   });
@@ -124,7 +123,8 @@ void main() {
 
   testWidgets('string writes the numbers nested in a map that are not finite as null', (tester) async {
     final reads = <String?>[];
-    final processor = await pumpSurface(
+    late A2UIComponentScope latest;
+    await pumpSurface(
       tester,
       components: [
         {
@@ -134,12 +134,12 @@ void main() {
         },
       ],
       data: {'value': 'x'},
-      catalog: _probe((scope) => reads.add(scope.string('text'))),
+      catalog: _probe((scope) => reads.add((latest = scope).string('text'))),
     );
 
     // The data model takes values JSON can't hold only from the app, such as
     // from a component writing what the user picked.
-    processor.surface('s')!.root!.write('text', {
+    latest.write('text', {
       'values': [double.nan, double.infinity, 1.0],
     });
     await tester.pump();

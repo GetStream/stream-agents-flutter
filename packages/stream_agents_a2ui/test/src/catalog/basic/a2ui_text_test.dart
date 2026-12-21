@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
 
@@ -20,61 +21,61 @@ void main() {
   testWidgets('plain text is in the body style', (tester) async {
     await _pumpText(tester, 'Ohrid');
 
-    expect(_styleOf(tester, 'Ohrid').fontSize, lightTheme().body.fontSize);
+    expect(_styleOf(tester, 'Ohrid').fontSize, _light.textTheme.bodyDefault.fontSize);
   });
 
   testWidgets('plain text is in the text color', (tester) async {
     await _pumpText(tester, 'Ohrid');
 
-    expect(_styleOf(tester, 'Ohrid').color, lightTheme().text);
+    expect(_styleOf(tester, 'Ohrid').color, lightColors.textPrimary);
   });
 
   testWidgets('a caption is in the caption style', (tester) async {
     await _pumpText(tester, 'Ohrid', variant: 'caption');
 
-    expect(_styleOf(tester, 'Ohrid').fontSize, lightTheme().caption.fontSize);
+    expect(_styleOf(tester, 'Ohrid').fontSize, _light.textTheme.metadataDefault.fontSize);
   });
 
   testWidgets('a caption is in the secondary text color', (tester) async {
     await _pumpText(tester, 'Ohrid', variant: 'caption');
 
-    expect(_styleOf(tester, 'Ohrid').color, lightTheme().secondaryText);
+    expect(_styleOf(tester, 'Ohrid').color, lightColors.textSecondary);
   });
 
   testWidgets('a variant the catalog does not have is the body style', (tester) async {
     await _pumpText(tester, 'Ohrid', variant: 'h1');
 
-    expect(_styleOf(tester, 'Ohrid').fontSize, lightTheme().body.fontSize);
+    expect(_styleOf(tester, 'Ohrid').fontSize, _light.textTheme.bodyDefault.fontSize);
   });
 
   testWidgets('a level 1 heading is in the first heading style', (tester) async {
     await _pumpText(tester, '# Ohrid');
 
-    expect(_spanStyleOf(tester, 'Ohrid').fontSize, lightTheme().heading(1).fontSize);
+    expect(_spanStyleOf(tester, 'Ohrid').fontSize, _light.typography.fontSize.xxl);
   });
 
   testWidgets('a level 2 heading is in the second heading style', (tester) async {
     await _pumpText(tester, '## Ohrid');
 
-    expect(_spanStyleOf(tester, 'Ohrid').fontSize, lightTheme().heading(2).fontSize);
+    expect(_spanStyleOf(tester, 'Ohrid').fontSize, _light.textTheme.headingLg.fontSize);
   });
 
   testWidgets('a level 3 heading is in the third heading style', (tester) async {
     await _pumpText(tester, '### Ohrid');
 
-    expect(_spanStyleOf(tester, 'Ohrid').fontSize, lightTheme().heading(3).fontSize);
+    expect(_spanStyleOf(tester, 'Ohrid').fontSize, _light.textTheme.headingMd.fontSize);
   });
 
   testWidgets('a level 4 heading is in the fourth heading style', (tester) async {
     await _pumpText(tester, '#### Ohrid');
 
-    expect(_spanStyleOf(tester, 'Ohrid').fontSize, lightTheme().heading(4).fontSize);
+    expect(_spanStyleOf(tester, 'Ohrid').fontSize, _light.textTheme.headingSm.fontSize);
   });
 
   testWidgets('a heading is in the text color', (tester) async {
     await _pumpText(tester, '# Ohrid');
 
-    expect(_spanStyleOf(tester, 'Ohrid').color, lightTheme().text);
+    expect(_spanStyleOf(tester, 'Ohrid').color, lightColors.textPrimary);
   });
 
   testWidgets('bold text is drawn without its markers', (tester) async {
@@ -98,7 +99,7 @@ void main() {
   testWidgets('a link is in the style of the text around it', (tester) async {
     await _pumpText(tester, 'See [the lake](https://example.com)');
 
-    expect(_spanStyleOf(tester, 'the lake').color, lightTheme().text);
+    expect(_spanStyleOf(tester, 'the lake').color, lightColors.textPrimary);
   });
 
   testWidgets('an image shows its description', (tester) async {
@@ -110,7 +111,7 @@ void main() {
   testWidgets("an image's description is in the style of the text", (tester) async {
     await _pumpText(tester, '![The lake at dusk](https://example.com/lake.png)', variant: 'caption');
 
-    expect(_styleOf(tester, 'The lake at dusk').color, lightTheme().secondaryText);
+    expect(_styleOf(tester, 'The lake at dusk').color, lightColors.textSecondary);
   });
 
   testWidgets('an image is not loaded', (tester) async {
@@ -122,13 +123,13 @@ void main() {
   testWidgets('a quote is in the secondary text color', (tester) async {
     await _pumpText(tester, '> Ohrid');
 
-    expect(_spanStyleOf(tester, 'Ohrid').color, lightTheme().secondaryText);
+    expect(_spanStyleOf(tester, 'Ohrid').color, lightColors.textSecondary);
   });
 
   testWidgets('a quote has a rule 2 wide along its start', (tester) async {
     await _pumpText(tester, '> Ohrid');
 
-    expect(_quoteDecoration(tester).border, Border(left: BorderSide(color: lightTheme().border, width: 2)));
+    expect(_quoteDecoration(tester).border, Border(left: BorderSide(color: lightColors.borderDefault, width: 2)));
   });
 
   testWidgets('a quote is indented 8 from its rule', (tester) async {
@@ -158,7 +159,7 @@ void main() {
   testWidgets('code is on the subtle surface color', (tester) async {
     await _pumpText(tester, '`ohrid`');
 
-    expect(_spanStyleOf(tester, 'ohrid').backgroundColor, lightTheme().subtleSurface);
+    expect(_spanStyleOf(tester, 'ohrid').backgroundColor, lightColors.backgroundSurface);
   });
 
   testWidgets('a Text without text shows nothing', (tester) async {
@@ -177,7 +178,7 @@ void main() {
   });
 
   testWidgets('a bound text shows the new value when the data model changes', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [
         {
@@ -189,12 +190,13 @@ void main() {
       data: {'city': 'Ohrid'},
     );
 
-    processor.apply([updateData('/city', 'Struga')]);
-    await tester.pump();
+    await surface.apply([updateData('/city', 'Struga')]);
 
     expect(find.text('Struga'), findsOneWidget);
   });
 }
+
+final _light = StreamTheme.light();
 
 Future<void> _pumpText(WidgetTester tester, String text, {String? variant}) async {
   await pumpSurface(

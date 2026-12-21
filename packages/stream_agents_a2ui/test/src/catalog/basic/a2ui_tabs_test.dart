@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
 
 import '../../a2ui_test_app.dart';
 
@@ -41,13 +40,13 @@ void main() {
   testWidgets("the selected tab's title is in the accent color", (tester) async {
     await _pumpTabs(tester);
 
-    expect(tester.widget<Text>(find.text('Saturday')).style?.color, lightTheme().accent);
+    expect(tester.widget<Text>(find.text('Saturday')).style?.color, lightColors.accentPrimary);
   });
 
   testWidgets('another tab title is in the secondary text color', (tester) async {
     await _pumpTabs(tester);
 
-    expect(tester.widget<Text>(find.text('Sunday')).style?.color, lightTheme().secondaryText);
+    expect(tester.widget<Text>(find.text('Sunday')).style?.color, lightColors.textSecondary);
   });
 
   testWidgets('a title bound to the data model shows its value', (tester) async {
@@ -76,54 +75,50 @@ void main() {
   });
 
   testWidgets('the selected tab stays selected when the child of a tab before it arrives', (tester) async {
-    final processor = await _pumpTabs(tester, sundayChild: 'later', withMonday: true);
+    final surface = await _pumpTabs(tester, sundayChild: 'later', withMonday: true);
     await tester.tap(find.text('Monday'));
     await tester.pump();
 
-    processor.apply([
+    await surface.apply([
       updateComponents([_text('later', 'Sunday plan')]),
     ]);
-    await tester.pump();
 
     expect(find.text('Monday plan'), findsOneWidget);
   });
 
   testWidgets('a selected tab that the agent removes selects the last tab', (tester) async {
-    final processor = await _pumpTabs(tester, withMonday: true);
+    final surface = await _pumpTabs(tester, withMonday: true);
     await tester.tap(find.text('Monday'));
     await tester.pump();
 
-    processor.apply([
+    await surface.apply([
       updateComponents([_tabs(saturdayTitle: 'Saturday')]),
     ]);
-    await tester.pump();
 
     expect(find.text('Sunday plan'), findsOneWidget);
   });
 
   testWidgets('a selected tab that the agent removes and adds back is selected again', (tester) async {
-    final processor = await _pumpTabs(tester, withMonday: true);
+    final surface = await _pumpTabs(tester, withMonday: true);
     await tester.tap(find.text('Monday'));
     await tester.pump();
 
-    processor.apply([
+    await surface.apply([
       updateComponents([_tabs(saturdayTitle: 'Saturday')]),
     ]);
-    await tester.pump();
-    processor.apply([
+    await surface.apply([
       updateComponents([_tabs(saturdayTitle: 'Saturday', withMonday: true)]),
     ]);
-    await tester.pump();
 
     expect(find.text('Monday plan'), findsOneWidget);
   });
 
   testWidgets('the selected tab stays selected when the agent adds accessibility to the Tabs', (tester) async {
-    final processor = await _pumpTabs(tester);
+    final surface = await _pumpTabs(tester);
     await tester.tap(find.text('Sunday'));
     await tester.pump();
 
-    processor.apply([
+    await surface.apply([
       updateComponents([
         _tabs(
           saturdayTitle: 'Saturday',
@@ -131,20 +126,18 @@ void main() {
         ),
       ]),
     ]);
-    await tester.pump();
 
     expect(find.text('Sunday plan'), findsOneWidget);
   });
 
   testWidgets('the selected tab stays selected when the agent removes accessibility from the Tabs', (tester) async {
-    final processor = await _pumpTabs(tester, accessibility: {'label': 'Weekend'});
+    final surface = await _pumpTabs(tester, accessibility: {'label': 'Weekend'});
     await tester.tap(find.text('Sunday'));
     await tester.pump();
 
-    processor.apply([
+    await surface.apply([
       updateComponents([_tabs(saturdayTitle: 'Saturday')]),
     ]);
-    await tester.pump();
 
     expect(find.text('Sunday plan'), findsOneWidget);
   });
@@ -217,9 +210,8 @@ Map<String, Object?> _tabs({
   'accessibility': ?accessibility,
 };
 
-// Shows the root Tabs of [_tabs] with a text plan for each day, and returns
-// the processor.
-Future<A2UIProcessor> _pumpTabs(
+// Shows the root Tabs of [_tabs] with a text plan for each day.
+Future<TestSurface> _pumpTabs(
   WidgetTester tester, {
   Object saturdayTitle = 'Saturday',
   String sundayChild = 'sunday',

@@ -1,76 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/library/openui_resolved_theme.dart';
-import 'package:stream_agents_openui/src/library/openui_theme.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
-import '../../openui_test_app.dart';
+import '../../openui_test_reply.dart';
 
 void main() {
   for (final (name, stream) in [('light', StreamTheme.light()), ('dark', StreamTheme.dark())]) {
     group('drawn with the theme ($name)', () {
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), stream);
+      final colors = stream.colorScheme;
+      final text = stream.textTheme;
 
       testWidgets('Card is a bordered surface as wide as its space, with its children in a column', (tester) async {
-        final runtime = testRuntime();
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(tester, runtime, stream: stream, program: 'root = Card([CardHeader("A"), CardHeader("B")])');
+        await pumpReply(tester, 'root = Card([CardHeader("A"), CardHeader("B")])', stream: stream);
 
         final box = find.byType(DecoratedBox).first;
         final decoration = tester.widget<DecoratedBox>(box).decoration as BoxDecoration;
-        expect(decoration.color, theme.surface);
-        expect(decoration.borderRadius, BorderRadius.circular(theme.cornerRadius));
+        expect(decoration.color, colors.backgroundSurfaceCard);
+        expect(decoration.borderRadius, BorderRadius.circular(stream.radius.xl.x));
         final border = (decoration.border! as Border).top;
         expect(border.width, 0.5);
-        expect(border.color, theme.border.withValues(alpha: theme.border.a * 0.6));
+        expect(border.color, colors.borderDefault.withValues(alpha: colors.borderDefault.a * 0.6));
         expect(tester.getSize(box).width, 360);
-        final padding = theme.lSpacing;
+        final padding = stream.spacing.md;
         expect(tester.getTopLeft(find.text('A')), tester.getTopLeft(box) + Offset(padding, padding));
         final gap = tester.getTopLeft(find.text('B')).dy - tester.getBottomLeft(find.text('A')).dy;
-        expect(gap, theme.mSpacing);
+        expect(gap, stream.spacing.sm);
       });
 
       testWidgets('CardHeader draws its title and subtitle in their styles', (tester) async {
-        final runtime = testRuntime();
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(tester, runtime, stream: stream, program: 'root = Card([CardHeader("Title", "Sub")])');
+        await pumpReply(tester, 'root = Card([CardHeader("Title", "Sub")])', stream: stream);
 
         final title = _styleOf(tester, 'Title');
-        expect(title.color, theme.text);
-        expect(title.fontSize, theme.title.fontSize);
-        expect(title.fontWeight, theme.title.fontWeight);
+        expect(title.color, colors.textPrimary);
+        expect(title.fontSize, text.headingMd.fontSize);
+        expect(title.fontWeight, text.headingMd.fontWeight);
         final subtitle = _styleOf(tester, 'Sub');
-        expect(subtitle.color, theme.secondaryText);
-        expect(subtitle.fontSize, theme.bodySmall.fontSize);
+        expect(subtitle.color, colors.textSecondary);
+        expect(subtitle.fontSize, text.captionDefault.fontSize);
         final gap = tester.getTopLeft(find.text('Sub')).dy - tester.getBottomLeft(find.text('Title')).dy;
-        expect(gap, theme.xsSpacing);
+        expect(gap, stream.spacing.xxs);
       });
 
       testWidgets('TextContent draws its Markdown in body text of the primary color', (tester) async {
-        final runtime = testRuntime();
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(tester, runtime, stream: stream, program: 'root = Card([TextContent("Hello")])');
+        await pumpReply(tester, 'root = Card([TextContent("Hello")])', stream: stream);
 
         final style = _styleOf(tester, 'Hello');
-        expect(style.color, theme.text);
-        expect(style.fontSize, theme.body.fontSize);
-        expect(style.fontWeight, theme.body.fontWeight);
+        expect(style.color, colors.textPrimary);
+        expect(style.fontSize, text.bodyDefault.fontSize);
+        expect(style.fontWeight, text.bodyDefault.fontWeight);
       });
     });
   }
 
-  testWidgets('a theme given to the view restyles the components', (tester) async {
+  testWidgets('a theme given to the renderer restyles the components', (tester) async {
     const teal = Color(0xFF008080);
     const theme = OpenUIThemeData(
       surface: teal,
       text: teal,
       body: TextStyle(fontSize: 23),
     );
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, theme: theme, program: 'root = Card([CardHeader("T"), TextContent("Hi")])');
+    await pumpReply(tester, 'root = Card([CardHeader("T"), TextContent("Hi")])', theme: theme);
 
-    expect((tester.widget<DecoratedBox>(find.byType(DecoratedBox).first).decoration as BoxDecoration).color, teal);
+    final card = find.ancestor(of: find.text('T'), matching: find.byType(DecoratedBox)).last;
+    expect((tester.widget<DecoratedBox>(card).decoration as BoxDecoration).color, teal);
     expect(_styleOf(tester, 'T').color, teal);
     expect(_styleOf(tester, 'Hi').color, teal);
     expect(_styleOf(tester, 'Hi').fontSize, 23);
@@ -78,42 +71,35 @@ void main() {
 
   group('CardHeader', () {
     testWidgets('leaves out an empty title or subtitle, and draws nothing with neither', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([CardHeader("", "Only")])');
+      final reply = await pumpReply(tester, 'root = Card([CardHeader("", "Only")])');
 
       expect(find.byType(AIMarkdownBody), findsOneWidget);
-      runtime.update('root = Card([CardHeader("", "")])', isStreaming: false);
-      await tester.pump();
+      await reply.update('root = Card([CardHeader("", "")])');
       expect(find.byType(AIMarkdownBody), findsNothing);
       expect(find.byType(MergeSemantics), findsNothing);
     });
   });
 
   group('TextContent', () {
-    final styles = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light());
+    final text = StreamTheme.light().textTheme;
 
-    for (final (size, expected, weight) in [
-      ('small', styles.bodySmall, styles.bodySmall.fontWeight),
-      ('large', styles.bodyLarge, styles.bodyLarge.fontWeight),
-      ('small-heavy', styles.bodySmall, FontWeight.w600),
-      ('large-heavy', styles.title, FontWeight.w700),
-      ('default', styles.body, styles.body.fontWeight),
+    for (final (size, fontSize, weight) in [
+      ('small', text.captionDefault.fontSize, text.captionDefault.fontWeight),
+      ('large', text.headingMd.fontSize, text.bodyDefault.fontWeight),
+      ('small-heavy', text.captionDefault.fontSize, FontWeight.w600),
+      ('large-heavy', text.headingMd.fontSize, FontWeight.w700),
+      ('default', text.bodyDefault.fontSize, text.bodyDefault.fontWeight),
     ]) {
       testWidgets('the size $size draws in its style', (tester) async {
-        final runtime = testRuntime();
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(tester, runtime, program: 'root = Card([TextContent("Hi", "$size")])');
+        await pumpReply(tester, 'root = Card([TextContent("Hi", "$size")])');
 
-        expect(_styleOf(tester, 'Hi').fontSize, expected.fontSize);
+        expect(_styleOf(tester, 'Hi').fontSize, fontSize);
         expect(_styleOf(tester, 'Hi').fontWeight, weight);
       });
     }
 
     testWidgets('draws Markdown', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([TextContent("a **bold** b")])');
+      await pumpReply(tester, 'root = Card([TextContent("a **bold** b")])');
 
       expect(find.byType(AIMarkdownBody), findsOneWidget);
       expect(_styleOf(tester, 'bold').fontWeight, FontWeight.bold);
@@ -134,44 +120,49 @@ void main() {
       ('1http://getstream.io', false),
       ('-x://getstream.io', false),
     ]) {
-      testWidgets('a link to $href ${opens ? 'goes to the function that opens links' : 'does not open'}', (
-        tester,
-      ) async {
-        final opened = <Uri>[];
-        final runtime = testRuntime();
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(tester, runtime, onOpenLink: opened.add, program: 'root = Card([TextContent("[go]($href)")])');
+      testWidgets('a link to $href ${opens ? 'goes to the host to open' : 'does not open'}', (tester) async {
+        final reply = await pumpReply(tester, 'root = Card([TextContent("[go]($href)")])');
 
         await tester.tapOnText(find.textRange.ofSubstring('go'));
-        expect(opened, opens ? [Uri.parse(href)] : isEmpty);
+        expect(reply.links, opens ? [Uri.parse(href)] : isEmpty);
       });
     }
 
     testWidgets('a link takes the accent of a theme that changes it, and the design system link color otherwise', (
       tester,
     ) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
       const program = 'root = Card([TextContent("[go](https://getstream.io)")])';
-      await pumpOpenUI(tester, runtime, program: program);
+      await pumpReply(tester, program);
       expect(_styleOf(tester, 'go').color, StreamTheme.light().colorScheme.textLink);
 
       const red = Color(0xFFFF0000);
-      await pumpOpenUI(
-        tester,
-        runtime,
-        theme: const OpenUIThemeData(accent: red),
-      );
+      await pumpReply(tester, program, theme: const OpenUIThemeData(accent: red));
       expect(_styleOf(tester, 'go').color, red);
     });
 
-    testWidgets('a link does nothing when the view has no way to open links', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([TextContent("[go](https://getstream.io)")])');
+    testWidgets('a link does nothing when the host opens no links', (tester) async {
+      final opened = <Uri>[];
+      final host = AIUIHost(
+        renderers: [OpenUIRenderer()],
+        linkSchemes: const {},
+        open: opened.add,
+        send: (_) async {},
+      );
+      addTearDown(host.dispose);
+      const document = AIUIPart(
+        format: AIUIFormat.openUI,
+        isStreaming: false,
+        content: 'root = Card([TextContent("[go](https://getstream.io)")])',
+      );
+      host.receive([
+        AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
+      ]);
+      await tester.pumpWidget(testApp(AIUIView(host: host, document: document, messageId: 'reply')));
+      await tester.pump();
 
       await tester.tapOnText(find.textRange.ofSubstring('go'));
       expect(tester.takeException(), isNull);
+      expect(opened, isEmpty);
     });
   });
 }

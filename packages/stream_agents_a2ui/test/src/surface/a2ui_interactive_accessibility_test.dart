@@ -60,7 +60,7 @@ void main() {
   });
 
   testWidgets('a live interactive component announces a change of its label', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: _button({
         'label': {'@path': '/label'},
@@ -69,8 +69,7 @@ void main() {
       data: {'label': 'Book a table'},
     );
 
-    processor.surface('s')!.write('/label', 'Booked');
-    await tester.pump();
+    await surface.apply([updateData('/label', 'Booked')]);
 
     expect(tester.takeAnnouncements().map((it) => it.message), ['Booked']);
   });

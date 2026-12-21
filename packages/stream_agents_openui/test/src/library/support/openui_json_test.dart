@@ -1,60 +1,50 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_node.dart';
-import 'package:stream_agents_openui/src/library/support/openui_json.dart';
+
+import '../../openui_test_reply.dart';
 
 void main() {
-  group('openUIPlainJson', () {
-    test('gives a whole number as an int', () {
-      final json = openUIPlainJson(const OpenUINumber(2));
-
-      expect(json, isA<int>());
-      expect(json, 2);
-    });
-
-    test('keeps a fraction as a double', () {
-      expect(openUIPlainJson(const OpenUINumber(1.5)), 1.5);
-    });
-
-    test('gives -0 as the int 0', () {
-      // -0.0 written as an int literal would be 0.
-      // ignore: prefer_int_literals
-      final json = openUIPlainJson(const OpenUINumber(-0.0));
-
-      expect(json, isA<int>());
-      expect(json, equals(0));
-    });
-
-    test('keeps a whole number past 2^53 - 1 as a double', () {
-      expect(openUIPlainJson(const OpenUINumber(9007199254740992)), isA<double>());
-      expect(openUIPlainJson(const OpenUINumber(-9007199254740991)), isA<int>());
-    });
-
-    test('gives a number that is not finite as null', () {
-      expect(openUIPlainJson(const OpenUINumber(double.nan)), isNull);
-      expect(openUIPlainJson(const OpenUINumber(double.infinity)), isNull);
-    });
-
-    test('gives the whole numbers inside lists and maps as ints', () {
-      final json = openUIPlainJson(
-        OpenUIObject({
-          'list': OpenUIArray(const [OpenUINumber(3)]),
-        }),
+  group('a value an action sends', () {
+    // The value [value] of the program's state reaches the app as, in the
+    // params of a button's action.
+    Future<Object?> sent(WidgetTester tester, String value) async {
+      final reply = await pumpReply(
+        tester,
+        '\$v = $value\nroot = Card([Buttons([Button("Go", {type: "custom", params: {v: \$v}})])])',
       );
+      await tester.tap(find.text('Go'));
+      await tester.pump();
+      return (reply.actions.single.payload['params']! as Map)['v'];
+    }
 
-      expect((json! as Map)['list'], [isA<int>()]);
+    testWidgets('gives a whole number as an int', (tester) async {
+      expect(await sent(tester, '2'), isA<int>().having((value) => value, 'value', 2));
     });
 
-    test('gives a component as its JSON shape', () {
-      final card = ElementNode(
-        typeName: 'CardHeader',
-        props: const {'title': OpenUIString('A')},
-        partial: false,
-        hasDynamicProps: false,
-      );
+    testWidgets('keeps a fraction as a double', (tester) async {
+      expect(await sent(tester, '1.5'), 1.5);
+    });
 
-      final json = openUIPlainJson(OpenUIArray([OpenUIElement(card)]));
+    testWidgets('gives -0 as the int 0', (tester) async {
+      expect(await sent(tester, '-0'), isA<int>().having((value) => value, 'value', 0));
+    });
 
-      expect((json! as List).single, containsPair('typeName', 'CardHeader'));
+    testWidgets('keeps a whole number past 2^53 - 1 as a double', (tester) async {
+      expect(await sent(tester, '9007199254740992'), isA<double>());
+      expect(await sent(tester, '-9007199254740991'), isA<int>());
+    });
+
+    testWidgets('gives a number that is not finite as null', (tester) async {
+      expect(await sent(tester, '1e400'), isNull);
+    });
+
+    testWidgets('gives the whole numbers inside lists and maps as ints', (tester) async {
+      expect(await sent(tester, '{list: [3]}'), {
+        'list': [isA<int>()],
+      });
+    });
+
+    testWidgets('gives a component as its JSON shape', (tester) async {
+      expect(await sent(tester, '[CardHeader("A")]'), [containsPair('typeName', 'CardHeader')]);
     });
   });
 }

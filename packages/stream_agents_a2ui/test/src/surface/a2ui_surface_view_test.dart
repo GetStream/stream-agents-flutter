@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
@@ -10,29 +8,15 @@ import '../a2ui_test_app.dart';
 
 void main() {
   testWidgets('a surface shows in an app with no Stream theme of its own', (tester) async {
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      createSurface([
-        {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
-      ]),
-    ]);
-
-    await tester.pumpWidget(MaterialApp(home: A2UISurfaceView(surface: processor.surface('s')!)));
+    await tester.pumpWidget(MaterialApp(home: _reply()));
 
     expect(tester.takeException(), isNull);
     expect(find.text('Ohrid'), findsOneWidget);
   });
 
   testWidgets("a surface takes the app's colors again when the app switches from light to dark", (tester) async {
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      createSurface([
-        {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
-      ]),
-    ]);
-    Widget app(Brightness brightness) => surfaceApp(processor.surface('s')!, brightness: brightness);
+    final reply = _reply();
+    Widget app(Brightness brightness) => surfaceApp(reply, brightness: brightness);
     Color? color() => DefaultTextStyle.of(tester.element(find.text('Ohrid'))).style.color;
 
     await tester.pumpWidget(app(Brightness.light));
@@ -56,9 +40,9 @@ void main() {
   });
 
   testWidgets('a surface shows its root once it arrives', (tester) async {
-    final processor = await pumpSurface(tester, components: const []);
+    final surface = await pumpSurface(tester, components: const []);
 
-    processor.apply([
+    await surface.apply([
       updateComponents([
         {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
       ]),
@@ -81,14 +65,14 @@ void main() {
   });
 
   testWidgets('a child that has not arrived shows once it arrives', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [
         {'id': 'root', 'component': 'Card', 'child': 'title'},
       ],
     );
 
-    processor.apply([
+    await surface.apply([
       updateComponents([
         {'id': 'title', 'component': 'Text', 'text': 'Ohrid'},
       ]),
@@ -215,17 +199,10 @@ void main() {
   });
 
   testWidgets('an A2UITheme above the surface is used', (tester) async {
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      createSurface([
-        {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
-      ]),
-    ]);
     await tester.pumpWidget(
       A2UITheme(
         data: const A2UIThemeData(text: Color(0xFF654321)),
-        child: surfaceApp(processor.surface('s')!),
+        child: surfaceApp(_reply()),
       ),
     );
 
@@ -233,14 +210,14 @@ void main() {
   });
 
   testWidgets('a surface whose tree is released shows nothing', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [
         {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
       ],
     );
 
-    processor.apply([
+    await surface.apply([
       updateComponents([
         {'id': 'root', 'component': 'Column', 'children': List.filled(5000, 'leaf')},
         {'id': 'leaf', 'component': 'Text', 'text': 'x'},
@@ -252,14 +229,14 @@ void main() {
   });
 
   testWidgets('a deleted surface shows nothing', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [
         {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
       ],
     );
 
-    processor.apply([_deleteSurface]);
+    await surface.apply([_deleteSurface]);
     await tester.pump();
 
     expect(find.text('Ohrid'), findsNothing);
@@ -267,6 +244,24 @@ void main() {
 }
 
 const _deleteSurface = '{"version": "1.0", "deleteSurface": {"surfaceId": "s"}}';
+
+// The reply showing a surface with the text `Ohrid`, through a host the test
+// disposes.
+AIUIView _reply() {
+  final host = AIUIHost(renderers: [const A2UIRenderer()], send: (_) async {});
+  addTearDown(host.dispose);
+  final document = AIUIPart(
+    format: AIUIFormat.a2ui,
+    version: A2UIRenderer.version,
+    content: createSurface([
+      {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
+    ]),
+  );
+  host.receive([
+    AIMessage(id: 'm1', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
+  ]);
+  return AIUIView(host: host, document: document, messageId: 'm1');
+}
 
 Color? _colorOf(WidgetTester tester, String text) {
   final element = tester.element(find.text(text));

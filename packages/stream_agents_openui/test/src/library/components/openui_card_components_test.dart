@@ -1,33 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/library/openui_library.dart';
-import 'package:stream_agents_openui/src/library/openui_resolved_theme.dart';
-import 'package:stream_agents_openui/src/library/openui_theme.dart';
-import 'package:stream_agents_openui/src/view/openui_view.dart';
-import 'package:stream_core_flutter/core.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
-import '../../openui_test_app.dart';
+import '../../openui_test_reply.dart';
+
+final _light = StreamTheme.light();
 
 void main() {
   for (final (name, stream) in [('light', StreamTheme.light()), ('dark', StreamTheme.dark())]) {
     group('drawn with the theme ($name)', () {
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), stream);
-
-      Future<void> draw(WidgetTester tester, String program, {String before = ''}) async {
-        final runtime = testRuntime();
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(tester, runtime, stream: stream, program: '${before}root = Card([$program])');
-      }
+      Future<void> draw(WidgetTester tester, String program, {String before = ''}) =>
+          pumpReply(tester, '${before}root = Card([$program])', stream: stream);
 
       testWidgets('Tag draws a neutral pill in the subtle fill and secondary color', (tester) async {
         await draw(tester, 'Tag("New")');
 
         final box = tester.widgetList<DecoratedBox>(find.byType(DecoratedBox)).last;
         final decoration = box.decoration as BoxDecoration;
-        expect(decoration.color, theme.subtleFill);
-        expect(decoration.borderRadius, BorderRadius.circular(theme.pillCornerRadius));
+        expect(decoration.color, stream.colorScheme.backgroundSurfaceSubtle);
+        expect(decoration.borderRadius, BorderRadius.circular(stream.radius.max.x));
         final text = tester.widget<Text>(find.text('New'));
-        expect(text.style!.color, theme.secondaryText);
+        expect(text.style!.color, stream.colorScheme.textSecondary);
         expect(text.style!.fontWeight, FontWeight.w500);
         expect(text.maxLines, 1);
       });
@@ -36,12 +30,12 @@ void main() {
         await draw(tester, 'Tag("Ok", Icon("check"), "lg", "success")');
 
         final decoration = tester.widgetList<DecoratedBox>(find.byType(DecoratedBox)).last.decoration as BoxDecoration;
-        expect(decoration.color, theme.success.withValues(alpha: 0.14));
-        expect(tester.widget<Text>(find.text('Ok')).style!.color, theme.success);
+        expect(decoration.color, stream.colorScheme.accentSuccess.withValues(alpha: 0.14));
+        expect(tester.widget<Text>(find.text('Ok')).style!.color, stream.colorScheme.accentSuccess);
         final icon = tester.widget<Icon>(find.byType(Icon));
         expect(icon.icon, stream.icons.checkmark);
         expect(icon.size, 16);
-        expect(icon.color, theme.success);
+        expect(icon.color, stream.colorScheme.accentSuccess);
       });
 
       testWidgets('Tag pads by size', (tester) async {
@@ -50,9 +44,9 @@ void main() {
         EdgeInsets padding(String text) =>
             tester.widget<Padding>(find.ancestor(of: find.text(text), matching: find.byType(Padding)).first).padding
                 as EdgeInsets;
-        expect(padding('S'), EdgeInsets.symmetric(horizontal: theme.sSpacing, vertical: theme.xsSpacing));
-        expect(padding('M'), EdgeInsets.symmetric(horizontal: theme.mSpacing, vertical: theme.xsSpacing));
-        expect(padding('L'), EdgeInsets.symmetric(horizontal: theme.mSpacing, vertical: theme.sSpacing));
+        expect(padding('S'), EdgeInsets.symmetric(horizontal: stream.spacing.xs, vertical: stream.spacing.xxs));
+        expect(padding('M'), EdgeInsets.symmetric(horizontal: stream.spacing.sm, vertical: stream.spacing.xxs));
+        expect(padding('L'), EdgeInsets.symmetric(horizontal: stream.spacing.sm, vertical: stream.spacing.xs));
       });
 
       testWidgets('EntityList draws its rows between lines, in the secondary and primary colors', (tester) async {
@@ -61,33 +55,31 @@ void main() {
           'EntityList([{left: "A", right: "1", rightVariant: "number"}, {left: "B", right: "2"}], "default", {left: "H", right: "R"}, {left: "F", right: "T"})',
         );
 
-        expect(tester.widget<Text>(find.text('A')).style!.color, theme.secondaryText);
-        expect(tester.widget<Text>(find.text('1')).style!.color, theme.text);
+        expect(tester.widget<Text>(find.text('A')).style!.color, stream.colorScheme.textSecondary);
+        expect(tester.widget<Text>(find.text('1')).style!.color, stream.colorScheme.textPrimary);
         expect(tester.widget<Text>(find.text('1')).style!.fontFeatures, contains(const FontFeature.tabularFigures()));
         expect(tester.widget<Text>(find.text('2')).style!.fontFeatures, isNull);
-        expect(tester.widget<Text>(find.text('H')).style!.color, theme.text);
+        expect(tester.widget<Text>(find.text('H')).style!.color, stream.colorScheme.textPrimary);
         expect(tester.widget<Text>(find.text('H')).style!.fontWeight, FontWeight.w600);
-        final lines = tester.widgetList<ColoredBox>(find.byType(ColoredBox)).where((box) => box.color == theme.border);
+        final lines = tester
+            .widgetList<ColoredBox>(find.byType(ColoredBox))
+            .where((box) => box.color == stream.colorScheme.borderDefault);
         expect(lines, hasLength(2));
         final dim = tester
             .widgetList<ColoredBox>(find.byType(ColoredBox))
             .where(
-              (box) => box.color == theme.border.withValues(alpha: 0.6),
+              (box) => box.color == stream.colorScheme.borderDefault.withValues(alpha: 0.6),
             );
         expect(dim, hasLength(1));
       });
 
       testWidgets('EntityList multiplies a translucent border color by the line alpha', (tester) async {
-        final runtime = testRuntime();
-        addTearDown(runtime.dispose);
         const border = Color(0x80336699);
-        await pumpOpenUI(
+        await pumpReply(
           tester,
-          runtime,
+          'root = Card([EntityList([{left: "A", right: "1"}, {left: "B", right: "2"}], "default", {left: "H", right: "R"}, {left: "F", right: "T"})])',
           stream: stream,
           theme: const OpenUIThemeData(border: border),
-          program:
-              'root = Card([EntityList([{left: "A", right: "1"}, {left: "B", right: "2"}], "default", {left: "H", right: "R"}, {left: "F", right: "T"})])',
         );
 
         final alphas = tester
@@ -102,10 +94,10 @@ void main() {
       testWidgets('Text and BoldText draw in their sizes with subtext below', (tester) async {
         await draw(tester, 'Text("text", "Plain", "note", "text", "sm"), BoldText("text", "Bold", "", "text", "lg")');
 
-        expect(_styleOf(tester, 'Plain').fontSize, theme.bodySmall.fontSize);
-        expect(_styleOf(tester, 'Bold').fontSize, theme.title.fontSize);
+        expect(_styleOf(tester, 'Plain').fontSize, stream.textTheme.captionDefault.fontSize);
+        expect(_styleOf(tester, 'Bold').fontSize, stream.textTheme.headingMd.fontSize);
         expect(_styleOf(tester, 'Bold').fontWeight, FontWeight.w600);
-        expect(tester.widget<Text>(find.text('note')).style!.color, theme.secondaryText);
+        expect(tester.widget<Text>(find.text('note')).style!.color, stream.colorScheme.textSecondary);
       });
 
       testWidgets('a metric subtext is green after + and red after - or the minus sign', (tester) async {
@@ -114,19 +106,19 @@ void main() {
           'Text("text", "a", "+3%", "metric"), Text("text", "b", "-3%", "metric"), Text("text", "c", "−3%", "metric")',
         );
 
-        expect(tester.widget<Text>(find.text('+3%')).style!.color, theme.success);
-        expect(tester.widget<Text>(find.text('-3%')).style!.color, theme.error);
-        expect(tester.widget<Text>(find.text('−3%')).style!.color, theme.error);
+        expect(tester.widget<Text>(find.text('+3%')).style!.color, stream.colorScheme.accentSuccess);
+        expect(tester.widget<Text>(find.text('-3%')).style!.color, stream.colorScheme.accentError);
+        expect(tester.widget<Text>(find.text('−3%')).style!.color, stream.colorScheme.accentError);
       });
 
       testWidgets('MetricIndicatorInline draws its value in the metric style with a trend badge', (tester) async {
         await draw(tester, 'MetricIndicatorInline("USD 1,200", "vs last", {direction: "up", value: 5})');
 
         final value = tester.widget<Text>(find.text('USD 1,200'));
-        expect(value.style!.fontSize, theme.metric.fontSize);
-        expect(value.style!.color, theme.text);
+        expect(value.style!.fontSize, 22);
+        expect(value.style!.color, stream.colorScheme.textPrimary);
         expect(find.text('5%'), findsOneWidget);
-        expect(tester.widget<Text>(find.text('5%')).style!.color, theme.success);
+        expect(tester.widget<Text>(find.text('5%')).style!.color, stream.colorScheme.accentSuccess);
         expect(find.bySemanticsLabel('Up 5 percent'), findsOneWidget);
       });
 
@@ -136,7 +128,7 @@ void main() {
           'MetricIndicatorInline("1", "", {direction: "down", value: -2.5}), MetricIndicatorInline("2", "", {value: 5})',
         );
 
-        expect(tester.widget<Text>(find.text('2.5%')).style!.color, theme.error);
+        expect(tester.widget<Text>(find.text('2.5%')).style!.color, stream.colorScheme.accentError);
         expect(find.bySemanticsLabel('Down 2.5 percent'), findsOneWidget);
         expect(find.text('5%'), findsNothing);
       });
@@ -173,16 +165,16 @@ void main() {
 
         final previous = tester.widget<Text>(find.text('USD 100'));
         expect(previous.style!.decoration, TextDecoration.lineThrough);
-        expect(previous.style!.color, theme.tertiaryText);
+        expect(previous.style!.color, stream.colorScheme.textTertiary);
       });
 
       testWidgets('IconText draws a filled badge of its variant beside its title', (tester) async {
         await draw(tester, 'IconText(Icon("check"), "filled", "lg", "Title", "Sub", true, "horizontal")');
 
         final badge = tester.widgetList<DecoratedBox>(find.byType(DecoratedBox)).last;
-        expect((badge.decoration as BoxDecoration).color, theme.accent);
+        expect((badge.decoration as BoxDecoration).color, stream.colorScheme.accentPrimary);
         expect(tester.getSize(find.byType(Icon)), const Size(44 * 0.45, 44 * 0.45));
-        expect(tester.widget<Icon>(find.byType(Icon)).color, theme.onAccent);
+        expect(tester.widget<Icon>(find.byType(Icon)).color, stream.colorScheme.textOnAccent);
         expect(tester.getTopLeft(find.text('Title')).dx, greaterThan(tester.getTopLeft(find.byType(Icon)).dx));
         expect(_styleOf(tester, 'Title').fontWeight, FontWeight.w600);
       });
@@ -197,13 +189,7 @@ void main() {
 
   group('ImageText', () {
     Future<Size> imageSize(WidgetTester tester, String size) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(
-        tester,
-        runtime,
-        program: 'root = Card([ImageText("ftp://x", "alt", "Title", "", false, "horizontal", $size)])',
-      );
+      await pumpReply(tester, 'root = Card([ImageText("ftp://x", "alt", "Title", "", false, "horizontal", $size)])');
       return tester.getSize(find.byType(ClipRRect).first);
     }
 
@@ -217,9 +203,7 @@ void main() {
 
   group('ImageTextLarge', () {
     testWidgets('draws its image 140 tall across the width, above its title', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([ImageTextLarge("ftp://x", "alt", "Title", "Sub")])');
+      await pumpReply(tester, 'root = Card([ImageTextLarge("ftp://x", "alt", "Title", "Sub")])');
 
       expect(tester.getSize(find.byType(ClipRRect).first).height, 140);
       expect(
@@ -233,22 +217,16 @@ void main() {
     testWidgets('an entity row puts its right text at the end of the row, with a gap after the left one', (
       tester,
     ) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([EntityList([{left: "A", right: "1"}])])');
+      await pumpReply(tester, 'root = Card([EntityList([{left: "A", right: "1"}])])');
 
       expect(tester.getTopRight(find.text('1')).dx, closeTo(360 - 16, 0.01));
       expect(tester.getTopLeft(find.text('A')).dx, closeTo(16, 0.01));
     });
 
     testWidgets('an image gallery inside a composite card does not break the card', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(
+      await pumpReply(
         tester,
-        runtime,
-        program:
-            'root = Card([CompositeCardBlock([CompositeCardItem("a", Text("text", "Head"), [ImageGallery([{src: "https://a.dev/1.png", alt: "One"}])])])])',
+        'root = Card([CompositeCardBlock([CompositeCardItem("a", Text("text", "Head"), [ImageGallery([{src: "https://a.dev/1.png", alt: "One"}])])])])',
       );
 
       expect(tester.takeException(), isNull);
@@ -256,17 +234,13 @@ void main() {
     });
 
     testWidgets('a placeholder is not scaled up to fill a large box', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([ImageBlock("ftp://x", "alt text")])');
+      await pumpReply(tester, 'root = Card([ImageBlock("ftp://x", "alt text")])');
 
       expect(tester.getSize(find.byType(Icon)).width, lessThanOrEqualTo(24));
     });
 
     testWidgets('a tag is as wide as its content in a column that stretches', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([Tag("New")])');
+      await pumpReply(tester, 'root = Card([Tag("New")])');
 
       expect(
         tester.getSize(find.ancestor(of: find.text('New'), matching: find.byType(DecoratedBox)).first).width,
@@ -275,20 +249,14 @@ void main() {
     });
 
     testWidgets('a standalone icon is 20 and grows with the text size', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([Icon("check")])');
+      await pumpReply(tester, 'root = Card([Icon("check")])');
       expect(tester.getSize(find.byType(Icon)), const Size(20, 20));
     });
 
     testWidgets('cards of a context block stretch to the height of their row', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(
+      await pumpReply(
         tester,
-        runtime,
-        program:
-            'root = Card([ContextCardBlock([ContextCardItem("a", "T", "short"), ContextCardItem("b", "T", "A body that is much much longer than the other one so that it wraps over several lines")])])',
+        'root = Card([ContextCardBlock([ContextCardItem("a", "T", "short"), ContextCardItem("b", "T", "A body that is much much longer than the other one so that it wraps over several lines")])])',
       );
 
       final heights = tester
@@ -302,14 +270,10 @@ void main() {
       final library = OpenUILibrary.chat
           .replacing('Tag', (context, scope) => const Text('mine-tag'))
           .replacing('MetricIndicatorInline', (context, scope) => const Text('mine-metric'));
-      final runtime = testRuntime(library: library);
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(
+      await pumpReply(
         tester,
-        runtime,
+        'root = Card([OverviewCardBlock([OverviewCardItem("a", Text("text", "T"), Text("text", "9"))]), ContextCardBlock([ContextCardItem("b", Tag("Hot"), "x")])])',
         library: library,
-        program:
-            'root = Card([OverviewCardBlock([OverviewCardItem("a", Text("text", "T"), Text("text", "9"))]), ContextCardBlock([ContextCardItem("b", Tag("Hot"), "x")])])',
       );
 
       expect(find.text('mine-metric'), findsOneWidget);
@@ -317,21 +281,16 @@ void main() {
     });
 
     testWidgets('a block inside an unbounded width scrolls instead of throwing', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      runtime.update(
+      final reply = await pumpReply(
+        tester,
         'root = Card([OverviewCardBlock([OverviewCardItem("a", Text("text", "T")), OverviewCardItem("b", Text("text", "U"))])])',
-        isStreaming: false,
       );
       await tester.pumpWidget(
         testApp(
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: UnconstrainedBox(
-              child: SizedBox(
-                width: 1000,
-                child: OpenUIView(runtime: runtime, library: OpenUILibrary.chat),
-              ),
+              child: SizedBox(width: 1000, child: _viewOf(reply)),
             ),
           ),
         ),
@@ -344,13 +303,9 @@ void main() {
   group('EntityList size', () {
     testWidgets('small has less space around its rows, and draws no header or footer', (tester) async {
       Future<double> rowHeight(String size) async {
-        final runtime = testRuntime();
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(
+        await pumpReply(
           tester,
-          runtime,
-          program:
-              'root = Card([EntityList([{left: "A", right: "1"}], "$size", {left: "H", right: "R"}, {left: "F", right: "T"})])',
+          'root = Card([EntityList([{left: "A", right: "1"}], "$size", {left: "H", right: "R"}, {left: "F", right: "T"})])',
         );
         return tester.getSize(find.ancestor(of: find.text('A'), matching: find.byType(Padding)).first).height;
       }
@@ -368,9 +323,7 @@ void main() {
   group('Icon', () {
     testWidgets('draws the design system icon its name finds, and reads as the name without numbers', (tester) async {
       final handle = tester.ensureSemantics();
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([Icon("Trash-2")])');
+      await pumpReply(tester, 'root = Card([Icon("Trash-2")])');
 
       expect(tester.widget<Icon>(find.byType(Icon)).icon, StreamTheme.light().icons.delete);
       expect(find.bySemanticsLabel('trash'), findsOneWidget);
@@ -380,33 +333,27 @@ void main() {
     testWidgets('finds an icon for a name with trailing parts, or a category, and a generic circle for any other', (
       tester,
     ) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([Icon("arrow-up-right-big")])');
+      final reply = await pumpReply(tester, 'root = Card([Icon("arrow-up-right-big")])');
       expect(tester.widget<Icon>(find.byType(Icon)).icon, StreamTheme.light().icons.arrowUpRight);
 
-      runtime.update('root = Card([Icon("zzz-qqq", "mail")])', isStreaming: false);
-      await tester.pump();
+      await reply.update('root = Card([Icon("zzz-qqq", "mail")])');
       expect(tester.widget<Icon>(find.byType(Icon)).icon, StreamTheme.light().icons.send);
 
-      runtime.update('root = Card([Icon("zzz-qqq")])', isStreaming: false);
-      await tester.pump();
+      await reply.update('root = Card([Icon("zzz-qqq")])');
       expect(tester.widget<Icon>(find.byType(Icon)).icon, Icons.circle_outlined);
     });
   });
 
   group('text size and direction', () {
     Future<void> pumpScaled(WidgetTester tester, String program, {double scale = 1, TextDirection? direction}) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      runtime.update(program, isStreaming: false);
+      final reply = await pumpReply(tester, program);
       await tester.pumpWidget(
         MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(scale)),
           child: testApp(
             Directionality(
               textDirection: direction ?? TextDirection.ltr,
-              child: OpenUIView(runtime: runtime, library: OpenUILibrary.chat),
+              child: _viewOf(reply),
             ),
           ),
         ),
@@ -464,12 +411,9 @@ void main() {
 
   group('TagBlock', () {
     testWidgets('wraps neutral pills of its size with a gap of 6', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(
+      await pumpReply(
         tester,
-        runtime,
-        program: 'root = Card([TagBlock(["one", "two", "three", "four", "five", "six", "seven", "eight"], "lg")])',
+        'root = Card([TagBlock(["one", "two", "three", "four", "five", "six", "seven", "eight"], "lg")])',
       );
 
       final wrap = tester.widget<Wrap>(find.byType(Wrap));
@@ -481,7 +425,7 @@ void main() {
       expect(tops, hasLength(2));
       expect(
         tester.widget<Text>(find.text('one')).style!.fontSize,
-        OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light()).bodySmall.fontSize,
+        _light.textTheme.captionDefault.fontSize,
       );
     });
   });
@@ -491,41 +435,33 @@ void main() {
         'SnippetCardItem("a", IconText(Icon("check"), "soft", "s", "One", "", false, "horizontal"), Text("text", "9"))';
 
     testWidgets('draw their items as sunken cards of rounded corners', (tester) async {
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light());
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([SnippetCardBlock([$snippet, $snippet])])');
+      await pumpReply(tester, 'root = Card([SnippetCardBlock([$snippet, $snippet])])');
 
       final cards = tester
           .widgetList<DecoratedBox>(find.byType(DecoratedBox))
           .where(
-            (box) => (box.decoration as BoxDecoration).color == theme.sunkenSurface,
+            (box) => (box.decoration as BoxDecoration).color == _light.colorScheme.backgroundSurface,
           );
       expect(cards.length, greaterThanOrEqualTo(2));
-      expect((cards.first.decoration as BoxDecoration).borderRadius, BorderRadius.circular(theme.mediumCornerRadius));
+      expect((cards.first.decoration as BoxDecoration).borderRadius, BorderRadius.circular(_light.radius.lg.x));
       expect(find.text('One'), findsNWidgets(2));
     });
 
     testWidgets('a snippet block is a grid even with the carousel layout, and its rhs is drawn extra small', (
       tester,
     ) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([SnippetCardBlock([$snippet, $snippet], "carousel")])');
+      await pumpReply(tester, 'root = Card([SnippetCardBlock([$snippet, $snippet], "carousel")])');
 
       expect(find.byType(SingleChildScrollView), findsNothing);
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light());
-      expect(_styleOf(tester, '9').fontSize, theme.caption.fontSize);
+      expect(_styleOf(tester, '9').fontSize, _light.textTheme.metadataDefault.fontSize);
     });
 
     testWidgets('lay out in columns by width, up to three, and stretch to the row height', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
       final items = List.generate(
         4,
         (index) => 'OverviewCardItem("o$index", Text("text", "Top $index"), MetricIndicatorInline("$index"))',
       ).join(', ');
-      await pumpOpenUI(tester, runtime, program: 'root = Card([OverviewCardBlock([$items])])');
+      await pumpReply(tester, 'root = Card([OverviewCardBlock([$items])])');
 
       // 360 wide less the card's padding: 328; (328 + 12) / (140 + 12) = 2 columns.
       expect(tester.getTopLeft(find.text('Top 0')).dy, tester.getTopLeft(find.text('Top 1')).dy);
@@ -533,10 +469,8 @@ void main() {
     });
 
     testWidgets('a carousel scrolls its items sideways, each as wide as the block says', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
       final items = List.generate(4, (index) => 'OverviewCardItem("o$index", Text("text", "Top $index"))').join(', ');
-      await pumpOpenUI(tester, runtime, program: 'root = Card([OverviewCardBlock([$items], "carousel")])');
+      await pumpReply(tester, 'root = Card([OverviewCardBlock([$items], "carousel")])');
 
       expect(find.byType(SingleChildScrollView), findsOneWidget);
       final card = find.ancestor(of: find.text('Top 0'), matching: find.byType(SizedBox)).first;
@@ -547,13 +481,10 @@ void main() {
       tester,
     ) async {
       Future<double> gapOf(String gap) async {
-        final runtime = testRuntime();
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(
+        await tester.pumpWidget(const SizedBox());
+        await pumpReply(
           tester,
-          runtime,
-          program:
-              'root = Card([OverviewCardBlock([OverviewCardItem("a", Text("text", "A")), OverviewCardItem("b", Text("text", "B"))], "carousel", true, null, $gap)])',
+          'root = Card([OverviewCardBlock([OverviewCardItem("a", Text("text", "A")), OverviewCardItem("b", Text("text", "B"))], "carousel", true, null, $gap)])',
         );
         final first = tester.getTopRight(find.ancestor(of: find.text('A'), matching: find.byType(SizedBox)).first).dx;
         final second = tester.getTopLeft(find.ancestor(of: find.text('B'), matching: find.byType(SizedBox)).first).dx;
@@ -565,35 +496,28 @@ void main() {
       expect(await gapOf('20'), 20);
       expect(
         await gapOf('"xl"'),
-        OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light()).xlSpacing,
+        _light.spacing.xl,
       );
       expect(
         await gapOf('{}'),
-        OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light()).mSpacing,
+        _light.spacing.sm,
       );
     });
 
     testWidgets('a block without items draws nothing', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: 'root = Card([ContextCardBlock([])])');
+      await pumpReply(tester, 'root = Card([ContextCardBlock([])])');
 
       expect(find.byType(LayoutBuilder), findsNothing);
     });
 
     testWidgets('ContextCardBlock draws a Tag title as a tag, other titles as text, and its body', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(
+      await pumpReply(
         tester,
-        runtime,
-        program:
-            'root = Card([ContextCardBlock([ContextCardItem("a", Tag("Hot", null, "sm", "danger"), "Body A"), ContextCardItem("b", "Plain title", "Body B")])])',
+        'root = Card([ContextCardBlock([ContextCardItem("a", Tag("Hot", null, "sm", "danger"), "Body A"), ContextCardItem("b", "Plain title", "Body B")])])',
       );
 
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light());
       expect(find.text('Hot'), findsOneWidget);
-      expect(tester.widget<Text>(find.text('Plain title')).style!.color, theme.secondaryText);
+      expect(tester.widget<Text>(find.text('Plain title')).style!.color, _light.colorScheme.textSecondary);
       expect(_styleOf(tester, 'Body A').fontWeight, FontWeight.w600);
       expect(
         tester.getSize(find.ancestor(of: find.text('Plain title'), matching: find.byType(ClipRRect)).first).height,
@@ -602,29 +526,20 @@ void main() {
     });
 
     testWidgets('ContextCardBlock draws a title that is any component as a small tag of its text', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(
+      await pumpReply(
         tester,
-        runtime,
-        program:
-            'root = Card([ContextCardBlock([ContextCardItem("a", Label("Hot"), "x"), ContextCardItem("b", Tag("Cold", null, "lg"), "y")])])',
+        'root = Card([ContextCardBlock([ContextCardItem("a", Label("Hot"), "x"), ContextCardItem("b", Tag("Cold", null, "lg"), "y")])])',
       );
 
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light());
       // The Label is not a Tag, and is drawn as a small one of its `text` all the same.
-      expect(tester.widget<Text>(find.text('Hot')).style!.fontSize, theme.caption.fontSize);
-      expect(tester.widget<Text>(find.text('Cold')).style!.fontSize, theme.caption.fontSize);
+      expect(tester.widget<Text>(find.text('Hot')).style!.fontSize, _light.textTheme.metadataDefault.fontSize);
+      expect(tester.widget<Text>(find.text('Cold')).style!.fontSize, _light.textTheme.metadataDefault.fontSize);
     });
 
     testWidgets('ContextCardBlock with an image draws its text in white over it, at least 150 tall', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(
+      await pumpReply(
         tester,
-        runtime,
-        program:
-            'root = Card([ContextCardBlock([ContextCardItem("a", "Title", "Body", null, "ftp://x/i.png", "pic")])])',
+        'root = Card([ContextCardBlock([ContextCardItem("a", "Title", "Body", null, "ftp://x/i.png", "pic")])])',
       );
 
       expect(tester.widget<Text>(find.text('Title')).style!.color, Colors.white.withValues(alpha: 0.9));
@@ -637,13 +552,9 @@ void main() {
     });
 
     testWidgets('VisualCardBlock draws its body over the foot of its image and its tag at the top', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(
+      await pumpReply(
         tester,
-        runtime,
-        program:
-            'root = Card([VisualCardBlock([VisualCardItem(BoldText("text", "Big", "small"), "a", "ftp://x/i.png", Tag("New"), "pic")])])',
+        'root = Card([VisualCardBlock([VisualCardItem(BoldText("text", "Big", "small"), "a", "ftp://x/i.png", Tag("New"), "pic")])])',
       );
 
       final card = find.ancestor(of: find.text('Big'), matching: find.byType(ClipRRect)).first;
@@ -654,25 +565,23 @@ void main() {
     });
 
     testWidgets('CompositeCardBlock draws its header, body and footer, with its footer button', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(
+      await pumpReply(
         tester,
-        runtime,
-        program:
-            'root = Card([CompositeCardBlock([CompositeCardItem("a", Text("text", "Head"), [Text("text", "Line", "", "text", "lg")], {price: Text("text", "USD 9"), button: Button("Buy")})])])',
+        'root = Card([CompositeCardBlock([CompositeCardItem("a", Text("text", "Head"), [Text("text", "Line", "", "text", "lg")], {price: Text("text", "USD 9"), button: Button("Buy")})])])',
       );
 
-      final theme = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light());
       expect(find.text('Head'), findsOneWidget);
       // A body Text is drawn extra small.
-      expect(_styleOf(tester, 'Line').fontSize, theme.caption.fontSize);
+      expect(_styleOf(tester, 'Line').fontSize, _light.textTheme.metadataDefault.fontSize);
       expect(find.text('USD 9'), findsOneWidget);
       expect(find.text('Buy'), findsOneWidget);
       expect(tester.getTopLeft(find.text('USD 9')).dy, greaterThan(tester.getTopLeft(find.text('Line')).dy));
     });
   });
 }
+
+// The view of [reply], to show in a tree of the test's own.
+Widget _viewOf(TestReply reply) => AIUIView(host: reply.host, document: reply.document, messageId: TestReply.messageId);
 
 TextStyle _styleOf(WidgetTester tester, String text) {
   final paragraph = tester.widget<RichText>(

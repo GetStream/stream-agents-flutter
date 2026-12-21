@@ -109,15 +109,15 @@ void main() {
       surfaceMessage(_column([_textCalling('send_email', const {})]), surfaceId: 'mail'),
     ];
     final errors = <A2UIError>[];
-    late final TestHost host;
+    late final AIUIHost host;
     // The app's send goes on after the tap, and a new part of the reply
     // arrives from there, outside any build.
-    host = TestHost(
+    host = testHost(
       renderer: A2UIRenderer(onError: (error, _) => errors.add(error)),
       tools: [email],
       send: (_) async {
         await Future<void>.value();
-        host.receive([TestReply('m1', a2uiDocument(grown, isStreaming: true))]);
+        receiveReplies(host, [TestReply('m1', a2uiDocument(grown, isStreaming: true))]);
       },
     );
     addTearDown(host.dispose);
@@ -151,7 +151,7 @@ void main() {
     await tester.tap(find.text('Send'));
     await _answer(tester);
 
-    harness.host.receive([TestReply('m1', a2uiDocument(grown, isStreaming: true))]);
+    harness.receive([TestReply('m1', a2uiDocument(grown, isStreaming: true))]);
     await _answer(tester);
     book.pending!.complete(const TestToolCompleted(null));
     await _answer(tester);
@@ -208,17 +208,17 @@ void main() {
       surfaceMessage(_column([_textCalling('send_email', const {})]), surfaceId: 'mail'),
     ];
     final errors = <A2UIError>[];
-    late final TestHost host;
-    host = TestHost(
+    late final AIUIHost host;
+    host = testHost(
       renderer: A2UIRenderer(onError: (error, _) => errors.add(error)),
       tools: [
-        _ReceivingTool('book', () => host.receive([TestReply('m1', a2uiDocument(grown, isStreaming: true))])),
+        _ReceivingTool('book', () => receiveReplies(host, [TestReply('m1', a2uiDocument(grown, isStreaming: true))])),
         email,
       ],
       send: (_) async {},
     );
     addTearDown(host.dispose);
-    host.receive([
+    receiveReplies(host, [
       TestReply('m1', a2uiDocument([tap], isStreaming: true)),
     ]);
     await tester.pumpWidget(_hostApp(host, a2uiDocument([tap], isStreaming: true)));
@@ -294,16 +294,18 @@ void main() {
     expect(error.message, contains("Function 'locate' failed: Location not shared"));
   });
 
-  testWidgets('a registered tool that throws is reported as a failure of the function', (tester) async {
+  testWidgets('a registered tool that throws without a reason is reported as a failure of the function', (
+    tester,
+  ) async {
     final harness = await _pumpSurface(
       tester,
       [_textCalling('locate', const {})],
-      tools: [_FailingTool('locate', () => throw StateError('GPS is off'))],
+      tools: [_FailingTool('locate', () => throw Error())],
     );
     await _answer(tester);
 
     // The host reports what the tool threw on its own.
-    expect(tester.takeException(), isA<StateError>());
+    expect(tester.takeException(), isA<Error>());
     final error = harness.errors.single.$1;
     expect(error.code, A2UIErrorCode.expressionError);
     expect(error.message, contains("Function 'locate' failed: locate failed"));
@@ -446,13 +448,16 @@ Future<void> _answer(WidgetTester tester) async {
 }
 
 // A read-only tool that records the phase of the frame it ran in.
-final class _PhaseTool implements TestHostTool {
+final class _PhaseTool extends TestHostTool {
   _PhaseTool(this.phases);
 
   final List<SchedulerPhase> phases;
 
   @override
-  AIUIToolDefinition get definition => const AIUIToolDefinition(name: 'city', description: 'A city', isReadOnly: true);
+  String get name => 'city';
+
+  @override
+  bool get isReadOnly => true;
 
   @override
   Future<TestToolResult> run(Map<String, Object?> arguments) async {
@@ -462,23 +467,24 @@ final class _PhaseTool implements TestHostTool {
 }
 
 // An app that shows the reply `m1` of [document] through [host].
-Widget _hostApp(TestHost host, AIUIPart document) {
+Widget _hostApp(AIUIHost host, AIUIPart document) {
   return MaterialApp(
     home: Material(
-      child: TestReplyView(host: host, document: document, messageId: 'm1'),
+      child: AIUIView(host: host, document: document, messageId: 'm1'),
     ),
   );
 }
 
 // A tool that isn't read-only and, as soon as it runs, calls [onRun].
-final class _ReceivingTool implements TestHostTool {
+final class _ReceivingTool extends TestHostTool {
   _ReceivingTool(this.name, this.onRun);
 
+  @override
   final String name;
   final VoidCallback onRun;
 
   @override
-  AIUIToolDefinition get definition => AIUIToolDefinition(name: name, description: 'A tool that books');
+  bool get isReadOnly => false;
 
   @override
   Future<TestToolResult> run(Map<String, Object?> arguments) {
@@ -488,15 +494,15 @@ final class _ReceivingTool implements TestHostTool {
 }
 
 // A read-only tool whose run is [onRun].
-final class _FailingTool implements TestHostTool {
+final class _FailingTool extends TestHostTool {
   _FailingTool(this.name, this.onRun);
 
+  @override
   final String name;
   final Future<TestToolResult> Function() onRun;
 
   @override
-  AIUIToolDefinition get definition =>
-      AIUIToolDefinition(name: name, description: 'A tool that fails', isReadOnly: true);
+  bool get isReadOnly => true;
 
   @override
   Future<TestToolResult> run(Map<String, Object?> arguments) => onRun();

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
 import '../a2ui_test_app.dart';
@@ -167,18 +166,12 @@ void main() {
   testWidgets('a weight too large to be a number is no weight', (tester) async {
     // JSON can hold 1e400, which reads as infinity.
     final message = createSurface(_weighted(1e300)).replaceFirst('1e+300', '1e400');
-    final processor = A2UIProcessor(catalogs: A2UICatalogs())..apply([message]);
-    addTearDown(processor.dispose);
     double? weight = 0;
 
-    await tester.pumpWidget(
-      surfaceApp(
-        processor.surface('s')!,
-        catalog: A2UICatalog.basic.replacing('Row', (context, scope) {
-          weight = scope.children().single.weight;
-          return const SizedBox();
-        }),
-      ),
+    await pumpSurface(
+      tester,
+      messages: [message],
+      catalog: _recording('Row', (scope) => weight = scope.children().single.weight),
     );
 
     expect(weight, isNull);
@@ -212,18 +205,17 @@ void main() {
 
   testWidgets("a child's key stays the same when the agent replaces the child with another type", (tester) async {
     final reads = <A2UIChild?>[];
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: _card(),
       catalog: _recording('Card', (scope) => reads.add(scope.child())),
     );
 
-    processor.apply([
+    await surface.apply([
       updateComponents([
         {'id': 'inner', 'component': 'Divider'},
       ]),
     ]);
-    await tester.pump();
 
     // A replacement of another type is another child; one of the same type
     // updates the child in place.
@@ -233,7 +225,7 @@ void main() {
 
   testWidgets("a child's key stays the same when the agent replaces its parent with another type", (tester) async {
     final reads = <A2UIChild?>[];
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: _card(),
       catalog: _recording(
@@ -243,7 +235,7 @@ void main() {
       ),
     );
 
-    processor.apply([
+    await surface.apply([
       updateComponents([
         {
           'id': 'root',
@@ -252,7 +244,6 @@ void main() {
         },
       ]),
     ]);
-    await tester.pump();
 
     // The new parent holds another child, with the key of the first.
     expect(reads.last, isNot(reads.first));

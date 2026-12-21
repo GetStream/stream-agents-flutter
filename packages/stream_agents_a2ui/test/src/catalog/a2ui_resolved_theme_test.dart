@@ -1,259 +1,366 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_resolved_theme.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
+import '../a2ui_test_app.dart';
+
 // A theme that sets nothing takes each value from the Stream design token it
-// maps; a value the theme sets wins.
+// maps; a value the theme sets wins. Each value is checked where a component
+// draws with it.
 void main() {
-  test('a value the theme sets wins over the Stream token', () {
-    final theme = A2UIResolvedTheme.fromData(const A2UIThemeData(accent: Color(0xFFE65100), cornerRadius: 3), _light());
-
-    expect((theme.accent, theme.cornerRadius), (const Color(0xFFE65100), 3.0));
-  });
-
-  test('heading styles the theme sets win over the Stream ones', () {
-    const style = TextStyle(fontSize: 40);
-
-    expect(A2UIResolvedTheme.fromData(const A2UIThemeData(headings: [style]), _light()).headings, [style]);
-  });
-
-  test('an empty list of heading styles gives the defaults', () {
-    final light = _light();
-
-    expect(A2UIResolvedTheme.fromData(const A2UIThemeData(headings: []), light).headings, _resolve(light).headings);
-  });
-
-  test('heading 1 is the first heading style', () {
-    final theme = _resolve(_light());
-
-    expect(theme.heading(1), theme.headings.first);
-  });
-
-  test('heading 3 is the third heading style', () {
-    final theme = _resolve(_light());
-
-    expect(theme.heading(3), theme.headings[2]);
-  });
-
-  test('a level below 1 gives the first heading style', () {
-    final theme = _resolve(_light());
-
-    expect(theme.heading(0), theme.headings.first);
-  });
-
-  test('a level past the last gives the last heading style', () {
-    final theme = _resolve(_light());
-
-    expect(theme.heading(9), theme.headings.last);
-  });
-
-  testWidgets('resolve layers the override over the nearest A2UITheme over the Stream theme', (tester) async {
-    late A2UIResolvedTheme theme;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(extensions: [StreamTheme.light()]),
-        home: A2UITheme(
-          data: const A2UIThemeData(accent: Color(0xFF000001), cornerRadius: 3),
-          child: Builder(
-            builder: (context) {
-              theme = A2UIResolvedTheme.resolve(context, override: const A2UIThemeData(cornerRadius: 5));
-              return const SizedBox();
-            },
-          ),
-        ),
-      ),
+  testWidgets('a value the theme sets wins over the Stream token', (tester) async {
+    await pumpSurface(
+      tester,
+      components: _cardAndSlider,
+      data: _size,
+      theme: const A2UIThemeData(accent: Color(0xFFE65100), cornerRadius: 3),
     );
 
-    expect(
-      (theme.accent, theme.cornerRadius, theme.text),
-      (
-        const Color(0xFF000001),
-        5.0,
-        StreamTheme.light().colorScheme.textPrimary,
-      ),
+    expect(_slider(tester).activeTrackColor, const Color(0xFFE65100));
+    expect(_card(tester).borderRadius, BorderRadius.circular(3));
+  });
+
+  testWidgets('heading styles the theme sets win over the Stream ones', (tester) async {
+    await _pumpText(tester, '# Ohrid', theme: const A2UIThemeData(headings: [TextStyle(fontSize: 40)]));
+
+    expect(_styleSheet(tester).h1!.fontSize, 40);
+  });
+
+  testWidgets('an empty list of heading styles gives the defaults', (tester) async {
+    await _pumpText(tester, '# Ohrid', theme: const A2UIThemeData(headings: []));
+
+    expect(_styleSheet(tester).h1!.fontSize, _light.typography.fontSize.xxl);
+  });
+
+  testWidgets('a level 1 heading is in the first heading style', (tester) async {
+    await _pumpText(tester, '# Ohrid', theme: _threeHeadings);
+
+    expect(_styleSheet(tester).h1!.fontSize, 30);
+  });
+
+  testWidgets('a level 3 heading is in the third heading style', (tester) async {
+    await _pumpText(tester, '# Ohrid', theme: _threeHeadings);
+
+    expect(_styleSheet(tester).h3!.fontSize, 10);
+  });
+
+  testWidgets('a heading level past the last heading style is in the last one', (tester) async {
+    await _pumpText(tester, '# Ohrid', theme: _threeHeadings);
+
+    expect(_styleSheet(tester).h6!.fontSize, 10);
+  });
+
+  testWidgets("the renderer's theme is laid over the nearest A2UITheme over the Stream theme", (tester) async {
+    await _pumpUnderA2UITheme(
+      tester,
+      const A2UIThemeData(accent: Color(0xFF000001), cornerRadius: 3),
+      renderer: const A2UIThemeData(cornerRadius: 5),
     );
+
+    expect(_slider(tester).activeTrackColor, const Color(0xFF000001));
+    expect(_card(tester).borderRadius, BorderRadius.circular(5));
+    expect(_drawnStyle(tester, 'Ohrid').color, _light.colorScheme.textPrimary);
   });
 
-  test('the accent is the accent primary color', () {
-    final light = _light();
+  testWidgets('the accent is the accent primary color', (tester) async {
+    await pumpSurface(tester, components: _cardAndSlider, data: _size);
 
-    expect(_resolve(light).accent, light.colorScheme.accentPrimary);
+    expect(_slider(tester).activeTrackColor, _light.colorScheme.accentPrimary);
   });
 
-  test('the color on the accent is the text on accent color', () {
-    final light = _light();
+  testWidgets('the color on the accent is the text on accent color', (tester) async {
+    await pumpSurface(tester, components: _cardAndSlider, data: _size);
 
-    expect(_resolve(light).onAccent, light.colorScheme.textOnAccent);
+    expect(_slider(tester).activeTickMarkColor, _light.colorScheme.textOnAccent);
   });
 
-  test('the text color is the primary text color', () {
-    final light = _light();
+  testWidgets('the text color is the primary text color', (tester) async {
+    await _pumpText(tester, 'Ohrid');
 
-    expect(_resolve(light).text, light.colorScheme.textPrimary);
+    expect(_drawnStyle(tester, 'Ohrid').color, _light.colorScheme.textPrimary);
   });
 
-  test('the secondary text color is the secondary text color', () {
-    final light = _light();
+  testWidgets('the secondary text color is the secondary text color', (tester) async {
+    await _pumpText(tester, 'Ohrid', variant: 'caption');
 
-    expect(_resolve(light).secondaryText, light.colorScheme.textSecondary);
+    expect(_drawnStyle(tester, 'Ohrid').color, _light.colorScheme.textSecondary);
   });
 
-  test('the surface is the card background', () {
-    final light = _light();
+  testWidgets('the surface is the card background', (tester) async {
+    await pumpSurface(tester, components: _cardAndSlider, data: _size);
 
-    expect(_resolve(light).surface, light.colorScheme.backgroundSurfaceCard);
+    expect(_card(tester).color, _light.colorScheme.backgroundSurfaceCard);
   });
 
-  test('the subtle surface is the surface background', () {
-    final light = _light();
+  testWidgets('the subtle surface is the surface background', (tester) async {
+    await _pumpText(tester, '`ohrid`');
 
-    expect(_resolve(light).subtleSurface, light.colorScheme.backgroundSurface);
+    expect(_styleSheet(tester).code!.backgroundColor, _light.colorScheme.backgroundSurface);
   });
 
-  test('the border is the default border color', () {
-    final light = _light();
+  testWidgets('the border is the default border color', (tester) async {
+    await pumpSurface(tester, components: _cardAndSlider, data: _size);
 
-    expect(_resolve(light).border, light.colorScheme.borderDefault);
+    expect(_slider(tester).inactiveTrackColor, _light.colorScheme.borderDefault);
   });
 
-  test('the error color is the error accent', () {
-    final light = _light();
+  testWidgets('the error color is the error accent', (tester) async {
+    await _pumpCheckedSlider(tester, severity: 'error');
 
-    expect(_resolve(light).error, light.colorScheme.accentError);
+    expect(_drawnStyle(tester, 'Too many.').color, _light.colorScheme.accentError);
   });
 
-  test('the warning color is the warning accent', () {
-    final light = _light();
+  testWidgets('the warning color is the warning accent', (tester) async {
+    await _pumpCheckedSlider(tester, severity: 'warning');
 
-    expect(_resolve(light).warning, light.colorScheme.accentWarning);
+    expect(_drawnStyle(tester, 'Too many.').color, _light.colorScheme.accentWarning);
   });
 
-  test('the body style is the default body style', () {
-    final light = _light();
+  testWidgets('the body style is the default body style', (tester) async {
+    await _pumpText(tester, 'Ohrid');
 
-    expect(_resolve(light).body, _sameButColor(light.textTheme.bodyDefault));
+    expect(_style(tester, 'Ohrid'), _sameButColor(_appText(tester).bodyDefault));
   });
 
-  test('the caption style is the default metadata style', () {
-    final light = _light();
+  testWidgets('the caption style is the default metadata style', (tester) async {
+    await _pumpText(tester, 'Ohrid', variant: 'caption');
 
-    expect(_resolve(light).caption, _sameButColor(light.textTheme.metadataDefault));
+    expect(_style(tester, 'Ohrid'), _sameButColor(_appText(tester).metadataDefault));
   });
 
-  test('the label style is the default caption style', () {
-    final light = _light();
+  testWidgets('the label style is the default caption style', (tester) async {
+    await pumpSurface(tester, components: _cardAndSlider, data: _size);
 
-    expect(_resolve(light).label, _sameButColor(light.textTheme.captionDefault));
+    expect(_style(tester, 'Party size'), _sameButColor(_appText(tester).captionDefault));
   });
 
-  test("the first heading is the largest heading style at the largest text size, with that style's line spacing", () {
-    final light = _light();
-    final typography = light.typography;
-    final heading = _resolve(light).heading(1);
+  testWidgets(
+    "the first heading is the largest heading style at the largest text size, with that style's line spacing",
+    (tester) async {
+      await _pumpText(tester, '# Ohrid');
+      final heading = _styleSheet(tester).h1!;
 
-    expect(heading.fontSize, typography.fontSize.xxl);
-    expect(heading.fontWeight, light.textTheme.headingLg.fontWeight);
-    expect(heading.height, light.textTheme.headingLg.height);
-    expect(heading.height, greaterThan(1));
-    expect(heading.color, isNull);
-  });
+      expect(heading.fontSize, _light.typography.fontSize.xxl);
+      expect(heading.fontWeight, _appText(tester).headingLg.fontWeight);
+      expect(heading.height, _appText(tester).headingLg.height);
+      expect(heading.height, greaterThan(1));
+    },
+  );
 
-  test('the headings below the first are the heading styles, largest first, the small one twice', () {
-    final light = _light();
-    final text = light.textTheme;
+  testWidgets('the headings below the first are the heading styles, largest first, the small one twice', (
+    tester,
+  ) async {
+    await _pumpText(tester, '# Ohrid');
+    final sheet = _styleSheet(tester);
+    final text = _appText(tester);
 
-    expect(_resolve(light).headings.skip(1), [
-      _sameButColor(text.headingLg),
-      _sameButColor(text.headingMd),
-      _sameButColor(text.headingSm),
-      _sameButColor(text.headingSm),
-      _sameButColor(text.headingXs),
-    ]);
-  });
-
-  test("the text styles drop the color of the design system's styles", () {
-    final light = _light();
-    final text = light.textTheme;
-    final theme = _resolve(light);
-
-    // The design system's styles carry a color, so a style without one is the
-    // theme dropping it.
     expect(
+      [sheet.h2, sheet.h3, sheet.h4, sheet.h5, sheet.h6],
       [
-        text.bodyDefault,
-        text.metadataDefault,
-        text.captionDefault,
-        text.headingLg,
-        text.headingMd,
-        text.headingSm,
-        text.headingXs,
-      ].map((style) => style.color),
-      everyElement(isNotNull),
-    );
-    expect(
-      [theme.body, theme.caption, theme.label, ...theme.headings].map((style) => style.color),
-      everyElement(isNull),
+        _sameButColor(text.headingLg),
+        _sameButColor(text.headingMd),
+        _sameButColor(text.headingSm),
+        _sameButColor(text.headingSm),
+        _sameButColor(text.headingXs),
+      ],
     );
   });
 
-  test("a text style keeps every value of the design system's style but its color", () {
+  testWidgets("the text styles drop the color of the design system's styles", (tester) async {
+    const red = Color(0xFFFF0000);
+    final stream = StreamTheme(
+      textTheme: StreamTextTheme(
+        bodyDefault: _light.textTheme.bodyDefault.copyWith(color: red),
+        headingLg: _light.textTheme.headingLg.copyWith(color: red),
+      ),
+    );
+    await _pumpText(tester, 'Ohrid', streamTheme: stream);
+    final plain = _style(tester, 'Ohrid');
+    await _pumpText(tester, '## Ohrid', streamTheme: stream);
+
+    expect(plain.color, isNull);
+    expect(_styleSheet(tester).h2!.color, isNot(red));
+  });
+
+  testWidgets("a text style keeps every value of the design system's style but its color", (tester) async {
     final style = _styleWithEveryValue();
-    final stream = StreamTheme(textTheme: StreamTextTheme(bodyDefault: style));
+    await _pumpText(
+      tester,
+      'Ohrid',
+      streamTheme: StreamTheme(textTheme: StreamTextTheme(bodyDefault: style)),
+    );
 
-    expect(_resolve(stream).body, _sameButColor(style));
+    expect(_style(tester, 'Ohrid'), _sameButColor(style));
   });
 
-  test('cards have the extra large radius', () {
-    final light = _light();
+  testWidgets('cards have the extra large radius', (tester) async {
+    await pumpSurface(tester, components: _cardAndSlider, data: _size);
 
-    expect(_resolve(light).cornerRadius, light.radius.xl.x);
+    expect(_card(tester).borderRadius, BorderRadius.circular(_light.radius.xl.x));
   });
 
-  test('buttons are fully rounded', () {
-    final light = _light();
+  testWidgets('code blocks have the extra large radius of fields', (tester) async {
+    await _pumpText(tester, '```\nohrid\n```');
 
-    expect(_resolve(light).buttonCornerRadius, light.radius.max.x);
+    expect(
+      (_styleSheet(tester).codeblockDecoration! as BoxDecoration).borderRadius,
+      BorderRadius.circular(_light.radius.xl.x),
+    );
   });
 
-  test('fields have the extra large radius', () {
-    final light = _light();
+  testWidgets('the dark theme takes the dark card background', (tester) async {
+    await pumpSurface(tester, components: _cardAndSlider, data: _size, brightness: Brightness.dark);
 
-    expect(_resolve(light).controlCornerRadius, light.radius.xl.x);
+    expect(_card(tester).color, _dark.colorScheme.backgroundSurfaceCard);
   });
 
-  test('the dark theme takes the dark card background', () {
-    final dark = _dark();
+  testWidgets('the dark card background differs from the light one', (tester) async {
+    await pumpSurface(tester, components: _cardAndSlider, data: _size, brightness: Brightness.dark);
 
-    expect(_resolve(dark).surface, dark.colorScheme.backgroundSurfaceCard);
+    expect(_card(tester).color, isNot(_light.colorScheme.backgroundSurfaceCard));
   });
 
-  test('the dark card background differs from the light one', () {
-    final light = _light();
-    final dark = _dark();
+  testWidgets('the dark theme takes the dark text on accent color', (tester) async {
+    await pumpSurface(tester, components: _cardAndSlider, data: _size, brightness: Brightness.dark);
 
-    expect(_resolve(dark).surface, isNot(_resolve(light).surface));
+    expect(_slider(tester).activeTickMarkColor, _dark.colorScheme.textOnAccent);
   });
 
-  test('the dark theme takes the dark text on accent color', () {
-    final dark = _dark();
+  testWidgets('a theme with a custom accent takes it', (tester) async {
+    await pumpSurface(
+      tester,
+      components: _cardAndSlider,
+      data: _size,
+      streamTheme: StreamTheme(colorScheme: StreamColorScheme.light(accentPrimary: const Color(0xFFE65100))),
+    );
 
-    expect(_resolve(dark).onAccent, dark.colorScheme.textOnAccent);
-  });
-
-  test('a theme with a custom accent takes it', () {
-    final custom = StreamTheme(colorScheme: StreamColorScheme.light(accentPrimary: const Color(0xFFE65100)));
-
-    expect(_resolve(custom).accent, const Color(0xFFE65100));
+    expect(_slider(tester).activeTrackColor, const Color(0xFFE65100));
   });
 }
 
-A2UIResolvedTheme _resolve(StreamTheme stream) => A2UIResolvedTheme.fromData(const A2UIThemeData(), stream);
+final _light = StreamTheme.light();
 
-StreamTheme _light() => StreamTheme.light();
+final _dark = StreamTheme.dark();
 
-StreamTheme _dark() => StreamTheme.dark();
+const _threeHeadings = A2UIThemeData(
+  headings: [TextStyle(fontSize: 30), TextStyle(fontSize: 20), TextStyle(fontSize: 10)],
+);
+
+const _size = {'size': 3};
+
+// A card around the text Ohrid, above a slider labelled Party size, of 1 to
+// 8 in 7 steps, bound to `/size`.
+final _cardAndSlider = inColumn([
+  {'id': 'card', 'component': 'Card', 'child': 'title'},
+  {
+    'id': 'slider',
+    'component': 'Slider',
+    'label': 'Party size',
+    'min': 1,
+    'max': 8,
+    'steps': 7,
+    'value': {'@path': '/size'},
+  },
+])..add({'id': 'title', 'component': 'Text', 'text': 'Ohrid'});
+
+Future<void> _pumpText(
+  WidgetTester tester,
+  String text, {
+  String? variant,
+  A2UIThemeData? theme,
+  StreamTheme? streamTheme,
+}) async {
+  await pumpSurface(
+    tester,
+    components: [
+      {'id': 'root', 'component': 'Text', 'text': text, 'variant': ?variant},
+    ],
+    theme: theme,
+    streamTheme: streamTheme,
+  );
+}
+
+// Shows a slider with a check that fails with the message `Too many.` at
+// [severity].
+Future<void> _pumpCheckedSlider(WidgetTester tester, {required String severity}) async {
+  await pumpSurface(
+    tester,
+    components: [
+      {
+        'id': 'root',
+        'component': 'Slider',
+        'label': 'Party size',
+        'min': 1,
+        'max': 8,
+        'value': {'@path': '/size'},
+        'checks': [
+          {
+            'condition': {'@path': '/verdict'},
+          },
+        ],
+      },
+    ],
+    data: {
+      'size': 3,
+      'verdict': {'valid': false, 'severity': severity, 'message': 'Too many.'},
+    },
+  );
+}
+
+// Shows [_cardAndSlider] under an [A2UITheme] of [data], through a renderer
+// whose own theme is [renderer].
+Future<void> _pumpUnderA2UITheme(WidgetTester tester, A2UIThemeData data, {required A2UIThemeData renderer}) async {
+  final host = AIUIHost(
+    renderers: [A2UIRenderer(theme: renderer)],
+    send: (action) async {},
+  );
+  addTearDown(host.dispose);
+  final document = AIUIPart(
+    format: AIUIFormat.a2ui,
+    version: A2UIRenderer.version,
+    isStreaming: false,
+    content: createSurface(_cardAndSlider, data: _size),
+  );
+  host.receive([
+    AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
+  ]);
+  await tester.pumpWidget(
+    surfaceApp(
+      A2UITheme(
+        data: data,
+        child: AIUIView(host: host, document: document, messageId: 'reply'),
+      ),
+    ),
+  );
+}
+
+// The text styles of the app's Stream theme.
+StreamTextTheme _appText(WidgetTester tester) => StreamTheme.of(tester.element(find.byType(AIUIView))).textTheme;
+
+// The theme the slider is drawn with.
+SliderThemeData _slider(WidgetTester tester) => SliderTheme.of(tester.element(find.byType(Slider)));
+
+// The box the card draws: the nearest around its text.
+BoxDecoration _card(WidgetTester tester) {
+  final box = find.ancestor(of: find.text('Ohrid'), matching: find.byType(DecoratedBox)).first;
+  return tester.widget<DecoratedBox>(box).decoration as BoxDecoration;
+}
+
+// The style sheet the Markdown of a Text is drawn with.
+MarkdownStyleSheet _styleSheet(WidgetTester tester) =>
+    tester.widget<MarkdownBody>(find.byType(MarkdownBody)).styleSheet!;
+
+// The style plain [text] is given.
+TextStyle _style(WidgetTester tester, String text) => tester.widget<Text>(find.text(text)).style!;
+
+// The style plain [text] is drawn in, with the style around it.
+TextStyle _drawnStyle(WidgetTester tester, String text) {
+  final element = tester.element(find.text(text));
+  return DefaultTextStyle.of(element).style.merge((element.widget as Text).style);
+}
 
 // A style equal to [style] once given its color: the theme's copy of a design
 // system style keeps all of it but the color.

@@ -5,7 +5,7 @@ import 'package:stream_agents_openui/stream_agents_openui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
-import 'openui_test_app.dart';
+import 'openui_test_reply.dart';
 
 // A host whose sends, links, tools and saved state the test reads.
 final class _Host extends AIUIHosting {

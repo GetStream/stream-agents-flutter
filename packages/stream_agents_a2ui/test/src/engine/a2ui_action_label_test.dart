@@ -1,17 +1,44 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/engine/a2ui_action_label.dart';
+
+import '../a2ui_test_app.dart';
 
 void main() {
-  test('an event name reads as the words iOS reads it as, for every name of the fixture', () {
+  testWidgets("an icon button's action is labeled with its event's name in words, for every name of the fixture", (
+    tester,
+  ) async {
     final fixture = jsonDecode(File('test/fixtures/ios_action_labels.json').readAsStringSync()) as Map<String, Object?>;
-    final cases = (fixture['words']! as List<Object?>).cast<Map<String, Object?>>();
+    // An action whose event has no name is invalid, so it sends nothing.
+    final cases = [
+      for (final entry in (fixture['words']! as List<Object?>).cast<Map<String, Object?>>())
+        if (entry['name'] != '') entry,
+    ];
 
-    expect(
-      {for (final entry in cases) entry['name']: a2uiWords(entry['name']! as String)},
-      {for (final entry in cases) entry['name']: entry['label']},
-    );
+    final labels = <Object?, String>{};
+    for (final entry in cases) {
+      final name = entry['name']! as String;
+      final surface = await pumpSurface(
+        tester,
+        components: [
+          {
+            'id': 'root',
+            'component': 'Button',
+            'child': 'icon',
+            'action': {
+              'event': {'name': name},
+            },
+          },
+          {'id': 'icon', 'component': 'Icon', 'name': 'send'},
+        ],
+      );
+      await tester.tap(find.byType(GestureDetector).first);
+      await tester.pump();
+      labels[name] = surface.actions.single.label;
+    }
+
+    expect(labels, {for (final entry in cases) entry['name']: entry['label']});
   });
 }

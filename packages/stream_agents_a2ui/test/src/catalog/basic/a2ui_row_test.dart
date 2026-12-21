@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_flex.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../../a2ui_test_app.dart';
 import 'a2ui_layout_test_support.dart';
@@ -52,7 +51,7 @@ void main() {
   testWidgets('a row is as wide as it is given', (tester) async {
     await _pumpRow(tester);
 
-    expect(tester.getSize(find.byType(A2UIFlex)).width, 300);
+    expect(tester.getSize(find.byType(AIUIView)).width, 300);
   });
 
   testWidgets('children that do not fit shrink to fit', (tester) async {
@@ -213,7 +212,7 @@ void main() {
   testWidgets("a row's least height at its width is the height of its wrapped text", (tester) async {
     await _pumpRow(tester, children: [iconImage('a'), _text('b', _longText())]);
 
-    expect(tester.renderObject<RenderBox>(find.byType(A2UIFlex)).getMinIntrinsicHeight(300), _wrappedHeight(tester));
+    expect(tester.renderObject<RenderBox>(find.byType(AIUIView)).getMinIntrinsicHeight(300), _wrappedHeight(tester));
   });
 
   testWidgets('children with huge weights lay out without an error', (tester) async {
@@ -239,7 +238,7 @@ void main() {
   testWidgets('right to left, the first child is at the right', (tester) async {
     await _pumpRow(tester, direction: TextDirection.rtl);
 
-    expect(tester.getTopRight(imageBox('a')).dx, tester.getTopRight(find.byType(A2UIFlex)).dx);
+    expect(tester.getTopRight(imageBox('a')).dx, tester.getTopRight(find.byType(AIUIView)).dx);
   });
 
   testWidgets("right to left, a weighted child narrower than its share is at the share's right", (tester) async {
@@ -249,7 +248,7 @@ void main() {
       children: [_text('a', 'A', weight: 1), _text('b', 'B', weight: 1)],
     );
 
-    expect(tester.getTopRight(find.text('A')).dx, tester.getTopRight(find.byType(A2UIFlex)).dx);
+    expect(tester.getTopRight(find.text('A')).dx, tester.getTopRight(find.byType(AIUIView)).dx);
   });
 }
 

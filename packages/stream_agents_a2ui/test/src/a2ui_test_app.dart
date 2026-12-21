@@ -25,6 +25,9 @@ final class TestSurface {
   // The reply's A2UI as it stands.
   AIUIPart get document => _document.value!;
 
+  // The reply's view, for a test that shows it in a tree of its own.
+  AIUIView view() => AIUIView(host: host, document: document, messageId: messageId);
+
   // Adds [messages] to the reply's A2UI and shows it again.
   Future<void> apply(List<String> messages, {bool? isStreaming}) async {
     _messages.addAll(messages);
@@ -74,7 +77,12 @@ Future<TestSurface> pumpSurface(
   late final TestSurface surface;
   final host = AIUIHost(
     renderers: [
-      A2UIRenderer(catalog: catalog, theme: theme, mediaUrl: mediaUrl, onError: (error, _) => surface.errors.add(error)),
+      A2UIRenderer(
+        catalog: catalog,
+        theme: theme,
+        mediaUrl: mediaUrl,
+        onError: (error, _) => surface.errors.add(error),
+      ),
     ],
     components: appComponents,
     tools: tools,
@@ -83,13 +91,13 @@ Future<TestSurface> pumpSurface(
     send: (action) async => surface.actions.add(action),
   );
   addTearDown(host.dispose);
-  surface = TestSurface._(tester, host, [...?messages ?? [createSurface(components, data: data)]], isStreaming)
-    .._receive();
+  surface = TestSurface._(tester, host, [
+    ...messages ?? [createSurface(components, data: data)],
+  ], isStreaming).._receive();
   final app = surfaceApp(
     ValueListenableBuilder(
       valueListenable: surface._document,
-      builder: (context, document, _) =>
-          AIUIView(host: host, document: document!, messageId: TestSurface.messageId),
+      builder: (context, document, _) => AIUIView(host: host, document: document!, messageId: TestSurface.messageId),
     ),
     direction: direction,
     width: width,
@@ -190,3 +198,54 @@ List<Map<String, Object?>> inColumn(List<Map<String, Object?>> children) => [
   },
   ...children,
 ];
+
+// A button saying Send, `send`, whose action sends the surface's data model
+// when the surface was created with `sendDataModel`.
+const List<Map<String, Object?>> sendButton = [
+  {
+    'id': 'send',
+    'component': 'Button',
+    'child': 'send_label',
+    'action': {
+      'event': {'name': 'send'},
+    },
+  },
+  {'id': 'send_label', 'component': 'Text', 'text': 'Send'},
+];
+
+// Shows the first of [components] above [sendButton], with the rest of
+// [components], on a surface of [data] that sends its data model with an
+// action.
+Future<TestSurface> pumpWithSend(
+  WidgetTester tester,
+  List<Map<String, Object?>> components, {
+  Map<String, Object?> data = const {},
+  StreamComponentBuilders? builders,
+}) {
+  return pumpSurface(
+    tester,
+    messages: [
+      createSurface(
+        [
+          {
+            'id': 'root',
+            'component': 'Column',
+            'children': [components.first['id'], 'send'],
+          },
+          ...components,
+          ...sendButton,
+        ],
+        data: data,
+        sendDataModel: true,
+      ),
+    ],
+    builders: builders,
+  );
+}
+
+// The data model [surface] sends when Send is tapped.
+Future<Map<String, Object?>> sentDataModel(WidgetTester tester, TestSurface surface) async {
+  await tester.tap(find.text('Send'));
+  await tester.pump();
+  return surface.actions.last.payload['dataModel']! as Map<String, Object?>;
+}

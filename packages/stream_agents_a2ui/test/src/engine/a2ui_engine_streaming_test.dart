@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
 
 import '../catalog/basic/a2ui_media_fakes.dart';
 import 'a2ui_reply_test_support.dart';
@@ -123,10 +122,8 @@ void main() {
       ),
     ]);
 
-    final surfaces = find.byType(A2UISurfaceView);
-    final first = tester.getRect(surfaces.at(0));
-    final second = tester.getRect(surfaces.at(1));
-    expect(find.descendant(of: surfaces.at(0), matching: find.text('First')), findsOneWidget);
+    final first = tester.getRect(find.text('First'));
+    final second = tester.getRect(find.text('Second'));
     expect(second.top - first.bottom, 12.0);
   });
 

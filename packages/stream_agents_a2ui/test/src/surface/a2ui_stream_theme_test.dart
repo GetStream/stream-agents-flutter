@@ -1,26 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_resolved_theme.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_theme.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_stream_theme.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../a2ui_test_app.dart';
 
 void main() {
   for (final (name, token, value) in [
-    ('accent', (StreamColorScheme colors) => colors.accentPrimary, _theme.accent),
-    ('color on the accent', (StreamColorScheme colors) => colors.textOnAccent, _theme.onAccent),
-    ('text color', (StreamColorScheme colors) => colors.textPrimary, _theme.text),
-    ('secondary text color', (StreamColorScheme colors) => colors.textSecondary, _theme.secondaryText),
-    ('card surface', (StreamColorScheme colors) => colors.backgroundSurfaceCard, _theme.surface),
-    ('sheet surface', (StreamColorScheme colors) => colors.backgroundElevation1, _theme.surface),
-    ('subtle surface', (StreamColorScheme colors) => colors.backgroundSurface, _theme.subtleSurface),
-    ('border', (StreamColorScheme colors) => colors.borderDefault, _theme.border),
-    ('focused border', (StreamColorScheme colors) => colors.borderActive, _theme.accent),
-    ('error color', (StreamColorScheme colors) => colors.accentError, _theme.error),
-    ('error border', (StreamColorScheme colors) => colors.borderError, _theme.error),
-    ('warning color', (StreamColorScheme colors) => colors.accentWarning, _theme.warning),
+    ('accent', (StreamColorScheme colors) => colors.accentPrimary, _theme.accent!),
+    ('color on the accent', (StreamColorScheme colors) => colors.textOnAccent, _theme.onAccent!),
+    ('text color', (StreamColorScheme colors) => colors.textPrimary, _theme.text!),
+    ('secondary text color', (StreamColorScheme colors) => colors.textSecondary, _theme.secondaryText!),
+    ('card surface', (StreamColorScheme colors) => colors.backgroundSurfaceCard, _theme.surface!),
+    ('sheet surface', (StreamColorScheme colors) => colors.backgroundElevation1, _theme.surface!),
+    ('subtle surface', (StreamColorScheme colors) => colors.backgroundSurface, _theme.subtleSurface!),
+    ('border', (StreamColorScheme colors) => colors.borderDefault, _theme.border!),
+    ('focused border', (StreamColorScheme colors) => colors.borderActive, _theme.accent!),
+    ('error color', (StreamColorScheme colors) => colors.accentError, _theme.error!),
+    ('error border', (StreamColorScheme colors) => colors.borderError, _theme.error!),
+    ('warning color', (StreamColorScheme colors) => colors.accentWarning, _theme.warning!),
   ]) {
     testWidgets("the design system's $name in a surface is the A2UI theme's", (tester) async {
       await _pumpThemed(tester);
@@ -32,7 +31,7 @@ void main() {
   testWidgets("the design system's body text in a surface has the A2UI theme's size", (tester) async {
     await _pumpThemed(tester);
 
-    expect(_stream(tester).textTheme.bodyDefault.fontSize, _theme.body.fontSize);
+    expect(_stream(tester).textTheme.bodyDefault.fontSize, _theme.body!.fontSize);
   });
 
   testWidgets("the design system's body text in a surface keeps its color", (tester) async {
@@ -50,7 +49,7 @@ void main() {
   testWidgets("the design system's emphasized body text in a surface has the A2UI theme's size", (tester) async {
     await _pumpThemed(tester);
 
-    expect(_stream(tester).textTheme.bodyEmphasis.fontSize, _theme.body.fontSize);
+    expect(_stream(tester).textTheme.bodyEmphasis.fontSize, _theme.body!.fontSize);
   });
 
   testWidgets("the design system's corner radii in a surface stay the app's when the A2UI theme sets them", (
@@ -68,7 +67,7 @@ void main() {
     for (final type in [buttons.primary, buttons.secondary, buttons.destructive]) {
       for (final style in [type?.solid, type?.outline, type?.ghost]) {
         final shape = style?.shape?.resolve({}) as RoundedSuperellipseBorder?;
-        expect(shape?.borderRadius, BorderRadius.all(Radius.circular(_theme.buttonCornerRadius)));
+        expect(shape?.borderRadius, BorderRadius.all(Radius.circular(_theme.buttonCornerRadius!)));
       }
     }
   });
@@ -78,14 +77,14 @@ void main() {
 
     expect(
       _stream(tester).textInputTheme.style?.borderRadius,
-      BorderRadius.all(Radius.circular(_theme.controlCornerRadius)),
+      BorderRadius.all(Radius.circular(_theme.controlCornerRadius!)),
     );
   });
 
   testWidgets("sheets in a surface have the A2UI theme's corners at their top", (tester) async {
     await _pumpThemed(tester);
 
-    expect(_stream(tester).sheetTheme.borderRadius, BorderRadius.vertical(top: Radius.circular(_theme.cornerRadius)));
+    expect(_stream(tester).sheetTheme.borderRadius, BorderRadius.vertical(top: Radius.circular(_theme.cornerRadius!)));
   });
 
   testWidgets("the app's button theme stays in a surface besides the A2UI theme's button corners", (tester) async {
@@ -145,13 +144,13 @@ void main() {
   });
 
   for (final (name, color, value) in [
-    ('primary', (ColorScheme colors) => colors.primary, _theme.accent),
-    ('color on primary', (ColorScheme colors) => colors.onPrimary, _theme.onAccent),
-    ('surface', (ColorScheme colors) => colors.surface, _theme.surface),
-    ('color on the surface', (ColorScheme colors) => colors.onSurface, _theme.text),
-    ('quieter color on the surface', (ColorScheme colors) => colors.onSurfaceVariant, _theme.secondaryText),
-    ('outline', (ColorScheme colors) => colors.outline, _theme.border),
-    ('error color', (ColorScheme colors) => colors.error, _theme.error),
+    ('primary', (ColorScheme colors) => colors.primary, _theme.accent!),
+    ('color on primary', (ColorScheme colors) => colors.onPrimary, _theme.onAccent!),
+    ('surface', (ColorScheme colors) => colors.surface, _theme.surface!),
+    ('color on the surface', (ColorScheme colors) => colors.onSurface, _theme.text!),
+    ('quieter color on the surface', (ColorScheme colors) => colors.onSurfaceVariant, _theme.secondaryText!),
+    ('outline', (ColorScheme colors) => colors.outline, _theme.border!),
+    ('error color', (ColorScheme colors) => colors.error, _theme.error!),
   ]) {
     testWidgets("the Material $name in a surface is the A2UI theme's", (tester) async {
       await _pumpThemed(tester);
@@ -168,9 +167,7 @@ void main() {
 }
 
 // A theme whose every value differs from the light Stream theme's.
-final _theme = A2UIResolvedTheme.fromData(_overrides, StreamTheme.light());
-
-const _overrides = A2UIThemeData(
+const _theme = A2UIThemeData(
   accent: Color(0xFF000001),
   onAccent: Color(0xFF000002),
   text: Color(0xFF000003),
@@ -190,31 +187,33 @@ const _text = [
   {'id': 'root', 'component': 'Text', 'text': 'Inside'},
 ];
 
-Future<void> _pumpThemed(WidgetTester tester) => pumpSurface(tester, components: _text, theme: _overrides);
+Future<void> _pumpThemed(WidgetTester tester) => pumpSurface(tester, components: _text, theme: _theme);
 
 BuildContext _inSurface(WidgetTester tester) => tester.element(find.text('Inside'));
 
 StreamTheme _stream(WidgetTester tester) => StreamTheme.of(_inSurface(tester));
 
-// Shows the A2UI theme's bridge in an app whose theme has [extensions], and
-// returns a context inside it.
+// Shows a reply's surface drawn with the A2UI theme in an app whose theme has
+// [extensions], and returns a context inside it.
 Future<BuildContext> _pumpBridge(WidgetTester tester, List<ThemeExtension<Object?>> extensions) async {
-  late BuildContext inside;
+  final host = AIUIHost(
+    renderers: [const A2UIRenderer(theme: _theme)],
+    send: (_) async {},
+  );
+  addTearDown(host.dispose);
+  final document = AIUIPart(format: AIUIFormat.a2ui, version: A2UIRenderer.version, content: createSurface(_text));
+  host.receive([
+    AIMessage(id: 'm1', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
+  ]);
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(extensions: extensions),
-      home: A2UIStreamTheme(
-        theme: _theme,
-        child: Builder(
-          builder: (context) {
-            inside = context;
-            return const SizedBox();
-          },
-        ),
+      home: Material(
+        child: AIUIView(host: host, document: document, messageId: 'm1'),
       ),
     ),
   );
-  return inside;
+  return _inSurface(tester);
 }
 
 // A theme extension of the app's own.

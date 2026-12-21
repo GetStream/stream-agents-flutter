@@ -12,7 +12,7 @@ void main() {
     A2UIThemeData? read;
     await pumpSurface(
       tester,
-      components: [_card],
+      components: _card,
       theme: theme,
       catalog: A2UICatalog.basic.replacing('Card', (context, scope) {
         read = A2UITheme.of(context);
@@ -24,30 +24,32 @@ void main() {
   });
 
   testWidgets('a builder that throws is reported through onError with the component it builds', (tester) async {
-    final errors = <A2UIError>[];
-    await pumpSurface(tester, components: [_card], errors: errors, catalog: _throwing);
+    final surface = await pumpSurface(tester, components: _card, catalog: _throwing);
     tester.takeException();
     await tester.pump();
 
-    expect(errors.map((error) => (error.code, error.surfaceId, error.message.contains("'root'"))), [
+    expect(surface.errors.map((error) => (error.code, error.surfaceId, error.message.contains("'root'"))), [
       (A2UIErrorCode.executionError, 's', true),
     ]);
   });
 
   testWidgets('a builder that throws is reported to Flutter', (tester) async {
-    await pumpSurface(tester, components: [_card], catalog: _throwing);
+    await pumpSurface(tester, components: _card, catalog: _throwing);
 
     expect(tester.takeException(), isStateError);
   });
 
   testWidgets('a builder that throws draws nothing', (tester) async {
-    await pumpSurface(tester, components: [_card], catalog: _throwing);
+    await pumpSurface(tester, components: _card, catalog: _throwing);
     tester.takeException();
 
     expect(find.byType(ErrorWidget), findsNothing);
   });
 }
 
-const _card = {'id': 'root', 'component': 'Card', 'child': 'missing'};
+const _card = [
+  {'id': 'root', 'component': 'Card', 'child': 'title'},
+  {'id': 'title', 'component': 'Text', 'text': 'Ohrid'},
+];
 
 final _throwing = A2UICatalog.basic.replacing('Card', (context, scope) => throw StateError('no card'));
