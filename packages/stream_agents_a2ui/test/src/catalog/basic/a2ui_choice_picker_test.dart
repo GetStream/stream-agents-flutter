@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
@@ -115,21 +114,16 @@ void main() {
   testWidgets('a multiple choice draws its boxes under Material 3 in a Material 2 app with no Material', (
     tester,
   ) async {
-    final host = AIUIHost(renderers: [const A2UIRenderer()], send: (action) async {});
-    addTearDown(host.dispose);
-    final document = AIUIPart(
-      format: AIUIFormat.a2ui,
-      version: A2UIRenderer.version,
-      content: createSurface([_picker(variant: 'multipleSelection')], data: _relaxed),
+    final surface = await pumpSurface(
+      tester,
+      components: [_picker(variant: 'multipleSelection')],
+      data: _relaxed,
     );
-    host.receive([
-      AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
-    ]);
 
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(useMaterial3: false, extensions: [StreamTheme.light()]),
-        home: AIUIView(host: host, document: document, messageId: 'reply'),
+        home: surface.view(),
       ),
     );
 

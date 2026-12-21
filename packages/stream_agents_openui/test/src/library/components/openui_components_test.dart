@@ -31,11 +31,11 @@ void main() {
       testWidgets('CardHeader draws its title and subtitle in their styles', (tester) async {
         await pumpReply(tester, 'root = Card([CardHeader("Title", "Sub")])', stream: stream);
 
-        final title = _styleOf(tester, 'Title');
+        final title = styleOf(tester, 'Title');
         expect(title.color, colors.textPrimary);
         expect(title.fontSize, text.headingMd.fontSize);
         expect(title.fontWeight, text.headingMd.fontWeight);
-        final subtitle = _styleOf(tester, 'Sub');
+        final subtitle = styleOf(tester, 'Sub');
         expect(subtitle.color, colors.textSecondary);
         expect(subtitle.fontSize, text.captionDefault.fontSize);
         final gap = tester.getTopLeft(find.text('Sub')).dy - tester.getBottomLeft(find.text('Title')).dy;
@@ -45,7 +45,7 @@ void main() {
       testWidgets('TextContent draws its Markdown in body text of the primary color', (tester) async {
         await pumpReply(tester, 'root = Card([TextContent("Hello")])', stream: stream);
 
-        final style = _styleOf(tester, 'Hello');
+        final style = styleOf(tester, 'Hello');
         expect(style.color, colors.textPrimary);
         expect(style.fontSize, text.bodyDefault.fontSize);
         expect(style.fontWeight, text.bodyDefault.fontWeight);
@@ -64,9 +64,9 @@ void main() {
 
     final card = find.ancestor(of: find.text('T'), matching: find.byType(DecoratedBox)).last;
     expect((tester.widget<DecoratedBox>(card).decoration as BoxDecoration).color, teal);
-    expect(_styleOf(tester, 'T').color, teal);
-    expect(_styleOf(tester, 'Hi').color, teal);
-    expect(_styleOf(tester, 'Hi').fontSize, 23);
+    expect(styleOf(tester, 'T').color, teal);
+    expect(styleOf(tester, 'Hi').color, teal);
+    expect(styleOf(tester, 'Hi').fontSize, 23);
   });
 
   group('CardHeader', () {
@@ -93,8 +93,8 @@ void main() {
       testWidgets('the size $size draws in its style', (tester) async {
         await pumpReply(tester, 'root = Card([TextContent("Hi", "$size")])');
 
-        expect(_styleOf(tester, 'Hi').fontSize, fontSize);
-        expect(_styleOf(tester, 'Hi').fontWeight, weight);
+        expect(styleOf(tester, 'Hi').fontSize, fontSize);
+        expect(styleOf(tester, 'Hi').fontWeight, weight);
       });
     }
 
@@ -102,7 +102,7 @@ void main() {
       await pumpReply(tester, 'root = Card([TextContent("a **bold** b")])');
 
       expect(find.byType(AIMarkdownBody), findsOneWidget);
-      expect(_styleOf(tester, 'bold').fontWeight, FontWeight.bold);
+      expect(styleOf(tester, 'bold').fontWeight, FontWeight.bold);
     });
 
     for (final (href, opens) in [
@@ -133,52 +133,23 @@ void main() {
     ) async {
       const program = 'root = Card([TextContent("[go](https://getstream.io)")])';
       await pumpReply(tester, program);
-      expect(_styleOf(tester, 'go').color, StreamTheme.light().colorScheme.textLink);
+      expect(styleOf(tester, 'go').color, StreamTheme.light().colorScheme.textLink);
 
       const red = Color(0xFFFF0000);
       await pumpReply(tester, program, theme: const OpenUIThemeData(accent: red));
-      expect(_styleOf(tester, 'go').color, red);
+      expect(styleOf(tester, 'go').color, red);
     });
 
     testWidgets('a link does nothing when the host opens no links', (tester) async {
-      final opened = <Uri>[];
-      final host = AIUIHost(
-        renderers: [OpenUIRenderer()],
+      final reply = await pumpReply(
+        tester,
+        'root = Card([TextContent("[go](https://getstream.io)")])',
         linkSchemes: const {},
-        open: opened.add,
-        send: (_) async {},
       );
-      addTearDown(host.dispose);
-      const document = AIUIPart(
-        format: AIUIFormat.openUI,
-        isStreaming: false,
-        content: 'root = Card([TextContent("[go](https://getstream.io)")])',
-      );
-      host.receive([
-        AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
-      ]);
-      await tester.pumpWidget(testApp(AIUIView(host: host, document: document, messageId: 'reply')));
-      await tester.pump();
 
       await tester.tapOnText(find.textRange.ofSubstring('go'));
       expect(tester.takeException(), isNull);
-      expect(opened, isEmpty);
+      expect(reply.links, isEmpty);
     });
   });
-}
-
-// The style the text [text] is drawn with, inside rich text.
-TextStyle _styleOf(WidgetTester tester, String text) {
-  final paragraph = tester.widget<RichText>(
-    find.byWidgetPredicate((widget) => widget is RichText && widget.text.toPlainText().contains(text)).first,
-  );
-  TextStyle? found;
-  paragraph.text.visitChildren((span) {
-    if (span is TextSpan && span.text != null && span.text!.contains(text)) {
-      found = span.style;
-      return false;
-    }
-    return true;
-  });
-  return paragraph.text.style!.merge(found);
 }

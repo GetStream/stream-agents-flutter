@@ -50,6 +50,9 @@ final class TestReply {
   // The reply's OpenUI as it stands.
   AIUIPart get document => _document.value!;
 
+  // The reply's view, for a test that shows it in a tree of its own.
+  AIUIView view() => AIUIView(host: host, document: document, messageId: messageId);
+
   // Shows the reply with [program] in place of its program, and pumps once.
   Future<void> update(String program, {bool? isStreaming}) async {
     _program = program;
@@ -68,23 +71,26 @@ final class TestReply {
 }
 
 // Shows a reply of [program] the way a conversation shows it, through an
-// [AIUIHost] with an [OpenUIRenderer] of [library], [theme] and [mediaUrl],
-// 360 wide, in an app of [stream]'s brightness (light by default), with the
-// app's [builders] for the design system's components when given. The
-// host's [tools] run without the person asking when they are read-only. The
-// host is disposed when the test ends.
+// [AIUIHost] with an [OpenUIRenderer] of [library] and [theme], 360 wide, in
+// an app of [stream]'s brightness (light by default), with the app's
+// [builders] for the design system's components when given. The host's
+// [tools] run without the person asking when they are read-only, and it opens
+// links of [linkSchemes] only. With [translations], the view sits
+// under an [OpenUITranslationsScope] of them. The host is disposed when the
+// test ends.
 Future<TestReply> pumpReply(
   WidgetTester tester,
   String program, {
   bool isStreaming = false,
   OpenUILibrary? library,
   OpenUIThemeData? theme,
-  OpenUIMediaUrl mediaUrl = OpenUIRenderer.webUrl,
   List<AIUIComponent<Object?>> components = const [],
   List<TestTool> tools = const [],
   StreamTheme? stream,
   OpenUIThemeData? appTheme,
   StreamComponentBuilders? builders,
+  Set<String> linkSchemes = AIUIHost.defaultLinkSchemes,
+  OpenUITranslations? translations,
 }) async {
   late final TestReply reply;
   final host = AIUIHost(
@@ -92,7 +98,6 @@ Future<TestReply> pumpReply(
       OpenUIRenderer(
         library: library,
         theme: theme,
-        mediaUrl: mediaUrl,
         onError: (error, _) => reply.errors.add(error),
       ),
     ],
@@ -102,17 +107,20 @@ Future<TestReply> pumpReply(
       for (final tool in tools)
         if (tool.isReadOnly) tool.name,
     },
+    linkSchemes: linkSchemes,
     open: (url) => reply.links.add(url),
     send: (action) async => reply.actions.add(action),
   );
   addTearDown(host.dispose);
   reply = TestReply._(tester, host, program, isStreaming).._receive();
+  Widget view = ValueListenableBuilder(
+    valueListenable: reply._document,
+    builder: (context, document, _) => AIUIView(host: host, document: document!, messageId: TestReply.messageId),
+  );
+  if (translations != null) view = OpenUITranslationsScope(translations: translations, child: view);
   await tester.pumpWidget(
     testApp(
-      ValueListenableBuilder(
-        valueListenable: reply._document,
-        builder: (context, document, _) => AIUIView(host: host, document: document!, messageId: TestReply.messageId),
-      ),
+      view,
       stream: stream,
       openUI: appTheme,
       builders: builders,
@@ -139,4 +147,29 @@ Widget testApp(Widget child, {StreamTheme? stream, OpenUIThemeData? openUI, Stre
     ),
     home: Material(child: body),
   );
+}
+
+// The value the form `f` sends for its field [name] when the person taps
+// [button].
+Future<Object?> sentValue(WidgetTester tester, TestReply reply, String name, {String button = 'Send'}) async {
+  await tester.tap(find.text(button));
+  await tester.pump();
+  final values = reply.actions.last.payload['values'] as Map?;
+  return ((values?['f'] as Map?)?[name] as Map?)?['value'];
+}
+
+// The style the text [text] is drawn with, inside rich text.
+TextStyle styleOf(WidgetTester tester, String text) {
+  final paragraph = tester.widget<RichText>(
+    find.byWidgetPredicate((widget) => widget is RichText && widget.text.toPlainText().contains(text)).first,
+  );
+  TextStyle? found;
+  paragraph.text.visitChildren((span) {
+    if (span is TextSpan && span.text != null && span.text!.contains(text)) {
+      found = span.style;
+      return false;
+    }
+    return true;
+  });
+  return paragraph.text.style!.merge(found);
 }

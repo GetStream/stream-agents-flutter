@@ -20,6 +20,20 @@ Finder imageBox(String id) => find.bySemanticsLabel(id);
 Offset imageOffset(WidgetTester tester, String id, Finder of) =>
     tester.getTopLeft(imageBox(id)) - tester.getTopLeft(of);
 
+// The nearest render box that holds both [a] and [b]: the row, column or list
+// they are children of.
+RenderBox flexHolding(WidgetTester tester, Finder a, Finder b) {
+  final aboveB = <RenderObject>{};
+  for (RenderObject? node = tester.renderObject(b); node != null; node = node.parent) {
+    aboveB.add(node);
+  }
+  RenderObject? node = tester.renderObject(a);
+  while (!aboveB.contains(node)) {
+    node = node!.parent;
+  }
+  return node! as RenderBox;
+}
+
 // The basic catalog with `Icon` and `TextField` drawn as boxes: see [box].
 final A2UICatalog boxCatalog = A2UICatalog.basic.replacing('Icon', _buildBox).replacing('TextField', _buildBox);
 

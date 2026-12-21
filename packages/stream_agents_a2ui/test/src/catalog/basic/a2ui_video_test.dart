@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
@@ -526,23 +525,18 @@ void main() {
     final platform = installFakeVideoPlatform();
     final shown = ValueNotifier(true);
     addTearDown(shown.dispose);
-    final host = AIUIHost(renderers: [const A2UIRenderer()], send: (action) async {});
-    addTearDown(host.dispose);
-    final document = AIUIPart(
-      format: AIUIFormat.a2ui,
-      version: A2UIRenderer.version,
-      content: createSurface([
+    final surface = await pumpSurface(
+      tester,
+      components: [
         {'id': 'root', 'component': 'Video', 'url': _clip},
-      ]),
+      ],
     );
-    host.receive([
-      AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
-    ]);
+
     await tester.pumpWidget(
       ValueListenableBuilder(
         valueListenable: shown,
         builder: (context, isShown, child) => TickerMode(enabled: isShown, child: child!),
-        child: surfaceApp(AIUIView(host: host, document: document, messageId: 'reply')),
+        child: surfaceApp(surface.view()),
       ),
     );
     await _playAndLoad(tester, platform);

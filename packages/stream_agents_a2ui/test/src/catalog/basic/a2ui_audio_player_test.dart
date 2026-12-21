@@ -21,10 +21,8 @@ void main() {
     // The app's caption style, with its font.
     final caption = StreamTheme.of(tester.element(find.byType(AIUIView))).textTheme.metadataDefault;
     final style = tester.widget<Text>(find.text('Episode 12')).style!;
-    expect(
-      (style.fontFamily, style.fontSize, style.fontWeight, style.height, style.color),
-      (caption.fontFamily, caption.fontSize, caption.fontWeight, caption.height, lightColors.textPrimary),
-    );
+    expect(style.color, lightColors.textPrimary);
+    expect(style.copyWith(color: lightColors.textPrimary), caption.copyWith(color: lightColors.textPrimary));
   });
 
   testWidgets('an AudioPlayer keeps its caption to one line', (tester) async {
@@ -426,23 +424,18 @@ void main() {
     final platform = installFakeAudioPlatform(tester);
     final shown = ValueNotifier(true);
     addTearDown(shown.dispose);
-    final host = AIUIHost(renderers: [const A2UIRenderer()], send: (action) async {});
-    addTearDown(host.dispose);
-    final document = AIUIPart(
-      format: AIUIFormat.a2ui,
-      version: A2UIRenderer.version,
-      content: createSurface([
+    final surface = await pumpSurface(
+      tester,
+      components: [
         {'id': 'root', 'component': 'AudioPlayer', 'url': _song},
-      ]),
+      ],
     );
-    host.receive([
-      AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
-    ]);
+
     await tester.pumpWidget(
       ValueListenableBuilder(
         valueListenable: shown,
         builder: (context, isShown, child) => TickerMode(enabled: isShown, child: child!),
-        child: surfaceApp(AIUIView(host: host, document: document, messageId: 'reply')),
+        child: surfaceApp(surface.view()),
       ),
     );
     await _playAndLoad(tester, platform);

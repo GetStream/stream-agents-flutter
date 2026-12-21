@@ -24,8 +24,8 @@ void main() {
         final title = tester.widget<Text>(find.text('Careful'));
         expect(title.style!.color, stream.colorScheme.textPrimary);
         expect(title.style!.fontWeight, FontWeight.w600);
-        expect(_styleOf(tester, 'gap').fontWeight, FontWeight.bold);
-        expect(_styleOf(tester, 'Mind').color, stream.colorScheme.textSecondary);
+        expect(styleOf(tester, 'gap').fontWeight, FontWeight.bold);
+        expect(styleOf(tester, 'Mind').color, stream.colorScheme.textSecondary);
       });
 
       testWidgets('TextCallout draws a bar of its variant color beside its text', (tester) async {
@@ -59,8 +59,8 @@ void main() {
         final label = tester.widget<Text>(find.text('Name')).style!;
         expect(label.color, stream.colorScheme.textPrimary);
         expect(label.fontWeight, FontWeight.w500);
-        expect(_styleOf(tester, 'Head').fontSize, stream.textTheme.headingSm.fontSize);
-        expect(_styleOf(tester, 'About').color, stream.colorScheme.textSecondary);
+        expect(styleOf(tester, 'Head').fontSize, stream.textTheme.headingSm.fontSize);
+        expect(styleOf(tester, 'About').color, stream.colorScheme.textSecondary);
       });
     });
   }
@@ -73,7 +73,7 @@ void main() {
       );
 
       final colors = StreamTheme.light().colorScheme;
-      expect(_styleOf(tester, 'b').fontWeight, FontWeight.bold);
+      expect(styleOf(tester, 'b').fontWeight, FontWeight.bold);
       final surfaces = tester
           .widgetList<DecoratedBox>(find.byType(DecoratedBox))
           .map((box) => (box.decoration as BoxDecoration).color)
@@ -245,11 +245,7 @@ root = Card([Callout("info", "T", "D", $show), Button("Again", Action([@Set($sho
       testWidgets('a source with $name ${isLink ? 'is' : 'is not'} announced as a link', (tester) async {
         final handle = tester.ensureSemantics();
         final program = 'root = Card([TextContent("x")], [{url: "$url", title: "Alpha", sourceName: "a"}])';
-        if (canOpen) {
-          await pumpReply(tester, program);
-        } else {
-          await _pumpOpeningNoLinks(tester, program);
-        }
+        await pumpReply(tester, program, linkSchemes: canOpen ? AIUIHost.defaultLinkSchemes : const {});
 
         final flags = tester.getSemantics(find.text('Alpha')).flagsCollection;
         expect(flags.isLink, isLink);
@@ -299,7 +295,7 @@ root = Card([Callout("info", "T", "D", $show), Button("Again", Action([@Set($sho
         await tester.pumpWidget(
           MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: testApp(AIUIView(host: reply.host, document: reply.document, messageId: TestReply.messageId)),
+            child: testApp(reply.view()),
           ),
         );
         return tester.getSize(find.ancestor(of: find.text('Alpha'), matching: find.byType(ConstrainedBox)).first);
@@ -477,31 +473,4 @@ root = Card([Callout("info", "T", "D", $show), Button("Again", Action([@Set($sho
       expect(find.text('mine-block'), findsOneWidget);
     });
   });
-}
-
-// Shows [program] through a host that opens no links.
-Future<void> _pumpOpeningNoLinks(WidgetTester tester, String program) async {
-  final host = AIUIHost(renderers: [OpenUIRenderer()], linkSchemes: const {}, send: (_) async {});
-  addTearDown(host.dispose);
-  final document = AIUIPart(format: AIUIFormat.openUI, isStreaming: false, content: program);
-  host.receive([
-    AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
-  ]);
-  await tester.pumpWidget(testApp(AIUIView(host: host, document: document, messageId: 'reply')));
-  await tester.pump();
-}
-
-TextStyle _styleOf(WidgetTester tester, String text) {
-  final paragraph = tester.widget<RichText>(
-    find.byWidgetPredicate((widget) => widget is RichText && widget.text.toPlainText().contains(text)).first,
-  );
-  TextStyle? found;
-  paragraph.text.visitChildren((span) {
-    if (span is TextSpan && span.text != null && span.text!.contains(text)) {
-      found = span.style;
-      return false;
-    }
-    return true;
-  });
-  return paragraph.text.style!.merge(found);
 }

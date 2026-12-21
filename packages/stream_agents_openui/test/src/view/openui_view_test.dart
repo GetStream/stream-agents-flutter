@@ -29,7 +29,7 @@ Future<void> _repump(
   Widget Function(Widget view)? wrap,
   StreamTheme? stream,
 }) async {
-  final view = AIUIView(host: reply.host, document: reply.document, messageId: TestReply.messageId);
+  final view = reply.view();
   await tester.pumpWidget(testApp(wrap?.call(view) ?? view, stream: stream));
 }
 

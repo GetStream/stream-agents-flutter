@@ -103,7 +103,6 @@ void main() {
   });
 }
 
-// A root row of [children].
 List<Map<String, Object?>> _row(List<Map<String, Object?>> children, {String? justify}) => [
   {
     'id': 'root',

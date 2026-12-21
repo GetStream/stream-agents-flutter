@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
@@ -340,8 +341,8 @@ Future<ReplyHarness> _pumpButton(
   Map<String, Object?> data = const {},
   bool sendDataModel = false,
 }) {
-  final document = a2uiDocument([surfaceMessage(components, data: data, sendDataModel: sendDataModel)]);
-  return pumpReplies(tester, [TestReply('m1', document)]);
+  final document = a2uiDocument([createSurface(components, data: data, sendDataModel: sendDataModel)]);
+  return pumpReplies(tester, [HarnessReply('m1', document)]);
 }
 
 // A password field and a Sign in button, the field of [variant].

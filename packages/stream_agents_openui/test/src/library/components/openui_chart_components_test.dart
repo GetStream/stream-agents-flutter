@@ -35,6 +35,16 @@ Future<void> _drawQueried(WidgetTester tester, String chart, String query, List<
   await tester.pumpAndSettle();
 }
 
+// Any chart the charting library draws.
+final _drawn = find.byWidgetPredicate(
+  (widget) =>
+      widget is fl.BarChart ||
+      widget is fl.LineChart ||
+      widget is fl.PieChart ||
+      widget is fl.RadarChart ||
+      widget is fl.ScatterChart,
+);
+
 // What the chart shown is read out as.
 String _label(WidgetTester tester) => tester.getSemantics(_charts).label;
 
@@ -125,6 +135,8 @@ void main() {
         final line = _lines(tester).single;
         expect(line.length, greaterThan(3), reason: kind);
         expect(line, containsAllInOrder(['0.0: 1.0', '1.0: 3.0', '2.0: 2.0']), reason: kind);
+        final drawn = tester.widget<fl.LineChart>(find.byType(fl.LineChart)).data.lineBarsData.single;
+        expect(drawn.belowBarData.show, kind == 'AreaChart', reason: kind);
       }
     });
 
@@ -134,6 +146,7 @@ void main() {
 
         final line = tester.widget<fl.LineChart>(find.byType(fl.LineChart)).data.lineBarsData.single;
         expect(line.isStepLineChart, isTrue, reason: kind);
+        expect(line.belowBarData.show, kind == 'AreaChart', reason: kind);
       }
     });
 
@@ -143,6 +156,7 @@ void main() {
       expect(_label(tester), 'Radar chart, 3 categories, values 3 to 5');
       final radar = tester.widget<fl.RadarChart>(find.byType(fl.RadarChart));
       expect([for (final entry in radar.data.dataSets.first.dataEntries) entry.value], [3, 4, 5]);
+      expect([for (var i = 0; i < 3; i++) radar.data.getTitle!(i, 0).text], ['Speed', 'Power', 'Range']);
     });
 
     testWidgets('a value that is not finite is left out, and a huge one is clamped to 1e15', (tester) async {
@@ -153,6 +167,9 @@ void main() {
         [1e15],
         [-1e15],
       ]);
+      expect(find.text('A'), findsNothing);
+      expect(find.text('B'), findsOneWidget);
+      expect(find.text('C'), findsOneWidget);
     });
 
     testWidgets('a value without a label is left out, and a label without a value has none', (tester) async {
@@ -283,9 +300,11 @@ void main() {
     testWidgets("literal rows and Slice components, which the library's schema drops, draw nothing", (tester) async {
       await _draw(tester, 'BarChart(["Quarter", "Open"], [["Q1", 4], ["Q2", 5]])');
       expect(_charts, findsNothing);
+      expect(_drawn, findsNothing);
 
       await _draw(tester, 'PieChart([Slice("A", 1), Slice("B", 3)], [])');
       expect(_charts, findsNothing);
+      expect(_drawn, findsNothing);
     });
   });
 
@@ -330,6 +349,7 @@ void main() {
       ]) {
         await _draw(tester, program);
         expect(_charts, findsNothing, reason: program);
+        expect(_drawn, findsNothing, reason: program);
       }
     });
 
@@ -375,6 +395,12 @@ void main() {
         startsWith('Scatter chart, Weight on the x axis, Height on the y axis, 2 series: A, B, 3 points'),
       );
       expect(points(tester), ['1.0: 2.0', '3.5: 4.0', '5.0: 6.0']);
+      final colors = [
+        for (final spot in tester.widget<fl.ScatterChart>(find.byType(fl.ScatterChart)).data.scatterSpots)
+          (spot.dotPainter as fl.FlDotCirclePainter).color,
+      ];
+      expect(colors[0], colors[1]);
+      expect(colors[2], isNot(colors[0]));
     });
 
     testWidgets('sizes the dots by z when a point has one', (tester) async {

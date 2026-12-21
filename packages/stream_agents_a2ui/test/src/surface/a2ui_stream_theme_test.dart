@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../a2ui_test_app.dart';
@@ -196,23 +195,16 @@ StreamTheme _stream(WidgetTester tester) => StreamTheme.of(_inSurface(tester));
 // Shows a reply's surface drawn with the A2UI theme in an app whose theme has
 // [extensions], and returns a context inside it.
 Future<BuildContext> _pumpBridge(WidgetTester tester, List<ThemeExtension<Object?>> extensions) async {
-  final host = AIUIHost(
-    renderers: [const A2UIRenderer(theme: _theme)],
-    send: (_) async {},
-  );
-  addTearDown(host.dispose);
-  final document = AIUIPart(format: AIUIFormat.a2ui, version: A2UIRenderer.version, content: createSurface(_text));
-  host.receive([
-    AIMessage(id: 'm1', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
-  ]);
+  final surface = await pumpSurface(tester, components: _text, theme: _theme);
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(extensions: extensions),
-      home: Material(
-        child: AIUIView(host: host, document: document, messageId: 'm1'),
-      ),
+      home: Material(child: surface.view()),
     ),
   );
+  // The app's theme changed from the one the surface was first shown in,
+  // which animates in.
+  await tester.pumpAndSettle();
   return _inSurface(tester);
 }
 

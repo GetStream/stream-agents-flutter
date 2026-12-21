@@ -49,9 +49,29 @@ void main() {
   });
 
   testWidgets('a row is as wide as it is given', (tester) async {
-    await _pumpRow(tester);
+    await pumpSurface(
+      tester,
+      components: [
+        {
+          'id': 'root',
+          'component': 'Column',
+          'children': ['row'],
+          'align': 'start',
+        },
+        {
+          'id': 'row',
+          'component': 'Row',
+          'children': ['a', 'b'],
+          'justify': 'spaceBetween',
+        },
+        iconImage('a'),
+        iconImage('b'),
+      ],
+      width: 300,
+      mediaUrl: (url) => null,
+    );
 
-    expect(tester.getSize(find.byType(AIUIView)).width, 300);
+    expect(tester.getTopRight(imageBox('b')).dx, 300);
   });
 
   testWidgets('children that do not fit shrink to fit', (tester) async {

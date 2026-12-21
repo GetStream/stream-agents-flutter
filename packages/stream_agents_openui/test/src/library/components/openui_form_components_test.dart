@@ -18,17 +18,9 @@ Future<TestReply> _pump(WidgetTester tester, String program, {bool isStreaming =
 String _inForm(String fields) =>
     'root = Stack([Form("f", Buttons([Button("Send", @ToAssistant("Send"))]), [$fields])])';
 
-// The value the form `f` sends for its field [name] when the person taps Send.
-Future<Object?> _sent(WidgetTester tester, TestReply reply, String name) async {
-  await tester.tap(find.text('Send'));
-  await tester.pump();
-  final values = reply.actions.last.payload['values'] as Map?;
-  return ((values?['f'] as Map?)?[name] as Map?)?['value'];
-}
-
 // [reply]'s view in the tree [wrap] builds around it.
 Future<void> _showIn(WidgetTester tester, TestReply reply, Widget Function(Widget view) wrap) async {
-  await tester.pumpWidget(wrap(AIUIView(host: reply.host, document: reply.document, messageId: TestReply.messageId)));
+  await tester.pumpWidget(wrap(reply.view()));
 }
 
 // The day [date] as the fields write it.
@@ -148,6 +140,7 @@ buttons = Buttons([Button("Send", @ToAssistant("Send"))])
       final action = reply.actions.single;
       expect(action.name, 'continue_conversation');
       expect(action.label, 'Send');
+      expect(action.payload.containsKey('message'), isFalse);
       final values = action.payload['values']! as Map;
       expect((values['contact']! as Map).keys, ['name']);
       expect(action.payload.toString(), isNot(contains('hunter2')));
@@ -242,14 +235,15 @@ root = Stack([Input("q", "", "text", null, $q), Button("Set", @Set($q, "there"))
       ('CheckBoxGroup', checks, r'$o'),
       ('Slider', slider, r'$v'),
     ]) {
-      testWidgets('a $name leaves an unset variable unset', (tester) async {
-        await _pump(
+      testWidgets('a $name leaves an unset variable unset and saves nothing', (tester) async {
+        final reply = await _pump(
           tester,
           '$variable = null\nroot = Stack([$field, TextContent($variable == null ? "Unset" : "Set")])',
         );
         await tester.pump();
 
         expect(find.text('Unset'), findsOneWidget);
+        expect(reply.host.state(TestReply.messageId), isNull);
       });
     }
 
@@ -301,7 +295,7 @@ root = Stack([Form("f", Buttons([Button("Go", @ToAssistant("Go"))]), [FormContro
       await tester.pumpAndSettle();
 
       expect(find.text('Large'), findsOneWidget);
-      expect(await _sent(tester, reply, 'size'), 'l');
+      expect(await sentValue(tester, reply, 'size'), 'l');
     });
 
     testWidgets('a CheckBoxGroup keeps its defaults once the reply ends, and writes each toggle', (tester) async {
@@ -317,11 +311,11 @@ root = Stack([Form("f", Buttons([Button("Go", @ToAssistant("Go"))]), [FormContro
         isStreaming: false,
       );
       await tester.pump();
-      expect(await _sent(tester, reply, 'opts'), {'a': true, 'b': false});
+      expect(await sentValue(tester, reply, 'opts'), {'a': true, 'b': false});
 
       await tester.tap(find.text('B'));
       await tester.pump();
-      expect(await _sent(tester, reply, 'opts'), {'a': true, 'b': true});
+      expect(await sentValue(tester, reply, 'opts'), {'a': true, 'b': true});
       expect(tester.widgetList<StreamCheckbox>(find.byType(StreamCheckbox)).map((box) => box.props.value), [
         true,
         true,
@@ -339,12 +333,12 @@ root = Stack([Form("f", Buttons([Button("Go", @ToAssistant("Go"))]), [FormContro
         tester,
         _inForm('RadioGroup("plan", [RadioItem("Free", "", "free"), RadioItem("Pro", "", "pro")], "free")'),
       );
-      expect(await _sent(tester, reply, 'plan'), 'free');
+      expect(await sentValue(tester, reply, 'plan'), 'free');
 
       await tester.tap(find.text('Pro'));
       await tester.pump();
 
-      expect(await _sent(tester, reply, 'plan'), 'pro');
+      expect(await sentValue(tester, reply, 'plan'), 'pro');
       expect(
         tester.getSemantics(find.text('Pro')),
         matchesSemantics(
@@ -376,14 +370,14 @@ root = Stack([Form("f", Buttons([Button("Go", @ToAssistant("Go"))]), [FormContro
       await tester.pump();
       await tester.tap(find.text('B'));
       await tester.pump();
-      expect(await _sent(tester, reply, 'tags'), ['a', 'b']);
+      expect(await sentValue(tester, reply, 'tags'), ['a', 'b']);
 
       await tester.tap(find.text('X'));
       await tester.pump();
-      expect(await _sent(tester, reply, 'one'), 'x');
+      expect(await sentValue(tester, reply, 'one'), 'x');
       await tester.tap(find.text('X'));
       await tester.pump();
-      expect(await _sent(tester, reply, 'one'), isNull);
+      expect(await sentValue(tester, reply, 'one'), isNull);
       expect(tester.getSemantics(find.text('X')).flagsCollection.isChecked, CheckedState.isFalse);
     });
 
@@ -393,7 +387,7 @@ root = Stack([Form("f", Buttons([Button("Go", @ToAssistant("Go"))]), [FormContro
       await tester.tap(find.text('A'));
       await tester.pump();
 
-      expect(await _sent(tester, reply, 't'), isNull);
+      expect(await sentValue(tester, reply, 't'), isNull);
       expect(tester.getSemantics(find.text('A')).flagsCollection.isChecked, CheckedState.isFalse);
     });
 
@@ -408,7 +402,7 @@ root = Stack([Form("f", Buttons([Button("Go", @ToAssistant("Go"))]), [FormContro
       await tester.tap(find.text('Plus'));
       await tester.pump();
 
-      expect(await _sent(tester, reply, 'plan'), 'b');
+      expect(await sentValue(tester, reply, 'plan'), 'b');
       expect(tester.getSemantics(find.text('Basic')).flagsCollection.isChecked, CheckedState.isFalse);
     });
 
@@ -429,31 +423,13 @@ oc3icon = Icon("landmark", "buildings")
 oc4 = OptionCard("city", "City Break", "Urban exploration & nightlife", oc4icon)
 oc4icon = Icon("building-2", "buildings")
 ''';
-      final host = AIUIHost(
-        renderers: [OpenUIRenderer(library: _library)],
-        send: (_) async {},
-      );
-      addTearDown(host.dispose);
+      final reply = await _pump(tester, '', isStreaming: true);
 
       // A card that grows while its row mates don't must not be laid out again
       // at the row's old height, which overflows it.
       for (var end = 7; end < program.length + 7; end += 7) {
         final done = end >= program.length;
-        final document = AIUIPart(
-          format: AIUIFormat.openUI,
-          isStreaming: !done,
-          content: program.substring(0, done ? program.length : end),
-        );
-        host.receive([
-          AIMessage(id: 'reply', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
-        ]);
-        await tester.pumpWidget(
-          testApp(
-            SingleChildScrollView(
-              child: AIUIView(host: host, document: document, messageId: 'reply'),
-            ),
-          ),
-        );
+        await reply.update(program.substring(0, done ? program.length : end), isStreaming: !done);
         expect(tester.takeException(), isNull, reason: 'at $end characters');
       }
     });
@@ -464,7 +440,7 @@ oc4icon = Icon("building-2", "buildings")
       final reply = await _pump(tester, _inForm('Slider("v", "continuous", 0, 10, null, [3.33333])'));
 
       expect(find.text('3.333'), findsOneWidget);
-      expect(await _sent(tester, reply, 'v'), [3.333]);
+      expect(await sentValue(tester, reply, 'v'), [3.333]);
     });
 
     testWidgets('draws a thumb for each end of a range, labelled', (tester) async {
@@ -481,7 +457,7 @@ oc4icon = Icon("building-2", "buildings")
       await tester.drag(find.byType(Slider), const Offset(130, 0));
       await tester.pump();
 
-      expect(await _sent(tester, reply, 'v'), anyOf(equals([5]), equals([10])));
+      expect(await sentValue(tester, reply, 'v'), anyOf(equals([5]), equals([10])));
     });
 
     testWidgets('bounds default to 0 and 100 and keep max above min', (tester) async {
@@ -529,7 +505,7 @@ oc4icon = Icon("building-2", "buildings")
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(await _sent(tester, reply, 'd'), _day(DateTime.now()));
+      expect(await sentValue(tester, reply, 'd'), _day(DateTime.now()));
     });
 
     testWidgets('a range shows its days and a picked end sets an unset start', (tester) async {
@@ -546,7 +522,7 @@ oc4icon = Icon("building-2", "buildings")
       await tester.pumpAndSettle();
 
       final today = _day(DateTime.now());
-      expect(await _sent(tester, reply, 'e'), {'to': today, 'from': today});
+      expect(await sentValue(tester, reply, 'e'), {'to': today, 'from': today});
     });
 
     testWidgets('a range starting after the last pickable day opens its end picker', (tester) async {
@@ -605,6 +581,7 @@ root = Stack([Button("P"), Button("S", null, "secondary"), Button("T", null, "te
 
       expect(reply.actions.single.name, 'continue_conversation');
       expect(reply.actions.single.label, 'Hello');
+      expect(reply.actions.single.payload.containsKey('message'), isFalse);
     });
 
     testWidgets('Buttons in a row go to a column when they do not fit', (tester) async {
@@ -626,6 +603,7 @@ root = Stack([Buttons([Button("A very long first button label here"), Button("A 
       await tester.pump();
 
       expect(reply.actions.single.label, 'Refresh');
+      expect(reply.actions.single.payload.containsKey('message'), isFalse);
     });
 
     testWidgets('an IconButton in a card keeps its own width, at the start', (tester) async {
@@ -692,7 +670,7 @@ root = Stack([Form("f", Buttons([IconButton("Go", Icon("send"))]), [FormControl(
     );
     await tester.pump();
 
-    expect(await _sent(tester, reply, 't'), ['b']);
+    expect(await sentValue(tester, reply, 't'), ['b']);
   });
 
   group('fields in their forms', () {
@@ -773,8 +751,8 @@ root = Stack([Form("f", Buttons([Button("Go")]), [FormControl("N", Input("n", ""
         _inForm('Select("s", [SelectItem("a", "A")], null, null, "a"), DatePicker("d", "single", null, "2026-02-03")'),
       );
 
-      expect(await _sent(tester, reply, 's'), isNull);
-      expect(await _sent(tester, reply, 'd'), isNull);
+      expect(await sentValue(tester, reply, 's'), isNull);
+      expect(await sentValue(tester, reply, 'd'), isNull);
     });
 
     testWidgets('a single choice with a default can be cleared', (tester) async {

@@ -6,41 +6,43 @@ import '../../a2ui_test_app.dart';
 
 void main() {
   testWidgets('dragging the slider writes the value it is at', (tester) async {
-    final surface = await _pumpSlider(tester, data: {'size': 1});
+    final surface = await pumpWithSend(tester, [_slider(id: 'slider')], data: {'size': 1});
 
     await tester.drag(find.byType(Slider), const Offset(400, 0));
     await tester.pump();
 
-    expect(await _size(tester, surface), 8);
+    expect((await sentDataModel(tester, surface))['size'], 8);
   });
 
   testWidgets('a slider with steps writes only the value of a step', (tester) async {
-    final surface = await _pumpSlider(tester, data: {'size': 1});
+    final surface = await pumpWithSend(tester, [_slider(id: 'slider')], data: {'size': 1});
 
     await tester.tap(find.byType(Slider));
     await tester.pump();
 
-    expect(await _size(tester, surface), anyOf(4, 5));
+    expect((await sentDataModel(tester, surface))['size'], anyOf(4, 5));
   });
 
   testWidgets('a step of whole ends is written as a whole number', (tester) async {
-    final surface = await _pumpSlider(
+    final surface = await pumpWithSend(
       tester,
-      slider: {
-        'id': 'slider',
-        'component': 'Slider',
-        'min': 0,
-        'max': 75,
-        'steps': 15,
-        'value': {'@path': '/size'},
-      },
+      [
+        {
+          'id': 'slider',
+          'component': 'Slider',
+          'min': 0,
+          'max': 75,
+          'steps': 15,
+          'value': {'@path': '/size'},
+        },
+      ],
       data: {'size': 0},
     );
 
     tester.widget<Slider>(find.byType(Slider)).onChanged!(54.99999999999999);
     await tester.pump();
 
-    expect(await _size(tester, surface), isA<int>().having((size) => size, 'size', 55));
+    expect((await sentDataModel(tester, surface))['size'], isA<int>().having((size) => size, 'size', 55));
   });
 
   testWidgets('a slider with steps has a division for each step', (tester) async {
@@ -68,10 +70,10 @@ void main() {
   });
 
   testWidgets('a slider without a value writes its minimum once it shows', (tester) async {
-    final surface = await _pumpSlider(tester);
+    final surface = await pumpWithSend(tester, [_slider(id: 'slider')]);
     await tester.pump();
 
-    expect(await _size(tester, surface), 1);
+    expect((await sentDataModel(tester, surface))['size'], 1);
   });
 
   testWidgets('a slider writing its minimum throws nothing while the surface builds', (tester) async {
@@ -88,25 +90,21 @@ void main() {
   });
 
   testWidgets('a value above the maximum is left as the agent wrote it', (tester) async {
-    final surface = await _pumpSlider(tester, data: {'size': 20});
+    final surface = await pumpWithSend(tester, [_slider(id: 'slider')], data: {'size': 20});
     await tester.pump();
 
-    expect(await _size(tester, surface), 20);
+    expect((await sentDataModel(tester, surface))['size'], 20);
   });
 
   testWidgets('a value below the minimum is left as the agent wrote it', (tester) async {
-    final surface = await _pumpSlider(tester, data: {'size': -3});
+    final surface = await pumpWithSend(tester, [_slider(id: 'slider')], data: {'size': -3});
     await tester.pump();
 
-    expect(await _size(tester, surface), -3);
+    expect((await sentDataModel(tester, surface))['size'], -3);
   });
 
   testWidgets('a value above the maximum keeps its place once a later update raises the maximum', (tester) async {
-    final surface = await _pumpSlider(
-      tester,
-      slider: _slider(id: 'slider', steps: null),
-      data: {'size': 50},
-    );
+    final surface = await pumpWithSend(tester, [_slider(id: 'slider', steps: null)], data: {'size': 50});
     await tester.pump();
     await surface.apply([
       updateComponents([
@@ -115,31 +113,31 @@ void main() {
     ]);
 
     expect(tester.widget<Slider>(find.byType(Slider)).value, 50.0);
-    expect(await _size(tester, surface), 50);
+    expect((await sentDataModel(tester, surface))['size'], 50);
   });
 
   testWidgets('moving a slider whose value is outside the range writes where it is moved to', (tester) async {
-    final surface = await _pumpSlider(tester, data: {'size': 20});
+    final surface = await pumpWithSend(tester, [_slider(id: 'slider')], data: {'size': 20});
 
     await tester.drag(find.byType(Slider), const Offset(-400, 0));
     await tester.pump();
 
-    expect(await _size(tester, surface), 1);
+    expect((await sentDataModel(tester, surface))['size'], 1);
   });
 
   testWidgets("a value that isn't a number is written as the minimum, and reported", (tester) async {
-    final surface = await _pumpSlider(tester, data: {'size': 'big'});
+    final surface = await pumpWithSend(tester, [_slider(id: 'slider')], data: {'size': 'big'});
     await tester.pump();
 
-    expect(await _size(tester, surface), 1);
+    expect((await sentDataModel(tester, surface))['size'], 1);
     expect(surface.errors.single.code, A2UIErrorCode.validationFailed);
   });
 
   testWidgets('a value within the range is left as it is', (tester) async {
-    final surface = await _pumpSlider(tester, data: {'size': 3});
+    final surface = await pumpWithSend(tester, [_slider(id: 'slider')], data: {'size': 3});
     await tester.pump();
 
-    expect(await _size(tester, surface), 3);
+    expect((await sentDataModel(tester, surface))['size'], 3);
   });
 
   testWidgets("a slider whose value is written as a number can't be moved, and is reported", (tester) async {
@@ -249,46 +247,6 @@ Map<String, Object?> _slider({String id = 'root', int? steps = 7}) {
     'steps': ?steps,
     'value': {'@path': '/size'},
   };
-}
-
-// Shows [slider], or a slider of 1 to 8 in 7 steps, on [data], above a button
-// labelled Send that sends the surface's data model.
-Future<TestSurface> _pumpSlider(
-  WidgetTester tester, {
-  Map<String, Object?>? slider,
-  Map<String, Object?> data = const {},
-}) {
-  return pumpSurface(
-    tester,
-    messages: [
-      createSurface(
-        [
-          ...inColumn([
-            slider ?? _slider(id: 'slider'),
-            {
-              'id': 'send',
-              'component': 'Button',
-              'child': 'sendLabel',
-              'action': {
-                'event': {'name': 'send'},
-              },
-            },
-          ]),
-          {'id': 'sendLabel', 'component': 'Text', 'text': 'Send'},
-        ],
-        data: data,
-        sendDataModel: true,
-      ),
-    ],
-  );
-}
-
-// The size in the data model of the surface [_pumpSlider] showed, as a tap
-// on Send sends it.
-Future<Object?> _size(WidgetTester tester, TestSurface surface) async {
-  await tester.tap(find.text('Send'));
-  await tester.pump();
-  return (surface.actions.last.payload['dataModel']! as Map<String, Object?>)['size'];
 }
 
 // Shows a slider from [min], left out when `null`, to [max].

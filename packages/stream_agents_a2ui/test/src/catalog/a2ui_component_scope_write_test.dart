@@ -10,14 +10,12 @@ void main() {
       tester,
       {'value': _name},
       data: {'name': 'Ada'},
-      others: [_send],
-      sendDataModel: true,
+      withSend: true,
     );
 
     scope().write('value', 'Grace');
-    await tester.tap(find.text('Send'));
 
-    expect(surface.actions.single.payload['dataModel'], {'name': 'Grace'});
+    expect(await sentDataModel(tester, surface), {'name': 'Grace'});
   });
 
   testWidgets('write shows the new value in every component bound to the same place', (tester) async {
@@ -37,12 +35,11 @@ void main() {
   });
 
   testWidgets("write doesn't change a property written as a value", (tester) async {
-    final (:surface, :scope) = await _pumpScope(tester, {'value': 'Ada'}, others: [_send], sendDataModel: true);
+    final (:surface, :scope) = await _pumpScope(tester, {'value': 'Ada'}, withSend: true);
 
     scope().write('value', 'Grace');
-    await tester.tap(find.text('Send'));
 
-    expect(surface.actions.single.payload['dataModel'], isEmpty);
+    expect(await sentDataModel(tester, surface), isEmpty);
   });
 
   testWidgets('hasAction is true for a component whose action names an event', (tester) async {
@@ -215,15 +212,6 @@ const _openLink = {
   },
 };
 
-const _send = {
-  'id': 'send',
-  'component': 'Button',
-  'child': 'sendLabel',
-  'action': {
-    'event': {'name': 'send'},
-  },
-};
-
 Map<String, Object?> _failing(String message) {
   return {
     'condition': {
@@ -237,14 +225,15 @@ Map<String, Object?> _failing(String message) {
 // Shows a surface whose root holds a component of [type], `TextField` or
 // `Button`, with [properties], drawn by a builder that keeps its scope, beside
 // the components [others], and returns the surface and the latest scope. With
-// [sendDataModel], the surface's actions send its data model.
+// [withSend], a [sendButton] follows, and the surface's actions send its data
+// model.
 Future<({TestSurface surface, A2UIComponentScope Function() scope})> _pumpScope(
   WidgetTester tester,
   Map<String, Object?> properties, {
   String type = 'TextField',
   Map<String, Object?> data = const {},
   List<Map<String, Object?>> others = const [],
-  bool sendDataModel = false,
+  bool withSend = false,
 }) async {
   late A2UIComponentScope latest;
   final catalog = A2UICatalog.basic.replacing(type, (context, scope) {
@@ -263,15 +252,15 @@ Future<({TestSurface surface, A2UIComponentScope Function() scope})> _pumpScope(
           {
             'id': 'root',
             'component': 'Column',
-            'children': ['subject', for (final other in others) other['id']],
+            'children': ['subject', for (final other in others) other['id'], if (withSend) 'send'],
           },
           {'id': 'subject', 'component': type, ...required, ...properties},
           {'id': 'label', 'component': 'Text', 'text': 'Book'},
-          {'id': 'sendLabel', 'component': 'Text', 'text': 'Send'},
           ...others,
+          if (withSend) ...sendButton,
         ],
         data: data,
-        sendDataModel: sendDataModel,
+        sendDataModel: withSend,
       ),
     ],
     catalog: catalog,
