@@ -66,6 +66,8 @@ Future<TestSurface> pumpSurface(
   A2UIThemeData? theme,
   A2UIMediaUrl mediaUrl = A2UIRenderer.webUrl,
   List<AIUIComponent<Object?>> appComponents = const [],
+  List<AgentTool> tools = const [],
+  Set<String> readOnlyTools = const {},
   TextDirection direction = TextDirection.ltr,
   double width = 400,
   Brightness brightness = Brightness.light,
@@ -84,6 +86,8 @@ Future<TestSurface> pumpSurface(
       ),
     ],
     components: appComponents,
+    tools: tools,
+    readOnlyTools: readOnlyTools,
     open: (url) => surface.links.add(url),
     send: (action) async => surface.actions.add(action),
   );
