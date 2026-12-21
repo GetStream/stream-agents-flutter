@@ -3,8 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'ai_ui_schema.dart';
 import 'json_fields.dart';
 
-/// A parameter of a component: a value the agent fills in when it places the
-/// component.
+/// A parameter of a component: a value the agent fills in when it places the component.
 ///
 /// ```dart
 /// AIUIParameter.required(
@@ -62,8 +61,7 @@ final class AIUIParameter {
 
 /// The type of a component's parameter, written as JSON Schema.
 ///
-/// Use one of the static members, or pass any JSON Schema the app's renderers
-/// understand.
+/// Use one of the static members, or pass any JSON Schema the app's renderers understand.
 ///
 /// ```dart
 /// AIUIParameterType.array(
@@ -80,8 +78,8 @@ final class AIUIParameterType {
   /// Creates an [AIUIParameterType] from its JSON Schema.
   const AIUIParameterType(this.schema);
 
-  // A type whose schema is a deeply unmodifiable copy of [schema], like the
-  // constants' and the ones read from JSON.
+  // A type whose schema is a deeply unmodifiable copy of [schema], like the constants' and the ones
+  // read from JSON.
   AIUIParameterType._frozen(Map<String, Object?> schema)
     : schema = deepUnmodifiable(schema)! as Map<String, Object?>;
 
@@ -120,8 +118,8 @@ final class AIUIParameterType {
 
   /// The type as a JSON Schema object.
   ///
-  /// The constructor keeps the map it is given, so it shouldn't be changed
-  /// afterwards. The static members' schemas can't be changed.
+  /// The constructor keeps the map it is given, so it shouldn't be changed afterwards. The static
+  /// members' schemas can't be changed.
   final Map<String, Object?> schema;
 
   @override

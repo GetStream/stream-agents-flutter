@@ -159,7 +159,9 @@ class AgentSessionView extends StatelessWidget {
   /// Optional custom message list replacing the default [MessageList].
   ///
   /// It fills the conversation's area, under the floating composer, and keeps clear of it with
-  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself.
+  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself. With [ui], it passes
+  /// the conversation's messages to [AIUIHost.receive] each time they change, as [MessageList]
+  /// does.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? messageListBuilder;
 
   /// Optional custom composer replacing the default [MessageComposer].

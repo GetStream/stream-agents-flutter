@@ -1,12 +1,11 @@
 import 'ai_ui_parameter.dart';
 import 'json_fields.dart';
 
-// The key that keeps the order of an object's fields, which JSON objects
-// don't have.
+// The key that keeps the order of an object's fields, which JSON objects don't have.
 const _kOrderKey = 'x-order';
 
-/// [parameters] as a JSON Schema object, their order kept under `x-order`. Of two parameters of
-/// one name, the first is kept.
+/// [parameters] as a JSON Schema object, their order kept under `x-order`. Of two parameters of one
+/// name, the first is kept.
 ///
 /// It shares nothing with the parameters' types, so it can be changed freely.
 ///
@@ -34,8 +33,7 @@ Map<String, Object?> objectSchema(List<AIUIParameter> parameters) {
   };
 }
 
-/// The fields of a JSON Schema object, in the order it keeps under `x-order`,
-/// then by name.
+/// The fields of a JSON Schema object, in the order it keeps under `x-order`, then by name.
 ///
 /// Not exported.
 List<AIUIParameter> parametersFromObjectSchema(Map<String, Object?> schema) {
@@ -63,8 +61,8 @@ List<AIUIParameter> parametersFromObjectSchema(Map<String, Object?> schema) {
   ]);
 }
 
-// A field of a JSON Schema object, its description moved out of its type, which
-// is a deeply unmodifiable copy of the field's schema.
+// A field of a JSON Schema object, its description moved out of its type, which is a deeply
+// unmodifiable copy of the field's schema.
 AIUIParameter _parameter(String name, Map<Object?, Object?> schema, {required bool isRequired}) {
   final type = {...deepUnmodifiable(schema)! as Map<String, Object?>};
   final description = type.remove('description');
