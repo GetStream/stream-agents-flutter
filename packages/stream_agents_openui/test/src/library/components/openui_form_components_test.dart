@@ -423,13 +423,15 @@ oc3icon = Icon("landmark", "buildings")
 oc4 = OptionCard("city", "City Break", "Urban exploration & nightlife", oc4icon)
 oc4icon = Icon("building-2", "buildings")
 ''';
-      final reply = await _pump(tester, '', isStreaming: true);
+      final reply = await pumpReply(tester, '', isStreaming: true, library: _library);
 
       // A card that grows while its row mates don't must not be laid out again
       // at the row's old height, which overflows it.
       for (var end = 7; end < program.length + 7; end += 7) {
         final done = end >= program.length;
         await reply.update(program.substring(0, done ? program.length : end), isStreaming: !done);
+        // An overflow shows only when painted, so the parts that came in finish fading in first.
+        await tester.pump(const Duration(seconds: 1));
         expect(tester.takeException(), isNull, reason: 'at $end characters');
       }
     });
