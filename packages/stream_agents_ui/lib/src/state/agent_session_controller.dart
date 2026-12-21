@@ -423,63 +423,28 @@ final class AgentSessionController extends ChangeNotifier {
       return Future<AgentSession>.error(const AIConversationCancelledException());
     }
     if (_readySession case final existing?) return Future<AgentSession>.syncValue(existing);
-    return _opening ?? _startOpening();
+    return _connect();
   }
 
-  Future<AgentSession> _startOpening() {
+  // Opens the session, in place of one whose socket stopped for good too. One attempt at a time.
+  Future<AgentSession> _connect() {
+    if (_opening case final inFlight?) return inFlight;
     late final Future<AgentSession> tracked;
     tracked = _doOpen().whenComplete(() {
-      if (identical(_opening, tracked)) {
-        _opening = null;
-      }
+      if (identical(_opening, tracked)) _opening = null;
     });
-    _opening = tracked;
-    return tracked;
+    return _opening = tracked;
   }
 
   /// Retries opening the session after a failure, publishing any new failure to [error].
   @Deprecated('Use retry, which opens again a session that failed to open or stopped.')
-  Future<void> retryOpen() => _retryOpen();
-
-  Future<void> _retryOpen() async {
-    if (_closed || _disposed) return;
-    if (_isPreview) {
-      _state = const SessionConnectionReady();
-      _previewError = null;
-      _sendError = null;
-      _agentFailure = null;
-      _loadOlderError = null;
-      _sessionFailure = null;
-      _previewOffline = false;
-      _previewConnected = true;
-      _previewReconnecting = false;
-      _syncDerivedState(forceNotify: true);
-      return;
-    }
-    await _openAgain();
-  }
-
-  // Opens the session again, making another in place of one whose socket stopped for good.
-  Future<void> _openAgain() async {
-    final Future<AgentSession> opening;
-    if (_readySession case final session? when session.failure.value != null) {
-      opening = _opening ?? _startOpening();
-    } else {
-      opening = open();
-    }
-    try {
-      await opening;
-    } on Object {
-      // Published to [connection].
-    }
-  }
+  Future<void> retryOpen() => retry();
 
   /// Tries again on what failed: opens again a session that failed to open, sending the question
-  /// that waited for it, or whose socket stopped for good ([AgentSession.failure]), which another
-  /// session from `createSession` replaces; sends again a question that failed to send; and loads
-  /// again older messages that failed to load. An error trying again cannot help with (`canRetry`
-  /// false on [ThinkingStatusError]) is dismissed instead. Does nothing when nothing failed,
-  /// except in a preview, which then shows as open and connected.
+  /// that waited for it, or whose socket stopped for good ([AgentSession.failure]); sends again a
+  /// question that failed to send; and loads again older messages that failed to load. An error
+  /// trying again cannot help with (`canRetry` false on [ThinkingStatusError]) is dismissed
+  /// instead. Does nothing when nothing failed, but in a preview, which then shows as open.
   Future<void> retry() {
     if (_closed || _disposed) return Future<void>.value();
     return _retrying ??= _retryOnce().whenComplete(() => _retrying = null);
@@ -490,32 +455,45 @@ final class AgentSessionController extends ChangeNotifier {
       (final error?, final request?) when error is! UnreadablePhotosException => request,
       _ => null,
     };
-    if (_state is SessionConnectionFailed) {
-      if (unsent != null) {
-        await _send(unsent);
-      } else {
-        await _retryOpen();
-      }
-    } else if (_sessionFailure != null && !_isPreview) {
-      await _openAgain();
-      if (unsent != null && _readySession != null) await _send(unsent);
-    } else if (_sendError != null || _agentFailure != null || _loadOlderError != null) {
-      if (!_canRetry) {
-        clearError();
-      } else if (_sendError != null) {
-        if (_lastRequest case final request?) {
-          await _send(request);
-        } else {
-          clearError();
+    final stopped = _state is SessionConnectionReady && _sessionFailure != null;
+    if (_state is SessionConnectionFailed || stopped) {
+      if (_isPreview) return _showPreviewOpen();
+      // Sending the question that waited opens the session by itself.
+      if (stopped || unsent == null) {
+        try {
+          await _connect();
+        } on Object {
+          return; // Shown through [connection].
         }
-      } else if (_loadOlderError != null) {
-        _loadOlderError = null;
-        _syncDerivedState();
-        await loadOlderMessages();
       }
+      if (unsent != null) await _send(unsent);
+    } else if (!_canRetry) {
+      clearError();
+    } else if (_sendError != null) {
+      if (_lastRequest case final request?) {
+        await _send(request);
+      } else {
+        clearError();
+      }
+    } else if (_loadOlderError != null) {
+      _loadOlderError = null;
+      _syncDerivedState();
+      await loadOlderMessages();
     } else if (_isPreview) {
-      await _retryOpen();
+      _showPreviewOpen();
     }
+  }
+
+  void _showPreviewOpen() {
+    _state = const SessionConnectionReady();
+    _previewError = null;
+    _sendError = null;
+    _agentFailure = null;
+    _loadOlderError = null;
+    _previewOffline = false;
+    _previewConnected = true;
+    _previewReconnecting = false;
+    _syncDerivedState(forceNotify: true);
   }
 
   /// Whether [retry] can help with [error]. False only for the agent failing to answer with no
