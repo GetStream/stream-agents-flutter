@@ -1189,7 +1189,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   void _onComposerChanged() {
     if (_closed || _disposed || _restoringDraft) return;
-    if (_session != null || _opening != null) return;
+    if (_session != null || _opening != null || _openError != null) return;
     if (!_composer.hasContent) return;
     unawaited(open().then<void>((_) {}, onError: (Object _) {}));
   }
