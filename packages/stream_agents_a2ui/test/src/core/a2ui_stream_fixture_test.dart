@@ -56,13 +56,17 @@ Future<({List<String> texts, List<A2UIError> errors})> _shown(WidgetTester teste
 
 // Surface `a` showing `/t`, and surface `b`.
 final _surfaces = [
-  createSurface([
-    {
-      'id': 'root',
-      'component': 'Text',
-      'text': {'@path': '/t'},
-    },
-  ], surfaceId: 'a', data: {'t': 'A'}),
+  createSurface(
+    [
+      {
+        'id': 'root',
+        'component': 'Text',
+        'text': {'@path': '/t'},
+      },
+    ],
+    surfaceId: 'a',
+    data: {'t': 'A'},
+  ),
   createSurface([
     {'id': 'root', 'component': 'Text', 'text': 'B'},
   ], surfaceId: 'b'),

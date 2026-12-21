@@ -107,7 +107,6 @@ void main() {
         'core': ['a2ui_core', 'json_schema_builder'],
       },
       publicTests: true,
-      notYetPublicTests: const ['test/src/core/'],
     ),
     ..._checkRenderer(
       root: workspaceRoot.resolve('packages/stream_agents_openui/'),
