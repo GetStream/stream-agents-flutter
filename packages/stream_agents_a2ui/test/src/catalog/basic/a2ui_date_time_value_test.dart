@@ -77,7 +77,7 @@ void main() {
       expect(find.text(_dateAndTime(DateTime(2026, 10, 2, 19))), findsOneWidget);
     });
 
-    // In a device at UTC, a Z read as no offset at all would pass too.
+    // In a device at UTC, a Z ignored and read as local time would pass too.
     testWidgets('a date and time with Z is read at no offset', (tester) async {
       final surface = await _pumpInput(tester, '2026-10-02T19:00:00Z', enableDate: true, enableTime: true);
       expect(find.text(_dateAndTime(DateTime.utc(2026, 10, 2, 19).toLocal())), findsOneWidget);

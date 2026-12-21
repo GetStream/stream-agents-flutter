@@ -154,7 +154,7 @@ void main() {
 
     harness.receive([HarnessReply('m1', a2uiDocument(grown, isStreaming: true))]);
     await _answer(tester);
-    book.pending!.complete(const TestToolCompleted(null));
+    book.pending!.complete(const HarnessToolCompleted(null));
     await _answer(tester);
 
     expect(email.runs, isEmpty);
@@ -192,7 +192,7 @@ void main() {
 
     await tester.enterText(find.byType(EditableText), 'Ana');
     await _answer(tester);
-    book.pending!.complete(const TestToolCompleted(null));
+    book.pending!.complete(const HarnessToolCompleted(null));
     await _answer(tester);
 
     expect(email.runs, isEmpty);
@@ -262,7 +262,7 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
     await _answer(tester);
 
-    city.pending!.complete(const TestToolCompleted('Ohrid'));
+    city.pending!.complete(const HarnessToolCompleted('Ohrid'));
     await _answer(tester);
 
     expect(tester.takeException(), contains("The tool 'city' answered after it timed out at 30 s"));
@@ -276,7 +276,7 @@ void main() {
     await _answer(tester);
     await tester.pump(const Duration(seconds: 29));
 
-    city.pending!.complete(const TestToolCompleted('Ohrid'));
+    city.pending!.complete(const HarnessToolCompleted('Ohrid'));
     await _answer(tester);
     await tester.pump(const Duration(seconds: 5));
 
@@ -289,7 +289,7 @@ void main() {
     final harness = await _pumpHarness(
       tester,
       [_textCalling('locate', const {})],
-      tools: [_FailingTool('locate', () async => const TestToolFailed('Location not shared'))],
+      tools: [_FailingTool('locate', () async => const HarnessToolFailed('Location not shared'))],
     );
     await _answer(tester);
 
@@ -356,7 +356,7 @@ void main() {
         _textCalling('weather', {'city': 'Paris'}, id: 'paris'),
         _textCalling('weather', {'city': 'London'}, id: 'london'),
       ],
-      tools: [_FailingTool('weather', () async => const TestToolFailed('Service down'))],
+      tools: [_FailingTool('weather', () async => const HarnessToolFailed('Service down'))],
     );
     await _answer(tester);
 
@@ -380,7 +380,7 @@ void main() {
       HarnessReply('m1', a2uiDocument([shown, deleteSurface()], isStreaming: true)),
     ]);
     await _answer(tester);
-    city.pending!.complete(const TestToolCompleted('Ohrid'));
+    city.pending!.complete(const HarnessToolCompleted('Ohrid'));
     await _answer(tester);
 
     expect(tester.takeException(), isNull);
@@ -427,7 +427,7 @@ List<Map<String, Object?>> _buttonCalling(String name) => [
 Future<ReplyHarness> _pumpHarness(
   WidgetTester tester,
   List<Map<String, Object?>> components, {
-  List<TestHostTool> tools = const [],
+  List<HarnessHostTool> tools = const [],
 }) {
   final hasRoot = components.any((component) => component['id'] == 'root');
   final document = a2uiDocument([createSurface(hasRoot ? components : inColumn(components))]);
@@ -443,7 +443,7 @@ Future<void> _answer(WidgetTester tester) async {
 }
 
 // A read-only tool that records the phase of the frame it ran in.
-final class _PhaseTool extends TestHostTool {
+final class _PhaseTool extends HarnessHostTool {
   _PhaseTool(this.phases);
 
   final List<SchedulerPhase> phases;
@@ -455,9 +455,9 @@ final class _PhaseTool extends TestHostTool {
   bool get isReadOnly => true;
 
   @override
-  Future<TestToolResult> run(Map<String, Object?> arguments) async {
+  Future<HarnessToolResult> run(Map<String, Object?> arguments) async {
     phases.add(SchedulerBinding.instance.schedulerPhase);
-    return const TestToolCompleted('Ohrid');
+    return const HarnessToolCompleted('Ohrid');
   }
 }
 
@@ -471,7 +471,7 @@ Widget _hostApp(AIUIHost host, AIUIPart document) {
 }
 
 // A tool that isn't read-only and, as soon as it runs, calls [onRun].
-final class _ReceivingTool extends TestHostTool {
+final class _ReceivingTool extends HarnessHostTool {
   _ReceivingTool(this.name, this.onRun);
 
   @override
@@ -482,23 +482,23 @@ final class _ReceivingTool extends TestHostTool {
   bool get isReadOnly => false;
 
   @override
-  Future<TestToolResult> run(Map<String, Object?> arguments) {
+  Future<HarnessToolResult> run(Map<String, Object?> arguments) {
     onRun();
-    return Future.value(const TestToolCompleted(null));
+    return Future.value(const HarnessToolCompleted(null));
   }
 }
 
 // A read-only tool whose run is [onRun].
-final class _FailingTool extends TestHostTool {
+final class _FailingTool extends HarnessHostTool {
   _FailingTool(this.name, this.onRun);
 
   @override
   final String name;
-  final Future<TestToolResult> Function() onRun;
+  final Future<HarnessToolResult> Function() onRun;
 
   @override
   bool get isReadOnly => true;
 
   @override
-  Future<TestToolResult> run(Map<String, Object?> arguments) => onRun();
+  Future<HarnessToolResult> run(Map<String, Object?> arguments) => onRun();
 }
