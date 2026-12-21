@@ -191,6 +191,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AIUIToolDefinition` and `AIUIToolException`: the app's tools a reply's UI runs on the device
   through `AIUIHost(tools:)`.
 - `MessagePart.ui` and `AIUIPart`: a reply's UI, the last of its parts.
+- `replyShows`: whether a reply shows anything given the `ui:` host, for an app that lists replies
+  itself.
 - Direct `tools:` parameter on `AgentSessionController`, merged with `SessionOptions.tools` so
   registering client tools no longer requires wrapping them in `SessionOptions`.
 - `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English

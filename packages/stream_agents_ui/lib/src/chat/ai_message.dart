@@ -354,6 +354,8 @@ final class AIMessage {
       _directReasoning[step.id];
 
   /// Whether this message has any visible content (text, steps, attachments, UI, or sources).
+  ///
+  /// A UI part counts whether or not a renderer draws it; `replyShows` asks the host.
   bool get hasVisibleContent =>
       text.trim().isNotEmpty || parts.isNotEmpty || attachments.isNotEmpty || sources.isNotEmpty;
 
