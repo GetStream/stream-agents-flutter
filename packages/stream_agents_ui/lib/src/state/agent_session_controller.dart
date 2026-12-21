@@ -60,10 +60,11 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Opens the session [createSession] makes and follows its conversation.
   ///
-  /// [createSession] is called again when opening is retried after it threw. If
-  /// [startsImmediately] is `false`, the session opens once the person writes in [composer], asks
-  /// something or starts voice, or when [open] is called. [close] and [dispose] end the session
-  /// unless [closeOnDispose] is `false`, which detaches it; it is never deleted.
+  /// [createSession] is called again on each attempt to open after it threw, or after the session's
+  /// socket stopped for good. If [startsImmediately] is `false`, the session opens once the person
+  /// writes in [composer], asks something or starts voice, or when [open] is called. [close] and
+  /// [dispose] end the session unless [closeOnDispose] is `false`, which detaches it; it is never
+  /// deleted.
   AgentSessionController.create({
     required this._createSession,
     this._closeOnDispose = true,
@@ -386,7 +387,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether the user can send a message right now: until [close], a question asked before the
   /// session is open waits for it.
   @Deprecated('A question can be asked until close, and waits for the session to open.')
-  bool get canSend => !_closed && (!_isPreview || _state is! SessionConnectionConnecting);
+  bool get canSend => !_closed;
 
   /// Current rating for [messageId], or `null` if unrated.
   AIMessageRating? ratingOf(String messageId) => _ratings.value[messageId];
@@ -420,7 +421,15 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Retries opening the session after a failure, publishing any new failure to [error].
   @Deprecated('Use retry, which opens again a session that failed to open or stopped.')
-  Future<void> retryOpen() => retry();
+  Future<void> retryOpen() async {
+    if (_closed || _disposed) return;
+    if (_isPreview) return _showPreviewOpen();
+    try {
+      await _connect();
+    } on Object {
+      // Published to [error].
+    }
+  }
 
   /// Tries again on what failed: opening the session, the session's socket ([AgentSession.failure]),
   /// a question, or older messages. An error trying again cannot help with (`canRetry` false on
@@ -437,7 +446,7 @@ final class AgentSessionController extends ChangeNotifier {
     };
     final stopped = _state is SessionConnectionReady && _sessionFailure != null;
     if (_state is SessionConnectionFailed || stopped) {
-      if (_isPreview) return _showPreviewOpen();
+      if (_isPreview && unsent == null) return _showPreviewOpen();
       // Sending the question that waited opens the session by itself.
       if (stopped || unsent == null) {
         try {
@@ -488,8 +497,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
   /// agent failing to answer, a failed load of older messages, or a failure to open.
   @Deprecated(
-    'clearError dismisses a ThinkingStatusError in status, and a SessionConnectionFailed in '
-    'connection but in a preview.',
+    'clearError dismisses a ThinkingStatusError in status and a SessionConnectionFailed in '
+    'connection.',
   )
   bool get canClearError =>
       _sendError != null || _agentFailure != null || _loadOlderError != null || _clearsOpenError;
@@ -512,7 +521,11 @@ final class AgentSessionController extends ChangeNotifier {
     _unreadablePhotos = const [];
     _agentFailure = null;
     _loadOlderError = null;
-    if (_clearsOpenError) _state = const SessionConnectionIdle();
+    if (_clearsOpenError) {
+      _state = const SessionConnectionIdle();
+      _previewError = null;
+      _previewOffline = false;
+    }
     _syncDerivedState();
   }
 
@@ -578,7 +591,10 @@ final class AgentSessionController extends ChangeNotifier {
     _batchUpdate(() {
       var changed = false;
       if (_setPending(null)) changed = true;
-      if (_isPreview) _working = null;
+      if (_isPreview) {
+        _working = null;
+        _unanswered = false;
+      }
       return changed;
     });
     _syncDerivedState();
@@ -869,6 +885,7 @@ final class AgentSessionController extends ChangeNotifier {
     _sendError = null;
     _agentFailure = null;
     _loadOlderError = null;
+    _unanswered = false;
     _lastRequest = request;
     _batchUpdate(() => _setPending(null));
 
@@ -1025,6 +1042,8 @@ final class AgentSessionController extends ChangeNotifier {
         if (previous != null && !identical(previous, session)) {
           _cancelSessionSubscriptions();
           _sessionFailure = null;
+          _unanswered = false;
+          _working = null;
         }
         _hold(session);
         if (previous != null && !identical(previous, session)) {

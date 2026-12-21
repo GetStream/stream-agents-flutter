@@ -248,9 +248,10 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   once.
 - The failure screen shows for any failure to open with nothing on screen, one without a `cause`
   included, and reads as offline when the failure to open or what failed since is offline.
-- While the session connects with messages on screen, as after Retry or while a conversation's
-  socket opens after its history showed, `AgentSessionView` shows its connecting view over the
-  conversation, in the room above the composer, which stays.
+- While the session connects with messages on screen, as after Retry, while a conversation's
+  socket opens after its history showed, or when a question is asked before the session opened,
+  `AgentSessionView` shows its connecting view over the conversation, in the room above the
+  composer, which stays.
 - `AgentSessionView`'s suggestion chips and `suggestionCards` show while nothing is on screen, as a
   lazy conversation opens included: the chips no longer hide as the first keystrokes open it.
 - `AgentSessionSnapshot.hasMessages` counts a question waiting to be sent too.

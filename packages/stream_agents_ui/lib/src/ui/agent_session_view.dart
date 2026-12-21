@@ -667,9 +667,8 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
   }
 
   // The deck gives way to the conversation, so it is folded for when it shows again. It also
-  // goes while nothing can be sent, such as offline, or once opening failed, as a picked prompt
-  // makes a new conversation open, and folds without its pick: what the person has in the
-  // composer stays.
+  // goes once opening failed, as a picked prompt makes a new conversation open, and folds without
+  // its pick: what the person has in the composer stays.
   void _foldOnceStarted() {
     final session = widget.controller;
     final openFailed =
