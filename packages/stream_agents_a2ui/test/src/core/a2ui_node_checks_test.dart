@@ -260,9 +260,11 @@ void main() {
 
   group("a check calling one of the app's tools", () {
     testWidgets('passes while the answer is on its way', (tester) async {
-      await _pumpToolChecked(tester, _StrengthTool());
+      final tool = _StrengthTool();
+      await _pumpToolChecked(tester, tool);
 
       expect(find.text('Too weak.'), findsNothing);
+      await _answer(tester, tool);
     });
 
     testWidgets('runs the tool once', (tester) async {
@@ -270,6 +272,7 @@ void main() {
       await _pumpToolChecked(tester, tool);
 
       expect(tool.runs, 1);
+      await _answer(tester, tool);
     });
 
     testWidgets('fails once the tool answers that it fails', (tester) async {
@@ -507,6 +510,12 @@ final class _StrengthTool {
       return answer.future;
     },
   );
+}
+
+// Answers [tool]'s run, so the test ends with no timer of the run pending.
+Future<void> _answer(WidgetTester tester, _StrengthTool tool) async {
+  tool.answer.complete('true');
+  await tester.pumpAndSettle();
 }
 
 Future<void> _book(WidgetTester tester) async {
