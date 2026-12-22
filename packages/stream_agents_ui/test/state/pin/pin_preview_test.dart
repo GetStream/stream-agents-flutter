@@ -49,28 +49,50 @@ void main() {
     await controller.createResponse('Hi');
 
     expect([for (final m in controller.messages.value) m.text], ['Hi']);
+  });
+
+  test('a preview without onSend stays Idle', () async {
+    final controller = _preview();
+
+    await controller.createResponse('Hi');
+
     expect(controller.status.value, const ThinkingStatusIdle());
   });
 
-  test('a preview whose onSend fails keeps the question pending with an error', () async {
+  test('a preview whose onSend fails keeps the question pending', () async {
     final controller = _preview(onSend: _failingOnce());
 
     await controller.createResponse('Hi');
 
     expect(controller.pendingMessage.value?.text, 'Hi');
+  });
+
+  test('a preview whose onSend fails shows its error', () async {
+    final controller = _preview(onSend: _failingOnce());
+
+    await controller.createResponse('Hi');
+
     expect(
       controller.status.value,
       const ThinkingStatusError(message: 'the router answered 500: something went wrong'),
     );
   });
 
-  test('Retry in a preview sends a failed question once', () async {
+  test('Retry in a preview shows a failed question once, with its reply', () async {
     final controller = _preview(onSend: _failingOnce());
     await controller.createResponse('Hi');
 
     await controller.retry();
 
     expect([for (final m in controller.messages.value) m.text], ['Hi', 'Hello!']);
+  });
+
+  test('Retry in a preview takes the failed question out of pending', () async {
+    final controller = _preview(onSend: _failingOnce());
+    await controller.createResponse('Hi');
+
+    await controller.retry();
+
     expect(controller.pendingMessage.value, isNull);
   });
 
@@ -154,7 +176,7 @@ void main() {
     );
   });
 
-  test('deciding a tool call in a preview sends it at once and drops its request', () async {
+  test('deciding a tool call in a preview sends it at once', () async {
     final controller = _preview(
       pendingApprovals: [
         ToolApprovalRequest.preview(
@@ -170,6 +192,20 @@ void main() {
       controller.approvalStateOf('call-1'),
       const AIToolApprovalSent(AIToolApprovalDecision.allowed),
     );
+  });
+
+  test('deciding a tool call in a preview drops its request', () async {
+    final controller = _preview(
+      pendingApprovals: [
+        ToolApprovalRequest.preview(
+          call: const ToolCall(id: 'call-1', name: 'send_email', arguments: '{}'),
+          approval: const ToolApproval('Send email?'),
+        ),
+      ],
+    );
+
+    await controller.decideTool('call-1', allowed: true);
+
     expect(controller.pendingApprovals.value, isEmpty);
   });
 

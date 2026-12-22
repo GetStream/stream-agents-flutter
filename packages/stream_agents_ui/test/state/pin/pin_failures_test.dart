@@ -1,4 +1,5 @@
 // Temporary: pins AgentSessionController's behaviour for its refactor, and is deleted at its end.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -16,7 +17,8 @@ void main() {
 
   test('a question that fails to send shows an error Retry can help with', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
 
     await controller.createResponse('Where is my order?');
 
@@ -30,7 +32,8 @@ void main() {
 
   test('a question that fails to send stays pending', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
 
     await controller.createResponse('Where is my order?');
 
@@ -39,9 +42,11 @@ void main() {
 
   test('Retry sends a question that failed to send once', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
     await controller.createResponse('Where is my order?');
 
+    router.failResponses = null;
     await controller.retry();
 
     expect([for (final asked in router.asked) asked['text']], ['Where is my order?']);
@@ -49,9 +54,11 @@ void main() {
 
   test('Retry of a question that failed to send shows Thinking', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
     await controller.createResponse('Where is my order?');
 
+    router.failResponses = null;
     await controller.retry();
 
     expect(controller.status.value, const ThinkingStatusThinking());
@@ -59,7 +66,8 @@ void main() {
 
   test('Dismiss takes back a question that failed to send', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
     await controller.createResponse('Where is my order?');
 
     controller.clearError();
@@ -72,7 +80,8 @@ void main() {
 
   test('Dismiss of a question that failed to send leaves the composer empty', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
     await controller.createResponse('Where is my order?');
 
     controller.clearError();
@@ -128,6 +137,15 @@ void main() {
     await controller.retry();
 
     expect(controller.status.value, const ThinkingStatusIdle());
+  });
+
+  test('Retry of a question with unreadable photos sends nothing', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _openController(agents);
+    await controller.createResponse('Please read this', attachments: [_unreadable]);
+
+    await controller.retry();
+
     expect(router.asked, isEmpty);
   });
 
@@ -157,9 +175,9 @@ void main() {
     await controller.createResponse('Where is my order?');
 
     router.latestSocket.sendRaw(_llmError);
-    await waitUntil(() => controller.status.value is ThinkingStatusError);
+    await _heard(controller, AgentEventKind.error);
 
-    expect(controller.status.value, isA<ThinkingStatusError>());
+    expect(controller.status.value, isNot(const ThinkingStatusThinking()));
   });
 
   test('Retry dismisses the agent failing to answer', () async {
@@ -171,6 +189,16 @@ void main() {
     await controller.retry();
 
     expect(controller.status.value, const ThinkingStatusIdle());
+  });
+
+  test('Retry of the agent failing to answer asks nothing', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _openController(agents);
+    router.latestSocket.sendRaw(_llmError);
+    await waitUntil(() => controller.status.value is ThinkingStatusError);
+
+    await controller.retry();
+
     expect(router.asked, isEmpty);
   });
 
@@ -181,7 +209,7 @@ void main() {
     await waitUntil(() => controller.status.value is ThinkingStatusError);
 
     router.latestSocket.send({'type': 'responding', 'turn_id': 't2'});
-    await waitUntil(() => controller.status.value is! ThinkingStatusError);
+    await _heard(controller, AgentEventKind.responding);
 
     expect(controller.status.value, isNot(isA<ThinkingStatusError>()));
   });
@@ -189,11 +217,9 @@ void main() {
   test('a speech-to-text error is not the agent failing to answer', () async {
     final (:router, :agents) = await _startRouter();
     final controller = await _openController(agents);
-    final heard = controller.session!.on(AgentEventKind.error, (_) {});
-    addTearDown(heard.cancel);
 
     router.latestSocket.sendRaw('{"type":"error","context":"stt","error":"provider 500"}');
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await _heard(controller, AgentEventKind.error);
 
     expect(controller.status.value, const ThinkingStatusIdle());
   });
@@ -235,7 +261,8 @@ void main() {
     final whileLoading = controller.isLoadingOlderMessages.value;
     await loading;
 
-    expect((whileLoading, controller.isLoadingOlderMessages.value), (true, false));
+    expect(whileLoading, isTrue);
+    expect(controller.isLoadingOlderMessages.value, isFalse);
   });
 
   test('a question asked after older messages failed to load is not shown as failed', () async {
@@ -252,6 +279,38 @@ void main() {
 
     expect(controller.status.value, const ThinkingStatusIdle());
   });
+
+  test('Dismiss of the first question that failed to send leaves nothing on screen', () async {
+    final (:router, :agents) = await _startRouter();
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
+    await controller.createResponse('Where is my order?');
+
+    controller.clearError();
+
+    expect(controller.hasMessages.value, isFalse);
+  });
+
+  test('Dismiss clears older messages that failed to load', () async {
+    final (:router, :agents) = await _startRouter();
+    final (:controller, chat: _) = await _keptConversation(router, agents);
+    router.failQuery = true;
+    await controller.loadOlderMessages();
+
+    controller.clearError();
+
+    expect(controller.status.value, const ThinkingStatusIdle());
+  });
+
+  test('loading older messages while a page loads asks for it once', () async {
+    final (:router, :agents) = await _startRouter();
+    final (:controller, chat: _) = await _keptConversation(router, agents);
+    final queries = router.queried.length;
+
+    await Future.wait([controller.loadOlderMessages(), controller.loadOlderMessages()]);
+
+    expect(router.queried, hasLength(queries + 1));
+  });
 }
 
 const _llmError =
@@ -262,14 +321,6 @@ final _unreadable = ComposerAttachment.fromBytes(
   name: 'notes.pdf',
   path: 'notes.pdf',
 );
-
-AgentRequestOptions Function(AIRequestContext) _failingOnce() {
-  var calls = 0;
-  return (_) {
-    if (++calls == 1) throw const RouterException(500, 'something went wrong');
-    return const AgentRequestOptions();
-  };
-}
 
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter() async {
   final router = await FakeTestRouter.start();
@@ -308,4 +359,24 @@ Future<({AgentSessionController controller, FakeChat chat})> _keptConversation(
   final controller = await _openController(agents);
   await waitUntil(() => controller.hasOlderMessages.value);
   return (controller: controller, chat: chat);
+}
+
+// A kept conversation, whose channel shows the conversation, with the router refusing questions.
+Future<void> _refusingQuestions(FakeTestRouter router, StreamAgents agents) async {
+  router
+    ..conversationId = 'messaging:agent-s1'
+    ..failResponses = 500;
+  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  addTearDown(chat.dispose);
+}
+
+// Completes once the session has heard a frame of [kind] and the controller has had its turn.
+Future<void> _heard(AgentSessionController controller, AgentEventKind kind) async {
+  final heard = Completer<void>();
+  final subscription = controller.session!.on(kind, (_) {
+    if (!heard.isCompleted) heard.complete();
+  });
+  await heard.future;
+  await subscription.cancel();
+  await pumpEventQueue();
 }

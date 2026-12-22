@@ -11,6 +11,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/session_error_state.dart' show AIStatusBanner;
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
+import '../../support/fake_chat.dart';
 import '../../support/fake_router.dart';
 
 void main() {
@@ -31,7 +32,7 @@ void main() {
     await _waitUntilReady(tester, controller);
   });
 
-  testWidgets('a new conversation shows the composer and suggestions once open', (tester) async {
+  testWidgets('a new conversation shows the composer once open', (tester) async {
     final (:router, :agents) = await _startRouter(tester);
     final controller = await _controller(
       tester,
@@ -42,6 +43,18 @@ void main() {
     await _waitUntilReady(tester, controller);
 
     expect(find.byType(MessageComposer), findsOneWidget);
+  });
+
+  testWidgets('a new conversation shows its suggestions once open', (tester) async {
+    final (:router, :agents) = await _startRouter(tester);
+    final controller = await _controller(
+      tester,
+      () => AgentSessionController.create(createSession: agents.chat),
+    );
+    await _show(tester, controller);
+
+    await _waitUntilReady(tester, controller);
+
     expect(find.text('Track my order'), findsOneWidget);
   });
 
@@ -118,23 +131,34 @@ void main() {
     expect(find.text('Dismiss'), findsOneWidget);
   });
 
-  testWidgets('a question that failed to send shows a banner with Retry and Dismiss', (
-    tester,
-  ) async {
+  testWidgets('a question that failed to send shows a banner with Retry', (tester) async {
     final (:router, :agents) = await _startRouter(tester);
-    final controller = await _openController(tester, agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(tester, router, agents);
+    final controller = await _openController(tester, agents);
     await _show(tester, controller);
 
     await tester.runAsync(() => controller.createResponse('Where is my order?'));
     await tester.pump();
 
     expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('a question that failed to send shows a banner with Dismiss', (tester) async {
+    final (:router, :agents) = await _startRouter(tester);
+    await _refusingQuestions(tester, router, agents);
+    final controller = await _openController(tester, agents);
+    await _show(tester, controller);
+
+    await tester.runAsync(() => controller.createResponse('Where is my order?'));
+    await tester.pump();
+
     expect(find.text('Dismiss'), findsOneWidget);
   });
 
   testWidgets('Dismiss on a question that failed to send takes the banner away', (tester) async {
     final (:router, :agents) = await _startRouter(tester);
-    final controller = await _openController(tester, agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(tester, router, agents);
+    final controller = await _openController(tester, agents);
     await _show(tester, controller);
     await tester.runAsync(() => controller.createResponse('Where is my order?'));
     await tester.pump();
@@ -158,7 +182,7 @@ void main() {
     expect(find.text('Retry'), findsNothing);
   });
 
-  testWidgets('a session whose socket stopped shows Retry above the composer', (tester) async {
+  testWidgets('a session whose socket stopped shows Retry', (tester) async {
     final (:router, :agents) = await _startRouter(tester);
     final controller = await _openController(tester, agents);
     await _show(tester, controller);
@@ -174,6 +198,23 @@ void main() {
     await tester.pump();
 
     expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('a session whose socket stopped shows its banner above the composer', (tester) async {
+    final (:router, :agents) = await _startRouter(tester);
+    final controller = await _openController(tester, agents);
+    await _show(tester, controller);
+
+    await tester.runAsync(
+      () async => router.latestSocket.send({
+        'type': 'response_delta',
+        'turn_id': 't1',
+        'text': 'a' * (17 * 1024 * 1024),
+      }),
+    );
+    await pumpUntil(tester, () => controller.session?.failure.value != null);
+    await tester.pump();
+
     expect(
       tester.getRect(find.byType(AIStatusBanner)).bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
@@ -296,18 +337,26 @@ void main() {
       expect(find.byType(MessageComposer), findsOneWidget);
     },
   );
+
+  testWidgets('Dismiss of the first question that failed to send shows the suggestions again', (
+    tester,
+  ) async {
+    final (:router, :agents) = await _startRouter(tester);
+    await _refusingQuestions(tester, router, agents);
+    final controller = await _openController(tester, agents);
+    await _show(tester, controller);
+    await tester.runAsync(() => controller.createResponse('Where is my order?'));
+    await tester.pump();
+
+    await tester.tap(find.text('Dismiss'));
+    await tester.pump();
+
+    expect(find.text('Track my order'), findsOneWidget);
+  });
 }
 
 const _llmError =
     '{"type":"error","context":"llm","code":"rate_limit_exceeded","error":"too many requests"}';
-
-AgentRequestOptions Function(AIRequestContext) _failingOnce() {
-  var calls = 0;
-  return (_) {
-    if (++calls == 1) throw const RouterException(500, 'something went wrong');
-    return const AgentRequestOptions();
-  };
-}
 
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter(WidgetTester tester) async {
   final started = await tester.runAsync(() async {
@@ -380,4 +429,19 @@ Future<void> _show(WidgetTester tester, AgentSessionController controller) async
 Future<void> _waitUntilReady(WidgetTester tester, AgentSessionController controller) async {
   await pumpUntil(tester, () => controller.session?.isConnected.value ?? false);
   await tester.pump();
+}
+
+// A kept conversation, whose channel shows the conversation, with the router refusing questions.
+Future<void> _refusingQuestions(
+  WidgetTester tester,
+  FakeTestRouter router,
+  StreamAgents agents,
+) async {
+  router
+    ..conversationId = 'messaging:agent-s1'
+    ..failResponses = 500;
+  final chat = (await tester.runAsync(
+    () => FakeChat.use(agents, router.url, cid: 'messaging:agent-s1'),
+  ))!;
+  addTearDown(() => tester.runAsync(chat.dispose));
 }

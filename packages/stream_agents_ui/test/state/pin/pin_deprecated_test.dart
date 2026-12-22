@@ -8,6 +8,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
+import '../../support/fake_chat.dart';
 import '../../support/fake_router.dart';
 
 void main() {
@@ -16,7 +17,8 @@ void main() {
 
   test('error is a question that failed to send', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
 
     await controller.createResponse('Where is my order?');
 
@@ -43,7 +45,8 @@ void main() {
 
   test('error clears once a failed question is dismissed', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
     await controller.createResponse('Where is my order?');
 
     controller.clearError();
@@ -53,7 +56,8 @@ void main() {
 
   test('canRetry is true for a question that failed to send', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
 
     await controller.createResponse('Where is my order?');
 
@@ -72,7 +76,8 @@ void main() {
 
   test('canClearError is true for a question that failed to send', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(agents, requestBuilder: _failingOnce());
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
 
     await controller.createResponse('Where is my order?');
 
@@ -307,6 +312,15 @@ void main() {
 
     expect(opened, ['https://auth.example/linear']);
   });
+
+  test('activeSessionId keeps the id once closed', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _openController(agents);
+
+    await controller.close();
+
+    expect(controller.activeSessionId.value, 's1');
+  });
 }
 
 const _llmError =
@@ -322,14 +336,6 @@ final _signInPart = MessagePart(
     'authorization': {'title': 'Connect Linear', 'url': 'https://auth.example/linear'},
   },
 );
-
-AgentRequestOptions Function(AIRequestContext) _failingOnce() {
-  var calls = 0;
-  return (_) {
-    if (++calls == 1) throw const RouterException(500, 'something went wrong');
-    return const AgentRequestOptions();
-  };
-}
 
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter() async {
   final router = await FakeTestRouter.start();
@@ -378,4 +384,13 @@ Future<AgentSession> _stopSocket(FakeTestRouter router, AgentSessionController c
   router.latestSocket.send({'type': 'response_delta', 'turn_id': 't1', 'text': 'a' * (17 << 20)});
   await waitUntil(() => session.failure.value != null);
   return session;
+}
+
+// A kept conversation, whose channel shows the conversation, with the router refusing questions.
+Future<void> _refusingQuestions(FakeTestRouter router, StreamAgents agents) async {
+  router
+    ..conversationId = 'messaging:agent-s1'
+    ..failResponses = 500;
+  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  addTearDown(chat.dispose);
 }

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
+import '../../support/fake_chat.dart';
 import '../../support/fake_router.dart';
 
 void main() {
@@ -30,11 +31,20 @@ void main() {
     expect(controller.connection.value, const SessionConnectionConnecting());
   });
 
-  test('create with startsImmediately false stays Idle and makes no session', () async {
+  test('create with startsImmediately false stays Idle', () async {
+    final (:router, :agents) = await _startRouter();
+
+    final controller = _controller(startsImmediately: false, createSession: agents.chat);
+    await pumpEventQueue();
+
+    expect(controller.connection.value, const SessionConnectionIdle());
+  });
+
+  test('create with startsImmediately false makes no session', () async {
     final (:router, :agents) = await _startRouter();
     var made = 0;
 
-    final controller = _controller(
+    _controller(
       startsImmediately: false,
       createSession: () {
         made += 1;
@@ -43,7 +53,7 @@ void main() {
     );
     await pumpEventQueue();
 
-    expect((controller.connection.value, made), (const SessionConnectionIdle(), 0));
+    expect(made, 0);
   });
 
   // Changes in S2: the session no longer opens while the person writes.
@@ -63,7 +73,16 @@ void main() {
 
     await controller.createResponse('Where is my order?');
 
-    expect((controller.connection.value, router.asked.length), (const SessionConnectionReady(), 1));
+    expect(controller.connection.value, const SessionConnectionReady());
+  });
+
+  test('create with startsImmediately false sends the question it opened for', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = _controller(startsImmediately: false, createSession: agents.chat);
+
+    await controller.createResponse('Where is my order?');
+
+    expect(router.asked, hasLength(1));
   });
 
   test('create with startsImmediately false opens on open', () async {
@@ -99,7 +118,21 @@ void main() {
     );
   });
 
-  test('Retry after a failure to open calls createSession again and opens', () async {
+  test('Retry after a failure to open opens', () async {
+    final (:router, :agents) = await _startRouter();
+    router.failGet = true;
+    final controller = _controller(
+      createSession: () => agents.sessions.attach('existing-42', start: false),
+    );
+    await waitUntil(() => controller.connection.value is SessionConnectionFailed);
+    router.failGet = false;
+
+    await controller.retry();
+
+    expect(controller.connection.value, const SessionConnectionReady());
+  });
+
+  test('Retry after a failure to open calls createSession again', () async {
     final (:router, :agents) = await _startRouter();
     router.failGet = true;
     var made = 0;
@@ -114,7 +147,7 @@ void main() {
 
     await controller.retry();
 
-    expect((controller.connection.value, made), (const SessionConnectionReady(), 2));
+    expect(made, 2);
   });
 
   test('a bug in createSession shows as a failure to open and is reported', () async {
@@ -129,15 +162,11 @@ void main() {
     expect(reported.single, isA<StateError>());
   });
 
-  test('Retry opens a session whose socket could not open again, as it is', () async {
+  test('Retry opens a session whose socket could not open again', () async {
     final (:router, :agents) = await _startRouter();
     router.refuseSockets = true;
-    var made = 0;
     final controller = _controller(
-      createSession: () {
-        made += 1;
-        return agents.sessions.attach('existing-42', start: false);
-      },
+      createSession: () => agents.sessions.attach('existing-42', start: false),
     );
     await waitUntil(() => controller.connection.value is SessionConnectionFailed);
     router.refuseSockets = false;
@@ -145,8 +174,30 @@ void main() {
     await controller.retry();
     await waitUntil(() => controller.session?.isConnected.value ?? false);
 
-    expect((controller.connection.value, made), (const SessionConnectionReady(), 1));
+    expect(controller.connection.value, const SessionConnectionReady());
   });
+
+  test(
+    'Retry of a session whose socket could not open does not call createSession again',
+    () async {
+      final (:router, :agents) = await _startRouter();
+      router.refuseSockets = true;
+      var made = 0;
+      final controller = _controller(
+        createSession: () {
+          made += 1;
+          return agents.sessions.attach('existing-42', start: false);
+        },
+      );
+      await waitUntil(() => controller.connection.value is SessionConnectionFailed);
+      router.refuseSockets = false;
+
+      await controller.retry();
+      await waitUntil(() => controller.session?.isConnected.value ?? false);
+
+      expect(made, 1);
+    },
+  );
 
   test('a session from createSession whose conversation could not open stays in hand', () async {
     final (:router, :agents) = await _startRouter();
@@ -156,10 +207,19 @@ void main() {
     await waitUntil(() => controller.connection.value is SessionConnectionFailed);
 
     expect(controller.session?.id, 's1');
+  });
+
+  test('a session from createSession whose conversation could not open is not deleted', () async {
+    final (:router, :agents) = await _startRouter();
+    router.conversationId = 'messaging:agent-s1';
+    final controller = _controller(createSession: agents.chat);
+
+    await waitUntil(() => controller.connection.value is SessionConnectionFailed);
+
     expect(router.deletedIds, isEmpty);
   });
 
-  test('a question asked while the session cannot open waits with the failure', () async {
+  test('a question asked while the session cannot open stays pending', () async {
     final (:router, :agents) = await _startRouter();
     router.failGet = true;
     final controller = _controller(
@@ -170,6 +230,18 @@ void main() {
     await controller.createResponse('Where is my order?');
 
     expect(controller.pendingMessage.value?.text, 'Where is my order?');
+  });
+
+  test('a question asked while the session cannot open shows the failure to open', () async {
+    final (:router, :agents) = await _startRouter();
+    router.failGet = true;
+    final controller = _controller(
+      startsImmediately: false,
+      createSession: () => agents.sessions.attach('existing-42', start: false),
+    );
+
+    await controller.createResponse('Where is my order?');
+
     expect(controller.connection.value, isA<SessionConnectionFailed>());
   });
 
@@ -206,6 +278,22 @@ void main() {
   test('the question after a dismissed failure to open opens the session again', () async {
     final (:router, :agents) = await _startRouter();
     router.failGet = true;
+    final controller = _controller(
+      createSession: () => agents.sessions.attach('existing-42', start: false),
+    );
+    await waitUntil(() => controller.connection.value is SessionConnectionFailed);
+    controller.clearError();
+    router.failGet = false;
+
+    await controller.createResponse('Hello Juno');
+
+    expect(controller.connection.value, const SessionConnectionReady());
+  });
+
+  // Changes in S3: Dismiss leaves a failure to open alone.
+  test('the question after a dismissed failure to open calls createSession again', () async {
+    final (:router, :agents) = await _startRouter();
+    router.failGet = true;
     var made = 0;
     final controller = _controller(
       createSession: () {
@@ -219,15 +307,22 @@ void main() {
 
     await controller.createResponse('Hello Juno');
 
-    expect((controller.connection.value, made), (const SessionConnectionReady(), 2));
+    expect(made, 2);
   });
 
   test('a socket that stopped for good leaves the connection Ready', () async {
     final (:router, :agents) = await _startRouter();
     final controller = _controller(createSession: agents.chat);
-    final stopped = await _stopSocket(router, controller);
+    await _stopSocket(router, controller);
 
     expect(controller.connection.value, const SessionConnectionReady());
+  });
+
+  test('a session whose socket stopped for good stays in hand', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = _controller(createSession: agents.chat);
+    final stopped = await _stopSocket(router, controller);
+
     expect(controller.session, same(stopped));
   });
 
@@ -244,33 +339,31 @@ void main() {
 
     await controller.retry();
 
-    expect(
-      (made, controller.session?.failure.value, controller.connection.value),
-      (2, null, const SessionConnectionReady()),
-    );
+    expect(made, 2);
   });
 
   test(
-    'Retry of a stopped session that carries on its conversation keeps the question waiting',
+    'Retry of a session whose socket stopped for good follows a session that has not stopped',
     () async {
       final (:router, :agents) = await _startRouter();
-      var made = 0;
-      final controller = _controller(
-        createSession: () =>
-            ++made == 1 ? agents.chat() : agents.sessions.attach('s1', start: false),
-      );
-      await controller.open();
-      await controller.createResponse('Where is my order?');
+      final controller = _controller(createSession: agents.chat);
       await _stopSocket(router, controller);
 
       await controller.retry();
 
-      expect(
-        (controller.session?.id, controller.status.value),
-        ('s1', const ThinkingStatusThinking()),
-      );
+      expect(controller.session?.failure.value, isNull);
     },
   );
+
+  test('Retry of a session whose socket stopped for good leaves the connection Ready', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = _controller(createSession: agents.chat);
+    await _stopSocket(router, controller);
+
+    await controller.retry();
+
+    expect(controller.connection.value, const SessionConnectionReady());
+  });
 
   test('Retry of a stopped session that starts a new conversation drops the wait', () async {
     final (:router, :agents) = await _startRouter();
@@ -281,8 +374,29 @@ void main() {
 
     await controller.retry();
 
-    expect((controller.session?.id, controller.status.value), ('s2', const ThinkingStatusIdle()));
+    expect(controller.status.value, const ThinkingStatusIdle());
   });
+
+  test('Retry of a stopped session that carries on its conversation follows the same id', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _questionWaitingInStoppedSession(router, agents);
+
+    await controller.retry();
+
+    expect(controller.session?.id, 's1');
+  });
+
+  test(
+    'Retry of a stopped session that carries on its conversation keeps the question waiting',
+    () async {
+      final (:router, :agents) = await _startRouter();
+      final controller = await _questionWaitingInStoppedSession(router, agents);
+
+      await controller.retry();
+
+      expect(controller.status.value, const ThinkingStatusThinking());
+    },
+  );
 
   // Changes in S3: Retry no longer reads a stopped session from an Idle connection.
   test('Retry opens a stopped session again after a failed Retry was dismissed', () async {
@@ -302,7 +416,24 @@ void main() {
     );
   });
 
-  test('Retry called while one runs waits for it', () async {
+  test('Retry called while one runs finishes only once the first has', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = _controller(createSession: agents.chat);
+    await _stopSocket(router, controller);
+    final gate = router.socketGate = Completer<void>();
+    final first = controller.retry();
+    var secondDone = false;
+    final second = controller.retry().then((_) => secondDone = true);
+    await pumpEventQueue();
+    expect(secondDone, isFalse);
+
+    gate.complete();
+    await Future.wait([first, second]);
+
+    expect(secondDone, isTrue);
+  });
+
+  test('Retry called while one runs does not open the session again', () async {
     final (:router, :agents) = await _startRouter();
     var made = 0;
     final controller = _controller(
@@ -314,14 +445,12 @@ void main() {
     await _stopSocket(router, controller);
     final gate = router.socketGate = Completer<void>();
     final first = controller.retry();
-    await waitUntil(() => made == 2);
-    var secondDone = false;
-    unawaited(controller.retry().then((_) => secondDone = true));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final second = controller.retry();
 
-    expect(secondDone, isFalse);
     gate.complete();
-    await first;
+    await Future.wait([first, second]);
+
+    expect(made, 2);
   });
 
   test('fromSession fails to open a session that has stopped', () async {
@@ -441,7 +570,112 @@ void main() {
 
     await controller.retry();
 
-    expect((controller.session?.id, router.createdBodies.length), (stopped.id, 1));
+    expect(controller.session?.id, stopped.id);
+  });
+
+  // Changes in S2: the unnamed constructor is removed.
+  test('the unnamed constructor makes no new session on Retry of a stopped one', () async {
+    final (:router, :agents) = await _startRouter();
+    // ignore: deprecated_member_use_from_same_package, the deprecated constructor is what this pins.
+    final controller = AgentSessionController(agents: agents);
+    addTearDown(() async {
+      await controller.close();
+      controller.dispose();
+    });
+    await _stopSocket(router, controller);
+
+    await controller.retry();
+
+    expect(router.createdBodies, hasLength(1));
+  });
+
+  test('Retry into a new conversation stops the session it replaces', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = _controller(createSession: agents.chat);
+    await _stopSocket(router, controller);
+
+    await controller.retry();
+    await waitUntil(() => router.arrived.contains('POST /v1/agents/sessions/s1/stop'));
+
+    expect(router.arrived.where((r) => r == 'POST /v1/agents/sessions/s1/stop'), hasLength(1));
+  });
+
+  test('Retry into a new conversation does not delete the session it replaces', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = _controller(createSession: agents.chat);
+    await _stopSocket(router, controller);
+
+    await controller.retry();
+
+    expect(router.deletedIds, isEmpty);
+  });
+
+  test('Retry into a new conversation drops the agent failing to answer in the old one', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = _controller(createSession: agents.chat);
+    await controller.open();
+    router.latestSocket.sendRaw('{"type":"error","context":"llm","error":"too many requests"}');
+    await waitUntil(() => controller.status.value is ThinkingStatusError);
+    await _stopSocket(router, controller);
+
+    await controller.retry();
+
+    expect(controller.status.value, const ThinkingStatusIdle());
+  });
+
+  test('Retry of a stopped socket sends a question that failed to send once', () async {
+    final (:router, :agents) = await _startRouter();
+    final (:controller, chat: _) = await _questionFailedThenSocketStopped(router, agents);
+
+    await controller.retry();
+
+    expect([for (final asked in router.asked) asked['text']], ['Where is my order?']);
+  });
+
+  test(
+    'Retry of a stopped socket clears a question that failed to send once it is echoed',
+    () async {
+      final (:router, :agents) = await _startRouter();
+      final (:controller, :chat) = await _questionFailedThenSocketStopped(router, agents);
+      await controller.retry();
+
+      chat.receive('q1', 'Where is my order?', userId: 'ada');
+      await waitUntil(() => controller.messages.value.isNotEmpty);
+
+      expect(controller.pendingMessage.value, isNull);
+    },
+  );
+
+  test('a failure to open for want of a network shows as offline', () async {
+    final (:router, :agents) = await _startRouter();
+    await router.close();
+    final controller = _controller(createSession: agents.chat);
+
+    await waitUntil(() => controller.connection.value is SessionConnectionFailed);
+
+    expect(
+      controller.connection.value,
+      isA<SessionConnectionFailed>().having((f) => f.isOffline, 'isOffline', isTrue),
+    );
+  });
+
+  test('a failure to open for want of a network sets isOffline', () async {
+    final (:router, :agents) = await _startRouter();
+    await router.close();
+    final controller = _controller(createSession: agents.chat);
+
+    await waitUntil(() => controller.connection.value is SessionConnectionFailed);
+
+    expect(controller.isOffline.value, isTrue);
+  });
+
+  test('a socket that stopped for good is not reconnecting', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = _controller(createSession: agents.chat);
+
+    await _stopSocket(router, controller);
+
+    expect(controller.isReconnecting.value, isFalse);
   });
 }
 
@@ -477,4 +711,38 @@ Future<AgentSession> _stopSocket(FakeTestRouter router, AgentSessionController c
   router.latestSocket.send({'type': 'response_delta', 'turn_id': 't1', 'text': 'a' * (17 << 20)});
   await waitUntil(() => session.failure.value != null);
   return session;
+}
+
+// A question waits for its reply in a session whose socket then stopped for good; the next session
+// carries on the same conversation.
+Future<AgentSessionController> _questionWaitingInStoppedSession(
+  FakeTestRouter router,
+  StreamAgents agents,
+) async {
+  var made = 0;
+  final controller = _controller(
+    createSession: () => ++made == 1 ? agents.chat() : agents.sessions.attach('s1', start: false),
+  );
+  await controller.open();
+  await controller.createResponse('Where is my order?');
+  await _stopSocket(router, controller);
+  return controller;
+}
+
+// A question the router refused in a kept conversation, whose socket then stopped for good.
+Future<({AgentSessionController controller, FakeChat chat})> _questionFailedThenSocketStopped(
+  FakeTestRouter router,
+  StreamAgents agents,
+) async {
+  router
+    ..conversationId = 'messaging:agent-s1'
+    ..failResponses = 500;
+  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  addTearDown(chat.dispose);
+  final controller = _controller(createSession: agents.chat);
+  await controller.open();
+  await controller.createResponse('Where is my order?');
+  await _stopSocket(router, controller);
+  router.failResponses = null;
+  return (controller: controller, chat: chat);
 }

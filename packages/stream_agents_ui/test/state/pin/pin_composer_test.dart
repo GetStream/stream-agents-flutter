@@ -6,6 +6,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
+import '../../support/fake_chat.dart';
 import '../../support/fake_router.dart';
 
 void main() {
@@ -59,10 +60,8 @@ void main() {
 
   test('the composer stops generating once the question fails', () async {
     final (:router, :agents) = await _startRouter();
-    final controller = await _openController(
-      agents,
-      requestBuilder: (_) => throw const RouterException(500, 'down'),
-    );
+    await _refusingQuestions(router, agents);
+    final controller = await _openController(agents);
 
     await controller.createResponse('Where is my order?');
 
@@ -127,4 +126,13 @@ Future<AgentSessionController> _openController(
   });
   await controller.open();
   return controller;
+}
+
+// A kept conversation, whose channel shows the conversation, with the router refusing questions.
+Future<void> _refusingQuestions(FakeTestRouter router, StreamAgents agents) async {
+  router
+    ..conversationId = 'messaging:agent-s1'
+    ..failResponses = 500;
+  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  addTearDown(chat.dispose);
 }

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
+import '../../support/fake_chat.dart';
 import '../../support/fake_router.dart';
 
 void main() {
@@ -165,6 +166,49 @@ void main() {
     expect(controller.status.value.isBusy, isTrue);
     router.socketGate!.complete();
   });
+
+  test('Stop while the question is being posted interrupts again once it is taken', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _openController(agents);
+    router.responseGate = Completer<void>();
+    final asking = controller.createResponse('Where is my order?');
+    await waitUntil(() => router.asked.isNotEmpty);
+    await controller.interrupt();
+
+    router.responseGate!.complete();
+    await asking;
+    await waitUntil(() => _interrupts(router).length == 2);
+
+    expect(_interrupts(router), hasLength(2));
+  });
+
+  test(
+    'a regenerated question stopped while the session opens does not go back into the composer',
+    () async {
+      final (:router, :agents) = await _startRouter();
+      router
+        ..conversationId = 'messaging:agent-s1'
+        ..page = ['m0', 'm1']
+        ..socketGate = Completer<void>();
+      final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+      addTearDown(chat.dispose);
+      final controller = AgentSessionController.create(
+        createSession: () => agents.sessions.attach('s9', start: false),
+      );
+      addTearDown(() async {
+        await controller.close();
+        controller.dispose();
+      });
+      await waitUntil(() => controller.messages.value.length == 2);
+      final regenerating = controller.regenerate(controller.messages.value.last);
+      await controller.interrupt();
+
+      router.socketGate!.complete();
+      await regenerating;
+
+      expect(controller.composer.text, isEmpty);
+    },
+  );
 }
 
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter() async {
@@ -203,3 +247,6 @@ Future<AgentSessionController> _streamingController(
   await waitUntil(() => controller.status.value == const ThinkingStatusStreaming());
   return controller;
 }
+
+Iterable<Object?> _interrupts(FakeTestRouter router) =>
+    router.commands.where((c) => c['type'] == 'interrupt');

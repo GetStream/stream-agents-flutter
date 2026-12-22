@@ -33,6 +33,16 @@ final class FakeTestRouter {
   Completer<void>? socketGate;
   bool refuseSockets = false;
 
+  /// The status `POST …/responses` fails with, as the router refuses a question, or `null`.
+  int? failResponses;
+
+  /// Holds each channel query's answer, after its request arrives, until it completes.
+  Completer<void>? queryGate;
+
+  /// Holds each `POST …/responses` answer, after the question is recorded in [asked], until it
+  /// completes.
+  Completer<void>? responseGate;
+
   Uri get url => Uri.parse('http://127.0.0.1:${_server.port}');
 
   FakeTestSocket get latestSocket => sockets.last;
@@ -95,6 +105,9 @@ final class FakeTestRouter {
         return;
       }
       if (body != null) queried.add(body);
+      if (queryGate case final gate?) {
+        await gate.future;
+      }
       final type = segments[segments.length - 3];
       final id = segments[segments.length - 2];
       await _writeJson(request, {
@@ -138,7 +151,14 @@ final class FakeTestRouter {
       }
 
       if (segments.length == 5 && segments[4] == 'responses' && method == 'POST') {
+        if (failResponses case final status?) {
+          await _writeError(request, status, 'the agent could not take the question');
+          return;
+        }
         if (body != null) asked.add(body);
+        if (responseGate case final gate?) {
+          await gate.future;
+        }
         await _writeJson(request, {
           'id': 'r-${asked.length}',
           'session_id': id,

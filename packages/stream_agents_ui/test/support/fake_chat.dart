@@ -21,20 +21,30 @@ final class FakeChat {
   final stream.StreamChatClient _client;
   final String _cid;
 
-  /// Delivers a message of [userId]'s, written by the agent when [fromAgent] is true.
-  void receive(String id, String text, {required String userId, bool fromAgent = false}) =>
-      _client.handleEvent(
-        stream.Event(
-          type: stream.EventType.messageNew,
-          cid: _cid,
-          message: stream.Message(
-            id: id,
-            text: text,
-            user: stream.User(id: userId),
-            extraData: {if (fromAgent) 'ai_generated': true},
-          ),
-        ),
-      );
+  /// Delivers a message of [userId]'s, written by the agent when [fromAgent] is true, carrying
+  /// [attachments].
+  void receive(
+    String id,
+    String text, {
+    required String userId,
+    bool fromAgent = false,
+    List<({String type, String id, Map<String, Object?> data})> attachments = const [],
+  }) => _client.handleEvent(
+    stream.Event(
+      type: stream.EventType.messageNew,
+      cid: _cid,
+      message: stream.Message(
+        id: id,
+        text: text,
+        user: stream.User(id: userId),
+        attachments: [
+          for (final attachment in attachments)
+            stream.Attachment(type: attachment.type, id: attachment.id, extraData: attachment.data),
+        ],
+        extraData: {if (fromAgent) 'ai_generated': true},
+      ),
+    ),
+  );
 
   Future<void> dispose() => _client.dispose();
 }

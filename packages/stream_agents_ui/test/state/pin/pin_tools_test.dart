@@ -7,6 +7,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
+import '../../support/fake_chat.dart';
 import '../../support/fake_router.dart';
 
 void main() {
@@ -192,6 +193,48 @@ void main() {
 
     expect(asked, ['Please try connecting Linear again.']);
   });
+
+  test(
+    'declining a sign-in in a live conversation shows Declining until the router is told',
+    () async {
+      final (:router, :agents) = await _startRouter();
+      final controller = await _liveSignIn(router, agents);
+
+      final declining = controller.declineToolAuthorization(
+        controller.messages.value.single.parts.single.toolCall!,
+      );
+
+      expect(controller.authorizationStateOf('c1'), const AIToolAuthorizationDeclining());
+      await declining;
+    },
+  );
+
+  test('declining a sign-in in a live conversation shows Declined', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _liveSignIn(router, agents);
+
+    await controller.declineToolAuthorization(
+      controller.messages.value.single.parts.single.toolCall!,
+    );
+
+    expect(controller.authorizationStateOf('c1'), const AIToolAuthorizationDeclined());
+  });
+
+  test('declining a sign-in in a live conversation tells the router', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _liveSignIn(router, agents);
+
+    await controller.declineToolAuthorization(
+      controller.messages.value.single.parts.single.toolCall!,
+    );
+    await waitUntil(() => router.commands.any((c) => c['type'] == 'tool_approval'));
+
+    expect(router.commands.where((c) => c['type'] == 'tool_approval').single, {
+      'type': 'tool_approval',
+      'tool_call_id': 'c1',
+      'allowed': false,
+    });
+  });
 }
 
 const _page = 'https://auth.example/linear';
@@ -270,3 +313,39 @@ AgentSessionController _signInPreview({
 
 AIToolCallPart _shownCall(AgentSessionController controller, String callId) =>
     controller.messages.value.first.parts.singleWhere((part) => part.id == callId).toolCall!;
+
+// A kept conversation whose agent's newest reply waits for the person to sign in.
+Future<AgentSessionController> _liveSignIn(FakeTestRouter router, StreamAgents agents) async {
+  router.conversationId = 'messaging:agent-s1';
+  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  addTearDown(chat.dispose);
+  final controller = AgentSessionController.create(
+    createSession: agents.chat,
+    onSignIn: (_) async => true,
+  );
+  addTearDown(() async {
+    await controller.close();
+    controller.dispose();
+  });
+  await controller.open();
+  await waitUntil(() => controller.session?.isConnected.value ?? false);
+  chat.receive(
+    'r1',
+    '',
+    userId: 'a1',
+    fromAgent: true,
+    attachments: [
+      (
+        type: 'ai_tool_call',
+        id: 'c1',
+        data: const {
+          'name': 'linear__list_issues',
+          'status': 'awaiting_authorization',
+          'authorization': {'title': 'Connect Linear', 'url': _page},
+        },
+      ),
+    ],
+  );
+  await waitUntil(() => controller.messages.value.isNotEmpty);
+  return controller;
+}

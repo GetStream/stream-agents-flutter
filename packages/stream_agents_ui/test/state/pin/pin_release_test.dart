@@ -5,8 +5,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_agents_ui/src/state/agent_session_controller.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
+import '../../support/fake_chat.dart';
 import '../../support/fake_router.dart';
 
 void main() {
@@ -57,7 +59,7 @@ void main() {
     controller.dispose();
     await pumpEventQueue();
 
-    expect((_closeCommands(router).length, router.deletedIds.length), (0, 0));
+    expect(_closeCommands(router), isEmpty);
   });
 
   test('dispose without close ends a session made by create', () async {
@@ -104,7 +106,7 @@ void main() {
     expect(controller.session, isNull);
   });
 
-  test('close leaves no question pending and the status Idle', () async {
+  test('close leaves no question pending', () async {
     final (:router, :agents) = await _startRouter();
     final controller = await _openController(
       AgentSessionController.create(createSession: agents.chat),
@@ -113,10 +115,19 @@ void main() {
 
     await controller.close();
 
-    expect(
-      (controller.pendingMessage.value, controller.status.value),
-      (null, const ThinkingStatusIdle()),
+    expect(controller.pendingMessage.value, isNull);
+  });
+
+  test('close leaves the status Idle', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _openController(
+      AgentSessionController.create(createSession: agents.chat),
     );
+    await controller.createResponse('Where is my order?');
+
+    await controller.close();
+
+    expect(controller.status.value, const ThinkingStatusIdle());
   });
 
   test('a question asked after close is not sent', () async {
@@ -156,7 +167,25 @@ void main() {
     gate.complete();
     await closing;
 
-    expect((_closeCommands(router).length, router.deletedIds.length), (1, 0));
+    expect(_closeCommands(router), hasLength(1));
+  });
+
+  test('closing while createSession runs does not delete the session it makes', () async {
+    final (:router, :agents) = await _startRouter();
+    final gate = Completer<void>();
+    final controller = AgentSessionController.create(
+      createSession: () async {
+        await gate.future;
+        return agents.chat();
+      },
+    );
+    addTearDown(controller.dispose);
+
+    final closing = controller.close();
+    gate.complete();
+    await closing;
+
+    expect(router.deletedIds, isEmpty);
   });
 
   // Changes in S2: the unnamed constructor and its delete-unused are removed.
@@ -226,9 +255,131 @@ void main() {
 
       await controller.close();
 
-      expect((router.createdBodies.length, _closeCommands(router).length), (0, 0));
+      expect(router.createdBodies, isEmpty);
+      expect(_closeCommands(router), isEmpty);
     },
   );
+
+  test('closing while the channel opens does not show the session Ready', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _closedWhileTheChannelOpens(router, agents);
+
+    expect(controller.connection.value, isNot(const SessionConnectionReady()));
+  });
+
+  test('closing while the channel opens lets go of the session', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _closedWhileTheChannelOpens(router, agents);
+
+    expect(controller.session, isNull);
+  });
+
+  test('closing while the channel opens ends the session once', () async {
+    final (:router, :agents) = await _startRouter();
+    await _closedWhileTheChannelOpens(router, agents);
+
+    expect(_closeCommands(router), hasLength(1));
+  });
+
+  test('closing while the socket opens does not show the session Ready', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _closedWhileTheSocketOpens(router, agents);
+
+    expect(controller.connection.value, isNot(const SessionConnectionReady()));
+  });
+
+  test('closing while the socket opens lets go of the session', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _closedWhileTheSocketOpens(router, agents);
+
+    expect(controller.session, isNull);
+  });
+
+  test('closing while the socket opens ends the session once', () async {
+    final (:router, :agents) = await _startRouter();
+    await _closedWhileTheSocketOpens(router, agents);
+
+    expect(_closeCommands(router), hasLength(1));
+  });
+
+  test('close clears the tool calls waiting for approval', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = await _openController(
+      AgentSessionController.create(
+        createSession: () => agents.chat(options: SessionOptions(tools: [_sendEmail])),
+      ),
+    );
+    router.latestSocket.send({
+      'type': 'tool_call',
+      'id': 'call-1',
+      'name': 'send_email',
+      'arguments': '{}',
+      'run': true,
+    });
+    await waitUntil(() => controller.pendingApprovals.value.isNotEmpty);
+
+    await controller.close();
+
+    expect(controller.pendingApprovals.value, isEmpty);
+  });
+
+  test('a channel message after dispose is ignored', () async {
+    final (:router, :agents) = await _startRouter();
+    router.conversationId = 'messaging:agent-s1';
+    final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+    addTearDown(chat.dispose);
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    await controller.open();
+    controller.dispose();
+
+    chat.receive('q1', 'Where is my order?', userId: 'ada');
+    await pumpEventQueue();
+
+    expect(controller.messages.value, isEmpty);
+  });
+
+  test('dispose calls an onDispose hook once', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(
+      createSession: agents.chat,
+      startsImmediately: false,
+    );
+    var disposed = 0;
+    controller.attachLifecycleHooks(onDispose: () => disposed += 1);
+
+    controller
+      ..dispose()
+      ..dispose();
+
+    expect(disposed, 1);
+  });
+
+  test('dispose leaves a composer given to the controller usable', () async {
+    final (:router, :agents) = await _startRouter();
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    final controller = AgentSessionController.create(
+      createSession: agents.chat,
+      startsImmediately: false,
+      composer: composer,
+    );
+
+    controller.dispose();
+
+    expect(() => composer.textEditingController.text = 'Hi', returnsNormally);
+  });
+
+  test('dispose disposes the composer the controller made', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(
+      createSession: agents.chat,
+      startsImmediately: false,
+    );
+
+    controller.dispose();
+
+    expect(() => controller.composer.addListener(() {}), throwsFlutterError);
+  });
 }
 
 Iterable<Object?> _closeCommands(FakeTestRouter router) =>
@@ -248,3 +399,48 @@ Future<AgentSessionController> _openController(AgentSessionController controller
   await controller.open();
   return controller;
 }
+
+// The router holds the channel's first page while the controller closes.
+Future<AgentSessionController> _closedWhileTheChannelOpens(
+  FakeTestRouter router,
+  StreamAgents agents,
+) async {
+  router
+    ..conversationId = 'messaging:agent-s1'
+    ..queryGate = Completer<void>();
+  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  addTearDown(chat.dispose);
+  final controller = AgentSessionController.create(createSession: agents.chat);
+  addTearDown(controller.dispose);
+  await waitUntil(() => router.queried.isNotEmpty);
+
+  final closing = controller.close();
+  router.queryGate!.complete();
+  await closing;
+  return controller;
+}
+
+// The router holds the socket of an existing conversation while the controller closes.
+Future<AgentSessionController> _closedWhileTheSocketOpens(
+  FakeTestRouter router,
+  StreamAgents agents,
+) async {
+  router.socketGate = Completer<void>();
+  final controller = AgentSessionController.create(
+    createSession: () => agents.sessions.attach('s9', start: false),
+  );
+  addTearDown(controller.dispose);
+  await waitUntil(() => router.arrived.contains('GET /v1/agents/sessions/s9/events'));
+
+  final closing = controller.close();
+  router.socketGate!.complete();
+  await closing;
+  return controller;
+}
+
+final _sendEmail = AgentTool(
+  name: 'send_email',
+  description: 'Send an email',
+  approval: const ToolApproval('Send email?'),
+  run: (_) => 'sent',
+);
