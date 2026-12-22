@@ -34,6 +34,8 @@ jobs:
             core
             ui
             voice
+            a2ui
+            openui
             ci
             deps
             repo
@@ -56,7 +58,9 @@ jobs:
             {
               "core": "packages/stream_agents_core",
               "ui": "packages/stream_agents_ui",
-              "voice": "packages/stream_agents_voice"
+              "voice": "packages/stream_agents_voice",
+              "a2ui": "packages/stream_agents_a2ui",
+              "openui": "packages/stream_agents_openui"
             }
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

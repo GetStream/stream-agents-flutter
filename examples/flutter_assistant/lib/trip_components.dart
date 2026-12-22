@@ -12,8 +12,6 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
-import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart'
-    show AIUIArguments, AIUIComponent, AIUIComponentContext, AIUIComponentDefinition;
 
 import 'agent_chat.dart';
 import 'assistant.dart';
@@ -190,8 +188,8 @@ class _PlaceCardState extends State<PlaceCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 4,
                     children: [
-                      // The title stays the agent's and three summary lines are kept, so the
-                      // card does not change height when its summary arrives.
+                      // Three summary lines are kept while it loads, so the card keeps its
+                      // height; a place with no summary gives them up.
                       Text(
                         widget.title,
                         style: text.bodyEmphasis.copyWith(color: colors.textPrimary),
@@ -201,18 +199,19 @@ class _PlaceCardState extends State<PlaceCard> {
                           note,
                           style: text.captionDefault.copyWith(color: colors.accentPrimary),
                         ),
-                      Stack(
-                        children: [
-                          Text('\n\n', style: text.captionDefault),
-                          if (summary?.extract case final extract?)
-                            Text(
-                              extract,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.captionDefault.copyWith(color: colors.textSecondary),
-                            ),
-                        ],
-                      ),
+                      if (_isLoading || summary?.extract != null)
+                        Stack(
+                          children: [
+                            Text('\n\n', style: text.captionDefault),
+                            if (summary?.extract case final extract?)
+                              Text(
+                                extract,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.captionDefault.copyWith(color: colors.textSecondary),
+                              ),
+                          ],
+                        ),
                     ],
                   ),
                 ),
