@@ -153,103 +153,6 @@ final class MessageAttachment {
   );
 }
 
-/// Format identifier for a generated UI document (`openui`, `a2ui`, or custom).
-extension type const AIUIFormat(String _) implements String {
-  /// OpenUI declarative component program.
-  static const openUI = AIUIFormat('openui');
-
-  /// A2UI JSONL surface protocol.
-  static const a2ui = AIUIFormat('a2ui');
-}
-
-/// The generated UI payload of an agent's reply (`ai_ui` custom data or [TurnUI]).
-@immutable
-final class AIUIDocument {
-  /// Creates an [AIUIDocument].
-  const AIUIDocument({
-    required this.format,
-    this.version,
-    this.isStreaming = false,
-    required this.content,
-  });
-
-  /// Creates an [AIUIDocument] directly from a core [TurnUI] value.
-  factory AIUIDocument.fromTurnUI(TurnUI ui) => AIUIDocument(
-    format: AIUIFormat(ui.format.isEmpty ? TurnUI.openUI : ui.format),
-    version: ui.version == null || ui.version!.isEmpty ? null : ui.version,
-    isStreaming: ui.isStreaming,
-    content: ui.content,
-  );
-
-  /// Custom data key holding generated UI on a Stream Chat message.
-  static const customDataKey = 'ai_ui';
-
-  /// Newest `v` supported for `ai_ui` payloads.
-  static const supportedVersion = 1;
-
-  /// Parses an [AIUIDocument] from message [customData], or returns `null` when absent or empty.
-  static AIUIDocument? fromCustomData(Map<String, Object?> customData) {
-    final value = customData[customDataKey];
-    if (value == null) return null;
-    final fields = deepUnmodifiableJson(value);
-    if (fields is! Map<String, Object?>) return null;
-    if (fields['v'] case final num v when v > supportedVersion) return null;
-
-    final content = fields['content'];
-    if (content == null || (content is String && content.trim().isEmpty)) return null;
-
-    final rawFormat = fields['format'];
-    final format = rawFormat is String && rawFormat.trim().isNotEmpty
-        ? rawFormat.trim()
-        : TurnUI.openUI;
-    final rawVersion = fields['version'];
-    final version = rawVersion is String && rawVersion.isNotEmpty ? rawVersion : null;
-    final rawStatus = fields['status'];
-    final isStreaming = rawStatus is String && rawStatus.toLowerCase() == 'streaming';
-
-    return AIUIDocument(
-      format: AIUIFormat(format),
-      version: version,
-      isStreaming: isStreaming,
-      content: content,
-    );
-  }
-
-  /// Format of the generated UI document (e.g. `openui`, `a2ui`).
-  final AIUIFormat format;
-
-  /// Optional format version string (e.g. `'1.0'`).
-  final String? version;
-
-  /// Whether the agent is still streaming updates into this UI document.
-  final bool isStreaming;
-
-  /// Raw UI payload — typically a [String], or decoded JSON ([Map] / [List]).
-  final Object content;
-
-  /// [content] when it is a [String], otherwise `null`.
-  String? get text => switch (content) {
-    final String text => text,
-    _ => null,
-  };
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AIUIDocument &&
-          other.format == format &&
-          other.version == version &&
-          other.isStreaming == isStreaming &&
-          deepJsonEquals(other.content, content);
-
-  @override
-  int get hashCode => Object.hash(format, version, isStreaming, deepJsonHash(content));
-
-  @override
-  String toString() =>
-      'AIUIDocument(format: $format, version: $version, isStreaming: $isStreaming)';
-}
-
 /// An interaction emitted from a reply's generated UI that is sent back to the agent.
 @immutable
 final class AIUIAction {
@@ -280,14 +183,19 @@ final class AIUIAction {
   /// Structured details attached to the action.
   final Map<String, Object?> payload;
 
-  /// Encodes this action for [Responses.create]'s `uiAction` parameter.
-  Map<String, Object?> toJson() => <String, Object?>{
+  /// The action as the agent reads it: what `AgentSessionController.send`'s and
+  /// [Responses.create]'s `uiAction` take.
+  Map<String, Object?> get json => <String, Object?>{
     'v': 1,
     'message_id': messageId,
     'format': format,
     'name': name,
     'payload': deepCopyJson(payload),
   };
+
+  /// The action in a message's custom data, under [customDataKey], for a chat that carries it
+  /// on the person's message.
+  Map<String, Object?> get customData => {customDataKey: json};
 
   @override
   bool operator ==(Object other) =>
@@ -323,7 +231,6 @@ final class AIMessage {
     List<MessagePart> parts = const [],
     List<MessageAttachment> attachments = const [],
     List<AISource> sources = const [],
-    this.uiDocument,
     Map<String, Object?> customData = const {},
     Map<String, String> reasoningByStepId = const {},
     this.turnId,
@@ -365,12 +272,14 @@ final class AIMessage {
        text = _message.text,
        isGenerating = _message.custom['generating'] == true,
        customData = _message.custom,
-       uiDocument = AIUIDocument.fromCustomData(live ?? _message.custom),
-       parts = MessagePart.parseAll([
-         for (final attachment in _message.attachments)
-           if (!_isSourceType(attachment.type))
-             (type: attachment.type, payload: attachment.payload),
-       ]),
+       parts = _withUI(
+         MessagePart.parseAll([
+           for (final attachment in _message.attachments)
+             if (!_isSourceType(attachment.type))
+               (type: attachment.type, payload: attachment.payload),
+         ]),
+         uiPartFromCustomData(live ?? _message.custom),
+       ),
        sources = _parseSources(_message),
        attachments = List<MessageAttachment>.unmodifiable([
          for (final attachment in _message.attachments) ?_shownAttachment(attachment),
@@ -392,8 +301,7 @@ final class AIMessage {
       text = turn.text,
       isGenerating = turn.isGenerating,
       customData = turn.customData,
-      uiDocument = AIUIDocument.fromCustomData(turn.customData),
-      parts = MessagePart.parseAll(turn.steps),
+      parts = _withUI(MessagePart.parseAll(turn.steps), uiPartFromCustomData(turn.customData)),
       sources = const [],
       attachments = const [],
       turnId = null;
@@ -430,7 +338,8 @@ final class AIMessage {
   /// Whether the agent is still streaming content into this message.
   final bool isGenerating;
 
-  /// Ordered AI step parts (reasoning rounds and tool calls).
+  /// The reply's parts in order: its reasoning rounds and tool calls, then the interactive UI it
+  /// wrote ([MessagePart.ui]), if any.
   final List<MessagePart> parts;
 
   /// Media and file attachments carried on the message.
@@ -438,9 +347,6 @@ final class AIMessage {
 
   /// Deduplicated web search and knowledge sources cited by this message.
   final List<AISource> sources;
-
-  /// Optional generated UI document replacing [text] when rendered by a `uiBuilder`.
-  final AIUIDocument? uiDocument;
 
   /// Raw custom data map associated with this message.
   final Map<String, Object?> customData;
@@ -455,12 +361,10 @@ final class AIMessage {
       _directReasoning[step.id];
 
   /// Whether this message has any visible content (text, steps, attachments, UI, or sources).
+  ///
+  /// A UI part counts whether or not a renderer draws it; `replyShows` asks the host.
   bool get hasVisibleContent =>
-      text.trim().isNotEmpty ||
-      parts.isNotEmpty ||
-      attachments.isNotEmpty ||
-      uiDocument != null ||
-      sources.isNotEmpty;
+      text.trim().isNotEmpty || parts.isNotEmpty || attachments.isNotEmpty || sources.isNotEmpty;
 
   @override
   bool operator ==(Object other) {
@@ -483,7 +387,6 @@ final class AIMessage {
         listEquals(other.parts, parts) &&
         listEquals(other.attachments, attachments) &&
         listEquals(other.sources, sources) &&
-        other.uiDocument == uiDocument &&
         deepJsonEquals(other.customData, customData) &&
         mapEquals(other._directReasoning, _directReasoning) &&
         other.turnId == turnId &&
@@ -503,12 +406,14 @@ final class AIMessage {
       Object.hashAll(parts),
       Object.hashAll(attachments),
       Object.hashAll(sources),
-      uiDocument,
       deepJsonHash(customData),
       turnId,
     );
   }
 }
+
+List<MessagePart> _withUI(List<MessagePart> steps, AIUIPart? ui) =>
+    ui == null ? steps : List<MessagePart>.unmodifiable([...steps, MessagePart.ui(ui)]);
 
 bool _isSourceType(String? type) => type == 'ai_source' || type == 'source';
 
