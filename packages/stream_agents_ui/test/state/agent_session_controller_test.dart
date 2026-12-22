@@ -659,7 +659,7 @@ void main() {
       expect(startedCall.name, 'get_weather');
       expect(startedCall.displayTitle, isNull);
       expect(startedCall.status, AIToolCallStatus.running);
-      // On this device's clock, not the router's started_at, as Kotlin and Swift time it.
+      // On this device's clock, not the router's started_at, which runs on another clock.
       final firstSeenStart = live.toolCallStartTimes.value['tc-live-1']!;
       expect(firstSeenStart.isBefore(beforeStart), isFalse);
 
@@ -671,7 +671,7 @@ void main() {
         'status': 'in_progress',
         'progress': 'Fetching forecast...',
       });
-      // What it is doing while it runs, which the views title it by, as Kotlin and Swift do.
+      // What it is doing while it runs, which the views title it by.
       await waitUntil(() => live.activeToolCalls.value.single.progress == 'Fetching forecast...');
       expect(live.activeToolCalls.value.single.displayTitle, isNull);
       expect(live.activeToolCalls.value.single.summary, isNull);
