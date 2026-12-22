@@ -12,24 +12,13 @@ import 'ai_markdown_image_loading.dart';
 import 'ai_message_parts_view.dart';
 import 'ai_reply_actions_view.dart';
 import 'code_block_view.dart';
+import 'generative_ui/ai_ui_host.dart';
 import 'sources_row.dart';
 import 'streaming_message_view.dart';
 import 'user_message_item.dart';
 
-/// Builder slot for rendering a message's generated [AIUIDocument] (e.g. OpenUI or A2UI).
-///
-/// Returning a non-null widget replaces the plain markdown text of the reply with the interactive
-/// UI surface. Returning `null` falls back to rendering the reply's markdown text.
-typedef AIUIBuilder =
-    Widget? Function(
-      BuildContext context,
-      AIUIDocument document,
-      String messageId,
-      Future<void> Function(AIUIAction action) sendAction,
-    );
-
 /// Displays an assistant reply: ordered AI steps ([AIMessagePartsView]), optional generated UI
-/// ([uiBuilder]) or streaming markdown ([StreamingMessageView]), media/audio attachments, cited
+/// ([ui]) or streaming markdown ([StreamingMessageView]), media/audio attachments, cited
 /// sources ([SourcesRow]), and reply actions ([AIReplyActionsView]).
 class AssistantMessageItem extends StatelessWidget {
   /// Creates an [AssistantMessageItem] from an [AIMessage].
@@ -37,7 +26,7 @@ class AssistantMessageItem extends StatelessWidget {
     super.key,
     required this.message,
     this.controller,
-    this.uiBuilder,
+    this.ui,
     this.mathBuilder,
     this.fenceBuilder,
     this.codeHighlighter,
@@ -60,8 +49,12 @@ class AssistantMessageItem extends StatelessWidget {
   /// Optional session controller wiring tool approvals, connector sign-ins, ratings, and UI actions.
   final AgentSessionController? controller;
 
-  /// Optional format-agnostic Generative UI builder.
-  final AIUIBuilder? uiBuilder;
+  /// Optional host that draws the reply's interactive UI ([MessagePart.ui]) with its renderers.
+  /// When it draws nothing, the reply's text shows.
+  ///
+  /// [MessageList] passes it the conversation's messages as they change; an item shown outside
+  /// one draws its UI all the same, and the host keeps the reply's state until it is disposed.
+  final AIUIHost? ui;
 
   /// Optional custom LaTeX renderer forwarded to [StreamingMessageView].
   final MathBuilder? mathBuilder;
@@ -121,15 +114,13 @@ class AssistantMessageItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final doc = message.uiDocument;
+    final uiPart = message.parts.reversed.map((part) => part.ui).nonNulls.firstOrNull;
     Widget? generatedUI;
-    if (doc != null && uiBuilder != null) {
-      generatedUI = uiBuilder!(
-        context,
-        doc,
-        message.id,
-        (action) => controller?.sendUIAction(action) ?? Future<void>.value(),
-      );
+    if (uiPart != null) {
+      if (ui case final host?) {
+        final view = AIUIView(host: host, document: uiPart, messageId: message.id);
+        if (view.canShow) generatedUI = view;
+      }
     }
 
     final effectiveOnRate =
@@ -143,13 +134,16 @@ class AssistantMessageItem extends StatelessWidget {
     );
     final parts = [
       for (final part in message.parts)
-        if (part.toolCall == null || toolCalls.contains(part.toolCall)) part,
+        if (part.ui == null && (part.toolCall == null || toolCalls.contains(part.toolCall))) part,
     ];
 
+    // Once the reply is finished and its answer, its text, attachments or interactive UI, is
+    // written out.
     final showActions =
         showReplyActions &&
         !message.isGenerating &&
-        (message.text.trim().isNotEmpty || generatedUI != null);
+        !(uiPart?.isStreaming ?? false) &&
+        (message.text.trim().isNotEmpty || message.attachments.isNotEmpty || generatedUI != null);
 
     Widget buildActions() {
       Widget actions(AIMessageRating? rating) {

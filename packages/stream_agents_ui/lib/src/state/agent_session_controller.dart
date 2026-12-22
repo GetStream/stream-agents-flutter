@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'package:stream_agents_ui/src/chat/chat.dart';
+
 import 'message_composer_controller.dart';
 
 typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback? onDispose});
@@ -272,7 +273,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// how long it had run by then, on this device's clock.
   ValueListenable<Map<String, DateTime>> get toolCallStartTimes => _toolCallStartTimes;
 
-  /// Whether the user can send a message right now.
+  /// Whether the composer should offer to send now: false while an attached session opens, or
+  /// after it failed to open. [send] still sends then, opening the session first.
   bool get canSend =>
       !_closed && (_isPreview ? !_isOpening.value : (_sessionId == null || _session != null));
 
@@ -402,8 +404,8 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
   /// agent failing to answer, a failed load of older messages, or a new conversation that failed to
-  /// open, which the next send opens again. An existing conversation that failed to open cannot
-  /// send, so its failure stays until [retryOpen].
+  /// open, which the next send opens again. An existing conversation that failed to open keeps its
+  /// failure until it opens, which [retryOpen] or the next [send] tries again.
   bool get canClearError =>
       _sendError != null || _agentFailure != null || _loadOlderError != null || _clearsOpenError;
 
@@ -429,7 +431,13 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Sends [text] with optional [attachments] and [chatOption] to the agent. [uiAction] is what
-  /// the person did in the UI an earlier reply showed, which [text] says in words.
+  /// the person did in the UI an earlier reply showed, such as an [AIUIAction]'s `json`, which
+  /// [text] says in their words, such as its `label`.
+  ///
+  /// The text is sent trimmed, and a question with no text and nothing attached is not sent. The
+  /// question shows at once; a session not open yet, such as an attached one while its history
+  /// loads or one that failed to open, is opened first, and [stop] takes the question back until
+  /// it is asked.
   Future<void> send(
     String text, {
     List<ComposerAttachment> attachments = const [],
@@ -437,13 +445,18 @@ final class AgentSessionController extends ChangeNotifier {
     Map<String, Object?>? uiAction,
     bool isRegenerate = false,
   }) async {
-    if (_closed || _disposed || !canSend) return;
+    if (_closed || _disposed) return;
     final trimmed = text.trim();
-    if (trimmed.isEmpty && attachments.isEmpty && uiAction == null) return;
+    if (trimmed.isEmpty && attachments.isEmpty) {
+      if (uiAction != null) {
+        reportPartIssue(() => "A UI action wasn't sent: it has no label to send as the question.");
+      }
+      return;
+    }
 
     await _send(
       AIRequestContext(
-        text: text,
+        text: trimmed,
         attachments: List<ComposerAttachment>.unmodifiable(attachments),
         chatOption: chatOption,
         uiAction: uiAction,
@@ -453,25 +466,12 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   Future<void> _send(AIRequestContext request) async {
-    if (_closed || _disposed || !canSend) return;
+    if (_closed || _disposed) return;
     if (_isPreview) {
-      await _performPreviewSend(request);
+      if (canSend) await _performPreviewSend(request);
       return;
     }
     await _performSend(request);
-  }
-
-  /// Sends a generated UI [action] as the person's next question: its label, with what they did.
-  /// Waits for a session that is still opening, as an attached one is while its history shows.
-  Future<void> sendUIAction(AIUIAction action) async {
-    if (!canSend && !_isPreview && !_closed && !_disposed) {
-      try {
-        await open();
-      } on Object {
-        return; // Published to [error].
-      }
-    }
-    await send(action.label, uiAction: action.toJson());
   }
 
   /// Stops the reply in flight and cancels any pending send still awaiting [open].
@@ -694,7 +694,7 @@ final class AgentSessionController extends ChangeNotifier {
         audio: reqOptions?.audio,
         maxOutputTokens: reqOptions?.maxOutputTokens,
         reasoningEffort: reqOptions?.reasoningEffort,
-        uiAction: request.uiAction ?? reqOptions?.uiAction,
+        uiAction: request.uiAction,
       );
       if (stops != _stops) {
         await stop();
@@ -1076,7 +1076,8 @@ final class AgentSessionController extends ChangeNotifier {
 
   void _restoreDraft(AIRequestContext request, {List<ComposerAttachment> without = const []}) {
     if (_disposed || _composer.hasContent) return;
-    if (request.isRegenerate) return;
+    // The composer can't carry a UI action, so its label alone would send without it.
+    if (request.isRegenerate || request.uiAction != null) return;
     _restoringDraft = true;
     try {
       _composer.textEditingController.text = request.text;

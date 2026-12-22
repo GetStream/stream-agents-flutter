@@ -4,15 +4,18 @@ How the package is built, tested and released, and what it depends on. Using it 
 
 ## Package areas
 
-Inside `stream_agents_ui` and `stream_agents_voice`, internal areas are strictly separated under
-`lib/src/<area>/` and checked by `tool/check_boundaries.dart`:
+Inside each package, internal areas are strictly separated under `lib/src/<area>/` and checked by
+`tool/check_boundaries.dart`:
 
 | Package & Area | Role |
 | --- | --- |
-| `stream_agents_ui` / `chat` | Reading the conversation's Stream Chat channel with a client of its own on `stream_core` (`ChatConnection`, `ChatChannel`), `AIMessage`, `MessagePart`, `AISource`, `AIUIDocument`, `ComposerAttachment`, `ChatOption`, and `LiveUI` |
+| `stream_agents_ui` / `chat` | Reading the conversation's Stream Chat channel with a client of its own on `stream_core` (`ChatConnection`, `ChatChannel`), `AIMessage`, `MessagePart`, `AISource`, `AIUIPart`, `ComposerAttachment`, `ChatOption`, and `LiveUI` |
 | `stream_agents_ui` / `flutter` | Flutter app-lifecycle + connectivity reconnection (`StreamAgentsFlutter.ensureInitialized()`) and `FileGuestStore` |
 | `stream_agents_ui` / `state` | Unified Flutter state holders (`AgentSessionController`, `AIConversationListController`, `MessageComposerController`) |
-| `stream_agents_ui` / `ui` | Self-contained Material 3 chat UI: `AgentSessionView`, `MessageList`, `MessageComposer`, `AgentSessionBuilder`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`, `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`, `ToolCallsPanel`, `SuggestionsView`, `SourcesRow`, `SessionErrorState`, `OfflineBanner`, `AITheme`, and `AITranslations` |
+| `stream_agents_ui` / `ui` | Self-contained Material 3 chat UI: `AgentSessionView`, `MessageList`, `MessageComposer`, `AgentSessionBuilder`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`, `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`, `ToolCallsPanel`, `SuggestionsView`, `SourcesRow`, `SessionErrorState`, `OfflineBanner`, `AITheme`, and `AITranslations`; in `generative_ui/`, the host of generated UI (`AIUIHost`, `AIUIView`, `AIUIComponent`, `AIUIRenderer`) |
+| `stream_agents_a2ui` | The A2UI 1.0 renderer (`A2UIRenderer`, `A2UICatalog`, `A2UITheme`): a copy of Stream Chat's Flutter A2UI package, drawn with Stream's design system (`stream_core_flutter`); `core` alone uses `a2ui_core`. See its [DEVELOPMENT.md](packages/stream_agents_a2ui/DEVELOPMENT.md) |
+| `stream_agents_openui` | The OpenUI Lang 1.0 renderer (`OpenUIRenderer`, `OpenUILibrary`, `OpenUITheme`): a copy of Stream Chat's Flutter OpenUI package, drawn with Stream's design system (`stream_core_flutter`, `stream_core`); `chart` alone uses `fl_chart` and imports nothing else from the package. See its [DEVELOPMENT.md](packages/stream_agents_openui/DEVELOPMENT.md) |
+| `stream_agents_a2ui_conformance`, `stream_agents_openui_conformance` | Unpublished: the upstream conformance suites, run against the renderers |
 | `stream_agents_voice` / `rtc` | Stream Video call lifecycle (`VoiceSession`), camera capture, smoothed speaker detection, `VoiceAgentState`, `VoicePresence`, and paced `VoiceCaptionTracker` |
 | `stream_agents_voice` / `state` | Unified voice state holder (`VoiceController`) and `session.voice` (`AgentSessionVoice`) handoff |
 | `stream_agents_voice` / `ui` | Drop-in voice screen (`VoiceView`), GLSL visualizers (`VoiceGlow`, `VoiceWave`), headless builder (`VoiceBuilder`), voice theming (`VoiceTheme`), and building blocks (`VoiceIndicator`, `VoiceControls`, `VoiceCameraPreview`, `VoiceCaptions`, `VoiceToolApprovalCard`), and `VoiceTranslations` |
@@ -52,6 +55,11 @@ melos run lint:all
 # Unit and widget tests of all packages, with coverage
 melos run test:all
 
+# Only the A2UI and OpenUI Lang conformance suites (unpublished packages), which also run in
+# test:all
+(cd packages/stream_agents_a2ui_conformance && flutter test --tags conformance)
+(cd packages/stream_agents_openui_conformance && flutter test --tags conformance)
+
 # The apps under examples/ are outside the workspace: resolve, analyze and test them
 melos run analyze:examples
 melos run test:examples
@@ -61,9 +69,15 @@ melos run test:examples
 
 ## Releasing
 
-The three packages release together, at one version.
+The five published packages (`stream_agents_core`, `stream_agents_ui`, `stream_agents_a2ui`,
+`stream_agents_openui` and `stream_agents_voice`) release together, at one version. The two
+conformance packages are tests only and never published.
 
-1. Open a pull request titled `chore(repo): release vX.Y.Z` that raises `version` in all three
+A package that isn't on pub.dev yet is published by hand first, at the release's version, and gets
+automated publishing turned on, before the release is tagged: `release_publish` publishes through
+OIDC, which pub.dev allows only for a package set up for it, and skips a version already published.
+
+1. Open a pull request titled `chore(repo): release vX.Y.Z` that raises `version` in all five
    `pubspec.yaml` files (and the constraints in the root `pubspec.yaml`'s `melos` section), and
    moves each package's `## Upcoming` changelog entries under a `## X.Y.Z` heading.
 2. Once it is merged, `release_tag` tags the merge commit `vX.Y.Z`.

@@ -302,20 +302,12 @@ void main() {
       await tester.pump();
       expect(speech.listens, 1);
 
-      // MessageList invokes uiBuilder for messages with uiDocument and onShare on replies.
+      // MessageList invokes onShare on replies.
       String? sharedText;
       final uiSession = AgentSessionController.preview(
         messages: [
           AIMessage(id: 'u1', role: MessageRole.user, text: 'Show flight card'),
-          AIMessage(
-            id: 'a1',
-            role: MessageRole.assistant,
-            text: 'Here is your flight.',
-            uiDocument: const AIUIDocument(
-              format: AIUIFormat.openUI,
-              content: 'root = Card("Flight")',
-            ),
-          ),
+          AIMessage(id: 'a1', role: MessageRole.assistant, text: 'Here is your flight.'),
         ],
       );
 
@@ -324,7 +316,6 @@ void main() {
           home: Scaffold(
             body: MessageList(
               controller: uiSession,
-              uiBuilder: (_, doc, messageId, _) => Text('GenUI:$messageId:${doc.format}'),
               onShare: (message) => sharedText = message.text,
             ),
           ),
@@ -332,7 +323,6 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('GenUI:a1:openui'), findsOneWidget);
       await tester.tap(find.byTooltip('Share'));
       await tester.pump();
       expect(sharedText, 'Here is your flight.');
