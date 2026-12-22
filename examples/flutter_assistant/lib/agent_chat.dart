@@ -273,9 +273,11 @@ class AgentChat {
   /// written, and never used, is deleted, so it is not left in the list.
   Future<void> close() async {
     _closed = true;
+    // A question on its way keeps the conversation before the channel shows it.
+    final asking = controller.status.value.isBusy;
     // Waits for a session still being opened, so that one is deleted too.
     await controller.close();
-    final unused = _used ? null : _openedId;
+    final unused = _used || asking ? null : _openedId;
     if (unused == null) return;
     _openedId = null;
     try {

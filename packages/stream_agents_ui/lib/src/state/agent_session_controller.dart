@@ -448,7 +448,10 @@ final class AgentSessionController extends ChangeNotifier {
       (final error?, final request?) when error is! UnreadablePhotosException => request,
       _ => null,
     };
-    final stopped = _state is SessionConnectionReady && _sessionFailure != null;
+    // A stopped session stays in hand once a failure to open it again is dismissed.
+    final stopped =
+        (_state is SessionConnectionReady || _state is SessionConnectionIdle) &&
+        _current?.failure.value != null;
     if (_state is SessionConnectionFailed || stopped) {
       if (_isPreview && unsent == null) return _showPreviewOpen();
       // Sending the question that waited opens the session by itself.
@@ -613,7 +616,8 @@ final class AgentSessionController extends ChangeNotifier {
     try {
       session.interrupt();
     } on SocketClosedException {
-      // Reply in flight stopped with the socket.
+      // The router wasn't told, so a reply it keeps writing keeps its stop button.
+      return;
       // ignore: avoid_catching_errors, interrupt reports a session that isn't running this way.
     } on StateError {
       // Session not started or already closed.
@@ -1069,6 +1073,8 @@ final class AgentSessionController extends ChangeNotifier {
           _stoppedReplyId = null;
           _unanswered = false;
           _working = null;
+          // A question waits for its reply only in the conversation it was asked in.
+          if (previous.id != session.id) _awaitingReply = false;
         }
         _hold(session);
         if (previous != null && !identical(previous, session)) {

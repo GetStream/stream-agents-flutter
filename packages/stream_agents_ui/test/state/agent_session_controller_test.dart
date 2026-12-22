@@ -1202,6 +1202,51 @@ void main() {
       await controller.close();
     });
 
+    test('a question waiting for its reply is not carried over to a new conversation', () async {
+      final controller = AgentSessionController.create(createSession: agents.chat);
+      addTearDown(controller.dispose);
+      await controller.open();
+      await controller.createResponse('Where is my order?');
+      final stopped = controller.session!;
+      router.latestSocket.send({
+        'type': 'response_delta',
+        'turn_id': 't1',
+        'text': 'a' * (17 << 20),
+      });
+      await waitUntil(() => stopped.failure.value != null);
+
+      await controller.retry();
+
+      expect(controller.session?.id, isNot(stopped.id));
+      expect(controller.status.value, const ThinkingStatusIdle());
+
+      await controller.close();
+    });
+
+    test('Retry opens a stopped session again after a failed Retry was dismissed', () async {
+      final controller = AgentSessionController.create(createSession: agents.chat);
+      addTearDown(controller.dispose);
+      await waitUntil(() => controller.session?.isConnected.value ?? false);
+      final stopped = controller.session!;
+      router.latestSocket.send({
+        'type': 'response_delta',
+        'turn_id': 't1',
+        'text': 'a' * (17 << 20),
+      });
+      await waitUntil(() => stopped.failure.value != null);
+      router.refuseSockets = true;
+      await controller.retry();
+      controller.clearError();
+      router.refuseSockets = false;
+
+      await controller.retry();
+
+      expect(controller.connection.value, const SessionConnectionReady());
+      expect(controller.session?.failure.value, isNull);
+
+      await controller.close();
+    });
+
     test(
       'the unnamed constructor carries on the same session when Retry replaces a stopped one',
       () async {

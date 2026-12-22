@@ -431,7 +431,7 @@ class AgentSessionView extends StatelessWidget {
                         child: ConstrainedBox(
                           constraints: BoxConstraints(minHeight: constraints.maxHeight),
                           child: SessionErrorState(
-                            error: shown.cause ?? shown,
+                            error: shown.cause ?? ReportedException(message: shown.message),
                             isOffline: shown.isOffline ? true : null,
                             onRetry: _retry,
                           ),
@@ -832,6 +832,18 @@ typedef _Banner = ({
 
 _Banner _bannerOf(AgentSessionController ctrl) {
   final offline = ctrl.isOffline.value;
+  // A stopped session comes first: its Retry also clears what failed on it.
+  if (ctrl.connection.value is! SessionConnectionFailed) {
+    if (ctrl.session?.failure.value case final failure?) {
+      return (
+        error: failure,
+        message: null,
+        offline: offline || isOfflineError(failure),
+        retryable: true,
+        dismissable: ctrl.status.value is ThinkingStatusError,
+      );
+    }
+  }
   if (ctrl.status.value case ThinkingStatusError(:final cause, :final message, :final canRetry)) {
     return (
       error: cause,
@@ -852,15 +864,6 @@ _Banner _bannerOf(AgentSessionController ctrl) {
       offline: offline || failedOffline || isOfflineError(cause),
       retryable: true,
       dismissable: true,
-    );
-  }
-  if (ctrl.session?.failure.value case final failure?) {
-    return (
-      error: failure,
-      message: null,
-      offline: offline || isOfflineError(failure),
-      retryable: true,
-      dismissable: false,
     );
   }
   return (error: null, message: null, offline: offline, retryable: true, dismissable: false);

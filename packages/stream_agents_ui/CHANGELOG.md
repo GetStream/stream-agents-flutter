@@ -122,8 +122,10 @@ Row(
   failed to open, sending the question that waited for it, or whose socket stopped for good, which
   another session from `createSession` replaces; it sends again a question that failed to send, and
   loads again older messages that failed to load. A replacement that carries on the same session,
-  as `agents.sessions.attach(id, start: false)` makes, keeps the conversation, and a new one starts
-  an empty conversation; the unnamed constructor carries on the same session. An error trying again
+  as `agents.sessions.attach(id, start: false)` makes, keeps the conversation and a question still
+  waiting for its reply, and a new one starts an empty conversation; the unnamed constructor carries
+  on the same session. A stopped session is opened again this way also after a failure to open it
+  again was dismissed. An error trying again
   cannot help with (`canRetry` false on `ThinkingStatusError`) is dismissed instead. A Retry tapped
   while one runs waits for it.
 - `AgentSessionController.session` is the session as soon as `createSession` made it, or the one
@@ -239,9 +241,11 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Stop ends the reply at once: `status` is idle and the stop button goes when it is tapped, rather
   than when the reply is marked done, once the session was told to stop. What the agent was doing
   is not shown again until it answers again, fails to, or the person asks again.
-- `AgentSessionView` decides its error banner from `status`, `connection` and the session's
-  `failure`, in that order. A failure to open shown in the banner, as a lazy conversation's or one
-  with messages on screen, offers Dismiss. A failure with no `cause` shows its `message`, and
+- `AgentSessionView` decides its error banner from the session's `failure`, `status` and
+  `connection`, in that order, except that a failure to open the session again comes before the
+  session's `failure`. A failure to open shown in the banner, as a lazy conversation's or one
+  with messages on screen, offers Dismiss, as does a stopped session's banner over an error in
+  `status`. A failure with no `cause` shows its `message`, and
   reaches an `errorBuilder` as a `ReportedException` with it. An error from `status` shows once the
   agent stops thinking or writing, rather than at once.
 - The failure screen shows for any failure to open with nothing on screen, one without a `cause`
