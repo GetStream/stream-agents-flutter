@@ -33,14 +33,22 @@ void main() {
       addTearDown(controller.dispose);
       await controller.open();
       (await router.firstSocket).sendRaw(
-        '{"type":"error","context":"llm","code":"rate_limit_exceeded","error":"too many requests"}',
+        '{"type":"error","context":"llm","code":"rate_limited","error_type":"rate_limited",'
+        '"doc_url":"https://getstream.io/agents/docs/api/errors/#rate_limited",'
+        '"error":"too many requests"}',
       );
       await waitUntil(() => controller.error.value != null);
 
       expect(
         controller.error.value,
         isA<ReportedException>()
-            .having((e) => e.code, 'code', 'rate_limit_exceeded')
+            .having((e) => e.code, 'code', 'rate_limited')
+            .having((e) => e.type, 'type', 'rate_limited')
+            .having(
+              (e) => e.docUrl,
+              'docUrl',
+              'https://getstream.io/agents/docs/api/errors/#rate_limited',
+            )
             .having((e) => e.message, 'message', 'too many requests'),
       );
       expect(controller.canRetry, isFalse);

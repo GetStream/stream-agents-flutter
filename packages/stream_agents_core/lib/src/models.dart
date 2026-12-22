@@ -566,9 +566,11 @@ final class SessionOptions {
 
   /// Where a sign-in the conversation asks for goes back to. Name the app's own scheme in
   /// reverse domain form, such as `com.example.app:/connected`, and the router hands the
-  /// browser back to the app. It is kept with the session, so a conversation carried on later
-  /// goes back there too. Null sends the sign-in back to the dashboard, which a phone cannot
-  /// open.
+  /// browser back to the app. Your backend lists the URLs a device may send in
+  /// `allowed_return_urls` of the app policy; one it doesn't list refuses the session with a 400
+  /// `validation_failed`. It is kept with the session, so a conversation carried on later goes
+  /// back there too, while the policy still lists it. Null sends the sign-in back to the
+  /// dashboard, which a phone cannot open.
   final String? returnUrl;
 
   /// Has the agent remember the signed-in user: what it learned about them before is recalled
