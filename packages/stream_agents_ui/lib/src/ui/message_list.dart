@@ -77,7 +77,7 @@ class MessageList extends StatefulWidget {
     this.actions = const {MessageListAction.rate},
     this.footer,
     this.emptyContent,
-    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 16),
+    this.padding = const EdgeInsets.all(16),
     this.scrollController,
   });
 
@@ -548,7 +548,7 @@ class _MessageListState extends State<MessageList> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
+            spacing: 16,
             children: [
               if (turn.user case final userMsg?)
                 _cachedUserMessage(context, userMsg, isPending: turn.isPending),
@@ -568,7 +568,7 @@ class _MessageListState extends State<MessageList> {
         return cached.widget;
       }
 
-      final built = turnView(bottom: 20);
+      final built = turnView(bottom: 24);
       _turnCache[turn.id] = (
         user: turn.user,
         replies: List<AIMessage>.of(turn.replies),

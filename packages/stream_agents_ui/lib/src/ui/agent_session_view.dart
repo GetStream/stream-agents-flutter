@@ -84,7 +84,7 @@ class AgentSessionView extends StatelessWidget {
     this.showToolCalls = true,
     this.showReplyActions = true,
     this.actions = const {MessageListAction.rate},
-    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 16),
+    this.padding = const EdgeInsets.all(16),
     this.onAttachmentTap,
     this.onTapLink,
   });
