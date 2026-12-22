@@ -89,7 +89,8 @@ class SuggestionCardDeck extends StatefulWidget {
   State<SuggestionCardDeck> createState() => _SuggestionCardDeckState();
 }
 
-// SwiftUI-style springs, by response and damping ratio.
+// A spring for a unit mass, given by its response (the seconds one undamped swing takes) and its
+// damping ratio (1 settles without a bounce, less overshoots).
 SpringDescription _spring(double response, double dampingRatio) => SpringDescription(
   mass: 1,
   stiffness: math.pow(2 * math.pi / response, 2).toDouble(),

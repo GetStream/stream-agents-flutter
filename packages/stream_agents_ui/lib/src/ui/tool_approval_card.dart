@@ -55,8 +55,8 @@ class ToolApprovalCard extends StatelessWidget {
   /// Approval payload when constructed directly.
   final AIToolApproval? approval;
 
-  /// The tool's name, shown as the title when [AIToolApproval.title] is omitted, as Swift and
-  /// Kotlin do. Without either, the title is [AITranslations.approveAction].
+  /// The tool's name, shown as the title when [AIToolApproval.title] is omitted. Without either,
+  /// the title is [AITranslations.approveAction].
   ///
   /// [ToolApprovalCard.fromRequest] names the tool by its call instead.
   final String? toolName;

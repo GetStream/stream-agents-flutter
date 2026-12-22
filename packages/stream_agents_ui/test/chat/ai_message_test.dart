@@ -59,7 +59,7 @@ void main() {
         const AIToolCallPart(id: 'done', name: 'weather', status: AIToolCallStatus.completed),
         const AIToolCallPart(id: 'broke', name: 'stocks', status: AIToolCallStatus.failed),
         const AIToolCallPart(id: 'asking', name: 'mail', status: AIToolCallStatus.awaitingApproval),
-        // A status this SDK does not know reads as not over, as in Kotlin and Swift.
+        // A status this SDK does not know, such as one the router adds later, reads as not over.
         const AIToolCallPart(id: 'queued', name: 'fax', status: AIToolCallStatus('queued')),
         AIToolCallPart.fromJson(const {
           'id': 'expired',
@@ -73,7 +73,7 @@ void main() {
           },
         }, id: 'expired'),
       ];
-      expect(reply[3].isRunning, isTrue, reason: 'its timer goes on, as in Kotlin and Swift');
+      expect(reply[3].isRunning, isTrue, reason: 'an unknown status keeps its timer going');
       List<String> ids(List<AIToolCallPart> calls) => [for (final call in calls) call.id];
       expect(ids(AIToolCallPart.shown(reply, saying: ' \n')), [
         'done',
