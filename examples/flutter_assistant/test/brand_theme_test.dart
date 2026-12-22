@@ -7,8 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart';
-import 'package:stream_chat_flutter_ai_openui/stream_chat_flutter_ai_openui.dart';
+import 'package:stream_agents_voice/stream_agents_voice.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 
 import 'support/ui_message.dart';
 
@@ -89,7 +89,7 @@ root = RestaurantCard("Kaneo", "Macedonian Grill", 4.9, "\$\$\$")
           theme: ThemeData(extensions: [StreamTheme.light()]),
           home: Scaffold(
             body: BrandThemeScope(
-              child: AIUIView(host: host, document: reply.uiDocument, messageId: reply.id),
+              child: AIUIView(host: host, document: reply.uiPart, messageId: reply.id),
             ),
           ),
         ),
