@@ -1,9 +1,14 @@
+import 'dart:io';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/suggestion_card_deck_morph.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
+
+import '../support/fake_router.dart';
 
 const cards = [
   SuggestionCard(
@@ -80,6 +85,28 @@ void main() {
     expect(picked, [cards[1]]);
   });
 
+  testWidgets('a picked card stays until the list is pulled down to fold it', (tester) async {
+    final picked = <SuggestionCard>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SuggestionCardDeck(cards: cards, onSelect: picked.add),
+        ),
+      ),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Summarize inbox'));
+    await tester.pumpAndSettle();
+    expect(picked, [cards[1]]);
+    expect(find.text('Summarize inbox').hitTestable(), findsNothing);
+
+    await tester.fling(find.byType(SuggestionCardDeck), const Offset(0, 500), 2000);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
+  });
+
   testWidgets('a screen reader opens the stack, and its controller closes it', (tester) async {
     final semantics = tester.ensureSemantics();
     final controller = ExpansibleController();
@@ -126,7 +153,7 @@ void main() {
     expect(controller.isExpanded, isFalse);
   });
 
-  testWidgets('in AgentSessionView, a card sends its prompt and gives way to the conversation', (
+  testWidgets('in AgentSessionView, a card fills the composer until the deck closes', (
     tester,
   ) async {
     final sent = <String>[];
@@ -155,12 +182,124 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Show suggestions'));
     await tester.pumpAndSettle();
-    expect(controller.isExpanded, isTrue);
     await tester.tap(find.text('Summarize inbox'));
     await tester.pumpAndSettle();
+    expect(preview.composer.text, 'Catch me up on my inbox');
+    expect(
+      FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<MessageComposer>(),
+      isNotNull,
+    );
+    expect(controller.isExpanded, isTrue);
+    expect(sent, isEmpty);
 
-    expect(sent, ['Catch me up on my inbox']);
+    await tester.fling(find.byType(SuggestionCardDeck), const Offset(0, 500), 2000);
+    await tester.pumpAndSettle();
+    expect(controller.isExpanded, isFalse);
+    expect(preview.composer.text, isEmpty);
+
+    controller.expand();
+    await preview.send('Catch me up on my inbox');
+    await tester.pumpAndSettle();
     expect(controller.isExpanded, isFalse);
     expect(find.byType(SuggestionCardDeck), findsNothing);
   });
+
+  testWidgets('in AgentSessionView, a changed prompt stays when the deck closes', (tester) async {
+    final preview = AgentSessionController.preview(onSend: (_) async => 'On it.');
+    addTearDown(preview.dispose);
+    final controller = ExpansibleController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentSessionView(
+            controller: preview,
+            suggestionCards: cards,
+            suggestionCardsController: controller,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Summarize inbox'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Catch me up on my work inbox');
+    controller.collapse();
+    await tester.pumpAndSettle();
+
+    expect(preview.composer.text, 'Catch me up on my work inbox');
+  });
+
+  testWidgets('in AgentSessionView, a focused composer hides the cards only under a keyboard', (
+    tester,
+  ) async {
+    final preview = AgentSessionController.preview(onSend: (_) async => 'On it.');
+    addTearDown(preview.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentSessionView(controller: preview, suggestionCards: cards),
+        ),
+      ),
+    );
+
+    await tester.showKeyboard(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
+
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Show suggestions'), findsNothing);
+  });
+
+  testWidgets(
+    'in AgentSessionView, a picked card whose conversation fails to open folds the deck',
+    (tester) async {
+      final overrides = HttpOverrides.current;
+      addTearDown(() => HttpOverrides.global = overrides);
+      HttpOverrides.global = null;
+      late FakeTestRouter router;
+      late StreamAgents agents;
+      late AgentSessionController preview;
+      await tester.runAsync(() async {
+        router = await FakeTestRouter.start();
+        agents = StreamAgents(url: router.url, customerId: 'acme')
+          ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+        preview = AgentSessionController(agents: agents, lazy: true);
+      });
+      addTearDown(agents.close);
+      addTearDown(() => tester.runAsync(router.close));
+      addTearDown(preview.dispose);
+      final controller = ExpansibleController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AgentSessionView(
+              controller: preview,
+              suggestionCards: cards,
+              suggestionCardsController: controller,
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Show suggestions'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(router.close);
+      await tester.tap(find.text('Summarize inbox'));
+      await pumpUntil(tester, () => preview.error.value != null);
+      await tester.pumpAndSettle();
+
+      expect(controller.isExpanded, isFalse);
+      expect(preview.composer.text, 'Catch me up on my inbox');
+    },
+  );
 }
