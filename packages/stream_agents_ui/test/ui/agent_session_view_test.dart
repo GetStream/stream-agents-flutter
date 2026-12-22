@@ -1078,6 +1078,35 @@ void main() {
       await dispose(tester, controller);
     });
 
+    testWidgets('a session that stopped shows its Retry over the agent failing to answer', (
+      tester,
+    ) async {
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        controller = AgentSessionController.create(createSession: agents.chat);
+        await controller.open();
+      });
+      await show(tester, controller);
+
+      await tester.runAsync(() async {
+        router.latestSocket.sendRaw('{"type":"error","context":"llm","error":"too many requests"}');
+      });
+      await pumpUntil(tester, () => controller.status.value is ThinkingStatusError);
+      await tester.runAsync(() async {
+        router.latestSocket.send({
+          'type': 'response_delta',
+          'turn_id': 't1',
+          'text': 'a' * (17 * 1024 * 1024),
+        });
+      });
+      await pumpUntil(tester, () => controller.session?.failure.value != null);
+      await tester.pump();
+
+      expect(find.text('Retry'), findsOneWidget);
+
+      await dispose(tester, controller);
+    });
+
     testWidgets('a session that stopped after it opened shows above the composer, and Retry opens '
         'another', (tester) async {
       late AgentSessionController controller;

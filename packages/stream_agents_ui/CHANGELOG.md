@@ -244,8 +244,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionView` decides its error banner from the session's `failure`, `status` and
   `connection`, in that order, except that a failure to open the session again comes before the
   session's `failure`. A failure to open shown in the banner, as a lazy conversation's or one
-  with messages on screen, offers Dismiss, as does a stopped session's banner over an error in
-  `status`. A failure with no `cause` shows its `message`, and
+  with messages on screen, offers Dismiss. A failure with no `cause` shows its `message`, and
   reaches an `errorBuilder` as a `ReportedException` with it. An error from `status` shows once the
   agent stops thinking or writing, rather than at once.
 - The failure screen shows for any failure to open with nothing on screen, one without a `cause`

@@ -404,7 +404,9 @@ class AgentSessionView extends StatelessWidget {
               failed: failed,
               offline: failed != null && ctrl.isOffline.value,
               deck: suggestionCards.isNotEmpty && !hasMessages,
-              reopening: hasMessages && ctrl.connection.value is SessionConnectionConnecting,
+              reopening:
+                  ctrl.messages.value.isNotEmpty &&
+                  ctrl.connection.value is SessionConnectionConnecting,
             );
           },
           child: messageList,
@@ -819,9 +821,9 @@ class _DefaultConversationFooter extends StatelessWidget {
   }
 }
 
-// What the error banner over the composer shows, in this order: a question, the answer or older
-// messages that failed; a failure to open shown inline; the session's socket stopped for good; or
-// no network.
+// What the error banner over the composer shows, in this order: the session's socket stopped for
+// good, unless a failure to open it again shows; a question, the answer or older messages that
+// failed; a failure to open shown inline; or no network.
 typedef _Banner = ({
   AgentsException? error,
   String? message,
@@ -832,7 +834,7 @@ typedef _Banner = ({
 
 _Banner _bannerOf(AgentSessionController ctrl) {
   final offline = ctrl.isOffline.value;
-  // A stopped session comes first: its Retry also clears what failed on it.
+  // A stopped session comes first, as Retry opens it again before anything else.
   if (ctrl.connection.value is! SessionConnectionFailed) {
     if (ctrl.session?.failure.value case final failure?) {
       return (
@@ -840,7 +842,7 @@ _Banner _bannerOf(AgentSessionController ctrl) {
         message: null,
         offline: offline || isOfflineError(failure),
         retryable: true,
-        dismissable: ctrl.status.value is ThinkingStatusError,
+        dismissable: false,
       );
     }
   }

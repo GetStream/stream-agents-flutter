@@ -1050,9 +1050,6 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   Future<AgentSession> _doOpen() async {
-    // An earlier attempt's history, kept while it failed, gives way to this attempt's.
-    _channelSync?.disconnect();
-    _channelSync = null;
     _state = const SessionConnectionConnecting();
     _syncOpening();
 
@@ -1073,8 +1070,11 @@ final class AgentSessionController extends ChangeNotifier {
           _stoppedReplyId = null;
           _unanswered = false;
           _working = null;
-          // A question waits for its reply only in the conversation it was asked in.
-          if (previous.id != session.id) _awaitingReply = false;
+          if (previous.id != session.id) {
+            // A new conversation: only a question asked while it opened waits for its reply here.
+            _awaitingReply = _pendingMessage.value != null && _sendError == null;
+            _messageCountAtSubmit = 0;
+          }
         }
         _hold(session);
         if (previous != null && !identical(previous, session)) {
@@ -1093,6 +1093,10 @@ final class AgentSessionController extends ChangeNotifier {
               'the session to open has stopped: it was closed, detached or ended',
             );
       }
+      // An earlier attempt's history, kept while it failed, gives way to this attempt's. Kept too
+      // when this attempt fails before it has a session to open.
+      _channelSync?.disconnect();
+      _channelSync = null;
 
       if (_closed) throw const AIConversationCancelledException();
 
