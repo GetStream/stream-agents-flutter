@@ -450,7 +450,9 @@ final class AgentSessionController extends ChangeNotifier {
     await send(action.label, uiAction: action.toJson());
   }
 
-  /// Stops the reply in flight and cancels any pending send still awaiting [open].
+  /// Stops the reply in flight and cancels any pending send still awaiting [open]. A question it
+  /// cancels goes back into the composer if that is empty, also when the session then fails to
+  /// open, and [retry] then opens the session again without sending it.
   Future<void> stop() async {
     if (_disposed) return;
     _stops += 1;
@@ -675,7 +677,12 @@ final class AgentSessionController extends ChangeNotifier {
     } on Object catch (error) {
       _awaitingReply = false;
       if (!_closed && !_disposed) {
-        _sendError = reportingFailure(error);
+        // A stopped question isn't a failed send, so [retry] only opens the session again.
+        if (stops == _stops) {
+          _sendError = reportingFailure(error);
+        } else {
+          _restoreDraft(request);
+        }
         _syncDerivedState();
       }
     }

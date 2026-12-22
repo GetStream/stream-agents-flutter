@@ -155,7 +155,8 @@ class AgentSessionView extends StatelessWidget {
   /// safe area. A new lazy conversation keeps the composer instead.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional builder displayed when the session fails to open with no messages yet.
+  /// Optional builder displayed when the session fails to open with nothing in it and nothing sent
+  /// yet.
   ///
   /// It fills the screen below the top bar and header in place of the composer, clear of the bottom
   /// safe area. A new lazy conversation shows the failure in the error banner instead.
@@ -282,6 +283,7 @@ class AgentSessionView extends StatelessWidget {
         activeError != null &&
         ctrl.messages.value.isEmpty &&
         ctrl.pendingMessage.value == null &&
+        !ctrl.hasSent &&
         !ctrl.isOpening.value;
     return canShowConnectionFailed &&
         (connectionFailedBuilder != null ||
