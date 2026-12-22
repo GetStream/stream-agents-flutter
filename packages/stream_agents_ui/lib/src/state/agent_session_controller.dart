@@ -1097,6 +1097,7 @@ final class AgentSessionController extends ChangeNotifier {
       // when this attempt fails before it has a session to open.
       _channelSync?.disconnect();
       _channelSync = null;
+      _syncOpening();
 
       if (_closed) throw const AIConversationCancelledException();
 
