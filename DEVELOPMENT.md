@@ -82,19 +82,24 @@ conformance packages are tests only and never published.
    `.claude/skills` does all of this and opens the pull request. Squash-merge it: `release_tag`
    reads the version from the commit at the tip of `main`.
 2. Once it is merged, `release_tag` tags the squashed commit `vX.Y.Z`.
-3. The tag starts `release_publish`, which checks that every package is at that version, waits
-   for approval in the `pub.dev` environment, publishes the packages to pub.dev in dependency
+3. The tag starts `release_publish`, which waits for approval in the `pub.dev` environment, checks
+   that every package is at that version, publishes the packages to pub.dev in dependency
    order, skipping a version already there, and creates the GitHub release, with each package's
    CycloneDX SBOM attached when writing them succeeds.
 
 `release_publish` publishes through OIDC, which pub.dev allows only for a package that is already
 on pub.dev and has automated publishing turned on, from `GetStream/stream-agents-flutter` with the
-tag pattern `v{{version}}` and the `pub.dev` environment required. A package's first release
+tag pattern `v{{version}}`, the `pub.dev` environment required, and publishing from
+`workflow_dispatch` events turned on, for the run started by hand below. A package's first release
 therefore fails in that run, while the other packages still publish. Publish each such package by
 hand from the tag with `flutter pub publish`, move it to the `getstream.io` publisher, turn on
 automated publishing, and re-run the failed job to create the release. Past GitHub's re-run window,
 start `release_publish` by hand on the tag (`gh workflow run release_publish.yml --ref vX.Y.Z`):
 the `pub.dev` environment deploys only `v*` tags.
+
+A package that fails to publish doesn't stop the packages after it, not even the ones that depend on
+it. If `stream_agents_core` or `stream_agents_ui` fails, fix it and re-run at once: the packages
+that depend on it are already live, needing a version that isn't.
 
 ### Files from GetStream/Agents
 

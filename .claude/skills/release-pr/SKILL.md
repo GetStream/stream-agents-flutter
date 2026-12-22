@@ -181,8 +181,8 @@ stashing uncommitted work, no force-pulling, no killing processes).
 - **Every publishable package is on pub.dev**: `curl -s -o /dev/null -w '%{http_code}\n'
   https://pub.dev/api/packages/<package>`. A `404` doesn't stop the release, but tell the user now: pub.dev
   publishes over OIDC only a package that already exists, so `release_publish.yml` fails on it. They then
-  publish it by hand from the tag, move it to the `getstream.io` publisher, turn on automated publishing and
-  re-run the job (`DEVELOPMENT.md`, "Releasing").
+  publish it by hand from the tag, move it to the `getstream.io` publisher, turn on automated publishing, with
+  publishing from `workflow_dispatch` events too, and re-run the job (`DEVELOPMENT.md`, "Releasing").
 
 ## Steps
 
@@ -290,8 +290,8 @@ git commit -m "chore(repo): release v<version>"
 local artifacts into the release commit. If a release ever needs a genuinely new tracked file, add it by path.
 
 Single commit. **The message format is load-bearing** — `release_tag.yml` parses `vX.Y.Z` out of it, and gates
-on the tip commit of `main`, so the PR must be **squash-merged**. A merge commit would leave
-`Merge pull request #…` at the tip and the tag job would silently never fire.
+on the tip commit of `main`, so the PR must be **squash-merged**. Rebase-merging a PR of more than one commit
+would leave another commit at the tip, and the tag job would silently never fire.
 
 `melos run lint:pub` is deliberately **not** in this step: it shells out to `pub publish --dry-run`, which
 fails any dirty tree with "N checked-in files are modified in git". It can only pass once the release commit
@@ -362,11 +362,15 @@ from pub.dev.
 ## After merge (FYI)
 
 `release_tag.yml` extracts `vX.Y.Z` from the tip commit and pushes the tag with the CI bot's app token.
-`release_publish.yml` fires on that tag push, checks that every package is at the tag's version, runs
-`melos run lint:pub` then `melos run release:pub` (OIDC), and creates the GitHub Release with generated notes.
-`--no-published` makes a re-run against a version already live on pub.dev a clean no-op. Past GitHub's re-run
-window, start `release_publish.yml` by hand **on the tag** (`gh workflow run release_publish.yml --ref
-v<version>`). On a branch the `pub.dev` environment refuses it, since it deploys only `v*` tags.
+`release_publish.yml` fires on that tag push, waits for approval in the `pub.dev` environment, checks that
+every package is at the tag's version, runs `melos run lint:pub` then `melos run release:pub` (OIDC), and
+creates the GitHub Release with generated notes. A package that fails to publish doesn't stop its dependents:
+if `stream_agents_core` or `stream_agents_ui` fails, fix it and re-run at once, since its dependents are
+already live. `--no-published` makes a re-run against a version already live on pub.dev a clean no-op. Past
+GitHub's re-run window, start `release_publish.yml` by hand **on the tag** (`gh workflow run
+release_publish.yml --ref v<version>`); pub.dev accepts that run's uploads only for a package with publishing
+from `workflow_dispatch` events turned on. On a branch the `pub.dev` environment refuses it, since it deploys
+only `v*` tags.
 
 ## Don't
 
