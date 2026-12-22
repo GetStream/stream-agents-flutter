@@ -62,3 +62,24 @@ func tokenUser(authorization string) string {
 	}
 	return claims.UserID
 }
+
+// Each UI format teaches the agent from its own instructions file, and a format the app may not
+// ask for reads no file, whatever its name points at.
+func TestUIInstructionsComeFromTheFormatsOwnFile(t *testing.T) {
+	for id, ui := range uiFormats {
+		got, err := uiInstructionsFor("..", id)
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		if !strings.HasPrefix(got, uiHeading(ui.name)+"\n\n") || len(got) <= len(uiHeading(ui.name))+2 {
+			t.Errorf("%s: instructions start %q", id, got[:min(len(got), 60)])
+		}
+	}
+	if got, err := uiInstructionsFor("..", markdown); err != nil || got != "" {
+		t.Errorf("markdown: got %q, %v; want no instructions", got, err)
+	}
+	// "." would name the agent's own instructions.md, one directory up from a format's.
+	if _, err := uiInstructionsFor("..", "."); err == nil {
+		t.Error("a format outside the list read a file")
+	}
+}

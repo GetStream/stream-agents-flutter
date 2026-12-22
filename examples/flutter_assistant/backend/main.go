@@ -60,9 +60,20 @@ const gmail = "gmail"
 // markdown is the reply format with no UI, which every client shows.
 const markdown = "markdown"
 
-// uiFormats are the formats the agent can write a reply's UI in, by what each is called in the
-// heading that adds what teaches it to the agent's instructions.
-var uiFormats = map[string]string{"a2ui": "A2UI", "openui": "OpenUI"}
+// uiFormat is a format the agent can write a reply's UI in: what it is called in the heading that
+// adds what teaches it to the agent's instructions, and the file under the directory that holds
+// what teaches it.
+type uiFormat struct {
+	name         string
+	instructions string
+}
+
+// uiFormats are the formats the agent can write a reply's UI in, by the id the app asks for. The
+// file read for one comes from here, never from the request.
+var uiFormats = map[string]uiFormat{
+	"a2ui":   {name: "A2UI", instructions: "a2ui/instructions.md"},
+	"openui": {name: "OpenUI", instructions: "openui/instructions.md"},
+}
 
 func main() {
 	addr := flag.String("addr", ":8098", "where to listen")
@@ -261,8 +272,8 @@ func replyFormat(agent *agents.Agent) http.HandlerFunc {
 			return
 		}
 		format := markdown
-		for id, name := range uiFormats {
-			if config.UiInstructions != nil && strings.HasPrefix(*config.UiInstructions, uiHeading(name)+"\n") {
+		for id, ui := range uiFormats {
+			if config.UiInstructions != nil && strings.HasPrefix(*config.UiInstructions, uiHeading(ui.name)+"\n") {
 				format = id
 			}
 		}
@@ -277,7 +288,7 @@ func setReplyFormat(agent *agents.Agent, dir string) http.HandlerFunc {
 		var asked struct {
 			Format string `json:"format"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&asked); err != nil || (asked.Format != markdown && uiFormats[asked.Format] == "") {
+		if err := json.NewDecoder(r.Body).Decode(&asked); err != nil || (asked.Format != markdown && uiFormats[asked.Format] == (uiFormat{})) {
 			http.Error(w, "a format is required: markdown, a2ui or openui", http.StatusBadRequest)
 			return
 		}
@@ -313,11 +324,15 @@ func uiInstructionsFor(dir, format string) (string, error) {
 	if format == markdown {
 		return "", nil
 	}
-	ui, err := os.ReadFile(filepath.Join(dir, format, "instructions.md"))
+	ui, ok := uiFormats[format]
+	if !ok {
+		return "", fmt.Errorf("no UI format %q", format)
+	}
+	written, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(ui.instructions)))
 	if err != nil {
 		return "", err
 	}
-	return uiHeading(uiFormats[format]) + "\n\n" + string(ui), nil
+	return uiHeading(ui.name) + "\n\n" + string(written), nil
 }
 
 // uiHeading introduces what teaches the agent a UI format, and is how its UI instructions say
