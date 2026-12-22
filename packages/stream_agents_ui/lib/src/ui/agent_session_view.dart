@@ -717,9 +717,6 @@ class _DefaultConversationFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final retryAuth = controller.hasSignInHandler
-        ? (AIToolCallPart call) => unawaited(controller.retryToolAuthorization(call))
-        : null;
     return _SessionSelector<
       ({List<AIToolCallPart> calls, AIAgentActivity? activity, bool thinking})
     >(
@@ -750,21 +747,13 @@ class _DefaultConversationFooter extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ToolCallsPanel(
-                toolCalls: state.calls,
-                padding: const EdgeInsets.only(bottom: 8),
-                onRetryAuthorization: retryAuth,
-              ),
+              ToolCallsPanel(toolCalls: state.calls, padding: const EdgeInsets.only(bottom: 8)),
               AITypingIndicatorView(text: typingText),
             ],
           );
         }
         if (hasCalls) {
-          return ToolCallsPanel(
-            toolCalls: state.calls,
-            padding: EdgeInsets.zero,
-            onRetryAuthorization: retryAuth,
-          );
+          return ToolCallsPanel(toolCalls: state.calls, padding: EdgeInsets.zero);
         }
         if (typingText != null) {
           return AITypingIndicatorView(text: typingText);
