@@ -43,6 +43,27 @@ func TestGmailCallsNameTheUser(t *testing.T) {
 	}
 }
 
+// Catches a send the hosted router refuses: with a key and secret, the router takes a request
+// only with the key in its query, as it is on the SDK's own calls.
+func TestGmailSendCarriesTheAPIKey(t *testing.T) {
+	var key string
+	router := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key = r.URL.Query().Get("api_key")
+		_, _ = w.Write([]byte(`{"id":"m1"}`))
+	}))
+	defer router.Close()
+	t.Setenv("STREAM_ACCELERATION_URL", router.URL)
+	t.Setenv("STREAM_API_KEY", "key")
+	t.Setenv("STREAM_API_SECRET", "secret")
+
+	if _, err := proxy(t.Context(), "anya", "c1", "gmail/v1/users/me/messages/send", map[string]string{"raw": "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if key != "key" {
+		t.Errorf("the send carried api_key %q, want key", key)
+	}
+}
+
 // tokenUser is the user_id claim of a bearer token, which names the user a backend acts for.
 // A local router's token is unsigned, so it is read without checking a signature.
 func tokenUser(authorization string) string {

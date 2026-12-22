@@ -36,6 +36,7 @@ import (
 	"mime"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -222,6 +223,12 @@ func proxy(ctx context.Context, user, connection, path string, body any) ([]byte
 		resolved.URL+"/v1/agents/connections/"+connection+"/proxy/"+path, bytes.NewReader(encoded))
 	if err != nil {
 		return nil, err
+	}
+	// The SDK's own calls add the key to the query, not to Credentials, and the hosted router
+	// refuses a request without it. The SDK's generated proxy call would escape the path's
+	// slashes, which the router refuses, so the request is built here.
+	if resolved.Authenticate && resolved.APIKey != "" {
+		request.URL.RawQuery = url.Values{stream.APIKeyParam: {resolved.APIKey}}.Encode()
 	}
 	request.Header = credentials
 	request.Header.Set("Content-Type", "application/json")
