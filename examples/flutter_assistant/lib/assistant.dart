@@ -5,24 +5,22 @@ import 'package:stream_agents_voice/stream_agents_voice.dart';
 
 import 'device_tools.dart';
 
-/// Where the router is, where the token backend is, and who this phone is.
+/// Which Stream app this is, where the token backend is, and who this phone is.
 ///
-/// There is no sign-in. A local router runs in the mode where it trusts the customer and user
-/// ids it is given, `ROUTER_AUTH_MODE=proxy`, so these constants are the whole configuration.
-/// Stream's hosted router is reached by the key and the same token instead, with no customer
-/// id: `--dart-define=CUSTOMER_ID=` and its address as `ROUTER_URL`.
+/// The agent runs on Stream's hosted router, which the app reaches with the Stream app's API
+/// key and a user token its backend signs. There is no sign-in: the backend signs a token for
+/// whichever user the phone names, so these constants are the whole configuration.
 abstract final class Assistant {
-  /// Where the router is: by default the phone's own localhost, which the iOS simulator shares
-  /// with the Mac and which `adb reverse tcp:8080 tcp:8080` hands on to it from an Android
-  /// phone or emulator.
-  ///
-  /// To reach the Mac over the network instead, pass its address:
-  /// `--dart-define=ROUTER_URL=http://192.168.1.20:8080`.
-  static final routerUrl = Uri.parse(
-    const String.fromEnvironment('ROUTER_URL', defaultValue: 'http://localhost:8080'),
-  );
+  /// A router of your own to use instead of Stream's hosted one, from
+  /// `--dart-define=ROUTER_URL=...`, or null for the hosted router.
+  static final Uri? routerUrl = const String.fromEnvironment('ROUTER_URL').isEmpty
+      ? null
+      : Uri.parse(const String.fromEnvironment('ROUTER_URL'));
 
-  /// Where swift_assistant's backend, `go run ./backend`, is.
+  /// Where this app's backend, `go run ./backend`, is: by default the phone's own localhost,
+  /// which the iOS simulator shares with the Mac and which `adb reverse tcp:8098 tcp:8098` hands
+  /// on to it from an Android phone or emulator. On a device, pass the Mac's address on the
+  /// network: `--dart-define=BACKEND_URL=http://192.168.1.20:8098`.
   ///
   /// A phone holds no secret to sign a Stream token with and may not reach its person's Gmail
   /// connection on the router, so it asks this.
@@ -30,21 +28,18 @@ abstract final class Assistant {
     const String.fromEnvironment('BACKEND_URL', defaultValue: 'http://localhost:8098'),
   );
 
-  /// The customer swift_assistant's `go run ./configure` stored the agent under, on a local
-  /// router.
-  ///
-  /// Empty for Stream's hosted router, which knows the customer from the key and the token.
-  static const customerId = String.fromEnvironment('CUSTOMER_ID', defaultValue: 'examples');
+  /// The customer a router of your own stored the agent under, from
+  /// `--dart-define=CUSTOMER_ID=...`. Empty for Stream's hosted router, which knows the customer
+  /// from the key and the token.
+  static const customerId = String.fromEnvironment('CUSTOMER_ID');
 
-  /// The `STREAM_API_KEY` the router runs with, passed as `--dart-define=STREAM_API_KEY=...`.
-  ///
-  /// The conversations' channels and calls are in that Stream app.
+  /// The `STREAM_API_KEY` of the Stream app `go run ./configure` stored the agent in, passed as
+  /// `--dart-define=STREAM_API_KEY=...`. The conversations' channels and calls are in that app
+  /// too.
   static const streamApiKey = String.fromEnvironment('STREAM_API_KEY');
 
-  /// The agent swift_assistant's `go run ./configure` stored, by the name in its `agent.yaml`.
-  ///
-  /// The iOS and Android apps talk to it too.
-  static const agentName = 'swift_assistant';
+  /// The agent `go run ./configure` stored, by the name in `agent.yaml`.
+  static const agentName = 'flutter_assistant';
 
   /// The scheme the router sends a sign-in back to, once the person has answered the provider
   /// an agent's tool needs, such as Linear or Gmail.
@@ -55,8 +50,7 @@ abstract final class Assistant {
   /// Where the sign-ins a conversation asks for go back to, kept with its session.
   static const returnUrl = '$callbackScheme:/connected';
 
-  /// Who this phone is: the same person as the iOS and Android apps, so all three list the
-  /// same conversations.
+  /// Who this phone is. Every conversation listed is theirs.
   static const userId = 'juno-owner';
   static const userName = 'Alex';
 

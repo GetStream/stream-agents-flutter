@@ -4,6 +4,7 @@ import 'package:flutter_assistant/agent_chat.dart';
 import 'package:flutter_assistant/brand_theme.dart';
 import 'package:flutter_assistant/trip_components.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart';
 import 'package:stream_chat_flutter_ai_openui/stream_chat_flutter_ai_openui.dart';
 
@@ -16,6 +17,8 @@ void main() {
   });
 
   group('SeatSelectorComponent', () {
+    // The chats here never open a session, so nothing reaches this router.
+    final agents = StreamAgents(url: Uri.parse('http://localhost:1'), customerId: 'test');
     const offered = '''
 root = SeatSelector([{id: "T1", zone: "Cliff Terrace", seats: 2, available: true}, {id: "T4", zone: "Harbor Window", seats: 4, available: true}])
 ''';
@@ -53,7 +56,7 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
     }
 
     testWidgets('can\'t be tapped while the agent is still writing it', (tester) async {
-      final chat = AgentChat(null);
+      final chat = AgentChat(null, agents: agents);
       addTearDown(chat.dispose);
       await show(tester, chat, [
         UIMessage(
@@ -71,7 +74,7 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
     });
 
     testWidgets('starts with no table chosen', (tester) async {
-      final chat = AgentChat(null);
+      final chat = AgentChat(null, agents: agents);
       addTearDown(chat.dispose);
       await show(tester, chat, [UIMessage('m1', offered)]);
 
@@ -83,7 +86,7 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
     });
 
     testWidgets('shows the booking of one of its tables in place of the tables', (tester) async {
-      final chat = AgentChat(null);
+      final chat = AgentChat(null, agents: agents);
       addTearDown(chat.dispose);
       await show(tester, chat, [UIMessage('m1', offered), UIMessage('m2', others)]);
       expect(find.text('Select a table zone'), findsNWidgets(2));

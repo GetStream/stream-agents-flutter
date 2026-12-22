@@ -14,7 +14,7 @@ void main() {
     );
     final voice = VoiceController.standalone(
       agents: agents,
-      agent: 'swift_demo',
+      agent: 'flutter_demo',
     );
 
     await tester.pumpWidget(
@@ -41,7 +41,7 @@ void main() {
       );
       final voice = VoiceController.standalone(
         agents: agents,
-        agent: 'swift_demo',
+        agent: 'flutter_demo',
       );
 
       await tester.pumpWidget(
