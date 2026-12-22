@@ -60,10 +60,11 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Opens the session [createSession] makes and follows its conversation.
   ///
-  /// [createSession] is called again on each attempt to open after it threw, and on Retry after the
-  /// session's socket stopped for good: a session that carries on the same id, such as from
-  /// `agents.sessions.attach(id, start: false)`, keeps the conversation, while `agents.chat` starts
-  /// an empty one.
+  /// [createSession] is called again on each attempt to open after it threw or returned a session
+  /// that has stopped, such as one closed, detached or ended, which fails the open, and on Retry
+  /// after the session's socket stopped for good: a session that carries on the same id, such as
+  /// from `agents.sessions.attach(id, start: false)`, keeps the conversation, while `agents.chat`
+  /// starts an empty one.
   ///
   /// If [startsImmediately] is `false`, the session opens once the person writes in [composer],
   /// asks something or starts voice, or when [open] is called. [close] and [dispose] end the
@@ -88,7 +89,7 @@ final class AgentSessionController extends ChangeNotifier {
     _start(startsImmediately);
   }
 
-  /// Follows [session], which is already open.
+  /// Follows [session], which is already open. Opening fails if it has stopped.
   ///
   /// [close] and [dispose] detach it unless [closeOnDispose] is `true`.
   AgentSessionController.fromSession(
@@ -270,6 +271,7 @@ final class AgentSessionController extends ChangeNotifier {
   List<AgentTool> _tools = const [];
   Future<void>? _retrying;
   var _closed = false;
+  var _askingAgainToSignIn = false;
   var _disposed = false;
 
   /// The composer controller associated with this session.
@@ -587,7 +589,9 @@ final class AgentSessionController extends ChangeNotifier {
   Future<void> sendUIAction(AIUIAction action) =>
       createResponse(action.label, uiAction: action.toJson());
 
-  /// Stops the reply in flight and cancels any pending send still awaiting [open].
+  /// Stops the reply in flight and cancels any pending send still awaiting [open]. A question it
+  /// cancels goes back into the composer if that is empty, also when the session then fails to
+  /// open, and [retry] then opens the session again without sending it.
   Future<void> interrupt() async {
     if (_disposed) return;
     _stops += 1;
@@ -759,7 +763,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// Retries [call]'s connector sign-in that expired or failed.
   ///
   /// Opens the sign-in page again while [call] still waits for it, and otherwise asks the agent to
-  /// start a new sign-in.
+  /// start a new sign-in, unless an earlier one is on its way or the agent is answering.
   Future<void> retryToolAuthorization(AIToolCallPart call) async {
     if (_closed || _disposed) return;
     final shown = _shownAuthorizationCall(call.id, retry: true);
@@ -770,7 +774,15 @@ final class AgentSessionController extends ChangeNotifier {
         AIToolAuthorizationFailed(_authorizationNotShown(call.id)),
       );
     } else if (shown.canRetryAuthorization(userId: currentUserId)) {
-      await createResponse('Please try connecting ${_connectorName(authorization)} again.');
+      // The button stays while the session opens and the agent answers, so a second tap would ask
+      // twice.
+      if (_askingAgainToSignIn || _status.value.isBusy) return;
+      _askingAgainToSignIn = true;
+      try {
+        await createResponse('Please try connecting ${_connectorName(authorization)} again.');
+      } finally {
+        _askingAgainToSignIn = false;
+      }
     } else {
       await _authorizeTool(call.id, authorization.launchUrl, retry: false);
     }
@@ -879,7 +891,12 @@ final class AgentSessionController extends ChangeNotifier {
     } on Object catch (error) {
       _awaitingReply = false;
       if (!_closed && !_disposed) {
-        _sendError = reportingFailure(error);
+        // A stopped question isn't a failed send, so [retry] only opens the session again.
+        if (stops == _stops) {
+          _sendError = reportingFailure(error);
+        } else {
+          _restoreDraft(request);
+        }
         _syncDerivedState();
       }
     }
@@ -1056,13 +1073,19 @@ final class AgentSessionController extends ChangeNotifier {
         _hold(session);
         if (previous != null && !identical(previous, session)) {
           // Could not finish opening and has stopped since, so another takes its place. One the
-          // new session carries on is only detached: ending it would end the new one's too.
+          // new session carries on is only detached: ending it would end the new session too.
           unawaited(
             previous.id == session.id
                 ? previous.detach().then<void>((_) {}, onError: (Object _) {})
                 : _release(previous),
           );
         }
+      }
+      if (session.hasStopped) {
+        throw session.failure.value ??
+            const ConfigurationException(
+              'the session to open has stopped: it was closed, detached or ended',
+            );
       }
 
       if (_closed) throw const AIConversationCancelledException();

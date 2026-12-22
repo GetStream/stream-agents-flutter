@@ -24,8 +24,9 @@ class AgentChat {
   /// Creates Juno's conversation wrapper for [sessionId], or a new conversation when null, which
   /// tells [onSessionStarted] its session's id once something is asked in it.
   ///
-  /// A conversation from the list opens at once unless [autoOpen] is false. A new one opens once
-  /// it is written or talked to, whatever [autoOpen] says.
+  /// A conversation from the list opens at once unless [autoOpen] is false, and then once it is
+  /// written or talked to, or opened. A new one opens once it is written or talked to, whatever
+  /// [autoOpen] says.
   AgentChat(
     String? sessionId, {
     StreamAgents? agents,

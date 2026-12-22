@@ -159,7 +159,8 @@ class AgentSessionView extends StatelessWidget {
   /// conversation with nothing on screen yet keeps the composer and shows no connecting view.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional builder displayed when the session fails to open with no messages yet.
+  /// Optional builder displayed when the session fails to open with nothing in it and nothing sent
+  /// yet.
   ///
   /// It is given the [SessionConnectionFailed], with its `message`, its `cause` if there is one,
   /// and whether it failed for want of a network (`isOffline`), and a callback that retries. It
@@ -287,6 +288,7 @@ class AgentSessionView extends StatelessWidget {
       !ctrl.opensWhileWriting &&
       ctrl.connection.value is SessionConnectionFailed &&
       !ctrl.hasMessages.value &&
+      !ctrl.hasSent &&
       (connectionFailedBuilder != null || errorBuilder == null);
 
   @override
@@ -724,9 +726,6 @@ class _DefaultConversationFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final retryAuth = controller.hasSignInHandler
-        ? (AIToolCallPart call) => unawaited(controller.retryToolAuthorization(call))
-        : null;
     return _SessionSelector<
       ({List<AIToolCallPart> calls, ThinkingStatusThinking? workingStatus, bool thinking})
     >(
@@ -763,21 +762,13 @@ class _DefaultConversationFooter extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ToolCallsPanel(
-                toolCalls: state.calls,
-                padding: const EdgeInsets.only(bottom: 8),
-                onRetryAuthorization: retryAuth,
-              ),
+              ToolCallsPanel(toolCalls: state.calls, padding: const EdgeInsets.only(bottom: 8)),
               AITypingIndicatorView(text: typingText),
             ],
           );
         }
         if (hasCalls) {
-          return ToolCallsPanel(
-            toolCalls: state.calls,
-            padding: EdgeInsets.zero,
-            onRetryAuthorization: retryAuth,
-          );
+          return ToolCallsPanel(toolCalls: state.calls, padding: EdgeInsets.zero);
         }
         if (typingText != null) {
           return AITypingIndicatorView(text: typingText);

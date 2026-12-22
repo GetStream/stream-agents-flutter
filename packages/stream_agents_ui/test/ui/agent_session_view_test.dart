@@ -904,6 +904,41 @@ void main() {
       await dispose(tester, controller);
     });
 
+    testWidgets(
+      'a question stopped while the session opens goes back into the composer when it fails to open',
+      (tester) async {
+        router
+          ..socketGate = Completer<void>()
+          ..refuseSockets = true;
+        late AgentSessionController controller;
+        await tester.runAsync(
+          () async => controller = AgentSessionController.create(createSession: agents.chat),
+        );
+        await show(tester, controller);
+        unawaited(controller.createResponse('Where is my order?'));
+        await tester.pump();
+        await controller.interrupt();
+
+        router.socketGate!.complete();
+        await pumpUntil(tester, () => controller.connection.value is SessionConnectionFailed);
+        await tester.pump();
+        expect(find.byType(SessionErrorState), findsNothing);
+        expect(find.byType(MessageComposer), findsOneWidget);
+        expect(controller.composer.textEditingController.text, 'Where is my order?');
+
+        router.refuseSockets = false;
+        unawaited(controller.retry());
+        await pumpUntil(
+          tester,
+          () => controller.connection.value == const SessionConnectionReady(),
+        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        expect(router.asked, isEmpty);
+
+        await dispose(tester, controller);
+      },
+    );
+
     testWidgets('an existing conversation shows the connecting view until its socket opens', (
       tester,
     ) async {

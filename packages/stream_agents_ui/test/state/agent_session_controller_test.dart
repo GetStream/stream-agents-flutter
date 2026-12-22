@@ -531,6 +531,18 @@ void main() {
       expect(asked, isEmpty);
     });
 
+    test('retrying a sign-in that expired asks once while the agent answers', () async {
+      final asked = <String>[];
+      final controller = signInPreview(openedUrls: [], asked: asked);
+      final call = shownCall(controller, 'expired');
+
+      final first = controller.retryToolAuthorization(call);
+      await controller.retryToolAuthorization(call);
+      await first;
+
+      expect(asked, ['Please try connecting Linear again.']);
+    });
+
     test('connecting a sign-in that expired fails without opening its page', () async {
       final openedUrls = <String>[];
       final controller = signInPreview(openedUrls: openedUrls);
@@ -1398,6 +1410,23 @@ void main() {
       expect(router.asked.single['text'], 'Hello Juno');
 
       await controller.close();
+    });
+
+    test('fromSession fails to open a session that has stopped', () async {
+      final session = await agents.chat();
+      await session.close();
+      final controller = AgentSessionController.fromSession(session);
+      addTearDown(controller.dispose);
+
+      await expectLater(controller.open(), throwsA(isA<ConfigurationException>()));
+      expect(
+        controller.connection.value,
+        isA<SessionConnectionFailed>().having(
+          (f) => f.cause,
+          'cause',
+          isA<ConfigurationException>(),
+        ),
+      );
     });
 
     test('fromSession detaches its session on close', () async {
