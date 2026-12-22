@@ -29,8 +29,7 @@ void main() {
           router = await FakeTestRouter.start();
           agents = StreamAgents(url: router.url, customerId: 'acme')
             ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
-          // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-          controller = AgentSessionController(agents: agents);
+          controller = AgentSessionController.create(createSession: agents.chat);
           await controller.open();
         });
 
@@ -96,75 +95,95 @@ void main() {
       },
     );
 
-    testWidgets('shows errorBuilder with retry, and SessionErrorState without one', (tester) async {
-      // Custom errorBuilder retries cleanly via preview controller without real-socket stalls.
-      final failed = AgentSessionController.preview(
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        isConnected: false,
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        error: const RouterException(503, 'get unavailable'),
-      );
-      final offlineFailed = AgentSessionController.preview(
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        isConnected: false,
-        connection: const SessionConnectionFailed(
-          message: 'offline',
-          cause: TransportException('offline'),
-          isOffline: true,
-        ),
-      );
-      addTearDown(() {
-        failed.dispose();
-        offlineFailed.dispose();
-      });
+    testWidgets(
+      'shows errorBuilder with retry, SessionErrorState without one, and reconnectingBuilder',
+      (tester) async {
+        // Custom errorBuilder retries cleanly via preview controller without real-socket stalls.
+        final failed = AgentSessionController.preview(
+          connection: const SessionConnectionFailed(
+            message: 'get unavailable',
+            cause: RouterException(503, 'get unavailable'),
+          ),
+        );
+        final reconnecting = AgentSessionController.preview(isReconnecting: true);
+        final offlineFailed = AgentSessionController.preview(
+          connection: const SessionConnectionFailed(
+            message: 'offline',
+            cause: TransportException('offline'),
+            isOffline: true,
+          ),
+        );
+        addTearDown(() {
+          failed.dispose();
+          reconnecting.dispose();
+          offlineFailed.dispose();
+        });
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: AgentSessionView(
-              controller: failed,
-              errorBuilder: (_, error, retry) => Row(
-                children: [
-                  Expanded(child: Text('CustomError:${error.message}')),
-                  TextButton(onPressed: retry, child: const Text('RetryNow')),
-                ],
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: AgentSessionView(
+                controller: failed,
+                errorBuilder: (_, error, retry) => Row(
+                  children: [
+                    Expanded(child: Text('CustomError:${error.message}')),
+                    TextButton(onPressed: retry, child: const Text('RetryNow')),
+                  ],
+                ),
+                reconnectingBuilder: (_, _) => const Text('ReconnectingCustom'),
               ),
-              reconnectingBuilder: (_, _) => const Text('ReconnectingCustom'),
             ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      expect(find.textContaining('CustomError:'), findsOneWidget);
-      expect(find.text('RetryNow'), findsOneWidget);
-      expect(find.text('ReconnectingCustom'), findsNothing);
+        expect(find.textContaining('CustomError:'), findsOneWidget);
+        expect(find.text('RetryNow'), findsOneWidget);
+        expect(find.text('ReconnectingCustom'), findsNothing);
 
-      await tester.tap(find.text('RetryNow'));
-      await tester.pump();
+        await tester.tap(find.text('RetryNow'));
+        await tester.pump();
 
-      expect(find.textContaining('CustomError:'), findsNothing);
-      expect(find.text('ReconnectingCustom'), findsNothing);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(failed.isConnected.value, isTrue);
+        expect(find.textContaining('CustomError:'), findsNothing);
+        expect(find.text('ReconnectingCustom'), findsNothing);
+        expect(failed.connection.value, const SessionConnectionReady());
 
-      // Default SessionErrorState when no custom errorBuilder is provided.
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(body: AgentSessionView(controller: offlineFailed)),
-        ),
-      );
-      await tester.pump();
+        // Reconnecting controller renders reconnectingBuilder and clears on reconnect/retry.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: AgentSessionView(
+                controller: reconnecting,
+                reconnectingBuilder: (_, _) => const Text('ReconnectingCustom'),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('ReconnectingCustom'), findsOneWidget);
 
-      expect(find.byType(SessionErrorState), findsOneWidget);
-      expect(offlineFailed.isOffline.value, isTrue);
-      await tester.tap(find.text('Retry'));
-      await tester.pump();
-      expect(find.byType(SessionErrorState), findsNothing);
-      expect(offlineFailed.connection.value, const SessionConnectionReady());
+        await reconnecting.retry();
+        await tester.pump();
+        expect(find.text('ReconnectingCustom'), findsNothing);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
+        // Default SessionErrorState when no custom errorBuilder is provided.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: AgentSessionView(controller: offlineFailed)),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(SessionErrorState), findsOneWidget);
+        expect(offlineFailed.isOffline.value, isTrue);
+        await tester.tap(find.text('Retry'));
+        await tester.pump();
+        expect(find.byType(SessionErrorState), findsNothing);
+        expect(offlineFailed.connection.value, const SessionConnectionReady());
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
 
     testWidgets('shows approval and sign-in cards only on a message that can ask', (tester) async {
       List<MessagePart> waitingFor(String who) => [
@@ -289,8 +308,7 @@ void main() {
       await tester.tap(find.text('Dismiss'));
       await tester.pump();
       expect(find.textContaining('something went wrong'), findsNothing);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(preview.error.value, isNull);
+      expect(preview.status.value, const ThinkingStatusIdle());
     });
 
     testWidgets('while the session opens again, the conversation stays with the connecting view '
@@ -646,8 +664,7 @@ void main() {
         router = await FakeTestRouter.start();
         agents = StreamAgents(url: router.url, customerId: 'acme')
           ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        controller = AgentSessionController(agents: agents);
+        controller = AgentSessionController.create(createSession: agents.chat);
         await controller.open();
 
         await controller.createResponse('First question');
@@ -728,8 +745,7 @@ void main() {
         router = await FakeTestRouter.start();
         agents = StreamAgents(url: router.url, customerId: 'acme')
           ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        controller = AgentSessionController(agents: agents);
+        controller = AgentSessionController.create(createSession: agents.chat);
         await controller.open();
       });
       await tester.pumpWidget(
@@ -761,8 +777,12 @@ void main() {
           ..send({'type': 'task_settled', 'turn_id': 't1', 'task_id': 'k1'})
           ..send({'type': 'response_delta', 'turn_id': 't1', 'text': 'Today'})
           ..send({'type': 'delegated', 'turn_id': 't1', 'task_id': 'k2', 'skill': 'calendar'});
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        await waitUntil(() => controller.activity.value?.skills.contains('calendar') ?? false);
+        await waitUntil(
+          () => switch (controller.session?.state) {
+            Working(:final skills) => skills.contains('calendar'),
+            _ => false,
+          },
+        );
         expect(controller.messages.value.last.text, 'Today');
         expect(controller.status.value, const ThinkingStatusStreaming());
       });
@@ -840,8 +860,9 @@ void main() {
 
     testWidgets('a new conversation shows only the connecting view until it opens', (tester) async {
       late AgentSessionController controller;
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await tester.runAsync(() async => controller = AgentSessionController(agents: agents));
+      await tester.runAsync(
+        () async => controller = AgentSessionController.create(createSession: agents.chat),
+      );
       await show(tester, controller);
 
       expect(find.text('Connecting…'), findsOneWidget);
@@ -849,8 +870,7 @@ void main() {
       expect(find.text('Track my order'), findsNothing);
       expect(find.byType(DefaultSessionEmptyState), findsNothing);
 
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await pumpUntil(tester, () => controller.activeSessionId.value != null);
+      await pumpUntil(tester, () => controller.connection.value == const SessionConnectionReady());
       await tester.pump();
       expect(find.text('Connecting…'), findsNothing);
       expect(find.byType(MessageComposer), findsOneWidget);
@@ -890,8 +910,9 @@ void main() {
       router.socketGate = Completer<void>();
       late AgentSessionController controller;
       await tester.runAsync(
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        () async => controller = AgentSessionController(agents: agents, sessionId: 's9'),
+        () async => controller = AgentSessionController.create(
+          createSession: () => agents.sessions.attach('s9', start: false),
+        ),
       );
       await show(tester, controller);
       // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
@@ -903,8 +924,7 @@ void main() {
       expect(find.byType(MessageComposer), findsNothing);
 
       router.socketGate!.complete();
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await pumpUntil(tester, () => controller.isConnected.value);
+      await pumpUntil(tester, () => controller.session?.isConnected.value ?? false);
       await tester.pump();
       expect(find.text('Connecting…'), findsNothing);
       expect(find.byType(MessageComposer), findsOneWidget);
@@ -918,12 +938,12 @@ void main() {
       router.refuseSockets = true;
       late AgentSessionController controller;
       await tester.runAsync(
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        () async => controller = AgentSessionController(agents: agents, sessionId: 's9'),
+        () async => controller = AgentSessionController.create(
+          createSession: () => agents.sessions.attach('s9', start: false),
+        ),
       );
       await show(tester, controller);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await pumpUntil(tester, () => controller.error.value != null);
+      await pumpUntil(tester, () => controller.connection.value is SessionConnectionFailed);
       await tester.pump();
 
       expect(controller.connection.value, isA<SessionConnectionFailed>());
@@ -933,8 +953,7 @@ void main() {
       router.refuseSockets = false;
       // Off the fake clock, which would hold the new socket's timeout past the test.
       await tester.runAsync(() async => unawaited(controller.retry()));
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await pumpUntil(tester, () => controller.isConnected.value);
+      await pumpUntil(tester, () => controller.session?.isConnected.value ?? false);
       await tester.pump();
 
       expect(router.createdBodies, isEmpty);
@@ -968,8 +987,7 @@ void main() {
       expect(find.text('Track my order'), findsOneWidget);
 
       router.socketGate!.complete();
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await pumpUntil(tester, () => controller.isConnected.value);
+      await pumpUntil(tester, () => controller.session?.isConnected.value ?? false);
       await tester.pump();
       expect(controller.connection.value, const SessionConnectionReady());
       expect(find.text('Track my order'), findsOneWidget);

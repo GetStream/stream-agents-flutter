@@ -401,6 +401,7 @@ void main() {
             ],
           ),
         ],
+        isReconnecting: true,
         composer: MessageComposerController()
           ..addAttachments([
             ComposerAttachment.fromLoader(name: 'receipt.jpg', readBytes: () async => Uint8List(0)),
@@ -421,16 +422,20 @@ void main() {
         status: const ThinkingStatusThinking(isWorking: true),
       );
       final offline = AgentSessionController.preview(
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        isConnected: false,
         isOffline: true,
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        error: const TransportException('failed host lookup'),
+        connection: const SessionConnectionFailed(
+          message: 'failed host lookup',
+          cause: TransportException('failed host lookup'),
+          isOffline: true,
+        ),
       );
       final unreadPhoto = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        error: const UnreadablePhotosException(['receipt.jpg']),
+        status: ThinkingStatusError(
+          message: const UnreadablePhotosException(['receipt.jpg']).message,
+          cause: const UnreadablePhotosException(['receipt.jpg']),
+          canRetry: false,
+        ),
       );
       addTearDown(unreadPhoto.dispose);
       final withOptions = AgentSessionController.preview(
@@ -556,6 +561,7 @@ void main() {
         'allow',
         'signInExpired',
         'connectTo',
+        'reconnecting',
         'connecting',
         'thinking',
         'workingOn',

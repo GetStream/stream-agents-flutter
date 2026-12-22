@@ -30,39 +30,47 @@ void main() {
     });
 
     test('the agent failing to answer keeps its details, and Retry dismisses it', () async {
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      final controller = AgentSessionController(agents: agents, agent: 'support');
+      final controller = AgentSessionController.create(
+        createSession: () => agents.agent('support').chat(),
+      );
       addTearDown(controller.dispose);
       await controller.open();
       (await router.firstSocket).sendRaw(
         '{"type":"error","context":"llm","code":"rate_limit_exceeded","error":"too many requests"}',
       );
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await waitUntil(() => controller.error.value != null);
+      await waitUntil(() => controller.status.value is ThinkingStatusError);
 
-      expect(
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        controller.error.value,
-        isA<ReportedException>()
-            .having((e) => e.code, 'code', 'rate_limit_exceeded')
-            .having((e) => e.message, 'message', 'too many requests'),
-      );
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.canRetry, isFalse);
       expect(
         controller.status.value,
         isA<ThinkingStatusError>()
             .having((s) => s.message, 'message', 'too many requests')
-            // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-            .having((s) => s.cause, 'cause', same(controller.error.value))
+            .having(
+              (s) => s.cause,
+              'cause',
+              isA<ReportedException>().having((e) => e.code, 'code', 'rate_limit_exceeded'),
+            )
             .having((s) => s.canRetry, 'canRetry', isFalse),
       );
 
       await controller.retry();
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.error.value, isNull);
       expect(controller.status.value, const ThinkingStatusIdle());
       expect(router.asked, isEmpty);
+      await controller.close();
+    });
+
+    test('a speech-to-text error is not the agent failing to answer', () async {
+      final controller = AgentSessionController.create(createSession: agents.chat);
+      addTearDown(controller.dispose);
+      await controller.open();
+      final heard = Completer<void>();
+      final subscription = controller.session!.on(AgentEventKind.error, (_) => heard.complete());
+      addTearDown(subscription.cancel);
+
+      router.latestSocket.sendRaw('{"type":"error","context":"stt","error":"provider 500"}');
+      await heard.future;
+
+      expect(controller.status.value, const ThinkingStatusIdle());
+
       await controller.close();
     });
 
@@ -72,8 +80,9 @@ void main() {
         ..page = [for (var i = 0; i < 30; i++) 'm$i'];
       final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
       addTearDown(chat.dispose);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      final controller = AgentSessionController(agents: agents, agent: 'support');
+      final controller = AgentSessionController.create(
+        createSession: () => agents.agent('support').chat(),
+      );
       addTearDown(controller.dispose);
       await controller.open();
       await waitUntil(() => controller.hasOlderMessages.value);
@@ -89,32 +98,33 @@ void main() {
       await waitUntil(() => controller.messages.value.lastOrNull?.text == 'It arrives tomorrow.');
 
       expect(controller.status.value, const ThinkingStatusIdle());
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.error.value, isNull);
       await controller.close();
     });
 
     test('status carries the latest failure even when it says the same', () async {
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      final controller = AgentSessionController(agents: agents, agent: 'support');
+      final controller = AgentSessionController.create(
+        createSession: () => agents.agent('support').chat(),
+      );
       addTearDown(controller.dispose);
       await controller.open();
       (await router.firstSocket).sendRaw(
         '{"type":"error","context":"llm","code":"rate_limit_exceeded","error":"too many requests"}',
       );
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await waitUntil(() => controller.error.value != null);
+      await waitUntil(() => controller.status.value is ThinkingStatusError);
+      final first = controller.status.value;
 
       router.latestSocket.sendRaw(
         '{"type":"error","context":"sts","code":"rate_limit_exceeded","error":"too many requests"}',
       );
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await waitUntil(() => (controller.error.value as ReportedException?)?.context == 'sts');
+      await waitUntil(() => !identical(controller.status.value, first));
 
       expect(
         controller.status.value,
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        isA<ThinkingStatusError>().having((s) => s.cause, 'cause', same(controller.error.value)),
+        isA<ThinkingStatusError>().having(
+          (s) => s.cause,
+          'cause',
+          isA<ReportedException>().having((e) => e.context, 'context', 'sts'),
+        ),
       );
       await controller.close();
     });
@@ -186,7 +196,6 @@ void main() {
       expect(controller.connection.value, const SessionConnectionReady());
       // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
       expect(controller.isConnected.value, isTrue);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
       expect(controller.isReconnecting.value, isFalse);
       expect(startedIds, ['s1']);
 
@@ -355,51 +364,50 @@ void main() {
       },
     );
 
-    test('tracks pendingApprovals, decideTool, and the reconnecting state after a socket drop', () async {
-      final tool = AgentTool(
-        name: 'send_email',
-        description: 'Send an email',
-        approval: const ToolApproval('Send email?'),
-        run: (_) => 'sent',
-      );
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      final controller = AgentSessionController(agents: agents, tools: [tool]);
-      await controller.open();
+    test(
+      'tracks pendingApprovals, decideTool, and the reconnecting state after a socket drop',
+      () async {
+        final tool = AgentTool(
+          name: 'send_email',
+          description: 'Send an email',
+          approval: const ToolApproval('Send email?'),
+          run: (_) => 'sent',
+        );
+        // ignore: deprecated_member_use_from_same_package, the deprecated constructor's tools.
+        final controller = AgentSessionController(agents: agents, tools: [tool]);
+        await controller.open();
 
-      // Tool approval arrives on socket.
-      router.latestSocket.send({
-        'type': 'tool_call',
-        'id': 'call-1',
-        'name': 'send_email',
-        'arguments': '{}',
-        'run': true,
-      });
-      await waitUntil(() => controller.pendingApprovals.value.length == 1);
-      expect(controller.pendingApprovals.value.single.id, 'call-1');
+        // Tool approval arrives on socket.
+        router.latestSocket.send({
+          'type': 'tool_call',
+          'id': 'call-1',
+          'name': 'send_email',
+          'arguments': '{}',
+          'run': true,
+        });
+        await waitUntil(() => controller.pendingApprovals.value.length == 1);
+        expect(controller.pendingApprovals.value.single.id, 'call-1');
 
-      await controller.decideTool('call-1', allowed: true);
-      expect(controller.approvalStateOf('call-1'), isA<AIToolApprovalSent>());
+        await controller.decideTool('call-1', allowed: true);
+        expect(controller.approvalStateOf('call-1'), isA<AIToolApprovalSent>());
 
-      // Dropping the socket while router refuses reconnect temporarily enters reconnecting state.
-      router.socketGate = Completer<void>();
-      await router.latestSocket.drop();
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await waitUntil(() => !controller.isConnected.value);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.isReconnecting.value, isTrue);
-      expect(controller.connection.value, const SessionConnectionReady());
+        // Dropping the socket while router refuses reconnect temporarily enters reconnecting state.
+        router.socketGate = Completer<void>();
+        await router.latestSocket.drop();
+        await waitUntil(() => !(controller.session?.isConnected.value ?? true));
+        expect(controller.isReconnecting.value, isTrue);
+        expect(controller.connection.value, const SessionConnectionReady());
 
-      // Reconnecting clears isReconnecting.
-      router.socketGate!.complete();
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await waitUntil(() => controller.isConnected.value);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.isReconnecting.value, isFalse);
-      router.socketGate = null;
+        // Reconnecting clears isReconnecting.
+        router.socketGate!.complete();
+        await waitUntil(() => controller.session?.isConnected.value ?? false);
+        expect(controller.isReconnecting.value, isFalse);
+        router.socketGate = null;
 
-      await controller.close();
-      controller.dispose();
-    });
+        await controller.close();
+        controller.dispose();
+      },
+    );
 
     test(
       'signs in only at the page a message that can ask shows, and declines only what one shows',
@@ -942,8 +950,7 @@ void main() {
       await waitUntil(() => controller.session != null);
 
       expect(made, 1);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.activeSessionId.value, 's1');
+      expect(controller.session?.id, 's1');
       expect(controller.currentUserId, 'ada');
 
       await controller.createResponse('Hello Juno');
@@ -978,14 +985,10 @@ void main() {
       await pumpEventQueue();
       expect(made, 0);
       expect(controller.connection.value, const SessionConnectionIdle());
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.canSend, isTrue);
 
       controller.composer.textEditingController.text = 'Draft message';
       await waitUntil(() => controller.session != null);
       expect(made, 1);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.activeSessionId.value, isNull);
 
       await controller.close();
     });
@@ -1019,13 +1022,10 @@ void main() {
         // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
         await waitUntil(() => !controller.isOpening.value);
         expect(controller.connection.value, const SessionConnectionConnecting());
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        expect(controller.error.value, isNull);
         expect(controller.session?.id, 'existing-42');
 
         router.socketGate!.complete();
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        await waitUntil(() => controller.isConnected.value);
+        await waitUntil(() => controller.session?.isConnected.value ?? false);
         expect(controller.session?.id, 'existing-42');
 
         await controller.close();
@@ -1065,8 +1065,7 @@ void main() {
           createSession: () async => throw StateError('no agent chosen'),
         );
         addTearDown(controller.dispose);
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        await waitUntil(() => controller.error.value != null);
+        await waitUntil(() => controller.connection.value is SessionConnectionFailed);
 
         expect(controller.session, isNull);
         expect(reported.single, isA<StateError>());
@@ -1091,8 +1090,6 @@ void main() {
       expect(reported.single, isA<StateError>());
       expect(router.asked.single['text'], 'Where is my order?');
       expect(controller.connection.value, const SessionConnectionReady());
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.error.value, isNull);
 
       await controller.close();
     });
@@ -1107,18 +1104,14 @@ void main() {
         },
       );
       addTearDown(controller.dispose);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await waitUntil(() => controller.error.value != null);
+      await waitUntil(() => controller.connection.value is SessionConnectionFailed);
       expect(controller.connection.value, isA<SessionConnectionFailed>());
 
       router.refuseSockets = false;
       await controller.retry();
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await waitUntil(() => controller.isConnected.value);
+      await waitUntil(() => controller.session?.isConnected.value ?? false);
 
       expect(calls, 1);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.error.value, isNull);
       expect(controller.connection.value, const SessionConnectionReady());
 
       await controller.close();
@@ -1222,6 +1215,121 @@ void main() {
       },
     );
 
+    test('a Retry of a stopped session that fails leaves the conversation on the router', () async {
+      // ignore: deprecated_member_use_from_same_package, the deprecated constructor's Retry.
+      final controller = AgentSessionController(agents: agents);
+      addTearDown(controller.dispose);
+      final stopped = await controller.open();
+      router.latestSocket.send({
+        'type': 'response_delta',
+        'turn_id': 't1',
+        'text': 'a' * (17 << 20),
+      });
+      await waitUntil(() => stopped.failure.value != null);
+
+      router.failGet = true;
+      await controller.retry();
+      expect(controller.connection.value, isA<SessionConnectionFailed>());
+      expect(router.deletedIds, isEmpty);
+
+      router.failGet = false;
+      await controller.retry();
+      expect(controller.session?.id, stopped.id);
+      expect(controller.connection.value, const SessionConnectionReady());
+      expect(router.createdBodies, hasLength(1));
+
+      await controller.close();
+      expect(router.deletedIds, isEmpty);
+    });
+
+    test(
+      'closing during a Retry of a stopped session leaves the conversation on the router',
+      () async {
+        // ignore: deprecated_member_use_from_same_package, the deprecated constructor's Retry.
+        final controller = AgentSessionController(agents: agents);
+        addTearDown(controller.dispose);
+        final stopped = await controller.open();
+        router.latestSocket.send({
+          'type': 'response_delta',
+          'turn_id': 't1',
+          'text': 'a' * (17 << 20),
+        });
+        await waitUntil(() => stopped.failure.value != null);
+
+        final gate = router.socketGate = Completer<void>();
+        final retrying = controller.retry();
+        await waitUntil(
+          () =>
+              router.arrived.where((r) => r == 'GET /v1/agents/sessions/${stopped.id}').isNotEmpty,
+        );
+        final closing = controller.close();
+        gate.complete();
+        await retrying;
+        await closing;
+
+        expect(router.deletedIds, isEmpty);
+      },
+    );
+
+    test('a Retry tapped while one runs waits for it', () async {
+      var calls = 0;
+      final controller = AgentSessionController.create(
+        createSession: () {
+          calls += 1;
+          return agents.chat();
+        },
+      );
+      addTearDown(controller.dispose);
+      await waitUntil(() => controller.session?.isConnected.value ?? false);
+      final stopped = controller.session!;
+      router.latestSocket.send({
+        'type': 'response_delta',
+        'turn_id': 't1',
+        'text': 'a' * (17 << 20),
+      });
+      await waitUntil(() => stopped.failure.value != null);
+
+      final gate = router.socketGate = Completer<void>();
+      final first = controller.retry();
+      await waitUntil(() => calls == 2);
+      var secondDone = false;
+      unawaited(controller.retry().then((_) => secondDone = true));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(secondDone, isFalse);
+
+      gate.complete();
+      await first;
+      await waitUntil(() => secondDone);
+      expect(calls, 2);
+      expect(controller.connection.value, const SessionConnectionReady());
+
+      await controller.close();
+    });
+
+    test(
+      "Retry opens a fromSession controller's stopped session again, which stays stopped",
+      () async {
+        final session = await agents.chat();
+        final controller = AgentSessionController.fromSession(session);
+        addTearDown(controller.dispose);
+        await controller.open();
+        router.latestSocket.send({
+          'type': 'response_delta',
+          'turn_id': 't1',
+          'text': 'a' * (17 << 20),
+        });
+        await waitUntil(() => session.failure.value != null);
+
+        await controller.retry();
+
+        expect(controller.session, same(session));
+        expect(controller.session?.failure.value, isNotNull);
+        expect(router.createdBodies, hasLength(1));
+
+        await controller.close();
+      },
+    );
+
     test('Retry calls createSession again after it failed, which is not a bug to report', () async {
       final reported = <Object>[];
       final onError = FlutterError.onError;
@@ -1237,51 +1345,47 @@ void main() {
         },
       );
       addTearDown(controller.dispose);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await waitUntil(() => controller.error.value != null);
+      await waitUntil(() => controller.connection.value is SessionConnectionFailed);
       expect(calls, 1);
 
       router.failGet = false;
       await controller.retry();
 
       expect(calls, 2);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.error.value, isNull);
+      expect(controller.connection.value, const SessionConnectionReady());
       expect(controller.session?.id, 'existing-42');
       expect(reported, isEmpty);
 
       await controller.close();
     });
 
-    test('a failure to open can be dismissed, and the next question opens the session again', () async {
-      router.failGet = true;
-      var calls = 0;
-      final controller = AgentSessionController.create(
-        createSession: () {
-          calls += 1;
-          return agents.sessions.attach('existing-42', start: false);
-        },
-      );
-      addTearDown(controller.dispose);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await waitUntil(() => controller.error.value != null);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.canClearError, isTrue);
+    test(
+      'a failure to open can be dismissed, and the next question opens the session again',
+      () async {
+        router.failGet = true;
+        var calls = 0;
+        final controller = AgentSessionController.create(
+          createSession: () {
+            calls += 1;
+            return agents.sessions.attach('existing-42', start: false);
+          },
+        );
+        addTearDown(controller.dispose);
+        await waitUntil(() => controller.connection.value is SessionConnectionFailed);
 
-      controller.clearError();
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      expect(controller.error.value, isNull);
-      expect(controller.connection.value, const SessionConnectionIdle());
+        controller.clearError();
+        expect(controller.connection.value, const SessionConnectionIdle());
 
-      router.failGet = false;
-      await controller.createResponse('Hello Juno');
+        router.failGet = false;
+        await controller.createResponse('Hello Juno');
 
-      expect(calls, 2);
-      expect(controller.connection.value, const SessionConnectionReady());
-      expect(router.asked.single['text'], 'Hello Juno');
+        expect(calls, 2);
+        expect(controller.connection.value, const SessionConnectionReady());
+        expect(router.asked.single['text'], 'Hello Juno');
 
-      await controller.close();
-    });
+        await controller.close();
+      },
+    );
 
     test('fromSession follows an open session', () async {
       final session = await agents.chat();
