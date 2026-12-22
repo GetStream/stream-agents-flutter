@@ -770,7 +770,7 @@ final class AgentSession {
   /// is `awaiting_approval`: the router ignores an answer to one that is not, but an allowed
   /// one would still run here. If the answer cannot be sent, it can be answered again.
   ///
-  /// Read [call] from the channel with `session.shownToolCall(messages, toolCallId)`, which
+  /// Read [call] from the channel as `AgentSessionController.decideTool` does, which
   /// takes it only from a reply the agent wrote, still waiting and asking this user: anybody in
   /// the channel can post a card, and an allowed call runs with the arguments it shows. A call
   /// written by anybody but the agent, [Session.agentId], or waiting for another user than

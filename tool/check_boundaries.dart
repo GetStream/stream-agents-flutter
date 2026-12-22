@@ -29,7 +29,7 @@ void main() {
         'ui': ['chat', 'flutter', 'state'],
       },
       owned: const {
-        'chat': ['stream_chat', 'image'],
+        'chat': ['stream_core', 'image'],
         'flutter': ['connectivity_plus', 'speech_to_text'],
         'ui': [
           'device_info_plus',
@@ -65,6 +65,7 @@ void main() {
         'stream_webrtc_flutter',
         'flutter_webrtc',
         'stream_agents_voice',
+        'stream_chat',
         'stream_chat_flutter_ai',
       },
     ),
@@ -93,8 +94,8 @@ void main() {
         'package:stream_agents_ui/src/',
         'package:stream_agents_core/src/',
       ],
-      forbiddenDirectLibPackages: const {'stream_chat', 'connectivity_plus'},
-      forbiddenPackages: const {'stream_chat_flutter_ai', 'stream_core_flutter'},
+      forbiddenDirectLibPackages: const {'stream_core', 'connectivity_plus'},
+      forbiddenPackages: const {'stream_chat', 'stream_chat_flutter_ai', 'stream_core_flutter'},
     ),
   ];
 
