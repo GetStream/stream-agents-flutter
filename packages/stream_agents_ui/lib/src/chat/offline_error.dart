@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_agents_ui/src/chat/chat.dart';
+
+import 'chat_failures.dart';
 
 /// Substrings (lowercased) in exception messages that indicate an offline or unreachable network.
 const _offlineHints = <String>[

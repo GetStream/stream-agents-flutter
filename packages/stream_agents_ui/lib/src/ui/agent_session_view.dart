@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show FlutterView;
 
 import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
@@ -101,14 +102,20 @@ class AgentSessionView extends StatelessWidget {
   /// Suggestions shown as a [SuggestionCardDeck] in the conversation's place before its first
   /// message, while one can be sent. While there are any, [suggestions] don't show.
   ///
-  /// The deck's header is the empty state, from [emptyBuilder]. Picking a card folds the deck
-  /// and sends its [SuggestionCard.prompt]. The cards blur away while the composer holds text or
-  /// photos, and while the default [MessageComposer] has focus: one from [messageComposerBuilder]
+  /// The deck's header is the empty state, from [emptyBuilder]. Picking a card puts its
+  /// [SuggestionCard.prompt] in [AgentSessionController.composer], to send as it is or change
+  /// first, and focuses the default [MessageComposer]: one from [messageComposerBuilder] gets the
+  /// prompt without the focus. The card moves to the top and the others fade until the deck
+  /// closes, which takes the prompt and the focus back unless the prompt was changed.
+  ///
+  /// The cards blur away while the composer holds text or photos, and while the default
+  /// [MessageComposer] has focus with a keyboard on screen: one from [messageComposerBuilder]
   /// hides them only once it holds something.
   final List<SuggestionCard> suggestionCards;
 
   /// Whether the [suggestionCards] deck is open as a list, such as for a close button in
-  /// [topBarBuilder]'s bar. See [SuggestionCardDeck.controller].
+  /// [topBarBuilder]'s bar, which stays open while a picked card's prompt is in the composer. See
+  /// [SuggestionCardDeck.controller].
   ///
   /// Without one, the view keeps its own. Either way, the deck is folded once the conversation
   /// starts.
@@ -275,7 +282,8 @@ class AgentSessionView extends StatelessWidget {
   Widget build(BuildContext context) =>
       _SessionViewState(controller: controller, deck: suggestionCardsController, builder: _build);
 
-  Widget _build(BuildContext context, FocusNode composerFocus, ExpansibleController deck) {
+  Widget _build(BuildContext context, _SessionViewStateBuilderProps props) {
+    final _SessionViewStateBuilderProps(:composerFocus, :keyboardUp, :deck, :pick) = props;
     final colors = context.streamColorScheme;
     final effectiveSuggestions = suggestionCards.isEmpty ? suggestions : null;
     final emptyContent = emptyBuilder?.call(context);
@@ -317,15 +325,15 @@ class AgentSessionView extends StatelessWidget {
     final suggestionDeck = suggestionCards.isEmpty
         ? const SizedBox.shrink()
         : ListenableBuilder(
-            listenable: Listenable.merge([composerFocus, controller.composer]),
+            listenable: Listenable.merge([composerFocus, keyboardUp, controller.composer]),
             builder: (context, _) => SuggestionCardDeck(
               cards: suggestionCards,
               controller: deck,
-              isComposing: composerFocus.hasFocus || controller.composer.hasContent,
-              onSelect: (card) {
-                deck.collapse();
-                _sendSuggestion(card.prompt);
-              },
+              // A focused composer is only written in once a keyboard comes up: Android's back
+              // button and a hardware keyboard leave the focus with nothing on screen.
+              isComposing:
+                  (composerFocus.hasFocus && keyboardUp.value) || controller.composer.hasContent,
+              onSelect: (card) => pick(card.prompt),
               header: Column(
                 mainAxisSize: MainAxisSize.min,
                 spacing: context.streamSpacing.md,
@@ -534,22 +542,40 @@ class AgentSessionView extends StatelessWidget {
   }
 }
 
-// What the view keeps between builds: the composer's focus, which hides the suggestion cards, and
-// whether the deck is open.
+// What the view keeps between builds: the composer's focus and whether a keyboard is up, which
+// together hide the suggestion cards, whether the deck is open, and the prompt of the card picked
+// from it.
 class _SessionViewState extends StatefulWidget {
   const _SessionViewState({required this.controller, required this.deck, required this.builder});
 
   final AgentSessionController controller;
   final ExpansibleController? deck;
-  final Widget Function(BuildContext context, FocusNode composerFocus, ExpansibleController deck)
-  builder;
+  final Widget Function(BuildContext context, _SessionViewStateBuilderProps props) builder;
 
   @override
   State<_SessionViewState> createState() => _SessionViewStateState();
 }
 
-class _SessionViewStateState extends State<_SessionViewState> {
+class _SessionViewStateBuilderProps {
+  const _SessionViewStateBuilderProps({
+    required this.composerFocus,
+    required this.keyboardUp,
+    required this.deck,
+    required this.pick,
+  });
+
+  final FocusNode composerFocus;
+  final ValueListenable<bool> keyboardUp;
+  final ExpansibleController deck;
+  final ValueChanged<String> pick;
+}
+
+class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindingObserver {
   final _composerFocus = FocusNode();
+  final _keyboardUp = ValueNotifier(false);
+  // The window's own insets: a Scaffold takes the keyboard out of its body's MediaQuery.
+  late FlutterView _view;
+  String? _pickedPrompt;
   ExpansibleController? _ownDeck;
   ExpansibleController get _deck => widget.deck ?? (_ownDeck ??= ExpansibleController());
 
@@ -557,7 +583,22 @@ class _SessionViewStateState extends State<_SessionViewState> {
   void initState() {
     super.initState();
     widget.controller.addListener(_foldOnceStarted);
+    _deck.addListener(_unpickOnClose);
+    WidgetsBinding.instance.addObserver(this);
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _view = View.of(context);
+    didChangeMetrics();
+  }
+
+  // A hardware keyboard still leaves a strip at the bottom, such as Gboard's toolbar or the
+  // navigation bar grown to switch keyboards, far shorter than a keyboard.
+  @override
+  void didChangeMetrics() => _keyboardUp.value =
+      (_view.viewInsets.bottom - _view.viewPadding.bottom) / _view.devicePixelRatio > 100;
 
   @override
   void didUpdateWidget(_SessionViewState oldWidget) {
@@ -565,27 +606,82 @@ class _SessionViewStateState extends State<_SessionViewState> {
     if (!identical(oldWidget.controller, widget.controller)) {
       oldWidget.controller.removeListener(_foldOnceStarted);
       widget.controller.addListener(_foldOnceStarted);
+      // A card picked for the last conversation isn't in this one's composer.
+      if (_pickedPrompt != null) {
+        _pickedPrompt = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _deck.collapse();
+        });
+      }
+    }
+    if (oldWidget.deck != widget.deck) {
+      (oldWidget.deck ?? _ownDeck)?.removeListener(_unpickOnClose);
+      _deck.addListener(_unpickOnClose);
+      // The deck lets the pick go when the new one is closed, so the prompt goes too: after this
+      // build, as clearing the composer rebuilds whatever else listens to it.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _unpickOnClose();
+      });
     }
   }
 
-  // The deck gives way to the conversation, so it is folded for when it shows again.
+  void _pick(String prompt) {
+    _pickedPrompt = prompt;
+    widget.controller.composer.textEditingController.value = TextEditingValue(
+      text: prompt,
+      selection: TextSelection.collapsed(offset: prompt.length),
+    );
+    _composerFocus.requestFocus();
+  }
+
+  // A closed deck has no pick, so the picked prompt goes too, with the focus it gave the
+  // composer, unless the person changed it: the folded stack shows again.
+  void _unpickOnClose() {
+    if (_deck.isExpanded) return;
+    final composer = widget.controller.composer;
+    if (_pickedPrompt case final prompt? when composer.text == prompt) {
+      _composerFocus.unfocus();
+      composer.text = '';
+    }
+    _pickedPrompt = null;
+  }
+
+  // The deck gives way to the conversation, so it is folded for when it shows again. It also
+  // goes while nothing can be sent, such as offline, or once opening failed, as a picked prompt
+  // makes a new conversation open, and folds without its pick: what the person has in the
+  // composer stays.
   void _foldOnceStarted() {
     final session = widget.controller;
+    final openFailed = session.error.value != null && !session.isOpening.value;
     if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
+      _deck.collapse();
+    } else if ((!session.canSend || openFailed) && _deck.isExpanded) {
+      _pickedPrompt = null;
       _deck.collapse();
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_foldOnceStarted);
+    _deck.removeListener(_unpickOnClose);
     _composerFocus.dispose();
+    _keyboardUp.dispose();
     _ownDeck?.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _composerFocus, _deck);
+  Widget build(BuildContext context) => widget.builder(
+    context,
+    _SessionViewStateBuilderProps(
+      composerFocus: _composerFocus,
+      keyboardUp: _keyboardUp,
+      deck: _deck,
+      pick: _pick,
+    ),
+  );
 }
 
 class _DefaultConversationFooter extends StatelessWidget {
