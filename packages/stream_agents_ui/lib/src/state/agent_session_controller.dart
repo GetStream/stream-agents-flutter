@@ -260,6 +260,7 @@ final class AgentSessionController extends ChangeNotifier {
   AgentsException? _agentFailure;
   AgentsException? _loadOlderError;
 
+  String? _openedId;
   var _used = false;
   var _announcedSession = false;
   var _restoringDraft = false;
@@ -455,6 +456,8 @@ final class AgentSessionController extends ChangeNotifier {
         } on Object {
           return; // Shown through [connection].
         }
+        // Dismissed or followed by another question while the session opened again.
+        if (!identical(_lastRequest, unsent) || _sendError == null) return;
       }
       if (unsent != null) await _send(unsent);
     } else if (!_canRetry) {
@@ -1043,6 +1046,10 @@ final class AgentSessionController extends ChangeNotifier {
         if (previous != null && !identical(previous, session)) {
           _cancelSessionSubscriptions();
           _sessionFailure = null;
+          _agentFailure = null;
+          _loadOlderError = null;
+          _stoppedActivity = false;
+          _stoppedReplyId = null;
           _unanswered = false;
           _working = null;
         }
@@ -1092,6 +1099,7 @@ final class AgentSessionController extends ChangeNotifier {
 
       // Followed first, so an update it makes comes before the session shows as open.
       _followSession(session);
+      _openedId = session.id;
       _state = const SessionConnectionReady();
       // One update, so what listens reads the open session, its socket and its id together.
       _batchUpdate(() {
@@ -1104,7 +1112,9 @@ final class AgentSessionController extends ChangeNotifier {
       }
       return session;
     } on Object catch (error) {
-      final unopened = _current;
+      // A session that opened before, whose socket stopped, stays in hand: the next attempt
+      // carries it on again, and closing lets go of it as it lets go of any open session.
+      final unopened = _current?.id == _openedId ? null : _current;
       if (_closed) {
         if (unopened != null) {
           _hold(null);
