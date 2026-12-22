@@ -2,7 +2,7 @@ module github.com/GetStream/stream-agents-flutter/examples/flutter_assistant/con
 
 go 1.25.0
 
-require github.com/GetStream/agents-go v0.8.0
+require github.com/GetStream/stream-agents-go v0.12.0
 
 require (
 	github.com/GetStream/getstream-go/v5 v5.2.0 // indirect

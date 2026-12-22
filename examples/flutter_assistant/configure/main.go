@@ -24,8 +24,8 @@ import (
 	"os/signal"
 	"slices"
 
-	"github.com/GetStream/agents-go/acceleration"
-	"github.com/GetStream/agents-go/agents"
+	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/agents"
 )
 
 // returnURL is the app's `Assistant.returnUrl`: where a sign-in that an agent's tool asks for,

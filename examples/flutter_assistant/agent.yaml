@@ -147,8 +147,10 @@ tools:
 # query could hold what the mail said.
 connectors:
   - name: gmail
+    connection: user
     tools: [search_threads, get_thread, get_message, list_labels, list_drafts, create_draft]
     require_approval: [create_draft]
   - name: linear
+    connection: user
     tools: [List*, Get*, Search*, Retrieve*]
     require_approval: [List*, Get*, Search*, Retrieve*]
