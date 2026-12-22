@@ -361,9 +361,9 @@ from pub.dev.
 ## After merge (FYI)
 
 `release_tag.yml` extracts `vX.Y.Z` from the tip commit and pushes the tag with the CI bot's app token.
-`release_publish.yml` fires on that tag push, runs `melos run lint:pub` then `melos run release:pub` (OIDC),
-and creates the GitHub Release with generated notes. `--no-published` makes a re-run against a version already
-live on pub.dev a clean no-op. Past GitHub's re-run window, start `release_publish.yml` by hand **on the tag**
+`release_publish.yml` fires on that tag push, checks that every package is at the tag's version, runs
+`melos run lint:pub` then `melos run release:pub` (OIDC), and creates the GitHub Release with generated notes.
+`--no-published` makes a re-run against a version already live on pub.dev a clean no-op. Past GitHub's re-run window, start `release_publish.yml` by hand **on the tag**
 (`gh workflow run release_publish.yml --ref v<version>`). On a branch the `pub.dev` environment refuses it,
 since it deploys only `v*` tags.
 

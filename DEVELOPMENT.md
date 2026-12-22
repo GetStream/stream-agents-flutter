@@ -82,10 +82,10 @@ conformance packages are tests only and never published.
    opens the pull request. Squash-merge it: `release_tag` reads the version from the commit at
    the tip of `main`.
 2. Once it is merged, `release_tag` tags the squashed commit `vX.Y.Z`.
-3. The tag starts `release_publish`, which waits for approval in the `pub.dev` environment,
-   publishes the packages to pub.dev in dependency order, skipping a version already there, and
-   creates the GitHub release, with each package's CycloneDX SBOM attached when writing them
-   succeeds.
+3. The tag starts `release_publish`, which checks that every package is at that version, waits
+   for approval in the `pub.dev` environment, publishes the packages to pub.dev in dependency
+   order, skipping a version already there, and creates the GitHub release, with each package's
+   CycloneDX SBOM attached when writing them succeeds.
 
 `release_publish` publishes through OIDC, which pub.dev allows only for a package that is already
 on pub.dev and has automated publishing turned on, from `GetStream/stream-agents-flutter` with the

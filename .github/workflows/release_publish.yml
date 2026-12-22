@@ -32,6 +32,27 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      # The packages release together: every one of them has to be at the tag's version. The
+      # renderers' conformance suites (publish_to: none) are tests only and have no version.
+      - name: 🏷️ Check Package Versions Match The Tag
+        shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG_NAME#[vV]}"
+          failed=false
+          for pubspec in packages/*/pubspec.yaml; do
+            if grep -q '^publish_to:[[:space:]]*none' "$pubspec"; then continue; fi
+            committed="$(sed -n 's/^version:[[:space:]]*//p' "$pubspec")"
+            if [[ "$committed" != "$version" ]]; then
+              echo "::error file=$pubspec::version $committed is not the tag's $version"
+              failed=true
+            fi
+          done
+          [[ "$failed" == "false" ]] || exit 1
+          echo "✅ Every package is at $version."
+
       # Set up the Dart SDK and provision the OIDC token used for publishing.
       - name: 🎯 Setup Dart
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
