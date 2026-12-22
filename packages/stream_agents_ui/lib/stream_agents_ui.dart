@@ -1,8 +1,8 @@
 /// The Flutter chat and UI SDK for Stream Agents.
 ///
 /// Start from [StreamAgents] and [AgentSessionController], render conversations with [AgentSessionView],
-/// [MessageList], [MessageComposer], or [AgentSessionBuilder], and persist history in Stream
-/// Chat via `session.chat()`. For real-time voice and camera calls over Stream Video, add
+/// [MessageList], [MessageComposer], or [AgentSessionBuilder], with history kept in Stream Chat.
+/// For real-time voice and camera calls over Stream Video, add
 /// `stream_agents_voice`.
 library;
 

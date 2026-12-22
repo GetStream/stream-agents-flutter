@@ -9,7 +9,7 @@ Inside each package, internal areas are strictly separated under `lib/src/<area>
 
 | Package & Area | Role |
 | --- | --- |
-| `stream_agents_ui` / `chat` | Direct Stream Chat channel sync (`session.chat()`), `AIMessage`, `MessagePart`, `AISource`, `AIUIPart`, `ComposerAttachment`, `ChatOption`, `LiveReasoning`, and `LiveUI` |
+| `stream_agents_ui` / `chat` | Reading the conversation's Stream Chat channel with a client of its own on `stream_core` (`ChatConnection`, `ChatChannel`), `AIMessage`, `MessagePart`, `AISource`, `AIUIPart`, `ComposerAttachment`, `ChatOption`, and `LiveUI` |
 | `stream_agents_ui` / `flutter` | Flutter app-lifecycle + connectivity reconnection (`StreamAgentsFlutter.ensureInitialized()`) and `FileGuestStore` |
 | `stream_agents_ui` / `state` | Unified Flutter state holders (`AgentSessionController`, `AIConversationListController`, `MessageComposerController`) |
 | `stream_agents_ui` / `ui` | Self-contained Material 3 chat UI: `AgentSessionView`, `MessageList`, `MessageComposer`, `AgentSessionBuilder`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`, `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`, `ToolCallsPanel`, `SuggestionsView`, `SourcesRow`, `SessionErrorState`, `OfflineBanner`, `AITheme`, and `AITranslations`; in `generative_ui/`, the host of generated UI (`AIUIHost`, `AIUIView`, `AIUIComponent`, `AIUIRenderer`) |
@@ -34,10 +34,10 @@ keyed by `Locale.toString()`, as the generative UI renderers' `OpenUITranslation
 `ai_translations_test.dart` and `voice_translations_test.dart` render the views under translations
 that mark every text, and fail on any text they show unmarked.
 
-The English wording is the Swift SDK's (`Localizable.strings` in `GetStream/agents`'
-`sdks/swift/core`), or the Kotlin SDK's (`strings.xml`) where Swift has none. What the agent or
-router wrote (a tool's display title, an error's message) is shown as written; a tool's name
-without a title is put in words, as Swift's `humanized` and Kotlin's `humanizeToolName` do.
+The English wording follows the string tables of the Agents SDKs in `GetStream/agents`
+(`sdks/`), so an app says the same thing on every platform. What the agent or router wrote (a
+tool's display title, an error's message) is shown as written; a tool's name without a title is
+put in words (`get_weather` reads as "Get weather").
 
 ## Local Development
 

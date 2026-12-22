@@ -27,6 +27,10 @@
 - `VoiceView.uiBuilder` is removed: `VoiceView(ui:)` draws the latest turn's UI with an
   `AIUIHost`, or draw it yourself from `VoiceController.liveUITurn` with an `AIUIView`.
 - A turn whose `TurnUI` names no `format` shows no UI, rather than OpenUI.
+- `stream_agents_ui`, which this package re-exports, no longer depends on `stream_chat`:
+  `agents.useChat(client)` and `AIMessage.message` are removed, `SessionChat` and
+  `LiveReasoning` are no longer exported, and `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`.
+  See `stream_agents_ui`'s changelog to migrate.
 
 ✅ Added
 

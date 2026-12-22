@@ -5,31 +5,34 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_chat/stream_chat.dart' as stream;
 
 import 'ai_message.dart';
 import 'ai_request_options.dart';
+import 'channel_message.dart';
+import 'chat_channel.dart';
+import 'chat_failures.dart';
 import 'session_chat.dart';
 
-/// Direct synchronizer between an [AgentSession] (plus its optional Stream Chat [stream.Channel])
+/// Direct synchronizer between an [AgentSession] (plus its optional Stream Chat [ChatChannel])
 /// and reactive [AIMessage] snapshots owned by `AgentSessionController`.
 ///
-/// Folds [LiveReasoning], [LiveUI], upward pagination, live agent activity, and direct tool
-/// approval decisions (`shownToolCall` -> `decideShown` / `decide`).
+/// Folds [LiveUI], upward pagination, live agent activity, and direct tool approval decisions
+/// (`shownToolCall` -> `decideShown` / `decide`).
 @internal
 final class AIChannelSync {
-  /// Creates an [AIChannelSync] bound to [session] and optional already-watched [_channel].
+  /// Creates an [AIChannelSync] bound to [session] and optional already-watched [_channel],
+  /// which it disposes on [disconnect].
   AIChannelSync(
     this.session,
     this._channel, {
     required this.onMessages,
     required this.onActivity,
-    this._ownsChannel = false,
-    this._hasOlderMessages = false,
+    this.onFailure,
   }) {
     _follow();
     _publish();
     _tell();
+    _tellFailure(_channel?.failure);
   }
 
   /// Opens [session]'s Stream Chat channel (unless incognito) and begins syncing immediately.
@@ -37,31 +40,20 @@ final class AIChannelSync {
     AgentSession session, {
     required void Function(List<AIMessage> messages, bool hasOlderMessages) onMessages,
     required void Function(AIAgentActivity? activity) onActivity,
+    void Function(AgentsException? failure)? onFailure,
   }) async {
     if (session.session.conversationId.isEmpty) {
       return AIChannelSync(session, null, onMessages: onMessages, onActivity: onActivity);
     }
     final channel = await session.chat();
-    final owns = channel.state == null;
-    try {
-      final watched = await channel.watch(
-        messagesPagination: const stream.PaginationParams(limit: _pageSize),
-      );
-      return AIChannelSync(
-        session,
-        channel,
-        ownsChannel: owns,
-        hasOlderMessages: (watched.messages?.length ?? 0) >= _pageSize,
-        onMessages: onMessages,
-        onActivity: onActivity,
-      );
-    } on Object {
-      if (owns) channel.dispose();
-      rethrow;
-    }
+    return AIChannelSync(
+      session,
+      channel,
+      onMessages: onMessages,
+      onActivity: onActivity,
+      onFailure: onFailure,
+    );
   }
-
-  static const _pageSize = 30;
 
   /// The session being synchronized.
   final AgentSession session;
@@ -72,16 +64,17 @@ final class AIChannelSync {
   /// Callback invoked when the agent's live activity state changes.
   final void Function(AIAgentActivity? activity) onActivity;
 
-  final stream.Channel? _channel;
-  final bool _ownsChannel;
+  /// Callback invoked with why the channel stopped following the conversation, as when Stream
+  /// refused the user's token for good, and with `null` once it follows it again.
+  final void Function(AgentsException? failure)? onFailure;
 
-  final _reasoning = LiveReasoning();
+  final ChatChannel? _channel;
+
   final _liveUI = LiveUI();
   final _kept = Expando<({AIMessage message, Map<String, Object?>? live, int reasoningRevision})>();
   var _keptTurns = <TurnMessage, AIMessage>{};
 
   final _subscriptions = <StreamSubscription<Object?>>[];
-  var _hasOlderMessages = false;
   var _publishScheduled = false;
   var _disconnected = false;
   Completer<void>? _idle;
@@ -93,11 +86,11 @@ final class AIChannelSync {
   bool get isGenerating {
     final channel = _channel;
     if (channel != null) {
-      final messages = channel.state?.messages ?? const <stream.Message>[];
+      final messages = channel.state.messages;
       for (var i = messages.length - 1; i >= 0; i--) {
         final message = messages[i];
-        if (message.deletedAt != null) continue;
-        if (isAssistantStreamMessage(message) && message.extraData['generating'] == true) {
+        if (message.isDeleted || message.isShadowed) continue;
+        if (isAssistantStreamMessage(message.custom) && message.custom['generating'] == true) {
           return true;
         }
       }
@@ -112,22 +105,19 @@ final class AIChannelSync {
     return (_idle ??= Completer<void>()).future;
   }
 
+  /// Watches the channel again now, when watching it again failed and is still being tried.
+  /// Returns whether it is ([ChatChannel.watchAgainNow]).
+  bool watchAgainNow() => !_disconnected && (_channel?.watchAgainNow() ?? false);
+
   /// Loads the next older page of channel messages.
   Future<void> loadOlderMessages() async {
-    final channel = _channel;
-    final first = channel?.state?.messages.firstOrNull;
-    if (channel == null || first == null) return;
-    final page = await channel.query(
-      messagesPagination: stream.PaginationParams(lessThan: first.id, limit: _pageSize),
-    );
-    _hasOlderMessages = (page.messages?.length ?? 0) >= _pageSize;
-    _publish();
+    await _channel?.loadOlderMessages();
   }
 
-  /// Answers a tool call approval from either the agent's channel message ([SessionChat.shownToolCall])
-  /// or [AgentSession.approvals].
+  /// Answers a tool call approval from either the agent's channel message
+  /// ([SessionChat.shownToolCall]) or [AgentSession.approvals].
   void decideTool(String toolCallId, {required bool allowed, String summary = ''}) {
-    final shown = session.shownToolCall(_channel?.state?.messages ?? const [], toolCallId);
+    final shown = session.shownToolCall(_channel?.state.messages ?? const [], toolCallId);
     if (shown != null) {
       session.decideShown(shown, allowed: allowed, summary: summary);
       return;
@@ -140,7 +130,7 @@ final class AIChannelSync {
     session.decide(toolCallId, allowed: allowed, summary: summary);
   }
 
-  /// Stops watching the channel and session, disposing the channel if this sync opened it.
+  /// Stops watching the channel and session, and disposes the channel.
   void disconnect() {
     if (_disconnected) return;
     _disconnected = true;
@@ -151,7 +141,7 @@ final class AIChannelSync {
       _idle = null;
       idle.complete();
     }
-    if (_ownsChannel) _channel?.dispose();
+    _channel?.dispose();
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }
@@ -166,16 +156,13 @@ final class AIChannelSync {
     }
     final channel = _channel;
     if (channel != null) {
-      _subscriptions
-        ..add(
-          channel.state!.messagesStream.listen((_) {
-            _checkIdle();
-            _schedulePublish();
-            _tell();
-          }),
-        )
-        ..add(channel.client.on(stream.EventType.messageUpdated).listen(_onMessageUpdated))
-        ..add(session.isConnected.stream.listen((_) => _tell()));
+      channel.changed = () {
+        _checkIdle();
+        _schedulePublish();
+        _tell();
+        _tellFailure(channel.failure);
+      };
+      _subscriptions.add(session.isConnected.stream.listen((_) => _tell()));
     } else {
       _subscriptions
         ..add(session.approvals.stream.listen((_) => _schedulePublish()))
@@ -187,6 +174,15 @@ final class AIChannelSync {
         );
     }
     _subscriptions.add(session.conversation.stream.listen(_onConversationChanged));
+  }
+
+  // The failure last told, as the channel gave it, to tell another one in its place too.
+  Object? _toldFailure;
+
+  void _tellFailure(Object? failure) {
+    if (_disconnected || identical(failure, _toldFailure)) return;
+    _toldFailure = failure;
+    onFailure?.call(failure == null ? null : reportingFailure(failure));
   }
 
   void _checkIdle() {
@@ -221,40 +217,40 @@ final class AIChannelSync {
       onMessages(messages, false);
       return;
     }
+    // A message Stream marks shadowed (its author is shadow banned) is left out as a deleted one
+    // is.
     final shown = [
-      for (final message in channel.state?.messages ?? const <stream.Message>[])
-        if (message.deletedAt == null) message,
+      for (final message in channel.state.messages)
+        if (!message.isDeleted && !message.isShadowed) message,
     ];
-    final live = _liveUI.overlay(shown);
-    final messages = List<AIMessage>.unmodifiable([
-      for (final message in shown) _toMessage(message, live[message.id]),
+    final live = _liveUI.overlay([
+      for (final message in shown) (id: message.id, custom: message.custom),
     ]);
-    onMessages(messages, _hasOlderMessages);
+    final messages = List<AIMessage>.unmodifiable([
+      for (final message in shown) _toMessage(message, channel.state.reasoning, live[message.id]),
+    ]);
+    onMessages(messages, !channel.state.hasLoadedAllPrevious);
   }
 
-  AIMessage _toMessage(stream.Message message, Map<String, Object?>? live) {
-    final revision = _reasoning.revisionOf(message.id);
+  AIMessage _toMessage(
+    ChannelMessage message,
+    LiveReasoning reasoning,
+    Map<String, Object?>? live,
+  ) {
+    final revision = reasoning.revisionOf(message.id);
     final shown = _kept[message];
     if (shown != null && identical(shown.live, live) && shown.reasoningRevision == revision) {
       return shown.message;
     }
     final fresh = AIMessage.fromMessage(
       message,
-      _reasoning,
+      reasoning,
       live: live,
       reasoningRevision: revision,
       agentId: session.session.agentId,
     );
     _kept[message] = (message: fresh, live: live, reasoningRevision: revision);
     return fresh;
-  }
-
-  void _onMessageUpdated(stream.Event event) {
-    final message = event.message;
-    if (message == null || event.cid != _channel?.cid) return;
-    _reasoning.read(message);
-    _checkIdle();
-    _schedulePublish();
   }
 
   void _onConversationChanged(Conversation conversation) {
@@ -293,11 +289,11 @@ final class AIChannelSync {
   bool get _answeredWhileAway {
     final channel = _channel;
     if (channel == null || session.isConnected.value) return false;
-    final messages = channel.state?.messages ?? const <stream.Message>[];
+    final messages = channel.state.messages;
     for (var i = messages.length - 1; i >= 0; i--) {
       final message = messages[i];
-      if (message.deletedAt != null) continue;
-      return isAssistantStreamMessage(message) && message.extraData['generating'] != true;
+      if (message.isDeleted || message.isShadowed) continue;
+      return isAssistantStreamMessage(message.custom) && message.custom['generating'] != true;
     }
     return false;
   }
