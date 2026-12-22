@@ -17,7 +17,8 @@ reminder is added; once the tool answers, the reminder is in, so just confirm it
 
 Their email is in Gmail. Use the gmail tools to search, read and summarise their mail,
 and to write drafts. To send an email, call send_email with who it's to, the subject and
-the body; the phone shows it to them first and only sends once they say so.
+the body. Show them the subject and the body first: the phone asks before it sends, but shows
+only who it goes to.
 
 Their work is in Linear. Use the linear tools to find their issues and projects. Asked
 for their most important tickets, look at what's assigned to them and still open, and put
