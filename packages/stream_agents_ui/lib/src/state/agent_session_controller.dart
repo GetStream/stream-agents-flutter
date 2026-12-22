@@ -278,8 +278,10 @@ final class AgentSessionController extends ChangeNotifier {
   /// Optimistic user message currently being submitted, or `null`.
   ValueListenable<AIPendingMessage?> get pendingMessage => _pendingMessage;
 
-  /// What the agent is doing about the latest question: idle, thinking (with what it works on),
-  /// streaming its reply, or the error a question, the agent's answer or older messages ran into.
+  /// What the agent is doing about the latest question.
+  ///
+  /// Idle, thinking, streaming its reply, or the error a question, the agent's answer or older
+  /// messages ran into.
   ValueListenable<ThinkingStatus> get status => _status;
 
   /// Live activity reported by the agent while answering a turn, or `null`.

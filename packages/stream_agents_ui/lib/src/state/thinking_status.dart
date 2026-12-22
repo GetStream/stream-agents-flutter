@@ -1,7 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
-/// What the agent is doing about the latest question: `AgentSessionController.status`.
+/// What the agent is doing about the latest question.
+///
+/// `AgentSessionController.status` holds it. [isBusy] is true while the agent thinks or writes.
+///
+/// See also:
+///
+///  * [ThinkingStatusThinking], which carries the agent's label and skills.
+///  * [ThinkingStatusError], which says whether `retry()` has something to do.
 @immutable
 sealed class ThinkingStatus {
   /// Creates a [ThinkingStatus].
@@ -70,8 +77,7 @@ final class ThinkingStatusStreaming extends ThinkingStatus {
   String toString() => 'ThinkingStatusStreaming()';
 }
 
-/// The question did not get through, the agent could not answer it, or older messages could not
-/// be loaded.
+/// The question, the agent's answer or older messages failed.
 ///
 /// Two errors are equal when [message] and [canRetry] are; [cause] is not compared.
 final class ThinkingStatusError extends ThinkingStatus {
@@ -84,9 +90,10 @@ final class ThinkingStatusError extends ThinkingStatus {
   /// The failure, when there is one.
   final AgentsException? cause;
 
-  /// Whether `retry()` has something to do: a question that failed to send is sent again and
-  /// older messages are loaded again, while the agent failing to answer, or photos that could not
-  /// be read, are only dismissed.
+  /// Whether `retry()` has something to do.
+  ///
+  /// A question that failed to send is sent again and older messages are loaded again. The agent
+  /// failing to answer, or photos that could not be read, are only dismissed.
   final bool canRetry;
 
   @override

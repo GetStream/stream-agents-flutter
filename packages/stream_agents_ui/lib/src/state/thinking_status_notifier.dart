@@ -2,9 +2,10 @@ import 'package:flutter/foundation.dart';
 
 import 'thinking_status.dart';
 
-/// Holds `AgentSessionController.status`, and takes a new error whose cause differs even when it
-/// says the same, which [ThinkingStatusError]'s equality leaves out, so the status never keeps an
-/// older failure's cause.
+/// Holds `AgentSessionController.status`.
+///
+/// It also notifies for a new error whose [ThinkingStatusError.cause] differs but compares equal,
+/// so the status never keeps an older failure's cause.
 @internal
 final class ThinkingStatusNotifier extends ChangeNotifier
     implements ValueListenable<ThinkingStatus> {
