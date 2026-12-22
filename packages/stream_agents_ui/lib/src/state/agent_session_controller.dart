@@ -115,7 +115,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// locally without touching any backend, router, or WebSocket.
   ///
   /// [connection] defaults to connecting when [isOpening] is true, failed with [error] when it is
-  /// set, and ready otherwise. An `activity` gives a thinking [status] its label and skills.
+  /// set, and ready otherwise. An `activity` gives its label and skills to a [status] of
+  /// `ThinkingStatusThinking()` that has none of its own.
   AgentSessionController.preview({
     List<AIMessage> messages = const [],
     Future<String> Function(String text)? onSend,
@@ -167,16 +168,9 @@ final class AgentSessionController extends ChangeNotifier {
     _isOpening = ValueNotifier<bool>(state is SessionConnectionConnecting);
     _connection = ValueNotifier<SessionConnectionState>(state);
     _messages.value = List<AIMessage>.unmodifiable(_previewMessages);
-    _status.value = switch ((status, activity)) {
-      (ThinkingStatusThinking(), AIAgentActivity(:final state, :final text, :final skills))
-          when state != AIAgentActivityState.error =>
-        ThinkingStatusThinking(
-          label: text,
-          skills: skills,
-          isWorking: state == AIAgentActivityState.checkingExternalSources,
-        ),
-      _ => status,
-    };
+    _status.value = status == const ThinkingStatusThinking()
+        ? _thinkingFrom(activity) ?? status
+        : status;
     _activity.value = activity;
     _isConnected.value = isConnected;
     _isReconnecting.value = isReconnecting;
@@ -1331,6 +1325,17 @@ final class AgentSessionController extends ChangeNotifier {
           _ => null,
         };
 
+  static ThinkingStatusThinking? _thinkingFrom(AIAgentActivity? activity) => switch (activity) {
+    AIAgentActivity(:final state, :final text, :final skills)
+        when state != AIAgentActivityState.error =>
+      ThinkingStatusThinking(
+        label: text,
+        skills: skills,
+        isWorking: state == AIAgentActivityState.checkingExternalSources,
+      ),
+    _ => null,
+  };
+
   ThinkingStatus _computeStatus() {
     final current = _messages.value;
     for (var i = current.length - 1; i >= 0; i--) {
@@ -1339,17 +1344,7 @@ final class AgentSessionController extends ChangeNotifier {
         return const ThinkingStatusStreaming();
       }
     }
-    if (_activity.value case AIAgentActivity(
-      :final state,
-      :final text,
-      :final skills,
-    ) when state != AIAgentActivityState.error) {
-      return ThinkingStatusThinking(
-        label: text,
-        skills: skills,
-        isWorking: state == AIAgentActivityState.checkingExternalSources,
-      );
-    }
+    if (_thinkingFrom(_activity.value) case final thinking?) return thinking;
     if ((_pendingMessage.value != null && _sendError == null) || _awaitingReply) {
       return const ThinkingStatusThinking();
     }
