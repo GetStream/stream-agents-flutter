@@ -203,10 +203,8 @@ A local router takes, once, `ROUTER_CONNECTORS_ENABLED=true`, `ROUTER_DEV_KEK` a
   the agent off the call and go back to the chat.
 - **The camera** button in voice mode shows Juno what the phone is pointing at, through the back
   lens, with a preview of it. Ask "what's this?" and the agent's `vision` skill asks the call's
-  session to look (`get_video_frames`), which answers with pictures the camera takes then: unlike
-  the Swift and Kotlin SDKs, which keep the last few frames, the Dart SDK takes them only when
-  asked. Try it on a phone or the Android emulator, whose camera is a test scene; the iOS
-  simulator has none.
+  session to look (`get_video_frames`), which answers with pictures the camera takes then. Try it
+  on a phone or the Android emulator, whose camera is a test scene; the iOS simulator has none.
 - **Tools on the phone**, in `device_tools.dart`: `get_local_context` (date, time, timezone),
   `get_location` (asks first), `list_events` (the calendar), `add_reminder` (asks first) and
   `send_email` (asks first, showing who it goes to). A tool that asks first asks on its step in
