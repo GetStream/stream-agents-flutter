@@ -9,6 +9,8 @@ on:
     paths:
       - 'examples/*/backend/**'
       - 'examples/*/configure/**'
+      - 'examples/*/a2ui/**'
+      - 'examples/*/openui/**'
       - '.github/workflows/examples_go.yml'
   push:
     branches:
@@ -16,6 +18,8 @@ on:
     paths:
       - 'examples/*/backend/**'
       - 'examples/*/configure/**'
+      - 'examples/*/a2ui/**'
+      - 'examples/*/openui/**'
       - '.github/workflows/examples_go.yml'
 
 concurrency:
