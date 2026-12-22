@@ -107,11 +107,15 @@ class ComposerAttachMenuAnchor extends InheritedWidget {
 /// at most as tall as that room.
 typedef _MenuPlacement = ({bool opensDown, double maxHeight});
 
-class _MessageComposerAttachButtonState extends State<MessageComposerAttachButton> {
+class _MessageComposerAttachButtonState extends State<MessageComposerAttachButton>
+    with SingleTickerProviderStateMixin {
   final _menuController = OverlayPortalController();
+  late final AnimationController _menuAnimation;
+  late final CurvedAnimation _menuCurve;
   final _ownLink = LayerLink();
   final _ownTargetKey = GlobalKey();
   _MenuPlacement? _placement;
+  Widget? _shownMenu;
   bool _isOpen = false;
   bool _hasCamera = false;
 
@@ -120,6 +124,18 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
   @override
   void initState() {
     super.initState();
+    _menuAnimation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+      reverseDuration: const Duration(milliseconds: 160),
+      // With animations disabled the menu still fades, rather than vanishing in a frame.
+      animationBehavior: AnimationBehavior.preserve,
+    )..addStatusListener(_hideClosedMenu);
+    _menuCurve = CurvedAnimation(
+      parent: _menuAnimation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeIn,
+    );
     unawaited(_checkCamera());
     _composer.addListener(_syncComposer);
   }
@@ -138,6 +154,8 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleEscape);
     _composer.removeListener(_syncComposer);
+    _menuCurve.dispose();
+    _menuAnimation.dispose();
     super.dispose();
   }
 
@@ -162,7 +180,8 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
   void _toggle() => _isOpen ? _close() : _open();
 
   void _open() {
-    _menuController.show();
+    if (!_menuController.isShowing) _menuController.show();
+    _menuAnimation.forward();
     HardwareKeyboard.instance.addHandler(_handleEscape);
     setState(() => _isOpen = true);
   }
@@ -177,9 +196,15 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
       });
       return;
     }
-    if (_menuController.isShowing) _menuController.hide();
+    _menuAnimation.reverse();
     HardwareKeyboard.instance.removeHandler(_handleEscape);
     setState(() => _isOpen = false);
+  }
+
+  void _hideClosedMenu(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && _menuController.isShowing) {
+      _menuController.hide();
+    }
   }
 
   // The controller outlives this button, so a photo taken or picked while the button was replaced
@@ -234,6 +259,7 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
         ),
     ];
     return ComposerAttachMenu(
+      animation: _menuCurve,
       sections: [media, options],
       opensDown: placement.opensDown,
       maxHeight: placement.maxHeight,
@@ -271,33 +297,46 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
       if (_measure(context, targetKey, gap) != _placement) setState(() {});
     });
     final opensDown = placement.opensDown;
-    return Stack(
-      children: [
-        // Catches taps outside the menu, the button's too, which close it. Unlike a modal barrier
-        // it leaves the button in the semantics tree, where it reads Dismiss. Inside the field's
-        // tap region, so closing the menu leaves the focus on the field's text.
-        Positioned.fill(
-          child: TextFieldTapRegion(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTap: _close,
+    // While it shrinks away, the menu and its barrier take no taps, so the page under it does, and
+    // a screen reader no longer reaches its items.
+    return ExcludeSemantics(
+      excluding: !_isOpen,
+      child: IgnorePointer(
+        ignoring: !_isOpen,
+        child: Stack(
+          children: [
+            // Catches taps outside the menu, the button's too, which close it. Unlike a modal
+            // barrier it leaves the button in the semantics tree, where it reads Dismiss. Inside the
+            // field's tap region, so closing the menu leaves the focus on the field's text.
+            Positioned.fill(
+              child: TextFieldTapRegion(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: _close,
+                ),
+              ),
             ),
-          ),
+            CompositedTransformFollower(
+              link: link,
+              targetAnchor:
+                  (opensDown ? AlignmentDirectional.bottomStart : AlignmentDirectional.topStart)
+                      .resolve(direction),
+              followerAnchor:
+                  (opensDown ? AlignmentDirectional.topStart : AlignmentDirectional.bottomStart)
+                      .resolve(direction),
+              offset: Offset(0, opensDown ? gap : -gap),
+              // Picking an item keeps focus on the field the menu belongs to. While it shrinks away
+              // it shows what it showed open, so a chat option picked doesn't flip its check.
+              child: TextFieldTapRegion(
+                child: _isOpen || _shownMenu == null
+                    ? _shownMenu = _buildMenu(context, placement)
+                    : _shownMenu!,
+              ),
+            ),
+          ],
         ),
-        CompositedTransformFollower(
-          link: link,
-          targetAnchor:
-              (opensDown ? AlignmentDirectional.bottomStart : AlignmentDirectional.topStart)
-                  .resolve(direction),
-          followerAnchor:
-              (opensDown ? AlignmentDirectional.topStart : AlignmentDirectional.bottomStart)
-                  .resolve(direction),
-          offset: Offset(0, opensDown ? gap : -gap),
-          // Picking an item keeps focus on the field the menu belongs to.
-          child: TextFieldTapRegion(child: _buildMenu(context, placement)),
-        ),
-      ],
+      ),
     );
   }
 
