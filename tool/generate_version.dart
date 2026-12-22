@@ -1,6 +1,6 @@
 // ignore_for_file: avoid_print
 
-import 'dart:io' show Directory, File;
+import 'dart:io' show Directory, File, exitCode;
 
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
@@ -27,14 +27,21 @@ Future<void> main() async {
   final versionFile = File(versionFilePath);
   if (!versionFile.existsSync()) {
     print('Error: Version file not found at $versionFilePath');
+    exitCode = 1;
     return;
   }
 
   final fileContent = versionFile.readAsStringSync();
+  final constant = RegExp('const String packageVersion = .+;');
+  if (!constant.hasMatch(fileContent)) {
+    print('Error: No packageVersion constant in $versionFilePath');
+    exitCode = 1;
+    return;
+  }
 
   // Update the version constant
   final updatedContent = fileContent.replaceFirst(
-    RegExp('const String packageVersion = .+;'),
+    constant,
     "const String packageVersion = '$version';",
   );
 
