@@ -75,12 +75,12 @@ conformance packages are tests only and never published.
 
 1. Open a pull request titled `chore(repo): release vX.Y.Z` that raises `version` in all five
    `pubspec.yaml` files, raises every `^` constraint on the packages to `^X.Y.Z` (in the root
-   `pubspec.yaml`'s `melos` section, the packages and the A2UI gallery), runs `melos bootstrap`,
-   which writes the version into `stream_agents_core`'s `lib/src/version.dart`, updates the
-   examples' `pubspec.lock`, and moves each package's `## Upcoming` changelog entries under a
-   `## X.Y.Z` heading. The `/release-pr X.Y.Z` skill in `.claude/skills` does all of this and
-   opens the pull request. Squash-merge it: `release_tag` reads the version from the commit at
-   the tip of `main`.
+   `pubspec.yaml`'s `melos` section, the packages and the A2UI and OpenUI galleries), runs
+   `melos bootstrap`, which writes the version into `stream_agents_core`'s
+   `lib/src/version.dart`, updates the examples' `pubspec.lock`, and moves each package's
+   `## Upcoming` changelog entries under a `## X.Y.Z` heading. The `/release-pr X.Y.Z` skill in
+   `.claude/skills` does all of this and opens the pull request. Squash-merge it: `release_tag`
+   reads the version from the commit at the tip of `main`.
 2. Once it is merged, `release_tag` tags the squashed commit `vX.Y.Z`.
 3. The tag starts `release_publish`, which checks that every package is at that version, waits
    for approval in the `pub.dev` environment, publishes the packages to pub.dev in dependency

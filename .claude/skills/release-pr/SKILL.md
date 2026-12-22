@@ -38,7 +38,8 @@ confirm per [Choosing the version](#choosing-the-version).
 
 - **Derive the publishable set; don't assume it.** `melos list --no-private -p` prints one absolute path per
   publishable package, and the steps below are written to loop over it. Everything else — the two
-  `*_conformance` packages and `packages/stream_agents_a2ui/example` — is private through `publish_to: none`,
+  `*_conformance` packages and the galleries in `packages/stream_agents_a2ui/example` and
+  `packages/stream_agents_openui/example` — is private through `publish_to: none`,
   and `--no-private` is what keeps it out of both `lint:pub` and `release:pub`; the apps under `examples/` are
   outside the workspace and depend on the packages by `path:`. Today the set is `stream_agents_core`,
   `stream_agents_ui`, `stream_agents_voice`, `stream_agents_a2ui` and `stream_agents_openui`; run the command
@@ -203,9 +204,9 @@ before melos runs, and a single stale `^<prev>` fails that resolution.
 - **The root `pubspec.yaml`** — in the `melos:` section's `command.bootstrap.dependencies` block, set
   `<pkg>: ^<version>` for every publishable package it lists.
 - **Every constraint on a publishable package** in the workspace's manifests — the packages and
-  `packages/stream_agents_a2ui/example` — set `^<version>`. Find them with
-  `grep -rn --include=pubspec.yaml -E '^\s+stream_agents_[a-z0-9_]+: \^' pubspec.yaml packages`. The
-  conformance packages depend on theirs at `any`; leave them.
+  `packages/stream_agents_a2ui/example` and `packages/stream_agents_openui/example` — set `^<version>`.
+  Find them with `grep -rn --include=pubspec.yaml -E '^\s+stream_agents_[a-z0-9_]+: \^' pubspec.yaml packages`.
+  The conformance packages depend on theirs at `any`; leave them.
 
 Leave the `version:` field in `packages/*/example/pubspec.yaml` alone — an example carries its own app
 version and does not track the SDK.
