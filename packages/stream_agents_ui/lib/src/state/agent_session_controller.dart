@@ -62,7 +62,8 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Opens the session [createSession] makes and follows its conversation.
   ///
-  /// [createSession] is called again when opening is retried after it threw. If
+  /// [createSession] is called again when opening is retried after it threw. Opening fails when it
+  /// returns a session that has stopped, such as one closed, detached or ended. If
   /// [startsImmediately] is `false`, the session opens once the person writes in [composer], asks
   /// something or starts voice, or when [open] is called. [close] and [dispose] end the session
   /// unless [closeOnDispose] is `false`, which detaches it; it is never deleted.
@@ -86,7 +87,7 @@ final class AgentSessionController extends ChangeNotifier {
     _start(startsImmediately);
   }
 
-  /// Follows [session], which is already open.
+  /// Follows [session], which is already open. Opening fails if it has stopped.
   ///
   /// [close] and [dispose] detach it unless [closeOnDispose] is `true`.
   AgentSessionController.fromSession(
@@ -672,7 +673,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// Retries [call]'s connector sign-in that expired or failed.
   ///
   /// Opens the sign-in page again while [call] still waits for it, and otherwise asks the agent to
-  /// start a new sign-in.
+  /// start a new sign-in, unless the agent is answering, as after an earlier tap.
   Future<void> retryToolAuthorization(AIToolCallPart call) async {
     if (_closed || _disposed) return;
     final shown = _shownAuthorizationCall(call.id, retry: true);
@@ -683,6 +684,8 @@ final class AgentSessionController extends ChangeNotifier {
         AIToolAuthorizationFailed(_authorizationNotShown(call.id)),
       );
     } else if (shown.canRetryAuthorization(userId: currentUserId)) {
+      // The button stays while the agent answers, so a second tap would ask twice.
+      if (_status.value.isAnswering) return;
       await _openAndCreateResponse('Please try connecting ${_connectorName(authorization)} again.');
     } else {
       await _authorizeTool(call.id, authorization.launchUrl, retry: false);
@@ -964,6 +967,12 @@ final class AgentSessionController extends ChangeNotifier {
                 : _release(previous),
           );
         }
+      }
+      if (session.hasStopped) {
+        throw session.failure.value ??
+            const ConfigurationException(
+              'createSession returned a session that has stopped: closed, detached or ended',
+            );
       }
 
       if (_closed) throw const AIConversationCancelledException();
