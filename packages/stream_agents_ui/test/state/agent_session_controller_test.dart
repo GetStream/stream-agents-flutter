@@ -7,6 +7,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
+import '../support/fake_chat.dart';
 import '../support/fake_router.dart';
 
 void main() {
@@ -66,6 +67,32 @@ void main() {
       expect(controller.error.value, isNull);
       expect(controller.status.value, const ThinkingStatusIdle());
       expect(router.asked, isEmpty);
+      await controller.close();
+    });
+
+    test('a question asked after older messages failed to load is not shown as failed', () async {
+      router
+        ..conversationId = 'messaging:agent-s1'
+        ..page = [for (var i = 0; i < 30; i++) 'm$i'];
+      final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+      addTearDown(chat.dispose);
+      final controller = AgentSessionController(agents: agents, agent: 'support');
+      addTearDown(controller.dispose);
+      await controller.open();
+      await waitUntil(() => controller.hasOlderMessages.value);
+
+      router.failQuery = true;
+      await controller.loadOlderMessages();
+      expect(controller.status.value, isA<ThinkingStatusError>());
+
+      await controller.createResponse('Where is my order?');
+      chat
+        ..receive('q1', 'Where is my order?', userId: 'ada')
+        ..receive('r1', 'It arrives tomorrow.', userId: 'a1', fromAgent: true);
+      await waitUntil(() => controller.messages.value.lastOrNull?.text == 'It arrives tomorrow.');
+
+      expect(controller.status.value, const ThinkingStatusIdle());
+      expect(controller.error.value, isNull);
       await controller.close();
     });
 

@@ -770,6 +770,7 @@ final class AgentSessionController extends ChangeNotifier {
     _sendError = null;
     _unreadablePhotos = const [];
     _agentFailure = null;
+    _loadOlderError = null;
     _lastRequest = request;
 
     final pendingId = 'pending-${++_nextLocalId}';
@@ -832,6 +833,7 @@ final class AgentSessionController extends ChangeNotifier {
   Future<void> _performPreviewSend(AIRequestContext request) async {
     _sendError = null;
     _agentFailure = null;
+    _loadOlderError = null;
     _lastRequest = request;
     _batchUpdate(() => _set(_pendingMessage, null));
 

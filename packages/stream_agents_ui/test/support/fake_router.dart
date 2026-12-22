@@ -27,6 +27,8 @@ final class FakeTestRouter {
 
   var _nextSessionNumber = 1;
   bool failGet = false;
+  String conversationId = '';
+  bool failQuery = false;
   List<String> page = const [];
   Completer<void>? socketGate;
   bool refuseSockets = false;
@@ -88,6 +90,10 @@ final class FakeTestRouter {
 
     final segments = request.uri.pathSegments;
     if (path.endsWith('/query') && segments.length >= 3) {
+      if (failQuery) {
+        await _writeError(request, 500, 'query failed');
+        return;
+      }
       if (body != null) queried.add(body);
       final type = segments[segments.length - 3];
       final id = segments[segments.length - 2];
@@ -154,7 +160,7 @@ final class FakeTestRouter {
     'call_id': '',
     'call_type': 'default',
     'config_id': 'c1',
-    'conversation_id': '',
+    'conversation_id': conversationId,
     'created_at': '2026-09-24T09:54:56.038055-06:00',
     'modality': 'text',
     'mode': 'text',
