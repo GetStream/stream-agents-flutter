@@ -3,14 +3,16 @@
 
 import 'package:meta/meta.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_chat/stream_chat.dart' as stream;
+import 'package:stream_core/stream_core.dart';
 
-/// What to publish [error] as, as [AgentsException.reporting] does, but with a Stream Chat error
-/// said in its own message: its `toString` lists its fields, the server's whole response among
-/// them.
+/// What to publish [error] as, as [AgentsException.reporting] does, but with Stream Chat's answer
+/// said in its own message: its `toString` lists its fields, its status and code among them.
 @internal
 AgentsException reportingFailure(Object error) => switch (error) {
-  stream.StreamChatError(:final message) when message.trim().isNotEmpty => TransportException(
+  // The app's own refusal to give a token, such as the router refusing to renew it, is reported as
+  // itself rather than as the connection failing.
+  StreamAuthenticationException(cause: final AgentsException refused) => refused,
+  StreamApiException(:final message) when message.trim().isNotEmpty => TransportException(
     error,
     description: message,
   ),
@@ -20,8 +22,4 @@ AgentsException reportingFailure(Object error) => switch (error) {
 /// Whether [cause] is Stream Chat's server answering, with any status, such as refusing an API
 /// key, rather than the network failing to reach it.
 @internal
-bool isChatServerAnswer(Object? cause) => switch (cause) {
-  stream.StreamChatNetworkError(:final statusCode) => statusCode != null,
-  stream.StreamWebSocketError(:final data) => data != null,
-  _ => false,
-};
+bool isChatServerAnswer(Object? cause) => cause is StreamApiException;

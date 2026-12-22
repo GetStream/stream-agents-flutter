@@ -2,6 +2,16 @@
 
 💥 Breaking
 
+- `stream_agents_ui` no longer depends on `stream_chat`; it reads the conversation's channel
+  itself. An app that also uses Stream Chat adds `stream_chat` on its own.
+- `agents.useChat(client)` is removed. `session.chat()` and `session.shownToolCall(...)` are
+  internal, `SessionChat` and `LiveReasoning` are no longer exported, and `AIMessage.message` is
+  removed. Its replacements: `AgentSessionController.decideTool` answers a tool call approval,
+  and an `AIMessage` carries what its `stream_chat` `Message` was read for: `role`, `text`, `parts`,
+  `attachments`, `customData` and `canAsk`.
+- `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`, each message's id and custom data
+  (`messages.map((m) => (id: m.id, custom: m.extraData)).toList()` for `stream_chat`'s `Message`s),
+  rather than a `List<Message>`. A message's overlay is kept by the identity of its custom map.
 - The widgets take their colors from Stream's design tokens: the `StreamTheme` of `stream_core_flutter` on `ThemeData.extensions`, or its defaults for the app's brightness when there is none. `stream_agents_ui` depends on `stream_core_flutter` and re-exports `StreamTheme`, `StreamColorScheme` and `StreamThemeExtension`.
 - Removed `AIToolCallPart.displayName`, which named an untitled call in English whatever the app's
   locale. Use `call.displayTitleText ?? AITranslations.of(context).toolName(call.name)`.
@@ -106,9 +116,28 @@ Row(
 - A question that failed to send stays shown with the error, rather than going back to the
   composer: Retry sends it again and Dismiss takes it back. One whose photos could not be read
   offers no Retry, and Dismiss puts it back in the composer without those photos.
-- `AgentSessionController.sendUIAction` sends the action as the person's next question, its label
-  with `uiAction`, as `send` does: it shows, fails and is retried like one, and no longer waits for
-  the agent to be idle or throws what failed. It still waits for a session that is opening.
+- `AgentSessionController.sendUIAction` is removed: use `send(action.label, uiAction:
+  action.json)`, which shows, fails and is retried like any question.
+- `AgentSessionController.send` sends its text trimmed, and nothing without text or an attachment.
+  It waits for a session still opening, and opens again one that failed to open.
+- `AgentSessionController.stop` takes back a question waiting for its session, and puts its text
+  in the composer unless it carried a `uiAction`.
+- `AIMessage.uiDocument` and `AIUIDocument` are removed: a reply's UI is its last part,
+  `MessagePart.ui` (`AIUIPart`).
+- `AIUIPart.content` is always a `String`, JSON as its text. UI with no or a blank `format` is
+  none rather than OpenUI, and a blank `version` is none.
+- `AIMessage.parts` ends with the reply's `ui` part, when it wrote UI: a view of its own that goes
+  through the parts skips it, as `part.ui != null`. `MessagePart.tryParse` returns `null` for an
+  `ai_ui` attachment, since a reply's UI comes from its custom data.
+- A reply with only UI, and no text, steps, attachments or sources, is left out of `MessageList`
+  when no renderer of its `ui:` host reads it, or there is no host. Debug builds say why.
+- `AssistantMessageItem` shows the reply actions once the reply's UI has finished streaming too,
+  and for a reply with only attachments.
+- `uiBuilder` and `AIUIBuilder` are removed from `AgentSessionView`, `MessageList` and
+  `AssistantMessageItem`. An `AIUIHost` given as `ui:` draws a reply's UI; to draw a format of
+  your own, give the host an `AIUIRenderer` for it.
+- `AIUIAction.toJson()` is the `json` getter.
+- `AgentRequestOptions.uiAction` is removed: pass `uiAction` to `send`.
 - `AgentSessionController.retry` acts on the error shown: it sends again a question that failed to
   send, loads again older messages that failed to load, and otherwise opens the session again. An
   error trying again cannot help with (`canRetry` false) is dismissed instead.
@@ -158,6 +187,22 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 ✅ Added
 
+- `AIUIHost` and `AIUIView`: draw the UI an agent writes in its replies (A2UI or OpenUI Lang) with
+  the renderers of `stream_agents_a2ui` and `stream_agents_openui`, and send what the person does
+  in it back with `AgentSessionController.send(action.label, uiAction: action.json)`.
+  `AgentSessionView`, `MessageList` and `AssistantMessageItem` take one as `ui:`.
+- `AIUIAction.customData`: the action under `ai_ui_action`, for a chat that carries it on the
+  person's message.
+- `AIUIComponent` and `AIUIComponentDefinition`: the app's own components the agent places, with
+  `AIUIArguments`, `AIUIParameter`, `AIUIParameterType`, `AIUIComponentEvent`,
+  `AIUIComponentContext` and `AIUIEntrance`.
+- `AIUIRenderer` and `AIUIEngine`: draw a format of the app's own. `AIUIHosting` is what a renderer
+  and the app's components reach of the host.
+- `AIUIToolDefinition` and `AIUIToolException`: the app's tools a reply's UI runs on the device
+  through `AIUIHost(tools:)`.
+- `MessagePart.ui` and `AIUIPart`: a reply's UI, the last of its parts.
+- `replyShows`: whether a reply shows anything given the `ui:` host, for an app that lists replies
+  itself.
 - Direct `tools:` parameter on `AgentSessionController`, merged with `SessionOptions.tools` so
   registering client tools no longer requires wrapping them in `SessionOptions`.
 - `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
@@ -191,6 +236,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
   app's own banner to offer Dismiss, and `canRetry`: whether `retry` can help with it.
 - `AgentSessionController.send(uiAction:)` and `AIRequestContext.uiAction`.
+- `AIMessage.authorId` is the id of the user who wrote the message in Stream Chat.
 - A failed load of older messages shows in the error banner.
 - `MessageComposer.leadingBuilder` and `trailingBuilder`, two slots in the field built from `MessageComposerComponentProps`: its controller, `onSendPressed`, `onStopPressed`, `onPickAttachments`, focus node, whether it is enabled, and `canSend`. `leadingBuilder` builds what sits at the start of the field in place of the `+` button, from `MessageComposerLeadingProps`; `trailingBuilder` builds what sits in the send button's place whenever neither the send nor the stop button shows, from `MessageComposerTrailingProps`, and is empty by default. The builders run again as the composer changes, so they can read `props.controller` directly; one that returns `null` leaves its slot empty.
 - `MessageComposerAttachButton`, the `+` button, for an app to place outside the field.
@@ -208,6 +254,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageComposer`'s `+` button opens its menu while the agent replies too, so photos and a chat option can go with the next message as it is written.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
+- `MessageComposer`'s attach menu fades and shrinks into its corner when closed, rather than vanishing. With `MediaQueryData.disableAnimations` on, it only fades.
 - `MessageList` and `AgentSessionView` show `DefaultSessionEmptyState` before the first message,
   where they were blank. To keep them blank, pass `emptyContent: const SizedBox.shrink()` to
   `MessageList`, or `emptyBuilder: (_) => const SizedBox.shrink()` to `AgentSessionView`.
@@ -234,6 +281,13 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.
 - `AgentSessionView`'s error banner shows what `userFacingErrorMessage` returns.
+- Link previews Stream adds to a message's text are no longer shown as attachments.
+- A message Stream marks shadowed (its author is shadow banned) is left out of the conversation,
+  as a deleted one is, and a message Stream marks deleted in any way counts as deleted.
+- A conversation whose Stream Chat channel stops following it, as when Stream refuses the user's
+  token for good or watching it keeps failing, shows as `AgentSessionController.error`, and
+  `retry()` opens the channel again. Watching it again clears the error once it succeeds.
+- The last screen showing a conversation to close stops Stream watching its channel.
 - A failure the agent reported, or Stream Video or Stream Chat's server answered with, is never
   taken for being offline, whatever its message says.
 - New wording: "Ask anything", "Add attachments", "Send", "Scroll to latest", "Thought process",
@@ -249,6 +303,10 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🐞 Fixed
 
+- A step or source an agent wrote with no `id` takes one from its place on the message, rather
+  than a random one that changed each time the message was read. Such a tool call no longer shows
+  approval or sign-in buttons, since nothing could answer it. `MessagePart.payload` now holds
+  the attachment's own fields too, and `AIMessage.customData` only the message's custom data.
 - The composer no longer stays on stop when the reply comes in through Stream Chat while the
   session's socket is down.
 - The widgets take every color from Stream's design tokens, and no longer from the app's Material `ColorScheme`: an app without one no longer gets Material's purple in the buttons, spinners, text selection, markdown and the chat-option sheet. The buttons of `ToolApprovalCard`, `ToolAuthorizationCard`, `SessionErrorState` and `OfflineBanner` are `stream_core_flutter`'s `StreamButton`.
