@@ -83,3 +83,18 @@ func TestUIInstructionsComeFromTheFormatsOwnFile(t *testing.T) {
 		t.Error("a format outside the list read a file")
 	}
 }
+
+// A body written with Windows line endings is sent with one CRLF per line, not a stray CR, which
+// some mail servers reject.
+func TestPlainMailEndsEachLineOnce(t *testing.T) {
+	message, err := plainMail("anya@example.com", "Hi", "one\r\ntwo\nthree")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(message), "\r\r\n") {
+		t.Errorf("a line ends in a stray CR: %q", message)
+	}
+	if !strings.HasSuffix(string(message), "one\r\ntwo\r\nthree") {
+		t.Errorf("body sent as %q", message)
+	}
+}

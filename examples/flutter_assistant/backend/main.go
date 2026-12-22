@@ -258,7 +258,7 @@ func plainMail(to, subject, body string) ([]byte, error) {
 	message.WriteString("MIME-Version: 1.0\r\n")
 	message.WriteString("Content-Type: text/plain; charset=\"UTF-8\"\r\n")
 	message.WriteString("Content-Transfer-Encoding: 8bit\r\n\r\n")
-	message.WriteString(strings.ReplaceAll(body, "\n", "\r\n"))
+	message.WriteString(strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\n", "\r\n"))
 	return message.Bytes(), nil
 }
 
