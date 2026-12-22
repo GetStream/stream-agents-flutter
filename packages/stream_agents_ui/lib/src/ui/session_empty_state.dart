@@ -19,7 +19,7 @@ class DefaultSessionEmptyState extends StatelessWidget {
     final textTheme = context.streamTextTheme;
     final translations = AITranslations.of(context);
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
