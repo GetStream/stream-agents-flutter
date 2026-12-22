@@ -32,8 +32,8 @@ getstream agents credit     # shows the organization's balance, then claims $5 o
 getstream env --target web  # writes STREAM_API_KEY and STREAM_API_SECRET to .env
 ```
 
-Store the agent in that app. This is the [Go SDK](https://github.com/GetStream/agents-go) doing
-what a phone is not allowed to do, and it reads the key and secret from the environment:
+Store the agent in that app. This is the [Go SDK](https://github.com/GetStream/stream-agents-go)
+doing what a phone is not allowed to do, and it reads the key and secret from the environment:
 
 ```bash
 set -a; source .env; set +a
@@ -49,9 +49,12 @@ the agent answering in Markdown, until the app's settings choose [interactive UI
 Run it again whenever `agent.yaml` or `instructions.md` changes.
 
 Leave the backend running, with the same key and secret in its environment. It signs the Stream
-token the phone is its user with, does what only a server may with the person's Gmail
-connection: send a mail through it, and changes what the agent is told when the app's settings
-choose how it answers.
+token the phone is its user with, and sends mail through the person's Gmail connection, which only
+a server may do. It also changes what the agent is told when the app's settings choose how it
+answers.
+
+It has no sign-in: anyone who can reach its port can get a token for any user, and send mail from
+any Gmail connected to the app. Use a throwaway Stream app and a network you trust.
 
 ```bash
 go run ./backend
@@ -80,10 +83,10 @@ so there are no provider keys to set.
 ### Against a local router
 
 To try the app on a router change that is not deployed yet, run the router from a checkout of
-[GetStream/Agents](https://github.com/GetStream/Agents) with `ROUTER_AUTH_MODE=proxy` in its
-`.env`, so it trusts the customer and user ids the phone sends. Connectors need
-`ROUTER_DEV_KEK`, so make one if `.env` has none, and only once: running it again leaves the
-secrets already stored unreadable.
+[GetStream/Agents](https://github.com/GetStream/Agents) with `ROUTER_AUTH_MODE=noauth` and
+`DEVELOPMENT=true` in its `.env`, so it reads the unsigned token the SDKs send with a customer
+id. Connectors need `ROUTER_DEV_KEK`, so make one if `.env` has none, and only once: running it
+again leaves the secrets already stored unreadable.
 
 ```bash
 git clone https://github.com/GetStream/Agents && cd Agents

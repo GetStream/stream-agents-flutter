@@ -33,7 +33,9 @@ go run ./backend
 
 `configure` stores the agent, its skill and its knowledge; run it again whenever this directory
 changes. The backend signs the device's Stream token with the secret, does not start without
-it, and listens on `:8099`. Then run the app on a simulator or emulator, with the same key:
+it, and listens on `:8099`. It has no sign-in: anyone who can reach its port can get a token for
+any user. Use a throwaway Stream app and a network you trust. Then run the app on a simulator or
+emulator, with the same key:
 
 ```bash
 flutter run --dart-define=STREAM_API_KEY=<the STREAM_API_KEY in .env>
@@ -44,11 +46,13 @@ The iOS simulator reaches your Mac's localhost, and the Android emulator reaches
 Mac's address on the network, for example `http://192.168.1.20:8099`.
 
 To run it on a router of your own, run the router from a checkout of
-[GetStream/Agents](https://github.com/GetStream/Agents) with `ROUTER_AUTH_MODE=proxy` in its
-`.env`, run `configure` and `backend` with `STREAM_ACCELERATION_URL=http://localhost:8080` and
-`STREAM_ACCELERATION_CUSTOMER_ID=examples` (and the router's `STREAM_API_SECRET` for the
-backend), and run the app with `--dart-define=ROUTER_URL=http://localhost:8080` and
-`--dart-define=CUSTOMER_ID=examples` beside the router's `STREAM_API_KEY`.
+[GetStream/Agents](https://github.com/GetStream/Agents) with `ROUTER_AUTH_MODE=noauth` and
+`DEVELOPMENT=true` in its `.env`, run `configure` and `backend` with
+`STREAM_ACCELERATION_URL=http://localhost:8080` and `STREAM_ACCELERATION_CUSTOMER_ID=examples`
+(and the router's `STREAM_API_SECRET` for the backend), and run the app with
+`--dart-define=ROUTER_URL=http://localhost:8080` and `--dart-define=CUSTOMER_ID=examples` beside
+the router's `STREAM_API_KEY`. On the Android emulator, `localhost` is the emulator itself, so
+use `http://10.0.2.2:8080` there, or run `adb reverse tcp:8080 tcp:8080` first.
 
 The app depends on `packages/stream_agents_voice` (and `stream_agents_ui`) by path, so a change to
 the SDK shows up in the app immediately without publishing it — with zero external AI or core UI
