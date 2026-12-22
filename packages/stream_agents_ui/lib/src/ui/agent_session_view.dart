@@ -46,8 +46,10 @@ import 'tool_calls_panel.dart';
 /// While a session with nothing in it and nothing sent yet opens, only the connecting view shows.
 /// If it fails to open, only the failure with its retry shows, when [showErrorBanner] is on with
 /// the default error banner or a [connectionFailedBuilder]; an [errorBuilder] shows above the
-/// composer instead. Neither shows the composer. A new lazy conversation keeps the composer, and
-/// its failure shows in the error banner above it, as does a failure after the session opened.
+/// composer instead. Neither shows the composer. While a session with messages on screen connects,
+/// as after Retry, the connecting view shows over the conversation and the composer stays. A new
+/// lazy conversation keeps the composer, and its failure shows in the error banner above it, as
+/// does a failure after the session opened.
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -149,15 +151,19 @@ class AgentSessionView extends StatelessWidget {
   /// Optional footer widget placed beneath the latest turn inside [MessageList].
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
-  /// Optional builder displayed while the session opens with no messages and nothing sent yet.
+  /// Optional builder displayed while the session opens.
   ///
-  /// It fills the screen below the top bar and header in place of the composer, clear of the bottom
-  /// safe area. A new lazy conversation keeps the composer instead.
+  /// With no messages and nothing sent yet, it fills the screen below the top bar and header in
+  /// place of the composer, clear of the bottom safe area. With messages on screen, as after Retry,
+  /// it shows over the conversation, in the room above the composer, which stays. A new lazy
+  /// conversation with nothing on screen yet keeps the composer and shows no connecting view.
   final WidgetBuilder? connectingBuilder;
 
   /// Optional builder displayed when the session fails to open with no messages yet.
   ///
-  /// It fills the screen below the top bar and header in place of the composer, clear of the bottom
+  /// It is given the [SessionConnectionFailed], with its `message`, its `cause` if there is one,
+  /// and whether it failed for want of a network (`isOffline`), and a callback that retries. It
+  /// fills the screen below the top bar and header in place of the composer, clear of the bottom
   /// safe area. A new lazy conversation shows the failure in the error banner instead.
   final Widget Function(BuildContext context, SessionConnectionFailed failed, VoidCallback retry)?
   connectionFailedBuilder;
@@ -479,8 +485,13 @@ class AgentSessionView extends StatelessWidget {
               select: _bannerOf,
               builder: (context, state, _) {
                 final activeError = state.error;
-                if (activeError != null && errorBuilder != null) {
-                  return errorBuilder!(context, activeError, _retry);
+                if (errorBuilder case final buildError?
+                    when activeError != null || state.message != null) {
+                  return buildError(
+                    context,
+                    activeError ?? ReportedException(message: state.message!),
+                    _retry,
+                  );
                 }
                 if (errorBuilder == null && state.offline && !state.dismissable) {
                   return OfflineBanner(onRetry: _retry);
@@ -536,7 +547,7 @@ class AgentSessionView extends StatelessWidget {
         if (showReconnectingBanner)
           _SessionSelector<bool>(
             controller: controller,
-            select: _isReconnecting,
+            select: (ctrl) => ctrl.isReconnecting.value,
             builder: (context, reconnecting, _) {
               if (!reconnecting) return const SizedBox.shrink();
               if (reconnectingBuilder case final buildReconnecting?) {
@@ -862,16 +873,6 @@ _Banner _bannerOf(AgentSessionController ctrl) {
     );
   }
   return (error: null, message: null, offline: offline, retryable: true, dismissable: false);
-}
-
-// Whether the session's socket dropped and is being opened again.
-bool _isReconnecting(AgentSessionController ctrl) {
-  final session = ctrl.session;
-  return session != null &&
-      ctrl.connection.value is SessionConnectionReady &&
-      !session.isConnected.value &&
-      session.failure.value == null &&
-      session.state is! Ended;
 }
 
 class _SessionSelector<T> extends StatefulWidget {

@@ -39,6 +39,7 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
             ThinkingStatusError() => 'error',
           },
         );
+        final isReconnecting = context.knobs.boolean(label: 'Reconnecting Banner');
         final isOffline = context.knobs.boolean(label: 'Offline Banner');
         final hasError = context.knobs.boolean(label: 'Inline Error Banner');
         final showActiveTools = context.knobs.boolean(label: 'Active Tool Calls Footer');
@@ -51,6 +52,7 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
 
         final config = (
           status: status,
+          isReconnecting: isReconnecting,
           isOffline: isOffline,
           hasError: hasError,
           showActiveTools: showActiveTools,
@@ -72,6 +74,7 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
                       ),
                     )
                   : status,
+              isReconnecting: isReconnecting,
               isOffline: isOffline,
               activeToolCalls: showActiveTools ? previewActiveToolCalls : const [],
               onSend: (text) async => 'Preview reply to "$text".',

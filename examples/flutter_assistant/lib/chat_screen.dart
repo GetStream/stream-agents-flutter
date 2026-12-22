@@ -206,16 +206,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         null => toolFailure,
       };
 
-  // The session's socket dropped and is being opened again.
-  bool get _isReconnecting {
-    final session = _chat.controller.session;
-    return _chat.controller.connection.value is SessionConnectionReady &&
-        session != null &&
-        !session.isConnected.value &&
-        session.failure.value == null &&
-        session.state is! Ended;
-  }
-
   // A conversation from the list whose session is not open yet, or could not be opened.
   bool get _isOpeningExisting =>
       widget.sessionId != null && _chat.controller.connection.value is! SessionConnectionReady;
@@ -335,7 +325,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_isReconnecting && failure == null)
+        if (snapshot.isReconnecting && failure == null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _Frosted(

@@ -14,12 +14,11 @@ final class AgentSessionSnapshot {
     required this.messages,
     this.connection = const SessionConnectionReady(),
     @Deprecated('Use connection instead.') this.isOpening = false,
-    @Deprecated("Use the controller's session?.isConnected.") this.isConnected = false,
-    @Deprecated("Use the controller's session?.isConnected and session?.failure.")
+    @Deprecated("Use the controller's session?.isConnected instead.") this.isConnected = false,
     this.isReconnecting = false,
-    @Deprecated('A question can be asked until the controller is closed.') this.canSend = true,
-    @Deprecated("Use the controller's session?.id.") this.activeSessionId,
-    @Deprecated('Use status, connection, or the session failure.') this.error,
+    @Deprecated('No longer needed: a question waits for the session to open.') this.canSend = true,
+    @Deprecated("Use the controller's session?.id instead.") this.activeSessionId,
+    @Deprecated("Use status, connection or the controller's session?.failure instead.") this.error,
     required this.pendingApprovals,
     this.pendingMessage,
     @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
@@ -46,7 +45,6 @@ final class AgentSessionSnapshot {
         isOpening: controller.isOpening.value,
         // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         isConnected: controller.isConnected.value,
-        // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         isReconnecting: controller.isReconnecting.value,
         // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         canSend: controller.canSend,
@@ -87,23 +85,22 @@ final class AgentSessionSnapshot {
   final bool isOpening;
 
   /// Whether the underlying session socket is connected.
-  @Deprecated("Use the controller's session?.isConnected.")
+  @Deprecated("Use the controller's session?.isConnected instead.")
   final bool isConnected;
 
   /// Whether the session socket dropped and is reconnecting.
-  @Deprecated("Use the controller's session?.isConnected and session?.failure.")
   final bool isReconnecting;
 
   /// Whether the user can currently send a message.
-  @Deprecated('A question can be asked until the controller is closed.')
+  @Deprecated('No longer needed: a question waits for the session to open.')
   final bool canSend;
 
   /// Active session identifier, or `null` for an unused lazy session.
-  @Deprecated("Use the controller's session?.id.")
+  @Deprecated("Use the controller's session?.id instead.")
   final String? activeSessionId;
 
   /// Current unified session error, or `null` when healthy.
-  @Deprecated('Use status, connection, or the session failure.')
+  @Deprecated("Use status, connection or the controller's session?.failure instead.")
   final AgentsException? error;
 
   /// Tool approval requests currently waiting for a decision on this session.
@@ -138,7 +135,6 @@ final class AgentSessionSnapshot {
           other.isOpening == isOpening &&
           // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.isConnected == isConnected &&
-          // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.isReconnecting == isReconnecting &&
           // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.canSend == canSend &&
@@ -165,7 +161,6 @@ final class AgentSessionSnapshot {
     isOpening,
     // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     isConnected,
-    // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     isReconnecting,
     // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     canSend,

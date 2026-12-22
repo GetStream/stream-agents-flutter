@@ -32,7 +32,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// can come back to so [close] and [dispose] call [AgentSession.detach] instead (leaving the
   /// session running on the router while still closing and deleting an unused pre-warmed lazy
   /// session).
-  @Deprecated('Use AgentSessionController.create.')
+  @Deprecated('Use AgentSessionController.create instead.')
   AgentSessionController({
     required StreamAgents this._agents,
     String? agent,
@@ -60,11 +60,14 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Opens the session [createSession] makes and follows its conversation.
   ///
-  /// [createSession] is called again on each attempt to open after it threw, or after the session's
-  /// socket stopped for good. If [startsImmediately] is `false`, the session opens once the person
-  /// writes in [composer], asks something or starts voice, or when [open] is called. [close] and
-  /// [dispose] end the session unless [closeOnDispose] is `false`, which detaches it; it is never
-  /// deleted.
+  /// [createSession] is called again on each attempt to open after it threw, and on Retry after the
+  /// session's socket stopped for good: a session that carries on the same id, such as from
+  /// `agents.sessions.attach(id, start: false)`, keeps the conversation, while `agents.chat` starts
+  /// an empty one.
+  ///
+  /// If [startsImmediately] is `false`, the session opens once the person writes in [composer],
+  /// asks something or starts voice, or when [open] is called. [close] and [dispose] end the
+  /// session unless [closeOnDispose] is `false`, which detaches it; it is never deleted.
   AgentSessionController.create({
     required this._createSession,
     this._closeOnDispose = true,
@@ -123,14 +126,10 @@ final class AgentSessionController extends ChangeNotifier {
     Future<String> Function(String text)? onSend,
     SessionConnectionState? connection,
     @Deprecated('Use connection instead.') bool isOpening = false,
-    @Deprecated('A preview has no session, whose socket this was.') bool isConnected = true,
-    @Deprecated('A preview has no session, whose socket this was.') bool isReconnecting = false,
+    @Deprecated('No longer needed: a preview has no session.') bool isConnected = true,
+    bool isReconnecting = false,
     bool isOffline = false,
-    @Deprecated(
-      'Use status: ThinkingStatusError for a question or the answer, or connection: '
-      'SessionConnectionFailed for opening.',
-    )
-    AgentsException? error,
+    @Deprecated('Use status or connection instead.') AgentsException? error,
     @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
     AIAgentActivity? activity,
     ThinkingStatus status = const ThinkingStatusIdle(),
@@ -325,7 +324,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Active session id: non-null immediately for an attached session, upon open for an eager new
   /// session, or once a lazy session has been used.
-  @Deprecated('Use session?.id.')
+  @Deprecated('Use session?.id instead.')
   ValueListenable<String?> get activeSessionId => _activeSessionId;
 
   /// How far opening the session has got.
@@ -353,11 +352,11 @@ final class AgentSessionController extends ChangeNotifier {
   bool get hasSent => _lastRequest != null;
 
   /// Whether the underlying session socket is currently connected.
-  @Deprecated("Use session?.isConnected: the session's socket.")
+  @Deprecated('Use session?.isConnected instead.')
   ValueListenable<bool> get isConnected => _isConnected;
 
-  /// Whether the session socket dropped and is reconnecting.
-  @Deprecated("Use session?.isConnected and session?.failure: the session's socket.")
+  /// Whether the open session's socket dropped and is being opened again: not once it stopped for
+  /// good ([AgentSession.failure]) or ended, nor for a session opened with no socket.
   ValueListenable<bool> get isReconnecting => _isReconnecting;
 
   /// Whether what failed did so for want of a network: opening the session, a question, or the
@@ -367,10 +366,10 @@ final class AgentSessionController extends ChangeNotifier {
   /// Unified error covering open, send (photos that could not be read and generated UI actions
   /// included), loading older messages, the agent failing to answer, and session failures.
   /// [canRetry] says whether [retry] can help with it.
-  @Deprecated(
-    'Use status for a question, the answer or older messages (ThinkingStatusError), connection '
-    "for opening (SessionConnectionFailed) and session?.failure for the session's socket.",
-  )
+  ///
+  /// [status] has a question, the answer or older messages that failed, [connection] a failure to
+  /// open, and the session's [AgentSession.failure] its socket stopping for good.
+  @Deprecated('Use status, connection or session?.failure instead.')
   ValueListenable<AgentsException?> get error => _error;
 
   /// Pending client tool approval requests waiting on the session.
@@ -388,7 +387,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Whether the user can send a message right now: until [close], a question asked before the
   /// session is open waits for it.
-  @Deprecated('A question can be asked until close, and waits for the session to open.')
+  @Deprecated('No longer needed: a question waits for the session to open.')
   bool get canSend => !_closed;
 
   /// Current rating for [messageId], or `null` if unrated.
@@ -422,7 +421,7 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Retries opening the session after a failure, publishing any new failure to [error].
-  @Deprecated('Use retry, which opens again a session that failed to open or stopped.')
+  @Deprecated('Use retry instead.')
   Future<void> retryOpen() async {
     if (_closed || _disposed) return;
     if (_isPreview) return _showPreviewOpen();
@@ -433,9 +432,10 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Tries again on what failed: opening the session, the session's socket ([AgentSession.failure]),
-  /// a question, or older messages. An error trying again cannot help with (`canRetry` false on
-  /// [ThinkingStatusError]) is dismissed instead.
+  /// Tries again on what failed: opening the session, its socket, a question or older messages.
+  ///
+  /// An error trying again cannot help with ([ThinkingStatusError.canRetry] false) is dismissed
+  /// instead. A call while a retry runs waits for that retry.
   Future<void> retry() {
     if (_closed || _disposed) return Future<void>.value();
     return _retrying ??= _retryOnce().whenComplete(() => _retrying = null);
@@ -492,7 +492,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// Whether [retry] can help with [error]. False only for the agent failing to answer with no
   /// failed send, and for photos that could not be read, which fail the same way each time:
   /// [retry] then dismisses the error instead, as [clearError] does.
-  @Deprecated('Use status: ThinkingStatusError.canRetry.')
+  @Deprecated('Use ThinkingStatusError.canRetry on status instead.')
   bool get canRetry => _canRetry;
 
   bool get _canRetry =>
@@ -500,10 +500,10 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
   /// agent failing to answer, a failed load of older messages, or a failure to open.
-  @Deprecated(
-    'clearError dismisses a ThinkingStatusError in status and a SessionConnectionFailed in '
-    'connection.',
-  )
+  ///
+  /// [clearError] dismisses any [ThinkingStatusError] in [status] and a [SessionConnectionFailed]
+  /// in [connection].
+  @Deprecated('No longer needed: clearError dismisses any error in status or connection.')
   bool get canClearError =>
       _sendError != null || _agentFailure != null || _loadOlderError != null || _clearsOpenError;
 
