@@ -17,13 +17,13 @@ abstract final class Assistant {
       ? null
       : Uri.parse(const String.fromEnvironment('ROUTER_URL'));
 
-  /// Where this app's backend, `go run ./backend`, is: by default the phone's own localhost,
-  /// which the iOS simulator shares with the Mac and which `adb reverse tcp:8098 tcp:8098` hands
-  /// on to it from an Android phone or emulator. On a device, pass the Mac's address on the
-  /// network: `--dart-define=BACKEND_URL=http://192.168.1.20:8098`.
+  /// The base URL of this app's backend, `go run ./backend`, from `--dart-define=BACKEND_URL=...`.
   ///
   /// A phone holds no secret to sign a Stream token with and may not reach its person's Gmail
-  /// connection on the router, so it asks this.
+  /// connection on the router, so it asks this. It defaults to the phone's own localhost, which
+  /// the iOS simulator shares with the Mac and which `adb reverse tcp:8098 tcp:8098` hands on to
+  /// it from an Android phone or emulator. To reach the Mac over the network instead, pass its
+  /// address, such as `http://192.168.1.20:8098`.
   static final backendUrl = Uri.parse(
     const String.fromEnvironment('BACKEND_URL', defaultValue: 'http://localhost:8098'),
   );
