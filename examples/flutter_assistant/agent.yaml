@@ -56,7 +56,9 @@ tools:
           required: [day]
 
       - name: add_reminder
-        description: Adds a reminder to the person's Reminders, with an alert when it is due.
+        description: >-
+          Adds a reminder to the person's Reminders on iOS, or to their calendar on Android,
+          with an alert when it is due.
         display_title: Adding a reminder
         parameters:
           type: object
@@ -68,14 +70,15 @@ tools:
               type: string
               description: >-
                 when, as an ISO 8601 date and time with their UTC offset, such as
-                2026-10-16T18:00:00+02:00. Leave it out for no due time.
+                2026-10-16T18:00:00+02:00. On iOS, leave it out for no due time; Android
+                needs one.
             summary:
               type: string
               description: the reminder and its time as they would read it, such as Call mum, today at 6pm
           required: [title, summary]
         approval:
           title: Add this reminder?
-          message: It goes in your Reminders, with an alert when it is due.
+          message: It goes in your Reminders or calendar, with an alert when it is due.
           reason_argument: summary
           allow_title: Add reminder
           decline_title: Not now
@@ -108,7 +111,7 @@ tools:
       - name: reserve_table
         description: >-
           Reserves a table from the seat selector on the person's screen. Call it when they
-          chose a table, such as by tapping one, with that table's id.
+          chose a table, such as by tapping one, with that table's id and zone.
         display_title: Reserving your table
         parameters:
           type: object
@@ -116,13 +119,18 @@ tools:
             table_id:
               type: string
               description: the id of the table, as the seat selector shows it, such as T4
+            zone:
+              type: string
+              description: the zone of the table, as the seat selector shows it, such as Terrace
             when:
               type: string
               description: the day and time of the booking as they would read it, such as tomorrow at 8pm
             summary:
               type: string
-              description: the table, the party and the time as they would read it, such as Terrace, for 4, tomorrow at 8pm
-          required: [table_id, when, summary]
+              description: >-
+                the table by its id, the party and the time as they would read it, such as T4
+                on the Terrace, for 4, tomorrow at 8pm
+          required: [table_id, zone, when, summary]
         approval:
           title: Reserve this table?
           message: Juno books it under your name.
