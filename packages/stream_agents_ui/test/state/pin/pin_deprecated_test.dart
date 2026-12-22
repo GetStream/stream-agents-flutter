@@ -210,35 +210,6 @@ void main() {
     expect(controller.activeSessionId.value, 's1');
   });
 
-  // Changes in S2: the unnamed constructor is removed.
-  test('activeSessionId of a lazy session is null until a question is asked in it', () async {
-    final (:router, :agents) = await _startRouter();
-    final controller = AgentSessionController(agents: agents, lazy: true);
-    addTearDown(() async {
-      await controller.close();
-      controller.dispose();
-    });
-    await controller.open();
-    expect(controller.activeSessionId.value, isNull);
-
-    await controller.createResponse('Hello Juno');
-
-    expect(controller.activeSessionId.value, 's1');
-  });
-
-  // Changes in S2: the unnamed constructor is removed.
-  test('activeSessionId of a sessionId attach is the id before it opens', () async {
-    final (:router, :agents) = await _startRouter();
-
-    final controller = AgentSessionController(agents: agents, sessionId: 'existing-42');
-    addTearDown(() async {
-      await controller.close();
-      controller.dispose();
-    });
-
-    expect(controller.activeSessionId.value, 'existing-42');
-  });
-
   test('canSend is true until close', () async {
     final (:router, :agents) = await _startRouter();
     final controller = await _openController(agents);

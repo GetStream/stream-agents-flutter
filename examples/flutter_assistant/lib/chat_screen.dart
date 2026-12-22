@@ -13,9 +13,10 @@ import 'voice_screen.dart';
 
 /// One conversation: the messages, the composer floating over them, and the way into voice mode.
 ///
-/// Backed by [AgentSessionController] (via [AgentChat]), which opens a new session lazily on draft
-/// and deletes it if left unsent, attaches progressively to existing sessions so history renders
-/// while the socket connects, and hands off seamlessly into [VoiceScreen] via `controller.voice`.
+/// Backed by [AgentSessionController] (via [AgentChat]), which deletes a new conversation's session
+/// if it is left unsent, attaches progressively to existing sessions so history renders while the
+/// socket connects, and hands off seamlessly into [VoiceScreen] via `controller.voice`. A new
+/// conversation's session opens as its first message is written.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
@@ -116,6 +117,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
       listenable.addListener(_syncWriting);
     }
+    _composer.addListener(_openWhileWriting);
+  }
+
+  // Opening a session takes seconds, so a new conversation's opens as its first message is written
+  // rather than once it is sent. One that failed to open waits for Retry or the question.
+  void _openWhileWriting() {
+    final controller = _chat.controller;
+    if (widget.sessionId != null || !_composer.hasContent) return;
+    if (controller.connection.value is! SessionConnectionIdle) return;
+    unawaited(controller.open().then<void>((_) {}, onError: (Object _) {}));
   }
 
   @override
@@ -172,6 +183,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
       listenable.removeListener(_syncWriting);
     }
+    _composer.removeListener(_openWhileWriting);
     _chat.controller.removeListener(_foldStartersOnceStarted);
     widget.starters.removeListener(_unpickOnClose);
     _chat.dispose();

@@ -123,14 +123,27 @@ Row(
   another session from `createSession` replaces; it sends again a question that failed to send, and
   loads again older messages that failed to load. A replacement that carries on the same session,
   as `agents.sessions.attach(id, start: false)` makes, keeps the conversation and a question still
-  waiting for its reply, and a new one starts an empty conversation; the unnamed constructor carries
-  on the same session. A stopped session is opened again this way also after a failure to open it
+  waiting for its reply, and a new one starts an empty conversation. A stopped session is opened again this way also after a failure to open it
   again was dismissed. An error trying again
   cannot help with (`canRetry` false on `ThinkingStatusError`) is dismissed instead. A Retry tapped
   while one runs waits for it.
 - `AgentSessionController.session` is the session as soon as `createSession` made it, or the one
   given to `fromSession`, rather than only once it is open, and `null` once the controller is
   closed. Read `connection` to tell whether it is open.
+- Removed the unnamed `AgentSessionController` constructor: make the controller with `AgentSessionController.create`, or with `AgentSessionController.fromSession` for a session the app already has. The controller no longer opens a session while the person writes, no longer deletes one nothing was asked in, and keeps one that failed to open, which the next attempt opens again. An app that wants a session opened while the first message is written, or an unused one deleted, does it itself:
+
+| Before | After |
+|---|---|
+| `AgentSessionController(agents: agents)` | `AgentSessionController.create(createSession: agents.chat)` |
+| `agent: 'support'` | `createSession: () => agents.agent('support').chat()` |
+| `sessionId: id` | `createSession: () => agents.sessions.attach(id, start: false)` |
+| `tools:` and `options:` | `createSession: () => agents.chat(tools: tools, options: options)` |
+| `autoOpen: false` | `startsImmediately: false` |
+| `lazy: true` | `startsImmediately: false`: the session opens once the person asks something, starts voice or `open` is called. To open it while the first message is written, call `open` from a listener on `composer` |
+| a `lazy` session nothing was asked in, deleted on `close` | `agents.sessions.delete(id)` after `close`, in the app |
+| Retry after the session's socket stopped for good carried the conversation on | a `createSession` that attaches to the session it made first, with `agents.sessions.attach(id, start: false)` |
+| `onSessionStarted` | listen to the controller and read `session` and `messages` |
+
 - `MessageComposer` is enabled unless `enabled` says otherwise, rather than following the
   session: pass `enabled` to disable it. Regenerate shows whenever the agent is not answering,
   while the session connects included.
@@ -182,8 +195,6 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 - `AgentSessionController.hasMessages`: whether the conversation shows anything, a message or a
   question waiting to be sent.
-- Direct `tools:` parameter on `AgentSessionController`, merged with `SessionOptions.tools` so
-  registering client tools no longer requires wrapping them in `SessionOptions`.
 - `AITranslations`, with `AITranslationsDelegate`, `AITranslationsScope` and the English
   `DefaultAITranslations`: every text the chat views draw or read out, for an app to translate.
 - `AITranslations.toolName`: what a tool call the agent gave no title is named, from the tool's raw
@@ -224,7 +235,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionView.suggestionCards`: before the first message, a `SuggestionCardDeck` in the conversation's place, under the empty state, in place of the `suggestions` chips. It shows while a message can be sent. Picking a card puts its prompt in the session's composer, to send as it is or change first, and focuses the default composer; closing the deck takes the prompt and the focus back unless the prompt was changed. The cards hide while the composer holds something, or while the default composer has focus with a keyboard on screen. An optional `suggestionCardsController` opens and closes the deck from outside, such as from a close button in the top bar.
 - `FloatingComposer`, which floats a composer over a screen of your own built around `MessageList`, as `AgentSessionView` does. A `MessageComposer` in it fades what scrolls beneath it into the page under its field: `backgroundApp`, or the color of a `ComposerFadeColor` above it for a page of another color. Anything else that floats with it paints its own background.
 - Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`), `messageAttachmentsTheme` (`MessageAttachmentsTheme`) and `attachMenuTheme` (`AttachMenuTheme`), the menu the composer's `+` button opens, whose items' icons, titles and descriptions resolve by state, such as disabled, along with their highlight while pressed or hovered and the chosen chat option's check. Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, icons and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
-- `AgentSessionController.create`, which opens the session a `createSession` function makes, and calls it again on retry after it threw, returned a session that has stopped, which fails the open, or the session's socket stopped for good. With `startsImmediately: false` the session opens once the person writes, asks something or starts voice.
+- `AgentSessionController.create`, which opens the session a `createSession` function makes, and calls it again on retry after it threw, returned a session that has stopped, which fails the open, or the session's socket stopped for good. With `startsImmediately: false` the session opens once the person asks something or starts voice, or when `open` is called.
 - `AgentSessionController.fromSession`, which follows a session that is already open, failing to open if it has stopped, and detaches it on `close` and `dispose` unless `closeOnDispose` is `true`.
 - `AgentSessionController.connection`, a `SessionConnectionState`: `SessionConnectionIdle` until a session that opens on demand is needed, `SessionConnectionConnecting` while it opens, `SessionConnectionReady` once its conversation shows and its socket is open, and `SessionConnectionFailed`, with the failure's `message`, `cause` and `isOffline`, when it could not open. A socket that drops or stops after that leaves it ready: the session's `isConnected` and `failure` say so. A failure to open that `clearError` dismisses goes back to idle, and the next question opens the session again. `AgentSessionSnapshot.connection` and the `connection` parameter of `AgentSessionController.preview` carry it too.
 - `AgentSessionController.createResponse`, `interrupt` and `connectTool(toolCallId, url)`, the names for asking the agent, stopping its reply and signing in for a connector's tool call. `createResponse` takes what `send` took, `uiAction` included. `connectTool` opens the page only while the call waits for the sign-in.
@@ -235,16 +246,15 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
-- A question can be asked in every conversation, and waits for the session to open, a
-  conversation attached by `sessionId` included. `clearError` dismisses a failure to open in every
+- A question asked before the session is open waits for it to open. `clearError` dismisses a failure to open in every
   conversation, after which the next question opens the session again.
 - Stop ends the reply at once: `status` is idle and the stop button goes when it is tapped, rather
   than when the reply is marked done, once the session was told to stop. What the agent was doing
   is not shown again until it answers again, fails to, or the person asks again.
 - `AgentSessionView` decides its error banner from the session's `failure`, `status` and
   `connection`, in that order, except that a failure to open the session again comes before the
-  session's `failure`. A failure to open shown in the banner, as a lazy conversation's or one
-  with messages on screen, offers Dismiss. A failure with no `cause` shows its `message`, and
+  session's `failure`. A failure to open shown in the banner, with messages on screen,
+  offers Dismiss. A failure with no `cause` shows its `message`, and
   reaches an `errorBuilder` as a `ReportedException` with it. An error from `status` shows once the
   agent stops thinking or writing, rather than at once.
 - The failure screen shows for any failure to open with nothing on screen, one without a `cause`
@@ -253,8 +263,6 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   socket opens after its history showed, or when a question is asked before the session opened,
   `AgentSessionView` shows its connecting view over the conversation, in the room above the
   composer, which stays.
-- `AgentSessionView`'s suggestion chips and `suggestionCards` show while nothing is on screen, as a
-  lazy conversation opens included: the chips no longer hide as the first keystrokes open it.
 - `AgentSessionSnapshot.hasMessages` counts a question waiting to be sent too.
 - `AgentSessionSnapshot`'s `isConnected`, `isReconnecting`, `canSend`, `activeSessionId` and `error`
   are optional.
@@ -267,11 +275,6 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   asked until the controller is closed.
 - Deprecated `AgentSessionController.isConnected`, `AgentSessionSnapshot.isConnected` and the
   `isConnected` parameter of `AgentSessionController.preview`. Use the session's `isConnected`.
-- Deprecated the unnamed `AgentSessionController` constructor. Use `AgentSessionController.create`:
-  `createSession: () => agents.chat(options: options)`, `agents.agent(agent).chat(...)` or
-  `agents.sessions.attach(sessionId, start: false)`, with `startsImmediately: false` for `lazy`. A
-  lazy conversation's session that was never used is not deleted: the app deletes it after `close`
-  if it wants it gone.
 - Deprecated `AgentSessionController.activeSessionId` and `AgentSessionSnapshot.activeSessionId`.
   Use the session's `id`.
 - Deprecated `AIAgentActivity` and `AIAgentActivityState`. Use `status`.
@@ -279,8 +282,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded.
 - `MessageComposer`'s `+` button opens its menu while the agent replies too, so photos and a chat option can go with the next message as it is written.
-- `AgentSessionView` shows only its connecting view while a session with nothing in it and nothing sent yet opens, its socket included, and only the failure with its retry if it can't open, with `showErrorBanner` on and the default error banner or a `connectionFailedBuilder`. Neither shows the composer, the suggestions or the error banner, so a new conversation that isn't lazy can no longer be written in while it opens.
-- A new lazy conversation, or one made with `AgentSessionController.create` and `startsImmediately: false`, keeps the composer while it opens, and a failure to open shows in the error banner above it, as does a failure after the session opened. The suggestions hide while the session has failed to open, and writing no longer opens it again after a failure until the failure is dismissed; Retry, a question or voice does.
+- `AgentSessionView` shows only its connecting view while a session with nothing in it and nothing sent yet opens, its socket included, and only the failure with its retry if it can't open, with `showErrorBanner` on and the default error banner or a `connectionFailedBuilder`. Neither shows the composer, the suggestions or the error banner, so a new conversation can no longer be written in while it opens.
 - A question stopped while the session opens goes back into the composer when the session then fails to open, as it does once the session opens, and Retry opens the session again without sending it. The failure shows in the error banner above the composer.
 - `connectingBuilder` and `connectionFailedBuilder` fill the screen below the top bar and header rather than the room above the composer, so a builder that padded itself for the composer no longer needs to.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
@@ -324,7 +326,6 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `StreamAgentsFlutter.ensureInitialized()` registers the device's IANA zone, read with
   `flutter_timezone`, so sessions are opened in it unless the app names another.
 - Deprecated `AgentSessionController.isOpening`, `AgentSessionSnapshot.isOpening` and the `isOpening` parameter of `AgentSessionController.preview`. Use `connection`.
-- An `onSessionStarted` that throws is reported to `FlutterError.onError`, and the session still opens and the question is still sent, where it used to fail them.
 - Deprecated `AgentSessionController.activity`, `AgentSessionSnapshot.activity`, the `activity`
   parameter of `AgentSessionController.preview`, and `AIConversationStatus`. Use `status`.
 - `AgentSessionView`'s typing indicator names the skills the agent uses, or that it checks

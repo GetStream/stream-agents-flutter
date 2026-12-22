@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 // ignore: deprecated_member_use
@@ -298,6 +299,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.runAsync(router.close);
       await tester.tap(find.text('Summarize inbox'));
+      unawaited(preview.open().then<void>((_) {}, onError: (Object _) {}));
       await pumpUntil(tester, () => preview.connection.value is SessionConnectionFailed);
       await tester.pumpAndSettle();
 

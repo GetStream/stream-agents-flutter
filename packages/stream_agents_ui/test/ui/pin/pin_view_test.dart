@@ -290,54 +290,6 @@ void main() {
     await _waitUntilReady(tester, controller);
   });
 
-  // Changes in S2: the session no longer opens while the person writes.
-  testWidgets('a conversation that opens once written in keeps the composer while it opens', (
-    tester,
-  ) async {
-    final (:router, :agents) = await _startRouter(tester);
-    router.socketGate = Completer<void>();
-    final controller = await _controller(
-      tester,
-      () => AgentSessionController.create(
-        createSession: () => agents.sessions.attach('s9', start: false),
-        startsImmediately: false,
-      ),
-    );
-    await _show(tester, controller);
-
-    await tester.runAsync(() async => controller.composer.textEditingController.text = 'Where');
-    await tester.pump();
-
-    expect(controller.connection.value, const SessionConnectionConnecting());
-    expect(find.byType(MessageComposer), findsOneWidget);
-    router.socketGate!.complete();
-    await _waitUntilReady(tester, controller);
-  });
-
-  // Changes in S2: the session no longer opens while the person writes.
-  testWidgets(
-    'a conversation that opens once written in shows its failure to open above the composer',
-    (tester) async {
-      final (:router, :agents) = await _startRouter(tester);
-      router.failGet = true;
-      final controller = await _controller(
-        tester,
-        () => AgentSessionController.create(
-          createSession: () => agents.sessions.attach('s9', start: false),
-          startsImmediately: false,
-        ),
-      );
-      await _show(tester, controller);
-
-      await tester.runAsync(() async => controller.composer.textEditingController.text = 'Where');
-      await pumpUntil(tester, () => controller.connection.value is SessionConnectionFailed);
-      await tester.pump();
-
-      expect(find.byType(SessionErrorState), findsNothing);
-      expect(find.byType(MessageComposer), findsOneWidget);
-    },
-  );
-
   testWidgets('Dismiss of the first question that failed to send shows the suggestions again', (
     tester,
   ) async {

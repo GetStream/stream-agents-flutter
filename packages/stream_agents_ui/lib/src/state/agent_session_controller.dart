@@ -25,39 +25,6 @@ typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback?
 /// [AgentSessionController.fromSession] for one it already has, or [AgentSessionController.preview]
 /// for previews, demos and tests that touch no network.
 final class AgentSessionController extends ChangeNotifier {
-  /// Creates a session controller backed by [agents].
-  ///
-  /// When [closeOnDispose] is `true` (the default), [close] and [dispose] end the underlying
-  /// session on the router. Pass `closeOnDispose: false` for a persistent conversation the user
-  /// can come back to so [close] and [dispose] call [AgentSession.detach] instead (leaving the
-  /// session running on the router while still closing and deleting an unused pre-warmed lazy
-  /// session).
-  @Deprecated('Use AgentSessionController.create instead.')
-  AgentSessionController({
-    required StreamAgents this._agents,
-    String? agent,
-    this._sessionId,
-    List<AgentTool> tools = const [],
-    SessionOptions options = const SessionOptions(),
-    bool lazy = false,
-    bool? autoOpen,
-    this._closeOnDispose = true,
-    MessageComposerController? composer,
-    this._onSignIn,
-    this._requestBuilder,
-    this._onRate,
-    this._onSessionStarted,
-  }) : _createSession = (() => _sessionOf(_agents, agent, _sessionId, options.withTools(tools))),
-       _opensWhileWriting = lazy && _sessionId == null,
-       _announcesOnOpen = !lazy && _sessionId == null,
-       _ownsComposer = composer == null,
-       _isPreview = false,
-       _previewOnSend = null,
-       _composer = composer ?? MessageComposerController() {
-    _tools = options.withTools(tools).tools;
-    _start(autoOpen ?? (!lazy || _sessionId != null), activeSessionId: _sessionId);
-  }
-
   /// Opens the session [createSession] makes and follows its conversation.
   ///
   /// [createSession] is called again on each attempt to open after it threw or returned a session
@@ -66,9 +33,9 @@ final class AgentSessionController extends ChangeNotifier {
   /// from `agents.sessions.attach(id, start: false)`, keeps the conversation, while `agents.chat`
   /// starts an empty one.
   ///
-  /// If [startsImmediately] is `false`, the session opens once the person writes in [composer],
-  /// asks something or starts voice, or when [open] is called. [close] and [dispose] end the
-  /// session unless [closeOnDispose] is `false`, which detaches it; it is never deleted.
+  /// If [startsImmediately] is `false`, the session opens once the person asks something or starts
+  /// voice, or when [open] is called. [close] and [dispose] end the session unless [closeOnDispose]
+  /// is `false`, which detaches it; it is never deleted.
   AgentSessionController.create({
     required this._createSession,
     this._closeOnDispose = true,
@@ -77,12 +44,7 @@ final class AgentSessionController extends ChangeNotifier {
     this._onSignIn,
     this._requestBuilder,
     this._onRate,
-  }) : _agents = null,
-       _sessionId = null,
-       _opensWhileWriting = !startsImmediately,
-       _announcesOnOpen = startsImmediately,
-       _onSessionStarted = null,
-       _ownsComposer = composer == null,
+  }) : _ownsComposer = composer == null,
        _isPreview = false,
        _previewOnSend = null,
        _composer = composer ?? MessageComposerController() {
@@ -100,11 +62,6 @@ final class AgentSessionController extends ChangeNotifier {
     this._requestBuilder,
     this._onRate,
   }) : _createSession = (() async => session),
-       _agents = null,
-       _sessionId = null,
-       _opensWhileWriting = false,
-       _announcesOnOpen = true,
-       _onSessionStarted = null,
        _ownsComposer = composer == null,
        _isPreview = false,
        _previewOnSend = null,
@@ -139,14 +96,9 @@ final class AgentSessionController extends ChangeNotifier {
     MessageComposerController? composer,
     this._onSignIn,
     this._onRate,
-  }) : _agents = null,
-       _sessionId = null,
-       _createSession = _noSession,
-       _opensWhileWriting = false,
-       _announcesOnOpen = false,
+  }) : _createSession = _noSession,
        _closeOnDispose = false,
        _requestBuilder = null,
-       _onSessionStarted = null,
        _ownsComposer = composer == null,
        _isPreview = true,
        _previewOnSend = onSend,
@@ -193,16 +145,11 @@ final class AgentSessionController extends ChangeNotifier {
     _composer.setGenerating(status.isBusy);
   }
 
-  final StreamAgents? _agents;
-  final String? _sessionId;
   final Future<AgentSession> Function() _createSession;
-  final bool _opensWhileWriting;
-  final bool _announcesOnOpen;
   final bool _closeOnDispose;
   final Future<bool> Function(String url)? _onSignIn;
   final AgentRequestOptions Function(AIRequestContext request)? _requestBuilder;
   final Future<void> Function(AIMessage reply, AIMessageRating? rating)? _onRate;
-  final ValueChanged<String>? _onSessionStarted;
   final bool _ownsComposer;
   final bool _isPreview;
   final Future<String> Function(String text)? _previewOnSend;
@@ -246,7 +193,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   late SessionConnectionState _state;
   // The session in hand: [_readySession] once open, and before that one that is still opening
-  // or, from `createSession`, that could not finish opening.
+  // or that could not finish opening.
   AgentSession? _current;
   AIChannelSync? _channelSync;
   Future<AgentSession>? _opening;
@@ -260,15 +207,10 @@ final class AgentSessionController extends ChangeNotifier {
   AgentsException? _agentFailure;
   AgentsException? _loadOlderError;
 
-  String? _openedId;
-  var _used = false;
-  var _announcedSession = false;
-  var _restoringDraft = false;
   var _awaitingReply = false;
   String? _stoppedReplyId;
   var _stoppedActivity = false;
   var _stops = 0;
-  List<AgentTool> _tools = const [];
   Future<void>? _retrying;
   var _closed = false;
   var _askingAgainToSignIn = false;
@@ -284,7 +226,7 @@ final class AgentSessionController extends ChangeNotifier {
   AgentSession? get _readySession => _state is SessionConnectionReady ? _current : null;
 
   /// Current user id, if any.
-  String? get currentUserId => (_agents?.backend ?? _current?.backend)?.user?.id;
+  String? get currentUserId => _current?.backend.user?.id;
 
   /// Whether a connector sign-in handler was supplied to this controller.
   bool get hasSignInHandler => _onSignIn != null;
@@ -324,8 +266,7 @@ final class AgentSessionController extends ChangeNotifier {
   ValueListenable<Map<String, AIToolAuthorizationState>> get toolAuthorizationStates =>
       _toolAuthorizationStates;
 
-  /// Active session id: non-null immediately for an attached session, upon open for an eager new
-  /// session, or once a lazy session has been used.
+  /// The id of the session once it is open, kept after [close].
   @Deprecated('Use session?.id instead.')
   ValueListenable<String?> get activeSessionId => _activeSessionId;
 
@@ -342,12 +283,6 @@ final class AgentSessionController extends ChangeNotifier {
   /// loaded: [isConnected] turns true once it is open.
   @Deprecated('Use connection instead.')
   ValueListenable<bool> get isOpening => _isOpening;
-
-  /// Whether this is a new lazy conversation, which can be written in before it opens.
-  ///
-  /// Stays true after the session opens.
-  @internal
-  bool get opensWhileWriting => _opensWhileWriting;
 
   /// Whether a question was sent, even one stopped or taken back since.
   @internal
@@ -831,7 +766,7 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Disconnects channel sync and ends or detaches the underlying session according to
-  /// `closeOnDispose`, deleting an unused pre-warmed lazy session if one was opened.
+  /// `closeOnDispose`.
   Future<void> close() => _closing ??= _doClose();
 
   Future<void> _performSend(AIRequestContext request) async {
@@ -875,7 +810,6 @@ final class AgentSessionController extends ChangeNotifier {
         return;
       }
 
-      _markUsed(session.id);
       final reqOptions = _requestBuilder?.call(request);
       await session.responses.create(
         request.text,
@@ -988,50 +922,20 @@ final class AgentSessionController extends ChangeNotifier {
     return candidate;
   }
 
-  void _start(bool opensNow, {String? activeSessionId}) {
+  void _start(bool opensNow) {
     _state = opensNow ? const SessionConnectionConnecting() : const SessionConnectionIdle();
-    _activeSessionId = ValueNotifier<String?>(activeSessionId);
+    _activeSessionId = ValueNotifier<String?>(null);
     _isOpening = ValueNotifier<bool>(opensNow);
     _connection = ValueNotifier<SessionConnectionState>(_state);
-    if (_opensWhileWriting) {
-      _composer.addListener(_onComposerChanged);
-    }
     if (opensNow) {
       unawaited(open().then<void>((_) {}, onError: (Object _) {}));
     }
   }
 
-  static Future<AgentSession> _sessionOf(
-    StreamAgents agents,
-    String? agent,
-    String? sessionId,
-    SessionOptions options,
-  ) {
-    if (sessionId != null) {
-      return agents.sessions.attach(sessionId, tools: options.tools, start: false);
-    }
-    if (agent != null) return agents.agent(agent).chat(options: options);
-    return agents.chat(options: options);
-  }
-
   static Future<AgentSession> _noSession() =>
       Future<AgentSession>.error(const AIConversationCancelledException());
 
-  // Whether the controller makes the session itself, and so knows a new conversation's session is
-  // its own to delete.
-  bool get _makesSession => _agents != null;
-
   Future<AgentSession> _newSession() async {
-    if (_makesSession) {
-      // A session whose socket stopped is carried on, so its conversation stays.
-      if ((_current, _agents) case (
-        final stopped?,
-        final agents?,
-      ) when stopped.failure.value != null) {
-        return agents.sessions.attach(stopped.id, tools: _tools, start: false);
-      }
-      return _createSession();
-    }
     // A bug in the app's own function, which the failure to connect on screen would hide.
     try {
       return await _createSession();
@@ -1133,35 +1037,18 @@ final class AgentSessionController extends ChangeNotifier {
 
       // Followed first, so an update it makes comes before the session shows as open.
       _followSession(session);
-      _openedId = session.id;
       _state = const SessionConnectionReady();
       // One update, so what listens reads the open session, its socket and its id together.
       _batchUpdate(() {
-        if (_announcesOnOpen) _set(_activeSessionId, session.id);
+        _set(_activeSessionId, session.id);
         _applyDerivedState();
         return true;
       });
-      if (_announcesOnOpen) {
-        _announceSession(session.id);
-      }
       return session;
     } on Object catch (error) {
-      // A session that opened before, whose socket stopped, stays in hand: the next attempt
-      // carries it on again, and closing lets go of it as it lets go of any open session.
-      final unopened = _current?.id == _openedId ? null : _current;
-      if (_closed) {
-        if (unopened != null) {
-          _hold(null);
-          await _discardSession(unopened);
-        }
-        throw const AIConversationCancelledException();
-      }
-      // A session the controller made itself is let go of, and made again by the next attempt.
-      // One from `createSession` stays in hand, and the next attempt opens it again.
-      if (_makesSession && unopened != null) {
-        _hold(null);
-        unawaited(_discardSession(unopened));
-      }
+      // The session stays in hand: the next attempt opens it again, or replaces it once it has
+      // stopped, and closing lets go of it.
+      if (_closed) throw const AIConversationCancelledException();
       final failure = reportingFailure(error);
       _state = SessionConnectionFailed(
         message: failure.message,
@@ -1242,21 +1129,6 @@ final class AgentSessionController extends ChangeNotifier {
             skills: working.skills,
           ),
         };
-
-  // Lets go of a session that did not finish opening.
-  Future<void> _discardSession(AgentSession session) async {
-    final agents = _agents;
-    if (agents == null) {
-      await _release(session);
-      return;
-    }
-    if (_sessionId != null) {
-      await session.detach().then<void>((_) {}, onError: (Object _) {});
-      return;
-    }
-    await session.close().then<void>((_) {}, onError: (Object _) {});
-    await agents.sessions.delete(session.id).then<void>((_) {}, onError: (Object _) {});
-  }
 
   // The model failing to write an answer means nothing more of it comes; the agent answering
   // again takes that back.
@@ -1356,38 +1228,6 @@ final class AgentSessionController extends ChangeNotifier {
     _sessionSubscriptions.clear();
   }
 
-  void _onComposerChanged() {
-    if (_closed || _disposed || _restoringDraft) return;
-    if (_readySession != null || _opening != null || _state is SessionConnectionFailed) return;
-    if (!_composer.hasContent) return;
-    unawaited(open().then<void>((_) {}, onError: (Object _) {}));
-  }
-
-  void _markUsed(String id) {
-    _used = true;
-    _announceSession(id);
-  }
-
-  void _announceSession(String id) {
-    final shouldNotifyCallback = !_announcedSession;
-    _announcedSession = true;
-    _batchUpdate(() => _set(_activeSessionId, id));
-    if (!shouldNotifyCallback) return;
-    try {
-      _onSessionStarted?.call(id);
-    } on Object catch (error, stack) {
-      // The app's own failure: it fails neither the open nor the question being sent.
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'stream_agents_ui',
-          context: ErrorDescription('while calling onSessionStarted'),
-        ),
-      );
-    }
-  }
-
   void _checkNotClosed() {
     if (_closed) throw const AIConversationCancelledException();
   }
@@ -1402,18 +1242,13 @@ final class AgentSessionController extends ChangeNotifier {
   void _restoreDraft(AIRequestContext request, {List<ComposerAttachment> without = const []}) {
     if (_disposed || _composer.hasContent) return;
     if (request.isRegenerate) return;
-    _restoringDraft = true;
-    try {
-      _composer.textEditingController.text = request.text;
-      _composer.addAttachments([
-        for (final attachment in request.attachments)
-          if (!without.any((failed) => identical(failed, attachment))) attachment,
-      ]);
-      if (request.chatOption case final option?) {
-        _composer.selectChatOption(option);
-      }
-    } finally {
-      _restoringDraft = false;
+    _composer.textEditingController.text = request.text;
+    _composer.addAttachments([
+      for (final attachment in request.attachments)
+        if (!without.any((failed) => identical(failed, attachment))) attachment,
+    ]);
+    if (request.chatOption case final option?) {
+      _composer.selectChatOption(option);
     }
   }
 
@@ -1612,11 +1447,7 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   Future<void> _release(AgentSession session) async {
-    final agents = _agents;
-    if (agents != null && _opensWhileWriting && !_used) {
-      await session.close().then<void>((_) {}, onError: (Object _) {});
-      await agents.sessions.delete(session.id).then<void>((_) {}, onError: (Object _) {});
-    } else if (_closeOnDispose) {
+    if (_closeOnDispose) {
       await session.close().then<void>((_) {}, onError: (Object _) {});
     } else {
       await session.detach().then<void>((_) {}, onError: (Object _) {});
@@ -1669,9 +1500,6 @@ final class AgentSessionController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    if (_opensWhileWriting) {
-      _composer.removeListener(_onComposerChanged);
-    }
     if (_ownsComposer) {
       _composer.dispose();
     }
@@ -1716,11 +1544,10 @@ extension AgentSessionControllerInternal on AgentSessionController {
   /// Whether [AgentSessionController.dispose] has already been called.
   bool get isDisposed => _disposed;
 
-  /// Opens the session, verifies it has not been closed, and marks a lazy session as used.
+  /// Opens the session and verifies it has not been closed.
   Future<AgentSession> openAndMarkUsed() async {
     final session = await open();
     _checkNotClosed();
-    _markUsed(session.id);
     return session;
   }
 

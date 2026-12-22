@@ -95,7 +95,7 @@ final class AgentSessionSnapshot {
   @Deprecated('No longer needed: a question waits for the session to open.')
   final bool canSend;
 
-  /// Active session identifier, or `null` for an unused lazy session.
+  /// The id of the session once it is open, or `null` before then.
   @Deprecated("Use the controller's session?.id instead.")
   final String? activeSessionId;
 

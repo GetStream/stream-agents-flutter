@@ -18,15 +18,16 @@ import 'trip_components.dart';
 /// tool lifecycle.
 ///
 /// A conversation from the list is carried on by its id, and shows from its channel while its
-/// socket opens. A new one has no session until it is first written or talked to, which opens
-/// one; closing it before anything was asked deletes that session, so it is not left in the list.
+/// socket opens. A new one has no session until it is asked something, talked to or opened, as
+/// [ChatScreen] does while its first message is written; closing it before anything was asked
+/// deletes that session, so it is not left in the list.
 class AgentChat {
   /// Creates Juno's conversation wrapper for [sessionId], or a new conversation when null, which
   /// tells [onSessionStarted] its session's id once something is asked in it.
   ///
   /// A conversation from the list opens at once unless [autoOpen] is false, and then once it is
-  /// written or talked to, or opened. A new one opens once it is written or talked to, whatever
-  /// [autoOpen] says.
+  /// asked something, talked to or opened. A new one opens once it is asked something, talked to
+  /// or opened, whatever [autoOpen] says.
   AgentChat(
     String? sessionId, {
     StreamAgents? agents,

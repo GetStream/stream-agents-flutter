@@ -56,17 +56,6 @@ void main() {
     expect(made, 0);
   });
 
-  // Changes in S2: the session no longer opens while the person writes.
-  test('create with startsImmediately false opens once the person writes', () async {
-    final (:router, :agents) = await _startRouter();
-    final controller = _controller(startsImmediately: false, createSession: agents.chat);
-
-    controller.composer.textEditingController.text = 'Draft message';
-    await waitUntil(() => controller.connection.value == const SessionConnectionReady());
-
-    expect(controller.session?.id, 's1');
-  });
-
   test('create with startsImmediately false opens when a question is asked', () async {
     final (:router, :agents) = await _startRouter();
     final controller = _controller(startsImmediately: false, createSession: agents.chat);
@@ -481,113 +470,6 @@ void main() {
       expect(router.createdBodies, hasLength(1));
     },
   );
-
-  // Changes in S2: the unnamed constructor is removed.
-  test(
-    'the unnamed constructor closes and deletes a session whose conversation could not open',
-    () async {
-      final (:router, :agents) = await _startRouter();
-      router.conversationId = 'messaging:agent-s1';
-      // ignore: deprecated_member_use_from_same_package, the deprecated constructor is what this pins.
-      final controller = AgentSessionController(agents: agents);
-      addTearDown(controller.dispose);
-
-      await waitUntil(() => router.deletedIds.isNotEmpty);
-
-      expect(router.deletedIds, ['s1']);
-    },
-  );
-
-  // Changes in S2: the unnamed constructor is removed.
-  test('the unnamed constructor makes a new session on Retry after one could not open', () async {
-    final (:router, :agents) = await _startRouter();
-    router.conversationId = 'messaging:agent-s1';
-    // ignore: deprecated_member_use_from_same_package, the deprecated constructor is what this pins.
-    final controller = AgentSessionController(agents: agents);
-    addTearDown(() async {
-      await controller.close();
-      controller.dispose();
-    });
-    await waitUntil(() => controller.connection.value is SessionConnectionFailed);
-    router.conversationId = '';
-
-    await controller.retry();
-
-    expect(controller.session?.id, 's2');
-  });
-
-  // Changes in S2: the unnamed constructor is removed.
-  test('the unnamed constructor calls onSessionStarted once its session opens', () async {
-    final (:router, :agents) = await _startRouter();
-    final started = <String>[];
-    // ignore: deprecated_member_use_from_same_package, the deprecated constructor is what this pins.
-    final controller = AgentSessionController(agents: agents, onSessionStarted: started.add);
-    addTearDown(() async {
-      await controller.close();
-      controller.dispose();
-    });
-
-    await controller.open();
-
-    expect(started, ['s1']);
-  });
-
-  // Changes in S2: the unnamed constructor is removed.
-  test(
-    'the unnamed constructor calls onSessionStarted for a lazy session once it is asked in',
-    () async {
-      final (:router, :agents) = await _startRouter();
-      final started = <String>[];
-      // ignore: deprecated_member_use_from_same_package, the deprecated constructor is what this pins.
-      final controller = AgentSessionController(
-        agents: agents,
-        lazy: true,
-        onSessionStarted: started.add,
-      );
-      addTearDown(() async {
-        await controller.close();
-        controller.dispose();
-      });
-      await controller.open();
-      expect(started, isEmpty);
-
-      await controller.createResponse('Hello Juno');
-
-      expect(started, ['s1']);
-    },
-  );
-
-  // Changes in S2: the unnamed constructor is removed.
-  test('the unnamed constructor carries on a stopped session with the same id on Retry', () async {
-    final (:router, :agents) = await _startRouter();
-    // ignore: deprecated_member_use_from_same_package, the deprecated constructor is what this pins.
-    final controller = AgentSessionController(agents: agents);
-    addTearDown(() async {
-      await controller.close();
-      controller.dispose();
-    });
-    final stopped = await _stopSocket(router, controller);
-
-    await controller.retry();
-
-    expect(controller.session?.id, stopped.id);
-  });
-
-  // Changes in S2: the unnamed constructor is removed.
-  test('the unnamed constructor makes no new session on Retry of a stopped one', () async {
-    final (:router, :agents) = await _startRouter();
-    // ignore: deprecated_member_use_from_same_package, the deprecated constructor is what this pins.
-    final controller = AgentSessionController(agents: agents);
-    addTearDown(() async {
-      await controller.close();
-      controller.dispose();
-    });
-    await _stopSocket(router, controller);
-
-    await controller.retry();
-
-    expect(router.createdBodies, hasLength(1));
-  });
 
   test('Retry into a new conversation stops the session it replaces', () async {
     final (:router, :agents) = await _startRouter();

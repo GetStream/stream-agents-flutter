@@ -47,9 +47,8 @@ import 'tool_calls_panel.dart';
 /// If it fails to open, only the failure with its retry shows, when [showErrorBanner] is on with
 /// the default error banner or a [connectionFailedBuilder]; an [errorBuilder] shows above the
 /// composer instead. Neither shows the composer. While a session with messages on screen connects,
-/// as after Retry, the connecting view shows over the conversation and the composer stays. A new
-/// lazy conversation keeps the composer, and its failure shows in the error banner above it, as
-/// does a failure after the session opened.
+/// as after Retry, the connecting view shows over the conversation and the composer stays. A
+/// failure after the session opened shows in the error banner above the composer.
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -155,8 +154,7 @@ class AgentSessionView extends StatelessWidget {
   ///
   /// With no messages and nothing sent yet, it fills the screen below the top bar and header in
   /// place of the composer, clear of the bottom safe area. With messages on screen, as after Retry,
-  /// it shows over the conversation, in the room above the composer, which stays. A new lazy
-  /// conversation with nothing on screen yet keeps the composer and shows no connecting view.
+  /// it shows over the conversation, in the room above the composer, which stays.
   final WidgetBuilder? connectingBuilder;
 
   /// Optional builder displayed when the session fails to open with nothing in it and nothing sent
@@ -165,7 +163,7 @@ class AgentSessionView extends StatelessWidget {
   /// It is given the [SessionConnectionFailed], with its `message`, its `cause` if there is one,
   /// and whether it failed for want of a network (`isOffline`), and a callback that retries. It
   /// fills the screen below the top bar and header in place of the composer, clear of the bottom
-  /// safe area. A new lazy conversation shows the failure in the error banner instead.
+  /// safe area.
   final Widget Function(BuildContext context, SessionConnectionFailed failed, VoidCallback retry)?
   connectionFailedBuilder;
 
@@ -278,14 +276,12 @@ class AgentSessionView extends StatelessWidget {
   bool _isConnecting(AgentSessionController ctrl) =>
       ctrl.connection.value is SessionConnectionConnecting &&
       !ctrl.hasMessages.value &&
-      !ctrl.hasSent &&
-      !ctrl.opensWhileWriting;
+      !ctrl.hasSent;
 
   // Whether the failure to open fills the screen, in the conversation's and the composer's place,
   // rather than showing in the error banner.
   bool _isConnectionFailed(AgentSessionController ctrl) =>
       showErrorBanner &&
-      !ctrl.opensWhileWriting &&
       ctrl.connection.value is SessionConnectionFailed &&
       !ctrl.hasMessages.value &&
       !ctrl.hasSent &&
@@ -682,8 +678,8 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
   }
 
   // The deck gives way to the conversation, so it is folded for when it shows again. It also
-  // goes once opening failed, as a picked prompt makes a new conversation open, and folds without
-  // its pick: what the person has in the composer stays.
+  // goes once opening failed, such as an app opening a new conversation while a picked prompt is
+  // in the composer, and folds without its pick: what the person has in the composer stays.
   void _foldOnceStarted() {
     final session = widget.controller;
     final openFailed =
