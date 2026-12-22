@@ -53,16 +53,6 @@ void main() {
             .having((s) => s.canRetry, 'canRetry', isFalse),
       );
 
-      // A later failure that says the same carries its own details.
-      router.latestSocket.sendRaw(
-        '{"type":"error","context":"sts","code":"rate_limit_exceeded","error":"too many requests"}',
-      );
-      await waitUntil(() => (controller.error.value as ReportedException?)?.context == 'sts');
-      expect(
-        controller.status.value,
-        isA<ThinkingStatusError>().having((s) => s.cause, 'cause', same(controller.error.value)),
-      );
-
       await controller.retry();
       expect(controller.error.value, isNull);
       expect(controller.status.value, const ThinkingStatusIdle());
@@ -94,6 +84,44 @@ void main() {
       expect(controller.status.value, const ThinkingStatusIdle());
       expect(controller.error.value, isNull);
       await controller.close();
+    });
+
+    test('status carries the latest failure even when it says the same', () async {
+      final controller = AgentSessionController(agents: agents, agent: 'support');
+      addTearDown(controller.dispose);
+      await controller.open();
+      (await router.firstSocket).sendRaw(
+        '{"type":"error","context":"llm","code":"rate_limit_exceeded","error":"too many requests"}',
+      );
+      await waitUntil(() => controller.error.value != null);
+
+      router.latestSocket.sendRaw(
+        '{"type":"error","context":"sts","code":"rate_limit_exceeded","error":"too many requests"}',
+      );
+      await waitUntil(() => (controller.error.value as ReportedException?)?.context == 'sts');
+
+      expect(
+        controller.status.value,
+        isA<ThinkingStatusError>().having((s) => s.cause, 'cause', same(controller.error.value)),
+      );
+      await controller.close();
+    });
+
+    test('a preview made with an activity shows its label and skills', () {
+      final controller = AgentSessionController.preview(
+        status: const ThinkingStatusThinking(),
+        // ignore: deprecated_member_use_from_same_package, a preview made the earlier way.
+        activity: const AIAgentActivity(
+          state: AIAgentActivityState.checkingExternalSources,
+          skills: ['web_search'],
+        ),
+      );
+      addTearDown(controller.dispose);
+
+      expect(
+        controller.status.value,
+        const ThinkingStatusThinking(skills: ['web_search'], isWorking: true),
+      );
     });
 
     test('Retry after a failed preview send shows the question once', () async {
@@ -667,20 +695,6 @@ void main() {
         'Echo: Check weather',
       ]);
       expect(preview.status.value, const ThinkingStatusIdle());
-
-      final workingPreview = AgentSessionController.preview(
-        status: const ThinkingStatusThinking(),
-        // ignore: deprecated_member_use_from_same_package, a preview made the earlier way.
-        activity: const AIAgentActivity(
-          state: AIAgentActivityState.checkingExternalSources,
-          skills: ['web_search'],
-        ),
-      );
-      addTearDown(workingPreview.dispose);
-      expect(
-        workingPreview.status.value,
-        const ThinkingStatusThinking(skills: ['web_search'], isWorking: true),
-      );
 
       await preview.sendUIAction(
         const AIUIAction(

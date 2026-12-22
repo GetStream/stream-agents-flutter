@@ -43,7 +43,8 @@ void main() {
                 suggestions: const ['Check order A-1042', 'Return an item'],
                 emptyBuilder: (_) => const Text('Welcome to Support'),
                 headerBuilder: (_, snapshot) => Text('Header:${snapshot.messages.length}'),
-                footerBuilder: (_, snapshot) => Text('Footer:${snapshot.status}'),
+                footerBuilder: (_, snapshot) =>
+                    Text('Footer:${snapshot.status is ThinkingStatusIdle}'),
                 composerTrailingBuilder: (_, _) => IconButton(
                   tooltip: 'Start voice',
                   onPressed: () => voiceTapped = true,
@@ -57,7 +58,7 @@ void main() {
 
         expect(find.text('Header:0'), findsOneWidget);
         expect(find.text('Welcome to Support'), findsOneWidget);
-        expect(find.text('Footer:ThinkingStatusIdle()'), findsOneWidget);
+        expect(find.text('Footer:true'), findsOneWidget);
         expect(find.text('Check order A-1042'), findsOneWidget);
         expect(find.text('Return an item'), findsOneWidget);
 
@@ -714,9 +715,10 @@ void main() {
           'skill': 'web_search',
         });
         await waitUntil(
-          () =>
-              controller.status.value is ThinkingStatusThinking &&
-              (controller.status.value as ThinkingStatusThinking).isWorking,
+          () => switch (controller.status.value) {
+            ThinkingStatusThinking(:final isWorking) => isWorking,
+            _ => false,
+          },
         );
       });
       await tester.pump();
