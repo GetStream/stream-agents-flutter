@@ -205,7 +205,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionController.create`, which opens the session a `createSession` function makes, and calls it again on retry after it threw or returned a session that has stopped, which fails the open. With `startsImmediately: false` the session opens once the person writes, asks something or starts voice.
 - `AgentSessionController.fromSession`, which follows a session that is already open, failing to open if it has stopped, and detaches it on `close` and `dispose` unless `closeOnDispose` is `true`.
 - `AgentSessionController.createResponse`, `interrupt` and `connectTool(toolCallId, url)`, the names for asking the agent, stopping its reply and signing in for a connector's tool call. `createResponse` takes what `send` took, `uiAction` included. `connectTool` opens the page only while the call waits for the sign-in.
-- `AgentSessionController.retryToolAuthorization`, which opens a connector's sign-in page again while its call still waits for it, and once the sign-in expired or failed asks the agent to start a new one, with a question sent as the person's, such as "Please try connecting Gmail again." It asks nothing while the agent answers, so a second tap doesn't ask twice.
+- `AgentSessionController.retryToolAuthorization`, which opens a connector's sign-in page again while its call still waits for it, and once the sign-in expired or failed asks the agent to start a new one, with a question sent as the person's, such as "Please try connecting Gmail again." It asks nothing while an earlier one is on its way or the agent answers, so a second tap doesn't ask twice.
 
 🔄 Changed
 
@@ -257,7 +257,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AIReplyActionsView` shows regenerate before the thumbs, and "Copied" for 1.5 seconds.
 - `StreamAgentsFlutter.ensureInitialized()` registers the device's IANA zone, read with
   `flutter_timezone`, so sessions are opened in it unless the app names another.
-- Deprecated `AgentSessionController.send`, `stop` and `authorizeTool`. Use `createResponse`, `interrupt`, and `connectTool` or `retryToolAuthorization`. `authorizeTool` still opens the page of a sign-in to try again, which it now tells by the rule below.
+- Deprecated `AgentSessionController.send`, `stop` and `authorizeTool`. Use `createResponse`, `interrupt`, and `connectTool` or `retryToolAuthorization`. `authorizeTool` still opens the sign-in page again for a sign-in that can be tried again, by the rule below.
 - "Try again" shows on a connector's tool call only once the call itself failed or was cancelled, and its sign-in failed or expired or, having no status, the call's summary says the sign-in expired or did not go through. `AIToolCallPart.canRetryAuthorization` says which, and a reply keeps such a call among its tool calls by the same rule. A call that still waits for a sign-in that failed or expired keeps its sign-in card, which says so, and `AIToolCallPart.isAwaitingAuthorization` is true for it.
 - "Try again" on a connector sign-in that expired or failed calls `AgentSessionController.retryToolAuthorization` rather than opening the same page again, and shows on the reply once the agent is done rather than under the answer while it is written. An `onAuthorizeTool` of the app's own is still called instead.
 
