@@ -31,10 +31,10 @@ keyed by `Locale.toString()`, as the generative UI renderers' `OpenUITranslation
 `ai_translations_test.dart` and `voice_translations_test.dart` render the views under translations
 that mark every text, and fail on any text they show unmarked.
 
-The English wording is the Swift SDK's (`Localizable.strings` in `GetStream/agents`'
-`sdks/swift/core`), or the Kotlin SDK's (`strings.xml`) where Swift has none. What the agent or
-router wrote (a tool's display title, an error's message) is shown as written; a tool's name
-without a title is put in words, as Swift's `humanized` and Kotlin's `humanizeToolName` do.
+The English wording follows the string tables of the Agents SDKs in `GetStream/agents`
+(`sdks/`), so an app says the same thing on every platform. What the agent or router wrote (a
+tool's display title, an error's message) is shown as written; a tool's name without a title is
+put in words (`get_weather` reads as "Get weather").
 
 ## Local Development
 
