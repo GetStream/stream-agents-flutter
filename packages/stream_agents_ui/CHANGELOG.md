@@ -178,7 +178,7 @@ Row(
 | `sessionId: id` | `createSession: () => agents.sessions.attach(id, tools: tools, start: false)` |
 | `tools:` and `options:` | `createSession: () => agents.chat(tools: tools, options: options)` |
 | `autoOpen: false` | `startsImmediately: false` |
-| `lazy: true` | `startsImmediately: false`: the session opens once the person asks something, starts voice or `open` is called. To open it while the first message is written, call `open` from a listener on `composer` |
+| `lazy: true` | `startsImmediately: false`: the session opens once the person asks something, starts voice or `open` is called. To open it while the first message is written, call `open` from a listener on `composer`, only while `connection` is `SessionConnectionIdle`, and handle the error of the future it returns |
 | a `lazy` session nothing was asked in, deleted on `close` | `agents.sessions.delete(id)` after `close`, in the app |
 | `onSessionStarted` | listen to the controller and read `session` and `messages` |
 
