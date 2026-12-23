@@ -86,20 +86,117 @@ void main() {
     expect(commandsOf(router, 'close'), hasLength(1));
   });
 
-  test('closing clears the question, the status and the tool calls', () async {
+  test('closing clears the question and the status at once', () async {
     final (:router, :agents) = await startRouter();
     await keepConversation(router, agents);
     final (:engine, :state, returned: _) = liveEngine(agents.chat);
     await engine.send(question);
+    final leaving = Completer<void>();
+
+    final closing = engine.close(() => leaving.future);
+
+    expect(state.pendingMessage.value, isNull);
+    expect(state.status.value, const ThinkingStatusIdle());
+    leaving.complete();
+    await closing;
+  });
+
+  test('closing clears the tool calls once what runs before it is done', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    await engine.open();
     router.latestSocket
       ..send({'type': 'responding', 'turn_id': 't1'})
       ..send(toolCallStarted);
     await waitUntil(() => state.activeToolCalls.value.isNotEmpty);
+    final leaving = Completer<void>();
+
+    final closing = engine.close(() => leaving.future);
+    final meanwhile = state.activeToolCalls.value;
+    leaving.complete();
+    await closing;
+
+    expect(meanwhile, isNotEmpty);
+    expect(state.activeToolCalls.value, isEmpty);
+  });
+
+  test('a reply written while closing does not show', () async {
+    final (:router, :agents) = await startRouter();
+    final live = liveEngine(agents.chat);
+    await streamReply(router, live);
+    final written = live.state.session.value!.conversation.stream.first;
+    final leaving = Completer<void>();
+
+    final closing = live.engine.close(() => leaving.future);
+    router.latestSocket.send({'type': 'response_delta', 'turn_id': 't1', 'text': ' tomorrow'});
+    await written;
+    await pumpEventQueue();
+
+    expect(live.state.messages.value.last.text, 'It arrives');
+    expect(live.state.status.value, const ThinkingStatusIdle());
+    leaving.complete();
+    await closing;
+  });
+
+  test('a message of the conversation that comes while closing does not show', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents);
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    await engine.open();
+    final leaving = Completer<void>();
+
+    final closing = engine.close(() => leaving.future);
+    chat.receive('r1', 'It arrives tomorrow.', userId: 'a1', fromAgent: true);
+    await pumpEventQueue();
+
+    expect(state.messages.value, isEmpty);
+    leaving.complete();
+    await closing;
+  });
+
+  test('the history of a session still opening does not show once closing', () async {
+    final (:router, :agents) = await startRouter();
+    await keepConversation(router, agents);
+    router
+      ..page = ['m1']
+      ..queryGate = Completer<void>();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    unawaited(engine.open().then<void>((_) {}, onError: (Object _) {}));
+    await waitUntil(() => router.queried.isNotEmpty);
+
+    final closing = engine.close(null);
+    router.queryGate!.complete();
+    await closing;
+
+    expect(state.messages.value, isEmpty);
+  });
+
+  test('older messages that fail to load while closing show no error', () async {
+    final (:router, :agents) = await startRouter();
+    await keepConversation(router, agents);
+    router.page = [for (var i = 0; i < 30; i++) 'm$i'];
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    await engine.open();
+    router.queryGate = Completer<void>();
+    final queries = router.queried.length;
+    final loading = engine.loadOlderMessages();
+    await waitUntil(() => router.queried.length > queries);
 
     await engine.close(null);
+    await router.goAway();
+    await loading;
 
-    expect(state.pendingMessage.value, isNull);
     expect(state.status.value, const ThinkingStatusIdle());
-    expect(state.activeToolCalls.value, isEmpty);
+  });
+
+  test('Dismiss after closing leaves the status Idle', () async {
+    final (:router, :agents) = await startRouter();
+    final live = liveEngine(agents.chat);
+    await streamReply(router, live);
+    await live.engine.close(null);
+
+    live.engine.clearError();
+
+    expect(live.state.status.value, const ThinkingStatusIdle());
   });
 }

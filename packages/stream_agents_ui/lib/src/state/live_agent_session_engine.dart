@@ -218,6 +218,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   }
 
   void _onMessages(List<AIMessage> messages, bool hasOlderMessages) {
+    if (_closed) return;
     _turnValue = _turn.received(messages);
     _state.batch(() {
       final changed = _state.update(
@@ -229,7 +230,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     });
   }
 
-  void _onAgentState(ConversationState? state) => _turn = _turn.changed(state);
+  void _onAgentState(ConversationState? state) {
+    if (_closed) return;
+    _turn = _turn.changed(state);
+  }
 
   void _follow(AgentSession session) {
     _stopFollowing();
@@ -448,7 +452,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       await channel.loadOlderMessages();
       _turn = _turn.loadOlderSucceeded();
     } on Object catch (error) {
-      _turn = _turn.loadOlderFailed(reportingFailure(error));
+      if (!_closed) _turn = _turn.loadOlderFailed(reportingFailure(error));
     } finally {
       _state.batch(() => _state.update(isLoadingOlderMessages: false));
     }
@@ -506,9 +510,12 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   @override
   Future<void> close(Future<void> Function()? beforeRelease) async {
     _closed = true;
+    _stopFollowing();
+    _channel?.disconnect();
+    _channel = null;
     _turnValue = _turn.closed();
     _state.batch(() {
-      _state.update(session: null);
+      _state.update(session: null, pendingMessage: _turn.pending);
       _update();
       return true;
     });
@@ -518,22 +525,9 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     if (_opening case final opening?) {
       await opening.then<void>((_) {}, onError: (Object _) {});
     }
-    _stopFollowing();
-    _channel?.disconnect();
-    _channel = null;
     final session = _current;
     _current = null;
-
-    _state.batch(() {
-      final changed = _state.update(isOpening: false, isConnected: false, isReconnecting: false);
-      return _state.update(
-            pendingMessage: null,
-            status: const ThinkingStatusIdle(),
-            pendingApprovals: const [],
-            activeToolCalls: const [],
-          ) ||
-          changed;
-    });
+    _state.batch(() => _state.update(pendingApprovals: const [], activeToolCalls: const []));
 
     if (session != null) await _release(session);
   }
@@ -560,7 +554,8 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
   bool _update() {
     final error = _error;
-    final status = _turn.status(_state.messages.value);
+    // A reply cut off by the close still counts as being written.
+    final status = _closed ? const ThinkingStatusIdle() : _turn.status(_state.messages.value);
     final session = _readySession;
     final connected = !_closed && (session?.isConnected.value ?? false);
     final ended = session != null && (session.hasStopped || session.state is Ended);
