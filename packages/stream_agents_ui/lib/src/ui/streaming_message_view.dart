@@ -9,7 +9,6 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart' show MarkdownS
 import 'ai_markdown_body.dart';
 import 'ai_markdown_image_loading.dart';
 import 'code_block_view.dart';
-import 'streaming_reply_scope.dart';
 
 bool get _isDesktopDeviceOrWeb =>
     kIsWeb ||
@@ -141,6 +140,16 @@ class TypewriterController extends ValueNotifier<TypewriterValue> {
     _timer = null;
     super.dispose();
   }
+}
+
+/// Names the reply a [StreamingMessageView] shows, so that one built again on the same page, as
+/// when it scrolls back into a lazy list, doesn't type the reply out again.
+///
+/// Not a [PageStorageKey]: the code blocks in the reply would all save their scroll position under
+/// it, and share one.
+class StreamedReplyKey extends ValueKey<String> {
+  /// Creates a [StreamedReplyKey] for the reply with the message id [value].
+  const StreamedReplyKey(super.value);
 }
 
 /// Renders an AI message with smooth typewriter reveal while [expectMoreText] is `true`, and
@@ -281,6 +290,17 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
     }
   }
 
+  // Notes on the page that a view of this reply was built, and returns whether one already was.
+  bool _noteBuilt() {
+    final key = widget.key;
+    if (key is! StreamedReplyKey) return false;
+    final page = PageStorage.maybeOf(context);
+    if (page == null) return false;
+    final builtBefore = page.readState(context, identifier: key) != null;
+    if (!builtBefore) page.writeState(context, true, identifier: key);
+    return builtBefore;
+  }
+
   bool get _reduceMotion => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
   @override
@@ -294,8 +314,8 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
           _displayText = widget.text;
           _reportState(TypewriterState.idle);
         } else {
-          final shownBefore = StreamingReplyScope.hasLeft(context);
-          final ctrl = _ensureController(initialText: shownBefore ? widget.text : '');
+          final builtBefore = _noteBuilt();
+          final ctrl = _ensureController(initialText: builtBefore ? widget.text : '');
           ctrl.updateText(widget.text);
           _displayText = ctrl.value.text;
           _reportState(ctrl.value.state);
@@ -326,12 +346,6 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
       }
     }
     _scheduleFinishCheck();
-  }
-
-  @override
-  void deactivate() {
-    if (widget.expectMoreText) StreamingReplyScope.leave(context);
-    super.deactivate();
   }
 
   @override

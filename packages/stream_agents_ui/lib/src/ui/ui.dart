@@ -41,7 +41,7 @@ export 'reasoning_theme.dart';
 export 'session_empty_state.dart';
 export 'session_error_state.dart' show OfflineBanner, SessionErrorState, userFacingErrorMessage;
 export 'sources_row.dart';
-export 'streaming_message_view.dart';
+export 'streaming_message_view.dart' hide StreamedReplyKey;
 export 'streaming_reasoning_view.dart';
 export 'suggestion_card.dart';
 export 'suggestion_card_deck.dart';
