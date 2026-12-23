@@ -254,11 +254,13 @@ final class AgentSessionController extends ChangeNotifier {
   @internal
   bool get opensWhileWriting => _lazy && _sessionId == null;
 
-  /// Whether the session is still opening after [isOpening] turned false, as an existing
-  /// session's socket does once its history has loaded.
+  /// Whether the session is opening, its socket included, which an existing session's history can
+  /// load before. Opening an open session's chat again doesn't count, though [isOpening] is true.
   @internal
   bool get isStartingSession =>
-      !_closed && !_isOpening.value && _opening != null && _session == null && _openError == null;
+      !_closed &&
+      _session == null &&
+      (_isOpening.value || (_opening != null && _openError == null));
 
   /// Whether opening the session failed, rather than the session failing after it opened.
   @internal

@@ -271,7 +271,7 @@ class AgentSessionView extends StatelessWidget {
   // Whether the session is opening with nothing in it and nothing sent yet, so the connecting view
   // shows in the conversation's place. A question stopped while it waited keeps the composer.
   bool _isConnecting(AgentSessionController ctrl) =>
-      (ctrl.isOpening.value || ctrl.isStartingSession) &&
+      ctrl.isStartingSession &&
       ctrl.messages.value.isEmpty &&
       ctrl.pendingMessage.value == null &&
       !ctrl.hasSent &&
