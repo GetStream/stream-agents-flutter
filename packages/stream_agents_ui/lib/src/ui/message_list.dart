@@ -7,7 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show
+        StreamButton,
+        StreamButtonStyle,
+        StreamButtonThemeStyle,
+        StreamButtonType,
+        StreamThemeExtension;
 
 import 'ai_markdown_body.dart';
 import 'ai_markdown_image_loading.dart';
@@ -47,8 +53,8 @@ enum MessageListAction {
 /// newest turn to the viewport height so newly sent prompts scroll cleanly to the top and replies
 /// stream below without layout jitter, anchors older turns above a center sliver key so upward
 /// pagination (`loadOlderMessages`) never shifts what is on screen, isolates completed turns and
-/// messages from streaming rebuilds, and displays a scroll-to-bottom FAB whenever the user scrolls
-/// away from the latest turn.
+/// messages from streaming rebuilds, and shows a centred button that scrolls back to the end
+/// whenever the user scrolls away from the latest turn.
 class MessageList extends StatefulWidget {
   /// Creates an [MessageList] observing [controller].
   const MessageList({
@@ -145,6 +151,9 @@ class MessageList extends StatefulWidget {
   /// clear of a composer floating over it in a [FloatingComposer]. Unlike a [ListView], which uses
   /// that padding only in place of a null `padding`, it is added to this one too: above a composer
   /// in a [Column], remove it with `MediaQuery.removePadding(removeBottom: true)`.
+  ///
+  /// A bottom beyond the default 16 also raises the button that scrolls to the end, so it keeps
+  /// clear of what that padding clears.
   final EdgeInsets padding;
 
   /// Optional external [ScrollController].
@@ -773,10 +782,17 @@ class _MessageListState extends State<MessageList> {
                 valueListenable: _endInView,
                 builder: (context, endInView, _) {
                   if (endInView) return const SizedBox.shrink();
+                  // Padding beyond the default 16 clears something laid over the list, which the
+                  // button keeps clear of too.
+                  final extraPadding = math.max<double>(0, widget.padding.bottom - 16);
+                  final gap =
+                      math.max<double>(16, MediaQuery.paddingOf(context).bottom) + extraPadding;
+                  const tapOverhang = 4.0; // (48 tap target - 40 circle) / 2
                   return Positioned(
-                    right: 16,
-                    bottom: math.max<double>(12, padding.bottom),
-                    child: _ScrollToEndButton(onPressed: _scrollToBottomAnimated),
+                    left: 0,
+                    right: 0,
+                    bottom: gap - tapOverhang,
+                    child: Center(child: _ScrollToEndButton(onPressed: _scrollToBottomAnimated)),
                   );
                 },
               ),
@@ -805,25 +821,19 @@ class _ScrollToEndButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ConversationTheme.of(context);
-    final colors = context.streamColorScheme;
-    final icons = context.streamIcons;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        boxShadow: context.streamBoxShadow.elevation2,
+    return StreamButton.icon(
+      icon: Icon(context.streamIcons.arrowDown),
+      tooltip: AITranslations.of(context).scrollToLatest,
+      style: StreamButtonStyle.secondary,
+      type: StreamButtonType.outline,
+      isFloating: true,
+      themeStyle: StreamButtonThemeStyle.from(
+        backgroundColor: theme.scrollButtonBackgroundColor,
+        foregroundColor: theme.scrollButtonIconColor,
+        borderColor: theme.scrollButtonBorderColor,
+        tapTargetSize: MaterialTapTargetSize.padded,
       ),
-      child: Material(
-        color: theme.scrollButtonBackgroundColor ?? colors.backgroundElevation1,
-        shape: CircleBorder(
-          side: BorderSide(color: theme.scrollButtonBorderColor ?? colors.borderDefault),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: IconButton(
-          tooltip: AITranslations.of(context).scrollToLatest,
-          onPressed: onPressed,
-          icon: Icon(icons.arrowDown, color: theme.scrollButtonIconColor ?? colors.textPrimary),
-        ),
-      ),
+      onPressed: onPressed,
     );
   }
 }

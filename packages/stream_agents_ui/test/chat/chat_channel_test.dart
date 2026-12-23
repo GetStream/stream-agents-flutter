@@ -171,19 +171,20 @@ void main() {
     // asking for as long as the socket stays open.
     test('a disposed channel stops asking while Stream fails it', () async {
       final server = await stream.start(page: [chatMessage('m1')]);
-      final channel = await stream.channel();
-      server.answerQueries(
-        (_) =>
-            (500, '{"StatusCode":500,"code":-1,"message":"something went wrong"}', Duration.zero),
+      final channel = await stream.channel(
+        retries: ScriptedWaits(const [Duration(milliseconds: 20)]),
       );
+      server.answerQueries((_) => (500, failingAnswer, Duration.zero));
+      Iterable<ChatRequest> watches() => server.requests.where((r) => r.path.endsWith('/query'));
       server.drop();
-      await waitUntil(() => server.requests.length >= 3);
+      await waitUntil(() => watches().length >= 3);
 
       channel.dispose();
-      final asked = server.requests.length;
-      await Future<void>.delayed(const Duration(seconds: 3));
+      final asked = watches().length;
+      await Future<void>.delayed(const Duration(seconds: 1));
 
-      expect(server.requests, hasLength(lessThanOrEqualTo(asked + 1)));
+      // One may have been on its way when the channel was disposed.
+      expect(watches(), hasLength(lessThanOrEqualTo(asked + 1)));
     });
 
     // A channel waiting to ask Stream again, after Stream failed to watch it, is watched at once
