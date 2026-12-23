@@ -151,11 +151,11 @@ Row(
   failed to open, whose chat stopped following the conversation, or whose socket stopped for good,
   which another session from `createSession` replaces, and sends the question that failed with it;
   it sends again a question that failed to send; and it loads again older messages that failed to
-  load. A replacement that carries on the same session, as
-  `agents.sessions.attach(id, start: false)` makes, keeps the conversation and a question still
-  waiting for its reply, and a new one starts an empty conversation. An error trying again cannot
-  help with (`canRetry` false on `ThinkingStatusError`) is dismissed instead. A Retry tapped while
-  one runs waits for it.
+  load. A new session starts an empty conversation. To carry the conversation on, have
+  `createSession` attach to the session it made first, with
+  `agents.sessions.attach(id, tools: tools, start: false)`: that keeps the conversation and a
+  question not shown yet. An error trying again cannot help with (`canRetry` false on
+  `ThinkingStatusError`) is dismissed instead. A Retry tapped while one runs waits for it.
 - `AgentSessionController.clearError` leaves a failure to open alone: it stays until `retry` or the
   next question opens the session again. A banner of your own offers Retry for a
   `SessionConnectionFailed`, and Dismiss only for a `ThinkingStatusError`.
@@ -180,7 +180,6 @@ Row(
 | `autoOpen: false` | `startsImmediately: false` |
 | `lazy: true` | `startsImmediately: false`: the session opens once the person asks something, starts voice or `open` is called. To open it while the first message is written, call `open` from a listener on `composer` |
 | a `lazy` session nothing was asked in, deleted on `close` | `agents.sessions.delete(id)` after `close`, in the app |
-| Retry after the session's socket stopped for good carried the conversation on | a `createSession` that attaches to the session it made first, with `agents.sessions.attach(id, tools: tools, start: false)` |
 | `onSessionStarted` | listen to the controller and read `session` and `messages` |
 
 - `MessageComposer` is enabled unless `enabled` says otherwise, rather than following the
