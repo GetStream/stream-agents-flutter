@@ -9,6 +9,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart' show MarkdownS
 import 'ai_markdown_body.dart';
 import 'ai_markdown_image_loading.dart';
 import 'code_block_view.dart';
+import 'streaming_reply_scope.dart';
 
 bool get _isDesktopDeviceOrWeb =>
     kIsWeb ||
@@ -293,7 +294,8 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
           _displayText = widget.text;
           _reportState(TypewriterState.idle);
         } else {
-          final ctrl = _ensureController(initialText: '');
+          final shownBefore = StreamingReplyScope.hasLeft(context);
+          final ctrl = _ensureController(initialText: shownBefore ? widget.text : '');
           ctrl.updateText(widget.text);
           _displayText = ctrl.value.text;
           _reportState(ctrl.value.state);
@@ -324,6 +326,12 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
       }
     }
     _scheduleFinishCheck();
+  }
+
+  @override
+  void deactivate() {
+    if (widget.expectMoreText) StreamingReplyScope.leave(context);
+    super.deactivate();
   }
 
   @override

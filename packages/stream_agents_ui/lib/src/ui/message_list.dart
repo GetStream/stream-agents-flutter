@@ -25,6 +25,7 @@ import 'code_block_view.dart';
 import 'conversation_theme.dart';
 import 'generative_ui/ai_ui_host.dart';
 import 'session_empty_state.dart';
+import 'streaming_reply_scope.dart';
 import 'tool_calls_panel.dart';
 import 'user_message_item.dart';
 
@@ -180,6 +181,9 @@ class _MessageListState extends State<MessageList> {
         ({AIMessage message, bool isPending, bool isLatest, bool regenerates, Widget widget})
       >{};
 
+  /// The replies still streaming whose view has left the tree, as when scrolled far away.
+  final _leftStreamingIds = <String>{};
+
   String? _anchorTurnId;
   String? _lastTurnId;
   var _scrollGeneration = 0;
@@ -226,6 +230,7 @@ class _MessageListState extends State<MessageList> {
       _anchorTurnId = null;
       _lastTurnId = null;
       _turnKeys.clear();
+      _leftStreamingIds.clear();
       _clearCaches();
     } else if (_configChanged(oldWidget)) {
       _clearCaches();
@@ -475,7 +480,12 @@ class _MessageListState extends State<MessageList> {
       onTapLink: widget.onTapLink,
     );
     final inner = widget.assistantMessageBuilder?.call(context, reply, defaultView) ?? defaultView;
-    final built = KeyedSubtree(key: ValueKey<String>(reply.id), child: inner);
+    final built = StreamingReplyScope(
+      key: ValueKey<String>(reply.id),
+      id: reply.id,
+      leftIds: _leftStreamingIds,
+      child: inner,
+    );
     _messageCache[reply.id] = (
       message: reply,
       isPending: false,
@@ -645,6 +655,12 @@ class _MessageListState extends State<MessageList> {
       if (pending != null) pending.id,
     };
     _messageCache.removeWhere((id, _) => !activeMessageIds.contains(id));
+    if (_leftStreamingIds.isNotEmpty) {
+      _leftStreamingIds.retainAll({
+        for (final m in messages)
+          if (m.isGenerating) m.id,
+      });
+    }
 
     if (turns.isEmpty) {
       return ShowToolCalls(
