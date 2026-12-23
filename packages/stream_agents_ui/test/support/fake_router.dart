@@ -110,6 +110,10 @@ final class FakeTestRouter {
       }
       final type = segments[segments.length - 3];
       final id = segments[segments.length - 2];
+      final isOlderPage = switch (body?['messages']) {
+        {'id_lt': _} => true,
+        _ => false,
+      };
       await _writeJson(request, {
         'channel': {'id': id, 'type': type, 'cid': '$type:$id'},
         'messages': [
@@ -119,7 +123,7 @@ final class FakeTestRouter {
               'text': message,
               'type': 'regular',
               'user': {'id': 'a1'},
-              'created_at': '2026-09-24T15:54:56Z',
+              'created_at': isOlderPage ? '2026-09-23T15:54:56Z' : '2026-09-24T15:54:56Z',
             },
         ],
         'members': <Object?>[],

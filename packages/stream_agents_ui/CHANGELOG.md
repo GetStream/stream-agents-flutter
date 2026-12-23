@@ -357,6 +357,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Photos in a sent message are decoded near the size they're shown, and one that can't be decoded shows a placeholder. Photos from a URL are cached.
 - With `showToolCalls: false`, a tool's sign-in that failed or expired still shows in the reply,
   so the person can try it again.
+- A question waiting to show in the conversation is no longer dropped when older messages load
+  meanwhile, nor shown twice when another message is removed: it waits for a message newer than the
+  latest one when it was asked.
 
 ## 0.9.0
 

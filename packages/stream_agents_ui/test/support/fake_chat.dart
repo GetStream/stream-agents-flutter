@@ -46,5 +46,15 @@ final class FakeChat {
     ),
   );
 
+  /// Removes message [id] for good.
+  void remove(String id) => _client.handleEvent(
+    stream.Event(
+      type: stream.EventType.messageDeleted,
+      cid: _cid,
+      hardDelete: true,
+      message: stream.Message(id: id),
+    ),
+  );
+
   Future<void> dispose() => _client.dispose();
 }

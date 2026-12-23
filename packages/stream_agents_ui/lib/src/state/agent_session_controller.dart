@@ -199,7 +199,8 @@ final class AgentSessionController extends ChangeNotifier {
   Future<AgentSession>? _opening;
   Future<void>? _closing;
   AIRequestContext? _lastRequest;
-  var _messageCountAtSubmit = 0;
+  // The newest message when the last question was asked: a newer one is the question showing.
+  String? _newestIdWhenAsked;
 
   AgentsException? _sendError;
   List<ComposerAttachment> _unreadablePhotos = const [];
@@ -775,7 +776,7 @@ final class AgentSessionController extends ChangeNotifier {
       attachments: [for (final item in request.attachments) item.toMessageAttachment()],
       createdAt: DateTime.now(),
     );
-    _messageCountAtSubmit = _messages.value.length;
+    _newestIdWhenAsked = _messages.value.lastOrNull?.id;
     _awaitingReply = true;
     _stoppedReplyId = null;
     _stoppedActivity = false;
@@ -968,7 +969,6 @@ final class AgentSessionController extends ChangeNotifier {
           if (previous.id != session.id) {
             // A new conversation: only a question asked while it opened waits for its reply here.
             _awaitingReply = _pendingMessage.value != null && _sendError == null;
-            _messageCountAtSubmit = 0;
           }
         }
         _hold(session);
@@ -1054,11 +1054,11 @@ final class AgentSessionController extends ChangeNotifier {
   void _onSyncMessages(List<AIMessage> nextMessages, bool hasOlder) {
     if (_disposed) return;
 
-    // Clear optimistic pending message once the server/channel has echoed a new message.
+    final last = nextMessages.lastOrNull;
+    final hasNewer = last != null && last.id != _newestIdWhenAsked;
+
     var nextPending = _pendingMessage.value;
-    if (nextPending != null && _sendError == null && nextMessages.length > _messageCountAtSubmit) {
-      nextPending = null;
-    }
+    if (nextPending != null && _sendError == null && hasNewer) nextPending = null;
 
     if (_stoppedReplyId case final stopped?) {
       final stillWriting = nextMessages.any((m) => m.id == stopped && m.isGenerating);
@@ -1066,13 +1066,7 @@ final class AgentSessionController extends ChangeNotifier {
       if (!stillWriting || newer) _stoppedReplyId = null;
     }
 
-    // Clear awaitingReply once a reply has appeared or settled.
-    final last = nextMessages.lastOrNull;
-    if (_awaitingReply && last != null && last.role == MessageRole.assistant) {
-      if (last.isGenerating || nextMessages.length > _messageCountAtSubmit) {
-        _awaitingReply = false;
-      }
-    }
+    if (_awaitingReply && hasNewer && last.role == MessageRole.assistant) _awaitingReply = false;
 
     _batchUpdate(() {
       var changed = false;
