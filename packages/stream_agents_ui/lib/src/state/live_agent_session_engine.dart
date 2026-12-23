@@ -554,6 +554,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   @override
   Future<void> close(Future<void> Function()? beforeRelease) async {
     _closed = true;
+    final opened = _openedSession;
     _stopFollowing();
     _channel?.disconnect();
     _channel = null;
@@ -566,7 +567,9 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
     await beforeRelease?.call();
 
-    if (_opening case final opening?) {
+    // An attempt to open may still make a session, unless it only opens the chat of this one again.
+    final reopens = opened != null && !_isOver(opened);
+    if (_opening case final opening? when !reopens) {
       await opening.then<void>((_) {}, onError: (Object _) {});
     }
     final session = _current;

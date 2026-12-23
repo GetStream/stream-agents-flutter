@@ -303,6 +303,21 @@ void main() {
     expect(live.state.pendingMessage.value, isNull);
   });
 
+  test('closing as a lost channel opens again does not wait for it', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+    final session = live.state.session.value!;
+    router.queryGate = Completer<void>();
+    final queries = router.queried.length;
+    final retrying = live.engine.retry();
+    await waitUntil(() => router.queried.length > queries);
+
+    await live.engine.close(null).timeout(const Duration(seconds: 5));
+
+    expect(session.isConnected.value, isFalse);
+    router.queryGate!.complete();
+    await retrying;
+  });
+
   test('voice starts on the session also when its lost channel is refused again', () async {
     final (:router, :agents) = await startRouter();
     final chat = await keepConversation(router, agents, answersNext: [_refused, _refused]);
