@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,29 @@ void main() {
     await engine.retry();
 
     expect(questionsOf(router), [question.text]);
+  });
+
+  test('Retry of a stopped session does not send a question dismissed meanwhile', () async {
+    final (:router, :agents) = await startRouter();
+    await keepConversation(router, agents);
+    router.failResponses = 500;
+    final again = Completer<void>();
+    var made = 0;
+    final (:engine, :state, returned: _) = liveEngine(() async {
+      if (++made == 2) await again.future;
+      return agents.chat();
+    });
+    await engine.send(question);
+    await stopSocket(router, state);
+    router.failResponses = null;
+
+    final retrying = engine.retry();
+    engine.clearError();
+    again.complete();
+    await retrying;
+
+    expect(state.connection.value, const SessionConnectionReady());
+    expect(questionsOf(router), isEmpty);
   });
 
   test('Retry loads older messages that failed to load', () async {

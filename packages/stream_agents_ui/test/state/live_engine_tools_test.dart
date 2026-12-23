@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 
 import '../support/fake_router.dart';
@@ -14,9 +13,9 @@ void main() {
 
   test('an approval the agent waits for is sent to the router', () async {
     final (:router, :agents) = await startRouter();
-    final (:engine, :state, returned: _) = liveEngine(() => _chatWithTool(agents));
+    final (:engine, :state, returned: _) = liveEngine(() => chatWithTool(agents));
     await engine.open();
-    router.latestSocket.send(_approvalAsked);
+    router.latestSocket.send(approvalAsked);
     await waitUntil(() => state.pendingApprovals.value.isNotEmpty);
 
     await engine.decideTool('c1', allowed: true);
@@ -40,13 +39,13 @@ void main() {
 
   test('a running call shows as awaiting the approval it waits for', () async {
     final (:router, :agents) = await startRouter();
-    final (:engine, :state, returned: _) = liveEngine(() => _chatWithTool(agents));
+    final (:engine, :state, returned: _) = liveEngine(() => chatWithTool(agents));
     await engine.open();
 
     router.latestSocket
       ..send({'type': 'responding', 'turn_id': 't1'})
       ..send(toolCallStarted)
-      ..send(_approvalAsked);
+      ..send(approvalAsked);
     await waitUntil(() => state.pendingApprovals.value.isNotEmpty);
 
     expect(state.activeToolCalls.value.single.status, AIToolCallStatus.awaitingApproval);
@@ -67,6 +66,15 @@ void main() {
 
     expect(meanwhile, const AIToolAuthorizationConnecting());
     expect(state.toolAuthorizationStates.value['c1'], const AIToolAuthorizationConnected());
+  });
+
+  test('a sign-in the person backs out of can be started again', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat, onSignIn: (_) async => false);
+
+    await engine.connectTool('c1', 'https://auth.example/linear');
+
+    expect(state.toolAuthorizationStates.value['c1'], const AIToolAuthorizationIdle());
   });
 
   test('a sign-in that throws fails', () async {
@@ -140,24 +148,3 @@ void main() {
     expect(state.toolAuthorizationStates.value['c1'], const AIToolAuthorizationConnecting());
   });
 }
-
-const _approvalAsked = {
-  'type': 'tool_call',
-  'id': 'c1',
-  'name': 'send_email',
-  'arguments': '{}',
-  'run': true,
-};
-
-Future<AgentSession> _chatWithTool(StreamAgents agents) => agents.chat(
-  options: SessionOptions(
-    tools: [
-      AgentTool(
-        name: 'send_email',
-        description: 'Send an email',
-        approval: const ToolApproval('Send email?'),
-        run: (_) => 'sent',
-      ),
-    ],
-  ),
-);

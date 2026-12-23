@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/session_connection_state.dart';
 import 'package:stream_agents_ui/src/state/thinking_status.dart';
@@ -205,6 +206,80 @@ void main() {
 
     expect(state.status.value, const ThinkingStatusIdle());
     expect(state.error.value, isNull);
+  });
+
+  test('closing while the socket opens does not show the session Ready', () async {
+    final (:router, :agents) = await startRouter();
+    router.socketGate = Completer<void>();
+    final (:engine, :state, returned: _) = liveEngine(
+      () => agents.sessions.attach('s9', start: false),
+    );
+    unawaited(engine.open().then<void>((_) {}, onError: (Object _) {}));
+    await waitUntil(() => router.arrived.any((request) => request.endsWith('/s9/events')));
+
+    final closing = engine.close(null);
+    router.socketGate!.complete();
+    await closing;
+
+    expect(state.connection.value, const SessionConnectionConnecting());
+  });
+
+  test('closing clears the approvals waited for', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(() => chatWithTool(agents));
+    await engine.open();
+    router.latestSocket.send(approvalAsked);
+    await waitUntil(() => state.pendingApprovals.value.isNotEmpty);
+
+    await engine.close(null);
+
+    expect(state.pendingApprovals.value, isEmpty);
+  });
+
+  test('closing lets go of the channel', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents);
+    final (:engine, state: _, returned: _) = liveEngine(agents.chat);
+    await engine.open();
+    final watched = chat.server.watching('conn-1');
+
+    await engine.close(null);
+    await waitUntil(() => chat.server.watching('conn-1').isEmpty);
+
+    expect(watched, {cid});
+  });
+
+  test('closing while the channel opens lets go of it', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents);
+    router.queryGate = Completer<void>();
+    final (:engine, state: _, returned: _) = liveEngine(agents.chat);
+    unawaited(engine.open().then<void>((_) {}, onError: (Object _) {}));
+    await waitUntil(() => router.queried.isNotEmpty);
+
+    final closing = engine.close(null);
+    router.queryGate!.complete();
+    await closing;
+    await waitUntil(() => chat.server.answered.any((r) => r.path.endsWith('/stop-watching')));
+
+    expect(chat.server.watching('conn-1'), isEmpty);
+  });
+
+  test('closing after a second attempt to open leaves no channel of the first', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents);
+    router.refuseSockets = true;
+    final (:engine, state: _, returned: _) = liveEngine(
+      () => agents.sessions.attach('s1', start: false),
+    );
+    await expectLater(engine.open(), throwsA(isA<AgentsException>()));
+    router.refuseSockets = false;
+    await engine.open();
+
+    await engine.close(null);
+    await waitUntil(() => chat.server.watching('conn-1').isEmpty);
+
+    expect(chat.server.answered.where((r) => r.path.endsWith('/stop-watching')), isNotEmpty);
   });
 
   test('Dismiss after closing leaves the status Idle', () async {

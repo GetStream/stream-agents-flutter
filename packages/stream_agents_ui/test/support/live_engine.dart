@@ -38,6 +38,15 @@ const toolCallStarted = {
   'status': 'in_progress',
 };
 
+/// What the router sends as the agent asks for the approval of the tool `send_email`.
+const approvalAsked = {
+  'type': 'tool_call',
+  'id': 'c1',
+  'name': 'send_email',
+  'arguments': '{}',
+  'run': true,
+};
+
 /// Starts a router, stopped at the end of the test, and what makes sessions at it.
 Future<({FakeTestRouter router, StreamAgents agents})> startRouter() async {
   final router = await FakeTestRouter.start();
@@ -89,6 +98,20 @@ LiveEngine liveEngine(
   addTearDown(() => engine.close(null));
   return (engine: engine, state: state, returned: returned);
 }
+
+/// Makesa session with the tool `send_email`, which asks for approval.
+Future<AgentSession> chatWithTool(StreamAgents agents) => agents.chat(
+  options: SessionOptions(
+    tools: [
+      AgentTool(
+        name: 'send_email',
+        description: 'Send an email',
+        approval: const ToolApproval('Send email?'),
+        run: (_) => 'sent',
+      ),
+    ],
+  ),
+);
 
 /// Asks [question] and waits until its reply is being written.
 Future<void> streamReply(FakeTestRouter router, LiveEngine live) async {
