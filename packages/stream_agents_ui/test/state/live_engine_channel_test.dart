@@ -122,6 +122,37 @@ void main() {
     expect(live.state.connection.value, const SessionConnectionReady());
   }, timeout: const Timeout(Duration(seconds: 60)));
 
+  test('a channel back after the socket could not open leaves the connection failed', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents);
+    router.refuseSockets = true;
+    final live = liveEngine(() => agents.sessions.attach('s1', start: false));
+    await expectLater(live.engine.open(), throwsA(isA<AgentsException>()));
+
+    await _losesAndFindsItsChannel(router, chat);
+
+    expect(live.state.connection.value, isA<SessionConnectionFailed>());
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('a channel back after the socket stopped for good shows why the session stopped', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents);
+    final live = liveEngine(agents.chat);
+    await live.engine.open();
+
+    await _losesAndFindsItsChannel(
+      router,
+      chat,
+      meanwhile: () async {
+        await _waitUntilFailed(live);
+        await stopSocket(router, live.state);
+      },
+    );
+
+    expect(live.state.connection.value, const SessionConnectionReady());
+    expect(live.state.error.value, same(live.state.session.value!.failure.value));
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
   test('a channel lost while the socket still opens fails the open', () async {
     final (:router, :agents) = await startRouter();
     await keepConversation(router, agents);
@@ -260,3 +291,24 @@ Future<void> _waitUntilFailed(LiveEngine live) => waitUntil(
   () => live.state.connection.value is SessionConnectionFailed,
   timeout: const Duration(seconds: 25),
 );
+
+// Has [chat] fail to be watched three times, when its channel says so, then follow the conversation
+// again.
+Future<void> _losesAndFindsItsChannel(
+  FakeTestRouter router,
+  FakeChat chat, {
+  Future<void> Function()? meanwhile,
+}) async {
+  bool isQuery(ChatRequest request) => request.path.endsWith('/query');
+  int asked() => chat.server.requests.where(isQuery).length;
+  final before = asked();
+  router.failQuery = true;
+  chat.server.drop();
+  await waitUntil(() => asked() >= before + 3, timeout: const Duration(seconds: 25));
+  await meanwhile?.call();
+  router.failQuery = false;
+  final answered = router.queried.length;
+  await waitUntil(() => router.queried.length > answered, timeout: const Duration(seconds: 25));
+  await pumpEventQueue(times: 100);
+  await Future<void>.delayed(const Duration(milliseconds: 100));
+}

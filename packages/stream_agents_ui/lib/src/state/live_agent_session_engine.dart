@@ -242,9 +242,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
   // The channel stopped following the conversation, or follows it again by itself.
   void _onChannelFailure(AgentsException? failure) {
-    // An open on its way says how it went itself, and a session that stopped comes first.
-    if (_closed || _connection is SessionConnectionConnecting) return;
-    if (_current?.failure.value != null) return;
+    // An open on its way, or one that failed, says how it went itself.
+    if (_closed || _connection is SessionConnectionConnecting || _openedSession == null) return;
+    // A session that stopped comes first.
+    if (failure != null && _current?.failure.value != null) return;
     _connection = failure == null ? const SessionConnectionReady() : _failed(failure);
     _show();
   }
