@@ -302,20 +302,12 @@ void main() {
       await tester.pump();
       expect(speech.listens, 1);
 
-      // MessageList invokes uiBuilder for messages with uiDocument and onShare on replies.
+      // MessageList invokes onShare on replies.
       String? sharedText;
       final uiSession = AgentSessionController.preview(
         messages: [
           AIMessage(id: 'u1', role: MessageRole.user, text: 'Show flight card'),
-          AIMessage(
-            id: 'a1',
-            role: MessageRole.assistant,
-            text: 'Here is your flight.',
-            uiDocument: const AIUIDocument(
-              format: AIUIFormat.openUI,
-              content: 'root = Card("Flight")',
-            ),
-          ),
+          AIMessage(id: 'a1', role: MessageRole.assistant, text: 'Here is your flight.'),
         ],
       );
 
@@ -324,7 +316,6 @@ void main() {
           home: Scaffold(
             body: MessageList(
               controller: uiSession,
-              uiBuilder: (_, doc, messageId, _) => Text('GenUI:$messageId:${doc.format}'),
               onShare: (message) => sharedText = message.text,
             ),
           ),
@@ -332,7 +323,6 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('GenUI:a1:openui'), findsOneWidget);
       await tester.tap(find.byTooltip('Share'));
       await tester.pump();
       expect(sharedText, 'Here is your flight.');
@@ -592,6 +582,54 @@ void main() {
       expect(targetedRetryCall.canRetryAuthorization(userId: 'user-a'), isTrue);
       expect(targetedRetryCall.canRetryAuthorization(), isTrue);
 
+      // Only a call that failed or was cancelled offers it, and one whose sign-in has no status
+      // says so in its summary.
+      AIToolCallPart signInCall(
+        AIToolCallStatus status,
+        AIToolAuthorizationStatus? signIn, {
+        String? summary,
+      }) => AIToolCallPart(
+        id: 'tc',
+        name: 'send_email',
+        status: status,
+        summary: summary,
+        authorization: authWith(signIn),
+      );
+      const expired = AIToolAuthorizationStatus.expired;
+      expect(signInCall(AIToolCallStatus.cancelled, expired).canRetryAuthorization(), isTrue);
+      expect(signInCall(AIToolCallStatus.running, expired).canRetryAuthorization(), isFalse);
+      expect(
+        signInCall(
+          AIToolCallStatus.failed,
+          null,
+          summary: 'The sign-in expired',
+        ).canRetryAuthorization(),
+        isTrue,
+      );
+      expect(
+        signInCall(
+          AIToolCallStatus.failed,
+          null,
+          summary: 'The sign-in did not go through',
+        ).canRetryAuthorization(),
+        isTrue,
+      );
+      expect(signInCall(AIToolCallStatus.failed, null).canRetryAuthorization(), isFalse);
+
+      // A call that still waits keeps its sign-in card until the sign-in is connected or declined.
+      AIToolCallPart waiting(AIToolAuthorizationStatus? signIn) => AIToolCallPart(
+        id: 'tc',
+        name: 'send_email',
+        status: AIToolCallStatus.awaitingAuthorization,
+        authorization: authWith(signIn),
+      );
+      expect(waiting(null).isAwaitingAuthorization(), isTrue);
+      expect(waiting(expired).isAwaitingAuthorization(), isTrue);
+      expect(waiting(AIToolAuthorizationStatus.failed).isAwaitingAuthorization(), isTrue);
+      expect(waiting(expired).canRetryAuthorization(), isFalse);
+      expect(waiting(AIToolAuthorizationStatus.connected).isAwaitingAuthorization(), isFalse);
+      expect(waiting(AIToolAuthorizationStatus.declined).isAwaitingAuthorization(), isFalse);
+
       final retryPart = MessagePart(
         id: 'tc-auth-retry',
         kind: MessagePartKind.toolCall,
@@ -691,5 +729,141 @@ void main() {
     await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -300));
     await tester.pump();
     expect(tester.getTopLeft(find.text('Welcome')).dy, lessThan(top));
+  });
+
+  testWidgets('Try again on a sign-in that expired asks the agent to start a new one', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    final opened = <String>[];
+    final controller = AgentSessionController.preview(
+      messages: [
+        AIMessage(
+          id: 'm1',
+          role: MessageRole.assistant,
+          text: '',
+          parts: [
+            MessagePart(
+              id: 'c1',
+              kind: MessagePartKind.toolCall,
+              payload: const {
+                'id': 'c1',
+                'name': 'send_email',
+                'status': 'failed',
+                'authorization': {
+                  'provider': 'gmail',
+                  'provider_name': 'Gmail',
+                  'title': 'Connect Gmail',
+                  'url': 'https://example.com/oauth',
+                  'status': 'expired',
+                },
+              },
+            ),
+          ],
+        ),
+      ],
+      onSignIn: (url) async {
+        opened.add(url);
+        return true;
+      },
+      onSend: (text) async {
+        asked.add(text);
+        return 'On it.';
+      },
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AIMessagePartsView(
+            parts: controller.messages.value.single.parts,
+            controller: controller,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+
+    expect(asked, ['Please try connecting Gmail again.']);
+    expect(opened, isEmpty);
+  });
+
+  testWidgets('a tool call that has not failed offers no Try again for its expired sign-in', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ToolCallsPanel(
+            toolCalls: [
+              AIToolCallPart(
+                id: 'c1',
+                name: 'send_email',
+                status: AIToolCallStatus.completed,
+                authorization: AIToolAuthorization(
+                  provider: 'gmail',
+                  title: 'Connect Gmail',
+                  url: Uri.parse('https://example.com/oauth'),
+                  status: AIToolAuthorizationStatus.expired,
+                ),
+              ),
+            ],
+            onRetryAuthorization: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Send email'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+  });
+
+  testWidgets('a call that still waits keeps its sign-in card once the sign-in failed', (
+    tester,
+  ) async {
+    final controller = AgentSessionController.preview(
+      messages: [
+        AIMessage(
+          id: 'm1',
+          role: MessageRole.assistant,
+          text: '',
+          parts: [
+            MessagePart(
+              id: 'c1',
+              kind: MessagePartKind.toolCall,
+              payload: const {
+                'id': 'c1',
+                'name': 'send_email',
+                'status': 'awaiting_authorization',
+                'authorization': {
+                  'provider': 'gmail',
+                  'title': 'Connect Gmail',
+                  'url': 'https://example.com/oauth',
+                  'status': 'failed',
+                },
+              },
+            ),
+          ],
+        ),
+      ],
+      onSignIn: (_) async => true,
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AIMessagePartsView(
+            parts: controller.messages.value.single.parts,
+            controller: controller,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(ToolAuthorizationCard), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
   });
 }

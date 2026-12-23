@@ -12,6 +12,8 @@
 
 🔄 Changed
 
+- `Responses.create` sends a `uiAction` as it is given: an empty one is sent too, rather than
+  dropped.
 - A session opened with no `SessionOptions.timezone` and no `StreamAgents.defaultTimezone` is
   opened in the device's zone, once `StreamAgentsFlutter.ensureInitialized()` has run. Pass
   `timezone: ''` to send none.

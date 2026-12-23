@@ -3,10 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
-import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart' as genui_ai;
-import 'package:stream_chat_flutter_ai_a2ui/stream_chat_flutter_ai_a2ui.dart';
-import 'package:stream_chat_flutter_ai_openui/stream_chat_flutter_ai_openui.dart';
 
 import 'assistant.dart';
 import 'device_tools.dart';
@@ -16,33 +15,73 @@ import 'trip_components.dart';
 /// Juno's conversation state: wraps [AgentSessionController] with Juno's [TripComponents] UI host,
 /// `Think harder` reasoning option, connector sign-in, and dynamic `reserve_table` seat-selector
 /// tool lifecycle.
+///
+/// A conversation from the list is carried on by its id, and shows from its channel while its
+/// socket opens. A new one has no session until it is first written or talked to, which opens
+/// one; closing it before anything was asked deletes that session, so it is not left in the list.
 class AgentChat {
-  /// Creates Juno's conversation wrapper for [sessionId], or a lazy new conversation when null.
+  /// Creates Juno's conversation wrapper for [sessionId], or a new conversation when null, which
+  /// tells [onSessionStarted] its session's id once something is asked in it.
+  ///
+  /// A conversation from the list opens at once unless [autoOpen] is false, and then once it is
+  /// written or talked to, or opened. A new one opens once it is written or talked to, whatever
+  /// [autoOpen] says.
   AgentChat(
     String? sessionId, {
     StreamAgents? agents,
-    String? agent = Assistant.agentName,
+    this._agent = Assistant.agentName,
     SessionOptions? options,
     MessageComposerController? composer,
     Future<bool> Function(String url)? onSignIn,
-    ValueChanged<String>? onSessionStarted,
+    this._onSessionStarted,
     bool? autoOpen,
-  }) {
-    controller = AgentSessionController(
-      agents: agents ?? Assistant.agents,
-      agent: agent,
-      sessionId: sessionId,
-      tools: options == null ? Assistant.tools : const [],
-      options: options ?? const SessionOptions(returnUrl: Assistant.returnUrl),
-      lazy: sessionId == null,
-      autoOpen: autoOpen,
+  }) : _sessionId = sessionId,
+       _agents = agents ?? Assistant.agents,
+       _options =
+           options ?? SessionOptions(returnUrl: Assistant.returnUrl, tools: Assistant.tools) {
+    controller = AgentSessionController.create(
+      createSession: _openSession,
+      startsImmediately: sessionId != null && (autoOpen ?? true),
       composer: composer,
       onSignIn: onSignIn ?? _signIn,
       requestBuilder: requestOptionsFor,
-      onSessionStarted: onSessionStarted,
     );
     controller.addListener(_onControllerChanged);
+    controller.activeSessionId.addListener(_onSessionUsed);
     _boundSession = controller.session;
+  }
+
+  final String? _sessionId;
+  final StreamAgents _agents;
+  final String? _agent;
+  final SessionOptions _options;
+  final ValueChanged<String>? _onSessionStarted;
+
+  // The session a new conversation opened, which it carries on if it has to be opened again,
+  // so no second one is made and left behind.
+  String? _openedId;
+  var _used = false;
+
+  // Carries on the conversation's session, which shows from its channel while its socket opens,
+  // or starts one for a new conversation.
+  Future<AgentSession> _openSession() async {
+    if (_sessionId ?? _openedId case final id?) {
+      return _agents.sessions.attach(id, tools: _options.tools, start: false);
+    }
+    final session = await switch (_agent) {
+      final agent? => _agents.agent(agent).chat(options: _options),
+      null => _agents.chat(options: _options),
+    };
+    _openedId = session.id;
+    return session;
+  }
+
+  // A new conversation's session is in use once something was asked in it or said on its call.
+  void _onSessionUsed() {
+    final id = controller.activeSessionId.value;
+    if (id == null || _used) return;
+    _used = true;
+    if (_sessionId == null) _onSessionStarted?.call(id);
   }
 
   /// The composer option that asks for more reasoning.
@@ -60,40 +99,20 @@ class AgentChat {
   /// The SDK session controller managing messages, composer, tool approvals, and voice handoff.
   late final AgentSessionController controller;
 
-  genui_ai.AIUIHost? _ui;
+  AIUIHost? _ui;
 
-  /// Shows the UI the agent writes for some replies, such as an interactive trip plan, with the
-  /// phone's own components, and sends what the person does in it back.
-  genui_ai.AIUIHost get ui => _ui ??= genui_ai.AIUIHost(
+  /// Shows the UI the agent writes for the chat's replies, such as an interactive trip plan.
+  /// Freed by [dispose].
+  AIUIHost get ui => _ui ??= makeUI();
+
+  /// A host that shows the UI the agent writes, with the phone's own components, and sends what
+  /// the person does in it back to the conversation. The call screen makes one of its own, which
+  /// it frees when the call ends.
+  AIUIHost makeUI() => AIUIHost(
     components: TripComponents.all,
-    renderers: [
-      A2UIRenderer(onError: (error, _) => debugPrint('A2UI: $error')),
-      OpenUIRenderer(onError: (error, _) => debugPrint('OpenUI: $error')),
-    ],
-    send: _sendGenUIAction,
+    renderers: [A2UIRenderer(), OpenUIRenderer()],
+    send: sendUIAction,
   );
-
-  /// Format-agnostic [AIUIBuilder] bridging [AIUIDocument]s from `stream_agents_ui` into the
-  /// OpenUI/A2UI [ui] host without symbol collisions.
-  Widget? buildUI(
-    BuildContext context,
-    AIUIDocument document,
-    String messageId,
-    Future<void> Function(AIUIAction action) _,
-  ) {
-    final adapted = genui_ai.AIUIDocument.fromCustomData({
-      'ai_ui': {
-        'v': 1,
-        'format': document.format,
-        if (document.version != null) 'version': document.version,
-        'status': document.isStreaming ? 'streaming' : 'complete',
-        'content': document.content,
-      },
-    });
-    if (adapted == null) return null;
-    ui.receive([_GenUIBridgeMessage(id: messageId, uiDocument: adapted)]);
-    return genui_ai.AIUIView(host: ui, document: adapted, messageId: messageId);
-  }
 
   /// Convenience accessors delegating to [controller].
   ValueListenable<List<AIMessage>> get messages => controller.messages;
@@ -127,21 +146,11 @@ class AgentChat {
     if (current != null) _updateTool();
   }
 
-  Future<void> _sendGenUIAction(genui_ai.AIUIAction action) => sendUIAction(
-    AIUIAction(
-      messageId: action.messageId,
-      format: AIUIFormat(action.format),
-      name: action.name,
-      label: action.label,
-      payload: action.payload,
-    ),
-  );
-
   /// Sends a generated UI [action] once any pending `reserve_table` tool registration settles.
   Future<void> sendUIAction(AIUIAction action) async {
     await _tools;
     if (_closed) return;
-    await controller.sendUIAction(action);
+    await controller.createResponse(action.label, uiAction: action.json);
   }
 
   /// Offers [tables] from the seat selector of reply [offer], or its newer version, which the
@@ -227,49 +236,33 @@ class AgentChat {
     return [for (var i = 0; i < 6; i++) '0123456789ABCDEF'[random.nextInt(16)]].join();
   }
 
-  /// Closes the underlying [AgentSessionController] (deleting an unused lazy session if needed).
+  /// Closes the session. A new conversation's that was opened while its first message was
+  /// written, and never used, is deleted, so it is not left in the list.
   Future<void> close() async {
     _closed = true;
+    // Waits for a session still being opened, so that one is deleted too.
     await controller.close();
+    final unused = _used ? null : _openedId;
+    if (unused == null) return;
+    _openedId = null;
+    try {
+      await _agents.sessions.delete(unused);
+    } on Object catch (error, stack) {
+      // Left in the list, untitled, which the person can delete there.
+      debugPrint('Could not delete the unused session $unused: $error\n$stack');
+    }
   }
 
-  /// Releases all resources held by this conversation wrapper.
+  /// Releases all resources held by this conversation wrapper, and closes it.
   void dispose() {
-    _closed = true;
+    unawaited(close());
     controller.removeListener(_onControllerChanged);
+    controller.activeSessionId.removeListener(_onSessionUsed);
     controller.dispose();
     _ui?.dispose();
     _reservations.dispose();
     _toolFailure.dispose();
   }
-}
-
-class _GenUIBridgeMessage with genui_ai.AIMessage {
-  _GenUIBridgeMessage({required this.id, required this.uiDocument});
-
-  @override
-  final String id;
-
-  @override
-  final genui_ai.AIUIDocument uiDocument;
-
-  @override
-  genui_ai.AIMessageRole get role => genui_ai.AIMessageRole.assistant;
-
-  @override
-  String get text => '';
-
-  @override
-  bool get isGenerating => uiDocument.isStreaming;
-
-  @override
-  List<genui_ai.AIMessagePart> get parts => const [];
-
-  @override
-  List<genui_ai.AIMessageAttachment> get attachments => const [];
-
-  @override
-  String? reasoningText(genui_ai.AIReasoningPart step) => null;
 }
 
 /// Makes [chat] the conversation the cards below it are shown in, which a card that brings its

@@ -199,7 +199,7 @@ void main() {
 
     final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
     height.value = 80;
-    unawaited(session.send('A new question'));
+    unawaited(session.createResponse('A new question'));
     // The reply never comes, so its typing indicator never settles: frames are pumped instead.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -313,7 +313,7 @@ void main() {
     expect(_fadeColor(tester), tint);
   });
 
-  testWidgets('a connection failure sits above the composer, with Retry tappable', (tester) async {
+  testWidgets('a connection failure shows with Retry tappable and no composer', (tester) async {
     final session = AgentSessionController.preview(
       isConnected: false,
       error: const SocketClosedException(1006, 'gone'),
@@ -333,15 +333,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final retry = find.text('Retry');
-    expect(retry, findsOneWidget);
-    expect(
-      tester.getRect(retry).bottom,
-      lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
-    );
     expect(retry.hitTestable(), findsOneWidget);
+    expect(find.byType(MessageComposer), findsNothing);
 
-    // With the keyboard up there is little room left above the composer: the failure scrolls in
-    // it rather than overflowing.
+    // With little room left, such as with a keyboard up, the failure scrolls rather than
+    // overflowing.
     await tester.pumpWidget(
       MaterialApp(
         home: MediaQuery(
@@ -354,6 +350,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: AgentSessionView(controller: session)),
+      ),
+    );
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(retry, findsNothing);
+    expect(find.byType(MessageComposer), findsOneWidget);
   });
 }
 
