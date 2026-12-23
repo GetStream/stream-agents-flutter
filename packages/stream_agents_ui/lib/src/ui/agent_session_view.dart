@@ -482,7 +482,10 @@ class AgentSessionView extends StatelessWidget {
           if (showErrorBanner)
             _SessionSelector<_Banner>(
               controller: controller,
-              select: _bannerOf,
+              // The connecting view says that the session which stopped is being replaced.
+              select: (ctrl) => _isConnecting(ctrl) && ctrl.session?.failure.value != null
+                  ? _noBanner
+                  : _bannerOf(ctrl),
               builder: (context, state, _) {
                 final activeError = state.error;
                 if (errorBuilder case final buildError?
@@ -827,6 +830,14 @@ typedef _Banner = ({
   bool retryable,
   bool dismissable,
 });
+
+const _Banner _noBanner = (
+  error: null,
+  message: null,
+  offline: false,
+  retryable: false,
+  dismissable: false,
+);
 
 _Banner _bannerOf(AgentSessionController ctrl) {
   final offline = ctrl.isOffline.value;

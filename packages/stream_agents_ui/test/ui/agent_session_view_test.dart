@@ -1069,5 +1069,44 @@ void main() {
 
       await dispose(tester, controller);
     });
+
+    testWidgets('Retry of a stopped session with nothing sent shows only the connecting view', (
+      tester,
+    ) async {
+      final secondSession = Completer<void>();
+      var made = 0;
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        controller = AgentSessionController.create(
+          createSession: () async {
+            if (made++ > 0) await secondSession.future;
+            return agents.chat();
+          },
+        );
+        await controller.open();
+      });
+      await show(tester, controller);
+      // A frame over the socket's limit stops following the session for good.
+      await tester.runAsync(() async {
+        router.latestSocket.send({
+          'type': 'response_delta',
+          'turn_id': 't1',
+          'text': 'a' * (17 * 1024 * 1024),
+        });
+      });
+      await pumpUntil(tester, () => controller.session?.failure.value != null);
+      await tester.pump();
+
+      await tester.runAsync(() async => unawaited(controller.retry()));
+      await tester.pump();
+
+      expect(find.text('Connecting…'), findsOneWidget);
+      expect(find.byType(AIStatusBanner), findsNothing);
+      expect(find.byType(OfflineBanner), findsNothing);
+
+      secondSession.complete();
+      await pumpUntil(tester, () => controller.connection.value == const SessionConnectionReady());
+      await dispose(tester, controller);
+    });
   });
 }
