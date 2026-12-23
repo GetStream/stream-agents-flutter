@@ -226,6 +226,28 @@ void main() {
     expect(commandsOf(router, 'close'), hasLength(1));
   });
 
+  test('closing while Retry makes another session ends that one', () async {
+    final (:router, :agents) = await startRouter();
+    final again = Completer<void>();
+    var made = 0;
+    final (:engine, :state, returned: _) = liveEngine(() async {
+      if (++made == 2) await again.future;
+      return agents.chat();
+    });
+    await engine.open();
+    await stopSocket(router, state);
+    final retrying = engine.retry();
+
+    final closing = engine.close(null);
+    again.complete();
+    await closing;
+    await retrying;
+    await waitUntil(() => commandsOf(router, 'close').isNotEmpty);
+
+    expect(router.createdBodies, hasLength(2));
+    expect(commandsOf(router, 'close'), hasLength(1));
+  });
+
   test('closing clears the approvals waited for', () async {
     final (:router, :agents) = await startRouter();
     final (:engine, :state, returned: _) = liveEngine(() => chatWithTool(agents));
