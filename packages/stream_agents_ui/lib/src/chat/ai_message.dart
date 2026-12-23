@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_chat/stream_chat.dart' as stream;
 
 import 'ai_message_parts.dart';
+import 'channel_message.dart';
 import 'session_chat.dart';
 
 /// Who wrote an [AIMessage].
@@ -153,103 +153,6 @@ final class MessageAttachment {
   );
 }
 
-/// Format identifier for a generated UI document (`openui`, `a2ui`, or custom).
-extension type const AIUIFormat(String _) implements String {
-  /// OpenUI declarative component program.
-  static const openUI = AIUIFormat('openui');
-
-  /// A2UI JSONL surface protocol.
-  static const a2ui = AIUIFormat('a2ui');
-}
-
-/// The generated UI payload of an agent's reply (`ai_ui` custom data or [TurnUI]).
-@immutable
-final class AIUIDocument {
-  /// Creates an [AIUIDocument].
-  const AIUIDocument({
-    required this.format,
-    this.version,
-    this.isStreaming = false,
-    required this.content,
-  });
-
-  /// Creates an [AIUIDocument] directly from a core [TurnUI] value.
-  factory AIUIDocument.fromTurnUI(TurnUI ui) => AIUIDocument(
-    format: AIUIFormat(ui.format.isEmpty ? TurnUI.openUI : ui.format),
-    version: ui.version == null || ui.version!.isEmpty ? null : ui.version,
-    isStreaming: ui.isStreaming,
-    content: ui.content,
-  );
-
-  /// Custom data key holding generated UI on a Stream Chat message.
-  static const customDataKey = 'ai_ui';
-
-  /// Newest `v` supported for `ai_ui` payloads.
-  static const supportedVersion = 1;
-
-  /// Parses an [AIUIDocument] from message [customData], or returns `null` when absent or empty.
-  static AIUIDocument? fromCustomData(Map<String, Object?> customData) {
-    final value = customData[customDataKey];
-    if (value == null) return null;
-    final fields = deepUnmodifiableJson(value);
-    if (fields is! Map<String, Object?>) return null;
-    if (fields['v'] case final num v when v > supportedVersion) return null;
-
-    final content = fields['content'];
-    if (content == null || (content is String && content.trim().isEmpty)) return null;
-
-    final rawFormat = fields['format'];
-    final format = rawFormat is String && rawFormat.trim().isNotEmpty
-        ? rawFormat.trim()
-        : TurnUI.openUI;
-    final rawVersion = fields['version'];
-    final version = rawVersion is String && rawVersion.isNotEmpty ? rawVersion : null;
-    final rawStatus = fields['status'];
-    final isStreaming = rawStatus is String && rawStatus.toLowerCase() == 'streaming';
-
-    return AIUIDocument(
-      format: AIUIFormat(format),
-      version: version,
-      isStreaming: isStreaming,
-      content: content,
-    );
-  }
-
-  /// Format of the generated UI document (e.g. `openui`, `a2ui`).
-  final AIUIFormat format;
-
-  /// Optional format version string (e.g. `'1.0'`).
-  final String? version;
-
-  /// Whether the agent is still streaming updates into this UI document.
-  final bool isStreaming;
-
-  /// Raw UI payload — typically a [String], or decoded JSON ([Map] / [List]).
-  final Object content;
-
-  /// [content] when it is a [String], otherwise `null`.
-  String? get text => switch (content) {
-    final String text => text,
-    _ => null,
-  };
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AIUIDocument &&
-          other.format == format &&
-          other.version == version &&
-          other.isStreaming == isStreaming &&
-          deepJsonEquals(other.content, content);
-
-  @override
-  int get hashCode => Object.hash(format, version, isStreaming, deepJsonHash(content));
-
-  @override
-  String toString() =>
-      'AIUIDocument(format: $format, version: $version, isStreaming: $isStreaming)';
-}
-
 /// An interaction emitted from a reply's generated UI that is sent back to the agent.
 @immutable
 final class AIUIAction {
@@ -280,14 +183,19 @@ final class AIUIAction {
   /// Structured details attached to the action.
   final Map<String, Object?> payload;
 
-  /// Encodes this action for [Responses.create]'s `uiAction` parameter.
-  Map<String, Object?> toJson() => <String, Object?>{
+  /// The action as the agent reads it: what `AgentSessionController.send`'s and
+  /// [Responses.create]'s `uiAction` take.
+  Map<String, Object?> get json => <String, Object?>{
     'v': 1,
     'message_id': messageId,
     'format': format,
     'name': name,
     'payload': deepCopyJson(payload),
   };
+
+  /// The action in a message's custom data, under [customDataKey], for a chat that carries it
+  /// on the person's message.
+  Map<String, Object?> get customData => {customDataKey: json};
 
   @override
   bool operator ==(Object other) =>
@@ -310,8 +218,8 @@ final class AIUIAction {
 
 /// An immutable message in a Stream Agents conversation.
 ///
-/// Backed by a Stream Chat [stream.Message], an incognito [TurnMessage], or constructed directly
-/// for previews, tests, and custom feeds.
+/// Backed by a message of a Stream Chat channel, an incognito [TurnMessage], or constructed
+/// directly for previews, tests, and custom feeds.
 @immutable
 final class AIMessage {
   /// Creates an [AIMessage] directly (for previews, tests, and custom feeds).
@@ -323,12 +231,12 @@ final class AIMessage {
     List<MessagePart> parts = const [],
     List<MessageAttachment> attachments = const [],
     List<AISource> sources = const [],
-    this.uiDocument,
     Map<String, Object?> customData = const {},
     Map<String, String> reasoningByStepId = const {},
     this.turnId,
     this.canAsk = true,
-  }) : message = null,
+    this.authorId = '',
+  }) : _message = null,
        turn = null,
        _reasoning = null,
        _live = null,
@@ -345,41 +253,45 @@ final class AIMessage {
            ? const {}
            : deepUnmodifiableJson(customData)! as Map<String, Object?>;
 
-  /// Creates an [AIMessage] from a Stream Chat channel [message], which asks the person to allow
+  /// Creates an [AIMessage] from a message of a Stream Chat channel, which asks the person to allow
   /// a call or to sign in only when the session's agent, [agentId], wrote it ([canAsk]).
   @internal
   AIMessage.fromMessage(
-    stream.Message this.message,
+    ChannelMessage this._message,
     LiveReasoning this._reasoning, {
     Map<String, Object?>? live,
     this._reasoningRevision = 0,
     String agentId = '',
   }) : turn = null,
-       canAsk = agentId.isNotEmpty && message.user?.id == agentId,
+       authorId = _message.authorId,
+       canAsk = agentId.isNotEmpty && _message.authorId == agentId,
        _live = live,
        _directReasoning = const {},
-       id = message.id,
-       role = isAssistantStreamMessage(message) ? MessageRole.assistant : MessageRole.user,
-       text = message.text ?? '',
-       isGenerating = message.extraData['generating'] == true,
-       customData = message.extraData,
-       uiDocument = AIUIDocument.fromCustomData(live ?? message.extraData),
-       parts = MessagePart.parseAll([
-         for (final attachment in message.attachments)
-           if (attachment.rawType case final type? when !_isSourceType(type))
-             (type: type, payload: {'id': attachment.id, ...attachment.extraData}),
-       ]),
-       sources = _parseSources(message),
+       id = _message.id,
+       role = isAssistantStreamMessage(_message.custom) ? MessageRole.assistant : MessageRole.user,
+       text = _message.text,
+       isGenerating = _message.custom['generating'] == true,
+       customData = _message.custom,
+       parts = _withUI(
+         MessagePart.parseAll([
+           for (final attachment in _message.attachments)
+             if (!_isSourceType(attachment.type))
+               (type: attachment.type, payload: attachment.payload),
+         ]),
+         uiPartFromCustomData(live ?? _message.custom),
+       ),
+       sources = _parseSources(_message),
        attachments = List<MessageAttachment>.unmodifiable([
-         for (final attachment in message.attachments) ?_shownAttachment(attachment),
+         for (final attachment in _message.attachments) ?_shownAttachment(attachment),
        ]),
-       turnId = extractStreamTurnId(message.extraData);
+       turnId = extractStreamTurnId(_message.custom);
 
   /// Creates an [AIMessage] from an incognito session's [TurnMessage].
   @internal
   AIMessage.fromTurn(TurnMessage this.turn)
-    : message = null,
+    : _message = null,
       canAsk = true,
+      authorId = '',
       _reasoning = null,
       _live = null,
       _reasoningRevision = 0,
@@ -389,14 +301,13 @@ final class AIMessage {
       text = turn.text,
       isGenerating = turn.isGenerating,
       customData = turn.customData,
-      uiDocument = AIUIDocument.fromCustomData(turn.customData),
-      parts = MessagePart.parseAll(turn.steps),
+      parts = _withUI(MessagePart.parseAll(turn.steps), uiPartFromCustomData(turn.customData)),
       sources = const [],
       attachments = const [],
       turnId = null;
 
-  /// The underlying Stream Chat message, or `null` for an incognito turn or direct message.
-  final stream.Message? message;
+  // The channel's message this is, or `null` for an incognito turn or direct message.
+  final ChannelMessage? _message;
 
   /// The underlying incognito [TurnMessage], or `null` for a channel or direct message.
   final TurnMessage? turn;
@@ -405,6 +316,10 @@ final class AIMessage {
   /// the session's agent wrote, or an incognito turn. Anybody in a channel can post a message that
   /// carries a tool call step, so a custom feed passes `false` for one the agent did not write.
   final bool canAsk;
+
+  /// The id of the user who wrote the message in Stream Chat, empty for an incognito turn and
+  /// unless given for a message built directly.
+  final String authorId;
 
   final LiveReasoning? _reasoning;
   final Map<String, Object?>? _live;
@@ -423,7 +338,8 @@ final class AIMessage {
   /// Whether the agent is still streaming content into this message.
   final bool isGenerating;
 
-  /// Ordered AI step parts (reasoning rounds and tool calls).
+  /// The reply's parts in order: its reasoning rounds and tool calls, then the interactive UI it
+  /// wrote ([MessagePart.ui]), if any.
   final List<MessagePart> parts;
 
   /// Media and file attachments carried on the message.
@@ -431,9 +347,6 @@ final class AIMessage {
 
   /// Deduplicated web search and knowledge sources cited by this message.
   final List<AISource> sources;
-
-  /// Optional generated UI document replacing [text] when rendered by a `uiBuilder`.
-  final AIUIDocument? uiDocument;
 
   /// Raw custom data map associated with this message.
   final Map<String, Object?> customData;
@@ -448,19 +361,17 @@ final class AIMessage {
       _directReasoning[step.id];
 
   /// Whether this message has any visible content (text, steps, attachments, UI, or sources).
+  ///
+  /// A UI part counts whether or not a renderer draws it; `replyShows` asks the host.
   bool get hasVisibleContent =>
-      text.trim().isNotEmpty ||
-      parts.isNotEmpty ||
-      attachments.isNotEmpty ||
-      uiDocument != null ||
-      sources.isNotEmpty;
+      text.trim().isNotEmpty || parts.isNotEmpty || attachments.isNotEmpty || sources.isNotEmpty;
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     if (other is! AIMessage) return false;
-    if (message != null || other.message != null) {
-      return other.message == message &&
+    if (_message != null || other._message != null) {
+      return other._message == _message &&
           other.canAsk == canAsk &&
           identical(other._reasoning, _reasoning) &&
           other._reasoningRevision == _reasoningRevision &&
@@ -476,16 +387,16 @@ final class AIMessage {
         listEquals(other.parts, parts) &&
         listEquals(other.attachments, attachments) &&
         listEquals(other.sources, sources) &&
-        other.uiDocument == uiDocument &&
         deepJsonEquals(other.customData, customData) &&
         mapEquals(other._directReasoning, _directReasoning) &&
         other.turnId == turnId &&
-        other.canAsk == canAsk;
+        other.canAsk == canAsk &&
+        other.authorId == authorId;
   }
 
   @override
   int get hashCode {
-    if (message != null) return Object.hash(message, _reasoningRevision);
+    if (_message case final message?) return Object.hash(message, _reasoningRevision);
     if (turn != null) return turn.hashCode;
     return Object.hash(
       id,
@@ -495,12 +406,14 @@ final class AIMessage {
       Object.hashAll(parts),
       Object.hashAll(attachments),
       Object.hashAll(sources),
-      uiDocument,
       deepJsonHash(customData),
       turnId,
     );
   }
 }
+
+List<MessagePart> _withUI(List<MessagePart> steps, AIUIPart? ui) =>
+    ui == null ? steps : List<MessagePart>.unmodifiable([...steps, MessagePart.ui(ui)]);
 
 bool _isSourceType(String? type) => type == 'ai_source' || type == 'source';
 
@@ -519,10 +432,10 @@ String? extractStreamTurnId(Map<String, Object?> custom) {
   return null;
 }
 
-/// Whether a Stream Chat [message] was written by an AI agent.
-bool isAssistantStreamMessage(stream.Message message) =>
-    message.extraData['ai_generated'] == true ||
-    switch (message.extraData['support_runtime']) {
+/// Whether a Stream Chat message, by its [custom] data, was written by an AI agent.
+bool isAssistantStreamMessage(Map<String, Object?> custom) =>
+    custom['ai_generated'] == true ||
+    switch (custom['support_runtime']) {
       {'role': 'assistant'} => true,
       _ => false,
     };
@@ -543,7 +456,7 @@ AISource? _parseSourceFields(
   );
 }
 
-List<AISource> _parseSources(stream.Message message) {
+List<AISource> _parseSources(ChannelMessage message) {
   final result = <AISource>[];
   final seen = <String>{};
 
@@ -555,18 +468,19 @@ List<AISource> _parseSources(stream.Message message) {
 
   for (var i = 0; i < message.attachments.length; i++) {
     final attachment = message.attachments[i];
-    if (!_isSourceType(attachment.rawType)) continue;
+    if (!_isSourceType(attachment.type)) continue;
+    final fields = attachment.payload;
     add(
       _parseSourceFields(
-        attachment.extraData,
-        fallbackId: _trimmedString(attachment.id) ?? 'source-$i',
-        fallbackTitle: attachment.title,
-        fallbackUrl: attachment.titleLink,
+        fields,
+        fallbackId: _trimmedString(fields['id']) ?? 'source-$i',
+        fallbackTitle: _trimmedString(fields['title']),
+        fallbackUrl: _trimmedString(fields['title_link']),
       ),
     );
   }
 
-  final rawSources = switch (message.extraData) {
+  final rawSources = switch (message.custom) {
     {'support_message': {'sources': final List<Object?> list}} => list,
     {'sources': final List<Object?> list} => list,
     _ => null,
@@ -587,10 +501,13 @@ Map<String, Object?> _durationFields(Map<String, Object?> extra) => {
   if (extra['duration'] case final num seconds) 'duration': seconds,
 };
 
-MessageAttachment? _shownAttachment(stream.Attachment attachment) {
-  final extra = attachment.extraData;
-  if (extra['tool_call_id'] != null) return null;
-  if (attachment.rawType
+MessageAttachment? _shownAttachment(ChannelAttachment attachment) {
+  final payload = attachment.payload;
+  if (payload['tool_call_id'] != null) return null;
+  // The preview Stream adds for a link in the text, which its author did not attach.
+  if (payload['og_scrape_url'] != null) return null;
+  final type = attachment.type;
+  if (type
       case 'ai_reasoning' ||
           'reasoning' ||
           'ai_tool_call' ||
@@ -600,45 +517,46 @@ MessageAttachment? _shownAttachment(stream.Attachment attachment) {
     return null;
   }
 
-  final type = attachment.type;
-  final mime = _trimmedString(extra['mime_type']);
+  final mime = _trimmedString(payload['mime_type']);
   final lowerMime = mime?.toLowerCase();
-  final size = switch (extra['file_size']) {
-    final num bytes when bytes > 0 => bytes.toInt(),
+  final size = switch (payload['file_size']) {
+    // Its author wrote it: a size no integer holds is unknown, rather than a throw.
+    final num bytes when bytes.isFinite && bytes > 0 => bytes.toInt(),
     _ => null,
   };
-  final name = attachment.title;
+  final name = switch (payload['title']) {
+    final String title => title,
+    _ => null,
+  };
 
-  if (type == stream.AttachmentType.audio ||
-      type == stream.AttachmentType.voiceRecording ||
-      (lowerMime?.startsWith('audio/') ?? false)) {
-    final url = _parseUri(attachment.assetUrl) ?? _parseUri(attachment.titleLink);
+  if (type == 'audio' || type == 'voiceRecording' || (lowerMime?.startsWith('audio/') ?? false)) {
+    final url = _parseUri(payload['asset_url']) ?? _parseUri(payload['title_link']);
     if (url == null) return null;
-    final waveform = extra['waveform'] ?? extra['waveform_data'];
+    final waveform = payload['waveform'] ?? payload['waveform_data'];
     return MessageAttachment(
       kind: MessageAttachmentKind.audio,
       url: url,
       name: name,
       size: size,
       mimeType: mime ?? 'audio/mp4',
-      extraData: {..._durationFields(extra), if (waveform is List<Object?>) 'waveform': waveform},
+      extraData: {..._durationFields(payload), if (waveform is List<Object?>) 'waveform': waveform},
     );
   }
 
-  if (type == stream.AttachmentType.image || (lowerMime?.startsWith('image/') ?? false)) {
+  if (type == 'image' || (lowerMime?.startsWith('image/') ?? false)) {
     final url =
-        _parseUri(attachment.imageUrl) ??
-        _parseUri(attachment.thumbUrl) ??
-        _parseUri(attachment.assetUrl);
+        _parseUri(payload['image_url']) ??
+        _parseUri(payload['thumb_url']) ??
+        _parseUri(payload['asset_url']);
     if (url == null) return null;
     return MessageAttachment.image(url: url, name: name, size: size, mimeType: mime);
   }
 
-  if (type == stream.AttachmentType.video || (lowerMime?.startsWith('video/') ?? false)) {
+  if (type == 'video' || (lowerMime?.startsWith('video/') ?? false)) {
     final url =
-        _parseUri(attachment.assetUrl) ??
-        _parseUri(attachment.titleLink) ??
-        _parseUri(attachment.thumbUrl);
+        _parseUri(payload['asset_url']) ??
+        _parseUri(payload['title_link']) ??
+        _parseUri(payload['thumb_url']);
     if (url == null) return null;
     return MessageAttachment(
       kind: MessageAttachmentKind.video,
@@ -646,12 +564,12 @@ MessageAttachment? _shownAttachment(stream.Attachment attachment) {
       name: name,
       size: size,
       mimeType: mime ?? 'video/*',
-      extraData: {'thumb_url': ?_trimmedString(attachment.thumbUrl), ..._durationFields(extra)},
+      extraData: {'thumb_url': ?_trimmedString(payload['thumb_url']), ..._durationFields(payload)},
     );
   }
 
-  if (type == stream.AttachmentType.file) {
-    final url = _parseUri(attachment.assetUrl) ?? _parseUri(attachment.titleLink);
+  if (type == 'file') {
+    final url = _parseUri(payload['asset_url']) ?? _parseUri(payload['title_link']);
     if (url == null) return null;
     return MessageAttachment.file(url, name: name, size: size, mimeType: mime);
   }
@@ -659,7 +577,7 @@ MessageAttachment? _shownAttachment(stream.Attachment attachment) {
   return null;
 }
 
-Uri? _parseUri(String? value) {
+Uri? _parseUri(Object? value) {
   final trimmed = _trimmedString(value);
   return trimmed == null ? null : Uri.tryParse(trimmed);
 }
