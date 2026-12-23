@@ -15,15 +15,19 @@ import 'thinking_status.dart';
 
 typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback? onDispose});
 
-/// Unified Flutter state holder for a Stream Agents conversation.
+/// A conversation with an agent, as the UI shows it and acts on it.
 ///
-/// Directly owns the message list, optimistic pending message, turn status, agent activity,
-/// pagination, tool-call tracking, tool approvals, connector authorizations, and [composer] —
-/// with zero transport-wrapper indirection.
+/// Its values change as the conversation does: the [messages], what the agent is doing about the
+/// latest question ([status]), how far opening the session has got ([connection]) and the tool
+/// calls among them. Each can be listened to on its own, and listeners of the controller are told
+/// of a change to any of them.
+///
+/// [createResponse] asks a question, [interrupt] stops the reply, and [retry] and [clearError] act
+/// on what failed. The [composer] holds what the person is writing.
 ///
 /// Made with [AgentSessionController.create] for a session the app makes,
 /// [AgentSessionController.fromSession] for one it already has, or [AgentSessionController.preview]
-/// for previews, demos and tests that touch no network.
+/// for previews, demos and tests that touch no network. The app that makes it disposes it.
 final class AgentSessionController extends ChangeNotifier {
   /// Opens the session [createSession] makes and follows its conversation.
   ///
@@ -273,7 +277,9 @@ final class AgentSessionController extends ChangeNotifier {
   AIToolAuthorizationState authorizationStateOf(String toolCallId) =>
       _state.toolAuthorizationStates.value[toolCallId] ?? const AIToolAuthorizationIdle();
 
-  /// Opens the session and channel synchronizer idempotently (single-flight).
+  /// Opens the session, or returns the one already open.
+  ///
+  /// Calls made while it opens share that attempt.
   ///
   /// The returned future fails with [AIConversationCancelledException] once this is closed, and
   /// always for a preview.
@@ -436,8 +442,9 @@ final class AgentSessionController extends ChangeNotifier {
     await _engine.declineToolAuthorization(call.id);
   }
 
-  /// Disconnects channel sync and ends or detaches the underlying session according to
-  /// `closeOnDispose`.
+  /// Closes the conversation, and ends or detaches the session according to `closeOnDispose`.
+  ///
+  /// Nothing more of the conversation shows from the call on.
   Future<void> close() {
     // Called again from a listener the close tells, before [_closing] is set.
     if (_closed) return _closing ?? Future<void>.value();
