@@ -30,6 +30,9 @@ final class FakeTestRouter {
   String conversationId = '';
   bool failQuery = false;
   List<String> page = const [];
+
+  /// Whether the agent wrote the messages of [page].
+  bool pageFromAgent = false;
   Completer<void>? socketGate;
   bool refuseSockets = false;
 
@@ -123,6 +126,7 @@ final class FakeTestRouter {
               'text': message,
               'type': 'regular',
               'user': {'id': 'a1'},
+              if (pageFromAgent) 'ai_generated': true,
               'created_at': isOlderPage ? '2026-09-23T15:54:56Z' : '2026-09-24T15:54:56Z',
             },
         ],

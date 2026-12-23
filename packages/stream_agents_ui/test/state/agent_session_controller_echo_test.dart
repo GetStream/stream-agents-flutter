@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +34,28 @@ void main() {
 
     expect(controller.pendingMessage.value, isNull);
   });
+
+  test('a question stays waiting while the history arrives before it is sent', () async {
+    final (:router, :controller) = await _askWhileHistoryLoads();
+
+    await _receiveHistory(router, controller);
+
+    expect(controller.pendingMessage.value?.text, 'Where is my order?');
+    expect(controller.status.value, const ThinkingStatusThinking());
+    expect(router.asked, isEmpty);
+  });
+
+  test('a question asked before the history arrived shows with its error when it fails', () async {
+    final (:router, :controller) = await _askWhileHistoryLoads();
+    await _receiveHistory(router, controller);
+
+    router
+      ..failResponses = 500
+      ..socketGate!.complete();
+    await waitUntil(() => controller.status.value is ThinkingStatusError);
+
+    expect(controller.pendingMessage.value?.text, 'Where is my order?');
+  });
 }
 
 // A conversation kept in a channel, open with its latest page of 30 messages, `m0` to `m29`.
@@ -56,6 +79,43 @@ _openKeptConversation() async {
   });
   await controller.open();
   return (router: router, chat: chat, controller: controller);
+}
+
+// A question asked in an existing conversation whose history and socket are still on their way.
+Future<({FakeTestRouter router, AgentSessionController controller})> _askWhileHistoryLoads() async {
+  const cid = 'messaging:agent-s1';
+  final router = await FakeTestRouter.start();
+  addTearDown(router.close);
+  router
+    ..conversationId = cid
+    ..page = ['m0']
+    ..pageFromAgent = true
+    ..queryGate = Completer<void>()
+    ..socketGate = Completer<void>();
+  final agents = StreamAgents(url: router.url, customerId: 'acme')
+    ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+  addTearDown(agents.close);
+  final chat = await FakeChat.use(agents, router.url, cid: cid);
+  addTearDown(chat.dispose);
+  final controller = AgentSessionController.create(
+    createSession: () => agents.sessions.attach('s1', start: false),
+  );
+  addTearDown(() async {
+    if (!router.socketGate!.isCompleted) router.socketGate!.complete();
+    await controller.close();
+    controller.dispose();
+  });
+  await waitUntil(() => router.queried.isNotEmpty);
+  unawaited(controller.createResponse('Where is my order?'));
+  await pumpEventQueue();
+  return (router: router, controller: controller);
+}
+
+// The history, which ends in a reply of the agent's, while the socket still opens.
+Future<void> _receiveHistory(FakeTestRouter router, AgentSessionController controller) async {
+  router.queryGate!.complete();
+  await waitUntil(() => controller.messages.value.isNotEmpty);
+  await pumpEventQueue();
 }
 
 List<String> _page(String prefix) => [for (var i = 0; i < 30; i++) '$prefix$i'];

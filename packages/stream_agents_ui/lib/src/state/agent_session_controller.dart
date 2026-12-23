@@ -198,8 +198,11 @@ final class AgentSessionController extends ChangeNotifier {
   Future<AgentSession>? _opening;
   Future<void>? _closing;
   AIRequestContext? _lastRequest;
-  // The newest message when the last question was asked: a newer one is the question showing.
+  // The newest message when the last question was sent: a newer one is the question showing.
   String? _newestIdWhenAsked;
+  // Whether the last question is on its way to the agent, no longer waiting for the session or its
+  // photos.
+  var _isAsked = false;
 
   AgentsException? _sendError;
   List<ComposerAttachment> _unreadablePhotos = const [];
@@ -771,6 +774,7 @@ final class AgentSessionController extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
     _newestIdWhenAsked = _messages.value.lastOrNull?.id;
+    _isAsked = false;
     _awaitingReply = true;
     _stoppedReplyId = null;
     _stoppedActivity = false;
@@ -797,6 +801,7 @@ final class AgentSessionController extends ChangeNotifier {
       }
 
       final reqOptions = _requestBuilder?.call(request);
+      _isAsked = true;
       await session.responses.create(
         request.text,
         images: encoded.images,
@@ -1048,6 +1053,7 @@ final class AgentSessionController extends ChangeNotifier {
     if (_disposed) return;
 
     final last = nextMessages.lastOrNull;
+    if (!_isAsked) _newestIdWhenAsked = last?.id;
     final hasNewer = last != null && last.id != _newestIdWhenAsked;
 
     var nextPending = _pendingMessage.value;
