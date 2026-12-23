@@ -208,7 +208,7 @@ void main() {
     expect(state.error.value, isNull);
   });
 
-  test('closing while the socket opens does not show the session Ready', () async {
+  test('closing while the socket opens ends the session, never shown as Ready', () async {
     final (:router, :agents) = await startRouter();
     router.socketGate = Completer<void>();
     final (:engine, :state, returned: _) = liveEngine(
@@ -220,8 +220,10 @@ void main() {
     final closing = engine.close(null);
     router.socketGate!.complete();
     await closing;
+    await waitUntil(() => commandsOf(router, 'close').isNotEmpty);
 
     expect(state.connection.value, const SessionConnectionConnecting());
+    expect(commandsOf(router, 'close'), hasLength(1));
   });
 
   test('closing clears the approvals waited for', () async {
@@ -249,7 +251,7 @@ void main() {
     expect(watched, {cid});
   });
 
-  test('closing while the channel opens lets go of it', () async {
+  test('closing while the channel opens lets go of it and ends the session', () async {
     final (:router, :agents) = await startRouter();
     final chat = await keepConversation(router, agents);
     router.queryGate = Completer<void>();
@@ -263,6 +265,7 @@ void main() {
     await waitUntil(() => chat.server.answered.any((r) => r.path.endsWith('/stop-watching')));
 
     expect(chat.server.watching('conn-1'), isEmpty);
+    expect(commandsOf(router, 'close'), hasLength(1));
   });
 
   test('closing after a second attempt to open leaves no channel of the first', () async {

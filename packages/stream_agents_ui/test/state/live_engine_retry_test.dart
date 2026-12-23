@@ -145,11 +145,13 @@ void main() {
     await engine.loadOlderMessages();
     final failed = state.status.value;
     router.failQuery = false;
+    final queries = router.queried.length;
 
     await engine.retry();
 
     expect(failed, isA<ThinkingStatusError>());
     expect(state.status.value, const ThinkingStatusIdle());
+    expect(router.queried, hasLength(queries + 1));
   });
 
   test('Dismiss leaves a failure to open', () async {
