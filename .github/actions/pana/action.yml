@@ -26,6 +26,15 @@ runs:
           yq eval '.dependencies.stream_agents_ui = {"path": "../stream_agents_ui"}' -i packages/stream_agents_a2ui/pubspec.yaml
           yq eval '.dependencies.stream_agents_ui = {"path": "../stream_agents_ui"}' -i packages/stream_agents_openui/pubspec.yaml
 
+    # Pana also ignores the root's overrides, so a stream_core_flutter pinned there has to be pinned in each package.
+    - name: 📌 Resolve The Pinned Stream Core
+      uses: mikefarah/yq@f2944b823f84906a127dbd29e4c2a3e60c4e550e # v4.54.3
+      with:
+        cmd: |
+          for package in stream_agents_ui stream_agents_a2ui stream_agents_openui; do
+            yq eval '.dependencies.stream_core_flutter = (load("pubspec.yaml").dependency_overrides.stream_core_flutter // .dependencies.stream_core_flutter)' -i "packages/$package/pubspec.yaml"
+          done
+
     - name: 🐦 Setup Flutter
       uses: ./.github/actions/setup-flutter
 
