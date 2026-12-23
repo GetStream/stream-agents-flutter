@@ -48,8 +48,8 @@ void main() {
 
     await tester.tap(find.text('Open'));
     await tester.pump();
-    tester.takeException();
 
+    expect(tester.takeException(), isStateError);
     expect(errors.single.code, A2UIErrorCode.executionError);
   });
 }

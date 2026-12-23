@@ -35,13 +35,9 @@ void main() {
   testWidgets("a row's children follow a change to the text direction", (tester) async {
     final surface = await _pumpRow(tester, children: [iconImage('a'), iconImage('b')]);
 
-    await tester.pumpWidget(
-      surfaceApp(
-        surface.view(),
-        direction: TextDirection.rtl,
-        width: 300,
-      ),
-    );
+    // The same tree in both directions, so the row is updated, not built anew.
+    await tester.pumpWidget(surfaceApp(surface.view(), width: 300));
+    await tester.pumpWidget(surfaceApp(surface.view(), direction: TextDirection.rtl, width: 300));
 
     expect(tester.getTopRight(imageBox('a')).dx, tester.getTopRight(find.byType(AIUIView)).dx);
   });

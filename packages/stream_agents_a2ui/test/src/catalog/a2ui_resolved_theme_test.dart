@@ -54,13 +54,13 @@ void main() {
   });
 
   testWidgets('a level 3 heading is in the third heading style', (tester) async {
-    await _pumpText(tester, '# Ohrid', theme: _threeHeadings);
+    await _pumpText(tester, '### Ohrid', theme: _threeHeadings);
 
     expect(_styleSheet(tester).h3!.fontSize, 10);
   });
 
   testWidgets('a heading level past the last heading style is in the last one', (tester) async {
-    await _pumpText(tester, '# Ohrid', theme: _threeHeadings);
+    await _pumpText(tester, '###### Ohrid', theme: _threeHeadings);
 
     expect(_styleSheet(tester).h6!.fontSize, 10);
   });

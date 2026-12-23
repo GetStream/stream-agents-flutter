@@ -392,13 +392,16 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))]), Tex
       expect(find.text('Hi'), findsNothing);
     });
 
-    testWidgets('without a binding stays closed when the modal is built again', (tester) async {
+    testWidgets('without a binding stays closed when built again, and the closed state stays out of the state', (
+      tester,
+    ) async {
       final reply = await _pump(tester, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
       await tester.pumpAndSettle();
       expect(find.text('Hi'), findsOneWidget);
 
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
+      expect(reply.host.state(TestReply.messageId), isNull);
       // The reply scrolls out of view and back: its widgets are built anew.
       await _showAgain(tester, reply);
       await tester.pumpAndSettle();
@@ -406,7 +409,9 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))]), Tex
       expect(find.text('Hi'), findsNothing);
     });
 
-    testWidgets('unbound modals are dismissed independently, and stay so when built again', (tester) async {
+    testWidgets('unbound modals are dismissed independently, and the closed state stays out of the state', (
+      tester,
+    ) async {
       const program = 'root = Stack([Modal("One", true, [TextContent("A")]), Modal("Two", true, [TextContent("B")])])';
       final reply = await _pump(tester, program);
       await tester.pumpAndSettle();
@@ -417,6 +422,7 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))]), Tex
       await tester.pumpAndSettle();
       expect(find.text('B'), findsNothing);
       expect(find.text('A'), findsOneWidget);
+      expect(reply.host.state(TestReply.messageId), isNull);
 
       await _showAgain(tester, reply);
       await tester.pumpAndSettle();

@@ -130,8 +130,8 @@ void main() {
       ],
       appComponents: const [_AppComponent('card')],
     );
-    tester.takeException();
 
+    expect(tester.takeException(), contains("'card'"));
     expect(find.text('Ohrid'), findsOneWidget);
     expect(find.text("the app's card"), findsNothing);
   });
