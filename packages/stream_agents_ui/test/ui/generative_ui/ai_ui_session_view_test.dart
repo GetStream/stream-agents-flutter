@@ -119,7 +119,7 @@ void main() {
         renderers: [renderer],
         send: (action) {
           sent.add(action);
-          return controller.send(action.label, uiAction: action.json);
+          return controller.createResponse(action.label, uiAction: action.json);
         },
       );
       addTearDown(() {
@@ -191,7 +191,7 @@ void main() {
       );
       host = AIUIHost(
         renderers: [_TabsRenderer()],
-        send: (action) => controller.send(action.label, uiAction: action.json),
+        send: (action) => controller.createResponse(action.label, uiAction: action.json),
       );
       addTearDown(() {
         host.dispose();
