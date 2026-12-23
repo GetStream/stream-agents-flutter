@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -58,6 +59,18 @@ void main() {
     expect(_questions(controller), isEmpty);
     expect(controller.status.value, const ThinkingStatusIdle());
   });
+
+  test('the wait for the answer to a photo ends once the agent has answered', () async {
+    final (:router, :controller) = await _openIncognito();
+    await _ask(controller, 'Where is my order?');
+    await _answer(router, controller, turnId: 't1');
+
+    await controller.createResponse('', attachments: [_photo]);
+    await _answer(router, controller, turnId: 't2');
+
+    expect(router.asked, hasLength(2));
+    expect(controller.status.value, const ThinkingStatusIdle());
+  });
 }
 
 // An open conversation with no channel.
@@ -85,6 +98,30 @@ Future<void> _retry(AgentSessionController controller) async {
   await controller.retry();
   await pumpEventQueue();
 }
+
+// Has the agent write a whole answer, and waits until the session has heard it.
+Future<void> _answer(
+  FakeTestRouter router,
+  AgentSessionController controller, {
+  required String turnId,
+}) async {
+  var heard = false;
+  controller.session!.on(AgentEventKind.responded, (_) => heard = true);
+  router.latestSocket
+    ..send({'type': 'responding', 'turn_id': turnId})
+    ..send({'type': 'response_delta', 'turn_id': turnId, 'text': 'It arrives tomorrow.'})
+    ..send({'type': 'responded', 'turn_id': turnId, 'text': 'It arrives tomorrow.'});
+  await waitUntil(() => heard);
+  await pumpEventQueue();
+}
+
+final _photo = ComposerAttachment.fromBytes(
+  bytes: base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  ),
+  name: 'receipt.png',
+  mimeType: 'image/png',
+);
 
 // Every question on screen: the ones in the conversation, then the one waiting to be sent.
 List<String> _questions(AgentSessionController controller) => [

@@ -203,6 +203,8 @@ final class AgentSessionController extends ChangeNotifier {
   // Whether the last question is on its way to the agent, no longer waiting for the session or its
   // photos.
   var _isAsked = false;
+  // Whether the agent was answering since then, so its going quiet ends the wait for its reply.
+  var _sawActive = false;
 
   AgentsException? _sendError;
   List<ComposerAttachment> _unreadablePhotos = const [];
@@ -802,6 +804,7 @@ final class AgentSessionController extends ChangeNotifier {
 
       final reqOptions = _requestBuilder?.call(request);
       _isAsked = true;
+      _sawActive = false;
       await session.responses.create(
         request.text,
         images: encoded.images,
@@ -1084,6 +1087,13 @@ final class AgentSessionController extends ChangeNotifier {
       Working(:final skills) => ThinkingStatusThinking(skills: skills, isWorking: true),
       _ => null,
     };
+    if (_working != null) {
+      _sawActive = true;
+      // A null state is the channel's older reply with the socket down, not the agent going quiet.
+    } else if (state != null && _sawActive && _isAsked) {
+      _sawActive = false;
+      _awaitingReply = false;
+    }
     _syncDerivedState();
   }
 

@@ -367,6 +367,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   latest one when it was asked.
 - In a conversation with no channel, a question the router refused, or that never left the device,
   no longer disappears: it stays on screen with its error.
+- In a conversation with no channel, `status` no longer stays on thinking once the agent has
+  answered a question of photos alone.
 
 ## 0.9.0
 
