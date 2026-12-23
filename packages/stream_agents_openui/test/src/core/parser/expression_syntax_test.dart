@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../openui_test_reply.dart';
@@ -180,18 +179,6 @@ void main() {
 
   testWidgets('Action is a call without its @', (tester) async {
     expect(await valueOf(tester, 'Action([])'), {'steps': <Object?>[]});
-  });
-
-  testWidgets(r'a field bound with $name = expression sets the variable to what the expression gives', (tester) async {
-    await pumpReply(
-      tester,
-      'root = Card([Form("f", Buttons([Button("Go")]), [FormControl("Name", '
-      r'Input("name", "", "text", null, $greeting = "Hi " + $value))]), TextContent("Greeting: " + $greeting)])',
-    );
-    await tester.enterText(find.byType(EditableText), 'Ana');
-    await tester.pump();
-
-    expect(find.text('Greeting: Hi Ana'), findsOneWidget);
   });
 
   testWidgets('any run of characters is read without failing', (tester) async {

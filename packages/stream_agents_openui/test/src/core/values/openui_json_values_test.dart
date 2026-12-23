@@ -73,7 +73,7 @@ void main() {
   });
 
   group("a tool's answer nested too deep fails the query:", () {
-    Object? lists(int levels) => levels == 0 ? 1 : [lists(levels - 1)];
+    Object? lists(int levels) => levels == 1 ? <Object?>[] : [lists(levels - 1)];
     Object? maps(int levels) => levels == 0 ? 1 : {'a': maps(levels - 1)};
 
     // The value of a query whose tool answers [output], and its error.

@@ -32,6 +32,11 @@ void main() {
         'Your bill:\nTotal = 20\n```openui-lang\nroot = Probe(1)\n```',
         1,
       ),
+      (
+        'a block that ends without a line break is not joined to the next',
+        '```\na = 1```\n```\nroot = Probe(a)\n```',
+        1,
+      ),
       ('a program in an unclosed block is read after a comparison', 'x == 1\n```openui\nroot = Probe(1)', 1),
     ]) {
       testWidgets(behavior, (tester) async {

@@ -95,4 +95,19 @@ void main() {
   testWidgets('a statement nothing uses is not checked', (tester) async {
     expect(await errorsOf(tester, 'root = Panel("T")\nunused = Nope()'), isEmpty);
   });
+
+  testWidgets('a problem found after a reference is reported against the statement that holds it', (tester) async {
+    final error = (await errorsOf(tester, 'root = Panel("T", t, "X")\nt = CardHeader("a")')).single;
+
+    expect((error.code, error.statementId), (OpenUIErrorCode.excessArgs, 'root'));
+  });
+
+  testWidgets('text that is no program is reported with how to write one', (tester) async {
+    final reply = await pumpReply(tester, 'Hello there');
+
+    final error = reply.errors.single;
+    expect((error.source, error.code), (OpenUIErrorSource.parser, OpenUIErrorCode.parseFailed));
+    expect(error.message, 'Response could not be parsed as valid openui-lang');
+    expect(error.hint, 'The entire response must be valid openui-lang code starting with root = Card(...)');
+  });
 }

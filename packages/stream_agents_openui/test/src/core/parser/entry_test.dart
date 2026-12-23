@@ -38,6 +38,16 @@ void main() {
     );
   });
 
+  testWidgets('a statement defined twice keeps the place of its first definition', (tester) async {
+    final (texts, reply) = await show(
+      tester,
+      'a = Card([Note("first")])\nb = Card([Note("other")])\na = Card([Note("later")])',
+    );
+
+    expect(texts, ['later']);
+    expect(reply.errors.single.statementId, 'a');
+  });
+
   testWidgets('without root, one that fails its checks is reported as an error, not a warning', (tester) async {
     final (_, reply) = await show(tester, 'page = Card()');
 

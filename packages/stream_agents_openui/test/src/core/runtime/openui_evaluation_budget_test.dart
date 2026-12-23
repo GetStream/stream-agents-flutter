@@ -56,6 +56,7 @@ void main() {
       expect(error.code, OpenUIErrorCode.runtimeError);
       expect(error.component, 'Probe');
       expect(error.message, 'Evaluating prop "value" on Probe failed: $_exceeded');
+      expect(error.hint, 'Check the expression used for prop "value"');
     });
 
     testWidgets('has the problem on the root when picking the root runs out', (tester) async {

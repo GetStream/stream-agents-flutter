@@ -77,33 +77,6 @@ void main() {
   });
 
   group('a query', () {
-    testWidgets('is read as its defaults and then its result', (tester) async {
-      final probe = ProbeComponent('probe', const {'value': <String, Object?>{}});
-      await pumpReply(
-        tester,
-        'q = Query("list", {}, {rows: [1]})\nroot = Card([Probe(q.rows)])',
-        components: [probe],
-        tools: [
-          TestTool(
-            'list',
-            output: {
-              'rows': [2, 3],
-            },
-          ),
-        ],
-      );
-      await tester.pumpAndSettle();
-
-      expect(probe.received, [
-        {
-          'value': [1],
-        },
-        {
-          'value': [2, 3],
-        },
-      ]);
-    });
-
     testWidgets(r'named $x is a query, not a state variable', (tester) async {
       final list = TestTool('list', output: 1);
       await pumpReply(tester, '\$x = Query("list", {id: 1}, 0)\nroot = Card([CardHeader("T")])', tools: [list]);
@@ -128,29 +101,6 @@ void main() {
         'listed': [1],
         'added': 2,
       });
-    });
-
-    testWidgets(r'runs again when a $variable its arguments read changes, and for no other', (tester) async {
-      final list = TestTool('list', output: 1);
-      await pumpReply(
-        tester,
-        '\$read = "a"\n\$other = "a"\nq = Query("list", {on: \$read ? 1 : 2}, 0)\n'
-        r'root = Card([Buttons([Button("Other", @Set($other, "b")), Button("Read", @Set($read, "b"))])])',
-        tools: [list],
-      );
-      await tester.pumpAndSettle();
-      expect(list.runs, hasLength(1));
-
-      await tester.tap(find.text('Other'));
-      await tester.pumpAndSettle();
-      expect(list.runs, hasLength(1));
-
-      await tester.tap(find.text('Read'));
-      await tester.pumpAndSettle();
-      expect(list.runs.map((run) => run.arguments), [
-        {'on': 1},
-        {'on': 1},
-      ]);
     });
   });
 

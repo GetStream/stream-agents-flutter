@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../../openui_test_reply.dart';
 import '../openui_program_test_support.dart';
@@ -394,6 +395,19 @@ void main() {
       expect(queries.list.runs, hasLength(3));
     });
 
+    testWidgets('is not reported again when the reply is rewritten, once it succeeded', (tester) async {
+      const statements = 'q = Query("list")';
+      const buttons = 'Button("Again", @Run(q))';
+      final queries = await _Queries.pump(tester, statements, buttons: buttons);
+      await queries.fail(0);
+      await queries.tap('Again');
+      await queries.answer(1, 'ok');
+      await queries.reply.update('x = 1\n${_Queries.program(statements, buttons: buttons)}');
+      await queries.settle();
+
+      expect(queries.reply.errors, hasLength(1));
+    });
+
     testWidgets('is fetched again by @Run while it was already fetching', (tester) async {
       final queries = await _Queries.pump(tester, 'q = Query("list")', buttons: 'Button("Again", @Run(q))');
       await queries.tap('Again');
@@ -446,6 +460,26 @@ void main() {
     expect(queries.value, 'none');
     expect(queries.reply.errors, isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a query no longer refreshes once its reply has no text', (tester) async {
+    final queries = await _Queries.pump(tester, 'q = Query("list", {}, null, 10)', holds: false);
+    // Received by the host alone, as when nothing builds the reply's view again.
+    queries.reply.host.receive([
+      AIMessage(
+        id: TestReply.messageId,
+        role: MessageRole.assistant,
+        text: '',
+        parts: [MessagePart.ui(const AIUIPart(format: AIUIFormat.openUI, content: ''))],
+      ),
+    ]);
+    await queries.settle();
+    for (var i = 0; i < 3; i += 1) {
+      await queries.elapse(const Duration(seconds: 10));
+    }
+
+    expect(queries.list.runs, hasLength(1));
+    queries.close();
   });
 }
 

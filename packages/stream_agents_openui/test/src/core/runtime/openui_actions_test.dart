@@ -419,12 +419,14 @@ void main() {
     });
   });
 
-  testWidgets('text that is no program is reported with how to write one', (tester) async {
-    final reply = await pumpReply(tester, 'Hello there');
+  testWidgets('a message carries the state as it is when its step runs', (tester) async {
+    final reply = await _pump(
+      tester,
+      '\$n = 1\n'
+      r'root = Stack([Form("f", Buttons([Button("Go", Action([@Set($n, 2), @ToAssistant("hi"), @Set($n, 3)]))]), [])])',
+    );
+    await _tap(tester, 'Go');
 
-    final error = reply.errors.single;
-    expect((error.source, error.code), (OpenUIErrorSource.parser, OpenUIErrorCode.parseFailed));
-    expect(error.message, 'Response could not be parsed as valid openui-lang');
-    expect(error.hint, 'The entire response must be valid openui-lang code starting with root = Card(...)');
+    expect(reply.actions.single.payload['values'], {r'$n': 2});
   });
 }

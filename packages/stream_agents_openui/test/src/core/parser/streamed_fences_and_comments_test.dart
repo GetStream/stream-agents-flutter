@@ -59,6 +59,19 @@ void main() {
     expect(shownNotes(tester), ['a ``']);
   });
 
+  testWidgets('backticks that end the text so far show in a string of a fenced block too', (tester) async {
+    await pumpNotes(tester, "```\nroot = Page([Note('a ``");
+
+    expect(shownNotes(tester), ['a ``']);
+  });
+
+  testWidgets('an apostrophe in the prose before a block leaves the comments in it out', (tester) async {
+    final reply = await pumpNotes(tester, "Here's the plan:\n");
+    await reply.update("Here's the plan:\n```\nroot = Page([Note(\"a\"), // one\nNote(\"b\")])\n```");
+
+    expect(shownNotes(tester), ['a', 'b']);
+  });
+
   testWidgets('a `/` after a finished root hides it until it turns into a comment', (tester) async {
     final reply = await pumpNotes(tester, 'root = Page([Note("a")]) /');
     expect(shownNotes(tester), isNull);
