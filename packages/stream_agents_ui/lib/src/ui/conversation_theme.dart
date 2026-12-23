@@ -79,13 +79,15 @@ class ConversationThemeData with _$ConversationThemeData {
   final Color? loadingIndicatorColor;
 
   /// Fill of the button that scrolls to the end of the conversation. Defaults to
-  /// `backgroundElevation1`.
+  /// `backgroundElevation1` unless the app's `StreamButtonTheme` sets it.
   final Color? scrollButtonBackgroundColor;
 
-  /// Arrow of the button that scrolls to the end of the conversation. Defaults to `textPrimary`.
+  /// Arrow of the button that scrolls to the end of the conversation. Defaults to `textPrimary`
+  /// unless the app's `StreamButtonTheme` sets it.
   final Color? scrollButtonIconColor;
 
-  /// Edge of the button that scrolls to the end of the conversation. Defaults to `borderDefault`.
+  /// Edge of the button that scrolls to the end of the conversation. Defaults to `borderDefault`
+  /// unless the app's `StreamButtonTheme` sets it.
   final Color? scrollButtonBorderColor;
 
   /// Linearly interpolates between two conversation themes.

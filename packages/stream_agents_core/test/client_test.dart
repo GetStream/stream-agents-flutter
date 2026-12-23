@@ -637,7 +637,7 @@ void main() {
 
         // Tool and typed tool wire declarations. A timeout left unset is not sent, one under a
         // millisecond goes as 1, since 0 is the router's default, and a session's longer than
-        // the router's 32-bit column goes as the longest it holds, as Kotlin and Swift send.
+        // the router's 32-bit column goes as the longest it holds.
         await (await agents.sessions.create(
           options: const SessionOptions(toolTimeout: Duration(microseconds: 1)),
           tools: [
@@ -1236,7 +1236,8 @@ void main() {
         expect(router.last('POST /v1/agents/sessions/s1/responses').json, {
           'request_id': requestId,
           'text': 'Plain',
-        }, reason: 'an empty action is not sent');
+          'ui_action': <String, Object?>{},
+        }, reason: 'an action is sent as given');
       },
     );
 

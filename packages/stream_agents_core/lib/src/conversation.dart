@@ -69,9 +69,6 @@ final class TurnUI {
   final String content;
 
   /// The UI as a message's `ai_ui` custom field holds it.
-  ///
-  /// The shape Stream's AI components read under that key, as `AIUIDocument.fromCustomData`
-  /// does.
   Map<String, Object?> get customData => {
     'v': 1,
     'format': format,

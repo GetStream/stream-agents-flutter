@@ -32,19 +32,24 @@ class ComposerAttachMenuItem {
 
 /// The menu the composer's `+` button opens: a card of items, its sections apart by a hairline.
 ///
-/// [sections] are listed top to bottom as they show. It fades and grows in from the corner nearest
-/// the button: its bottom start corner, or its top start corner when it [opensDown]. Taller than
+/// [sections] are listed top to bottom as they show. As [animation] runs forward, the menu fades
+/// and grows in from the corner nearest the button: its bottom start corner, or its top start
+/// corner when it [opensDown]. In reverse it shrinks back into that corner. Taller than
 /// [maxHeight], it scrolls.
 @internal
-class ComposerAttachMenu extends StatefulWidget {
+class ComposerAttachMenu extends StatelessWidget {
   const ComposerAttachMenu({
     super.key,
     required this.sections,
+    required this.animation,
     this.opensDown = false,
     this.maxHeight = double.infinity,
   });
 
   final List<List<ComposerAttachMenuItem>> sections;
+
+  /// How far the menu is shown, from 0 gone to 1 in full.
+  final Animation<double> animation;
   final bool opensDown;
   final double maxHeight;
 
@@ -52,22 +57,8 @@ class ComposerAttachMenu extends StatefulWidget {
   static const _width = 204.0;
   static const _widthWithDescriptions = 250.0;
 
-  @override
-  State<ComposerAttachMenu> createState() => _ComposerAttachMenuState();
-}
-
-class _ComposerAttachMenuState extends State<ComposerAttachMenu>
-    with SingleTickerProviderStateMixin {
-  late final _appear = AnimationController(vsync: this, duration: const Duration(milliseconds: 150))
-    ..forward();
-  late final _curve = CurvedAnimation(parent: _appear, curve: Curves.easeOutCubic);
-
-  @override
-  void dispose() {
-    _curve.dispose();
-    _appear.dispose();
-    super.dispose();
-  }
+  static const _closedScale = 0.92;
+  static const _closedShift = 8.0;
 
   @override
   Widget build(BuildContext context) {
@@ -76,47 +67,55 @@ class _ComposerAttachMenuState extends State<ComposerAttachMenu>
     final border = theme.borderColor ?? defaults.borderColor;
     final radius = BorderRadius.all(context.streamRadius.xxxl);
     final sections = [
-      for (final section in widget.sections)
+      for (final section in this.sections)
         if (section.isNotEmpty) section,
     ];
     final hasDescriptions = sections.any((s) => s.any((item) => item.description != null));
 
+    final menu = Container(
+      width: hasDescriptions ? _widthWithDescriptions : _width,
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      padding: EdgeInsets.symmetric(vertical: context.streamSpacing.xxs),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: theme.backgroundColor ?? defaults.backgroundColor,
+        borderRadius: radius,
+        border: Border.all(color: border),
+        boxShadow: context.streamBoxShadow.elevation3,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, section) in sections.indexed) ...[
+                if (index > 0) Divider(height: 8, thickness: 1, color: border),
+                for (final item in section)
+                  _MenuItemTile(item: item, theme: theme, defaults: defaults),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return FadeTransition(opacity: animation, child: menu);
+    }
+    final shift = opensDown ? -_closedShift : _closedShift;
     return FadeTransition(
-      opacity: _curve,
-      child: ScaleTransition(
-        scale: Tween<double>(begin: 0.9, end: 1).animate(_curve),
-        alignment:
-            (widget.opensDown ? AlignmentDirectional.topStart : AlignmentDirectional.bottomStart)
-                .resolve(Directionality.of(context)),
-        child: Container(
-          width: hasDescriptions
-              ? ComposerAttachMenu._widthWithDescriptions
-              : ComposerAttachMenu._width,
-          constraints: BoxConstraints(maxHeight: widget.maxHeight),
-          padding: EdgeInsets.symmetric(vertical: context.streamSpacing.xxs),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: theme.backgroundColor ?? defaults.backgroundColor,
-            borderRadius: radius,
-            border: Border.all(color: border),
-            boxShadow: context.streamBoxShadow.elevation3,
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (index, section) in sections.indexed) ...[
-                    if (index > 0) Divider(height: 8, thickness: 1, color: border),
-                    for (final item in section)
-                      _MenuItemTile(item: item, theme: theme, defaults: defaults),
-                  ],
-                ],
-              ),
-            ),
-          ),
+      opacity: animation,
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) =>
+            Transform.translate(offset: Offset(0, shift * (1 - animation.value)), child: child),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: _closedScale, end: 1).animate(animation),
+          alignment: (opensDown ? AlignmentDirectional.topStart : AlignmentDirectional.bottomStart)
+              .resolve(Directionality.of(context)),
+          child: menu,
         ),
       ),
     );

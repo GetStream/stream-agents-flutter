@@ -273,14 +273,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     child: BrandThemeScope(
                       child: MessageList(
                         controller: _chat.controller,
-                        uiBuilder: _chat.buildUI,
+                        ui: _chat.ui,
                         // A reply's text gives way to its UI as the UI arrives, rather than
                         // jumping. Only then: a text-only reply streams smoothly without
                         // animation lag, and reopened history renders immediately.
                         assistantMessageBuilder: (_, message, defaultView) => SmoothSize(
                           duration: const Duration(milliseconds: 350),
                           curve: Curves.easeInOut,
-                          animates: message.uiDocument != null && message.isGenerating,
+                          animates:
+                              message.parts.any((part) => part.ui != null) && message.isGenerating,
                           child: defaultView,
                         ),
                         footer:

@@ -7,7 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
-import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
+import 'package:stream_core_flutter/core.dart'
+    show
+        StreamButton,
+        StreamButtonStyle,
+        StreamButtonThemeStyle,
+        StreamButtonType,
+        StreamThemeExtension;
 
 import 'ai_markdown_body.dart';
 import 'ai_markdown_image_loading.dart';
@@ -17,6 +23,7 @@ import 'ai_typing_indicator_view.dart';
 import 'assistant_message_item.dart';
 import 'code_block_view.dart';
 import 'conversation_theme.dart';
+import 'generative_ui/ai_ui_host.dart';
 import 'session_empty_state.dart';
 import 'tool_calls_panel.dart';
 import 'user_message_item.dart';
@@ -46,14 +53,14 @@ enum MessageListAction {
 /// newest turn to the viewport height so newly sent prompts scroll cleanly to the top and replies
 /// stream below without layout jitter, anchors older turns above a center sliver key so upward
 /// pagination (`loadOlderMessages`) never shifts what is on screen, isolates completed turns and
-/// messages from streaming rebuilds, and displays a scroll-to-bottom FAB whenever the user scrolls
-/// away from the latest turn.
+/// messages from streaming rebuilds, and shows a centred button that scrolls back to the end
+/// whenever the user scrolls away from the latest turn.
 class MessageList extends StatefulWidget {
   /// Creates an [MessageList] observing [controller].
   const MessageList({
     super.key,
     required this.controller,
-    this.uiBuilder,
+    this.ui,
     this.fenceBuilder,
     this.mathBuilder,
     this.codeHighlighter,
@@ -78,9 +85,9 @@ class MessageList extends StatefulWidget {
   /// upward pagination.
   final AgentSessionController controller;
 
-  /// Optional format-agnostic Generative UI builder for assistant replies carrying an
-  /// [AIUIDocument].
-  final AIUIBuilder? uiBuilder;
+  /// Optional host that draws replies' interactive UI ([MessagePart.ui]). The list passes it the
+  /// conversation's messages ([AIUIHost.receive]) each time they change.
+  final AIUIHost? ui;
 
   /// Optional custom code-fence builder (for example charts) forwarded to `AIMarkdownBody`.
   final CodeFenceBuilder? fenceBuilder;
@@ -144,6 +151,9 @@ class MessageList extends StatefulWidget {
   /// clear of a composer floating over it in a [FloatingComposer]. Unlike a [ListView], which uses
   /// that padding only in place of a null `padding`, it is added to this one too: above a composer
   /// in a [Column], remove it with `MediaQuery.removePadding(removeBottom: true)`.
+  ///
+  /// A bottom beyond the default 16 also raises the button that scrolls to the end, so it keeps
+  /// clear of what that padding clears.
   final EdgeInsets padding;
 
   /// Optional external [ScrollController].
@@ -194,6 +204,8 @@ class _MessageListState extends State<MessageList> {
     _scrollController.addListener(_onScroll);
     _transcriptListenable = _buildTranscriptListenable(widget.controller);
     _transcriptListenable.addListener(_onTranscriptChanged);
+    widget.controller.messages.addListener(_passMessagesToUI);
+    _passMessagesToUI();
   }
 
   @override
@@ -206,6 +218,8 @@ class _MessageListState extends State<MessageList> {
   void didUpdateWidget(MessageList oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.controller, widget.controller)) {
+      oldWidget.controller.messages.removeListener(_passMessagesToUI);
+      widget.controller.messages.addListener(_passMessagesToUI);
       _transcriptListenable.removeListener(_onTranscriptChanged);
       _transcriptListenable = _buildTranscriptListenable(widget.controller);
       _transcriptListenable.addListener(_onTranscriptChanged);
@@ -215,6 +229,9 @@ class _MessageListState extends State<MessageList> {
       _clearCaches();
     } else if (_configChanged(oldWidget)) {
       _clearCaches();
+    }
+    if (!identical(oldWidget.controller, widget.controller) || oldWidget.ui != widget.ui) {
+      _passMessagesToUI();
     }
     if (!identical(oldWidget.scrollController, widget.scrollController)) {
       _scrollController.removeListener(_onScroll);
@@ -244,7 +261,7 @@ class _MessageListState extends State<MessageList> {
   }
 
   bool _configChanged(MessageList oldWidget) =>
-      oldWidget.uiBuilder != widget.uiBuilder ||
+      oldWidget.ui != widget.ui ||
       oldWidget.fenceBuilder != widget.fenceBuilder ||
       oldWidget.mathBuilder != widget.mathBuilder ||
       oldWidget.codeHighlighter != widget.codeHighlighter ||
@@ -265,8 +282,11 @@ class _MessageListState extends State<MessageList> {
     _messageCache.clear();
   }
 
+  void _passMessagesToUI() => widget.ui?.receive(widget.controller.messages.value);
+
   @override
   void dispose() {
+    widget.controller.messages.removeListener(_passMessagesToUI);
     _transcriptListenable.removeListener(_onTranscriptChanged);
     _scrollController.removeListener(_onScroll);
     if (_ownsScrollController) _scrollController.dispose();
@@ -363,7 +383,7 @@ class _MessageListState extends State<MessageList> {
       if (message.role == MessageRole.user) {
         turns.add(_TurnGroup(id: message.id, user: message, replies: []));
       } else {
-        if (!message.hasVisibleContent && !message.isGenerating) continue;
+        if (!replyShows(message, widget.ui) && !message.isGenerating) continue;
         if (turns.isEmpty) {
           turns.add(_TurnGroup(id: message.id, user: null, replies: [message]));
         } else {
@@ -434,7 +454,7 @@ class _MessageListState extends State<MessageList> {
     final defaultView = AssistantMessageItem(
       message: reply,
       controller: ctrl,
-      uiBuilder: widget.uiBuilder,
+      ui: widget.ui,
       mathBuilder: widget.mathBuilder,
       fenceBuilder: widget.fenceBuilder,
       codeHighlighter: widget.codeHighlighter,
@@ -514,16 +534,17 @@ class _MessageListState extends State<MessageList> {
     final ctrl = widget.controller;
     final key = _turnKeys.putIfAbsent(turn.id, GlobalKey.new);
 
-    if (!isLatest) {
-      final cached = _turnCache[turn.id];
-      if (cached != null && cached.user == turn.user && listEquals(cached.replies, turn.replies)) {
-        return cached.widget;
-      }
-
-      final built = RepaintBoundary(
-        key: key,
+    // The turn keeps one shape whether it is the latest or not, so its element, and the state of
+    // what it shows (a reply's UI, say), moves with its key when a newer turn arrives.
+    Widget turnView({
+      required double bottom,
+      Widget Function(AIMessage reply)? replyView,
+      List<Widget> trailing = const [],
+    }) => KeyedSubtree(
+      key: key,
+      child: RepaintBoundary(
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 20),
+          padding: EdgeInsets.only(bottom: bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -532,11 +553,22 @@ class _MessageListState extends State<MessageList> {
               if (turn.user case final userMsg?)
                 _cachedUserMessage(context, userMsg, isPending: turn.isPending),
               for (final reply in turn.replies)
-                if (reply.hasVisibleContent) _cachedAssistantMessage(context, reply, ctrl),
+                if (replyShows(reply, widget.ui))
+                  replyView?.call(reply) ?? _cachedAssistantMessage(context, reply, ctrl),
+              ...trailing,
             ],
           ),
         ),
-      );
+      ),
+    );
+
+    if (!isLatest) {
+      final cached = _turnCache[turn.id];
+      if (cached != null && cached.user == turn.user && listEquals(cached.replies, turn.replies)) {
+        return cached.widget;
+      }
+
+      final built = turnView(bottom: 20);
       _turnCache[turn.id] = (
         user: turn.user,
         replies: List<AIMessage>.of(turn.replies),
@@ -545,34 +577,22 @@ class _MessageListState extends State<MessageList> {
       return built;
     }
 
-    final lastReply = turn.replies.where((reply) => reply.hasVisibleContent).lastOrNull;
-    Widget column = KeyedSubtree(
-      key: key,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          if (turn.user case final userMsg?)
-            _cachedUserMessage(context, userMsg, isPending: turn.isPending),
-          for (final reply in turn.replies)
-            if (reply.hasVisibleContent)
-              _cachedAssistantMessage(
-                context,
-                reply,
-                ctrl,
-                isLatest: widget.replyActionsBuilder != null && reply == lastReply,
-                regenerates:
-                    widget.actions.contains(MessageListAction.regenerate) &&
-                    !isAnswering &&
-                    ctrl.canSend &&
-                    _asksAgain(turn.user) &&
-                    reply == lastReply,
-              ),
-          if (showThinkingIndicator) const AITypingIndicatorView(),
-          ?footer,
-        ],
+    final lastReply = turn.replies.where((reply) => replyShows(reply, widget.ui)).lastOrNull;
+    var column = turnView(
+      bottom: 0,
+      replyView: (reply) => _cachedAssistantMessage(
+        context,
+        reply,
+        ctrl,
+        isLatest: widget.replyActionsBuilder != null && reply == lastReply,
+        regenerates:
+            widget.actions.contains(MessageListAction.regenerate) &&
+            !isAnswering &&
+            ctrl.canSend &&
+            _asksAgain(turn.user) &&
+            reply == lastReply,
       ),
+      trailing: [if (showThinkingIndicator) const AITypingIndicatorView(), ?footer],
     );
 
     if (minLatestHeight > 0) {
@@ -662,7 +682,7 @@ class _MessageListState extends State<MessageList> {
     }
 
     final latestTurn = turns.last;
-    final latestHasVisibleAssistant = latestTurn.replies.any((r) => r.hasVisibleContent);
+    final latestHasVisibleAssistant = latestTurn.replies.any((r) => replyShows(r, widget.ui));
     final showThinking = status.isAnswering && !latestHasVisibleAssistant && widget.footer == null;
 
     final anchorIndex = turns.indexWhere((t) => t.id == _anchorTurnId);
@@ -762,10 +782,17 @@ class _MessageListState extends State<MessageList> {
                 valueListenable: _endInView,
                 builder: (context, endInView, _) {
                   if (endInView) return const SizedBox.shrink();
+                  // Padding beyond the default 16 clears something laid over the list, which the
+                  // button keeps clear of too.
+                  final extraPadding = math.max<double>(0, widget.padding.bottom - 16);
+                  final gap =
+                      math.max<double>(16, MediaQuery.paddingOf(context).bottom) + extraPadding;
+                  const tapOverhang = 4.0; // (48 tap target - 40 circle) / 2
                   return Positioned(
-                    right: 16,
-                    bottom: math.max<double>(12, padding.bottom),
-                    child: _ScrollToEndButton(onPressed: _scrollToBottomAnimated),
+                    left: 0,
+                    right: 0,
+                    bottom: gap - tapOverhang,
+                    child: Center(child: _ScrollToEndButton(onPressed: _scrollToBottomAnimated)),
                   );
                 },
               ),
@@ -794,25 +821,42 @@ class _ScrollToEndButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ConversationTheme.of(context);
-    final colors = context.streamColorScheme;
-    final icons = context.streamIcons;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        boxShadow: context.streamBoxShadow.elevation2,
+    return StreamButton.icon(
+      icon: Icon(context.streamIcons.arrowDown),
+      tooltip: AITranslations.of(context).scrollToLatest,
+      style: StreamButtonStyle.secondary,
+      type: StreamButtonType.outline,
+      isFloating: true,
+      themeStyle: StreamButtonThemeStyle.from(
+        backgroundColor: theme.scrollButtonBackgroundColor,
+        foregroundColor: theme.scrollButtonIconColor,
+        borderColor: theme.scrollButtonBorderColor,
+        tapTargetSize: MaterialTapTargetSize.padded,
       ),
-      child: Material(
-        color: theme.scrollButtonBackgroundColor ?? colors.backgroundElevation1,
-        shape: CircleBorder(
-          side: BorderSide(color: theme.scrollButtonBorderColor ?? colors.borderDefault),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: IconButton(
-          tooltip: AITranslations.of(context).scrollToLatest,
-          onPressed: onPressed,
-          icon: Icon(icons.arrowDown, color: theme.scrollButtonIconColor ?? colors.textPrimary),
-        ),
-      ),
+      onPressed: onPressed,
     );
   }
+}
+
+/// Whether [reply] shows anything: content of its own, its text, steps, attachments or sources,
+/// or else the interactive UI it wrote: once [ui] draws it while it is being written, and when
+/// one of [ui]'s renderers reads it after.
+///
+/// [MessageList] leaves out a reply that shows nothing. A list of your own can do the same.
+bool replyShows(AIMessage reply, AIUIHost? ui) {
+  if (reply.role == MessageRole.user) return true;
+  if (reply.text.trim().isNotEmpty ||
+      reply.parts.any((part) => part.ui == null) ||
+      reply.attachments.isNotEmpty ||
+      reply.sources.isNotEmpty) {
+    return true;
+  }
+  final document = reply.parts.reversed.map((part) => part.ui).nonNulls.firstOrNull;
+  if (ui == null || document == null) return false;
+  // The thinking indicator stays until the reply's UI draws, while a finished reply's UI isn't
+  // built before its row is.
+  if (reply.isGenerating || document.isStreaming) {
+    return AIUIView(host: ui, document: document, messageId: reply.id).canShow;
+  }
+  return ui.canShow(document);
 }
