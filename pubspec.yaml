@@ -19,20 +19,6 @@ workspace:
   - packages/stream_agents_a2ui_conformance
   - packages/stream_agents_openui_conformance
 
-dependency_overrides:
-  # We occasionally pin stream_core_flutter to a git ref to iterate on it
-  # alongside this SDK between its releases.
-  #
-  # **Note:** Before publishing the stream_agents packages, this MUST be
-  # removed, here and in examples/, and the stream_core_flutter constraints in
-  # packages/ raised to a release with these changes. Overrides don't reach
-  # consumers, and nothing blocks the release.
-  stream_core_flutter:
-    git:
-      url: https://github.com/GetStream/stream-core-flutter.git
-      ref: f9ac2c8fd150d13e84d55e3169258faa1d4270d1
-      path: packages/stream_core_flutter
-
 dev_dependencies:
   melos: ^8.1.0
   # Parses package pubspec.yaml files in tool/check_boundaries.dart.
@@ -50,10 +36,16 @@ melos:
         # Not '^': Flutter doesn't follow semantic versioning.
         flutter: ">=3.44.0"
 
-      # The packages release together at one version, so they depend on each other at it.
+      # Dependency constraints synced into every package that declares them.
+      # The stream_agents packages release together at one version, so they depend on each other at it.
       dependencies:
         stream_agents_core: ^0.9.0
         stream_agents_ui: ^0.9.0
+        stream_core_flutter:
+          git:
+            url: https://github.com/GetStream/stream-core-flutter.git
+            ref: f9ac2c8fd150d13e84d55e3169258faa1d4270d1
+            path: packages/stream_core_flutter
 
   scripts:
     postclean:

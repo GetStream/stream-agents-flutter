@@ -34,7 +34,19 @@ dependencies:
   stream_agents_ui: ^0.9.0
   # Stream's design system: the theme tokens and the buttons, check boxes, fields, images and
   # sheets A2UI components are drawn with, so an app's component builders apply to them too.
-  stream_core_flutter: ^0.5.4
+  stream_core_flutter:
+    # The ignore below silences `invalid_dependency` because we occasionally
+    # pin stream_core_flutter to a git ref to iterate on it alongside this
+    # SDK between its releases.
+    #
+    # **Note:** Before publishing stream_agents_a2ui, this MUST be swapped
+    # back to a pub version constraint — git deps are not allowed on pub.dev
+    # and will block the release.
+    # ignore: invalid_dependency
+    git:
+      url: https://github.com/GetStream/stream-core-flutter.git
+      ref: f9ac2c8fd150d13e84d55e3169258faa1d4270d1
+      path: packages/stream_core_flutter
   # The annotation A2UIThemeData's copyWith, lerp and equality are generated from.
   theme_extensions_builder_annotation: ^7.1.0
   # Plays the videos agents place in their replies.

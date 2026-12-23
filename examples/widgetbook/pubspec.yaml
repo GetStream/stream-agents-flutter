@@ -25,11 +25,6 @@ dependency_overrides:
     path: ../../packages/stream_agents_ui
   stream_agents_core:
     path: ../../packages/stream_agents_core
-  stream_core_flutter:
-    git:
-      url: https://github.com/GetStream/stream-core-flutter.git
-      ref: f9ac2c8fd150d13e84d55e3169258faa1d4270d1
-      path: packages/stream_core_flutter
   # system_info2 4.2.0 (pulled transitively by stream_video 1.8.0) uses a 64-bit integer literal
   # (0x7fffffffffffffff) in memory_windows.dart that fails dart2js web compilation; 4.1.0 is clean.
   system_info2: 4.1.0

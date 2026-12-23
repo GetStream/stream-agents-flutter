@@ -1064,7 +1064,7 @@ packages:
     source: hosted
     version: "0.5.3"
   stream_core_flutter:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
       path: "packages/stream_core_flutter"
       ref: f9ac2c8fd150d13e84d55e3169258faa1d4270d1

@@ -94,4 +94,4 @@ jobs:
         uses: ./.github/actions/pana
         with:
           working_directory: packages/stream_agents_openui
-          min_score: 130 # 160, less 20 for the CI-only path dependency and a margin
+          min_score: 120 # 160, less 20 for the CI-only path dependency, 10 for the stream_core_flutter git pin and a margin
