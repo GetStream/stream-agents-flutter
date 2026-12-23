@@ -92,12 +92,22 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
   @override
   Future<AgentSession> openSocket() {
-    if (_openedSession case final session? when !_isOver(session)) {
-      // How opening the chat goes shows in [AgentSessionState.connection].
-      if (_connection is! SessionConnectionReady) _connect().ignore();
-      return Future<AgentSession>.syncValue(session);
-    }
-    return open();
+    final session = _usableSession;
+    if (session == null) return open();
+    _openLostChat();
+    return Future<AgentSession>.syncValue(session);
+  }
+
+  // The open session unless it has stopped, whatever its chat does.
+  AgentSession? get _usableSession => switch (_openedSession) {
+    final session? when !_isOver(session) => session,
+    _ => null,
+  };
+
+  // How it goes shows in [AgentSessionState.connection].
+  void _openLostChat() {
+    if (_closed || _usableSession == null || _connection is SessionConnectionReady) return;
+    _connect().ignore();
   }
 
   // The session that asked for what is answered. Making another would leave the conversation.
@@ -377,7 +387,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
     final stops = _stops;
     try {
-      final session = await openSocket();
+      final session = _usableSession ?? await open();
       _checkNotStopped(stops, question);
 
       final encoded = await Photos.trySources(question.attachments);
@@ -424,6 +434,9 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       if (!identical(_turn.lastRequest, question)) return;
       // Kept with its error, also when the conversation showed it meanwhile.
       if (!_closed) _turn = _turn.sendFailed(reportingFailure(error), pending: pending);
+    } finally {
+      // Only now, as a page read before the question is posted would take it off the screen.
+      _openLostChat();
     }
   }
 

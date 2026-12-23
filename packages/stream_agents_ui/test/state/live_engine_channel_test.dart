@@ -107,6 +107,39 @@ void main() {
     router.queryGate!.complete();
   });
 
+  test('a question asked with the channel lost stays on screen until the chat shows it', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+    // A reply missed meanwhile, which a page read before the question is posted ends with.
+    router
+      ..page = ['m1']
+      ..pageFromAgent = true
+      ..responseGate = Completer<void>();
+
+    final asking = live.engine.send(question);
+    await waitUntil(() => router.asked.isNotEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final (pending, status) = (live.state.pendingMessage.value, live.state.status.value);
+    router
+      ..page = ['m1', 'q1']
+      ..responseGate!.complete();
+    await asking;
+    await waitUntil(() => live.state.messages.value.isNotEmpty);
+
+    expect(pending?.text, question.text);
+    expect(status, const ThinkingStatusThinking());
+    expect(live.state.messages.value.last.id, 'q1');
+  });
+
+  test('a question that fails to send with the channel lost opens it again', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+    router.failResponses = 500;
+
+    await live.engine.send(question);
+    await waitUntil(() => live.state.connection.value is SessionConnectionReady);
+
+    expect(live.state.status.value, isA<ThinkingStatusError>());
+  });
+
   test('an approval given with the channel lost does not wait for it to open', () async {
     final (:live, :chat, :router) = await _losesItsChannelForNow(
       whileOpen: (chat) => chat.receive(
