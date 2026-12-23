@@ -155,7 +155,7 @@ Row(
   `createSession` attach to the session it made first, with
   `agents.sessions.attach(id, tools: tools, start: false)`: that keeps the conversation and a
   question not shown yet. An error trying again cannot help with (`canRetry` false on
-  `ThinkingStatusError`) is dismissed instead. A Retry tapped while one runs waits for it.
+  `ThinkingStatusError`) is dismissed instead.
 - `AgentSessionController.clearError` leaves a failure to open alone: it stays until `retry` or the
   next question opens the session again. A banner of your own offers Retry for a
   `SessionConnectionFailed`, and Dismiss only for a `ThinkingStatusError`.

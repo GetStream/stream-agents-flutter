@@ -8,6 +8,7 @@ import 'package:flutter_assistant/trip_components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 
+// The only fake of Stream Chat's server is the UI package's, which doesn't export its test support.
 import '../../../packages/stream_agents_ui/test/support/fake_stream_chat.dart';
 import 'support/fake_router.dart';
 import 'support/fake_sessions.dart';

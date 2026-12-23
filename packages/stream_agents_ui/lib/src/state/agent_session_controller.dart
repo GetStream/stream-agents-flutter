@@ -276,13 +276,11 @@ final class AgentSessionController extends ChangeNotifier {
   /// messages.
   ///
   /// An error trying again cannot help with ([ThinkingStatusError.canRetry] false) is dismissed
-  /// instead. A call while a retry runs waits for that retry.
+  /// instead.
   Future<void> retry() {
     if (_closed || _disposed) return Future<void>.value();
-    return _retrying ??= _engine.retry().whenComplete(() => _retrying = null);
+    return _engine.retry();
   }
-
-  Future<void>? _retrying;
 
   /// Clears a failed send, taking back the question that could not be sent, the agent failing to
   /// answer, and a failed load of older messages.

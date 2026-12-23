@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/src/state/state.dart';
 
 import '../support/fake_router.dart';
+import '../support/fake_stream_chat.dart';
 import '../support/live_engine.dart';
 import '../support/session_controller.dart';
 
@@ -22,22 +24,89 @@ void main() {
     expect(router.createdBodies, hasLength(2));
   });
 
-  test('Retry called while one runs ends only once the first has', () async {
+  test('Retry twice at once sends a refused question once', () async {
     final (:router, :agents) = await startRouter();
+    router.failResponses = 500;
     final controller = sessionController(agents.chat);
-    await controller.open();
-    await stopSocketOf(controller, router);
-    final gate = router.socketGate = Completer<void>();
-    final ended = <String>[];
+    await controller.createResponse('Where is my order?');
+    router.failResponses = null;
 
-    final first = controller.retry().then((_) => ended.add('first'));
-    final second = controller.retry().then((_) => ended.add('second'));
-    await waitUntil(() => router.createdBodies.length == 2);
-    final endedMeanwhile = [...ended];
-    gate.complete();
-    await Future.wait([first, second]);
+    await Future.wait([controller.retry(), controller.retry()]);
 
-    expect(endedMeanwhile, isEmpty);
-    expect(ended, ['first', 'second']);
+    expect(questionsOf(router), ['Where is my order?']);
   });
+
+  test('Retry sends a question that failed while another Retry waits for the chat', () async {
+    final (:controller, :router) = await _losesItsChat();
+    final waiting = controller.retry();
+    router.failResponses = 500;
+    await controller.createResponse('Where is my order?');
+    router.failResponses = null;
+
+    await controller.retry();
+
+    expect(questionsOf(router), ['Where is my order?']);
+    router.queryGate!.complete();
+    await waiting;
+  });
+
+  test('Retry sends a question that was on its way as another Retry began', () async {
+    final (:controller, :router) = await _losesItsChat();
+    final refused = router.responseGate = Completer<void>();
+    final asking = controller.createResponse('Where is my order?');
+    await waitUntil(() => router.asked.isNotEmpty);
+    final waiting = controller.retry();
+    refused.completeError('refused');
+    await asking;
+    router.responseGate = null;
+
+    await controller.retry();
+
+    expect(questionsOf(router), ['Where is my order?', 'Where is my order?']);
+    router.queryGate!.complete();
+    await waiting;
+  });
+
+  test('Retry sends a question that failed after an earlier Retry was stopped', () async {
+    final (:router, :agents) = await startRouter();
+    router.failResponses = 500;
+    final controller = sessionController(agents.chat);
+    await controller.createResponse('Where is my order?');
+    final posted = router.responseGate = Completer<void>();
+    router.failResponses = null;
+    final stopped = controller.retry();
+    await waitUntil(() => router.asked.isNotEmpty);
+    await controller.interrupt();
+    router
+      ..responseGate = null
+      ..failResponses = 500;
+    await controller.createResponse('And my refund?');
+    router.failResponses = null;
+
+    await controller.retry();
+
+    expect(questionsOf(router), ['Where is my order?', 'And my refund?']);
+    posted.complete();
+    await stopped;
+  });
+}
+
+// An open conversation whose chat Stream refused, and doesn't answer about until the router's
+// `queryGate` completes.
+Future<({AgentSessionController controller, FakeTestRouter router})> _losesItsChat() async {
+  final (:router, :agents) = await startRouter();
+  final chat = await keepConversation(
+    router,
+    agents,
+    answersNext: const [ChatAnswer.refuse(code: 43, status: 401)],
+  );
+  final controller = sessionController(agents.chat);
+  await controller.open();
+  chat.server.drop();
+  await waitUntil(
+    () => controller.connection.value is SessionConnectionFailed,
+    timeout: const Duration(seconds: 15),
+  );
+  router.queryGate = Completer<void>();
+  return (controller: controller, router: router);
 }
