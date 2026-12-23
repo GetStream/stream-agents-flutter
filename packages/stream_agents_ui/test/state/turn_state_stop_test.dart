@@ -79,4 +79,13 @@ void main() {
   test('closing takes back a pending question', () {
     expect(postedAfter(null).closed().pending, isNull);
   });
+
+  test('an agent told to stop still counts as idle when messages arrive', () {
+    final messages = [asking('q1')];
+    final stopped = postedAfter(
+      null,
+    ).changed(ConversationState.responding).stopped().routerStopped(const []);
+
+    expect(stopped.received(messages).status(messages), const ThinkingStatusIdle());
+  });
 }

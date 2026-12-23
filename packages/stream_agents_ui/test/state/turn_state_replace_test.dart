@@ -94,4 +94,12 @@ void main() {
 
     expect(turn.status(const []), const ThinkingStatusThinking());
   });
+
+  test('a question that failed to send does not wait for a reply in another conversation', () {
+    final failed = postedAfter(null).sendFailed(sendError, pending: pendingQuestion);
+
+    final turn = failed.carriedInto(sameConversation: false);
+
+    expect(turn.status(const []), ThinkingStatusError(message: sendError.message));
+  });
 }

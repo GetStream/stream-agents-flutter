@@ -58,4 +58,10 @@ void main() {
   test('a question whose photos could not be read is not unsent', () {
     expect(askedAfter(null).photosUnreadable(const [], photosError).unsent, isNull);
   });
+
+  test('trying again clears the error of older messages that failed to load', () {
+    final failed = const AgentSessionTurnState().loadOlderFailed(loadOlderError);
+
+    expect(failed.retried().next.loadOlderError, isNull);
+  });
 }

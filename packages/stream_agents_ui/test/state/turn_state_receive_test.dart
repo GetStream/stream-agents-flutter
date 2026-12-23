@@ -108,4 +108,22 @@ void main() {
 
     expect(turn.status(const []), const ThinkingStatusThinking());
   });
+
+  test('a question that failed to send keeps its error when messages arrive', () {
+    final failed = postedAfter(null).sendFailed(sendError, pending: pendingQuestion);
+
+    expect(failed.received([asking('q1')]).sendError, sendError);
+  });
+
+  test('the agent failing to answer keeps its error when messages arrive', () {
+    final failed = postedAfter(null).couldNotAnswer(agentFailure);
+
+    expect(failed.received([asking('q1')]).agentFailure, agentFailure);
+  });
+
+  test('the agent failing to answer keeps its error once the agent goes quiet', () {
+    final failed = postedAfter(null).couldNotAnswer(agentFailure);
+
+    expect(failed.changed(ConversationState.idle).agentFailure, agentFailure);
+  });
 }

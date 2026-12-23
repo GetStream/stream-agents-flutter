@@ -119,4 +119,8 @@ void main() {
 
     expect(failed.stopped().sendError, sendError);
   });
+
+  test('a question stays pending when older messages fail to load', () {
+    expect(postedAfter(null).loadOlderFailed(loadOlderError).pending, pendingQuestion);
+  });
 }
