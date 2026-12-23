@@ -150,6 +150,7 @@ void main() {
     final surface = await pumpSurface(tester, messages: [_titled('plan', catalogId: 'unknown')]);
 
     expect(surface.errors.single.code, A2UIErrorCode.catalogNotFound);
+    expect(surface.errors.single.surfaceId, 'plan');
     expect(find.text('plan'), findsNothing);
   });
 

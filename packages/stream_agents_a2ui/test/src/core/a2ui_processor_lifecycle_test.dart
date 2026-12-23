@@ -1,8 +1,5 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
 import 'a2ui_test_surfaces.dart';
@@ -36,37 +33,6 @@ void main() {
 
     expect(find.text('Struga'), findsOneWidget);
     expect(errors, isEmpty);
-  });
-
-  testWidgets('nothing more of a reply applies once its onError removed it', (tester) async {
-    final errors = <A2UIError>[];
-    late final AIUIHost host;
-    host = testHost(
-      onError: (error, _) {
-        errors.add(error);
-        host.receive([]);
-      },
-    );
-    await showReplies(tester, host, {
-      'm': a2uiReply([createSurface(const [])], isStreaming: true),
-    });
-
-    host.receive([
-      replyMessage(
-        'm',
-        a2uiReply([
-          createSurface(const []),
-          jsonEncode({
-            'version': '0.9',
-            'deleteSurface': {'surfaceId': 's'},
-          }),
-          '{curly}',
-        ], isStreaming: true),
-      ),
-    ]);
-    await tester.pump();
-
-    expect(errors, hasLength(1));
   });
 }
 

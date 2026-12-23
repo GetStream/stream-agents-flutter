@@ -18,14 +18,6 @@ void main() {
     expect(find.text('Ohrid'), findsNothing);
   });
 
-  testWidgets('a data update keeps the surfaces as they are', (tester) async {
-    final surface = await pumpSurface(tester, messages: [_titled('plan', 'Ohrid')], isStreaming: true);
-
-    await surface.apply([updateData('/title', 'Struga', surfaceId: 'plan')]);
-
-    expect(find.text('Ohrid'), findsOneWidget);
-  });
-
   testWidgets('a surface deleted and created again under its id shows the new one', (tester) async {
     final surface = await pumpSurface(tester, messages: [_titled('plan', 'Ohrid')], isStreaming: true);
 

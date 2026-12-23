@@ -25,12 +25,30 @@ void main() {
       final messages = (fixture['messages']! as List<Object?>).cast<String>();
 
       final shown = await _shown(tester, input);
-      final expected = await _shown(tester, messages.join('\n'));
+      final expected = await _shown(tester, messages.map(_plain).join('\n'));
 
       expect(shown.texts, expected.texts);
       expect(shown.errors, expected.errors);
     });
   }
+}
+
+// [message] on one line, with no brace, quote or backslash inside its strings
+// but as a Unicode escape, so reading it doesn't depend on how those are read.
+String _plain(String message) {
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(message);
+  } on FormatException {
+    return message;
+  }
+  return jsonEncode(decoded).replaceAllMapped(RegExp(r'"((?:[^"\\]|\\.)*)"'), (string) {
+    final text = string[1]!.replaceAllMapped(RegExp(r'\\["\\]|[{}]'), (match) {
+      final unit = match[0]!.codeUnits.last;
+      return '\\u${unit.toRadixString(16).padLeft(4, '0')}';
+    });
+    return '"$text"';
+  });
 }
 
 // What a reply still being written of [content] shows and reports.

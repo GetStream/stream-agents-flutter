@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
@@ -184,6 +185,35 @@ void main() {
     await tester.tap(find.text('Kaneo'));
 
     expect(harness.actions.single.label, 'Select place');
+  });
+
+  testWidgets("a button whose text's path can't be read is labeled with its event's name, and the path is reported", (
+    tester,
+  ) async {
+    final harness = await _pumpButton(
+      tester,
+      [
+        {
+          'id': 'root',
+          'component': 'Button',
+          'child': 'label',
+          'action': {
+            'event': {'name': 'go_on'},
+          },
+        },
+        {
+          'id': 'label',
+          'component': 'Text',
+          'text': {'@path': '/title/~2'},
+        },
+      ],
+      data: {'title': 'Ohrid'},
+    );
+
+    await tester.tap(find.byType(GestureDetector).first);
+
+    expect(harness.actions.single.label, 'Go on');
+    expect(harness.errors.single.$1.code, A2UIErrorCode.dataError);
   });
 
   testWidgets("a button with empty text is labeled with its event's name in words", (tester) async {
