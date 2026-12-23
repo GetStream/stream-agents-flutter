@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use_from_same_package, tested until they go in 1.0.0.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -78,6 +79,26 @@ void main() {
     await controller.regenerate(controller.messages.value.last);
 
     expect(questionsOf(router), ['Where is my order?', 'Where is my order?']);
+  });
+
+  test('canSend is true until closed', () async {
+    final (router: _, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+    final before = controller.canSend;
+
+    await controller.close();
+
+    expect(before, isTrue);
+    expect(controller.canSend, isFalse);
+  });
+
+  test('send asks the agent', () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+
+    await controller.send('Where is my order?');
+
+    expect(questionsOf(router), ['Where is my order?']);
   });
 }
 

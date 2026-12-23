@@ -317,4 +317,15 @@ void main() {
 
     expect(live.state.status.value, const ThinkingStatusIdle());
   });
+
+  test('closing keeps the id of the session, no longer connected', () async {
+    final (router: _, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    await engine.open();
+
+    await engine.close(null);
+
+    expect(state.activeSessionId.value, 's1');
+    expect(state.isConnected.value, isFalse);
+  });
 }

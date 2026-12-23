@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use_from_same_package, tested until they go in 1.0.0.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -9,6 +10,8 @@ import 'package:stream_agents_ui/src/state/state.dart';
 
 import '../support/fake_chat.dart';
 import '../support/fake_router.dart';
+import '../support/live_engine.dart';
+import '../support/session_controller.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -94,6 +97,16 @@ void main() {
     expect(controller.pendingMessage.value?.text, 'And my refund?');
     expect(controller.status.value, const ThinkingStatusThinking());
     second.gate.complete();
+  });
+
+  test('stop ends the wait for a reply', () async {
+    final (router: _, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+    await controller.createResponse('Where is my order?');
+
+    await controller.stop();
+
+    expect(controller.status.value, const ThinkingStatusIdle());
   });
 }
 

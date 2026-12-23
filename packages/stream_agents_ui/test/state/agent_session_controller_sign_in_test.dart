@@ -90,6 +90,15 @@ void main() {
 
     expect(asked, ['Please try connecting Linear again.']);
   });
+
+  test('authorizeTool opens the sign-in page the reply shows', () async {
+    final (:controller, :opened, asked: _) = _signInPreview();
+
+    // ignore: deprecated_member_use_from_same_package, tested until it goes in 1.0.0.
+    await controller.authorizeTool(_shownCall(controller, 'waiting'));
+
+    expect(opened, [_page]);
+  });
 }
 
 const _page = 'https://auth.example/linear';

@@ -98,6 +98,7 @@ void main() {
     await expectLater(engine.open(), throwsA(isA<RouterException>()));
 
     expect(state.connection.value, isA<SessionConnectionFailed>());
+    expect(state.error.value, isA<RouterException>());
   });
 
   test('a bug in createSession fails to open and is reported', () async {
@@ -151,5 +152,35 @@ void main() {
     await waitUntil(() => !state.isReconnecting.value);
 
     expect(state.connection.value, const SessionConnectionReady());
+  });
+
+  test('isOpening is true while the history shows and the socket still opens', () async {
+    final (:router, :agents) = await startRouter();
+    await keepConversation(router, agents);
+    router
+      ..page = ['m1']
+      ..socketGate = Completer<void>();
+    final (:engine, :state, returned: _) = liveEngine(
+      () => agents.sessions.attach('s1', start: false),
+    );
+    final before = state.isOpening.value;
+
+    final opening = engine.open();
+    await waitUntil(() => state.messages.value.isNotEmpty);
+    final meanwhile = state.isOpening.value;
+    router.socketGate!.complete();
+    await opening;
+
+    expect((before, meanwhile, state.isOpening.value), (false, true, false));
+  });
+
+  test('opening sets the id of the session and whether it is connected', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+
+    await engine.open();
+
+    expect(state.activeSessionId.value, 's1');
+    expect(state.isConnected.value, isTrue);
   });
 }

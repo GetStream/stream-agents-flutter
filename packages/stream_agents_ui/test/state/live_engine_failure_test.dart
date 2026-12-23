@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use_from_same_package, tested until they go in 1.0.0.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 
 import '../support/fake_router.dart';
 import '../support/live_engine.dart';
+import '../support/turn_state.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -132,6 +134,45 @@ void main() {
 
     expect(state.connection.value, const SessionConnectionReady());
     expect(state.isReconnecting.value, isFalse);
+  });
+
+  test('error is the agent failing to answer while its skills still run', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    await engine.send(question);
+    router.latestSocket
+      ..send({'type': 'delegated', 'turn_id': 't1', 'task_id': 'k1', 'skill': 'web_search'})
+      ..send({'type': 'error', 'turn_id': 't1', 'context': 'llm', 'error': 'provider 500'});
+
+    await waitUntil(() => state.error.value != null);
+
+    expect(state.error.value, isA<ReportedException>());
+    expect(
+      state.status.value,
+      const ThinkingStatusThinking(skills: ['web_search'], isWorking: true),
+    );
+  });
+
+  test('activity is an error once the agent failed to answer', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    await engine.send(question);
+
+    router.latestSocket.send({'type': 'error', 'context': 'llm', 'error': 'provider 500'});
+    await waitUntil(() => state.error.value != null);
+
+    expect(state.activity.value?.state, AIAgentActivityState.error);
+  });
+
+  test("error is why the session's socket stopped for good", () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    final session = await engine.open();
+
+    await stopSocket(router, state);
+    await pumpEventQueue();
+
+    expect(state.error.value, allOf(isNotNull, same(session.failure.value)));
   });
 }
 

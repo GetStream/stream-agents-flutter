@@ -171,10 +171,13 @@ void main() {
     router.failResponses = 500;
     final (:engine, :state, :returned) = liveEngine(agents.chat);
     await engine.send(question);
+    final failed = state.error.value;
 
     engine.clearError();
 
     expect(state.pendingMessage.value, isNull);
     expect(returned, isEmpty);
+    expect(failed, isA<RouterException>());
+    expect(state.error.value, isNull);
   });
 }

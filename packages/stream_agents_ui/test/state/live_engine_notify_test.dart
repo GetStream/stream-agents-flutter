@@ -78,4 +78,19 @@ void main() {
 
     expect(statuses, [const ThinkingStatusThinking()]);
   });
+
+  test('what listens to the connection reads the session as connected once ready', () async {
+    final (router: _, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    final read = <(bool, String?)>[];
+    state.connection.addListener(() {
+      if (state.connection.value is SessionConnectionReady) {
+        read.add((state.isConnected.value, state.activeSessionId.value));
+      }
+    });
+
+    await engine.open();
+
+    expect(read, [(true, 's1')]);
+  });
 }

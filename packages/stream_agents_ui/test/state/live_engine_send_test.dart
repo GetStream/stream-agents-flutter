@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use_from_same_package, tested until they go in 1.0.0.
 import 'dart:async';
 import 'dart:io';
 
@@ -86,6 +87,13 @@ void main() {
       state.status.value,
       const ThinkingStatusThinking(skills: ['web_search'], isWorking: true),
     );
+    expect(
+      state.activity.value,
+      const AIAgentActivity(
+        state: AIAgentActivityState.checkingExternalSources,
+        skills: ['web_search'],
+      ),
+    );
   });
 
   test('a question the router refuses stays pending with its error', () async {
@@ -150,5 +158,14 @@ void main() {
       state.status.value,
       isA<ThinkingStatusError>().having((status) => status.canRetry, 'canRetry', isFalse),
     );
+  });
+
+  test('activity is thinking while a reply is written', () async {
+    final (:router, :agents) = await startRouter();
+    final live = liveEngine(agents.chat);
+
+    await streamReply(router, live);
+
+    expect(live.state.activity.value?.state, AIAgentActivityState.thinking);
   });
 }

@@ -1,7 +1,9 @@
+// ignore_for_file: deprecated_member_use_from_same_package, tested until they go in 1.0.0.
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
 import '../support/fake_router.dart';
@@ -22,7 +24,6 @@ void main() {
     controller.connection.addListener(() => states.add(controller.connection.value));
     final queries = router.queried.length;
 
-    // ignore: deprecated_member_use_from_same_package, kept until 1.0.0.
     await controller.retryOpen();
 
     expect(states, isEmpty);
@@ -104,6 +105,28 @@ void main() {
     expect(questionsOf(router), ['Where is my order?', 'And my refund?']);
     posted.complete();
     await stopped;
+  });
+
+  test('retryOpen opens again after a failure to open', () async {
+    final (:router, :agents) = await startRouter();
+    router.failGet = true;
+    final controller = sessionController(() => agents.sessions.attach('s1', start: false));
+    await expectLater(controller.open(), throwsA(isA<RouterException>()));
+    router.failGet = false;
+
+    await controller.retryOpen();
+
+    expect(controller.connection.value, const SessionConnectionReady());
+  });
+
+  test('retryOpen shows another failure to open in error rather than throwing', () async {
+    final controller = sessionController(
+      () async => throw const RouterException(503, 'unavailable'),
+    );
+
+    await controller.retryOpen();
+
+    expect(controller.error.value, isA<RouterException>());
   });
 }
 
