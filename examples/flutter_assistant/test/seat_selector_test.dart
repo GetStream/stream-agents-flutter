@@ -121,11 +121,13 @@ void main() {
       return result!;
     }
 
-    /// Lets the HTTP client the cards' requests went out on drop its idle connection, which
-    /// it does after 15 seconds.
+    /// Closes the HTTP client the cards' requests went out on, which would otherwise start a
+    /// timer to drop its connection once a late answer is in, and lets a request still
+    /// unanswered give up, which it does after 30 seconds.
     Future<void> finish(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 16));
+      sessions.agents.close();
+      await tester.pump(const Duration(seconds: 31));
     }
 
     bool brought() => sessions.routes.contains(_tools);
