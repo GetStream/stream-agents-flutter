@@ -24,11 +24,19 @@
 - `VoiceControls.startLabel`, `VoiceCaptions.userLabel` and `VoiceCaptions.agentLabel` are nullable
   and default to the translations.
 - `VoiceCaptions.textStyle` and `speakerStyle` are laid over the theme's and the default style, rather than replacing them: one that sets only a size keeps the color.
+- `VoiceView.uiBuilder` is removed: `VoiceView(ui:)` draws the latest turn's UI with an
+  `AIUIHost`, or draw it yourself from `VoiceController.liveUITurn` with an `AIUIView`.
+- A turn whose `TurnUI` names no `format` shows no UI, rather than OpenUI.
+- `stream_agents_ui`, which this package re-exports, no longer depends on `stream_chat`:
+  `agents.useChat(client)` and `AIMessage.message` are removed, `SessionChat` and
+  `LiveReasoning` are no longer exported, and `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`.
+  See `stream_agents_ui`'s changelog to migrate.
 
 ✅ Added
 
 - Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
   `SessionOptions.tools`.
+- `VoiceView(ui:)`: an `AIUIHost` draws the interactive UI of the agent's latest turn on a call.
 - `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.

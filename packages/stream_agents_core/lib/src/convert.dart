@@ -96,8 +96,7 @@ api.CreateSessionRequest createRequestOf(
   tools: !(watch ?? options.watch) || options.tools.isEmpty
       ? null
       : [for (final tool in options.tools) sessionToolOf(tool)],
-  // The router keeps it as a 32-bit integer, so a longer time is the longest one holds, as
-  // Kotlin and Swift send.
+  // The router keeps it as a 32-bit integer, so a longer time is sent as the longest one holds.
   toolTimeoutMs: _millis(options.toolTimeout)?.clamp(-0x80000000, 0x7FFFFFFF),
   returnUrl: _set(options.returnUrl),
   // The router keeps a device's memories under the user in its token, so a device sends no user id.

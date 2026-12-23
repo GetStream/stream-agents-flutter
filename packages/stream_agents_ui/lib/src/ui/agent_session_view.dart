@@ -15,11 +15,11 @@ import 'ai_markdown_image_loading.dart';
 import 'ai_reply_actions_view.dart';
 import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
-import 'assistant_message_item.dart';
 import 'code_block_view.dart';
 import 'composer_attach_button.dart';
 import 'conversation_theme.dart';
 import 'floating_composer.dart';
+import 'generative_ui/ai_ui_host.dart';
 import 'message_composer.dart';
 import 'message_composer_props.dart';
 import 'message_list.dart';
@@ -35,7 +35,7 @@ import 'tool_calls_panel.dart';
 ///
 /// Handles initial connection loading, full-screen connection failure and offline banners,
 /// reconnecting status banners, quick-reply suggestion chips or a [SuggestionCardDeck], live
-/// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [uiBuilder],
+/// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [ui],
 /// custom code fences via [fenceBuilder], the composer's attach menu and dictation, and a slot for
 /// the app's own widget in the composer's field — working out of the box inside any plain
 /// [MaterialApp].
@@ -75,7 +75,7 @@ class AgentSessionView extends StatelessWidget {
     this.enableAttachments = true,
     this.onPickAttachments,
     this.enableVoiceDictation = true,
-    this.uiBuilder,
+    this.ui,
     this.fenceBuilder,
     this.mathBuilder,
     this.codeHighlighter,
@@ -173,7 +173,9 @@ class AgentSessionView extends StatelessWidget {
   /// Optional custom message list replacing the default [MessageList].
   ///
   /// It fills the conversation's area, under the floating composer, and keeps clear of it with
-  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself.
+  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself. With [ui], it passes
+  /// the conversation's messages to [AIUIHost.receive] each time they change, as [MessageList]
+  /// does.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? messageListBuilder;
 
   /// Optional custom composer replacing the default [MessageComposer].
@@ -205,8 +207,9 @@ class AgentSessionView extends StatelessWidget {
   /// [MessageComposer.enableVoiceDictation]. Defaults to `true`.
   final bool enableVoiceDictation;
 
-  /// Optional format-agnostic Generative UI builder forwarded to [MessageList].
-  final AIUIBuilder? uiBuilder;
+  /// Optional host that draws replies' interactive UI with its renderers, forwarded to
+  /// [MessageList].
+  final AIUIHost? ui;
 
   /// Optional custom code-fence builder (e.g. charts) forwarded to [MessageList].
   final CodeFenceBuilder? fenceBuilder;
@@ -268,7 +271,7 @@ class AgentSessionView extends StatelessWidget {
   // Whether the session is opening with nothing in it and nothing sent yet, so the connecting view
   // shows in the conversation's place. A question stopped while it waited keeps the composer.
   bool _isConnecting(AgentSessionController ctrl) =>
-      (ctrl.isOpening.value || ctrl.isStartingSession) &&
+      ctrl.isStartingSession &&
       ctrl.messages.value.isEmpty &&
       ctrl.pendingMessage.value == null &&
       !ctrl.hasSent &&
@@ -309,7 +312,7 @@ class AgentSessionView extends StatelessWidget {
             controller: controller,
             builder: (context, snapshot, _) => footerBuilder!(context, snapshot),
           )
-        : _DefaultConversationFooter(controller: controller, showToolCalls: showToolCalls);
+        : _DefaultConversationFooter(controller: controller, showToolCalls: showToolCalls, ui: ui);
 
     final Widget messageList = messageListBuilder != null
         ? AgentSessionBuilder(
@@ -318,7 +321,7 @@ class AgentSessionView extends StatelessWidget {
           )
         : MessageList(
             controller: controller,
-            uiBuilder: uiBuilder,
+            ui: ui,
             fenceBuilder: fenceBuilder,
             mathBuilder: mathBuilder,
             codeHighlighter: codeHighlighter,
@@ -710,10 +713,15 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
 }
 
 class _DefaultConversationFooter extends StatelessWidget {
-  const _DefaultConversationFooter({required this.controller, required this.showToolCalls});
+  const _DefaultConversationFooter({
+    required this.controller,
+    required this.showToolCalls,
+    required this.ui,
+  });
 
   final AgentSessionController controller;
   final bool showToolCalls;
+  final AIUIHost? ui;
 
   @override
   Widget build(BuildContext context) {
@@ -798,7 +806,7 @@ class _DefaultConversationFooter extends StatelessWidget {
     for (var i = messages.length - 1; i >= 0; i--) {
       final msg = messages[i];
       if (msg.role == MessageRole.user) return false;
-      if (msg.hasVisibleContent) return true;
+      if (replyShows(msg, ui)) return true;
     }
     return false;
   }
