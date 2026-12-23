@@ -45,7 +45,7 @@ void main() {
   test('a question asked into a kept conversation clears once its channel shows it', () async {
     final (:router, :agents) = await _startRouter();
     router.conversationId = 'messaging:agent-s1';
-    final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+    final chat = await FakeChat.use(agents, router, cid: 'messaging:agent-s1');
     addTearDown(chat.dispose);
     final controller = await _openController(agents);
     await controller.createResponse('Where is my order?');
@@ -89,11 +89,11 @@ void main() {
       payload: {'seat': 'A1'},
     );
 
-    await controller.sendUIAction(action);
+    await controller.createResponse(action.label, uiAction: action.json);
 
     expect(
       router.asked.single,
-      allOf(containsPair('text', 'Pick seat A1'), containsPair('ui_action', action.toJson())),
+      allOf(containsPair('text', 'Pick seat A1'), containsPair('ui_action', action.json)),
     );
   });
 
@@ -199,7 +199,7 @@ final _reply = AIMessage(id: 'r1', role: MessageRole.assistant, text: 'It arrive
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter() async {
   final router = await FakeTestRouter.start();
   addTearDown(router.close);
-  final agents = StreamAgents(url: router.url, customerId: 'acme')
+  final agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
     ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
   addTearDown(agents.close);
   return (router: router, agents: agents);

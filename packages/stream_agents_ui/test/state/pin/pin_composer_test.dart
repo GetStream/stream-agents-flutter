@@ -106,7 +106,7 @@ void main() {
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter() async {
   final router = await FakeTestRouter.start();
   addTearDown(router.close);
-  final agents = StreamAgents(url: router.url, customerId: 'acme')
+  final agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
     ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
   addTearDown(agents.close);
   return (router: router, agents: agents);
@@ -133,6 +133,6 @@ Future<void> _refusingQuestions(FakeTestRouter router, StreamAgents agents) asyn
   router
     ..conversationId = 'messaging:agent-s1'
     ..failResponses = 500;
-  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  final chat = await FakeChat.use(agents, router, cid: 'messaging:agent-s1');
   addTearDown(chat.dispose);
 }

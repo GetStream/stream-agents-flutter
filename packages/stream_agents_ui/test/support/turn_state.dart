@@ -29,12 +29,15 @@ const loadOlderError = ConfigurationException('the older messages could not be l
 /// Why the agent failed to answer.
 final agentFailure = ReportedException(context: 'llm', message: 'provider 500');
 
-/// [question] asked with [anchor] the newest message, and still waiting for the session.
-AgentSessionTurnState askedAfter(String? anchor) =>
-    const AgentSessionTurnState().asked(question, pending: pendingQuestion, anchor: anchor);
+/// [question] asked with [newest] the newest message, and still waiting for the session.
+AgentSessionTurnState askedAfter(String? newest) => const AgentSessionTurnState().asked(
+  question,
+  pending: pendingQuestion,
+  messages: [if (newest != null) reply(newest)],
+);
 
-/// [question] asked with [anchor] the newest message, and on its way to the agent.
-AgentSessionTurnState postedAfter(String? anchor) => askedAfter(anchor).posted();
+/// [question] asked with [newest] the newest message, and on its way to the agent.
+AgentSessionTurnState postedAfter(String? newest) => askedAfter(newest).posted();
 
 /// A message of the person's.
 AIMessage asking(String id) => AIMessage(id: id, role: MessageRole.user, text: 'Q');

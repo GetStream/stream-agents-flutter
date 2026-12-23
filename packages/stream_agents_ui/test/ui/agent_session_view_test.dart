@@ -13,6 +13,7 @@ import 'package:stream_core_flutter/core.dart' show StreamIconData;
 
 import '../support/fake_chat.dart';
 import '../support/fake_router.dart';
+import '../support/fake_stream_chat.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -28,7 +29,7 @@ void main() {
 
         await tester.runAsync(() async {
           router = await FakeTestRouter.start();
-          agents = StreamAgents(url: router.url, customerId: 'acme')
+          agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
             ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
           controller = AgentSessionController.create(createSession: agents.chat);
           await controller.open();
@@ -661,7 +662,7 @@ void main() {
 
       await tester.runAsync(() async {
         router = await FakeTestRouter.start();
-        agents = StreamAgents(url: router.url, customerId: 'acme')
+        agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
           ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
         controller = AgentSessionController.create(createSession: agents.chat);
         await controller.open();
@@ -742,7 +743,7 @@ void main() {
 
       await tester.runAsync(() async {
         router = await FakeTestRouter.start();
-        agents = StreamAgents(url: router.url, customerId: 'acme')
+        agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
           ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
         controller = AgentSessionController.create(createSession: agents.chat);
         await controller.open();
@@ -804,7 +805,7 @@ void main() {
 
     setUp(() async {
       router = await FakeTestRouter.start();
-      agents = StreamAgents(url: router.url, customerId: 'acme')
+      agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
         ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
     });
 
@@ -949,7 +950,7 @@ void main() {
         ..page = ['m1'];
       late AgentSessionController controller;
       await tester.runAsync(() async {
-        final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s9');
+        final chat = await FakeChat.use(agents, router, cid: 'messaging:agent-s9');
         addTearDown(() => tester.runAsync(chat.dispose));
         controller = AgentSessionController.create(
           createSession: () => agents.sessions.attach('s9', start: false),
@@ -1107,6 +1108,55 @@ void main() {
       secondSession.complete();
       await pumpUntil(tester, () => controller.connection.value == const SessionConnectionReady());
       await dispose(tester, controller);
+    });
+
+    testWidgets('Retry on a chat lost after the session opened keeps the composer', (tester) async {
+      late FakeStreamChat chat;
+      late StreamAgents keyed;
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        chat = await FakeStreamChat.start(
+          page: [],
+          answers: [ChatAnswer.connect, const ChatAnswer.refuse(code: 43, status: 401)],
+        );
+        router.conversationId = 'messaging:c1';
+        keyed = StreamAgents(url: router.url, apiKey: 'key')
+          // ignore: invalid_use_of_internal_member
+          ..backend.chatUrl = chat.url
+          ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+        controller = AgentSessionController.create(createSession: keyed.chat);
+        await controller.open();
+      });
+      await show(tester, controller);
+      chat.drop();
+      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
+      await pumpUntil(tester, () => controller.error.value != null);
+      await tester.pump();
+      expect(find.text('Retry'), findsOneWidget);
+
+      // Answered late, so the chat is still opening again when the screen is checked.
+      chat.answerQueries((_) => (201, chatPage([]), const Duration(milliseconds: 300)));
+      late Future<void> retried;
+      await tester.runAsync(() async {
+        retried = controller.retry();
+        await Future<void>.delayed(Duration.zero);
+      });
+      await tester.pump();
+      // ignore: deprecated_member_use_from_same_package, the one read of the chat opening again.
+      expect(controller.isOpening.value, isTrue);
+      expect(controller.connection.value, const SessionConnectionReady());
+      expect(find.text('Connecting…'), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+
+      await tester.runAsync(() => retried);
+      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
+      expect(controller.error.value, isNull);
+      await dispose(tester, controller);
+      await tester.runAsync(() async {
+        await keyed.disconnect();
+        keyed.close();
+        await chat.close();
+      });
     });
   });
 }

@@ -135,10 +135,10 @@ _startKeptConversation() async {
   final router = await FakeTestRouter.start();
   addTearDown(router.close);
   router.conversationId = cid;
-  final agents = StreamAgents(url: router.url, customerId: 'acme')
+  final agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
     ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
   addTearDown(agents.close);
-  final chat = await FakeChat.use(agents, router.url, cid: cid);
+  final chat = await FakeChat.use(agents, router, cid: cid);
   addTearDown(chat.dispose);
   final controller = AgentSessionController.create(
     createSession: agents.chat,

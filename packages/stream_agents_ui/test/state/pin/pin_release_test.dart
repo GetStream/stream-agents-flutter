@@ -254,7 +254,7 @@ void main() {
   test('a channel message after dispose is ignored', () async {
     final (:router, :agents) = await _startRouter();
     router.conversationId = 'messaging:agent-s1';
-    final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+    final chat = await FakeChat.use(agents, router, cid: 'messaging:agent-s1');
     addTearDown(chat.dispose);
     final controller = AgentSessionController.create(createSession: agents.chat);
     await controller.open();
@@ -316,7 +316,7 @@ Iterable<Object?> _closeCommands(FakeTestRouter router) =>
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter() async {
   final router = await FakeTestRouter.start();
   addTearDown(router.close);
-  final agents = StreamAgents(url: router.url, customerId: 'acme')
+  final agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
     ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
   addTearDown(agents.close);
   return (router: router, agents: agents);
@@ -336,7 +336,7 @@ Future<AgentSessionController> _closedWhileTheChannelOpens(
   router
     ..conversationId = 'messaging:agent-s1'
     ..queryGate = Completer<void>();
-  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  final chat = await FakeChat.use(agents, router, cid: 'messaging:agent-s1');
   addTearDown(chat.dispose);
   final controller = AgentSessionController.create(createSession: agents.chat);
   addTearDown(controller.dispose);

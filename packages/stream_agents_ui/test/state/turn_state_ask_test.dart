@@ -21,7 +21,7 @@ void main() {
   test('asking clears an earlier question that failed to send', () {
     final failed = postedAfter(null).sendFailed(sendError, pending: pendingQuestion);
 
-    final turn = failed.asked(question, pending: pendingQuestion, anchor: null);
+    final turn = failed.asked(question, pending: pendingQuestion, messages: const []);
 
     expect(turn.sendError, isNull);
   });
@@ -29,7 +29,7 @@ void main() {
   test('asking clears the photos of an earlier question that could not be read', () {
     final failed = askedAfter(null).photosUnreadable([photo], photosError);
 
-    final turn = failed.asked(question, pending: pendingQuestion, anchor: null);
+    final turn = failed.asked(question, pending: pendingQuestion, messages: const []);
 
     expect(turn.unreadablePhotos, isEmpty);
   });
@@ -37,7 +37,7 @@ void main() {
   test('asking clears the agent failing to answer', () {
     final failed = postedAfter(null).couldNotAnswer(agentFailure);
 
-    final turn = failed.asked(question, pending: pendingQuestion, anchor: null);
+    final turn = failed.asked(question, pending: pendingQuestion, messages: const []);
 
     expect(turn.agentFailure, isNull);
   });
@@ -45,7 +45,7 @@ void main() {
   test('asking clears older messages that failed to load', () {
     final failed = const AgentSessionTurnState().loadOlderFailed(loadOlderError);
 
-    final turn = failed.asked(question, pending: pendingQuestion, anchor: null);
+    final turn = failed.asked(question, pending: pendingQuestion, messages: const []);
 
     expect(turn.loadOlderError, isNull);
   });
@@ -54,7 +54,7 @@ void main() {
     final messages = [asking('q1'), reply('r1', isGenerating: true)];
     final stopped = postedAfter(null).stopped().routerStopped(messages);
 
-    final turn = stopped.asked(question, pending: pendingQuestion, anchor: 'r1');
+    final turn = stopped.asked(question, pending: pendingQuestion, messages: [reply('r1')]);
 
     expect(turn.status(messages), const ThinkingStatusStreaming());
   });
@@ -64,7 +64,7 @@ void main() {
       null,
     ).changed(ConversationState.responding).stopped().routerStopped(const []);
 
-    final turn = stopped.asked(question, pending: pendingQuestion, anchor: null).stopped();
+    final turn = stopped.asked(question, pending: pendingQuestion, messages: const []).stopped();
 
     expect(turn.status(const []), const ThinkingStatusThinking());
   });

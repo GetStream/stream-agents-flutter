@@ -15,11 +15,11 @@ import 'ai_markdown_image_loading.dart';
 import 'ai_reply_actions_view.dart';
 import 'ai_translations.dart';
 import 'ai_typing_indicator_view.dart';
-import 'assistant_message_item.dart';
 import 'code_block_view.dart';
 import 'composer_attach_button.dart';
 import 'conversation_theme.dart';
 import 'floating_composer.dart';
+import 'generative_ui/ai_ui_host.dart';
 import 'message_composer.dart';
 import 'message_composer_props.dart';
 import 'message_list.dart';
@@ -35,7 +35,7 @@ import 'tool_calls_panel.dart';
 ///
 /// Handles initial connection loading, full-screen connection failure and offline banners,
 /// reconnecting status banners, quick-reply suggestion chips or a [SuggestionCardDeck], live
-/// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [uiBuilder],
+/// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [ui],
 /// custom code fences via [fenceBuilder], the composer's attach menu and dictation, and a slot for
 /// the app's own widget in the composer's field — working out of the box inside any plain
 /// [MaterialApp].
@@ -77,7 +77,7 @@ class AgentSessionView extends StatelessWidget {
     this.enableAttachments = true,
     this.onPickAttachments,
     this.enableVoiceDictation = true,
-    this.uiBuilder,
+    this.ui,
     this.fenceBuilder,
     this.mathBuilder,
     this.codeHighlighter,
@@ -168,8 +168,8 @@ class AgentSessionView extends StatelessWidget {
   connectionFailedBuilder;
 
   /// Optional inline error banner builder, for a question, the answer or older messages that
-  /// failed ([AgentSessionController.status]), a failure to open shown inline, and a session whose
-  /// socket stopped for good.
+  /// failed ([AgentSessionController.status]), a failure to open shown inline, a session whose
+  /// socket stopped for good, and a conversation whose channel stopped following it.
   ///
   /// `retry` is [AgentSessionController.retry], which only dismisses an error trying again cannot
   /// help with: read `canRetry` on a [ThinkingStatusError] to leave Retry out for one.
@@ -179,7 +179,9 @@ class AgentSessionView extends StatelessWidget {
   /// Optional custom message list replacing the default [MessageList].
   ///
   /// It fills the conversation's area, under the floating composer, and keeps clear of it with
-  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself.
+  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself. With [ui], it passes
+  /// the conversation's messages to [AIUIHost.receive] each time they change, as [MessageList]
+  /// does.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? messageListBuilder;
 
   /// Optional custom composer replacing the default [MessageComposer].
@@ -211,8 +213,9 @@ class AgentSessionView extends StatelessWidget {
   /// [MessageComposer.enableVoiceDictation]. Defaults to `true`.
   final bool enableVoiceDictation;
 
-  /// Optional format-agnostic Generative UI builder forwarded to [MessageList].
-  final AIUIBuilder? uiBuilder;
+  /// Optional host that draws replies' interactive UI with its renderers, forwarded to
+  /// [MessageList].
+  final AIUIHost? ui;
 
   /// Optional custom code-fence builder (e.g. charts) forwarded to [MessageList].
   final CodeFenceBuilder? fenceBuilder;
@@ -302,7 +305,7 @@ class AgentSessionView extends StatelessWidget {
             controller: controller,
             builder: (context, snapshot, _) => footerBuilder!(context, snapshot),
           )
-        : _DefaultConversationFooter(controller: controller, showToolCalls: showToolCalls);
+        : _DefaultConversationFooter(controller: controller, showToolCalls: showToolCalls, ui: ui);
 
     final Widget messageList = messageListBuilder != null
         ? AgentSessionBuilder(
@@ -311,7 +314,7 @@ class AgentSessionView extends StatelessWidget {
           )
         : MessageList(
             controller: controller,
-            uiBuilder: uiBuilder,
+            ui: ui,
             fenceBuilder: fenceBuilder,
             mathBuilder: mathBuilder,
             codeHighlighter: codeHighlighter,
@@ -720,10 +723,15 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
 }
 
 class _DefaultConversationFooter extends StatelessWidget {
-  const _DefaultConversationFooter({required this.controller, required this.showToolCalls});
+  const _DefaultConversationFooter({
+    required this.controller,
+    required this.showToolCalls,
+    required this.ui,
+  });
 
   final AgentSessionController controller;
   final bool showToolCalls;
+  final AIUIHost? ui;
 
   @override
   Widget build(BuildContext context) {
@@ -814,7 +822,7 @@ class _DefaultConversationFooter extends StatelessWidget {
     for (var i = messages.length - 1; i >= 0; i--) {
       final msg = messages[i];
       if (msg.role == MessageRole.user) return false;
-      if (msg.hasVisibleContent) return true;
+      if (replyShows(msg, ui)) return true;
     }
     return false;
   }
@@ -822,7 +830,8 @@ class _DefaultConversationFooter extends StatelessWidget {
 
 // What the error banner over the composer shows, in this order: the session's socket stopped for
 // good, unless a failure to open it again shows; a question, the answer or older messages that
-// failed; a failure to open shown inline; or no network.
+// failed; a failure to open shown inline; the conversation's channel no longer following it; or no
+// network.
 typedef _Banner = ({
   AgentsException? error,
   String? message,
@@ -875,7 +884,8 @@ _Banner _bannerOf(AgentSessionController ctrl) {
       dismissable: false,
     );
   }
-  return (error: null, message: null, offline: offline, retryable: true, dismissable: false);
+  final lost = ctrl.channelFailure.value;
+  return (error: lost, message: null, offline: offline, retryable: true, dismissable: false);
 }
 
 class _SessionSelector<T> extends StatefulWidget {

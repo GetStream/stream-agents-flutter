@@ -325,7 +325,7 @@ final _unreadable = ComposerAttachment.fromBytes(
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter() async {
   final router = await FakeTestRouter.start();
   addTearDown(router.close);
-  final agents = StreamAgents(url: router.url, customerId: 'acme')
+  final agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
     ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
   addTearDown(agents.close);
   return (router: router, agents: agents);
@@ -354,7 +354,7 @@ Future<({AgentSessionController controller, FakeChat chat})> _keptConversation(
   router
     ..conversationId = 'messaging:agent-s1'
     ..page = [for (var i = 0; i < 30; i++) 'm$i'];
-  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  final chat = await FakeChat.use(agents, router, cid: 'messaging:agent-s1');
   addTearDown(chat.dispose);
   final controller = await _openController(agents);
   await waitUntil(() => controller.hasOlderMessages.value);
@@ -366,7 +366,7 @@ Future<void> _refusingQuestions(FakeTestRouter router, StreamAgents agents) asyn
   router
     ..conversationId = 'messaging:agent-s1'
     ..failResponses = 500;
-  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  final chat = await FakeChat.use(agents, router, cid: 'messaging:agent-s1');
   addTearDown(chat.dispose);
 }
 

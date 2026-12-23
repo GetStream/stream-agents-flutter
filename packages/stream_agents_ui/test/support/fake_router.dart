@@ -19,7 +19,10 @@ final class FakeTestRouter {
   final arrived = <String>[];
   final createdBodies = <Map<String, Object?>>[];
   final asked = <Map<String, Object?>>[];
+
+  /// The body of each query of the conversation's channel.
   final queried = <Map<String, Object?>>[];
+
   final deletedIds = <String>[];
   final sockets = <FakeTestSocket>[];
   final commands = <Map<String, Object?>>[];
@@ -27,12 +30,18 @@ final class FakeTestRouter {
 
   var _nextSessionNumber = 1;
   bool failGet = false;
+
+  /// The Stream Chat channel each session's conversation is kept in, or empty for none.
   String conversationId = '';
-  bool failQuery = false;
+
+  /// The ids of the messages each query of that channel answers with (`FakeChat`).
   List<String> page = const [];
 
   /// Whether the agent wrote the messages of [page].
   bool pageFromAgent = false;
+
+  /// Whether queries of the channel fail.
+  bool failQuery = false;
   Completer<void>? socketGate;
   bool refuseSockets = false;
 
@@ -102,40 +111,6 @@ final class FakeTestRouter {
     }
 
     final segments = request.uri.pathSegments;
-    if (path.endsWith('/query') && segments.length >= 3) {
-      if (failQuery) {
-        await _writeError(request, 500, 'query failed');
-        return;
-      }
-      if (body != null) queried.add(body);
-      if (queryGate case final gate?) {
-        await gate.future;
-      }
-      final type = segments[segments.length - 3];
-      final id = segments[segments.length - 2];
-      final isOlderPage = switch (body?['messages']) {
-        {'id_lt': _} => true,
-        _ => false,
-      };
-      await _writeJson(request, {
-        'channel': {'id': id, 'type': type, 'cid': '$type:$id'},
-        'messages': [
-          for (final message in page)
-            {
-              'id': message,
-              'text': message,
-              'type': 'regular',
-              'user': {'id': 'a1'},
-              if (pageFromAgent) 'ai_generated': true,
-              'created_at': isOlderPage ? '2026-09-23T15:54:56Z' : '2026-09-24T15:54:56Z',
-            },
-        ],
-        'members': <Object?>[],
-        'duration': '1ms',
-      });
-      return;
-    }
-
     if (segments.length >= 4 &&
         segments[0] == 'v1' &&
         segments[1] == 'agents' &&
