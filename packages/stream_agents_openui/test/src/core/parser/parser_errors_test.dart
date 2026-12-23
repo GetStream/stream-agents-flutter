@@ -1,131 +1,98 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_library_schema.dart';
-import 'package:stream_agents_openui/src/core/parser/openui_lang_parser.dart';
-import 'package:stream_agents_openui/src/core/parser/parser_errors.dart';
-import 'package:stream_agents_openui/src/openui_error.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
+
+import '../../openui_test_reply.dart';
+import '../openui_program_test_support.dart';
 
 void main() {
-  test('an unknown component is hinted with the components available', () {
-    expect(_errors('root = Nope()').single.hint, 'Available components: Card, Text');
+  Future<List<OpenUIError>> errorsOf(WidgetTester tester, String program) async {
+    final panel = ProbeComponent(
+      'panel',
+      const {
+        'title': {'type': 'string'},
+        'body': <String, Object?>{},
+      },
+      required: const ['title'],
+    );
+    return (await pumpReply(tester, program, components: [panel])).errors;
+  }
+
+  testWidgets('a missing argument is reported in full, with the signature as a hint', (tester) async {
+    expect(await errorsOf(tester, 'root = Panel()'), [
+      const OpenUIError(
+        source: OpenUIErrorSource.parser,
+        code: OpenUIErrorCode.missingRequired,
+        message: 'missing required field "/title" — signature: Panel(title*: string, body)',
+        statementId: 'root',
+        component: 'Panel',
+        path: '/title',
+        hint: 'Signature: Panel(title*, body) — * marks required',
+      ),
+    ]);
   });
 
-  test('an unknown component of a library without components has no hint', () {
-    final empty = OpenUILibrarySchema.fromJsonSchema(const {});
-
-    expect(parserErrors(OpenUILangParser(empty).parse('root = Nope()'), empty).first.hint, isNull);
+  testWidgets('a null argument is reported in full, with the signature as a hint', (tester) async {
+    expect(await errorsOf(tester, 'root = Panel(null)'), [
+      const OpenUIError(
+        source: OpenUIErrorSource.parser,
+        code: OpenUIErrorCode.nullRequired,
+        message: 'required field "/title" cannot be null — signature: Panel(title*: string, body)',
+        statementId: 'root',
+        component: 'Panel',
+        path: '/title',
+        hint: 'Signature: Panel(title*, body) — * marks required',
+      ),
+    ]);
   });
 
-  test("a missing required argument is hinted with the component's signature", () {
-    expect(_errors('root = Card()').single.hint, 'Signature: Card(title*, body) — * marks required');
-  });
+  testWidgets('an unknown component is reported with the components available', (tester) async {
+    final error = (await errorsOf(tester, 'root = Panel("T", [n])\nn = Nope()')).single;
+    const prefix = 'Available components: ';
 
-  test("a null required argument is hinted with the component's signature", () {
-    expect(_errors('root = Card(null)').single.hint, 'Signature: Card(title*, body) — * marks required');
-  });
-
-  test(r"a missing argument of a library action is hinted with its $defs entry's signature", () {
-    expect(_errors('root = Card("T", @Copy())').single.hint, 'Signature: Copy(type*, params*) — * marks required');
-  });
-
-  test('a missing argument of a library function has no signature hint', () {
-    expect(_errors('root = Card("T", @Upper())').single.hint, isNull);
-  });
-
-  test('an inline Query is hinted with how to write it as a statement', () {
     expect(
-      _errors('root = Card(Query("t", {}, {}))').first.hint,
-      'Declare as a top-level statement: myVar = Query(...)',
+      (error.source, error.code, error.statementId, error.component, error.path),
+      (OpenUIErrorSource.parser, OpenUIErrorCode.unknownComponent, 'n', 'Nope', null),
+    );
+    expect(error.message, 'Unknown component "Nope" — not found in catalog or builtins. ${error.hint}');
+    expect(error.hint, startsWith(prefix));
+    expect(
+      error.hint!.substring(prefix.length).split(', '),
+      unorderedEquals([...OpenUILibrary.chat.types, 'Panel']),
     );
   });
 
-  test('an inline Mutation is hinted with how to write it as a statement', () {
-    expect(
-      _errors('root = Card(Mutation("t", {}))').first.hint,
-      'Declare as a top-level statement: myVar = Mutation(...)',
-    );
+  for (final (name, call) in [('Query', 'Query("t", {}, {})'), ('Mutation', 'Mutation("t", {})')]) {
+    testWidgets('an inline $name is reported in full, with how to write it as a statement', (tester) async {
+      expect(await errorsOf(tester, 'root = Panel("T", $call)'), [
+        OpenUIError(
+          source: OpenUIErrorSource.parser,
+          code: OpenUIErrorCode.inlineReserved,
+          message: '$name() must be declared as a top-level statement, not used inline as a value',
+          statementId: 'root',
+          component: name,
+          hint: 'Declare as a top-level statement: myVar = $name(...)',
+        ),
+      ]);
+    });
+  }
+
+  testWidgets('other problems have no hint', (tester) async {
+    final errors = await errorsOf(tester, 'root = Panel(1, "B", "X")\n\$x = @Nope()');
+
+    expect(errors.map((error) => (error.code, error.hint)), [
+      (OpenUIErrorCode.typeMismatch, null),
+      (OpenUIErrorCode.excessArgs, null),
+      (OpenUIErrorCode.unknownFunction, null),
+    ]);
   });
 
-  test('other errors have no hint', () {
-    expect(_errors('root = Card("T", "B", "X")').single.hint, isNull);
-  });
-
-  test('errors come from the parser', () {
-    expect(_errors('root = Card()').single.source, OpenUIErrorSource.parser);
-  });
-
-  test('an error keeps its code, statement and component', () {
-    final error = _errors('root = Card()').single;
-
-    expect((error.code, error.statementId, error.component), (OpenUIErrorCode.missingRequired, 'root', 'Card'));
-  });
-
-  test(r'an error in a $state default is reported against that state', () {
-    final error = _errors('root = Card("T")\n\$x = Nope("a")').single;
+  testWidgets(r'a problem in the default of a $variable is reported against that variable', (tester) async {
+    final error = (await errorsOf(tester, 'root = Panel("T")\n\$x = Nope("a")')).single;
 
     expect((error.code, error.statementId), (OpenUIErrorCode.unknownComponent, r'$x'));
   });
 
-  test('an error at a prop keeps its path', () {
-    expect(_errors('root = Card()').single.path, '/title');
+  testWidgets('a statement nothing uses is not checked', (tester) async {
+    expect(await errorsOf(tester, 'root = Panel("T")\nunused = Nope()'), isEmpty);
   });
-
-  test('an error with an empty path has no path', () {
-    expect(_errors('root = Nope()').single.path, isNull);
-  });
-
-  test('an error keeps its message', () {
-    expect(
-      _errors('root = Card()').single.message,
-      'missing required field "/title" — signature: Card(title*: string, body)',
-    );
-  });
-
-  test('an error is not a warning', () {
-    expect(_errors('root = Card()').single.isWarning, isFalse);
-  });
-
-  test('a warning stays a warning', () {
-    expect(_errors('page = Card("T")', root: 'Card').single.isWarning, isTrue);
-  });
-}
-
-final _defs = {
-  r'$defs': {
-    'Card': {
-      'properties': {
-        'title': {'type': 'string'},
-        'body': <String, Object?>{},
-      },
-      'required': ['title'],
-    },
-    'Text': {
-      'properties': {'text': <String, Object?>{}},
-    },
-    // The data shape of the `Copy` action, which isn't a component.
-    'Copy': {
-      'properties': {'type': <String, Object?>{}, 'params': <String, Object?>{}},
-      'required': ['type', 'params'],
-    },
-  },
-  'actions': {
-    'Copy': {
-      'params': {
-        'properties': {'text': <String, Object?>{}},
-        'required': ['text'],
-      },
-    },
-  },
-  'functions': {
-    'Upper': {
-      'params': {
-        'properties': {'text': <String, Object?>{}},
-        'required': ['text'],
-      },
-    },
-  },
-};
-
-List<OpenUIError> _errors(String text, {String? root}) {
-  final schema = OpenUILibrarySchema.fromJsonSchema(_defs, root: root);
-  return parserErrors(OpenUILangParser(schema).parse(text), schema);
 }

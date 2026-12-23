@@ -117,7 +117,6 @@ void main() {
       },
       isolatedArea: 'chart',
       publicTests: true,
-      notYetPublicTests: const ['test/src/core/'],
     ),
     ..._checkRenderer(
       root: workspaceRoot.resolve('packages/stream_agents_a2ui_conformance/'),
@@ -309,9 +308,7 @@ List<String> _checkLayeredPackage({
 /// - [isolatedArea] imports nothing else of its package, the rest of the package reaches it only
 ///   through its barrel (`lib/src/<area>/<area>.dart`), and the package's barrel exports none of it.
 /// - With [publicTests], its tests reach every package only through its public libraries: no
-///   `src/`, no `internal.dart`, no `file:` URI and no relative path out of `test/`. The
-///   [notYetPublicTests] paths, which move to the public API next, are skipped, and no other test
-///   imports them.
+///   `src/`, no `internal.dart`, no `file:` URI and no relative path out of `test/`.
 List<String> _checkRenderer({
   required Uri root,
   required String packageName,
@@ -319,7 +316,6 @@ List<String> _checkRenderer({
   required Map<String, List<String>> owned,
   String? isolatedArea,
   bool publicTests = false,
-  List<String> notYetPublicTests = const [],
 }) {
   final forbidden = {
     'stream_chat_flutter_ai',
@@ -341,13 +337,11 @@ List<String> _checkRenderer({
   if (publicTests) {
     final nonPublic = RegExp(r'^package:[^/]+/(src/|internal\.dart$)');
     for (final MapEntry(key: path, value: uris) in _directives(root, 'test/').entries) {
-      if (notYetPublicTests.any(path.startsWith)) continue;
       for (final uri in uris) {
         final resolved = Uri.parse(path).resolveUri(Uri.parse(uri)).normalizePath().toString();
         if (nonPublic.hasMatch(resolved) ||
             resolved.startsWith('file:') ||
-            !uri.contains(':') && !resolved.startsWith('test/') ||
-            !uri.contains(':') && notYetPublicTests.any(resolved.startsWith)) {
+            !uri.contains(':') && !resolved.startsWith('test/')) {
           violations.add('[$packageName test reaches past the public API] $path: $uri');
         }
       }

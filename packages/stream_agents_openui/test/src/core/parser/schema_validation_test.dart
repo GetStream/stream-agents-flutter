@@ -1,600 +1,499 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_library_schema.dart';
-import 'package:stream_agents_openui/src/core/parser/materializer.dart';
-import 'package:stream_agents_openui/src/core/parser/openui_lang_parser.dart';
-import 'package:stream_agents_openui/src/core/parser/parse_result.dart';
-import 'package:stream_agents_openui/src/core/parser/schema_validation.dart';
-import 'package:stream_agents_openui/src/core/values/openui_value.dart';
-import 'package:stream_agents_openui/src/openui_error.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 
-// Ported from OpenUI's `materialize.validation.test.ts` (thesysdev/openui
-// @ `729ac8b`, `packages/lang-core/src/parser/__tests__/`), as both platforms
-// port it.
+import '../../openui_test_reply.dart';
+import '../openui_program_test_support.dart';
+
+const _string = {'type': 'string'};
+const _number = {'type': 'number'};
+const _strings = {'type': 'array', 'items': _string};
+
+// The app components of the tests, each named after what it takes.
+List<ProbeComponent> _boxes() => [
+  ProbeComponent('obj_box', const {
+    'info': {
+      'type': 'object',
+      'properties': {'author': _string, 'views': _number},
+      'required': ['author'],
+      'x-order': ['author', 'views'],
+    },
+  }),
+  ProbeComponent('arr_box', const {
+    'rows': {
+      'type': 'array',
+      'items': {
+        'type': 'object',
+        'properties': {'label': _string, 'value': _number},
+        'required': ['label'],
+        'x-order': ['label', 'value'],
+      },
+    },
+  }),
+  ProbeComponent('tag_box', const {'tags': _strings}),
+  ProbeComponent('enum_box', const {
+    'status': {
+      'enum': ['active', 'inactive'],
+    },
+  }),
+  ProbeComponent('const_box', const {
+    'status': {'const': 'fixed'},
+  }),
+  ProbeComponent('any_box', const {
+    'combo': {
+      'anyOf': [_string, _number],
+    },
+  }),
+  ProbeComponent('scalar_box', const {
+    'title': _string,
+    'count': {'type': 'integer'},
+    'flag': {'type': 'boolean'},
+  }),
+  ProbeComponent('list_box', const {
+    'children': {'type': 'array'},
+  }),
+  ProbeComponent('req_scalar', const {'title': _string}, required: const ['title']),
+  ProbeComponent('def_box', const {
+    'theme': {'type': 'string', 'default': 'dark'},
+  }),
+  ProbeComponent(
+    'chart_box',
+    const {
+      'labels': _strings,
+      'variant': {
+        'enum': ['grouped', 'stacked'],
+      },
+    },
+    required: const ['labels'],
+  ),
+  ProbeComponent('nest_def_box', const {
+    'cfg': {
+      'type': 'object',
+      'properties': {
+        'mode': {
+          'enum': ['fast', 'slow'],
+          'default': 'fast',
+        },
+        'retries': {'type': 'number', 'default': 3},
+      },
+      'x-order': ['mode', 'retries'],
+    },
+  }),
+  ProbeComponent(
+    'typed_box',
+    const {
+      'a': _string,
+      'b': {'type': 'integer'},
+      'c': {'type': 'boolean'},
+      'd': {'type': 'array'},
+      'e': {
+        'type': 'object',
+        'properties': {'x': _string},
+      },
+      'f': {
+        'enum': ['p', 'q'],
+      },
+      'g': {'const': 'r'},
+      'h': <String, Object?>{},
+    },
+    required: const ['a'],
+  ),
+];
+
+typedef _Read = ({Map<String, Object?>? arguments, List<OpenUIError> errors});
+
+// What the component [call] calls received as the root of a reply with the
+// lines of [statements], null when it was dropped, and the reply's errors.
+Future<_Read> _read(WidgetTester tester, String call, {String statements = ''}) async {
+  final boxes = _boxes();
+  final reply = await pumpReply(tester, 'root = $call\n$statements'.trimRight(), components: boxes);
+  final received = [for (final box in boxes) ...box.received];
+  return (arguments: received.lastOrNull, errors: reply.errors);
+}
+
+typedef _Problem = (OpenUIErrorCode code, String component, String path, String message);
+
+List<_Problem> _problems(_Read read) => [
+  for (final error in read.errors) (error.code, error.component!, error.path!, error.message),
+];
+
+_Problem _mismatch(String component, String path, String expected, String actual) {
+  return (OpenUIErrorCode.typeMismatch, component, path, 'field "$path" expects $expected but got $actual');
+}
+
 void main() {
-  test('a valid nested object reports nothing', () {
-    expect(_errors('root = ObjBox({ author: "ann", views: 3 })'), isEmpty);
+  group('is kept as written, with nothing reported:', () {
+    for (final (what, call, expected) in <(String, String, Map<String, Object?>)>[
+      (
+        'a valid object',
+        'ObjBox({author: "ann", views: 3})',
+        {
+          'info': {'author': 'ann', 'views': 3},
+        },
+      ),
+      (
+        'keys the schema does not name',
+        'ObjBox({author: "a", bonus: 99})',
+        {
+          'info': {'author': 'a', 'bonus': 99},
+        },
+      ),
+      (
+        'a call in a number slot',
+        'ObjBox({author: "a", views: @Sum([1, 2])})',
+        {
+          'info': {'author': 'a', 'views': 3},
+        },
+      ),
+      (
+        'an expression in a list of strings',
+        'TagBox(["a", 1 + 1])',
+        {
+          'tags': ['a', 2],
+        },
+      ),
+      (
+        'anything in a slot for several types',
+        'AnyBox({anything: true})',
+        {
+          'combo': {'anything': true},
+        },
+      ),
+      (
+        'any items of a list without an item schema',
+        'ListBox([1, "a", true])',
+        {
+          'children': [1, 'a', true],
+        },
+      ),
+      ('a fraction in an integer slot', 'ScalarBox("a", 1.5)', {'title': 'a', 'count': 1.5}),
+      (
+        'an object in an enum slot',
+        'EnumBox({a: 1})',
+        {
+          'status': {'a': 1},
+        },
+      ),
+      ('an enum value', 'EnumBox("inactive")', {'status': 'inactive'}),
+      ('null in an optional slot', 'ObjBox(null)', {}),
+      ('a missing optional argument', 'ObjBox()', {}),
+    ]) {
+      testWidgets(what, (tester) async {
+        final read = await _read(tester, call);
+
+        expect(read.arguments, expected);
+        expect(read.errors, isEmpty);
+      });
+    }
   });
 
-  test('a nested violation is reported at its JSON pointer', () {
-    final error = _errors('root = ObjBox({ author: "ann", views: "lots" })').single;
+  group('is reported and left out:', () {
+    for (final (what, call, expected, problems) in <(String, String, Map<String, Object?>, List<_Problem>)>[
+      (
+        'an invalid optional key',
+        'ObjBox({author: "ann", views: "lots"})',
+        {
+          'info': {'author': 'ann'},
+        },
+        [_mismatch('ObjBox', '/info/views', 'number', 'string')],
+      ),
+      (
+        'an object missing a required key',
+        'ObjBox({views: 3})',
+        {},
+        [
+          (OpenUIErrorCode.missingRequired, 'ObjBox', '/info/author', 'missing required field "/info/author"'),
+        ],
+      ),
+      (
+        'an object with a null required key',
+        'ObjBox({author: null, views: 3})',
+        {},
+        [
+          (OpenUIErrorCode.nullRequired, 'ObjBox', '/info/author', 'required field "/info/author" cannot be null'),
+        ],
+      ),
+      (
+        'an object with an invalid required key',
+        'ObjBox({author: {first: "a"}, views: 3})',
+        {},
+        [
+          _mismatch('ObjBox', '/info/author', 'string', 'object'),
+        ],
+      ),
+      ('a string where an object goes', 'ObjBox("hello")', {}, [_mismatch('ObjBox', '/info', 'object', 'string')]),
+      ('a number where a list goes', 'TagBox(42)', {}, [_mismatch('TagBox', '/tags', 'array', 'number')]),
+      (
+        'an object where a string goes',
+        r'ScalarBox({a: $x})',
+        {},
+        [
+          _mismatch('ScalarBox', '/title', 'string', 'object'),
+        ],
+      ),
+      (
+        'a string in an integer slot',
+        'ScalarBox("a", "3")',
+        {'title': 'a'},
+        [
+          _mismatch('ScalarBox', '/count', 'number', 'string'),
+        ],
+      ),
+      (
+        'a number in a boolean slot',
+        'ScalarBox("a", 3, 1)',
+        {'title': 'a', 'count': 3},
+        [
+          _mismatch('ScalarBox', '/flag', 'boolean', 'number'),
+        ],
+      ),
+      (
+        'a value an enum does not list',
+        'EnumBox("loose")',
+        {},
+        [
+          _mismatch('EnumBox', '/status', 'one of ["active", "inactive"]', '"loose"'),
+        ],
+      ),
+      (
+        'a value other than the constant',
+        'ConstBox("loose")',
+        {},
+        [
+          _mismatch('ConstBox', '/status', 'one of ["fixed"]', '"loose"'),
+        ],
+      ),
+      (
+        'a list item of the wrong type',
+        'TagBox(["a", 2, "c"])',
+        {
+          'tags': ['a', 'c'],
+        },
+        [_mismatch('TagBox', '/tags/1', 'string', 'number')],
+      ),
+      (
+        'a list item missing a required key',
+        'ArrBox([{label: "a", value: 1}, {value: 2}])',
+        {
+          'rows': [
+            {'label': 'a', 'value': 1},
+          ],
+        },
+        [(OpenUIErrorCode.missingRequired, 'ArrBox', '/rows/1/label', 'missing required field "/rows/1/label"')],
+      ),
+      (
+        'every wrong part of a list',
+        'ArrBox([{label: 1}, {value: "x"}, {label: "a", value: "x"}])',
+        {
+          'rows': [
+            {'label': 'a'},
+          ],
+        },
+        [
+          _mismatch('ArrBox', '/rows/0/label', 'string', 'number'),
+          (OpenUIErrorCode.missingRequired, 'ArrBox', '/rows/1/label', 'missing required field "/rows/1/label"'),
+          _mismatch('ArrBox', '/rows/1/value', 'number', 'string'),
+          _mismatch('ArrBox', '/rows/2/value', 'number', 'string'),
+        ],
+      ),
+      (
+        'a component in an enum slot',
+        'ChartBox(["a"], CardHeader("x"))',
+        {
+          'labels': ['a'],
+        },
+        [_mismatch('ChartBox', '/variant', 'string', 'component "CardHeader"')],
+      ),
+      (
+        'a component in a list of strings',
+        'TagBox(["a", CardHeader("x"), "b"])',
+        {
+          'tags': ['a', 'b'],
+        },
+        [_mismatch('TagBox', '/tags/1', 'string', 'component "CardHeader"')],
+      ),
+      (
+        'a misplaced component, after its own error',
+        'ObjBox({author: CardHeader(9)})',
+        {},
+        [
+          _mismatch('CardHeader', '/title', 'string', 'number'),
+          _mismatch('ObjBox', '/info/author', 'string', 'component "CardHeader"'),
+        ],
+      ),
+    ]) {
+      testWidgets(what, (tester) async {
+        final read = await _read(tester, call);
 
-    expect((error.code, error.component, error.path), (OpenUIErrorCode.typeMismatch, 'ObjBox', '/info/views'));
+        expect(read.arguments, expected);
+        expect(_problems(read), problems);
+      });
+    }
   });
 
-  test('a violation in an array item is reported at its index', () {
-    expect(_errors('root = ArrBox([{ label: "a", value: "x" }])').single.path, '/rows/0/value');
+  group('drops the component when it is required:', () {
+    for (final (what, call, problem) in [
+      ('a value of the wrong type', 'ReqScalar(5)', _mismatch('ReqScalar', '/title', 'string', 'number')),
+      (
+        'a component where data goes',
+        'ChartBox(CardHeader("x"), "grouped")',
+        _mismatch('ChartBox', '/labels', 'array', 'component "CardHeader"'),
+      ),
+    ]) {
+      testWidgets(what, (tester) async {
+        final read = await _read(tester, call);
+
+        expect(read.arguments, isNull);
+        expect(_problems(read).first, problem);
+      });
+    }
   });
 
-  test('a missing required key is reported at its path', () {
-    final error = _errors('root = ObjBox({ views: 3 })').single;
+  group('takes its default:', () {
+    for (final (what, call, expected, paths) in <(String, String, Map<String, Object?>, List<String>)>[
+      ('an invalid argument, reported', 'DefBox(5)', {'theme': 'dark'}, ['/theme']),
+      ('a missing argument', 'DefBox()', {'theme': 'dark'}, []),
+      (
+        'an invalid enum value in an object, reported',
+        'NestDefBox({mode: "warp", retries: 1})',
+        {
+          'cfg': {'mode': 'fast', 'retries': 1},
+        },
+        ['/cfg/mode'],
+      ),
+      (
+        'an invalid number in an object, reported',
+        'NestDefBox({mode: "slow", retries: "many"})',
+        {
+          'cfg': {'mode': 'slow', 'retries': 3},
+        },
+        ['/cfg/retries'],
+      ),
+      (
+        'a missing key of an object',
+        'NestDefBox({retries: 2})',
+        {
+          'cfg': {'mode': 'fast', 'retries': 2},
+        },
+        [],
+      ),
+      (
+        'a null key of an object',
+        'NestDefBox({mode: null, retries: 2})',
+        {
+          'cfg': {'mode': 'fast', 'retries': 2},
+        },
+        [],
+      ),
+    ]) {
+      testWidgets(what, (tester) async {
+        final read = await _read(tester, call);
 
-    expect((error.code, error.path), (OpenUIErrorCode.missingRequired, '/info/author'));
+        expect(read.arguments, expected);
+        expect(read.errors.map((error) => (error.code, error.path)), [
+          for (final path in paths) (OpenUIErrorCode.typeMismatch, path),
+        ]);
+      });
+    }
   });
 
-  test('a null required key is reported at its path', () {
-    final error = _errors('root = ObjBox({ author: null, views: 3 })').single;
+  testWidgets('a type mismatch comes before the extra arguments', (tester) async {
+    final read = await _read(tester, 'ScalarBox(1, 1, true, "extra")');
 
-    expect((error.code, error.path), (OpenUIErrorCode.nullRequired, '/info/author'));
+    expect(read.errors.map((error) => error.code), [OpenUIErrorCode.typeMismatch, OpenUIErrorCode.excessArgs]);
   });
 
-  test('a string where an object goes is a type mismatch', () {
-    expect(_errors('root = ObjBox("hello")').single.message, contains('expects object but got string'));
-  });
-
-  test('a number where an array goes is a type mismatch', () {
-    expect(_errors('root = TagBox(42)').single.message, contains('expects array but got number'));
-  });
-
-  test('an object where a string goes is a type mismatch', () {
-    expect(_errors(r'root = ScalarBox({ a: $x })').single.message, contains('expects string but got object'));
-  });
-
-  test('every violation in an array is reported', () {
-    final errors = _errors('root = ArrBox([{ label: 1 }, { value: "x" }])');
-
-    expect(errors.map((error) => '${error.code}:${error.path}'), [
-      'type-mismatch:/rows/0/label',
-      'missing-required:/rows/1/label',
-      'type-mismatch:/rows/1/value',
-    ]);
-  });
-
-  test('a type mismatch and extra arguments are both reported', () {
-    expect(_errors('root = ScalarBox(1, 1, true, "extra")').map((error) => error.code), [
-      OpenUIErrorCode.typeMismatch,
-      OpenUIErrorCode.excessArgs,
-    ]);
-  });
-
-  test('a missing argument names the signature', () {
-    expect(
-      _errors('root = ReqScalar()').single.message,
-      'missing required field "/title" — signature: ReqScalar(title*: string)',
-    );
-  });
-
-  test('a null argument names the signature with its enum values', () {
-    expect(
-      _errors('root = ChartBox(null, "grouped")').single.message,
-      'required field "/labels" cannot be null — signature: ChartBox(labels*: array, variant: "grouped"|"stacked")',
-    );
-  });
-
-  test('an unknown component lists the components available', () {
-    expect(_errors('root = Nope()').first.message, contains('Available components: ObjBox, ArrBox'));
-  });
-
-  test('an error is attributed to the statement that holds the component', () {
-    final error = _errors('root = ListBox([inner])\ninner = ObjBox({ author: "ann", views: "lots" })').single;
+  testWidgets('an error is attributed to the statement that holds the component', (tester) async {
+    final read = await _read(tester, 'ListBox([inner])', statements: 'inner = ObjBox({author: "ann", views: "lots"})');
+    final error = read.errors.single;
 
     expect((error.component, error.statementId), ('ObjBox', 'inner'));
   });
 
-  test('an invalid value on an optional key is dropped', () {
-    expect(_root('root = ObjBox({ author: "ann", views: "lots" })')!.props['info'], _object({'author': 'ann'}));
+  group('the signature in a message', () {
+    for (final (call, signature) in [
+      (
+        'TypedBox()',
+        'TypedBox(a*: string, b: number, c: boolean, d: array, e: object, f: "p"|"q", g: "r", h)',
+      ),
+      ('Form("f")', 'Form(name*: string, buttons*: Buttons, fields*: array)'),
+    ]) {
+      testWidgets('describes each argument by its type ($call)', (tester) async {
+        final read = await _read(tester, call);
+
+        expect(read.errors.single.message, endsWith(' — signature: $signature'));
+      });
+    }
   });
 
-  test('an invalid optional argument is dropped and the component kept', () {
-    expect(_root('root = ScalarBox(5)')!.props.containsKey('title'), isFalse);
+  group('a slot for components', () {
+    testWidgets('takes components, with nothing reported', (tester) async {
+      final read = await _read(tester, 'Card([Buttons([Button("one"), Button("two")])])');
+
+      expect(find.text('one'), findsOneWidget);
+      expect(find.text('two'), findsOneWidget);
+      expect(read.errors, isEmpty);
+    });
+
+    testWidgets('drops data, and reports it by its kind', (tester) async {
+      final read = await _read(tester, 'Card([Buttons([Button("one"), {text: "a"}, "b", 3, [Button("two")]])])');
+
+      expect(find.text('one'), findsOneWidget);
+      expect(find.text('two'), findsNothing);
+      expect(_problems(read), [
+        _mismatch('Buttons', '/buttons/1', 'Button', 'plain object'),
+        _mismatch('Buttons', '/buttons/2', 'Button', 'string'),
+        _mismatch('Buttons', '/buttons/3', 'Button', 'number'),
+        _mismatch('Buttons', '/buttons/4', 'Button', 'array'),
+      ]);
+    });
+
+    testWidgets('drops data reached through a reference, reported at its index', (tester) async {
+      final read = await _read(tester, 'Card([Buttons(items)])', statements: 'items = [Button("one"), {text: "a"}]');
+
+      expect(find.text('one'), findsOneWidget);
+      expect(_problems(read), [_mismatch('Buttons', '/buttons/1', 'Button', 'plain object')]);
+    });
+
+    testWidgets('names every component it takes', (tester) async {
+      final read = await _read(tester, 'Card([Form("f", Buttons([]), [FormControl("Name", "text")])])');
+
+      expect(_problems(read), [
+        _mismatch(
+          'FormControl',
+          '/input',
+          'Input | TextArea | Select | DatePicker | Slider | CheckBoxGroup | RadioGroup | Chips | OptionCards',
+          'string',
+        ),
+      ]);
+    });
   });
 
-  test('an object missing a required key is dropped from an optional argument', () {
-    expect(_root('root = ObjBox({ views: 3 })')!.props.containsKey('info'), isFalse);
-  });
-
-  test('an invalid array item is dropped', () {
-    expect(_root('root = TagBox(["a", 2, "c"])')!.props['tags'], _array(['a', 'c']));
-  });
-
-  test('an array item missing a required key is dropped', () {
-    expect(
-      _root('root = ArrBox([{ label: "a", value: 1 }, { value: 2 }])')!.props['rows'],
-      _array([
-        {'label': 'a', 'value': 1},
-      ]),
-    );
-  });
-
-  test('an invalid required key makes its object invalid', () {
-    expect(_root('root = ObjBox({ author: { first: "a" }, views: 3 })')!.props.containsKey('info'), isFalse);
-  });
-
-  test('an invalid required argument drops the component', () {
-    expect(_root('root = ReqScalar(5)'), isNull);
-  });
-
-  test('an invalid argument with a default takes the default', () {
-    expect(_root('root = DefBox(5)')!.props['theme'], const OpenUIString('dark'));
-  });
-
-  test('an invalid argument with a default is still reported', () {
-    expect(_errors('root = DefBox(5)'), hasLength(1));
-  });
-
-  test('a missing argument with a default reports nothing', () {
-    expect(_errors('root = DefBox()'), isEmpty);
-  });
-
-  test('an invalid nested enum value takes its default', () {
-    expect(
-      _root('root = NestDefBox({ mode: "warp", retries: 1 })')!.props['cfg'],
-      _object({'mode': 'fast', 'retries': 1}),
-    );
-  });
-
-  test('an invalid nested enum value is reported at its path', () {
-    final error = _errors('root = NestDefBox({ mode: "warp", retries: 1 })').single;
-
-    expect((error.code, error.path), (OpenUIErrorCode.typeMismatch, '/cfg/mode'));
-  });
-
-  test('an invalid nested optional value takes its default', () {
-    expect(
-      _root('root = NestDefBox({ mode: "slow", retries: "many" })')!.props['cfg'],
-      _object({'mode': 'slow', 'retries': 3}),
-    );
-  });
-
-  test('a missing required key with a default is filled', () {
-    expect(_root('root = NestDefBox({ retries: 2 })')!.props['cfg'], _object({'retries': 2, 'mode': 'fast'}));
-  });
-
-  test('a missing required key with a default is not reported', () {
-    expect(_errors('root = NestDefBox({ retries: 2 })'), isEmpty);
-  });
-
-  test('a null required key with a default is filled', () {
-    expect(
-      _root('root = NestDefBox({ mode: null, retries: 2 })')!.props['cfg'],
-      _object({'mode': 'fast', 'retries': 2}),
-    );
-  });
-
-  test('a null required key with a default is not reported', () {
-    expect(_errors('root = NestDefBox({ mode: null, retries: 2 })'), isEmpty);
-  });
-
-  test('a component in a required data slot drops its parent', () {
-    expect(_root('root = ChartBox(CardBox("x"), "grouped")'), isNull);
-  });
-
-  test('a component in a data slot is reported as a type mismatch', () {
-    expect(
-      _errors('root = ChartBox(CardBox("x"), "grouped")').first.message,
-      contains('expects array but got component "CardBox"'),
-    );
-  });
-
-  test('a component in an optional enum slot is dropped', () {
-    expect(_root('root = ChartBox(["a"], CardBox("x"))')!.props.containsKey('variant'), isFalse);
-  });
-
-  test('a component in an enum slot is reported as not a literal value', () {
-    expect(
-      _errors('root = ChartBox(["a"], CardBox("x"))').single.message,
-      contains('expects a literal value but got component'),
-    );
-  });
-
-  test('a component in a list of strings is dropped', () {
-    expect(_root('root = TagBox(["a", CardBox("x"), "b"])')!.props['tags'], _array(['a', 'b']));
-  });
-
-  test('a component slot takes components', () {
-    final children = _root('root = SlotBox([CardBox("hi"), EnumBox("active")])')!.props['children']! as OpenUIArray;
-
-    expect(children.items, hasLength(2));
-  });
-
-  test('components in a component slot report nothing', () {
-    expect(_errors('root = SlotBox([CardBox("hi"), EnumBox("active")])'), isEmpty);
-  });
-
-  test("a component's own error and its misplacement are both reported", () {
-    final errors = _errors('root = ObjBox({ author: CardBox(9) })');
-
-    expect(errors.map((error) => '${error.component}:${error.path}'), ['CardBox:/text', 'ObjBox:/info/author']);
-  });
-
-  test('data in a slot only components fill is dropped', () {
-    final result = _parse('root = SlotBox([CardBox("hi"), { text: "a" }, "b", 3, [CardBox("x")]])');
-
-    expect((result.root!.props['children']! as OpenUIArray).items, hasLength(1));
-  });
-
-  test('data in a slot only components fill is reported by its kind', () {
-    expect(_errors('root = SlotBox([CardBox("hi"), { text: "a" }, "b", 3, [CardBox("x")]])').map((e) => e.message), [
-      'field "/children/1" expects CardBox but got plain object',
-      'field "/children/2" expects CardBox but got string',
-      'field "/children/3" expects CardBox but got number',
-      'field "/children/4" expects CardBox but got array',
-    ]);
-  });
-
-  test('data reached through a reference in a component slot is dropped', () {
-    expect(_root('root = SlotBox(items)\nitems = [{ text: "a" }]')!.props['children'], OpenUIArray(const []));
-  });
-
-  test('data reached through a reference in a component slot is reported at its index', () {
-    expect(_errors('root = SlotBox(items)\nitems = [{ text: "a" }]').single.path, '/children/0');
-  });
-
-  test('a reference to a data shape is not a component slot', () {
-    final schema = OpenUILibrarySchema.fromJsonSchema(const {
-      'properties': {'Tree': <String, Object?>{}},
-      r'$defs': {
-        'Tree': {
-          'properties': {
-            'node': {r'$ref': r'#/$defs/__schema0'},
-          },
-          'required': ['node'],
+  group('in a reply cut off', () {
+    for (final (what, call, expected, paths) in <(String, String, Map<String, Object?>, List<String>)>[
+      (
+        'a missing required key is not reported',
+        'ObjBox({views: 3 ',
+        {
+          'info': {'views': 3},
         },
-        '__schema0': {
-          'type': 'object',
-          'properties': {
-            'label': {'type': 'string'},
-          },
+        [],
+      ),
+      ('an enum value is not checked', 'EnumBox("bogus" ', {'status': 'bogus'}, []),
+      (
+        'a scalar of the wrong type is still reported',
+        'ObjBox({author: "a", views: "lots" ',
+        {
+          'info': {'author': 'a'},
         },
-      },
-    });
+        ['/info/views'],
+      ),
+    ]) {
+      testWidgets(what, (tester) async {
+        final read = await _read(tester, call);
 
-    final result = OpenUILangParser(schema).parse('root = Tree({ label: "a" })');
-
-    expect(result.root!.props['node'], _object({'label': 'a'}));
-  });
-
-  test('an expression in a list of strings is not checked', () {
-    expect(_errors(r'root = TagBox(["a", $x])'), isEmpty);
-  });
-
-  test('a call in a number slot is not checked', () {
-    expect(_errors('root = ObjBox({ author: "a", views: Sum([1, 2]) })'), isEmpty);
-  });
-
-  test('an anyOf slot is not checked', () {
-    expect(_errors('root = AnyBox({ anything: true })'), isEmpty);
-  });
-
-  test('null in an optional object slot reports nothing', () {
-    expect(_errors('root = ObjBox(null)'), isEmpty);
-  });
-
-  test('a missing optional argument reports nothing', () {
-    expect(_errors('root = ObjBox()'), isEmpty);
-  });
-
-  test('keys the schema does not name are kept unchecked', () {
-    expect(_errors('root = ObjBox({ author: "a", bonus: 99 })'), isEmpty);
-  });
-
-  test('an array without an item schema takes any items', () {
-    expect(_errors('root = ListBox([1, "a", true])'), isEmpty);
-  });
-
-  test('a schema that is not an object checks nothing', () {
-    expect(_directErrors(const OpenUINumber(5), OpenUINull.instance), isEmpty);
-  });
-
-  test('a schema that is a string checks nothing', () {
-    expect(_directErrors(const OpenUINumber(5), const OpenUIString('string')), isEmpty);
-  });
-
-  test(r'a $ref schema checks nothing, even beside a type', () {
-    final schema = _object({r'$ref': r'#/$defs/Thing', 'type': 'string'});
-
-    expect(_directErrors(const OpenUINumber(5), schema), isEmpty);
-  });
-
-  test('an anyOf schema checks nothing, even beside a type', () {
-    final schema = _object({
-      'anyOf': [
-        {'type': 'string'},
-      ],
-      'type': 'string',
-    });
-
-    expect(_directErrors(const OpenUINumber(5), schema), isEmpty);
-  });
-
-  test('an allOf schema checks nothing, even beside a type', () {
-    final schema = _object({
-      'allOf': [
-        {'type': 'string'},
-      ],
-      'type': 'string',
-    });
-
-    expect(_directErrors(const OpenUINumber(5), schema), isEmpty);
-  });
-
-  test('an array type is described as array', () {
-    expect(SchemaValidation.typeDescription(_object({'type': 'array'})), 'array');
-  });
-
-  test('an object type is described as object', () {
-    expect(SchemaValidation.typeDescription(_object({'type': 'object'})), 'object');
-  });
-
-  test('an integer type is described as number', () {
-    expect(SchemaValidation.typeDescription(_object({'type': 'integer'})), 'number');
-  });
-
-  test('a oneOf schema checks nothing, even beside a type', () {
-    final schema = _object({
-      'oneOf': [
-        {'type': 'string'},
-      ],
-      'type': 'string',
-    });
-
-    expect(_directErrors(const OpenUINumber(5), schema), isEmpty);
-  });
-
-  test('items given as a list check nothing', () {
-    final schema = _object({
-      'type': 'array',
-      'items': [
-        {'type': 'string'},
-      ],
-    });
-
-    expect(_directErrors(_array([5]), schema), isEmpty);
-  });
-
-  test('an unknown type checks nothing', () {
-    expect(_directErrors(const OpenUIString('x'), _object({'type': 'date'})), isEmpty);
-  });
-
-  test('required given as a string checks nothing', () {
-    expect(_directErrors(_object({}), _object({'type': 'object', 'required': 'author'})), isEmpty);
-  });
-
-  test('a required key missing from an object is reported', () {
-    final schema = _object({
-      'type': 'object',
-      'required': ['a'],
-    });
-
-    expect(_directErrors(_object({}), schema).single.code, OpenUIErrorCode.missingRequired);
-  });
-
-  test('integer takes any number', () {
-    expect(_directErrors(const OpenUINumber(1.5), _object({'type': 'integer'})), isEmpty);
-  });
-
-  test('integer rejects a string', () {
-    expect(_directErrors(const OpenUIString('3'), _object({'type': 'integer'})), hasLength(1));
-  });
-
-  test('const lists its one value', () {
-    expect(
-      _directErrors(const OpenUIString('loose'), _object({'const': 'fixed'})).single.message,
-      contains('one of ["fixed"]'),
-    );
-  });
-
-  test('an enum does not check an object', () {
-    final schema = _object({
-      'enum': ['active'],
-    });
-
-    expect(_directErrors(_object({'a': 1}), schema), isEmpty);
-  });
-
-  test('while incomplete, a missing required key is not reported', () {
-    expect(_errors('root = ObjBox({ views: 3 '), isEmpty);
-  });
-
-  test('while incomplete, an enum value is not checked', () {
-    expect(_errors('root = EnumBox("bogus" '), isEmpty);
-  });
-
-  test('while incomplete, a scalar of the wrong type is still reported', () {
-    expect(_errors('root = ObjBox({ author: "a", views: "lots" ').single.path, '/info/views');
-  });
-
-  test('while incomplete, a direct required check is skipped', () {
-    final schema = _object({
-      'type': 'object',
-      'required': ['a'],
-    });
-
-    expect(_directErrors(_object({}), schema, partial: true), isEmpty);
-  });
-
-  test('while incomplete, a direct enum check is skipped', () {
-    final schema = _object({
-      'enum': ['active'],
-    });
-
-    expect(_directErrors(const OpenUIString('act'), schema, partial: true), isEmpty);
-  });
-
-  test('while incomplete, a direct scalar check still runs', () {
-    expect(_directErrors(const OpenUINumber(5), _object({'type': 'string'}), partial: true), hasLength(1));
-  });
-
-  test('a value nothing changes comes back as the same instance', () {
-    final value = _object({'author': 'a'});
-    final schema = _object({
-      'type': 'object',
-      'properties': {
-        'author': {'type': 'string'},
-      },
-    });
-
-    expect(SchemaValidation.validate(value, schema, 'X', '/p', _context()).value, same(value));
+        expect(read.arguments, expected);
+        expect(read.errors.map((error) => error.path), paths);
+      });
+    }
   });
 }
-
-final _schema = OpenUILibrarySchema.fromJsonSchema(const {
-  r'$defs': {
-    'ObjBox': {
-      'properties': {
-        'info': {
-          'type': 'object',
-          'properties': {
-            'author': {'type': 'string'},
-            'views': {'type': 'number'},
-          },
-          'required': ['author'],
-        },
-      },
-      'required': <String>[],
-    },
-    'ArrBox': {
-      'properties': {
-        'rows': {
-          'type': 'array',
-          'items': {
-            'type': 'object',
-            'properties': {
-              'label': {'type': 'string'},
-              'value': {'type': 'number'},
-            },
-            'required': ['label'],
-          },
-        },
-      },
-    },
-    'TagBox': {
-      'properties': {
-        'tags': {
-          'type': 'array',
-          'items': {'type': 'string'},
-        },
-      },
-    },
-    'EnumBox': {
-      'properties': {
-        'status': {
-          'enum': ['active', 'inactive'],
-        },
-      },
-    },
-    'AnyBox': {
-      'properties': {
-        'combo': {
-          'anyOf': [
-            {'type': 'string'},
-            {'type': 'number'},
-          ],
-        },
-      },
-    },
-    'ScalarBox': {
-      'properties': {
-        'title': {'type': 'string'},
-        'count': {'type': 'number'},
-        'flag': {'type': 'boolean'},
-      },
-    },
-    'ListBox': {
-      'properties': {
-        'children': {'type': 'array'},
-      },
-    },
-    'CardBox': {
-      'properties': {
-        'text': {'type': 'string'},
-      },
-    },
-    'ReqScalar': {
-      'properties': {
-        'title': {'type': 'string'},
-      },
-      'required': ['title'],
-    },
-    'DefBox': {
-      'properties': {
-        'theme': {'type': 'string', 'default': 'dark'},
-      },
-      'required': ['theme'],
-    },
-    'SlotBox': {
-      'properties': {
-        'children': {
-          'type': 'array',
-          'items': {
-            'anyOf': [
-              {r'$ref': r'#/$defs/CardBox'},
-            ],
-          },
-        },
-      },
-    },
-    'ChartBox': {
-      'properties': {
-        'labels': {
-          'type': 'array',
-          'items': {'type': 'string'},
-        },
-        'variant': {
-          'enum': ['grouped', 'stacked'],
-        },
-      },
-      'required': ['labels'],
-    },
-    'NestDefBox': {
-      'properties': {
-        'cfg': {
-          'type': 'object',
-          'properties': {
-            'mode': {
-              'enum': ['fast', 'slow'],
-              'default': 'fast',
-            },
-            'retries': {'type': 'number', 'default': 3},
-          },
-          'required': ['mode'],
-        },
-      },
-    },
-  },
-});
-
-ParseResult _parse(String text) => OpenUILangParser(_schema).parse(text);
-
-ElementNode? _root(String text) => _parse(text).root;
-
-List<ValidationError> _errors(String text) => _parse(text).meta.errors;
-
-MaterializeContext _context({bool partial = false}) {
-  return MaterializeContext(
-    symbols: const {},
-    schema: _schema,
-    partial: partial,
-    currentStatementId: null,
-    unreached: const [],
-  );
-}
-
-List<ValidationError> _directErrors(OpenUIValue value, OpenUIValue schema, {bool partial = false}) {
-  final context = _context(partial: partial);
-  SchemaValidation.validate(value, schema, 'X', '/p', context);
-  return context.errors;
-}
-
-OpenUIValue _object(Map<String, Object?> json) => OpenUIValue.fromJson(json);
-
-OpenUIValue _array(List<Object?> json) => OpenUIValue.fromJson(json);
