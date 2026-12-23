@@ -23,7 +23,6 @@ final class FakeTestRouter {
   /// The body of each query of the conversation's channel.
   final queried = <Map<String, Object?>>[];
 
-  final deletedIds = <String>[];
   final sockets = <FakeTestSocket>[];
   final commands = <Map<String, Object?>>[];
   final _firstSocket = Completer<FakeTestSocket>();
@@ -127,7 +126,6 @@ final class FakeTestRouter {
       }
 
       if (segments.length == 4 && method == 'DELETE') {
-        deletedIds.add(id);
         request.response.statusCode = 204;
         await request.response.close();
         return;

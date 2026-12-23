@@ -10,7 +10,7 @@ import 'chat_failures.dart';
 import 'session_chat.dart';
 
 /// Direct synchronizer between an [AgentSession] (plus its optional Stream Chat [ChatChannel])
-/// and reactive [AIMessage] snapshots owned by `AgentSessionController`.
+/// and reactive [AIMessage] snapshots.
 ///
 /// Folds [LiveUI], upward pagination, what the agent is doing, and direct tool approval decisions
 /// (`shownToolCall` -> `decideShown` / `decide`).

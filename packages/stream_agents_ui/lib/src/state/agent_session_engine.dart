@@ -8,8 +8,9 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 ///
 /// Only [open] reports a failure through the future it returns. What else fails shows in the state.
 ///
-/// The controller owns it. Once closed it calls only [interrupt] and [clearError], and once disposed
-/// only [close], with the state already disposed. It reads [canRetry] and [canClearError] at any time.
+/// The controller owns it. Once closed it calls only [open], [interrupt] and [clearError], and once
+/// disposed only [open] and [close], with the state already disposed. It reads [canRetry] and
+/// [canClearError] at any time.
 @internal
 abstract interface class AgentSessionEngine {
   /// Opens the session, or returns the one already open.

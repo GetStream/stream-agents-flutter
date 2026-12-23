@@ -101,7 +101,7 @@ LiveEngine liveEngine(
   return (engine: engine, state: state, returned: returned);
 }
 
-/// Makesa session with the tool `send_email`, which asks for approval.
+/// Makes a session with the tool `send_email`, which asks for approval.
 Future<AgentSession> chatWithTool(StreamAgents agents) => agents.chat(
   options: SessionOptions(
     tools: [

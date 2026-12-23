@@ -49,7 +49,8 @@ import 'tool_calls_panel.dart';
 /// without the composer, when [showErrorBanner] is on with the default error banner or a
 /// [connectionFailedBuilder]; an [errorBuilder] shows above the composer instead. While a session
 /// with messages on screen connects, as after Retry, the connecting view shows over the
-/// conversation. A failure after the session opened shows in the error banner above the composer.
+/// conversation. A failure after the session opened shows in the error banner above the composer,
+/// except that a chat lost with nothing on screen and nothing sent yet shows as a failure to open.
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -105,7 +106,7 @@ class AgentSessionView extends StatelessWidget {
   final List<String>? suggestions;
 
   /// Suggestions shown as a [SuggestionCardDeck] in the conversation's place before its first
-  /// message, while one can be sent. While there are any, [suggestions] don't show.
+  /// message, once the session is not opening. While there are any, [suggestions] don't show.
   ///
   /// The deck's header is the empty state, from [emptyBuilder]. Picking a card puts its
   /// [SuggestionCard.prompt] in [AgentSessionController.composer], to send as it is or change
@@ -154,7 +155,8 @@ class AgentSessionView extends StatelessWidget {
   /// Optional builder displayed while the session opens.
   ///
   /// It shows in the room above the composer: in the conversation's place with no messages and
-  /// nothing sent yet, and over the conversation with messages on screen, as after Retry.
+  /// nothing sent yet, and over the conversation with messages on screen, as after Retry. It does
+  /// not show over a question waiting in a new conversation.
   final WidgetBuilder? connectingBuilder;
 
   /// Optional builder displayed when the session fails to open with nothing in it and nothing sent

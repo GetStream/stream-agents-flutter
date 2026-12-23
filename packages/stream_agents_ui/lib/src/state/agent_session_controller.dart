@@ -151,7 +151,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// `null` before then and once closed.
   AgentSession? get session => _state.session.value;
 
-  /// Current user id, if any.
+  /// The id of the [session]'s user, or `null` while there is no session.
   String? get currentUserId => session?.backend.user?.id;
 
   /// Whether a connector sign-in handler was supplied to this controller.
@@ -206,8 +206,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// good ([AgentSession.failure]) or ended, nor for a session opened with no socket.
   ValueListenable<bool> get isReconnecting => _state.isReconnecting;
 
-  /// Whether what failed did so for want of a network: opening the session, a question, or the
-  /// session's socket.
+  /// Whether what failed did so for want of a network: opening the session, a question, older
+  /// messages, or the session's socket.
   ValueListenable<bool> get isOffline => _state.isOffline;
 
   /// Pending client tool approval requests waiting on the session.
@@ -345,7 +345,8 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Stops the reply in flight and cancels any pending send still awaiting [open]. A question it
   /// cancels goes back into the composer if that is empty, also when the session then fails to
-  /// open, and [retry] then opens the session again without sending it.
+  /// open, and [retry] then opens the session again without sending it. One that carried a
+  /// `uiAction` or asked for a reply again does not.
   Future<void> interrupt() async {
     if (_disposed) return;
     await _engine.interrupt();
@@ -593,8 +594,8 @@ final class AgentSessionController extends ChangeNotifier {
   void _setToolAuthorizationState(String toolCallId, AIToolAuthorizationState state) =>
       _state.batch(() => _state.setAuthorizationState(toolCallId, state));
 
-  /// Tool call [id] as the newest message that may ask this user shows it: waiting for them to
-  /// sign in, or, with [retry], offering to sign in again. `null` when none does.
+  // Tool call [id] as the newest message that may ask this user shows it: waiting for them to
+  // sign in, or, with [retry], offering to sign in again. `null` when none does.
   AIToolCallPart? _shownAuthorizationCall(String id, {required bool retry}) {
     final userId = currentUserId;
     for (final message in _state.messages.value.reversed) {
@@ -625,7 +626,9 @@ extension AgentSessionControllerInternal on AgentSessionController {
   /// Whether [AgentSessionController.dispose] has already been called.
   bool get isDisposed => _disposed;
 
-  /// Opens the session and verifies it has not been closed.
+  /// Opens the session for a call, which needs its socket and not its chat.
+  ///
+  /// Returns a session whose chat could not be opened as long as its socket is open.
   Future<AgentSession> openAndMarkUsed() async {
     try {
       final session = await open();

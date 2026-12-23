@@ -31,6 +31,8 @@
   `agents.useChat(client)` and `AIMessage.message` are removed, `SessionChat` and
   `LiveReasoning` are no longer exported, and `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`.
   See `stream_agents_ui`'s changelog to migrate.
+- The unnamed `AgentSessionController` constructor, which this package re-exports, is removed: use
+  `AgentSessionController.create` or `fromSession`. See `stream_agents_ui`'s changelog to migrate.
 
 ✅ Added
 
@@ -56,14 +58,12 @@
   visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 - Moving a chat onto its call starts voice only when the agent is not on the call already.
+- A call starts also when the conversation's chat could not be opened, as long as its session is.
 
 🐞 Fixed
 
 - `VoiceSession.caption` no longer captions the chat's last turn, written before the call.
 - The voice palette follows the `StreamTheme`'s brightness rather than the Material theme's.
-
-🐞 Fixed
-
 - A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
   showing the router's own text.
 
