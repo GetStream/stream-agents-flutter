@@ -6,6 +6,7 @@ import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'ai_translations.dart';
+import 'raised_surface.dart';
 import 'tool_call_theme.dart';
 
 /// Compact inline row displaying a single [AIToolCallPart] step inside an assistant message.
@@ -27,8 +28,7 @@ class AIToolCallView extends StatelessWidget {
         ? AITranslations.of(context).toolCallDuration(call.duration!, running: false)
         : null;
 
-    return DecoratedBox(
-      decoration: ToolCallDefaults(context).containerDecoration,
+    return ToolCallSurface(
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
         child: ToolCallRowContent(
@@ -42,6 +42,30 @@ class AIToolCallView extends StatelessWidget {
           onRetryAuthorization: onRetryAuthorization,
         ),
       ),
+    );
+  }
+}
+
+/// The raised surface the calls sit on, shared by [AIToolCallView] and `ToolCallsPanel`.
+@internal
+class ToolCallSurface extends StatelessWidget {
+  const ToolCallSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.streamColorScheme;
+    final theme = ToolCallTheme.of(context);
+    final defaults = ToolCallDefaults(context);
+
+    return RaisedSurface(
+      color: colors.backgroundElevation1,
+      borderColor: colors.borderSubtle,
+      borderRadius: BorderRadius.all(context.streamRadius.lg),
+      elevation: theme.elevation ?? defaults.elevation,
+      shadowColor: theme.shadowColor ?? defaults.shadowColor,
+      child: child,
     );
   }
 }
@@ -199,13 +223,11 @@ class ToolCallDefaults extends ToolCallThemeData {
       .merge(ToolCallTheme.of(context).detailStyle)
       .copyWith(fontFamily: 'monospace', fontFeatures: const [FontFeature.tabularFigures()]);
 
-  /// The raised surface the calls sit on.
-  BoxDecoration get containerDecoration => BoxDecoration(
-    color: _colors.backgroundElevation1,
-    borderRadius: BorderRadius.all(_context.streamRadius.lg),
-    border: Border.all(color: _colors.borderSubtle),
-    boxShadow: _context.streamBoxShadow.elevation1,
-  );
+  @override
+  double get elevation => _context.streamElevation.level1;
+
+  @override
+  Color get shadowColor => _colors.shadowColor;
 
   @override
   TextStyle get titleStyle => _textTheme.captionDefault.copyWith(color: _colors.textPrimary);

@@ -700,12 +700,11 @@ class _DeckCard extends StatelessWidget {
       child: Opacity(opacity: _fullOpacity, child: child),
     );
 
-    final face = DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.backgroundElevation1,
-        borderRadius: radius,
-        boxShadow: context.streamBoxShadow.elevation2,
-      ),
+    final face = PhysicalModel(
+      color: colors.backgroundElevation1,
+      borderRadius: radius,
+      elevation: context.streamElevation.level2,
+      shadowColor: colors.shadowColor,
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(

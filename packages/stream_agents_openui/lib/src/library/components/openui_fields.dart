@@ -360,13 +360,7 @@ class _OpenUITextFieldState extends State<_OpenUITextField> {
           filled: style?.fillColor != null,
           fillColor: style?.fillColor,
           isDense: true,
-          // The input draws its border around its padding, which an outline
-          // border does inside it, so the padding grows by the border's width.
-          contentPadding:
-              (style?.contentPadding ?? EdgeInsets.symmetric(vertical: spacing.sm, horizontal: spacing.md)).resolve(
-                Directionality.of(context),
-              ) +
-              EdgeInsets.all(border.borderSide.width),
+          contentPadding: style?.contentPadding ?? EdgeInsets.symmetric(vertical: spacing.sm, horizontal: spacing.md),
           border: shown,
           enabledBorder: shown,
           focusedBorder: hasError ? errorBorder : focusBorder,

@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart' show internal;
 import 'package:stream_core_flutter/core.dart'
-    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
+    show StreamColorScheme, StreamElevation, StreamTextTheme, StreamThemeExtension;
 
 import 'attach_menu_theme.dart';
 
@@ -72,19 +72,20 @@ class ComposerAttachMenu extends StatelessWidget {
     ];
     final hasDescriptions = sections.any((s) => s.any((item) => item.description != null));
 
-    final menu = Container(
-      width: hasDescriptions ? _widthWithDescriptions : _width,
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      padding: EdgeInsets.symmetric(vertical: context.streamSpacing.xxs),
+    final menu = Material(
+      color: theme.backgroundColor ?? defaults.backgroundColor,
+      borderRadius: radius,
+      elevation: theme.elevation ?? defaults.elevation,
+      shadowColor: theme.shadowColor ?? defaults.shadowColor,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: theme.backgroundColor ?? defaults.backgroundColor,
-        borderRadius: radius,
-        border: Border.all(color: border),
-        boxShadow: context.streamBoxShadow.elevation3,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
+      child: Container(
+        width: hasDescriptions ? _widthWithDescriptions : _width,
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        padding: EdgeInsets.symmetric(vertical: context.streamSpacing.xxs),
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: border),
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -207,9 +208,11 @@ const _disabledOpacity = 0.4;
 class _AttachMenuDefaults extends AttachMenuThemeData {
   _AttachMenuDefaults(BuildContext context)
     : _colors = context.streamColorScheme,
+      _elevation = context.streamElevation,
       _textTheme = context.streamTextTheme;
 
   final StreamColorScheme _colors;
+  final StreamElevation _elevation;
   final StreamTextTheme _textTheme;
 
   static Color _faded(Color color, Set<WidgetState> states) => states.contains(WidgetState.disabled)
@@ -221,6 +224,12 @@ class _AttachMenuDefaults extends AttachMenuThemeData {
 
   @override
   Color get borderColor => _colors.borderDefault;
+
+  @override
+  double get elevation => _elevation.level3;
+
+  @override
+  Color get shadowColor => _colors.shadowColor;
 
   @override
   WidgetStateProperty<Color> get iconColor =>

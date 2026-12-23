@@ -1491,13 +1491,14 @@ packages:
     source: hosted
     version: "0.5.3"
   stream_core_flutter:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: stream_core_flutter
-      sha256: e7233d320de19ea154a2cbb71f43693608b6516d5c29b2e52677b386243c7176
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.5.5"
+      path: "packages/stream_core_flutter"
+      ref: f61e418ef15ba5a24a53b3186b2cb80b19f5c459
+      resolved-ref: f61e418ef15ba5a24a53b3186b2cb80b19f5c459
+      url: "https://github.com/GetStream/stream-core-flutter.git"
+    source: git
+    version: "0.5.6"
   stream_transform:
     dependency: transitive
     description:

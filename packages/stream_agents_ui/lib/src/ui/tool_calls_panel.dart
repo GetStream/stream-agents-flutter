@@ -120,8 +120,7 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
 
     return Padding(
       padding: widget.padding,
-      child: DecoratedBox(
-        decoration: ToolCallDefaults(context).containerDecoration,
+      child: ToolCallSurface(
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
           child: Column(

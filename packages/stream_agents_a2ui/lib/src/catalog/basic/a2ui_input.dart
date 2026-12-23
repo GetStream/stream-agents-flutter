@@ -193,16 +193,20 @@ class A2UIStreamFieldFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final spacing = context.streamSpacing;
     final style = context.streamTextInputTheme.style;
+    final borderRadius = style?.borderRadius ?? BorderRadius.all(context.streamRadius.lg);
     return Container(
       clipBehavior: Clip.hardEdge,
       constraints: style?.constraints,
       decoration: ShapeDecoration(
         color: style?.fillColor,
+        shape: RoundedSuperellipseBorder(borderRadius: borderRadius),
+      ),
+      foregroundDecoration: ShapeDecoration(
         shape: RoundedSuperellipseBorder(
           side: hasError
               ? style?.errorBorder ?? BorderSide(color: context.streamColorScheme.borderError)
               : style?.border ?? BorderSide(color: context.streamColorScheme.borderDefault),
-          borderRadius: style?.borderRadius ?? BorderRadius.all(context.streamRadius.lg),
+          borderRadius: borderRadius,
         ),
       ),
       padding: style?.contentPadding ?? EdgeInsets.symmetric(vertical: spacing.sm, horizontal: spacing.md),

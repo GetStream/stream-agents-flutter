@@ -16,6 +16,7 @@ import 'package:stream_core_flutter/core.dart'
 
 import 'ai_translations.dart';
 import 'contrast.dart';
+import 'raised_surface.dart';
 import 'tool_approval_theme.dart';
 
 /// Interactive card asking the user to allow or decline a pending tool call.
@@ -139,8 +140,7 @@ class ToolApprovalCard extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      child: DecoratedBox(
-        decoration: defaults.decorationFor(theme),
+      child: ToolApprovalSurface(
         child: Padding(
           padding: EdgeInsets.all(context.streamSpacing.sm),
           child: Column(
@@ -231,6 +231,29 @@ class ToolApprovalCard extends StatelessWidget {
   }
 }
 
+/// The raised card of [ToolApprovalCard] and `ToolAuthorizationCard`.
+@internal
+class ToolApprovalSurface extends StatelessWidget {
+  const ToolApprovalSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ToolApprovalTheme.of(context);
+    final defaults = ToolApprovalDefaults(context);
+
+    return RaisedSurface(
+      color: theme.backgroundColor ?? defaults.backgroundColor,
+      borderColor: theme.borderColor ?? defaults.borderColor,
+      borderRadius: BorderRadius.all(context.streamRadius.lg),
+      elevation: theme.elevation ?? defaults.elevation,
+      shadowColor: theme.shadowColor ?? defaults.shadowColor,
+      child: child,
+    );
+  }
+}
+
 /// Defaults of the cards that ask to allow a tool call or to sign in, shared by
 /// [ToolApprovalCard] and `ToolAuthorizationCard`.
 @internal
@@ -243,13 +266,11 @@ class ToolApprovalDefaults extends ToolApprovalThemeData {
   final StreamColorScheme _colors;
   final StreamTextTheme _textTheme;
 
-  /// The raised card, with the [theme]'s fill and edge.
-  BoxDecoration decorationFor(ToolApprovalThemeData theme) => BoxDecoration(
-    color: theme.backgroundColor ?? backgroundColor,
-    borderRadius: BorderRadius.all(_context.streamRadius.lg),
-    border: Border.all(color: theme.borderColor ?? borderColor),
-    boxShadow: _context.streamBoxShadow.elevation1,
-  );
+  @override
+  double get elevation => _context.streamElevation.level1;
+
+  @override
+  Color get shadowColor => _colors.shadowColor;
 
   /// The label on the accent: `textOnAccent` on the default one, black or white on an app's own.
   Color labelColorOnAccent(ToolApprovalThemeData theme) => switch (theme.accentColor) {

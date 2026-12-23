@@ -72,8 +72,7 @@ class ToolAuthorizationCard extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      child: DecoratedBox(
-        decoration: defaults.decorationFor(theme),
+      child: ToolApprovalSurface(
         child: Padding(
           padding: EdgeInsets.all(context.streamSpacing.sm),
           child: Column(
