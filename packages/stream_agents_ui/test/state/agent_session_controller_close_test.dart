@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/agent_session_controller.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
@@ -40,6 +41,21 @@ void main() {
     await waitUntil(() => _closeCommands(router).isNotEmpty);
 
     expect(ran, 1);
+  });
+
+  test('dispose as the connection turns to Connecting ends the session being made', () async {
+    _ignoreFlutterErrors();
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(
+      createSession: agents.chat,
+      startsImmediately: false,
+    );
+    controller.connection.addListener(controller.dispose);
+
+    await expectLater(controller.open(), throwsA(isA<AIConversationCancelledException>()));
+    await waitUntil(() => _closeCommands(router).isNotEmpty);
+
+    expect(_closeCommands(router), hasLength(1));
   });
 
   test('close from what listens to the controller ends the session once', () async {

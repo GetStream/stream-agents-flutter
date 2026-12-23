@@ -90,11 +90,11 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
   Future<AgentSession> _connect() {
     if (_opening case final opening?) return opening;
-    late final Future<AgentSession> tracked;
-    tracked = _openSession().whenComplete(() {
-      if (identical(_opening, tracked)) _opening = null;
-    });
-    return _opening = tracked;
+    // Set before Connecting shows, as what listens to it may open again or close.
+    final opening = Completer<AgentSession>();
+    _opening = opening.future;
+    opening.complete(_openSession().whenComplete(() => _opening = null));
+    return opening.future;
   }
 
   Future<AgentSession> _openSession() async {

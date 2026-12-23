@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_agents_ui/src/state/session_connection_state.dart';
 import 'package:stream_agents_ui/src/state/thinking_status.dart';
 
 import '../support/fake_router.dart';
@@ -66,6 +68,21 @@ void main() {
     await waitUntil(() => commandsOf(router, 'close').isNotEmpty);
 
     expect(state.session.value, isNull);
+  });
+
+  test('closing as Connecting shows ends the session being made', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    late final Future<void> closing;
+    state.connection.addListener(() {
+      if (state.connection.value is SessionConnectionConnecting) closing = engine.close(null);
+    });
+
+    await expectLater(engine.open(), throwsA(isA<AIConversationCancelledException>()));
+    await closing;
+    await waitUntil(() => commandsOf(router, 'close').isNotEmpty);
+
+    expect(commandsOf(router, 'close'), hasLength(1));
   });
 
   test('a session made after the state was disposed is ended', () async {

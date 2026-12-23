@@ -49,6 +49,20 @@ void main() {
     expect(router.createdBodies, hasLength(1));
   });
 
+  test('opening again as Connecting shows makes one session', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    late final Future<AgentSession> again;
+    state.connection.addListener(() {
+      if (state.connection.value is SessionConnectionConnecting) again = engine.open();
+    });
+
+    final session = await engine.open();
+
+    expect(await again, same(session));
+    expect(router.createdBodies, hasLength(1));
+  });
+
   test('opening an open session returns it', () async {
     final (:router, :agents) = await startRouter();
     final (:engine, state: _, returned: _) = liveEngine(agents.chat);
