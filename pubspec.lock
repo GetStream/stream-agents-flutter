@@ -1498,6 +1498,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.5.5"
+  stream_dart_webrtc:
+    dependency: "direct overridden"
+    description:
+      path: "webrtc/stream_dart_webrtc"
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      resolved-ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      url: "https://github.com/GetStream/stream-video-flutter.git"
+    source: git
+    version: "1.0.0"
   stream_transform:
     dependency: transitive
     description:
@@ -1530,6 +1539,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.0"
+  stream_webrtc_interface:
+    dependency: "direct overridden"
+    description:
+      path: "webrtc/stream_webrtc_interface"
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      resolved-ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      url: "https://github.com/GetStream/stream-video-flutter.git"
+    source: git
+    version: "1.0.0"
   string_scanner:
     dependency: transitive
     description:

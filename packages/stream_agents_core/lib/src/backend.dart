@@ -186,6 +186,15 @@ final class Backend {
   @internal
   Uri chatUrl = Uri.parse('https://chat.stream-io-api.com');
 
+  /// The Stream Video host that says which media server a call is joined on.
+  @internal
+  Uri videoUrl = Uri.parse('https://video.stream-io-api.com');
+
+  /// The host whose answer names the CDN edge near this device, which a call's media server is
+  /// picked by.
+  @internal
+  Uri videoHintUrl = Uri.parse('https://hint.stream-io-video.com/');
+
   /// Formats a tool failure into the error string sent back to the model, or null to use the
   /// SDK's default message.
   ///
@@ -211,6 +220,10 @@ final class Backend {
 
   final http.Client _http;
   final bool _ownsHttp;
+
+  /// The HTTP client requests go through: the app's own when it gave one.
+  @internal
+  http.Client get httpClient => _http;
 
   /// The router's operations, over this backend's credentials and HTTP client.
   @internal

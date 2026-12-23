@@ -81,7 +81,15 @@ void main() {
         'ui': ['rtc', 'state'],
       },
       owned: const {
-        'rtc': ['image'],
+        'rtc': [
+          'fixnum',
+          'http',
+          'image',
+          'protobuf',
+          'stream_dart_webrtc',
+          'stream_webrtc_interface',
+          'web_socket',
+        ],
         'ui': ['theme_extensions_builder_annotation'],
       },
       expectedTopLevelExports: const {
