@@ -18,6 +18,7 @@ import 'ai_typing_indicator_view.dart';
 import 'code_block_view.dart';
 import 'composer_attach_button.dart';
 import 'conversation_theme.dart';
+import 'error_banner_state.dart';
 import 'floating_composer.dart';
 import 'generative_ui/ai_ui_host.dart';
 import 'message_composer.dart';
@@ -485,12 +486,12 @@ class AgentSessionView extends StatelessWidget {
               },
             ),
           if (showErrorBanner)
-            _SessionSelector<_Banner>(
+            _SessionSelector<ErrorBannerState>(
               controller: controller,
               // The connecting view says that the session which stopped is being replaced.
               select: (ctrl) => _isConnecting(ctrl) && ctrl.session?.failure.value != null
-                  ? _noBanner
-                  : _bannerOf(ctrl),
+                  ? noErrorBanner
+                  : errorBannerOf(ctrl),
               builder: (context, state, _) {
                 final activeError = state.error;
                 if (errorBuilder case final buildError?
@@ -828,64 +829,6 @@ class _DefaultConversationFooter extends StatelessWidget {
     }
     return false;
   }
-}
-
-// What the error banner over the composer shows, in this order: the session's socket stopped for
-// good, unless a failure to open it again shows; a question, the answer or older messages that
-// failed; a failure to open shown inline; or no network.
-typedef _Banner = ({
-  AgentsException? error,
-  String? message,
-  bool offline,
-  bool retryable,
-  bool dismissable,
-});
-
-const _Banner _noBanner = (
-  error: null,
-  message: null,
-  offline: false,
-  retryable: false,
-  dismissable: false,
-);
-
-_Banner _bannerOf(AgentSessionController ctrl) {
-  final offline = ctrl.isOffline.value;
-  // A stopped session comes first, as Retry opens it again before anything else.
-  if (ctrl.connection.value is! SessionConnectionFailed) {
-    if (ctrl.session?.failure.value case final failure?) {
-      return (
-        error: failure,
-        message: null,
-        offline: offline || isOfflineError(failure),
-        retryable: true,
-        dismissable: false,
-      );
-    }
-  }
-  if (ctrl.status.value case ThinkingStatusError(:final cause, :final message, :final canRetry)) {
-    return (
-      error: cause,
-      message: message,
-      offline: offline || isOfflineError(cause),
-      retryable: canRetry,
-      dismissable: true,
-    );
-  }
-  if (ctrl.connection.value case SessionConnectionFailed(
-    :final cause,
-    :final message,
-    isOffline: final failedOffline,
-  )) {
-    return (
-      error: cause,
-      message: message,
-      offline: offline || failedOffline || isOfflineError(cause),
-      retryable: true,
-      dismissable: false,
-    );
-  }
-  return (error: null, message: null, offline: offline, retryable: true, dismissable: false);
 }
 
 class _SessionSelector<T> extends StatefulWidget {
