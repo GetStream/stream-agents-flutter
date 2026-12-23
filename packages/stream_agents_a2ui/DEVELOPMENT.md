@@ -26,9 +26,8 @@ host opens only what `canOpen` allows).
 - `lib/stream_agents_a2ui.dart`, `lib/src/a2ui_renderer.dart`, `lib/src/engine/a2ui_engine.dart`,
   `lib/src/engine/a2ui_app_components.dart`, `lib/src/engine/a2ui_instructions.dart`, `lib/src/core/a2ui_adapter.dart`,
   `lib/src/core/a2ui_catalogs.dart`, `lib/src/catalog/a2ui_component_scope.dart`.
-- Tests: `test/src/engine/a2ui_reply_test_support.dart` shows replies through `TestHost`, a small host implementing
-  `AIUIHosting` as `AIUIHost` behaves; `test/src/engine/a2ui_engine_host_test.dart` runs them through the real
-  `AIUIHost`. The other engine tests and `test/src/a2ui_renderer_test.dart` follow.
+- Tests go through the public API only, which `tool/check_boundaries.dart` enforces: `test/src/a2ui_test_app.dart` and
+  `test/src/engine/a2ui_reply_test_support.dart` show replies through an `AIUIHost` and its `AIUIView`.
 
 ### Matching the other Agent SDKs
 
