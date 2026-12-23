@@ -23,9 +23,10 @@ dependency_overrides:
   # We occasionally pin stream_core_flutter to a git ref to iterate on it
   # alongside this SDK between its releases.
   #
-  # **Note:** Before publishing the stream_agents packages, this MUST be swapped
-  # back to a pub version constraint — pub.dev ignores overrides, so the
-  # release would resolve a stream_core_flutter without these changes.
+  # **Note:** Before publishing the stream_agents packages, this MUST be
+  # removed, here and in examples/, and the stream_core_flutter constraints in
+  # packages/ raised to a release with these changes. Overrides don't reach
+  # consumers, and nothing blocks the release.
   stream_core_flutter:
     git:
       url: https://github.com/GetStream/stream-core-flutter.git
