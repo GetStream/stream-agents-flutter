@@ -200,6 +200,10 @@ final class AgentSessionController extends ChangeNotifier {
   AIRequestContext? _lastRequest;
   // The newest message when the last question was asked: a newer one is the question showing.
   String? _newestIdWhenAsked;
+  // The last question, until it is sent, and the turn showing it in a conversation with no channel.
+  ({String turnId, AIPendingMessage question})? _unconfirmed;
+  // The turns of questions that may have reached the agent and were asked again since.
+  final _replacedTurnIds = <String>{};
 
   AgentsException? _sendError;
   List<ComposerAttachment> _unreadablePhotos = const [];
@@ -450,6 +454,7 @@ final class AgentSessionController extends ChangeNotifier {
   void clearError() {
     if (_disposed) return;
     if (_sendError != null) {
+      _unconfirmed = null;
       _batchUpdate(() => _setPending(null));
       if ((_sendError, _lastRequest) case (UnreadablePhotosException(), final request?)) {
         _restoreDraft(request, without: _unreadablePhotos);
@@ -522,6 +527,7 @@ final class AgentSessionController extends ChangeNotifier {
   Future<void> interrupt() async {
     if (_disposed) return;
     _stops += 1;
+    if (_sendError == null) _unconfirmed = null;
     _awaitingReply = false;
     _batchUpdate(() {
       var changed = false;
@@ -761,6 +767,10 @@ final class AgentSessionController extends ChangeNotifier {
     _unreadablePhotos = const [];
     _agentFailure = null;
     _loadOlderError = null;
+    if (_unconfirmed case (:final turnId, question: _) when identical(request, _lastRequest)) {
+      _replacedTurnIds.add(turnId);
+    }
+    _unconfirmed = null;
     _lastRequest = request;
 
     final pendingId = 'pending-${++_nextLocalId}';
@@ -770,11 +780,15 @@ final class AgentSessionController extends ChangeNotifier {
       attachments: [for (final item in request.attachments) item.toMessageAttachment()],
       createdAt: DateTime.now(),
     );
-    _newestIdWhenAsked = _messages.value.lastOrNull?.id;
+    final messages = _withoutReplaced(_messages.value);
+    _newestIdWhenAsked = messages.lastOrNull?.id;
     _awaitingReply = true;
     _stoppedReplyId = null;
     _stoppedActivity = false;
-    _batchUpdate(() => _setPending(pending));
+    _batchUpdate(() {
+      final changed = _setMessages(messages);
+      return _setPending(pending) || changed;
+    });
     _syncDerivedState();
 
     final stops = _stops;
@@ -797,7 +811,8 @@ final class AgentSessionController extends ChangeNotifier {
       }
 
       final reqOptions = _requestBuilder?.call(request);
-      await session.responses.create(
+      final lastTurnId = session.conversation.value.turns.lastOrNull?.id;
+      final sending = session.responses.create(
         request.text,
         images: encoded.images,
         audio: reqOptions?.audio,
@@ -805,6 +820,13 @@ final class AgentSessionController extends ChangeNotifier {
         reasoningEffort: reqOptions?.reasoningEffort,
         uiAction: request.uiAction ?? reqOptions?.uiAction,
       );
+      // The session shows the question as it is asked, though not one of photos alone.
+      final turnId = session.conversation.value.turns.lastOrNull?.id;
+      if (session.session.conversationId.isEmpty && turnId != null && turnId != lastTurnId) {
+        _unconfirmed = (turnId: turnId, question: pending);
+      }
+      await sending;
+      if (_unconfirmed?.question == pending) _unconfirmed = null;
       if (stops != _stops) {
         await interrupt();
       }
@@ -1042,14 +1064,23 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  void _onSyncMessages(List<AIMessage> nextMessages, bool hasOlder) {
+  void _onSyncMessages(List<AIMessage> syncedMessages, bool hasOlder) {
     if (_disposed) return;
 
+    final nextMessages = _withoutReplaced(syncedMessages);
     final last = nextMessages.lastOrNull;
     final hasNewer = last != null && last.id != _newestIdWhenAsked;
 
     var nextPending = _pendingMessage.value;
     if (nextPending != null && _sendError == null && hasNewer) nextPending = null;
+    // Taken back out of the conversation, as one the router refused is.
+    if (_unconfirmed case (
+      :final turnId,
+      :final question,
+    ) when !nextMessages.any((m) => m.id == turnId)) {
+      nextPending = question;
+      _unconfirmed = null;
+    }
 
     if (_stoppedReplyId case final stopped?) {
       final stillWriting = nextMessages.any((m) => m.id == stopped && m.isGenerating);
@@ -1068,6 +1099,12 @@ final class AgentSessionController extends ChangeNotifier {
       return changed;
     });
   }
+
+  List<AIMessage> _withoutReplaced(List<AIMessage> messages) => _replacedTurnIds.isEmpty
+      ? messages
+      : List<AIMessage>.unmodifiable(
+          messages.where((message) => !_replacedTurnIds.contains(message.id)),
+        );
 
   void _onAgentState(ConversationState? state) {
     if (_disposed) return;

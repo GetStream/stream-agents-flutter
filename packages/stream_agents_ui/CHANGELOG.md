@@ -365,6 +365,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - A question waiting to show in the conversation is no longer dropped when older messages load
   meanwhile, nor shown twice when another message is removed: it waits for a message newer than the
   latest one when it was asked.
+- In a conversation with no channel, a question that failed to send no longer disappears, nor shows
+  again after each Retry: it shows once, with its error.
 
 ## 0.9.0
 
