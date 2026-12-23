@@ -374,6 +374,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   no longer disappears: it stays on screen with its error.
 - In a conversation with no channel, `status` no longer stays on thinking once the agent has
   answered a question of photos alone.
+- A question asked right after stopping another one no longer disappears, nor has its reply stopped,
+  when the stopped one was still waiting for the session or on its way to the agent.
 
 ## 0.9.0
 

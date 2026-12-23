@@ -813,24 +813,27 @@ final class AgentSessionController extends ChangeNotifier {
         reasoningEffort: reqOptions?.reasoningEffort,
         uiAction: request.uiAction ?? reqOptions?.uiAction,
       );
-      if (stops != _stops) {
+      // Another question asked since would be stopped along with this one.
+      if (stops != _stops && identical(_lastRequest, request)) {
         await interrupt();
       }
     } on AIConversationCancelledException {
+      // [interrupt] already cleared it, and another question may be waiting since.
+      if (stops != _stops) return;
       _awaitingReply = false;
       _batchUpdate(() => _setPending(null));
       _syncDerivedState();
     } on Object catch (error) {
+      // A stopped question isn't a failed send, so [retry] only opens the session again.
+      if (stops != _stops) {
+        if (!_closed) _restoreDraft(request);
+        return;
+      }
       _awaitingReply = false;
       if (!_closed && !_disposed) {
-        // A stopped question isn't a failed send, so [retry] only opens the session again.
-        if (stops == _stops) {
-          _sendError = reportingFailure(error);
-          // Kept with its error, also when the conversation showed it meanwhile.
-          _batchUpdate(() => _setPending(pending));
-        } else {
-          _restoreDraft(request);
-        }
+        _sendError = reportingFailure(error);
+        // Kept with its error, also when the conversation showed it meanwhile.
+        _batchUpdate(() => _setPending(pending));
         _syncDerivedState();
       }
     }
