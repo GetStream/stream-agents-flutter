@@ -858,7 +858,9 @@ void main() {
       await dispose(tester, controller);
     });
 
-    testWidgets('a new conversation shows only the connecting view until it opens', (tester) async {
+    testWidgets('a new conversation shows the connecting view in its place until it opens', (
+      tester,
+    ) async {
       late AgentSessionController controller;
       await tester.runAsync(
         () async => controller = AgentSessionController.create(createSession: agents.chat),
@@ -866,8 +868,8 @@ void main() {
       await show(tester, controller);
 
       expect(find.text('Connecting…'), findsOneWidget);
-      expect(find.byType(MessageComposer), findsNothing);
-      expect(find.text('Track my order'), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+      expect(find.text('Track my order'), findsOneWidget);
       expect(find.byType(DefaultSessionEmptyState), findsNothing);
 
       await pumpUntil(tester, () => controller.connection.value == const SessionConnectionReady());
@@ -956,7 +958,7 @@ void main() {
       expect(controller.connection.value, const SessionConnectionConnecting());
 
       expect(find.text('Connecting…'), findsOneWidget);
-      expect(find.byType(MessageComposer), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
 
       router.socketGate!.complete();
       await pumpUntil(tester, () => controller.session?.isConnected.value ?? false);

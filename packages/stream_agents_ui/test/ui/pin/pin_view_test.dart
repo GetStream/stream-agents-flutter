@@ -18,7 +18,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
 
-  testWidgets('a new conversation shows only the connecting view while it opens', (tester) async {
+  testWidgets('a new conversation shows the connecting view and the composer while it opens', (
+    tester,
+  ) async {
     final (:router, :agents) = await _startRouter(tester);
     final controller = await _controller(
       tester,
@@ -28,7 +30,7 @@ void main() {
     await _show(tester, controller);
 
     expect(find.text('Connecting…'), findsOneWidget);
-    expect(find.byType(MessageComposer), findsNothing);
+    expect(find.byType(MessageComposer), findsOneWidget);
     await _waitUntilReady(tester, controller);
   });
 

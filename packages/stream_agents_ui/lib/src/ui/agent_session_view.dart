@@ -43,12 +43,13 @@ import 'tool_calls_panel.dart';
 /// The composer, with the suggestions and the error banner above it, floats over the end of the
 /// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
-/// While a session with nothing in it and nothing sent yet opens, only the connecting view shows.
-/// If it fails to open, only the failure with its retry shows, when [showErrorBanner] is on with
-/// the default error banner or a [connectionFailedBuilder]; an [errorBuilder] shows above the
-/// composer instead. Neither shows the composer. While a session with messages on screen connects,
-/// as after Retry, the connecting view shows over the conversation and the composer stays. A
-/// failure after the session opened shows in the error banner above the composer.
+/// While a session with nothing in it and nothing sent yet opens, the connecting view shows in the
+/// conversation's place, above the composer and the [suggestions]: a question asked meanwhile is
+/// sent once the session is open. If it fails to open, only the failure with its retry shows,
+/// without the composer, when [showErrorBanner] is on with the default error banner or a
+/// [connectionFailedBuilder]; an [errorBuilder] shows above the composer instead. While a session
+/// with messages on screen connects, as after Retry, the connecting view shows over the
+/// conversation. A failure after the session opened shows in the error banner above the composer.
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -152,9 +153,8 @@ class AgentSessionView extends StatelessWidget {
 
   /// Optional builder displayed while the session opens.
   ///
-  /// With no messages and nothing sent yet, it fills the screen below the top bar and header in
-  /// place of the composer, clear of the bottom safe area. With messages on screen, as after Retry,
-  /// it shows over the conversation, in the room above the composer, which stays.
+  /// It shows in the room above the composer: in the conversation's place with no messages and
+  /// nothing sent yet, and over the conversation with messages on screen, as after Retry.
   final WidgetBuilder? connectingBuilder;
 
   /// Optional builder displayed when the session fails to open with nothing in it and nothing sent
@@ -272,7 +272,7 @@ class AgentSessionView extends StatelessWidget {
   void _retry() => unawaited(controller.retry());
 
   // Whether the session is opening with nothing in it and nothing sent yet, so the connecting view
-  // shows in the conversation's place. A question stopped while it waited keeps the composer.
+  // shows in the conversation's place.
   bool _isConnecting(AgentSessionController ctrl) =>
       ctrl.connection.value is SessionConnectionConnecting &&
       !ctrl.hasMessages.value &&
@@ -407,8 +407,8 @@ class AgentSessionView extends StatelessWidget {
           },
           child: messageList,
           builder: (context, state, conversationChild) {
-            // The connecting and failure views take the composer's place, so this keeps them
-            // clear of the bottom safe area.
+            // Clear of the composer floating over the connecting view, and of the bottom safe area
+            // under the failure, which takes the composer's place.
             Widget clearOfBottomInset(Widget child) =>
                 SafeArea(top: false, left: false, right: false, child: child);
             if (state.loading) return clearOfBottomInset(connectingView(context));
@@ -456,10 +456,10 @@ class AgentSessionView extends StatelessWidget {
         );
 
     // The suggestions, the error banner and the composer, over the end of the conversation. None
-    // shows while the screen is the connecting view or the failure's, with its retry.
+    // shows while the failure to open fills the screen, with its retry.
     final composerBar = _SessionSelector<bool>(
       controller: controller,
-      select: (ctrl) => _isConnecting(ctrl) || _isConnectionFailed(ctrl),
+      select: _isConnectionFailed,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

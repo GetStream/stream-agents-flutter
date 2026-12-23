@@ -30,7 +30,75 @@ void main() {
     expect(find.byType(MessageComposer), findsOneWidget);
   });
 
-  testWidgets('a conversation opened before anything is asked shows only the connecting view', (
+  testWidgets('a conversation that opens at once shows the connecting view above the composer', (
+    tester,
+  ) async {
+    final (:router, :agents) = await _startRouter(tester);
+    final controller = await _controller(
+      tester,
+      () => AgentSessionController.create(createSession: agents.chat),
+    );
+
+    await _show(tester, controller);
+
+    _expectConnectingAboveComposer(tester);
+  });
+
+  testWidgets('a conversation keeps its suggestions while it opens', (tester) async {
+    final (:router, :agents) = await _startRouter(tester);
+    final controller = await _controller(
+      tester,
+      () => AgentSessionController.create(createSession: agents.chat),
+    );
+
+    await _show(tester, controller);
+
+    expect(find.text('Track my order'), findsOneWidget);
+  });
+
+  testWidgets('a question sent from the composer while the session opens is asked once', (
+    tester,
+  ) async {
+    final (:router, :agents) = await _startRouter(tester);
+    router.socketGate = Completer<void>();
+    final controller = await _controller(
+      tester,
+      () => AgentSessionController.create(createSession: agents.chat),
+    );
+    await _show(tester, controller);
+
+    await tester.enterText(find.byType(TextField), 'Where is my order?');
+    await tester.pump();
+    await tester.runAsync(() => tester.tap(find.byTooltip('Send')));
+    router.socketGate!.complete();
+    await pumpUntil(tester, () => router.asked.isNotEmpty);
+    await pumpUntil(tester, () => controller.pendingMessage.value == null);
+
+    expect(router.asked.map((question) => question['text']), ['Where is my order?']);
+  });
+
+  testWidgets('a conversation that opens on a question shows it above the composer meanwhile', (
+    tester,
+  ) async {
+    final (:router, :agents) = await _startRouter(tester);
+    router.socketGate = Completer<void>();
+    final controller = await _controller(
+      tester,
+      () => AgentSessionController.create(createSession: agents.chat, startsImmediately: false),
+    );
+    await _show(tester, controller);
+
+    await tester.runAsync(() async => unawaited(controller.createResponse('Where is my order?')));
+    await tester.pump();
+
+    expect(
+      tester.getRect(find.text('Where is my order?')).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
+    );
+    router.socketGate!.complete();
+  });
+
+  testWidgets('a conversation the app opens shows the connecting view above the composer', (
     tester,
   ) async {
     final (:router, :agents) = await _startRouter(tester);
@@ -40,15 +108,40 @@ void main() {
     );
     await _show(tester, controller);
 
-    await tester.runAsync(
-      () async => unawaited(controller.open().then<void>((_) {}, onError: (Object _) {})),
-    );
+    await tester.runAsync(() async => _open(controller));
     await tester.pump();
 
-    expect(find.text('Connecting…'), findsOneWidget);
-    expect(find.byType(MessageComposer), findsNothing);
+    _expectConnectingAboveComposer(tester);
+  });
+
+  testWidgets('a conversation opened as the first message is written keeps the keyboard', (
+    tester,
+  ) async {
+    final (:router, :agents) = await _startRouter(tester);
+    final controller = await _controller(
+      tester,
+      () => AgentSessionController.create(createSession: agents.chat, startsImmediately: false),
+    );
+    controller.composer.addListener(() => _open(controller));
+    await _show(tester, controller);
+    await tester.showKeyboard(find.byType(TextField));
+
+    // Off the fake clock, which would hold the open's timers past the test.
+    await tester.runAsync(() async => controller.composer.textEditingController.text = 'Where');
+    await tester.pump();
+
+    expect(controller.connection.value, const SessionConnectionConnecting());
+    expect(tester.testTextInput.isVisible, isTrue);
   });
 }
+
+void _open(AgentSessionController controller) =>
+    unawaited(controller.open().then<void>((_) {}, onError: (Object _) {}));
+
+void _expectConnectingAboveComposer(WidgetTester tester) => expect(
+  tester.getRect(find.text('Connecting…')).bottom,
+  lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
+);
 
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter(WidgetTester tester) async {
   final started = await tester.runAsync(() async {
