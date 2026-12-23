@@ -13,17 +13,12 @@ import 'agent_session_turn_state.dart';
 import 'session_connection_state.dart';
 import 'thinking_status.dart';
 
-/// An [AgentSessionEngine] that follows a session: its conversation through [AIChannelSync], and
-/// what the agent is doing through its socket.
+/// An [AgentSessionEngine] that follows a session through its chat and its socket.
 @internal
 final class LiveAgentSessionEngine implements AgentSessionEngine {
   /// Creates a [LiveAgentSessionEngine] that opens the session `createSession` makes.
   ///
-  /// Starts with `session` in hand when it is given. Letting go of a session closes it if
-  /// `closeOnDispose` is `true`, and detaches it otherwise.
-  ///
-  /// The `requestBuilder` adds options to each question, and `onSignIn` has the person sign in to
-  /// a connector. The [onReturned] callback takes back a question that is not sent.
+  /// The [AgentSessionState.session] is `session` from the start, if given.
   LiveAgentSessionEngine(
     this._state, {
     required this._createSession,
@@ -36,8 +31,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     _state.update(session: session);
   }
 
-  /// Called with a question stopped before it was sent, or dismissed as some of its photos could
-  /// not be read, which are in `without`.
+  /// Called with a question that goes back to the composer, `without` its unreadable photos.
   final void Function(AIRequestContext question, {List<ComposerAttachment> without}) onReturned;
 
   final AgentSessionState _state;
@@ -46,12 +40,9 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   final Future<bool> Function(String url)? _onSignIn;
   final AgentRequestOptions Function(AIRequestContext request)? _requestBuilder;
 
-  // The session in hand: [_openedSession] once open, and before that one that is still opening or
-  // that could not finish opening. Kept apart from the published one, which is `null` once closed,
-  // while this one is let go of.
+  // The latest session, open or not. Unlike the published one, it stays until [close] releases it.
   AgentSession? _current;
-  // Published last, after the values that follow from it. What listens to those may already act on
-  // it, as a retry does.
+  // Published last, as its listeners read the other values.
   SessionConnectionState _connection = const SessionConnectionIdle();
   Future<AgentSession>? _opening;
   AIChannelSync? _channel;
@@ -59,7 +50,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   AgentsException? _sessionFailure;
   final _startedAt = <String, DateTime>{};
 
-  // A question being sent compares it to know that it was stopped.
+  // Counts the stops, so a question being sent can tell that it was stopped.
   var _stops = 0;
   var _nextId = 0;
   var _closed = false;
@@ -68,7 +59,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
   AgentSessionTurnState get _turn => _turnValue;
 
-  // Shows each change. What shows along with something else sets [_turnValue] instead.
+  // Publishes the change. To publish it together with others, set [_turnValue] instead.
   set _turn(AgentSessionTurnState next) {
     if (identical(next, _turnValue)) return;
     _turnValue = next;
@@ -78,7 +69,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     _show();
   }
 
-  // Open and followed, also while its channel is lost or opened again.
+  // The session once open, also while its chat is lost.
   AgentSession? get _openedSession => _following.isEmpty ? null : _current;
 
   @override
@@ -94,19 +85,18 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     return _connect();
   }
 
-  // The open session unless it has stopped, whatever its chat does.
+  // The open session, unless it has stopped.
   AgentSession? get _usableSession => switch (_openedSession) {
     final session? when !_isOver(session) => session,
     _ => null,
   };
 
-  // How it goes shows in [AgentSessionState.connection].
   void _openLostChat() {
     if (_closed || _usableSession == null || _connection is SessionConnectionReady) return;
     _connect().ignore();
   }
 
-  // The session that asked for what is answered. Making another would leave the conversation.
+  // Never makes a session, as another one didn't ask for the answer.
   Future<AgentSession> _sessionToAnswer() {
     final session = _current;
     if (_opening == null && (session == null || _isOver(session))) {
@@ -120,7 +110,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
   Future<AgentSession> _connect() {
     if (_opening case final opening?) return opening;
-    // Set before Connecting shows, as what listens to it may open again or close.
+    // Set before Connecting shows, as a listener may call open or close.
     final opening = Completer<AgentSession>();
     _opening = opening.future;
     opening.complete(_openSession().whenComplete(() => _opening = null));
@@ -135,7 +125,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       final AgentSession session;
       final previous = _current;
       if (previous != null && !_isOver(previous)) {
-        // Made by an attempt that could not finish opening it, or open with its channel lost.
+        // From an attempt that failed, or open with its chat lost.
         session = previous;
       } else {
         session = await _makeSession();
@@ -147,16 +137,14 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
               'the session to open has stopped: it was closed, detached or ended',
             );
       }
-      // An earlier channel goes on being followed until this attempt has one, so that a tool call
-      // it shows can be answered meanwhile. One of another session has nothing more to tell.
+      // Followed until the new channel opens, so the tool calls it shows can still be answered.
       final earlier = _channel;
       if (!identical(earlier?.session, session)) earlier?.disconnect();
       _showOpening();
 
       if (_closed) throw const AIConversationCancelledException();
 
-      // Started alongside its channel, so a session returned before its socket opened shows its
-      // history meanwhile. One already starting is not started twice.
+      // Started alongside the channel, so the history shows while the socket opens.
       final watching = _openedSession == null && session.isWatched && !session.isConnected.value
           ? (session.start()..ignore())
           : null;
@@ -186,11 +174,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         throw const AIConversationCancelledException();
       }
 
-      // Followed first, so an update it makes comes before the session shows as open.
+      // Before Ready shows, as following publishes values too.
       _follow(session);
       if (channel.failure case final failure?) throw failure;
       _connection = const SessionConnectionReady();
-      // One update, so what listens reads the open session, its socket and its id together.
       _state.batch(() {
         _state.update(activeSessionId: session.id);
         _update();
@@ -198,10 +185,8 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       });
       return session;
     } on Object catch (error) {
-      // The session stays in hand: the next attempt opens it again, or replaces it once it has
-      // stopped, and closing lets go of it.
       if (_closed) throw const AIConversationCancelledException();
-      // The channel lost before is back by itself meanwhile.
+      // The lost chat came back by itself meanwhile.
       if (_openedSession case final session? when !_isOver(session) && _channel?.failure == null) {
         _connection = const SessionConnectionReady();
         _show();
@@ -220,7 +205,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   );
 
   Future<AgentSession> _makeSession() async {
-    // A bug in the app's own function, which the failure to connect on screen would hide.
+    // Reported, as the failure to connect on screen would hide a bug in the app's function.
     try {
       return await _createSession();
       // ignore: avoid_catching_errors
@@ -237,12 +222,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     }
   }
 
-  // Takes [session] in hand, in place of a [previous] one that has stopped.
   void _replace(AgentSession? previous, AgentSession session) {
     if (previous != null) {
       _stopFollowing();
       _sessionFailure = null;
-      // Shows with the conversation of the new session.
       _turnValue = _turn.carriedInto(sameConversation: previous.id == session.id);
     }
     _current = session;
@@ -251,7 +234,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       return true;
     });
     if (previous == null) return;
-    // One the new session carries on is only detached: ending it would end the new session too.
+    // Ending a session also ends another with the same id.
     unawaited(
       previous.id == session.id
           ? previous.detach().then<void>((_) {}, onError: (Object _) {})
@@ -277,11 +260,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     _turn = _turn.changed(state);
   }
 
-  // The channel stopped following the conversation, or follows it again by itself.
   void _onChannelFailure(AgentsException? failure) {
-    // An open on its way, or one that failed, says how it went itself.
+    // An attempt to open publishes its own result.
     if (_closed || _connection is SessionConnectionConnecting || _openedSession == null) return;
-    // A session that stopped comes first.
+    // A stopped socket already shows its own failure.
     if (failure != null && _current?.failure.value != null) return;
     _connection = failure == null ? const SessionConnectionReady() : _failed(failure);
     _show();
@@ -294,7 +276,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       ..add(
         session.failure.stream.listen((failure) {
           _sessionFailure = failure;
-          // Told always: the session itself has the failure, not one of the values that stay.
+          // Always notifies, as apps read the failure from the session itself.
           _state.batch(() {
             _update();
             return true;
@@ -327,8 +309,6 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     _following.clear();
   }
 
-  // The model failing to write an answer means nothing more of it comes, until the agent answers
-  // again.
   void _onAgentError(AgentEvent event) {
     if (!const {'llm', 'sts'}.contains(event['context'])) return;
     final error = event.error;
@@ -417,11 +397,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         await interrupt();
       }
     } on AIConversationCancelledException {
-      // [interrupt] already cleared it, and another question may be waiting since.
+      // [interrupt] already cleared it, and another question may be waiting by now.
       if (stops != _stops) return;
       _turn = _turn.stopped();
     } on Object catch (error) {
-      // A stopped question isn't a failed send, so [retry] only opens the session again.
       if (stops != _stops) {
         if (!_closed) onReturned(question);
         return;
@@ -431,7 +410,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       // Kept with its error, also when the conversation showed it meanwhile.
       if (!_closed) _turn = _turn.sendFailed(reportingFailure(error), pending: pending);
     } finally {
-      // Only now, as a page read before the question is posted would take it off the screen.
+      // Only now: messages loaded before the question is posted would take it off the screen.
       _openLostChat();
     }
   }
@@ -475,7 +454,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         } on Object {
           return; // Shown through [AgentSessionState.connection].
         }
-        // Dismissed or followed by another question while the session opened again.
+        // Dismissed, or replaced by another question, while the session opened.
         if (!identical(_turn.unsent, unsent)) return;
       }
       if (unsent != null) await send(unsent);
@@ -586,14 +565,14 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
     await beforeRelease?.call();
 
-    // An attempt to open may still make a session, unless it only opens the chat of this one again.
+    // An attempt may still make a session, which has to go too. Reopening a chat makes none.
     final reopens = opened != null && !_isOver(opened);
     if (_opening case final opening? when !reopens) {
       await opening.then<void>((_) {}, onError: (Object _) {});
     }
     final session = _current;
     _current = null;
-    // Once more, as an update whose listener closed this has set its other values since.
+    // Again, as an update that was running when a listener called this may have set them since.
     _state.batch(() {
       final changed = _state.update(
         pendingMessage: null,
@@ -640,8 +619,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         !connected &&
         _sessionFailure == null &&
         !ended;
-    // What listens to one value may open again or close, so the connection is read again for each
-    // step.
+    // A listener of one value may open or close, so each step reads the connection again.
     var changed = _state.update(status: status, activity: _activity);
     changed |= _state.update(
       isReconnecting: reconnecting,
@@ -653,7 +631,6 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     return _state.update(connection: _connection) || changed;
   }
 
-  // What failed, which also says whether it did for want of a network.
   AgentsException? get _error =>
       _turn.sendError ??
       _turn.agentFailure ??
@@ -664,8 +641,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       } ??
       _sessionFailure;
 
-  // The members below, and what is given to [AgentSessionState.update] for them, back only
-  // deprecated members of the controller and go with them in 1.0.0.
+  // The members below back only deprecated members of the controller, and go with them in 1.0.0.
 
   bool get _isOpening => _connection is SessionConnectionConnecting && !_closed;
 

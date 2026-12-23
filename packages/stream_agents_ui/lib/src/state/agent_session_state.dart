@@ -9,9 +9,7 @@ import 'thinking_status_notifier.dart';
 
 /// The values an `AgentSessionController` publishes, each to listen to on its own.
 ///
-/// They change only through [update] and the setters for one tool call or reply. Listeners of this
-/// are told once for each of those that changed something, after the listeners of the values, or
-/// once for all those made in a [batch].
+/// Listeners of this are told after those of the values, once for each [update] or [batch].
 ///
 /// The controller that makes it disposes it.
 @internal
@@ -59,11 +57,11 @@ final class AgentSessionState extends ChangeNotifier {
   ValueListenable<ThinkingStatus> get status => _status;
   final _status = ThinkingStatusNotifier();
 
-  /// How far opening the session has got.
+  /// The state of opening the session.
   ValueListenable<SessionConnectionState> get connection => _connection;
   final _connection = ValueNotifier<SessionConnectionState>(const SessionConnectionIdle());
 
-  /// The session followed, from when it is made or given until closed, or `null`.
+  /// The session followed, or `null` before it is created and once closed.
   ValueListenable<AgentSession?> get session => _session;
   final _session = ValueNotifier<AgentSession?>(null);
 
@@ -75,11 +73,11 @@ final class AgentSessionState extends ChangeNotifier {
   ValueListenable<bool> get isLoadingOlderMessages => _isLoadingOlderMessages;
   final _isLoadingOlderMessages = ValueNotifier<bool>(false);
 
-  /// Whether the open session's socket dropped and is being opened again.
+  /// Whether the session's socket dropped and is reconnecting.
   ValueListenable<bool> get isReconnecting => _isReconnecting;
   final _isReconnecting = ValueNotifier<bool>(false);
 
-  /// Whether what failed did so for want of a network.
+  /// Whether what failed is due to having no network.
   ValueListenable<bool> get isOffline => _isOffline;
   final _isOffline = ValueNotifier<bool>(false);
 
@@ -139,7 +137,7 @@ final class AgentSessionState extends ChangeNotifier {
   ValueListenable<AgentsException?> get error => _error;
   final _error = ValueNotifier<AgentsException?>(null);
 
-  // Stands for a nullable value [update] was not given.
+  // Tells a value not given to [update] from `null`.
   static const _keep = Object();
 
   var _isBatching = false;
@@ -162,8 +160,7 @@ final class AgentSessionState extends ChangeNotifier {
 
   /// Sets the values given, and returns whether any of them changed.
   ///
-  /// Each value that changed tells its listeners in turn, [connection] last, so what listens to it
-  /// reads the others already up to date. [hasMessages] follows [messages] and [pendingMessage].
+  /// The [connection] changes last, so its listeners read the other values already up to date.
   ///
   /// Does nothing once disposed.
   bool update({

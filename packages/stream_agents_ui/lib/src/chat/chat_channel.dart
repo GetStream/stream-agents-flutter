@@ -103,7 +103,6 @@ final class ChatChannel {
     unawaited(_queue.close());
   }
 
-  // Stopped following for good, the channel no longer waits to watch again.
   void _stopTrying() {
     _reminder?.cancel();
     _reminder = null;

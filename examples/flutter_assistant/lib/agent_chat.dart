@@ -16,17 +16,14 @@ import 'trip_components.dart';
 /// `Think harder` reasoning option, connector sign-in, and dynamic `reserve_table` seat-selector
 /// tool lifecycle.
 ///
-/// A conversation from the list is carried on by its id, and shows from its channel while its
-/// socket opens. A new one opens its session as its first message is written, or once it is asked
-/// something or talked to; closing it before anything was asked deletes that session, so it is not
-/// left in the list.
+/// A conversation from the list is carried on by its id. A new one opens its session as its first
+/// message is written, and deletes it on close if nothing was asked, so it is not left in the list.
 class AgentChat {
   /// Creates Juno's conversation wrapper for [sessionId], or a new conversation when null, which
   /// tells [onSessionStarted] its session's id once something is asked in it.
   ///
-  /// A conversation from the list opens at once unless [autoOpen] is false, and then once it is
-  /// asked something, talked to or opened. A new one opens once something is written in its
-  /// composer, asked or talked to, whatever [autoOpen] says.
+  /// A conversation from the list opens at once unless [autoOpen] is false. A new one always waits
+  /// until something is written, asked or said.
   AgentChat(
     String? sessionId, {
     StreamAgents? agents,
@@ -77,16 +74,15 @@ class AgentChat {
     return session;
   }
 
-  // Opening a session takes seconds, so a new conversation's opens as its first message is written
-  // rather than once it is sent. One that failed to open waits for Retry or the question.
+  // Opening takes seconds, so it starts before the first message is sent. Only once: a session that
+  // failed to open waits for Retry or the question.
   void _openWhileWriting() {
     if (_closed || !controller.composer.hasContent) return;
     if (controller.connection.value is! SessionConnectionIdle) return;
     unawaited(controller.open().then<void>((_) {}, onError: (Object _) {}));
   }
 
-  // A new conversation's session is in use once the person's first question reached it: one that
-  // could not be sent leaves it unused.
+  // A question that could not be sent leaves the session unused.
   void _onSessionUsed() {
     final id = controller.session?.id;
     final asked = controller.messages.value.any((message) => message.role == MessageRole.user);

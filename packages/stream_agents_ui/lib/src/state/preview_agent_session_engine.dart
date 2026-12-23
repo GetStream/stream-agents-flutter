@@ -13,10 +13,8 @@ import 'thinking_status.dart';
 final class PreviewAgentSessionEngine implements AgentSessionEngine {
   /// Creates a [PreviewAgentSessionEngine] that writes into a seeded state.
   ///
-  /// Each question is answered with what `onSend` returns, or not at all when it is `null`, and
-  /// each connector sign-in with `onSignIn`.
-  ///
-  /// The other parameters set the deprecated values of the controller, and go with them in 1.0.0.
+  /// The `isConnected`, `error` and `activity` set deprecated values of the controller, and go with
+  /// them in 1.0.0.
   PreviewAgentSessionEngine(
     this._state, {
     this._onSend,
@@ -74,7 +72,7 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
     } on Object catch (error) {
       if (stops != _stops) return;
       _failed = (question: question, error: reportingFailure(error));
-      // Shown as waiting to go, so that Dismiss takes it back and Retry sends it once.
+      // Pending rather than a message, so that Dismiss removes it and Retry sends it once.
       _state.update(
         messages: List<AIMessage>.unmodifiable([
           for (final message in _state.messages.value)
@@ -124,7 +122,7 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
     _failed = null;
     _openError = null;
     _isOffline = false;
-    // Told also when nothing changed.
+    // Notifies even when nothing changed.
     _state.batch(() {
       _state.update(
         status: _status,
@@ -233,8 +231,7 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
     return const ThinkingStatusIdle();
   }
 
-  // The members below, and what is given to [AgentSessionState.update] for them, back only
-  // deprecated members of the controller and go with them in 1.0.0.
+  // The members below back only deprecated members of the controller, and go with them in 1.0.0.
 
   AgentsException? _openError;
 

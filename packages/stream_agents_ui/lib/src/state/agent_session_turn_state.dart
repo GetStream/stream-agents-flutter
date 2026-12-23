@@ -4,10 +4,9 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'thinking_status.dart';
 
-/// The state of the latest question to the agent, from when it is asked until it is answered.
+/// The state of the latest question to the agent, its answer and what failed.
 ///
-/// It holds the question while it waits to show in the conversation, whether a reply is still to
-/// come, and what failed. Each transition returns the next state and leaves this one as it is.
+/// It is immutable: each transition returns the next state.
 @internal
 @immutable
 final class AgentSessionTurnState {
@@ -43,16 +42,16 @@ final class AgentSessionTurnState {
     required this._stoppedReplyId,
   });
 
-  /// The question asked last, also once it was answered, stopped or taken back.
+  /// The latest question, also once it was answered, stopped or taken back.
   final AIRequestContext? lastRequest;
 
-  /// The question as shown until the conversation shows it, or while it could not be sent.
+  /// The question until the conversation shows it, or while it could not be sent.
   final AIPendingMessage? pending;
 
-  /// The error the last question ran into on its way to the agent.
+  /// The error that kept the question from being sent.
   final AgentsException? sendError;
 
-  /// The photos of the last question that could not be read, which [sendError] names.
+  /// The photos of the question that could not be read.
   final List<ComposerAttachment> unreadablePhotos;
 
   /// The error the agent reported failing to answer.
@@ -61,32 +60,31 @@ final class AgentSessionTurnState {
   /// The error loading older messages ran into.
   final AgentsException? loadOlderError;
 
-  /// The state of the agent as last reported, or `null` when it is not known.
+  /// The state the agent last reported, or `null` if unknown.
   final ConversationState? agentState;
 
-  // The ids of the messages there when the question was posted: a newest one not among them is the
-  // question showing, and not one left as the newest once another was deleted.
+  // The ids of the messages there when the question was posted. The newest message is the question,
+  // or its reply, only if it isn't among them.
   final Set<String> _known;
 
-  // Whether the question is on its way to the agent, no longer waiting for the session or its
-  // photos.
+  // Whether the question no longer waits for the session or its photos.
   final bool _isPosted;
 
-  // Whether the agent was answering since then, so its going quiet ends the wait for its reply.
+  // Whether the agent worked on it since. The wait for a reply ends once it stops.
   final bool _sawActive;
 
   // Whether a question was asked and its reply has not begun showing.
   final bool _awaitingReply;
 
-  // Whether the answer was stopped, so the agent counts as idle until it answers again.
+  // Whether the answer was stopped. The agent counts as idle until it answers again.
   final bool _isStopped;
 
   // The stopped reply, which no longer counts as being written.
   final String? _stoppedReplyId;
 
-  /// The question that could not be sent, which trying again sends.
+  /// The question to send again on Retry, or `null`.
   ///
-  /// `null` for one whose photos could not be read, which fails the same way each time.
+  /// Unreadable photos would fail the same way again, so their question is not one.
   AIRequestContext? get unsent =>
       sendError == null || sendError is UnreadablePhotosException ? null : lastRequest;
 
@@ -124,7 +122,7 @@ final class AgentSessionTurnState {
 
   /// Asks [question], shown as [pending] until the conversation shows it.
   ///
-  /// Clears what failed or was stopped before. The [messages] are the conversation's so far.
+  /// Clears what failed or was stopped before.
   AgentSessionTurnState asked(
     AIRequestContext question, {
     required AIPendingMessage pending,
@@ -149,8 +147,7 @@ final class AgentSessionTurnState {
 
   /// Marks the question as on its way to the agent.
   ///
-  /// From here on a newer message is the question showing. The messages that arrive before are
-  /// the conversation's history.
+  /// Messages received before are history. A newer one from here on is the question or its reply.
   AgentSessionTurnState posted() {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
@@ -199,12 +196,12 @@ final class AgentSessionTurnState {
     return written.isNotEmpty && written.every((message) => message.id == _stoppedReplyId);
   }
 
-  /// Takes in what the agent is doing, or `null` when it is not known.
+  /// Takes in what the agent is doing, or `null` if unknown.
   ///
-  /// Once the agent was answering and goes quiet, the question no longer waits for a reply.
+  /// The wait for a reply ends when the agent stops working on it.
   AgentSessionTurnState changed(ConversationState? agentState) {
     final isActive = agentState is Responding || agentState is Working;
-    // An unknown state is not the agent going quiet: its socket may only be down.
+    // An unknown state may only mean that the socket is down.
     final wentQuiet = !isActive && agentState != null && _sawActive && _isPosted;
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
@@ -280,9 +277,9 @@ final class AgentSessionTurnState {
     );
   }
 
-  /// Counts the reply being written in [messages], and the agent, as stopped.
+  /// Counts the agent, and the reply it writes in [messages], as stopped.
   ///
-  /// Only for once the router was told to stop: a reply it keeps writing keeps its stop button.
+  /// Only once the router was told: otherwise it keeps writing, and the stop button stays.
   AgentSessionTurnState routerStopped(List<AIMessage> messages) {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
@@ -396,10 +393,9 @@ final class AgentSessionTurnState {
     );
   }
 
-  /// Returns what trying again does: the state it leaves, the `question` to ask again if any, and
-  /// whether to load older messages again.
+  /// Returns the state after Retry, and the `question` to ask or older messages to load again.
   ///
-  /// An error trying again cannot help with is dismissed instead.
+  /// An error that trying again can't fix is dismissed.
   ({AgentSessionTurnState next, AIRequestContext? question, bool loadOlder}) retried() {
     if (unsent case final question?) {
       return (next: this, question: question, loadOlder: false);
@@ -413,10 +409,9 @@ final class AgentSessionTurnState {
     return (next: this, question: null, loadOlder: false);
   }
 
-  /// Carries the question into a session that replaces the stopped one.
+  /// Carries the question into the session that replaces a stopped one.
   ///
-  /// With [sameConversation] the question waits for its reply as it did. In another conversation
-  /// it does only while it has not shown yet.
+  /// Without [sameConversation], only a question that has not shown yet still waits for its reply.
   AgentSessionTurnState carriedInto({required bool sameConversation}) {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
@@ -437,7 +432,7 @@ final class AgentSessionTurnState {
 
   /// Ends the wait, taking back a question still waiting to show.
   ///
-  /// What failed stays, and [status] still reports a reply being written.
+  /// What failed stays, and so does a reply being written in [status].
   AgentSessionTurnState closed() {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,

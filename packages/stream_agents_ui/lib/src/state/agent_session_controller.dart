@@ -16,29 +16,22 @@ typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback?
 
 /// A conversation with an agent, as the UI shows it and acts on it.
 ///
-/// Its values change as the conversation does: the [messages], what the agent is doing about the
-/// latest question ([status]), how far opening the session has got ([connection]) and the tool
-/// calls among them. Each can be listened to on its own, and listeners of the controller are told
-/// of a change to any of them.
+/// Listen to one value, such as [messages], [status] or [connection], or to this controller for a
+/// change to any of them.
 ///
-/// [createResponse] asks a question, [interrupt] stops the reply, and [retry] and [clearError] act
-/// on what failed. The [composer] holds what the person is writing.
-///
-/// Made with [AgentSessionController.create] for a session the app makes,
+/// Create one with [AgentSessionController.create] for a session the app makes,
 /// [AgentSessionController.fromSession] for one it already has, or [AgentSessionController.preview]
-/// for previews, demos and tests that touch no network. The app that makes it disposes it.
+/// for previews, demos and tests. Whoever creates it disposes it.
 final class AgentSessionController extends ChangeNotifier {
   /// Opens the session [createSession] makes and follows its conversation.
   ///
-  /// [createSession] is called again on each attempt to open after it threw or returned a session
-  /// that has stopped, such as one closed, detached or ended, which fails the open, and on Retry
-  /// after the session's socket stopped for good: a session that carries on the same id, such as
-  /// from `agents.sessions.attach(id, start: false)`, keeps the conversation, while `agents.chat`
-  /// starts an empty one.
+  /// [createSession] runs again when that session can't be used: after it threw, or on [retry] once
+  /// the session has stopped. To keep the conversation, return a session with the same id, such as
+  /// from `agents.sessions.attach(id, start: false)`: `agents.chat` starts an empty one.
   ///
-  /// If [startsImmediately] is `false`, the session opens once the person asks something or starts
-  /// voice, or when [open] is called. [close] and [dispose] end the session unless [closeOnDispose]
-  /// is `false`, which detaches it; it is never deleted.
+  /// If [startsImmediately] is `false`, the session opens with the first question, a call or
+  /// [open]. [close] and [dispose] end the session, or only detach it if [closeOnDispose] is
+  /// `false`. Neither deletes it.
   AgentSessionController.create({
     required Future<AgentSession> Function() createSession,
     bool closeOnDispose = true,
@@ -61,9 +54,10 @@ final class AgentSessionController extends ChangeNotifier {
     _start(opensNow: startsImmediately);
   }
 
-  /// Follows [session], which is already open. Opening fails if it has stopped.
+  /// Follows [session], which the app already has.
   ///
-  /// [close] and [dispose] detach it unless [closeOnDispose] is `true`.
+  /// Opening fails if [session] has stopped. [close] and [dispose] detach it, or end it if
+  /// [closeOnDispose] is `true`.
   AgentSessionController.fromSession(
     AgentSession session, {
     bool closeOnDispose = false,
@@ -86,15 +80,12 @@ final class AgentSessionController extends ChangeNotifier {
     _start(opensNow: true);
   }
 
-  /// Creates a zero-network session controller pre-populated with preview state for widget
-  /// previews, demos, and tests.
+  /// Shows a conversation without a session or a network, for previews, demos and tests.
   ///
-  /// Seeds [messages] synchronously and uses [onSend] (when supplied) to answer user messages
-  /// locally without touching any backend, router, or WebSocket.
+  /// Starts with the values given, and answers questions with [onSend].
   ///
-  /// [connection] defaults to connecting when [isOpening] is true, failed with [error] when it is
-  /// set, and ready otherwise. An `activity` gives its label and skills to a [status] of
-  /// `ThinkingStatusThinking()` that has none of its own.
+  /// [connection] defaults to ready, unless [isOpening] or [error] says otherwise. The label and
+  /// skills of an `activity` go to a [status] that is thinking without its own.
   AgentSessionController.preview({
     List<AIMessage> messages = const [],
     Future<String> Function(String text)? onSend,
@@ -147,11 +138,12 @@ final class AgentSessionController extends ChangeNotifier {
   /// The composer controller associated with this session.
   MessageComposerController get composer => _composer;
 
-  /// The [AgentSession] this controller follows, from when it is made or given, before it is open.
-  /// `null` before then and once closed.
+  /// The session this controller follows, or `null` before it is created and after [close].
+  ///
+  /// It may still be opening: see [connection].
   AgentSession? get session => _state.session.value;
 
-  /// The id of the [session]'s user, or `null` while there is no session.
+  /// The id of the [session]'s user, or `null` without a session.
   String? get currentUserId => session?.backend.user?.id;
 
   /// Whether a connector sign-in handler was supplied to this controller.
@@ -163,13 +155,12 @@ final class AgentSessionController extends ChangeNotifier {
   /// Optimistic user message currently being submitted, or `null`.
   ValueListenable<AIPendingMessage?> get pendingMessage => _state.pendingMessage;
 
-  /// Whether the conversation shows anything: a message, or a question waiting to be sent.
+  /// Whether the conversation shows a message or a [pendingMessage].
   ValueListenable<bool> get hasMessages => _state.hasMessages;
 
   /// What the agent is doing about the latest question.
   ///
-  /// Idle, thinking, streaming its reply, or the error a question, the agent's answer or older
-  /// messages ran into.
+  /// Also has the error of a question, the answer or older messages that failed.
   ValueListenable<ThinkingStatus> get status => _state.status;
 
   /// Whether older messages are available to load via [loadOlderMessages].
@@ -189,50 +180,45 @@ final class AgentSessionController extends ChangeNotifier {
   ValueListenable<Map<String, AIToolAuthorizationState>> get toolAuthorizationStates =>
       _state.toolAuthorizationStates;
 
-  /// How far opening the session has got.
+  /// The state of opening the session.
   ///
-  /// Idle until a session that opens on demand is needed, then connecting, and ready once its
-  /// conversation shows and its socket is open, or failed. A socket that drops or stops after that
-  /// leaves it ready; the session's `isConnected` and `failure` report that. The chat no longer
-  /// following the conversation fails it, with the [session] still open, until it follows it again
-  /// or [retry], [open] or the next question opens it again.
+  /// Fails if the session can't open or its chat is lost. A dropped socket doesn't change it: see
+  /// [isReconnecting] and [AgentSession.failure].
   ValueListenable<SessionConnectionState> get connection => _state.connection;
 
   /// Whether a question was sent, even one stopped or taken back since.
   @internal
   bool get hasSent => _state.hasSent;
 
-  /// Whether the open session's socket dropped and is being opened again: not once it stopped for
-  /// good ([AgentSession.failure]) or ended, nor for a session opened with no socket.
+  /// Whether the session's socket dropped and is reconnecting.
+  ///
+  /// A socket that stopped for good is in [AgentSession.failure] instead.
   ValueListenable<bool> get isReconnecting => _state.isReconnecting;
 
-  /// Whether what failed did so for want of a network: opening the session, a question, older
-  /// messages, or the session's socket.
+  /// Whether what failed is due to having no network.
   ValueListenable<bool> get isOffline => _state.isOffline;
 
   /// Pending client tool approval requests waiting on the session.
   ValueListenable<List<ToolApprovalRequest>> get pendingApprovals => _state.pendingApprovals;
 
-  /// The tool calls of the answer the agent is working on, every one since the person last spoke,
-  /// before they show on its reply ([AIToolCallPart.latestAnswer]): all of them until it starts to
-  /// write, then only those not finished. Empty once the agent is done. A call the session holds
-  /// for the person's approval ([pendingApprovals]) shows as awaiting approval.
+  /// The tool calls of the answer the agent is working on.
+  ///
+  /// Has only the unfinished ones once the agent starts to write, and none once the answer is done.
+  /// A call in [pendingApprovals] is awaiting approval here.
   ValueListenable<List<AIToolCallPart>> get activeToolCalls => _state.activeToolCalls;
 
-  /// When the calls seen in the agent's answers began, keyed by id: when each was first seen, less
-  /// how long it had run by then, on this device's clock.
+  /// When each tool call of the agent's answers began, by tool call id and this device's clock.
   ValueListenable<Map<String, DateTime>> get toolCallStartTimes => _state.toolCallStartTimes;
 
   /// Live activity reported by the agent while answering a turn, or `null`.
   @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
   ValueListenable<AIAgentActivity?> get activity => _state.activity;
 
-  /// The id of the session once it is open, kept after [close].
+  /// The id of the session once it has opened, also after [close].
   @Deprecated('Use session?.id instead.')
   ValueListenable<String?> get activeSessionId => _state.activeSessionId;
 
-  /// Whether the session is being opened, its conversation and its socket included: [connection] is
-  /// [SessionConnectionConnecting] and the controller is not closed.
+  /// Whether [connection] is connecting, until [close].
   @Deprecated('Use connection instead.')
   ValueListenable<bool> get isOpening => _state.isOpening;
 
@@ -240,16 +226,13 @@ final class AgentSessionController extends ChangeNotifier {
   @Deprecated('Use session?.isConnected instead.')
   ValueListenable<bool> get isConnected => _state.isConnected;
 
-  /// Unified error covering open, send (photos that could not be read and generated UI actions
-  /// included), loading older messages, the agent failing to answer, and session failures.
+  /// The failure to show, whatever failed.
   ///
-  /// [status] has a question, the answer or older messages that failed, [connection] a failure to
-  /// open, and the session's [AgentSession.failure] its socket stopping for good.
+  /// [status], [connection] and [AgentSession.failure] each have their own.
   @Deprecated('Use status, connection or session?.failure instead.')
   ValueListenable<AgentsException?> get error => _state.error;
 
-  /// Whether the user can send a message right now: until [close], a question asked before the
-  /// session is open waits for it.
+  /// Whether a question can be sent, which it can until [close].
   @Deprecated('No longer needed: a question waits for the session to open.')
   bool get canSend => !_closed;
 
@@ -266,41 +249,37 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Opens the session, or returns the one already open.
   ///
-  /// Calls made while it opens share that attempt. If only the chat was lost, the session is
-  /// returned at once and the chat opens again in the background: see [connection].
+  /// Returns an open session at once even if its chat is lost, and opens the chat again in the
+  /// background. Calls made while the session opens share that attempt.
   ///
-  /// The returned future fails with an [AIConversationCancelledException] once this is closed, and
-  /// always for a preview.
+  /// Throws an [AIConversationCancelledException] after [close], and always for a preview.
   Future<AgentSession> open() => _engine.open();
 
-  /// Tries again on what failed: opening the session or its chat, its socket, a question or older
-  /// messages.
+  /// Tries again on what failed.
   ///
-  /// An error trying again cannot help with ([ThinkingStatusError.canRetry] false) is dismissed
-  /// instead.
+  /// Opens the session or its chat again, sends the question again or loads the older messages
+  /// again. An error that trying again can't fix is dismissed: see [ThinkingStatusError.canRetry].
   Future<void> retry() {
     if (_closed || _disposed) return Future<void>.value();
     return _engine.retry();
   }
 
-  /// Clears a failed send, taking back the question that could not be sent, the agent failing to
-  /// answer, and a failed load of older messages.
+  /// Dismisses the error in [status].
   ///
-  /// A question whose photos could not be read goes back to the composer without them. A failure
-  /// to open stays in [connection] until [retry] or the next question opens the session again.
+  /// Removes a question that failed to send. If its photos could not be read, the question returns
+  /// to the composer without them. A failed [connection] stays until the session opens again.
   void clearError() {
     if (_disposed) return;
     _engine.clearError();
   }
 
-  /// Sends [text] with optional [attachments] and [chatOption] to the agent. [uiAction] is what
-  /// the person did in the UI an earlier reply showed, such as an [AIUIAction]'s `json`, which
-  /// [text] says in their words, such as its `label`.
+  /// Asks the agent [text], with [attachments] and a [chatOption].
   ///
-  /// The text is sent trimmed, and a question with no text and nothing attached is not sent. The
-  /// question shows at once; a session not open yet, such as an attached one while its history
-  /// loads or one that failed to open, is opened first, and [interrupt] takes the question back
-  /// until it is asked.
+  /// The question shows at once and waits for the session to open. Without text or attachments,
+  /// nothing is sent.
+  ///
+  /// The [uiAction] is what the person did in a reply's UI, such as an [AIUIAction]'s `json`, with
+  /// its `label` as [text].
   Future<void> createResponse(
     String text, {
     List<ComposerAttachment> attachments = const [],
@@ -328,10 +307,10 @@ final class AgentSessionController extends ChangeNotifier {
     );
   }
 
-  /// Stops the reply in flight and cancels any pending send still awaiting [open]. A question it
-  /// cancels goes back into the composer if that is empty, also when the session then fails to
-  /// open, and [retry] then opens the session again without sending it. One that carried a
-  /// `uiAction` or asked for a reply again does not.
+  /// Stops the reply, or takes back a question that was not sent yet.
+  ///
+  /// The question returns to the composer if that is empty, unless it has a `uiAction` or asks for
+  /// a reply again.
   Future<void> interrupt() async {
     if (_disposed) return;
     await _engine.interrupt();
@@ -436,11 +415,11 @@ final class AgentSessionController extends ChangeNotifier {
     await _engine.declineToolAuthorization(call.id);
   }
 
-  /// Closes the conversation, and ends or detaches the session according to `closeOnDispose`.
+  /// Closes the conversation, and ends or detaches the session as `closeOnDispose` says.
   ///
-  /// Nothing more of the conversation shows from the call on.
+  /// The conversation stops changing at once.
   Future<void> close() {
-    // Called again from a listener the close tells, before [_closing] is set.
+    // [_closing] isn't set yet when a listener told of the close calls this.
     if (_closed) return _closing ?? Future<void>.value();
     return _closing = _doClose();
   }
@@ -472,7 +451,7 @@ final class AgentSessionController extends ChangeNotifier {
     for (final hook in hooks) {
       hook.onDispose?.call();
     }
-    // Disposed from a listener, the state throws in debug builds, and the session still has to go.
+    // Disposing the state from a listener throws in debug builds, but the session must still go.
     try {
       _state
         ..update(session: null)
@@ -485,7 +464,7 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Retries opening the session after a failure, publishing any new failure to [error].
+  /// Opens the session again after a failure, which shows in [error] if it fails again.
   @Deprecated('Use retry instead.')
   Future<void> retryOpen() async {
     if (_closed || _disposed) return;
@@ -539,7 +518,7 @@ final class AgentSessionController extends ChangeNotifier {
     _state
       ..addListener(_onStateChanged)
       ..status.addListener(_onStatusChanged);
-    // A composer the app uses again may have been left generating by another conversation.
+    // Another conversation may have left the app's composer generating.
     _onStatusChanged();
     if (opensNow) {
       unawaited(open().then<void>((_) {}, onError: (Object _) {}));
@@ -584,8 +563,8 @@ final class AgentSessionController extends ChangeNotifier {
   void _setToolAuthorizationState(String toolCallId, AIToolAuthorizationState state) =>
       _state.batch(() => _state.setAuthorizationState(toolCallId, state));
 
-  // Tool call [id] as the newest message that may ask this user shows it: waiting for them to
-  // sign in, or, with [retry], offering to sign in again. `null` when none does.
+  // The call [id] in the newest message that may ask this user to sign in, or with [retry] to sign
+  // in again.
   AIToolCallPart? _shownAuthorizationCall(String id, {required bool retry}) {
     final userId = currentUserId;
     for (final message in _state.messages.value.reversed) {

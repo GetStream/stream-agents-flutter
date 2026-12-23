@@ -95,7 +95,7 @@ final class AgentSessionSnapshot {
   @Deprecated('No longer needed: a question waits for the session to open.')
   final bool canSend;
 
-  /// The id of the session once it is open, or `null` before then.
+  /// The id of the session once it has opened.
   @Deprecated("Use the controller's session?.id instead.")
   final String? activeSessionId;
 
@@ -115,8 +115,7 @@ final class AgentSessionSnapshot {
   /// When those calls began ([AgentSessionController.toolCallStartTimes]).
   final Map<String, DateTime> toolCallStartTimes;
 
-  /// Whether the conversation shows anything: a message, or a question waiting to be sent
-  /// ([AgentSessionController.hasMessages]).
+  /// Whether the conversation shows a message or a [pendingMessage].
   bool get hasMessages => messages.isNotEmpty || pendingMessage != null;
 
   @override

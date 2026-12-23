@@ -201,7 +201,7 @@ class MessageComposer extends StatefulWidget {
   /// Keyboard action type. Defaults to [TextInputAction.newline].
   final TextInputAction textInputAction;
 
-  /// Whether the composer can be written in and sent from. Defaults to `true`.
+  /// Whether the person can write and send. Defaults to `true`.
   final bool? enabled;
 
   /// Whether to wrap the composer in a bottom [SafeArea]. Defaults to `true`.

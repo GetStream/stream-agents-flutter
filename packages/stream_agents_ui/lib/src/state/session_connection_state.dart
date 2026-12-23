@@ -15,7 +15,7 @@ sealed class SessionConnectionState {
 
 /// Nothing is open yet.
 ///
-/// `open()` opens the session, as do the first question and a call.
+/// The session opens with `open()`, the first question or a call.
 final class SessionConnectionIdle extends SessionConnectionState {
   /// Creates a [SessionConnectionIdle] state.
   const SessionConnectionIdle();
@@ -60,8 +60,9 @@ final class SessionConnectionReady extends SessionConnectionState {
   String toString() => 'SessionConnectionReady()';
 }
 
-/// The session could not be opened, or its chat stopped following the conversation. `retry()` tries
-/// again.
+/// The session could not open, or its chat was lost.
+///
+/// `retry()` tries again.
 ///
 /// Two failures are equal when [message] and [isOffline] are; [cause] is not compared.
 final class SessionConnectionFailed extends SessionConnectionState {

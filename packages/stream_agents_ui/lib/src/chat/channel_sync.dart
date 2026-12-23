@@ -27,7 +27,7 @@ final class AIChannelSync {
   }) {
     _follow();
     _publish();
-    // Told whatever it is, as what an earlier one told may no longer be so.
+    // Told even if `null`, to replace what an earlier sync told.
     onAgentState(_agentState = _stateToTell);
     _tellFailure(_channel?.failure);
   }
@@ -58,8 +58,9 @@ final class AIChannelSync {
   /// Callback invoked with updated messages (oldest first) and pagination availability.
   final void Function(List<AIMessage> messages, bool hasOlderMessages) onMessages;
 
-  /// Called with the session's [ConversationState] as it changes, or `null` while the channel
-  /// shows the reply finished with the socket down.
+  /// Called with each new [ConversationState] of the session.
+  ///
+  /// It is `null` when the socket is down but the channel shows the reply finished.
   final void Function(ConversationState? state) onAgentState;
 
   /// Callback invoked with why the channel stopped following the conversation, as when Stream

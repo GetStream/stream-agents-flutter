@@ -13,10 +13,7 @@ import 'voice_screen.dart';
 
 /// One conversation: the messages, the composer floating over them, and the way into voice mode.
 ///
-/// Backed by [AgentChat], which deletes a new conversation's session if it is left unsent, attaches
-/// progressively to existing sessions so history renders while the socket connects, and hands off
-/// seamlessly into [VoiceScreen] via `controller.voice`. A new conversation's session opens as its
-/// first message is written.
+/// Backed by [AgentChat], whose `controller.voice` carries the conversation into [VoiceScreen].
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
@@ -193,8 +190,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
-  // What failed: a question, the answer or older messages; opening the session or its chat; or its
-  // socket, stopped for good.
   AgentsException? _failure(AgentSessionSnapshot snapshot) => switch (snapshot) {
     AgentSessionSnapshot(status: ThinkingStatusError(:final cause?)) => cause,
     AgentSessionSnapshot(connection: SessionConnectionFailed(:final cause?)) => cause,
