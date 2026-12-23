@@ -1,0 +1,62 @@
+import 'package:flutter/foundation.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
+
+import 'package:stream_agents_ui/src/chat/chat.dart';
+
+/// What carries out the actions of an `AgentSessionController`, and writes what comes of them into
+/// its `AgentSessionState`.
+///
+/// The controller owns it, and calls nothing but [interrupt] and [clearError] once closed, and
+/// nothing once disposed.
+@internal
+abstract interface class AgentSessionEngine {
+  /// Opens the session, or returns the one already open.
+  ///
+  /// Throws an [AIConversationCancelledException] if it is closed meanwhile, or has no session to
+  /// open.
+  Future<AgentSession> open();
+
+  /// Sends [question] to the agent, opening the session first.
+  Future<void> send(AIRequestContext question);
+
+  /// Stops the reply in flight, or the question that waits to be sent.
+  Future<void> interrupt();
+
+  /// Tries again on what failed, or dismisses an error trying again cannot help with.
+  Future<void> retry();
+
+  /// Dismisses the error of a question, the agent's answer or older messages, and takes back the
+  /// question that could not be sent.
+  void clearError();
+
+  /// Loads the page of messages before the oldest one loaded.
+  Future<void> loadOlderMessages();
+
+  /// Answers the approval the call [toolCallId] waits for.
+  ///
+  /// The [summary] tells the agent what the person decided.
+  Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''});
+
+  /// Has the person sign in at [url] for the call [toolCallId].
+  Future<void> connectTool(String toolCallId, String url);
+
+  /// Declines the sign-in the call [toolCallId] waits for.
+  Future<void> declineToolAuthorization(String toolCallId);
+
+  /// Closes the conversation, and lets go of the session.
+  ///
+  /// Nothing more of the conversation shows from the call on. The values clear once
+  /// [beforeRelease] is done, at once if it is `null`, and the session goes last.
+  Future<void> close(Future<void> Function()? beforeRelease);
+
+  // The members below back only deprecated members of the controller and go with them in 1.0.0.
+
+  /// Opens the session again without sending a question that failed.
+  Future<void> retryOpen();
+
+  /// Whether [retry] can help with the error shown.
+  bool get canRetry;
+
+  /// Whether [clearError] clears the error shown.
+  bool get canClearError;
+}

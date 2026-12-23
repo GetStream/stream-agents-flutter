@@ -7,9 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'agent_session_engine.dart';
 import 'agent_session_state.dart';
 import 'message_composer_controller.dart';
 import 'offline_error.dart';
+import 'preview_agent_session_engine.dart';
 import 'session_connection_state.dart';
 import 'thinking_status.dart';
 
@@ -45,10 +47,9 @@ final class AgentSessionController extends ChangeNotifier {
     this._requestBuilder,
     this._onRate,
   }) : _ownsComposer = composer == null,
-       _isPreview = false,
-       _previewOnSend = null,
        _state = AgentSessionState(),
        _composer = composer ?? MessageComposerController() {
+    _engine = _ControllerEngine(this);
     _start(startsImmediately);
   }
 
@@ -64,10 +65,9 @@ final class AgentSessionController extends ChangeNotifier {
     this._onRate,
   }) : _createSession = (() async => session),
        _ownsComposer = composer == null,
-       _isPreview = false,
-       _previewOnSend = null,
        _state = AgentSessionState(),
        _composer = composer ?? MessageComposerController() {
+    _engine = _ControllerEngine(this);
     _current = session;
     _state.update(session: session);
     _start(true);
@@ -103,8 +103,6 @@ final class AgentSessionController extends ChangeNotifier {
        _closeOnDispose = false,
        _requestBuilder = null,
        _ownsComposer = composer == null,
-       _isPreview = true,
-       _previewOnSend = onSend,
        _state = AgentSessionState.seeded(
          messages: messages,
          connection:
@@ -122,32 +120,20 @@ final class AgentSessionController extends ChangeNotifier {
          activeToolCalls: activeToolCalls,
          pendingApprovals: pendingApprovals,
          isReconnecting: isReconnecting,
-         isOffline: isOffline,
+         isOffline: isOffline || (connection is SessionConnectionFailed && connection.isOffline),
        ),
        _composer = composer ?? MessageComposerController() {
-    _connection = _state.connection.value;
-    _previewConnected = isConnected;
-    _previewReconnecting = isReconnecting;
-    _previewOffline = isOffline || (connection is SessionConnectionFailed && connection.isOffline);
-    _previewError =
-        error ??
-        switch (_connection) {
-          SessionConnectionFailed(:final cause) => cause,
-          _ => null,
-        };
-    _previewMessages.addAll(messages);
-    // ignore: deprecated_member_use_from_same_package, the deprecated preview activity.
-    if (activity != null) _applyPreviewActivity(activity);
+    _engine = PreviewAgentSessionEngine(
+      _state,
+      onSend: onSend,
+      onSignIn: _onSignIn,
+      isConnected: isConnected,
+      error: error,
+      activity: activity,
+    );
     _state
-      ..update(
-        status: status == const ThinkingStatusThinking() ? _working ?? status : status,
-        isOffline: _previewOffline || isOfflineError(_previewError),
-        activity: activity,
-        isOpening: _connection is SessionConnectionConnecting,
-        isConnected: isConnected,
-        error: _previewError,
-      )
-      ..addListener(_onStateChanged);
+      ..addListener(_onStateChanged)
+      ..status.addListener(_onStatusChanged);
     _composer.setGenerating(status.isBusy);
   }
 
@@ -263,14 +249,14 @@ final class AgentSessionController extends ChangeNotifier {
   /// failed send, and for photos that could not be read, which fail the same way each time:
   /// [retry] then dismisses the error instead, as [clearError] does.
   @Deprecated('Use ThinkingStatusError.canRetry on status instead.')
-  bool get canRetry => _canRetry;
+  bool get canRetry => _engine.canRetry;
 
   /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
   /// agent failing to answer, or a failed load of older messages.
   ///
   /// [clearError] dismisses any [ThinkingStatusError] in [status].
   @Deprecated('No longer needed: clearError dismisses any error in status.')
-  bool get canClearError => _sendError != null || _agentFailure != null || _loadOlderError != null;
+  bool get canClearError => _engine.canClearError;
 
   /// Current rating for [messageId], or `null` if unrated.
   AIMessageRating? ratingOf(String messageId) => _state.ratings.value[messageId];
@@ -288,11 +274,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// The returned future fails with [AIConversationCancelledException] once this is closed, and
   /// always for a preview.
   Future<AgentSession> open() {
-    if (_closed || _isPreview) {
-      return Future<AgentSession>.error(const AIConversationCancelledException());
-    }
-    if (_readySession case final existing?) return Future<AgentSession>.syncValue(existing);
-    return _connect();
+    if (_closed) return Future<AgentSession>.error(const AIConversationCancelledException());
+    return _engine.open();
   }
 
   /// Tries again on what failed: opening the session, its socket, a question or older messages.
@@ -301,43 +284,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// instead. A call while a retry runs waits for that retry.
   Future<void> retry() {
     if (_closed || _disposed) return Future<void>.value();
-    return _retrying ??= _retryOnce().whenComplete(() => _retrying = null);
-  }
-
-  Future<void> _retryOnce() async {
-    final unsent = switch ((_sendError, _lastRequest)) {
-      (final error?, final request?) when error is! UnreadablePhotosException => request,
-      _ => null,
-    };
-    final stopped = _connection is SessionConnectionReady && _current?.failure.value != null;
-    if (_connection is SessionConnectionFailed || stopped) {
-      if (_isPreview && unsent == null) return _showPreviewOpen();
-      // Sending the question that waited opens the session by itself.
-      if (stopped || unsent == null) {
-        try {
-          await _connect();
-        } on Object {
-          return; // Shown through [connection].
-        }
-        // Dismissed or followed by another question while the session opened again.
-        if (!identical(_lastRequest, unsent) || _sendError == null) return;
-      }
-      if (unsent != null) await _send(unsent);
-    } else if (!_canRetry) {
-      clearError();
-    } else if (_sendError != null) {
-      if (_lastRequest case final request?) {
-        await _send(request);
-      } else {
-        clearError();
-      }
-    } else if (_loadOlderError != null) {
-      _loadOlderError = null;
-      _syncDerivedState();
-      await loadOlderMessages();
-    } else if (_isPreview) {
-      _showPreviewOpen();
-    }
+    return _retrying ??= _engine.retry().whenComplete(() => _retrying = null);
   }
 
   /// Clears a failed send, taking back the question that could not be sent, the agent failing to
@@ -347,17 +294,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// to open stays in [connection] until [retry] or the next question opens the session again.
   void clearError() {
     if (_disposed) return;
-    if (_sendError != null) {
-      _state.batch(() => _state.update(pendingMessage: null));
-      if ((_sendError, _lastRequest) case (UnreadablePhotosException(), final request?)) {
-        _restoreDraft(request, without: _unreadablePhotos);
-      }
-    }
-    _sendError = null;
-    _unreadablePhotos = const [];
-    _agentFailure = null;
-    _loadOlderError = null;
-    _syncDerivedState();
+    _engine.clearError();
   }
 
   /// Sends [text] with optional [attachments] and [chatOption] to the agent. [uiAction] is what
@@ -373,7 +310,7 @@ final class AgentSessionController extends ChangeNotifier {
     final trimmed = text.trim();
     if (trimmed.isEmpty && attachments.isEmpty && uiAction == null) return;
 
-    await _send(
+    await _engine.send(
       AIRequestContext(
         text: text,
         attachments: List<ComposerAttachment>.unmodifiable(attachments),
@@ -394,60 +331,13 @@ final class AgentSessionController extends ChangeNotifier {
   /// open, and [retry] then opens the session again without sending it.
   Future<void> interrupt() async {
     if (_disposed) return;
-    _stops += 1;
-    _awaitingReply = false;
-    _state.batch(() {
-      final changed = _state.update(pendingMessage: null);
-      if (_isPreview) _working = null;
-      return changed;
-    });
-    _syncDerivedState();
-    if (_isPreview) return;
-
-    final session = _readySession;
-    if (session == null || !session.isWatched) return;
-    try {
-      session.interrupt();
-    } on SocketClosedException {
-      // The router wasn't told, so a reply it keeps writing keeps its stop button.
-      return;
-      // ignore: avoid_catching_errors, interrupt reports a session that isn't running this way.
-    } on StateError {
-      // Session not started or already closed.
-      return;
-    }
-    // Only once the router was told: a reply it keeps writing keeps its stop button.
-    _stoppedReplyId = _state.messages.value
-        .where((m) => m.role == MessageRole.assistant && m.isGenerating)
-        .lastOrNull
-        ?.id;
-    _stoppedActivity = true;
-    _syncDerivedState();
+    await _engine.interrupt();
   }
 
   /// Loads older channel messages if available.
   Future<void> loadOlderMessages() async {
-    if (_closed || _disposed || _isPreview) return;
-    if (!_state.hasOlderMessages.value || _state.isLoadingOlderMessages.value) return;
-    final sync = _channelSync;
-    if (sync == null) return;
-    _state.batch(() => _state.update(isLoadingOlderMessages: true));
-    try {
-      await sync.loadOlderMessages();
-      if (!_disposed && _loadOlderError != null) {
-        _loadOlderError = null;
-        _syncDerivedState();
-      }
-    } on Object catch (error) {
-      if (!_disposed) {
-        _loadOlderError = reportingFailure(error);
-        _syncDerivedState();
-      }
-    } finally {
-      if (!_disposed) {
-        _state.batch(() => _state.update(isLoadingOlderMessages: false));
-      }
-    }
+    if (_closed || _disposed) return;
+    await _engine.loadOlderMessages();
   }
 
   /// Records a thumbs-up or thumbs-down [rating] for [reply] (or clears it when `null`).
@@ -479,34 +369,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// Approves or declines a pending tool call directly on the session.
   Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''}) async {
     if (_closed || _disposed) return;
-    final decision = allowed ? AIToolApprovalDecision.allowed : AIToolApprovalDecision.declined;
-
-    if (_isPreview) {
-      _setToolApprovalState(toolCallId, AIToolApprovalSent(decision));
-      final updated = [
-        for (final req in _state.pendingApprovals.value)
-          if (req.id != toolCallId) req,
-      ];
-      _state.batch(
-        () => _state.update(pendingApprovals: List<ToolApprovalRequest>.unmodifiable(updated)),
-      );
-      return;
-    }
-
-    _setToolApprovalState(toolCallId, AIToolApprovalSending(decision));
-    try {
-      await open();
-      if (_closed || _disposed) return;
-      _channelSync!.decideTool(toolCallId, allowed: allowed, summary: summary);
-      _setToolApprovalState(toolCallId, AIToolApprovalSent(decision));
-    } on Object catch (error) {
-      if (_disposed) return;
-      _setToolApprovalState(toolCallId, AIToolApprovalFailed(decision, error));
-    }
+    await _engine.decideTool(toolCallId, allowed: allowed, summary: summary);
   }
-
-  void _setToolApprovalState(String toolCallId, AIToolApprovalState state) =>
-      _state.batch(() => _state.setApprovalState(toolCallId, state));
 
   /// Opens [url], the sign-in page for [toolCallId], with `onSignIn`.
   ///
@@ -564,21 +428,7 @@ final class AgentSessionController extends ChangeNotifier {
       );
       return;
     }
-    if (_isPreview) {
-      _setToolAuthorizationState(call.id, const AIToolAuthorizationDeclined());
-      return;
-    }
-
-    _setToolAuthorizationState(call.id, const AIToolAuthorizationDeclining());
-    try {
-      final session = await open();
-      if (_closed || _disposed) return;
-      session.declineLogin(call.id);
-      _setToolAuthorizationState(call.id, const AIToolAuthorizationDeclined());
-    } on Object catch (error) {
-      if (_disposed) return;
-      _setToolAuthorizationState(call.id, AIToolAuthorizationFailed(error));
-    }
+    await _engine.declineToolAuthorization(call.id);
   }
 
   /// Disconnects channel sync and ends or detaches the underlying session according to
@@ -610,12 +460,7 @@ final class AgentSessionController extends ChangeNotifier {
   @Deprecated('Use retry instead.')
   Future<void> retryOpen() async {
     if (_closed || _disposed) return;
-    if (_isPreview) return _showPreviewOpen();
-    try {
-      await _connect();
-    } on Object {
-      // Published to [error].
-    }
+    await _engine.retryOpen();
   }
 
   /// Use [createResponse].
@@ -652,23 +497,17 @@ final class AgentSessionController extends ChangeNotifier {
   final AgentRequestOptions Function(AIRequestContext request)? _requestBuilder;
   final Future<void> Function(AIMessage reply, AIMessageRating? rating)? _onRate;
   final bool _ownsComposer;
-  final bool _isPreview;
-  final Future<String> Function(String text)? _previewOnSend;
   final MessageComposerController _composer;
 
   final _lifecycleHooks = <_LifecycleHook>[];
 
   final AgentSessionState _state;
+  late final AgentSessionEngine _engine;
   ThinkingStatusThinking? _working;
 
   final _sessionSubscriptions = <StreamSubscription<Object?>>[];
   final _startTimesByCallId = <String, DateTime>{};
-  final _previewMessages = <AIMessage>[];
 
-  var _previewConnected = false;
-  var _previewReconnecting = false;
-  var _previewOffline = false;
-  AgentsException? _previewError;
   var _nextLocalId = 0;
 
   late SessionConnectionState _connection;
@@ -714,6 +553,11 @@ final class AgentSessionController extends ChangeNotifier {
 
   static Future<AgentSession> _noSession() =>
       Future<AgentSession>.error(const AIConversationCancelledException());
+
+  Future<AgentSession> _openSession() {
+    if (_readySession case final existing?) return Future<AgentSession>.syncValue(existing);
+    return _connect();
+  }
 
   AgentSession? get _readySession => _connection is SessionConnectionReady ? _current : null;
 
@@ -963,7 +807,7 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   void _syncToolCalls(Conversation conversation, {List<ToolApprovalRequest>? approvals}) {
-    if (_disposed || _isPreview) return;
+    if (_disposed) return;
     final known = _startTimesByCallId.length;
     final answer = AIToolCallPart.latestAnswer(conversation, startedAt: _startTimesByCallId);
     final startTimesAdded = _startTimesByCallId.length != known;
@@ -1001,18 +845,6 @@ final class AgentSessionController extends ChangeNotifier {
     return _state.update(connection: _connection) || changed;
   });
 
-  void _showPreviewOpen() {
-    _connection = const SessionConnectionReady();
-    _previewError = null;
-    _sendError = null;
-    _agentFailure = null;
-    _loadOlderError = null;
-    _previewOffline = false;
-    _previewConnected = true;
-    _previewReconnecting = false;
-    _syncDerivedState(forceNotify: true);
-  }
-
   void _cancelSessionSubscriptions() {
     for (final subscription in _sessionSubscriptions) {
       unawaited(subscription.cancel());
@@ -1022,10 +854,6 @@ final class AgentSessionController extends ChangeNotifier {
 
   Future<void> _send(AIRequestContext request) async {
     if (_closed || _disposed) return;
-    if (_isPreview) {
-      await _performPreviewSend(request);
-      return;
-    }
     await _performSend(request);
   }
 
@@ -1119,87 +947,161 @@ final class AgentSessionController extends ChangeNotifier {
     throw const AIConversationCancelledException();
   }
 
-  Future<void> _performPreviewSend(AIRequestContext request) async {
+  void _clearError() {
+    if (_sendError != null) {
+      _state.batch(() => _state.update(pendingMessage: null));
+      if ((_sendError, _lastRequest) case (UnreadablePhotosException(), final request?)) {
+        _restoreDraft(request, without: _unreadablePhotos);
+      }
+    }
     _sendError = null;
+    _unreadablePhotos = const [];
     _agentFailure = null;
     _loadOlderError = null;
-    _lastRequest = request;
-    _state.batch(() => _state.update(pendingMessage: null));
+    _syncDerivedState();
+  }
 
-    final stops = _stops;
-    final userMsg = AIMessage(
-      id: _allocatePreviewId('preview-user'),
-      role: MessageRole.user,
-      text: request.text,
-      attachments: [for (final item in request.attachments) item.toMessageAttachment()],
-    );
-    _previewMessages.add(userMsg);
-    _state.batch(
-      () => _state.update(hasSent: true, messages: List<AIMessage>.unmodifiable(_previewMessages)),
-    );
-
-    final respond = _previewOnSend;
-    if (respond == null) {
-      _awaitingReply = false;
-      _working = null;
+  Future<void> _retryOnce() async {
+    final unsent = switch ((_sendError, _lastRequest)) {
+      (final error?, final request?) when error is! UnreadablePhotosException => request,
+      _ => null,
+    };
+    final stopped = _connection is SessionConnectionReady && _current?.failure.value != null;
+    if (_connection is SessionConnectionFailed || stopped) {
+      // Sending the question that waited opens the session by itself.
+      if (stopped || unsent == null) {
+        try {
+          await _connect();
+        } on Object {
+          return; // Shown through [connection].
+        }
+        // Dismissed or followed by another question while the session opened again.
+        if (!identical(_lastRequest, unsent) || _sendError == null) return;
+      }
+      if (unsent != null) await _send(unsent);
+    } else if (!_canRetry) {
+      clearError();
+    } else if (_sendError != null) {
+      if (_lastRequest case final request?) {
+        await _send(request);
+      } else {
+        clearError();
+      }
+    } else if (_loadOlderError != null) {
+      _loadOlderError = null;
       _syncDerivedState();
-      return;
+      await loadOlderMessages();
     }
+  }
 
-    _awaitingReply = true;
-    _working = const ThinkingStatusThinking();
+  Future<void> _interrupt() async {
+    _stops += 1;
+    _awaitingReply = false;
+    _state.batch(() => _state.update(pendingMessage: null));
     _syncDerivedState();
 
+    final session = _readySession;
+    if (session == null || !session.isWatched) return;
     try {
-      final replyText = await respond(request.text);
-      if (_closed || _disposed || stops != _stops) {
-        _awaitingReply = false;
-        _working = null;
+      session.interrupt();
+    } on SocketClosedException {
+      // The router wasn't told, so a reply it keeps writing keeps its stop button.
+      return;
+      // ignore: avoid_catching_errors, interrupt reports a session that isn't running this way.
+    } on StateError {
+      // Session not started or already closed.
+      return;
+    }
+    // Only once the router was told: a reply it keeps writing keeps its stop button.
+    _stoppedReplyId = _state.messages.value
+        .where((m) => m.role == MessageRole.assistant && m.isGenerating)
+        .lastOrNull
+        ?.id;
+    _stoppedActivity = true;
+    _syncDerivedState();
+  }
+
+  Future<void> _loadOlderMessages() async {
+    if (!_state.hasOlderMessages.value || _state.isLoadingOlderMessages.value) return;
+    final sync = _channelSync;
+    if (sync == null) return;
+    _state.batch(() => _state.update(isLoadingOlderMessages: true));
+    try {
+      await sync.loadOlderMessages();
+      if (!_disposed && _loadOlderError != null) {
+        _loadOlderError = null;
         _syncDerivedState();
-        return;
       }
-      _previewMessages.add(
-        AIMessage(
-          id: _allocatePreviewId('preview-assistant'),
-          role: MessageRole.assistant,
-          text: replyText,
-        ),
-      );
-      _awaitingReply = false;
-      _working = null;
-      _state.batch(() => _state.update(messages: List<AIMessage>.unmodifiable(_previewMessages)));
-      _syncDerivedState();
     } on Object catch (error) {
-      _awaitingReply = false;
-      if (!_closed && !_disposed) {
-        _sendError = reportingFailure(error);
-        // Shown as waiting to go, as a question that could not be sent is, so that Dismiss takes
-        // it back and Retry sends it once.
-        _previewMessages.remove(userMsg);
-        _state.batch(() {
-          _state.update(
-            messages: List<AIMessage>.unmodifiable(_previewMessages),
-            pendingMessage: AIPendingMessage(
-              id: userMsg.id,
-              text: userMsg.text,
-              attachments: userMsg.attachments,
-              createdAt: DateTime.now(),
-            ),
-          );
-          _working = null;
-          return true;
-        });
+      if (!_disposed) {
+        _loadOlderError = reportingFailure(error);
         _syncDerivedState();
+      }
+    } finally {
+      if (!_disposed) {
+        _state.batch(() => _state.update(isLoadingOlderMessages: false));
       }
     }
   }
 
-  String _allocatePreviewId(String prefix) {
-    late String candidate;
-    do {
-      candidate = '$prefix-${++_nextLocalId}';
-    } while (_previewMessages.any((message) => message.id == candidate));
-    return candidate;
+  Future<void> _decideTool(
+    String toolCallId, {
+    required bool allowed,
+    required String summary,
+  }) async {
+    final decision = allowed ? AIToolApprovalDecision.allowed : AIToolApprovalDecision.declined;
+
+    _setToolApprovalState(toolCallId, AIToolApprovalSending(decision));
+    try {
+      await open();
+      if (_closed || _disposed) return;
+      _channelSync!.decideTool(toolCallId, allowed: allowed, summary: summary);
+      _setToolApprovalState(toolCallId, AIToolApprovalSent(decision));
+    } on Object catch (error) {
+      if (_disposed) return;
+      _setToolApprovalState(toolCallId, AIToolApprovalFailed(decision, error));
+    }
+  }
+
+  void _setToolApprovalState(String toolCallId, AIToolApprovalState state) =>
+      _state.batch(() => _state.setApprovalState(toolCallId, state));
+
+  Future<void> _declineToolAuthorization(String toolCallId) async {
+    _setToolAuthorizationState(toolCallId, const AIToolAuthorizationDeclining());
+    try {
+      final session = await open();
+      if (_closed || _disposed) return;
+      session.declineLogin(toolCallId);
+      _setToolAuthorizationState(toolCallId, const AIToolAuthorizationDeclined());
+    } on Object catch (error) {
+      if (_disposed) return;
+      _setToolAuthorizationState(toolCallId, AIToolAuthorizationFailed(error));
+    }
+  }
+
+  Future<void> _retryOpen() async {
+    try {
+      await _connect();
+    } on Object {
+      // Published to [error].
+    }
+  }
+
+  Future<void> _connectTool(String toolCallId, String url) async {
+    final onSignIn = _onSignIn;
+    if (onSignIn == null) return;
+    _setToolAuthorizationState(toolCallId, const AIToolAuthorizationConnecting());
+    try {
+      final connected = await onSignIn(url);
+      if (_disposed) return;
+      _setToolAuthorizationState(
+        toolCallId,
+        connected ? const AIToolAuthorizationConnected() : const AIToolAuthorizationIdle(),
+      );
+    } on Object catch (error) {
+      if (_disposed) return;
+      _setToolAuthorizationState(toolCallId, AIToolAuthorizationFailed(error));
+    }
   }
 
   void _restoreDraft(AIRequestContext request, {List<ComposerAttachment> without = const []}) {
@@ -1224,8 +1126,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   Future<void> _authorizeTool(String toolCallId, Uri? url, {required bool retry}) async {
     if (_closed || _disposed) return;
-    final onSignIn = _onSignIn;
-    if (onSignIn == null) return;
+    if (_onSignIn == null) return;
     final page = _shownAuthorizationCall(toolCallId, retry: retry)?.authorization?.launchUrl;
     if (page == null || page != url) {
       _setToolAuthorizationState(
@@ -1235,18 +1136,7 @@ final class AgentSessionController extends ChangeNotifier {
       return;
     }
 
-    _setToolAuthorizationState(toolCallId, const AIToolAuthorizationConnecting());
-    try {
-      final connected = await onSignIn('$page');
-      if (_disposed) return;
-      _setToolAuthorizationState(
-        toolCallId,
-        connected ? const AIToolAuthorizationConnected() : const AIToolAuthorizationIdle(),
-      );
-    } on Object catch (error) {
-      if (_disposed) return;
-      _setToolAuthorizationState(toolCallId, AIToolAuthorizationFailed(error));
-    }
+    await _engine.connectTool(toolCallId, '$page');
   }
 
   void _setToolAuthorizationState(String toolCallId, AIToolAuthorizationState state) =>
@@ -1274,39 +1164,37 @@ final class AgentSessionController extends ChangeNotifier {
     "no reply of the agent's shows tool call $id waiting for you to sign in",
   );
 
-  Future<void> _doClose({List<_LifecycleHook> extraHooks = const []}) async {
+  Future<void> _doClose({List<_LifecycleHook> extraHooks = const []}) {
     _closed = true;
+    List<Future<void> Function()> beforeClose() => [
+      for (final hook in [...extraHooks, ..._lifecycleHooks]) ?hook.onBeforeClose,
+    ];
+    if (beforeClose().isEmpty) return _engine.close(null);
+    return _engine.close(() async {
+      for (final run in beforeClose()) {
+        await run().then<void>((_) {}, onError: (Object _) {});
+      }
+    });
+  }
+
+  Future<void> _closeSession(Future<void> Function()? beforeRelease) async {
     _awaitingReply = false;
-    if (_isPreview) {
-      _previewConnected = false;
-      _previewReconnecting = false;
-    } else {
-      _state.batch(() {
-        _state.update(session: null);
-        _applyDerivedState();
-        return true;
-      });
-    }
+    _state.batch(() {
+      _state.update(session: null);
+      _applyDerivedState();
+      return true;
+    });
 
-    final hooks = <_LifecycleHook>[...extraHooks, ..._lifecycleHooks];
-    for (final hook in hooks) {
-      final beforeClose = hook.onBeforeClose;
-      if (beforeClose != null) {
-        await beforeClose().then<void>((_) {}, onError: (Object _) {});
-      }
-    }
+    if (beforeRelease != null) await beforeRelease();
 
-    AgentSession? session;
-    if (!_isPreview) {
-      if (_opening case final opening?) {
-        await opening.then<void>((_) {}, onError: (Object _) {});
-      }
-      _cancelSessionSubscriptions();
-      _channelSync?.disconnect();
-      _channelSync = null;
-      session = _current;
-      _current = null;
+    if (_opening case final opening?) {
+      await opening.then<void>((_) {}, onError: (Object _) {});
     }
+    _cancelSessionSubscriptions();
+    _channelSync?.disconnect();
+    _channelSync = null;
+    final session = _current;
+    _current = null;
 
     if (!_disposed) {
       _composer.setGenerating(false);
@@ -1333,34 +1221,24 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  void _syncDerivedState({bool forceNotify = false}) {
+  void _syncDerivedState() {
     if (_disposed) return;
-    _state.batch(() => _applyDerivedState() || forceNotify);
+    _state.batch(_applyDerivedState);
   }
 
   bool _applyDerivedState() {
     final mergedError = _computeError();
     final nextStatus = _computeStatus();
-    final bool connected;
-    final bool reconnecting;
-    final bool offline;
-    if (_isPreview) {
-      connected = !_closed && _previewConnected;
-      reconnecting = !_closed && _previewReconnecting;
-      offline = _previewOffline || isOfflineError(mergedError);
-    } else {
-      final session = _readySession;
-      connected = !_closed && (session?.isConnected.value ?? false);
-      final ended = session != null && (session.hasStopped || session.state is Ended);
-      reconnecting =
-          !_closed &&
-          session != null &&
-          session.isWatched &&
-          !connected &&
-          _sessionFailure == null &&
-          !ended;
-      offline = isOfflineError(mergedError);
-    }
+    final session = _readySession;
+    final connected = !_closed && (session?.isConnected.value ?? false);
+    final ended = session != null && (session.hasStopped || session.state is Ended);
+    final reconnecting =
+        !_closed &&
+        session != null &&
+        session.isWatched &&
+        !connected &&
+        _sessionFailure == null &&
+        !ended;
     _composer.setGenerating(nextStatus.isBusy);
     // What listens to one value may open again or close, so the connection is read again for each
     // step.
@@ -1371,7 +1249,7 @@ final class AgentSessionController extends ChangeNotifier {
     );
     changed |= _state.update(
       isReconnecting: reconnecting,
-      isOffline: offline,
+      isOffline: isOfflineError(mergedError),
       isOpening: _computeOpening(),
       isConnected: connected,
       error: mergedError,
@@ -1418,38 +1296,82 @@ final class AgentSessionController extends ChangeNotifier {
     ),
   };
 
-  @Deprecated('Only for the deprecated AgentSessionController.preview activity.')
-  void _applyPreviewActivity(AIAgentActivity activity) {
-    if (activity.state == AIAgentActivityState.error) return;
-    _working = ThinkingStatusThinking(
-      label: activity.text,
-      skills: activity.skills,
-      isWorking: activity.state == AIAgentActivityState.checkingExternalSources,
-    );
-  }
-
   bool _computeOpening() => _connection is SessionConnectionConnecting && !_closed;
 
   AgentsException? _computeError() =>
       _sendError ?? _agentFailure ?? _loadOlderError ?? _openFailure ?? _sessionFailure;
 
-  AgentsException? get _openFailure => _isPreview
-      ? _previewError
-      : switch (_connection) {
-          SessionConnectionFailed(:final cause) => cause,
-          _ => null,
-        };
+  AgentsException? get _openFailure => switch (_connection) {
+    SessionConnectionFailed(:final cause) => cause,
+    _ => null,
+  };
 
   void _onStateChanged() {
     if (!_disposed) notifyListeners();
   }
+
+  void _onStatusChanged() => _composer.setGenerating(_state.status.value.isBusy);
+}
+
+// Puts the controller's own work on a session behind the engine's interface, until it has an
+// engine of its own.
+final class _ControllerEngine implements AgentSessionEngine {
+  _ControllerEngine(this._controller);
+
+  final AgentSessionController _controller;
+
+  @override
+  Future<AgentSession> open() => _controller._openSession();
+
+  @override
+  Future<void> send(AIRequestContext question) => _controller._send(question);
+
+  @override
+  Future<void> interrupt() => _controller._interrupt();
+
+  @override
+  Future<void> retry() => _controller._retryOnce();
+
+  @override
+  void clearError() => _controller._clearError();
+
+  @override
+  Future<void> loadOlderMessages() => _controller._loadOlderMessages();
+
+  @override
+  Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''}) =>
+      _controller._decideTool(toolCallId, allowed: allowed, summary: summary);
+
+  @override
+  Future<void> connectTool(String toolCallId, String url) =>
+      _controller._connectTool(toolCallId, url);
+
+  @override
+  Future<void> declineToolAuthorization(String toolCallId) =>
+      _controller._declineToolAuthorization(toolCallId);
+
+  @override
+  Future<void> close(Future<void> Function()? beforeRelease) =>
+      _controller._closeSession(beforeRelease);
+
+  @override
+  Future<void> retryOpen() => _controller._retryOpen();
+
+  @override
+  bool get canRetry => _controller._canRetry;
+
+  @override
+  bool get canClearError =>
+      _controller._sendError != null ||
+      _controller._agentFailure != null ||
+      _controller._loadOlderError != null;
 }
 
 /// Internal lifecycle and preview hooks for sibling packages such as `stream_agents_voice`.
 @internal
 extension AgentSessionControllerInternal on AgentSessionController {
   /// Whether this session controller was created via [AgentSessionController.preview].
-  bool get isPreview => _isPreview;
+  bool get isPreview => _engine is PreviewAgentSessionEngine;
 
   /// Whether [AgentSessionController.dispose] has already been called.
   bool get isDisposed => _disposed;
