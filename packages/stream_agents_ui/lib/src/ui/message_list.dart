@@ -321,27 +321,30 @@ class _MessageListState extends State<MessageList> {
       ..ensureVisualUpdate();
   }
 
+  // The list estimates where it ends from the turns it has built, until the last one is among them.
+  bool get _isEndKnown => _turnKeys[_lastTurnId]?.currentContext != null;
+
   void _jumpToEnd([int attempts = 3]) {
     final generation = _scrollGeneration;
     _afterFrame(() {
       if (!_scrollController.hasClients || generation != _scrollGeneration) return;
       final position = _scrollController.position;
-      if (position.pixels != position.maxScrollExtent) {
-        position.jumpTo(position.maxScrollExtent);
-      }
-      if (attempts > 1) _jumpToEnd(attempts - 1);
+      final atEnd = position.pixels == position.maxScrollExtent;
+      if (!atEnd) position.jumpTo(position.maxScrollExtent);
+      // A jump to an estimated end can miss the real one, so it isn't counted.
+      final left = atEnd || _isEndKnown ? attempts - 1 : attempts;
+      if (left > 0) _jumpToEnd(left);
     });
   }
 
-  void _scrollToBottomAnimated() {
+  void _scrollToEnd() {
     if (!_scrollController.hasClients) return;
-    final target = _scrollController.position.maxScrollExtent;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (reduceMotion) {
-      _scrollController.jumpTo(target);
+    if (reduceMotion || !_isEndKnown) {
+      _jumpToEnd(1);
     } else {
       _scrollController.animateTo(
-        target,
+        _scrollController.position.maxScrollExtent,
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
       );
@@ -792,7 +795,7 @@ class _MessageListState extends State<MessageList> {
                     left: 0,
                     right: 0,
                     bottom: gap - tapOverhang,
-                    child: Center(child: _ScrollToEndButton(onPressed: _scrollToBottomAnimated)),
+                    child: Center(child: _ScrollToEndButton(onPressed: _scrollToEnd)),
                   );
                 },
               ),
