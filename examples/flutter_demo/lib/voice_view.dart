@@ -10,7 +10,7 @@ import 'demo.dart';
 
 /// A spoken conversation powered by [VoiceController] and [VoiceView].
 ///
-/// Tapping talk starts a voice session and joins it over Stream Video. [VoiceView] drives
+/// Tapping talk starts a voice session and joins its call. [VoiceView] drives
 /// the visualizer, status label, live closed captions, and inline tool approval cards.
 class DemoVoiceView extends StatefulWidget {
   const DemoVoiceView({super.key, required this.style, this.voice});

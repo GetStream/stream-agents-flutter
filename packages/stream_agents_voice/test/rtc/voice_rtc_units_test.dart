@@ -1,12 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_voice/src/rtc/call_phase.dart';
-import 'package:stream_agents_voice/src/rtc/connect_options.dart';
 import 'package:stream_agents_voice/src/rtc/voice_agent_state.dart';
 import 'package:stream_agents_voice/src/rtc/voice_captions.dart';
 import 'package:stream_agents_voice/src/rtc/voice_presence.dart';
 import 'package:stream_agents_voice/src/rtc/voice_speaker.dart';
-import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
 Turn _agentTurn(String id, String text) =>
     Turn(id: id, speaker: Speaker.agent, text: text, at: DateTime(2026));
@@ -41,25 +39,6 @@ void main() {
       final ended = leaving.left();
       expect(ended.step, CallStep.ended);
       expect(ended.leave().step, CallStep.ended);
-    });
-
-    test('connectOptions configures microphone, loudspeaker, and CameraFacing lenses', () {
-      final muted = connectOptions(muted: true, camera: false);
-      expect(muted.microphone, isA<video.TrackDisabled>());
-      expect(muted.camera, isA<video.TrackDisabled>());
-      expect(muted.speakerDefaultOn, isTrue);
-
-      final unmuted = connectOptions(muted: false, camera: false);
-      expect(unmuted.microphone, isA<video.TrackEnabled>());
-      expect(unmuted.camera, isA<video.TrackDisabled>());
-
-      final defaultLens = connectOptions(muted: false, camera: true);
-      expect(defaultLens.camera, isA<video.TrackEnabled>());
-      expect(defaultLens.cameraFacingMode, video.FacingMode.environment);
-
-      final front = connectOptions(muted: false, camera: true, facing: CameraFacing.front);
-      expect(front.camera, isA<video.TrackEnabled>());
-      expect(front.cameraFacingMode, video.FacingMode.user);
     });
 
     test('voiceAgentState maps lifecycle, active speakers, and conversation states', () {

@@ -30,7 +30,7 @@ typedef _TokenProvider = Future<String> Function();
 /// Somebody a device is acting for, as Stream knows them.
 ///
 /// Only the [id] reaches the router; the token is what proves it. The [name] and [image] are
-/// carried so Stream Chat and Stream Video have something to show without a second lookup.
+/// carried so Stream Chat has something to show without a second lookup.
 @immutable
 final class StreamUser {
   /// Creates a user identity with a non-empty [id] and optional display [name] and [image] URL.
@@ -40,14 +40,14 @@ final class StreamUser {
   /// The unique user identifier known to Stream and the router.
   final String id;
 
-  /// Optional display name shown in Stream Chat and Stream Video.
+  /// Optional display name shown in Stream Chat.
   final String? name;
 
   /// A picture of them, as a URL.
   final String? image;
 
   /// Equal when the id, the name and the image are: the name and image count, since they are
-  /// what Stream Chat and Stream Video show.
+  /// what Stream Chat shows.
   @override
   bool operator ==(Object other) =>
       other is StreamUser && other.id == id && other.name == name && other.image == image;
@@ -59,8 +59,7 @@ final class StreamUser {
   String toString() => 'StreamUser(id: $id, name: $name, image: $image)';
 }
 
-/// What Stream's own Chat and Video clients connect with: the app's key, the user and their
-/// token.
+/// What Stream Chat and a call are connected to with: the app's key, the user and their token.
 @immutable
 final class StreamCredentials {
   /// Creates Stream credentials pairing [apiKey], [user], and [token].
@@ -229,9 +228,6 @@ final class Backend {
   @internal
   late final operations = api.Operations(HttpWire(this, _http));
 
-  /// The app's own clients by kind, kept whoever signs in.
-  final _given = <String, Object>{};
-
   /// The clients built here, by kind, key and user.
   final _built = <String, _Built>{};
 
@@ -271,15 +267,15 @@ final class Backend {
 
   /// Says who this device is acting for, and how to prove it.
   ///
-  /// Against a router reached by customer id the token is not read, and the user's id is what
-  /// names the end user; behind a verifying deployment the token is the whole of it. The token
-  /// held for whoever was set before is dropped, and one still being fetched for them is never
-  /// kept. Another user than the one set disconnects the Stream Chat and Video clients built
-  /// for the last one, which would go on receiving what was theirs, and detaches every session
-  /// still following a conversation for them, as `AgentSession.detach` does: its socket closes
-  /// and its tools stop answering, while the conversation stays on the router. The first user
-  /// set does the same to a session opened before any was, which would otherwise go on as
-  /// nobody. The same user with a new token keeps all of it.
+  /// Against a router reached by customer id the token is not read, and the user's id is what names
+  /// the end user; behind a verifying deployment the token is the whole of it. The token held for
+  /// whoever was set before is dropped, and one still being fetched for them is never kept. Another
+  /// user than the one set disconnects the Stream Chat connection built for the last one, which
+  /// would go on receiving what was theirs, leaves their calls, and detaches every session still
+  /// following a conversation for them, as `AgentSession.detach` does: its socket closes and its
+  /// tools stop answering, while the conversation stays on the router. The first user set does the
+  /// same to a session opened before any was, which would otherwise go on as nobody. The same user
+  /// with a new token keeps all of it.
   ///
   /// [token] hands over a token for the user, and a fresh one when asked again. It is a
   /// function rather than a string, because a token expires and a long conversation should not
@@ -300,14 +296,13 @@ final class Backend {
     token: _tokenFor(guest),
   );
 
-  /// Forgets the user, which is what signing out is, and disconnects the Stream Chat and Video
-  /// clients built for them.
+  /// Forgets the user, which is what signing out is, disconnects the Stream Chat connection built
+  /// for them and leaves their calls.
   ///
-  /// Every session still following a conversation for them is detached, as
-  /// `AgentSession.detach` does: its socket closes and its tools stop answering, while the
-  /// conversation stays on the router. The client the app gave with `useVideo` stays
-  /// connected. One that throws while it disconnects is reported as uncaught in the zone this
-  /// was called in, as on [setUser] with another user and on `StreamAgents.disconnect`.
+  /// Every session still following a conversation for them is detached, as `AgentSession.detach`
+  /// does: its socket closes and its tools stop answering, while the conversation stays on the
+  /// router. A connection or call that throws while it is let go is reported as uncaught in the
+  /// zone this was called in, as on [setUser] with another user and on `StreamAgents.disconnect`.
   void clearUser() {
     _identity = null;
     _dropToken();
@@ -470,40 +465,10 @@ final class Backend {
     };
   }
 
-  /// Uses [client], the app's own Stream client of this [kind], rather than building one.
-  ///
-  /// It is never disconnected here, and it stays across [setUser].
-  ///
-  /// For rtc, whose `useVideo` is what an app calls.
-  @internal
-  void give(String kind, Object client) {
-    _given[kind] = client;
-  }
-
-  /// Refuses the app's own [client] Stream client, connected as [connected], unless that is the
-  /// user set, since what it opens, [what], would be somebody else's.
-  ///
-  /// With no user set it is refused too: it can only be the last user's, who signed out. Throws
-  /// a [ConfigurationException].
-  @internal
-  void checkConnectedAs(String client, String connected, String what) {
-    final user = this.user;
-    if (connected == user?.id) {
-      return;
-    }
-    throw ConfigurationException(
-      'the $client client is connected as $connected but '
-      '${user == null ? 'no user is set' : 'setUser named ${user.id}'}: connect it as the same '
-      "user, or the $what is somebody else's",
-    );
-  }
-
-  /// The Stream client of this [kind]: the one the app gave, or the current user's.
-  ///
-  /// The current user's is the one for this key, already built or built now by [open].
-  /// Sessions asking at once share one opening, and one that fails to open is opened again by
-  /// the next to ask. None is opened while the last user's are still being disconnected, and a
-  /// session waiting on one that the user signed out of or changed from is not handed it, and
+  /// The current user's Stream client of this [kind]: the one for this key, already built or built
+  /// now by [open]. Sessions asking at once share one opening, and one that fails to open is opened
+  /// again by the next to ask. None is opened while the last user's are still being disconnected,
+  /// and a session waiting on one that the user signed out of or changed from is not handed it, and
   /// throws a [ConfigurationException] instead.
   ///
   /// For chat and rtc.
@@ -513,9 +478,6 @@ final class Backend {
     required Future<T> Function(StreamCredentials credentials) open,
     required Future<void> Function(T client) disconnect,
   }) async {
-    if (_given[kind] case final T client) {
-      return client;
-    }
     final who = _requireStreamIdentity(
       "$kind connects to Stream rather than to the router, so it needs the app's Stream key and "
       'a user: build StreamAgents with apiKey and call setUser',
@@ -562,7 +524,7 @@ final class Backend {
   }
 
   /// Disconnects the Stream clients built here for the current user, once those being let go
-  /// are, and none the app gave.
+  /// are.
   @internal
   Future<void> disconnectStream() async {
     // Chained like a sign-out, so a client built while these are disconnected waits for them.

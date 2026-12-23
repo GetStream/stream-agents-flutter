@@ -33,22 +33,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.13.1"
-  battery_plus:
-    dependency: transitive
-    description:
-      name: battery_plus
-      sha256: "49f75523cd5461a44202d67c5e1c73b790f16a822475b6f116d50714cd64a0ab"
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.1.2"
-  battery_plus_platform_interface:
-    dependency: transitive
-    description:
-      name: battery_plus_platform_interface
-      sha256: e8342c0f32de4b1dfd0223114b6785e48e579bfc398da9471c9179b907fa4910
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.0.1"
   boolean_selector:
     dependency: transitive
     description:
@@ -57,14 +41,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
-  cached_network_image:
-    dependency: transitive
-    description:
-      name: cached_network_image
-      sha256: "7c1183e361e5c8b0a0f21a28401eecdbde252441106a9816400dd4c2b2424916"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.4.1"
   cached_network_image_ce:
     dependency: transitive
     description:
@@ -73,14 +49,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.14.0"
-  cached_network_image_platform_interface:
-    dependency: transitive
-    description:
-      name: cached_network_image_platform_interface
-      sha256: "35814b016e37fbdc91f7ae18c8caf49ba5c88501813f73ce8a07027a395e2829"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.1.1"
   cached_network_image_platform_interface_ce:
     dependency: transitive
     description:
@@ -89,14 +57,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.2.0"
-  cached_network_image_web:
-    dependency: transitive
-    description:
-      name: cached_network_image_web
-      sha256: "980842f4e8e2535b8dbd3d5ca0b1f0ba66bf61d14cc3a17a9b4788a3685ba062"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.3.1"
   cached_network_image_web_ce:
     dependency: transitive
     description:
@@ -193,14 +153,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.2"
-  dart_webrtc:
-    dependency: transitive
-    description:
-      name: dart_webrtc
-      sha256: "078e3c431500147e5cc52b3c6ea41ed538f30c7720cc2467d2186c9251e62716"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.8.2"
   dbus:
     dependency: transitive
     description:
@@ -334,14 +286,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_cache_manager:
-    dependency: transitive
-    description:
-      name: flutter_cache_manager
-      sha256: f94fc6f5480977e3eb7b622ed488f671ba96c971bd0e274e6bd0f0ba9b044816
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.4.5"
   flutter_lints:
     dependency: "direct dev"
     description:
@@ -350,11 +294,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.0.0"
-  flutter_localizations:
-    dependency: transitive
-    description: flutter
-    source: sdk
-    version: "0.0.0"
   flutter_markdown_plus:
     dependency: transitive
     description:
@@ -397,14 +336,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  globbing:
-    dependency: transitive
-    description:
-      name: globbing
-      sha256: "4f89cfaf6fa74c9c1740a96259da06bd45411ede56744e28017cc534a12b6e2d"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.0"
   hive_ce:
     dependency: transitive
     description:
@@ -509,14 +440,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.2.2"
-  internet_connection_checker_plus:
-    dependency: transitive
-    description:
-      name: internet_connection_checker_plus
-      sha256: "43edc904d8b8a9f5a2f871e9317a352ca005641b2f158a8b22732447c9f3994e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.1.2"
   intl:
     dependency: transitive
     description:
@@ -701,22 +624,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.0"
-  package_info_plus:
-    dependency: transitive
-    description:
-      name: package_info_plus
-      sha256: "73ef2cd5c11a7548f9b7f6fc2a4f6113de2e64aa2a70de63feede95548822908"
-      url: "https://pub.dev"
-    source: hosted
-    version: "10.2.2"
-  package_info_plus_platform_interface:
-    dependency: transitive
-    description:
-      name: package_info_plus_platform_interface
-      sha256: db762cb2f4f25ee60fb6359773861b0f199e00b90d237bd85a76a1e806b46ef4
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.1.0"
   path:
     dependency: transitive
     description:
@@ -893,14 +800,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.2.2"
-  rate_limiter:
-    dependency: transitive
-    description:
-      name: rate_limiter
-      sha256: "1c38687fa7e3a79bc6d02b37aae908e6a6ff136fe467e0e5e53ca2d8257a60ca"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.1.1"
   record_use:
     dependency: transitive
     description:
@@ -917,14 +816,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.28.0"
-  sdp_transform:
-    dependency: transitive
-    description:
-      name: sdp_transform
-      sha256: "73e412a5279a5c2de74001535208e20fff88f225c9a4571af0f7146202755e45"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.2"
   shimmer:
     dependency: transitive
     description:
@@ -970,46 +861,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.1"
-  sqflite:
-    dependency: transitive
-    description:
-      name: sqflite
-      sha256: "21a9750de2deb464946e9f41c7ddf176e25553618afdfc774868cd454990c06a"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.4.5"
-  sqflite_android:
-    dependency: transitive
-    description:
-      name: sqflite_android
-      sha256: "3986f4cbdde19ca538aae877981c5a53400dcc4601499df18e7ed9e848a0bdd4"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.4.5"
-  sqflite_common:
-    dependency: transitive
-    description:
-      name: sqflite_common
-      sha256: b80e94ff0d551d5f1f8c7d14348d29b576cca3ae30f6e195a7c380552c32b1e0
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.5.14"
-  sqflite_darwin:
-    dependency: transitive
-    description:
-      name: sqflite_darwin
-      sha256: "8de68fc306040f992aaf378750c16f95e4298c4bb150dd45091d75e42b1f08ee"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.4.4+1"
-  sqflite_platform_interface:
-    dependency: transitive
-    description:
-      name: sqflite_platform_interface
-      sha256: "5b611dbcb9bab33e7073594ecac111bf0a86ffc342652c2081160d7038a45fb6"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.4.3"
   stack_trace:
     dependency: transitive
     description:
@@ -1018,14 +869,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.12.2"
-  state_notifier:
-    dependency: transitive
-    description:
-      name: state_notifier
-      sha256: b8677376aa54f2d7c58280d5a007f9e8774f1968d1fb1c096adcb4792fba29bb
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.0"
   stream_agents_core:
     dependency: "direct overridden"
     description:
@@ -1071,30 +914,33 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.5.5"
-  stream_video:
-    dependency: transitive
+  stream_dart_webrtc:
+    dependency: "direct overridden"
     description:
-      name: stream_video
-      sha256: "1805fe7504077dc5d357a451efe2de095afe3b81c15e345ffee6af73ca1a4f9c"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.6.0"
-  stream_video_flutter:
+      path: "webrtc/stream_dart_webrtc"
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      resolved-ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      url: "https://github.com/GetStream/stream-video-flutter.git"
+    source: git
+    version: "1.0.0"
+  stream_webrtc_flutter_audio_only:
     dependency: "direct main"
     description:
-      name: stream_video_flutter
-      sha256: "9a610c109b217b0220cad372205bf86ba1acd6be340509afaf04e34de2ba694f"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.6.0"
-  stream_webrtc_flutter:
-    dependency: transitive
+      path: "webrtc/stream_webrtc_flutter_audio_only"
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      resolved-ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      url: "https://github.com/GetStream/stream-video-flutter.git"
+    source: git
+    version: "5.0.0"
+  stream_webrtc_interface:
+    dependency: "direct overridden"
     description:
-      name: stream_webrtc_flutter
-      sha256: "6938c87d6054e7ddcd5114641f7173e84f000f14aedfc57651c1115726dcf356"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.2.0"
+      path: "webrtc/stream_webrtc_interface"
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      resolved-ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      url: "https://github.com/GetStream/stream-video-flutter.git"
+    source: git
+    version: "1.0.0"
   string_scanner:
     dependency: transitive
     description:
@@ -1119,22 +965,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.5.0"
-  system_info2:
-    dependency: transitive
-    description:
-      name: system_info2
-      sha256: b937736ecfa63c45b10dde1ceb6bb30e5c0c340e14c441df024150679d65ac43
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.1.0"
-  tart:
-    dependency: transitive
-    description:
-      name: tart
-      sha256: d9744e530bd6f25f894b11b821de32d672b86ce8520f4bcbe2281a669c46f3b9
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.6.0"
   term_glyph:
     dependency: transitive
     description:
@@ -1159,14 +989,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.5.0"
-  thermal:
-    dependency: transitive
-    description:
-      name: thermal
-      sha256: "69ecc5d929dc06c3631605c7dc0733bb3916d2853d8d838779f7c39457962d18"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.2"
   typed_data:
     dependency: transitive
     description:
@@ -1175,14 +997,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.0"
-  upower:
-    dependency: transitive
-    description:
-      name: upower
-      sha256: cf042403154751180affa1d15614db7fa50234bc2373cd21c3db666c38543ebf
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.7.0"
   url_launcher:
     dependency: transitive
     description:
@@ -1287,14 +1101,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.4.4"
-  visibility_detector:
-    dependency: transitive
-    description:
-      name: visibility_detector
-      sha256: dd5cc11e13494f432d15939c3aa8ae76844c42b723398643ce9addb88a5ed420
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.4.0+2"
   vm_service:
     dependency: transitive
     description:
@@ -1327,14 +1133,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.3"
-  webrtc_interface:
-    dependency: transitive
-    description:
-      name: webrtc_interface
-      sha256: c6f100eac5057d9a817a60473126f9828c796d42884d498af4f339c97b21014f
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.5.1"
   win32:
     dependency: transitive
     description:

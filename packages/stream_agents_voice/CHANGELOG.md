@@ -31,6 +31,18 @@
   `agents.useChat(client)` and `AIMessage.message` are removed, `SessionChat` and
   `LiveReasoning` are no longer exported, and `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`.
   See `stream_agents_ui`'s changelog to migrate.
+- Removed the `stream_video_flutter` dependency. Calls use an audio-only client of our own:
+  - Apps add `stream_webrtc_flutter_audio_only`, or nothing with Stream Video 2. An app can have
+    only one WebRTC plugin, and Stream Video 1 cannot be in the same app.
+  - Calls on macOS, Windows and Linux need Stream Video 2 in the app.
+  - iOS apps need Swift Package Manager.
+  - Android apps declare `INTERNET` and `POST_NOTIFICATIONS` themselves. Stream Video added them.
+  - Removed `agents.useVideo`: calls use the user given to `setUser`.
+  - Removed `VoiceController.localParticipant` and `VoiceSnapshot.localParticipant`.
+  - Updated `call` of `VoiceSession`, `VoiceController` and `VoiceSnapshot` from Stream Video's
+    `Call` to `VoiceCall`, which has the call's ids only.
+  - Updated `VoiceCameraPreview.fit` from `VideoFit` to `BoxFit`.
+- The camera is not available on a call for now.
 
 ✅ Added
 
@@ -49,6 +61,11 @@
 
 🔄 Changed
 
+- Calls are left when they end or cannot be reconnected, and on `VoiceSession.dispose()` and
+  `StreamAgents.disconnect()`.
+- A call left because another one was joined says so in `failure`.
+- Joining a call fails when the microphone is not allowed, unless it is joined muted.
+- The name and image of `StreamUser` are no longer sent to the call.
 - The voice palette follows the Agent SDK design: `accentPrimary` while the agent idles, listens, thinks or speaks, and `accentError` with `accentWarning` while the person speaks, rather than Stream's blue gradients and navy.
 - Captions sit on `backgroundOverlayDarkStrong`, with `captionDefault` text.
 - The call's buttons take their icons from the `StreamTheme`'s icon set.

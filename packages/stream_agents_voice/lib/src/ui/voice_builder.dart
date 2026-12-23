@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
-import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
 /// Immutable point-in-time snapshot of an [VoiceController].
 @immutable
@@ -18,7 +17,6 @@ final class VoiceSnapshot {
     required this.isCameraEnabled,
     required this.cameraFacing,
     required this.call,
-    required this.localParticipant,
     required this.liveUITurn,
     required this.pendingApproval,
     required this.approvalState,
@@ -36,7 +34,6 @@ final class VoiceSnapshot {
     isCameraEnabled: controller.isCameraEnabled.value,
     cameraFacing: controller.cameraFacing.value,
     call: controller.call.value,
-    localParticipant: controller.localParticipant.value,
     liveUITurn: controller.liveUITurn.value,
     pendingApproval: controller.pendingApproval.value,
     approvalState: controller.approvalState.value,
@@ -65,11 +62,8 @@ final class VoiceSnapshot {
   /// Which camera lens is selected.
   final CameraFacing cameraFacing;
 
-  /// The active Stream Video [video.Call], or `null` when not joined.
-  final video.Call? call;
-
-  /// Current local participant state for rendering camera video, or `null`.
-  final video.CallParticipantState? localParticipant;
+  /// The call this device is on, or `null` when not joined.
+  final VoiceCall? call;
 
   /// Latest agent turn with generated UI produced during this voice session, or `null`.
   final Turn? liveUITurn;
@@ -117,7 +111,6 @@ final class VoiceSnapshot {
           other.isCameraEnabled == isCameraEnabled &&
           other.cameraFacing == cameraFacing &&
           identical(other.call, call) &&
-          other.localParticipant == localParticipant &&
           other.liveUITurn == liveUITurn &&
           other.pendingApproval == pendingApproval &&
           other.approvalState == approvalState &&
@@ -134,7 +127,6 @@ final class VoiceSnapshot {
     isCameraEnabled,
     cameraFacing,
     call == null ? null : identityHashCode(call),
-    localParticipant,
     liveUITurn,
     pendingApproval,
     approvalState,

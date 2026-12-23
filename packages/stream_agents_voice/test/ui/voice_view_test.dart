@@ -646,7 +646,6 @@ void main() {
         isCameraEnabled: false,
         cameraFacing: CameraFacing.back,
         call: null,
-        localParticipant: null,
         liveUITurn: null,
         pendingApproval: null,
         approvalState: const AIToolApprovalIdle(),

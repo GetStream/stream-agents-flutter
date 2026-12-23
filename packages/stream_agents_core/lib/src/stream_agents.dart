@@ -27,11 +27,10 @@ import 'tools.dart';
 /// to the app's backend, which hands down what the app needs.
 ///
 /// Stream is set up once: the key, and the user and token [setUser] is given, are the one
-/// identity for the router, Stream Chat and Stream Video. One Stream Chat connection and one
-/// Stream Video client are built per user however many sessions ask, or the app's own Stream
-/// Video client is used, and [disconnect] closes the ones built. The user can change while the app
-/// runs: [setUser] again, or [clearUser] to sign out, which disconnects the ones built for the
-/// last user.
+/// identity for the router, Stream Chat and the calls of voice sessions. One Stream Chat
+/// connection is built per user however many sessions ask, and [disconnect] closes it and leaves
+/// the calls. The user can change while the app runs: [setUser] again, or [clearUser] to sign out,
+/// which does the same for the last user.
 ///
 /// The constructor does no I/O.
 final class StreamAgents {
@@ -121,12 +120,12 @@ final class StreamAgents {
   /// store it came from once the router refuses it. See [Backend.setGuest].
   void setGuest(Guest guest) => backend.setGuest(guest);
 
-  /// Forgets the user, which is what signing out is, and disconnects the Stream Chat and Video
-  /// clients built for them.
+  /// Forgets the user, which is what signing out is, disconnects the Stream Chat connection built
+  /// for them and leaves their calls.
   ///
-  /// The one the app gave with `useVideo` stays connected. One that throws while it
-  /// disconnects is reported as uncaught in the zone this was called in, which ends a plain
-  /// Dart program when that is the root zone, and the rest are disconnected all the same.
+  /// A connection or call that throws while it is let go is reported as uncaught in the zone this
+  /// was called in, which ends a plain Dart program when that is the root zone, and the rest are let
+  /// go all the same.
   void clearUser() => backend.clearUser();
 
   /// Holds a conversation in writing: no call is joined, nothing is transcribed or spoken.
@@ -191,8 +190,8 @@ final class StreamAgents {
   /// clear leaves the user, and a renewal of their token, as they were.
   Future<void> forgetGuest(GuestStore store) => backend.forgetGuest(store);
 
-  /// Disconnects the Stream Chat and Video clients built for sessions, once those a sign-out or
-  /// another user let go are, and none the app handed over.
+  /// Disconnects the Stream Chat connection built for sessions and leaves their calls, once those a
+  /// sign-out or another user let go are.
   ///
   /// One that throws while it disconnects does not fail the returned future: it is reported as
   /// uncaught in the zone this was called in, which ends a plain Dart program when that is the

@@ -1,13 +1,13 @@
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
 
-/// What went wrong talking to the router, or, for a voice session, to Stream Video or the
+/// What went wrong talking to the router, or, for a voice session, to the call's servers or the
 /// device's microphone and camera.
 ///
 /// Sealed so a caller can switch over every case: an answer that said no, a request that never
 /// got through, an answer this SDK cannot read, a socket that ended, a guest whose token could
 /// not be renewed for them, a reader of a session's events that fell behind, something the agent
-/// reported going wrong, a call Stream Video would not join or change, and something asked for
+/// reported going wrong, a call that could not be joined or changed, and something asked for
 /// that cannot be done as things stand. Never classify one by parsing its message.
 ///
 /// Every `failure` this SDK publishes is one of these. A value the caller wrote that is never
@@ -99,7 +99,7 @@ final class RouterException extends AgentsException {
 
 /// The request never got an answer.
 ///
-/// On a voice session it is also whatever Stream Video, the microphone or the camera threw,
+/// On a voice session it is also whatever the call, the microphone or the camera threw,
 /// which [cause] says.
 final class TransportException extends AgentsException {
   /// Creates a transport exception wrapping [cause], which [description] says in words when
@@ -110,7 +110,7 @@ final class TransportException extends AgentsException {
   @internal
   const TransportException.internal(this.cause, {required this.sent}) : description = null;
 
-  /// What failed: the HTTP client's or socket's error, or what Stream Video or the device threw.
+  /// What failed: the HTTP client's or socket's error, or what the call or the device threw.
   final Object cause;
 
   /// What [cause] says, in its own words. Null to read them from [cause].
@@ -294,12 +294,12 @@ final class ReportedException extends AgentsException {
   String toString() => 'ReportedException${code.isEmpty ? '' : ' ($code)'}: $message';
 }
 
-/// Stream Video answered a join, a mute or a camera change with a failure; [message] is what it
-/// said.
+/// A call was refused or ended, or the device could not do what it was asked on it, such as turn
+/// its camera on; [message] says why.
 ///
-/// What it threw instead of answering is a [TransportException].
+/// What was thrown underneath is a [TransportException].
 final class CallFailedException extends AgentsException {
-  /// Creates a call-failure exception with Stream Video's error [message].
+  /// Creates a call-failure exception saying [message].
   const CallFailedException(this.message);
 
   @override

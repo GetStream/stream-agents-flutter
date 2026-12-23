@@ -25,9 +25,17 @@ dependency_overrides:
     path: ../../packages/stream_agents_ui
   stream_agents_core:
     path: ../../packages/stream_agents_core
-  # system_info2 4.2.0 (pulled transitively by stream_video 1.8.0) uses a 64-bit integer literal
-  # (0x7fffffffffffffff) in memory_windows.dart that fails dart2js web compilation; 4.1.0 is clean.
-  system_info2: 4.1.0
+  # Not on pub.dev yet.
+  stream_dart_webrtc:
+    git:
+      url: https://github.com/GetStream/stream-video-flutter.git
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      path: webrtc/stream_dart_webrtc
+  stream_webrtc_interface:
+    git:
+      url: https://github.com/GetStream/stream-video-flutter.git
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      path: webrtc/stream_webrtc_interface
 
 dev_dependencies:
   flutter_test:

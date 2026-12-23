@@ -1,11 +1,17 @@
+// Sibling Flutter package bridging internal hooks in stream_agents_core.
+// ignore_for_file: invalid_use_of_internal_member
+
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
-import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
+import 'package:stream_webrtc_interface/stream_webrtc_interface.dart' show WebRtcEngine;
 
+import '../support/fake_call_server.dart';
 import '../support/fake_router.dart';
+import '../support/fake_webrtc.dart';
 
 Map<String, Object?> _voiceSessionJson({String callId = 'call-1'}) => {
   'id': 'voice-1',
@@ -38,6 +44,31 @@ Future<void> _withEnv(
     await router.close();
   }
 }
+
+/// As [_withEnv], with a call server the session's call is joined on, and an engine for it.
+Future<void> _withCall(
+  Future<void> Function(VoiceSession voice, FakeCallServer server, StreamAgents agents) body,
+) => _withCallAndRouter((_, voice, server, agents) => body(voice, server, agents));
+
+Future<void> _withCallAndRouter(
+  Future<void> Function(
+    VoiceTestRouter router,
+    VoiceSession voice,
+    FakeCallServer server,
+    StreamAgents agents,
+  )
+  body,
+) => _withEnv((router, agents) async {
+  final server = await FakeCallServer.start();
+  agents.backend
+    ..videoUrl = server.url
+    ..videoHintUrl = server.url.replace(path: '/hint');
+  try {
+    await body(router, await VoiceSession.attach(agents, 'voice-1'), server, agents);
+  } finally {
+    await server.close();
+  }
+}, apiKey: 'stream-key');
 
 void main() {
   // The widget binding answers every HTTP request 400; these talk to a router on loopback.
@@ -150,7 +181,6 @@ void main() {
 
         expect(router.commands, isEmpty);
         expect(router.arrived, isNot(contains('POST /v1/agents/sessions/voice-1/stop')));
-        // ignore: invalid_use_of_internal_member
         expect((voice.session.hasStopped, voice.session.failure.value), (true, null));
 
         await voice.end();
@@ -252,7 +282,6 @@ void main() {
           expect(voice.cameraFacing.value, CameraFacing.back);
           await voice.setCameraEnabled(true);
           expect(voice.isCameraEnabled.value, isFalse);
-          // ignore: invalid_use_of_internal_member
           expect(voice.session.camera, isNull);
           await voice.switchCamera();
           await voice.setSpeakerEnabled(false);
@@ -291,88 +320,34 @@ void main() {
       },
     );
 
-    test(
-      'join rejects missing apiKey, missing user, and mismatched or signed-out video clients',
-      () async {
-        // Missing API key (customerId alone is insufficient).
-        await _withEnv((router, agents) async {
+    test('join rejects a missing apiKey and a missing user', () async {
+      // Missing API key (customerId alone is insufficient).
+      await _withEnv((router, agents) async {
+        final voice = await VoiceSession.attach(agents, 'voice-1');
+        await voice.join();
+
+        expect(voice.failure.value, isA<ConfigurationException>());
+        expect(voice.call.value, isNull);
+        await voice.end();
+      });
+
+      // Missing user.
+      await _withEnv(
+        (router, agents) async {
           final voice = await VoiceSession.attach(agents, 'voice-1');
-          await voice.join();
-
-          expect(voice.failure.value, isA<ConfigurationException>());
-          expect(voice.call.value, isNull);
-          await voice.end();
-        });
-
-        // Missing user.
-        await _withEnv(
-          (router, agents) async {
-            final voice = await VoiceSession.attach(agents, 'voice-1');
-            await voice.join();
-
-            expect(
-              voice.failure.value,
-              isA<ConfigurationException>().having(
-                (e) => e.message,
-                'message',
-                contains('setUser'),
-              ),
-            );
-            expect(voice.call.value, isNull);
-            await voice.end();
-          },
-          apiKey: 'stream-key',
-          withUser: false,
-        );
-
-        // Video client connected as a different user.
-        await _withEnv((router, agents) async {
-          final bobs = video.StreamVideo.create(
-            'stream-key',
-            user: video.User.regular(userId: 'bob'),
-            userToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiYm9iIn0.c2ln',
-            options: video.StreamVideoOptions(autoConnect: false),
-          );
-          agents.useVideo(bobs);
-          final voice = await VoiceSession.attach(agents, 'voice-1');
-
-          await voice.join();
-
-          expect(voice.failure.value, isA<ConfigurationException>());
-          expect(voice.call.value, isNull);
-          await voice.end();
-          await bobs.dispose();
-        }, apiKey: 'stream-key');
-
-        // Video client still connected after clearUser().
-        await _withEnv((router, agents) async {
-          final adas = video.StreamVideo.create(
-            'stream-key',
-            user: video.User.regular(userId: 'ada'),
-            userToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiYWRhIn0.c2ln',
-            options: video.StreamVideoOptions(autoConnect: false),
-          );
-          agents
-            ..useVideo(adas)
-            ..clearUser();
-          final voice = await VoiceSession.attach(agents, 'voice-1');
-
           await voice.join();
 
           expect(
             voice.failure.value,
-            isA<ConfigurationException>().having(
-              (e) => e.message,
-              'message',
-              contains('connected as ada but no user is set'),
-            ),
+            isA<ConfigurationException>().having((e) => e.message, 'message', contains('setUser')),
           );
           expect(voice.call.value, isNull);
           await voice.end();
-          await adas.dispose();
-        }, apiKey: 'stream-key');
-      },
-    );
+        },
+        apiKey: 'stream-key',
+        withUser: false,
+      );
+    });
 
     test('join reports token fetch failures and allows retrying after failure', () async {
       var attempt = 0;
@@ -561,5 +536,167 @@ void main() {
         );
       },
     );
+  });
+
+  group('VoiceSession on a call', () {
+    late FakeWebRtcEngine webRtc;
+
+    setUp(() => webRtc = FakeWebRtcEngine.register());
+
+    test('is on the call of its session once joined, and off it once left', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        expect(voice.failure.value, isNull);
+        expect(voice.call.value?.cid, 'default:call-1');
+        expect(server.joins.single.path, '/video/call/default/call-1/join');
+
+        await voice.leave();
+
+        expect(voice.call.value, isNull);
+        expect(webRtc.microphone.isStopped, isTrue);
+      });
+    });
+
+    test('mutes the microphone', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        await voice.setMuted(true);
+
+        expect(voice.isMuted.value, isTrue);
+        expect(webRtc.microphone.enabled, isFalse);
+        await voice.leave();
+      });
+    });
+
+    test('is muted or not as it was told last, however long the microphone takes', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.setMuted(true);
+        await voice.join();
+
+        webRtc.microphoneGate = Completer();
+        final unmuting = voice.setMuted(false);
+        await waitUntil(() => webRtc.isMicrophoneAsked);
+        final muting = voice.setMuted(true);
+        webRtc.microphoneGate!.complete();
+        await Future.wait([unmuting, muting]);
+
+        expect(voice.isMuted.value, isTrue);
+        await voice.leave();
+      });
+    });
+
+    test('is left when the clients of the user are disconnected', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        await agents.disconnect();
+
+        expect(voice.call.value, isNull);
+        expect(voice.failure.value, isNull);
+        expect(webRtc.microphone.isStopped, isTrue);
+      });
+    });
+
+    test('is joined without the camera, which it says is not available', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join(camera: true);
+
+        expect(voice.call.value, isNotNull);
+        expect(voice.isCameraEnabled.value, isFalse);
+        expect(voice.failure.value, isA<ConfigurationException>());
+        await voice.leave();
+      });
+    });
+
+    test('leaves the call and turns the microphone off when the user signs out', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        agents.clearUser();
+
+        await waitUntil(() => webRtc.isFactoryDisposed);
+        expect(webRtc.microphone.isStopped, isTrue);
+        expect(server.sfu.hasLeft, isTrue);
+        await voice.leave();
+      });
+    });
+
+    test('leaves when the call ends for everybody', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        server.endCall();
+
+        await waitUntil(() => voice.call.value == null);
+        expect(voice.failure.value, isNull);
+        expect(voice.agentState.value, VoiceAgentState.idle);
+      });
+    });
+
+    test('is left for a call with another agent, and says so', () async {
+      await _withCallAndRouter((router, voice, server, agents) async {
+        await voice.join();
+        router.sessionOverride = _voiceSessionJson(callId: 'call-2');
+        final other = await VoiceSession.attach(agents, 'voice-2');
+
+        await other.join();
+
+        expect(server.sfuJoins, hasLength(2));
+        expect(server.sfuJoins.first.hasLeft, isTrue);
+        expect(voice.call.value, isNull);
+        expect(voice.failure.value, isA<CallFailedException>());
+        expect(other.call.value?.callId, 'call-2');
+        expect(other.failure.value, isNull);
+        await other.leave();
+      });
+    });
+
+    test('goes on when this device joins the same call again', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        final same = await VoiceSession.attach(agents, 'voice-1');
+
+        await same.join();
+
+        expect(same.call.value, isNull);
+        expect(same.failure.value, isA<CallFailedException>());
+        expect(voice.call.value, isNotNull);
+        expect(server.sfuJoins, hasLength(1));
+        await same.leave();
+        await voice.leave();
+      });
+    });
+
+    test('needs a WebRTC plugin in the app', () async {
+      WebRtcEngine.debugUnregister();
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        expect(
+          voice.failure.value,
+          isA<ConfigurationException>().having(
+            (e) => e.message,
+            'message',
+            contains('stream_webrtc_flutter_audio_only'),
+          ),
+        );
+        await voice.end();
+      });
+    });
+
+    test('needs Stream Video 2 in a desktop app', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      WebRtcEngine.debugUnregister();
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        expect(voice.failure.value?.message, contains('Stream Video 2'));
+        expect(voice.failure.value?.message, isNot(contains('audio_only')));
+        await voice.end();
+      });
+    });
   });
 }

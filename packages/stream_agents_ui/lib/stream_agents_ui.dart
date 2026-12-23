@@ -2,8 +2,7 @@
 ///
 /// Start from [StreamAgents] and [AgentSessionController], render conversations with [AgentSessionView],
 /// [MessageList], [MessageComposer], or [AgentSessionBuilder], with history kept in Stream Chat.
-/// For real-time voice and camera calls over Stream Video, add
-/// `stream_agents_voice`.
+/// For voice calls the agent can also look around on, add `stream_agents_voice`.
 library;
 
 export 'package:stream_agents_core/stream_agents_core.dart';

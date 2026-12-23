@@ -3,8 +3,8 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
+import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
-import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
 import 'voice_builder.dart';
 import 'voice_captions_theme.dart';
@@ -30,10 +30,13 @@ class VoiceCameraPreview extends StatelessWidget {
   /// Corner radius clipping applied around the preview surface. Defaults to `16`.
   final BorderRadiusGeometry? borderRadius;
 
-  /// How the camera video fits within the preview bounds.
-  final video.VideoFit? fit;
+  /// How the camera's picture fits within the preview bounds. Defaults to [BoxFit.cover].
+  ///
+  /// iOS has [BoxFit.cover], [BoxFit.contain] and [BoxFit.fill], and takes the nearest of them for
+  /// another.
+  final BoxFit? fit;
 
-  /// Widget shown when the camera is off or no local participant is joined.
+  /// Widget shown before the call is joined, and while the camera is off or coming on.
   final Widget? placeholder;
 
   /// Optional custom overlay placed above the live video feed inside a [Stack].
@@ -50,11 +53,10 @@ class VoiceCameraPreview extends StatelessWidget {
     Widget buildFeed(
       BuildContext context, {
       required bool isCameraEnabled,
-      required video.Call? call,
-      required video.CallParticipantState? participant,
+      required VoiceCall? call,
       required Widget? overlay,
     }) {
-      if (!isCameraEnabled || call == null || participant == null) {
+      if (!isCameraEnabled || call == null) {
         return placeholder ?? const SizedBox.shrink();
       }
       return Semantics(
@@ -64,20 +66,12 @@ class VoiceCameraPreview extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              video.StreamVideoRenderer(
-                key: ValueKey(participant.uniqueParticipantKey),
-                call: call,
-                participant: participant,
-                videoTrackType: video.SfuTrackType.video,
-                videoFit: fit,
-                placeholderBuilder: (_) =>
-                    placeholder ??
-                    ColoredBox(
-                      color:
-                          VoiceControlsTheme.of(context).backgroundColor ??
-                          colors.backgroundSurface,
-                    ),
-              ),
+              // No picture yet: a call sends audio only, and the camera beside it comes later.
+              placeholder ??
+                  ColoredBox(
+                    color:
+                        VoiceControlsTheme.of(context).backgroundColor ?? colors.backgroundSurface,
+                  ),
               ?overlay,
             ],
           ),
@@ -92,7 +86,6 @@ class VoiceCameraPreview extends StatelessWidget {
           context,
           isCameraEnabled: snapshot.isCameraEnabled,
           call: snapshot.call,
-          participant: snapshot.localParticipant,
           overlay: buildOverlay(context, snapshot),
         ),
       );
@@ -118,12 +111,11 @@ class VoiceCameraPreview extends StatelessWidget {
         : null;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([voice.isCameraEnabled, voice.call, voice.localParticipant]),
+      listenable: Listenable.merge([voice.isCameraEnabled, voice.call]),
       builder: (context, _) => buildFeed(
         context,
         isCameraEnabled: voice.isCameraEnabled.value,
         call: voice.call.value,
-        participant: voice.localParticipant.value,
         overlay: defaultOverlay,
       ),
     );

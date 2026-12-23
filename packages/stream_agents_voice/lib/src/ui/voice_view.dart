@@ -260,12 +260,9 @@ class _VoiceViewState extends State<VoiceView> {
       );
     } else {
       cameraWidget = ListenableBuilder(
-        listenable: Listenable.merge([voice.isCameraEnabled, voice.call, voice.localParticipant]),
+        listenable: Listenable.merge([voice.isCameraEnabled, voice.call]),
         builder: (context, _) {
-          final active =
-              voice.isCameraEnabled.value &&
-              voice.call.value != null &&
-              voice.localParticipant.value != null;
+          final active = voice.isCameraEnabled.value && voice.call.value != null;
           if (!active) return const SizedBox.shrink();
           return SizedBox(
             height: 220,
