@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
 
@@ -89,6 +92,19 @@ void main() {
     expect(chartPainting(tester), paintsExactlyCountTimes(#drawParagraph, 1));
   });
 
+  testWidgets('labels each part in black or white, whichever reads better on it', (tester) async {
+    const light = Color(0xFFFFEB3B);
+    const dark = Color(0xFF1A237E);
+    await pumpReply(tester, _bar([50, 50]), theme: const OpenUIThemeData(chartPalette: [light, dark]));
+
+    expect(
+      await _colorsAlongMiddle(tester),
+      containsAll([
+        for (final color in [light, Color.alphaBlend(Colors.black87, light), dark, Colors.white]) color.toARGB32(),
+      ]),
+    );
+  });
+
   testWidgets('leaves off a label too wide for its part', (tester) async {
     final reply = await pumpReply(tester, _bar([90, 10]));
     // A 68-wide bar leaves the 10% part about 7 wide: no room for "10%".
@@ -109,4 +125,21 @@ void main() {
 
     expect(chartSummary(tester), 'Single stacked bar chart, 2 parts: Chat, Video, largest Chat at 75 percent');
   });
+}
+
+// The colors the reply's single stacked bar paints along its middle.
+Future<Set<int>> _colorsAlongMiddle(WidgetTester tester) async {
+  final bar = chartPainting(tester) as RenderCustomPaint;
+  final recorder = ui.PictureRecorder();
+  bar.painter!.paint(Canvas(recorder), bar.size);
+  final (width, middle) = (bar.size.width.round(), bar.size.height ~/ 2);
+  final bytes = await tester.runAsync(() async {
+    final image = await recorder.endRecording().toImage(width, bar.size.height.round());
+    return image.toByteData();
+  });
+  return {
+    for (var x = 0; x < width; x++)
+      // RGBA, to ARGB.
+      0xFF000000 | bytes!.getUint32((middle * width + x) * 4) >> 8,
+  };
 }

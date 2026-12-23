@@ -57,8 +57,7 @@ void main() {
       expect(_data(tester).clipData, const FlClipData.none());
     });
 
-    // Gentle, uneven rises and falls of 8 to 12 points, where a threshold on
-    // the rise used to drop the smoothing.
+    // Gentle, uneven rises and falls of 8 to 12 points.
     for (final n in [8, 10, 12]) {
       final rising = <double>[for (var i = 0; i < n; i++) 10 + i + (i.isEven ? 0.4 : 0)];
       final points = [for (final (i, y) in rising.indexed) FlSpot(i.toDouble(), y)];

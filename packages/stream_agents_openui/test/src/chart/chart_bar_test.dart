@@ -44,6 +44,16 @@ void main() {
       return shown..sort((a, b) => a.$2.left.compareTo(b.$2.left));
     }
 
+    testWidgets('draws and counts repeated labels as a category each', (tester) async {
+      await pumpReply(tester, 'root = BarChart(["Jan", "Jan"], [Series("A", [3, 5])])');
+
+      expect(_groups(tester).map((group) => group.barRods.map((rod) => rod.toY)), [
+        [3],
+        [5],
+      ]);
+      expect(chartSummary(tester), 'Bar chart, 2 categories, values 3 to 5');
+    });
+
     testWidgets('long labels that do not fit side by side thin out and never overlap', (tester) async {
       await pumpReply(tester, barsOf(names));
 

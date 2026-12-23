@@ -12,7 +12,7 @@ List<double> _radii(WidgetTester tester) => [
 ];
 
 void main() {
-  testWidgets('plots each point of each dataset at its own x and y, 6 wide', (tester) async {
+  testWidgets('plots each point of each dataset at its own x and y, with a radius of 6', (tester) async {
     await pumpReply(
       tester,
       'root = ScatterChart([ScatterSeries("A", [Point(1, 3), Point(2, 7)]), '
