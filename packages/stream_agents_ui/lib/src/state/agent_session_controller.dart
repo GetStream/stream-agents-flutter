@@ -242,7 +242,6 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Unified error covering open, send (photos that could not be read and generated UI actions
   /// included), loading older messages, the agent failing to answer, and session failures.
-  /// [canRetry] says whether [retry] can help with it.
   ///
   /// [status] has a question, the answer or older messages that failed, [connection] a failure to
   /// open, and the session's [AgentSession.failure] its socket stopping for good.
@@ -253,19 +252,6 @@ final class AgentSessionController extends ChangeNotifier {
   /// session is open waits for it.
   @Deprecated('No longer needed: a question waits for the session to open.')
   bool get canSend => !_closed;
-
-  /// Whether [retry] can help with [error]. False only for the agent failing to answer with no
-  /// failed send, and for photos that could not be read, which fail the same way each time:
-  /// [retry] then dismisses the error instead, as [clearError] does.
-  @Deprecated('Use ThinkingStatusError.canRetry on status instead.')
-  bool get canRetry => _engine.canRetry;
-
-  /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
-  /// agent failing to answer, or a failed load of older messages.
-  ///
-  /// [clearError] dismisses any [ThinkingStatusError] in [status].
-  @Deprecated('No longer needed: clearError dismisses any error in status.')
-  bool get canClearError => _engine.canClearError;
 
   /// Current rating for [messageId], or `null` if unrated.
   AIMessageRating? ratingOf(String messageId) => _state.ratings.value[messageId];

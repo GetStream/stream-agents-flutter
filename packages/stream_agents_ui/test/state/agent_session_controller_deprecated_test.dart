@@ -7,7 +7,6 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
-import '../support/fake_router.dart';
 import '../support/live_engine.dart';
 import '../support/session_controller.dart';
 
@@ -24,37 +23,6 @@ void main() {
 
     expect(before, isTrue);
     expect(controller.canSend, isFalse);
-  });
-
-  test('canRetry and canClearError are true for a question that failed to send', () async {
-    final (:router, :agents) = await startRouter();
-    router.failResponses = 500;
-    final controller = sessionController(agents.chat);
-
-    await controller.createResponse('Where is my order?');
-
-    expect(controller.canRetry, isTrue);
-    expect(controller.canClearError, isTrue);
-  });
-
-  test('canRetry is false for the agent failing to answer', () async {
-    final (:router, :agents) = await startRouter();
-    final controller = sessionController(agents.chat);
-    await controller.open();
-
-    router.latestSocket.send({'type': 'error', 'context': 'llm', 'error': 'provider 500'});
-    await waitUntil(() => controller.status.value is ThinkingStatusError);
-
-    expect(controller.canRetry, isFalse);
-  });
-
-  test('canClearError is false for a failure to open', () async {
-    final controller = sessionController(
-      () async => throw const RouterException(503, 'unavailable'),
-    );
-    await expectLater(controller.open(), throwsA(isA<RouterException>()));
-
-    expect(controller.canClearError, isFalse);
   });
 
   test('retryOpen opens again after a failure to open', () async {

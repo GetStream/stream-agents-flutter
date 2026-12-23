@@ -668,12 +668,4 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       // Shown through [AgentSessionState.connection].
     }
   }
-
-  @override
-  bool get canRetry =>
-      _turn.unsent != null || (_turn.sendError == null && _turn.agentFailure == null);
-
-  @override
-  bool get canClearError =>
-      _turn.sendError != null || _turn.agentFailure != null || _turn.loadOlderError != null;
 }

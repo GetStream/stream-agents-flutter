@@ -9,8 +9,7 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 /// Only [open] reports a failure through the future it returns. What else fails shows in the state.
 ///
 /// The controller owns it. Once closed it calls only [open], [interrupt] and [clearError], and once
-/// disposed only [open] and [close], with the state already disposed. It reads [canRetry] and
-/// [canClearError] at any time.
+/// disposed only [open] and [close], with the state already disposed.
 @internal
 abstract interface class AgentSessionEngine {
   /// Opens the session, or returns the one already open.
@@ -59,17 +58,11 @@ abstract interface class AgentSessionEngine {
   ///
   /// Nothing more of the conversation shows from the call on. With a session, the pending question
   /// and the status clear at once. The rest clears once [beforeRelease] and an open in progress are
-  /// done, and the session goes last.
+  /// done, and the session goes last. An open session doesn't wait for its lost chat to open again.
   Future<void> close(Future<void> Function()? beforeRelease);
 
-  // The members below back only deprecated members of the controller and go with them in 1.0.0.
+  // The member below backs only a deprecated member of the controller and goes with it in 1.0.0.
 
   /// Opens the session again without sending a question that failed.
   Future<void> retryOpen();
-
-  /// Whether [retry] can help with the error shown.
-  bool get canRetry;
-
-  /// Whether [clearError] clears the error shown.
-  bool get canClearError;
 }

@@ -118,7 +118,7 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
   Future<void> retry() async {
     final failed = _failed;
     if (failed == null) return _showReady();
-    if (!canRetry) return clearError();
+    if (failed.error is UnreadablePhotosException) return clearError();
     await send(failed.question);
   }
 
@@ -226,7 +226,11 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
     if (isWriting) return const ThinkingStatusStreaming();
     if (_working case final working?) return working;
     if (_failed?.error case final error?) {
-      return ThinkingStatusError(message: error.message, cause: error, canRetry: canRetry);
+      return ThinkingStatusError(
+        message: error.message,
+        cause: error,
+        canRetry: error is! UnreadablePhotosException,
+      );
     }
     return const ThinkingStatusIdle();
   }
@@ -273,10 +277,4 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
 
   @override
   Future<void> retryOpen() async => _showReady();
-
-  @override
-  bool get canRetry => _failed?.error is! UnreadablePhotosException;
-
-  @override
-  bool get canClearError => _failed != null;
 }
