@@ -7,11 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'agent_session_state.dart';
 import 'message_composer_controller.dart';
 import 'offline_error.dart';
 import 'session_connection_state.dart';
 import 'thinking_status.dart';
-import 'thinking_status_notifier.dart';
 
 typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback? onDispose});
 
@@ -47,6 +47,7 @@ final class AgentSessionController extends ChangeNotifier {
   }) : _ownsComposer = composer == null,
        _isPreview = false,
        _previewOnSend = null,
+       _state = AgentSessionState(),
        _composer = composer ?? MessageComposerController() {
     _start(startsImmediately);
   }
@@ -65,8 +66,10 @@ final class AgentSessionController extends ChangeNotifier {
        _ownsComposer = composer == null,
        _isPreview = false,
        _previewOnSend = null,
+       _state = AgentSessionState(),
        _composer = composer ?? MessageComposerController() {
     _current = session;
+    _state.update(session: session);
     _start(true);
   }
 
@@ -102,133 +105,58 @@ final class AgentSessionController extends ChangeNotifier {
        _ownsComposer = composer == null,
        _isPreview = true,
        _previewOnSend = onSend,
+       _state = AgentSessionState.seeded(
+         messages: messages,
+         connection:
+             connection ??
+             (isOpening
+                 ? const SessionConnectionConnecting()
+                 : error != null
+                 ? SessionConnectionFailed(
+                     message: error.message,
+                     cause: error,
+                     isOffline: isOfflineError(error),
+                   )
+                 : const SessionConnectionReady()),
+         status: status,
+         activeToolCalls: activeToolCalls,
+         pendingApprovals: pendingApprovals,
+         isReconnecting: isReconnecting,
+         isOffline: isOffline,
+       ),
        _composer = composer ?? MessageComposerController() {
-    final state =
-        connection ??
-        (isOpening
-            ? const SessionConnectionConnecting()
-            : error != null
-            ? SessionConnectionFailed(
-                message: error.message,
-                cause: error,
-                isOffline: isOfflineError(error),
-              )
-            : const SessionConnectionReady());
-    _state = state;
+    _connection = _state.connection.value;
     _previewConnected = isConnected;
     _previewReconnecting = isReconnecting;
     _previewOffline = isOffline || (connection is SessionConnectionFailed && connection.isOffline);
-    _previewError = error ?? (state is SessionConnectionFailed ? state.cause : null);
+    _previewError =
+        error ??
+        switch (_connection) {
+          SessionConnectionFailed(:final cause) => cause,
+          _ => null,
+        };
     _previewMessages.addAll(messages);
-
-    _activeSessionId = ValueNotifier<String?>(null);
-    _isOpening = ValueNotifier<bool>(state is SessionConnectionConnecting);
-    _connection = ValueNotifier<SessionConnectionState>(state);
-    _messages.value = List<AIMessage>.unmodifiable(_previewMessages);
-    _hasMessages.value = messages.isNotEmpty;
     // ignore: deprecated_member_use_from_same_package, the deprecated preview activity.
     if (activity != null) _applyPreviewActivity(activity);
-    _status.value = status == const ThinkingStatusThinking() ? _working ?? status : status;
-    _activity.value = activity;
-    _isConnected.value = isConnected;
-    _isReconnecting.value = isReconnecting;
-    _error.value = _previewError;
-    _isOffline.value = _previewOffline || isOfflineError(_previewError);
-    _pendingApprovals.value = List<ToolApprovalRequest>.unmodifiable(pendingApprovals);
-    _activeToolCalls.value = List<AIToolCallPart>.unmodifiable(activeToolCalls);
-    for (final call in activeToolCalls) {
-      if (call.startedAt case final startedAt?) {
-        _startTimesByCallId[call.id] = startedAt;
-      }
-    }
-    _toolCallStartTimes.value = Map<String, DateTime>.unmodifiable(_startTimesByCallId);
+    _state
+      ..update(
+        status: status == const ThinkingStatusThinking() ? _working ?? status : status,
+        isOffline: _previewOffline || isOfflineError(_previewError),
+        activity: activity,
+        isOpening: _connection is SessionConnectionConnecting,
+        isConnected: isConnected,
+        error: _previewError,
+      )
+      ..addListener(_onStateChanged);
     _composer.setGenerating(status.isBusy);
   }
-
-  final Future<AgentSession> Function() _createSession;
-  final bool _closeOnDispose;
-  final Future<bool> Function(String url)? _onSignIn;
-  final AgentRequestOptions Function(AIRequestContext request)? _requestBuilder;
-  final Future<void> Function(AIMessage reply, AIMessageRating? rating)? _onRate;
-  final bool _ownsComposer;
-  final bool _isPreview;
-  final Future<String> Function(String text)? _previewOnSend;
-  final MessageComposerController _composer;
-
-  final _lifecycleHooks = <_LifecycleHook>[];
-
-  late final ValueNotifier<String?> _activeSessionId;
-  late final ValueNotifier<bool> _isOpening;
-  late final ValueNotifier<SessionConnectionState> _connection;
-  final _messages = ValueNotifier<List<AIMessage>>(const []);
-  final _pendingMessage = ValueNotifier<AIPendingMessage?>(null);
-  final _hasMessages = ValueNotifier<bool>(false);
-  final _status = ThinkingStatusNotifier();
-  // ignore: deprecated_member_use_from_same_package, kept for [activity].
-  final _activity = ValueNotifier<AIAgentActivity?>(null);
-  ThinkingStatusThinking? _working;
-  final _hasOlderMessages = ValueNotifier<bool>(false);
-  final _isLoadingOlderMessages = ValueNotifier<bool>(false);
-  final _ratings = ValueNotifier<Map<String, AIMessageRating>>(const {});
-  final _toolApprovalStates = ValueNotifier<Map<String, AIToolApprovalState>>(const {});
-  final _toolAuthorizationStates = ValueNotifier<Map<String, AIToolAuthorizationState>>(const {});
-  final _isConnected = ValueNotifier<bool>(false);
-  final _isReconnecting = ValueNotifier<bool>(false);
-  final _isOffline = ValueNotifier<bool>(false);
-  final _error = ValueNotifier<AgentsException?>(null);
-  final _pendingApprovals = ValueNotifier<List<ToolApprovalRequest>>(const []);
-  final _activeToolCalls = ValueNotifier<List<AIToolCallPart>>(const []);
-  final _toolCallStartTimes = ValueNotifier<Map<String, DateTime>>(const {});
-
-  final _sessionSubscriptions = <StreamSubscription<Object?>>[];
-  final _startTimesByCallId = <String, DateTime>{};
-  final _previewMessages = <AIMessage>[];
-
-  var _previewConnected = false;
-  var _previewReconnecting = false;
-  var _previewOffline = false;
-  AgentsException? _previewError;
-  var _nextLocalId = 0;
-
-  late SessionConnectionState _state;
-  // The session in hand: [_readySession] once open, and before that one that is still opening
-  // or that could not finish opening.
-  AgentSession? _current;
-  AIChannelSync? _channelSync;
-  Future<AgentSession>? _opening;
-  Future<void>? _closing;
-  AIRequestContext? _lastRequest;
-  // The newest message when the last question was sent: a newer one is the question showing.
-  String? _newestIdWhenAsked;
-  // Whether the last question is on its way to the agent, no longer waiting for the session or its
-  // photos.
-  var _isAsked = false;
-  // Whether the agent was answering since then, so its going quiet ends the wait for its reply.
-  var _sawActive = false;
-
-  AgentsException? _sendError;
-  List<ComposerAttachment> _unreadablePhotos = const [];
-  AgentsException? _sessionFailure;
-  AgentsException? _agentFailure;
-  AgentsException? _loadOlderError;
-
-  var _awaitingReply = false;
-  String? _stoppedReplyId;
-  var _stoppedActivity = false;
-  var _stops = 0;
-  Future<void>? _retrying;
-  var _closed = false;
-  var _askingAgainToSignIn = false;
-  var _disposed = false;
 
   /// The composer controller associated with this session.
   MessageComposerController get composer => _composer;
 
   /// The [AgentSession] this controller follows, from when it is made or given, before it is open.
   /// `null` before then and once closed.
-  AgentSession? get session => _closed ? null : _current;
-
-  AgentSession? get _readySession => _state is SessionConnectionReady ? _current : null;
+  AgentSession? get session => _state.session.value;
 
   /// Current user id, if any.
   String? get currentUserId => _current?.backend.user?.id;
@@ -237,71 +165,85 @@ final class AgentSessionController extends ChangeNotifier {
   bool get hasSignInHandler => _onSignIn != null;
 
   /// Current conversation messages, oldest first.
-  ValueListenable<List<AIMessage>> get messages => _messages;
+  ValueListenable<List<AIMessage>> get messages => _state.messages;
 
   /// Optimistic user message currently being submitted, or `null`.
-  ValueListenable<AIPendingMessage?> get pendingMessage => _pendingMessage;
+  ValueListenable<AIPendingMessage?> get pendingMessage => _state.pendingMessage;
 
   /// Whether the conversation shows anything: a message, or a question waiting to be sent.
-  ValueListenable<bool> get hasMessages => _hasMessages;
+  ValueListenable<bool> get hasMessages => _state.hasMessages;
 
   /// What the agent is doing about the latest question.
   ///
   /// Idle, thinking, streaming its reply, or the error a question, the agent's answer or older
   /// messages ran into.
-  ValueListenable<ThinkingStatus> get status => _status;
-
-  /// Live activity reported by the agent while answering a turn, or `null`.
-  @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
-  ValueListenable<AIAgentActivity?> get activity => _activity;
+  ValueListenable<ThinkingStatus> get status => _state.status;
 
   /// Whether older messages are available to load via [loadOlderMessages].
-  ValueListenable<bool> get hasOlderMessages => _hasOlderMessages;
+  ValueListenable<bool> get hasOlderMessages => _state.hasOlderMessages;
 
   /// Whether [loadOlderMessages] is currently fetching a page.
-  ValueListenable<bool> get isLoadingOlderMessages => _isLoadingOlderMessages;
+  ValueListenable<bool> get isLoadingOlderMessages => _state.isLoadingOlderMessages;
 
   /// Ratings given to replies in this session, keyed by [AIMessage.id].
-  ValueListenable<Map<String, AIMessageRating>> get ratings => _ratings;
+  ValueListenable<Map<String, AIMessageRating>> get ratings => _state.ratings;
 
   /// Submission state of inline tool approval cards, keyed by tool call id.
-  ValueListenable<Map<String, AIToolApprovalState>> get toolApprovalStates => _toolApprovalStates;
+  ValueListenable<Map<String, AIToolApprovalState>> get toolApprovalStates =>
+      _state.toolApprovalStates;
 
   /// Submission state of inline tool authorization cards, keyed by tool call id.
   ValueListenable<Map<String, AIToolAuthorizationState>> get toolAuthorizationStates =>
-      _toolAuthorizationStates;
-
-  /// The id of the session once it is open, kept after [close].
-  @Deprecated('Use session?.id instead.')
-  ValueListenable<String?> get activeSessionId => _activeSessionId;
+      _state.toolAuthorizationStates;
 
   /// How far opening the session has got.
   ///
   /// Idle until a session that opens on demand is needed, then connecting, and ready once its
   /// conversation shows and its socket is open, or failed. A socket that drops or stops after that
   /// leaves it ready; the session's `isConnected` and `failure` report that.
-  ValueListenable<SessionConnectionState> get connection => _connection;
+  ValueListenable<SessionConnectionState> get connection => _state.connection;
+
+  /// Whether a question was sent, even one stopped or taken back since.
+  @internal
+  bool get hasSent => _state.hasSent;
+
+  /// Whether the open session's socket dropped and is being opened again: not once it stopped for
+  /// good ([AgentSession.failure]) or ended, nor for a session opened with no socket.
+  ValueListenable<bool> get isReconnecting => _state.isReconnecting;
+
+  /// Whether what failed did so for want of a network: opening the session, a question, or the
+  /// session's socket.
+  ValueListenable<bool> get isOffline => _state.isOffline;
+
+  /// Pending client tool approval requests waiting on the session.
+  ValueListenable<List<ToolApprovalRequest>> get pendingApprovals => _state.pendingApprovals;
+
+  /// The tool calls of the answer the agent is working on, every one since the person last spoke,
+  /// before they show on its reply ([AIToolCallPart.latestAnswer]): all of them until it starts to
+  /// write, then only those not finished. Empty once the agent is done. A call the session holds
+  /// for the person's approval ([pendingApprovals]) shows as awaiting approval.
+  ValueListenable<List<AIToolCallPart>> get activeToolCalls => _state.activeToolCalls;
+
+  /// When the calls seen in the agent's answers began, keyed by id: when each was first seen, less
+  /// how long it had run by then, on this device's clock.
+  ValueListenable<Map<String, DateTime>> get toolCallStartTimes => _state.toolCallStartTimes;
+
+  /// Live activity reported by the agent while answering a turn, or `null`.
+  @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
+  ValueListenable<AIAgentActivity?> get activity => _state.activity;
+
+  /// The id of the session once it is open, kept after [close].
+  @Deprecated('Use session?.id instead.')
+  ValueListenable<String?> get activeSessionId => _state.activeSessionId;
 
   /// Whether the session is being opened, its conversation and its socket included: [connection] is
   /// [SessionConnectionConnecting] and the controller is not closed.
   @Deprecated('Use connection instead.')
-  ValueListenable<bool> get isOpening => _isOpening;
-
-  /// Whether a question was sent, even one stopped or taken back since.
-  @internal
-  bool get hasSent => _lastRequest != null;
+  ValueListenable<bool> get isOpening => _state.isOpening;
 
   /// Whether the underlying session socket is currently connected.
   @Deprecated('Use session?.isConnected instead.')
-  ValueListenable<bool> get isConnected => _isConnected;
-
-  /// Whether the open session's socket dropped and is being opened again: not once it stopped for
-  /// good ([AgentSession.failure]) or ended, nor for a session opened with no socket.
-  ValueListenable<bool> get isReconnecting => _isReconnecting;
-
-  /// Whether what failed did so for want of a network: opening the session, a question, or the
-  /// session's socket.
-  ValueListenable<bool> get isOffline => _isOffline;
+  ValueListenable<bool> get isConnected => _state.isConnected;
 
   /// Unified error covering open, send (photos that could not be read and generated UI actions
   /// included), loading older messages, the agent failing to answer, and session failures.
@@ -310,36 +252,36 @@ final class AgentSessionController extends ChangeNotifier {
   /// [status] has a question, the answer or older messages that failed, [connection] a failure to
   /// open, and the session's [AgentSession.failure] its socket stopping for good.
   @Deprecated('Use status, connection or session?.failure instead.')
-  ValueListenable<AgentsException?> get error => _error;
-
-  /// Pending client tool approval requests waiting on the session.
-  ValueListenable<List<ToolApprovalRequest>> get pendingApprovals => _pendingApprovals;
-
-  /// The tool calls of the answer the agent is working on, every one since the person last spoke,
-  /// before they show on its reply ([AIToolCallPart.latestAnswer]): all of them until it starts to
-  /// write, then only those not finished. Empty once the agent is done. A call the session holds
-  /// for the person's approval ([pendingApprovals]) shows as awaiting approval.
-  ValueListenable<List<AIToolCallPart>> get activeToolCalls => _activeToolCalls;
-
-  /// When the calls seen in the agent's answers began, keyed by id: when each was first seen, less
-  /// how long it had run by then, on this device's clock.
-  ValueListenable<Map<String, DateTime>> get toolCallStartTimes => _toolCallStartTimes;
+  ValueListenable<AgentsException?> get error => _state.error;
 
   /// Whether the user can send a message right now: until [close], a question asked before the
   /// session is open waits for it.
   @Deprecated('No longer needed: a question waits for the session to open.')
   bool get canSend => !_closed;
 
+  /// Whether [retry] can help with [error]. False only for the agent failing to answer with no
+  /// failed send, and for photos that could not be read, which fail the same way each time:
+  /// [retry] then dismisses the error instead, as [clearError] does.
+  @Deprecated('Use ThinkingStatusError.canRetry on status instead.')
+  bool get canRetry => _canRetry;
+
+  /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
+  /// agent failing to answer, or a failed load of older messages.
+  ///
+  /// [clearError] dismisses any [ThinkingStatusError] in [status].
+  @Deprecated('No longer needed: clearError dismisses any error in status.')
+  bool get canClearError => _sendError != null || _agentFailure != null || _loadOlderError != null;
+
   /// Current rating for [messageId], or `null` if unrated.
-  AIMessageRating? ratingOf(String messageId) => _ratings.value[messageId];
+  AIMessageRating? ratingOf(String messageId) => _state.ratings.value[messageId];
 
   /// Current approval submission state for [toolCallId].
   AIToolApprovalState approvalStateOf(String toolCallId) =>
-      _toolApprovalStates.value[toolCallId] ?? const AIToolApprovalIdle();
+      _state.toolApprovalStates.value[toolCallId] ?? const AIToolApprovalIdle();
 
   /// Current authorization submission state for [toolCallId].
   AIToolAuthorizationState authorizationStateOf(String toolCallId) =>
-      _toolAuthorizationStates.value[toolCallId] ?? const AIToolAuthorizationIdle();
+      _state.toolAuthorizationStates.value[toolCallId] ?? const AIToolAuthorizationIdle();
 
   /// Opens the session and channel synchronizer idempotently (single-flight).
   ///
@@ -351,27 +293,6 @@ final class AgentSessionController extends ChangeNotifier {
     }
     if (_readySession case final existing?) return Future<AgentSession>.syncValue(existing);
     return _connect();
-  }
-
-  Future<AgentSession> _connect() {
-    if (_opening case final inFlight?) return inFlight;
-    late final Future<AgentSession> tracked;
-    tracked = _doOpen().whenComplete(() {
-      if (identical(_opening, tracked)) _opening = null;
-    });
-    return _opening = tracked;
-  }
-
-  /// Retries opening the session after a failure, publishing any new failure to [error].
-  @Deprecated('Use retry instead.')
-  Future<void> retryOpen() async {
-    if (_closed || _disposed) return;
-    if (_isPreview) return _showPreviewOpen();
-    try {
-      await _connect();
-    } on Object {
-      // Published to [error].
-    }
   }
 
   /// Tries again on what failed: opening the session, its socket, a question or older messages.
@@ -388,8 +309,8 @@ final class AgentSessionController extends ChangeNotifier {
       (final error?, final request?) when error is! UnreadablePhotosException => request,
       _ => null,
     };
-    final stopped = _state is SessionConnectionReady && _current?.failure.value != null;
-    if (_state is SessionConnectionFailed || stopped) {
+    final stopped = _connection is SessionConnectionReady && _current?.failure.value != null;
+    if (_connection is SessionConnectionFailed || stopped) {
       if (_isPreview && unsent == null) return _showPreviewOpen();
       // Sending the question that waited opens the session by itself.
       if (stopped || unsent == null) {
@@ -419,34 +340,6 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  void _showPreviewOpen() {
-    _state = const SessionConnectionReady();
-    _previewError = null;
-    _sendError = null;
-    _agentFailure = null;
-    _loadOlderError = null;
-    _previewOffline = false;
-    _previewConnected = true;
-    _previewReconnecting = false;
-    _syncDerivedState(forceNotify: true);
-  }
-
-  /// Whether [retry] can help with [error]. False only for the agent failing to answer with no
-  /// failed send, and for photos that could not be read, which fail the same way each time:
-  /// [retry] then dismisses the error instead, as [clearError] does.
-  @Deprecated('Use ThinkingStatusError.canRetry on status instead.')
-  bool get canRetry => _canRetry;
-
-  bool get _canRetry =>
-      _sendError is! UnreadablePhotosException && (_sendError != null || _agentFailure == null);
-
-  /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
-  /// agent failing to answer, or a failed load of older messages.
-  ///
-  /// [clearError] dismisses any [ThinkingStatusError] in [status].
-  @Deprecated('No longer needed: clearError dismisses any error in status.')
-  bool get canClearError => _sendError != null || _agentFailure != null || _loadOlderError != null;
-
   /// Clears a failed send, taking back the question that could not be sent, the agent failing to
   /// answer, and a failed load of older messages.
   ///
@@ -455,7 +348,7 @@ final class AgentSessionController extends ChangeNotifier {
   void clearError() {
     if (_disposed) return;
     if (_sendError != null) {
-      _batchUpdate(() => _setPending(null));
+      _batchUpdate(() => _state.update(pendingMessage: null));
       if ((_sendError, _lastRequest) case (UnreadablePhotosException(), final request?)) {
         _restoreDraft(request, without: _unreadablePhotos);
       }
@@ -491,31 +384,6 @@ final class AgentSessionController extends ChangeNotifier {
     );
   }
 
-  /// Use [createResponse].
-  @Deprecated('Use createResponse instead.')
-  Future<void> send(
-    String text, {
-    List<ComposerAttachment> attachments = const [],
-    ChatOption? chatOption,
-    Map<String, Object?>? uiAction,
-    bool isRegenerate = false,
-  }) => createResponse(
-    text,
-    attachments: attachments,
-    chatOption: chatOption,
-    uiAction: uiAction,
-    isRegenerate: isRegenerate,
-  );
-
-  Future<void> _send(AIRequestContext request) async {
-    if (_closed || _disposed) return;
-    if (_isPreview) {
-      await _performPreviewSend(request);
-      return;
-    }
-    await _performSend(request);
-  }
-
   /// Sends a generated UI [action] as the person's next question: its label, with what they did.
   /// Waits for a session that is still opening, as an attached one is while its history shows.
   Future<void> sendUIAction(AIUIAction action) =>
@@ -529,8 +397,7 @@ final class AgentSessionController extends ChangeNotifier {
     _stops += 1;
     _awaitingReply = false;
     _batchUpdate(() {
-      var changed = false;
-      if (_setPending(null)) changed = true;
+      final changed = _state.update(pendingMessage: null);
       if (_isPreview) _working = null;
       return changed;
     });
@@ -550,7 +417,7 @@ final class AgentSessionController extends ChangeNotifier {
       return;
     }
     // Only once the router was told: a reply it keeps writing keeps its stop button.
-    _stoppedReplyId = _messages.value
+    _stoppedReplyId = _state.messages.value
         .where((m) => m.role == MessageRole.assistant && m.isGenerating)
         .lastOrNull
         ?.id;
@@ -558,17 +425,13 @@ final class AgentSessionController extends ChangeNotifier {
     _syncDerivedState();
   }
 
-  /// Use [interrupt].
-  @Deprecated('Use interrupt instead.')
-  Future<void> stop() => interrupt();
-
   /// Loads older channel messages if available.
   Future<void> loadOlderMessages() async {
     if (_closed || _disposed || _isPreview) return;
-    if (!_hasOlderMessages.value || _isLoadingOlderMessages.value) return;
+    if (!_state.hasOlderMessages.value || _state.isLoadingOlderMessages.value) return;
     final sync = _channelSync;
     if (sync == null) return;
-    _batchUpdate(() => _set(_isLoadingOlderMessages, true));
+    _batchUpdate(() => _state.update(isLoadingOlderMessages: true));
     try {
       await sync.loadOlderMessages();
       if (!_disposed && _loadOlderError != null) {
@@ -582,7 +445,7 @@ final class AgentSessionController extends ChangeNotifier {
       }
     } finally {
       if (!_disposed) {
-        _batchUpdate(() => _set(_isLoadingOlderMessages, false));
+        _batchUpdate(() => _state.update(isLoadingOlderMessages: false));
       }
     }
   }
@@ -590,20 +453,14 @@ final class AgentSessionController extends ChangeNotifier {
   /// Records a thumbs-up or thumbs-down [rating] for [reply] (or clears it when `null`).
   Future<void> rate(AIMessage reply, AIMessageRating? rating) async {
     if (_disposed) return;
-    final next = Map<String, AIMessageRating>.of(_ratings.value);
-    if (rating == null) {
-      next.remove(reply.id);
-    } else {
-      next[reply.id] = rating;
-    }
-    _batchUpdate(() => _setMap(_ratings, Map<String, AIMessageRating>.unmodifiable(next)));
+    _batchUpdate(() => _state.setRating(reply.id, rating));
     await _onRate?.call(reply, rating);
   }
 
   /// Re-asks the user prompt immediately preceding [reply], if one exists.
   Future<void> regenerate(AIMessage reply) async {
     if (_closed || _disposed) return;
-    final current = _messages.value;
+    final current = _state.messages.value;
     final index = current.indexWhere((m) => m.id == reply.id);
     if (index <= 0) return;
     for (var i = index - 1; i >= 0; i--) {
@@ -627,11 +484,11 @@ final class AgentSessionController extends ChangeNotifier {
     if (_isPreview) {
       _setToolApprovalState(toolCallId, AIToolApprovalSent(decision));
       final updated = [
-        for (final req in _pendingApprovals.value)
+        for (final req in _state.pendingApprovals.value)
           if (req.id != toolCallId) req,
       ];
       _batchUpdate(
-        () => _setList(_pendingApprovals, List<ToolApprovalRequest>.unmodifiable(updated)),
+        () => _state.update(pendingApprovals: List<ToolApprovalRequest>.unmodifiable(updated)),
       );
       return;
     }
@@ -648,47 +505,15 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
+  void _setToolApprovalState(String toolCallId, AIToolApprovalState state) =>
+      _batchUpdate(() => _state.setApprovalState(toolCallId, state));
+
   /// Opens [url], the sign-in page for [toolCallId], with `onSignIn`.
   ///
   /// Fails [toolCallId]'s sign-in instead unless the newest message that may ask this user
   /// ([AIMessage.canAsk]) shows it waiting for a sign-in at [url].
   Future<void> connectTool(String toolCallId, String url) =>
       _authorizeTool(toolCallId, Uri.tryParse(url), retry: false);
-
-  /// Use [connectTool], or [retryToolAuthorization] for a sign-in that expired or failed.
-  @Deprecated('Use connectTool or retryToolAuthorization instead.')
-  Future<void> authorizeTool(AIToolCallPart call) async {
-    if (call.authorization case final authorization?) {
-      await _authorizeTool(call.id, authorization.launchUrl, retry: true);
-    }
-  }
-
-  Future<void> _authorizeTool(String toolCallId, Uri? url, {required bool retry}) async {
-    if (_closed || _disposed) return;
-    final onSignIn = _onSignIn;
-    if (onSignIn == null) return;
-    final page = _shownAuthorizationCall(toolCallId, retry: retry)?.authorization?.launchUrl;
-    if (page == null || page != url) {
-      _setToolAuthorizationState(
-        toolCallId,
-        AIToolAuthorizationFailed(_authorizationNotShown(toolCallId)),
-      );
-      return;
-    }
-
-    _setToolAuthorizationState(toolCallId, const AIToolAuthorizationConnecting());
-    try {
-      final connected = await onSignIn('$page');
-      if (_disposed) return;
-      _setToolAuthorizationState(
-        toolCallId,
-        connected ? const AIToolAuthorizationConnected() : const AIToolAuthorizationIdle(),
-      );
-    } on Object catch (error) {
-      if (_disposed) return;
-      _setToolAuthorizationState(toolCallId, AIToolAuthorizationFailed(error));
-    }
-  }
 
   /// Retries [call]'s connector sign-in that expired or failed.
   ///
@@ -706,7 +531,7 @@ final class AgentSessionController extends ChangeNotifier {
     } else if (shown.canRetryAuthorization(userId: currentUserId)) {
       // The button stays while the session opens and the agent answers, so a second tap would ask
       // twice.
-      if (_askingAgainToSignIn || _status.value.isBusy) return;
+      if (_askingAgainToSignIn || _state.status.value.isBusy) return;
       _askingAgainToSignIn = true;
       try {
         await createResponse('Please try connecting ${_connectorName(authorization)} again.');
@@ -760,171 +585,129 @@ final class AgentSessionController extends ChangeNotifier {
   /// `closeOnDispose`.
   Future<void> close() => _closing ??= _doClose();
 
-  Future<void> _performSend(AIRequestContext request) async {
-    _checkNotClosed();
-    _sendError = null;
-    _unreadablePhotos = const [];
-    _agentFailure = null;
-    _loadOlderError = null;
-    _lastRequest = request;
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    if (_ownsComposer) {
+      _composer.dispose();
+    }
+    final hooks = List<_LifecycleHook>.of(_lifecycleHooks);
+    _lifecycleHooks.clear();
+    for (final hook in hooks) {
+      hook.onDispose?.call();
+    }
+    _state
+      ..update(session: null)
+      ..dispose();
+    if (!_closed) {
+      unawaited(_closing ??= _doClose(extraHooks: hooks));
+    }
+    super.dispose();
+  }
 
-    final pendingId = 'pending-${++_nextLocalId}';
-    final pending = AIPendingMessage(
-      id: pendingId,
-      text: request.text,
-      attachments: [for (final item in request.attachments) item.toMessageAttachment()],
-      createdAt: DateTime.now(),
-    );
-    _newestIdWhenAsked = _messages.value.lastOrNull?.id;
-    _isAsked = false;
-    _awaitingReply = true;
-    _stoppedReplyId = null;
-    _stoppedActivity = false;
-    _batchUpdate(() => _setPending(pending));
-    _syncDerivedState();
-
-    final stops = _stops;
+  /// Retries opening the session after a failure, publishing any new failure to [error].
+  @Deprecated('Use retry instead.')
+  Future<void> retryOpen() async {
+    if (_closed || _disposed) return;
+    if (_isPreview) return _showPreviewOpen();
     try {
-      final session = await open();
-      _checkNotStopped(stops, request);
-
-      final encoded = await Photos.trySources(request.attachments);
-      _checkNotStopped(stops, request);
-
-      if (encoded.failed.isNotEmpty) {
-        _awaitingReply = false;
-        _unreadablePhotos = encoded.failed;
-        _sendError = UnreadablePhotosException([
-          for (final file in encoded.failed)
-            if (file.name.isNotEmpty) file.name else file.path,
-        ]);
-        _syncDerivedState();
-        return;
-      }
-
-      final reqOptions = _requestBuilder?.call(request);
-      _isAsked = true;
-      _sawActive = false;
-      await session.responses.create(
-        request.text,
-        images: encoded.images,
-        audio: reqOptions?.audio,
-        maxOutputTokens: reqOptions?.maxOutputTokens,
-        reasoningEffort: reqOptions?.reasoningEffort,
-        uiAction: request.uiAction ?? reqOptions?.uiAction,
-      );
-      // Another question asked since would be stopped along with this one.
-      if (stops != _stops && identical(_lastRequest, request)) {
-        await interrupt();
-      }
-    } on AIConversationCancelledException {
-      // [interrupt] already cleared it, and another question may be waiting since.
-      if (stops != _stops) return;
-      _awaitingReply = false;
-      _batchUpdate(() => _setPending(null));
-      _syncDerivedState();
-    } on Object catch (error) {
-      // A stopped question isn't a failed send, so [retry] only opens the session again.
-      if (stops != _stops) {
-        if (!_closed) _restoreDraft(request);
-        return;
-      }
-      _awaitingReply = false;
-      if (!_closed && !_disposed) {
-        _sendError = reportingFailure(error);
-        // Kept with its error, also when the conversation showed it meanwhile.
-        _batchUpdate(() => _setPending(pending));
-        _syncDerivedState();
-      }
+      await _connect();
+    } on Object {
+      // Published to [error].
     }
   }
 
-  Future<void> _performPreviewSend(AIRequestContext request) async {
-    _sendError = null;
-    _agentFailure = null;
-    _loadOlderError = null;
-    _lastRequest = request;
-    _batchUpdate(() => _setPending(null));
+  /// Use [createResponse].
+  @Deprecated('Use createResponse instead.')
+  Future<void> send(
+    String text, {
+    List<ComposerAttachment> attachments = const [],
+    ChatOption? chatOption,
+    Map<String, Object?>? uiAction,
+    bool isRegenerate = false,
+  }) => createResponse(
+    text,
+    attachments: attachments,
+    chatOption: chatOption,
+    uiAction: uiAction,
+    isRegenerate: isRegenerate,
+  );
 
-    final stops = _stops;
-    final userMsg = AIMessage(
-      id: _allocatePreviewId('preview-user'),
-      role: MessageRole.user,
-      text: request.text,
-      attachments: [for (final item in request.attachments) item.toMessageAttachment()],
-    );
-    _previewMessages.add(userMsg);
-    _batchUpdate(() => _setMessages(List<AIMessage>.unmodifiable(_previewMessages)));
+  /// Use [interrupt].
+  @Deprecated('Use interrupt instead.')
+  Future<void> stop() => interrupt();
 
-    final respond = _previewOnSend;
-    if (respond == null) {
-      _awaitingReply = false;
-      _working = null;
-      _syncDerivedState();
-      return;
-    }
-
-    _awaitingReply = true;
-    _working = const ThinkingStatusThinking();
-    _syncDerivedState();
-
-    try {
-      final replyText = await respond(request.text);
-      if (_closed || _disposed || stops != _stops) {
-        _awaitingReply = false;
-        _working = null;
-        _syncDerivedState();
-        return;
-      }
-      _previewMessages.add(
-        AIMessage(
-          id: _allocatePreviewId('preview-assistant'),
-          role: MessageRole.assistant,
-          text: replyText,
-        ),
-      );
-      _awaitingReply = false;
-      _working = null;
-      _batchUpdate(() => _setMessages(List<AIMessage>.unmodifiable(_previewMessages)));
-      _syncDerivedState();
-    } on Object catch (error) {
-      _awaitingReply = false;
-      if (!_closed && !_disposed) {
-        _sendError = reportingFailure(error);
-        // Shown as waiting to go, as a question that could not be sent is, so that Dismiss takes
-        // it back and Retry sends it once.
-        _previewMessages.remove(userMsg);
-        _batchUpdate(() {
-          _setMessages(List<AIMessage>.unmodifiable(_previewMessages));
-          _setPending(
-            AIPendingMessage(
-              id: userMsg.id,
-              text: userMsg.text,
-              attachments: userMsg.attachments,
-              createdAt: DateTime.now(),
-            ),
-          );
-          _working = null;
-          return true;
-        });
-        _syncDerivedState();
-      }
+  /// Use [connectTool], or [retryToolAuthorization] for a sign-in that expired or failed.
+  @Deprecated('Use connectTool or retryToolAuthorization instead.')
+  Future<void> authorizeTool(AIToolCallPart call) async {
+    if (call.authorization case final authorization?) {
+      await _authorizeTool(call.id, authorization.launchUrl, retry: true);
     }
   }
 
-  String _allocatePreviewId(String prefix) {
-    late String candidate;
-    do {
-      candidate = '$prefix-${++_nextLocalId}';
-    } while (_previewMessages.any((message) => message.id == candidate));
-    return candidate;
-  }
+  final Future<AgentSession> Function() _createSession;
+  final bool _closeOnDispose;
+  final Future<bool> Function(String url)? _onSignIn;
+  final AgentRequestOptions Function(AIRequestContext request)? _requestBuilder;
+  final Future<void> Function(AIMessage reply, AIMessageRating? rating)? _onRate;
+  final bool _ownsComposer;
+  final bool _isPreview;
+  final Future<String> Function(String text)? _previewOnSend;
+  final MessageComposerController _composer;
+
+  final _lifecycleHooks = <_LifecycleHook>[];
+
+  final AgentSessionState _state;
+  ThinkingStatusThinking? _working;
+
+  final _sessionSubscriptions = <StreamSubscription<Object?>>[];
+  final _startTimesByCallId = <String, DateTime>{};
+  final _previewMessages = <AIMessage>[];
+
+  var _previewConnected = false;
+  var _previewReconnecting = false;
+  var _previewOffline = false;
+  AgentsException? _previewError;
+  var _nextLocalId = 0;
+
+  late SessionConnectionState _connection;
+  // The session in hand: [_readySession] once open, and before that one that is still opening
+  // or that could not finish opening. Once closed, [session] is `null` while this one is let go of.
+  AgentSession? _current;
+  AIChannelSync? _channelSync;
+  Future<AgentSession>? _opening;
+  Future<void>? _closing;
+  AIRequestContext? _lastRequest;
+  // The newest message when the last question was sent: a newer one is the question showing.
+  String? _newestIdWhenAsked;
+  // Whether the last question is on its way to the agent, no longer waiting for the session or its
+  // photos.
+  var _isAsked = false;
+  // Whether the agent was answering since then, so its going quiet ends the wait for its reply.
+  var _sawActive = false;
+
+  AgentsException? _sendError;
+  List<ComposerAttachment> _unreadablePhotos = const [];
+  AgentsException? _sessionFailure;
+  AgentsException? _agentFailure;
+  AgentsException? _loadOlderError;
+
+  var _awaitingReply = false;
+  String? _stoppedReplyId;
+  var _stoppedActivity = false;
+  var _stops = 0;
+  Future<void>? _retrying;
+  var _closed = false;
+  var _askingAgainToSignIn = false;
+  var _disposed = false;
+  var _isBatching = false;
 
   void _start(bool opensNow) {
-    _state = opensNow ? const SessionConnectionConnecting() : const SessionConnectionIdle();
-    _activeSessionId = ValueNotifier<String?>(null);
-    _isOpening = ValueNotifier<bool>(opensNow);
-    _connection = ValueNotifier<SessionConnectionState>(_state);
+    _connection = opensNow ? const SessionConnectionConnecting() : const SessionConnectionIdle();
+    _state
+      ..update(isOpening: opensNow, connection: _connection)
+      ..addListener(_onStateChanged);
     if (opensNow) {
       unawaited(open().then<void>((_) {}, onError: (Object _) {}));
     }
@@ -933,26 +716,19 @@ final class AgentSessionController extends ChangeNotifier {
   static Future<AgentSession> _noSession() =>
       Future<AgentSession>.error(const AIConversationCancelledException());
 
-  Future<AgentSession> _newSession() async {
-    // A bug in the app's own function, which the failure to connect on screen would hide.
-    try {
-      return await _createSession();
-      // ignore: avoid_catching_errors
-    } on Error catch (error, stack) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'stream_agents_ui',
-          context: ErrorDescription('while createSession made the session'),
-        ),
-      );
-      rethrow;
-    }
+  AgentSession? get _readySession => _connection is SessionConnectionReady ? _current : null;
+
+  Future<AgentSession> _connect() {
+    if (_opening case final inFlight?) return inFlight;
+    late final Future<AgentSession> tracked;
+    tracked = _doOpen().whenComplete(() {
+      if (identical(_opening, tracked)) _opening = null;
+    });
+    return _opening = tracked;
   }
 
   Future<AgentSession> _doOpen() async {
-    _state = const SessionConnectionConnecting();
+    _connection = const SessionConnectionConnecting();
     _syncOpening();
 
     try {
@@ -973,7 +749,7 @@ final class AgentSessionController extends ChangeNotifier {
           _working = null;
           if (previous.id != session.id) {
             // A new conversation: only a question asked while it opened waits for its reply here.
-            _awaitingReply = _pendingMessage.value != null && _sendError == null;
+            _awaitingReply = _state.pendingMessage.value != null && _sendError == null;
           }
         }
         _hold(session);
@@ -1032,10 +808,10 @@ final class AgentSessionController extends ChangeNotifier {
 
       // Followed first, so an update it makes comes before the session shows as open.
       _followSession(session);
-      _state = const SessionConnectionReady();
+      _connection = const SessionConnectionReady();
       // One update, so what listens reads the open session, its socket and its id together.
       _batchUpdate(() {
-        _set(_activeSessionId, session.id);
+        _state.update(activeSessionId: session.id);
         _applyDerivedState();
         return true;
       });
@@ -1045,7 +821,7 @@ final class AgentSessionController extends ChangeNotifier {
       // stopped, and closing lets go of it.
       if (_closed) throw const AIConversationCancelledException();
       final failure = reportingFailure(error);
-      _state = SessionConnectionFailed(
+      _connection = SessionConnectionFailed(
         message: failure.message,
         cause: failure,
         isOffline: isOfflineError(failure),
@@ -1055,6 +831,33 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
+  Future<AgentSession> _newSession() async {
+    // A bug in the app's own function, which the failure to connect on screen would hide.
+    try {
+      return await _createSession();
+      // ignore: avoid_catching_errors
+    } on Error catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'stream_agents_ui',
+          context: ErrorDescription('while createSession made the session'),
+        ),
+      );
+      rethrow;
+    }
+  }
+
+  void _hold(AgentSession? session) {
+    if (identical(_current, session)) return;
+    _current = session;
+    _batchUpdate(() {
+      if (!_closed) _state.update(session: session);
+      return true;
+    });
+  }
+
   void _onSyncMessages(List<AIMessage> nextMessages, bool hasOlder) {
     if (_disposed) return;
 
@@ -1062,7 +865,7 @@ final class AgentSessionController extends ChangeNotifier {
     if (!_isAsked) _newestIdWhenAsked = last?.id;
     final hasNewer = last != null && last.id != _newestIdWhenAsked;
 
-    var nextPending = _pendingMessage.value;
+    var nextPending = _state.pendingMessage.value;
     if (nextPending != null && _sendError == null && hasNewer) nextPending = null;
 
     if (_stoppedReplyId case final stopped?) {
@@ -1074,12 +877,12 @@ final class AgentSessionController extends ChangeNotifier {
     if (_awaitingReply && hasNewer && last.role == MessageRole.assistant) _awaitingReply = false;
 
     _batchUpdate(() {
-      var changed = false;
-      if (_setMessages(nextMessages)) changed = true;
-      if (_set(_hasOlderMessages, hasOlder)) changed = true;
-      if (_setPending(nextPending)) changed = true;
-      if (_applyDerivedState()) changed = true;
-      return changed;
+      final changed = _state.update(
+        messages: nextMessages,
+        hasOlderMessages: hasOlder,
+        pendingMessage: nextPending,
+      );
+      return _applyDerivedState() || changed;
     });
   }
 
@@ -1096,53 +899,6 @@ final class AgentSessionController extends ChangeNotifier {
     } else if (state != null && _sawActive && _isAsked) {
       _sawActive = false;
       _awaitingReply = false;
-    }
-    _syncDerivedState();
-  }
-
-  @Deprecated('Only for the deprecated AgentSessionController.preview activity.')
-  void _applyPreviewActivity(AIAgentActivity activity) {
-    if (activity.state == AIAgentActivityState.error) return;
-    _working = ThinkingStatusThinking(
-      label: activity.text,
-      skills: activity.skills,
-      isWorking: activity.state == AIAgentActivityState.checkingExternalSources,
-    );
-  }
-
-  @Deprecated('Only for the deprecated AgentSessionController.activity.')
-  AIAgentActivity? get _currentActivity => switch (_working) {
-    null when _agentFailure != null => const AIAgentActivity(state: AIAgentActivityState.error),
-    null => null,
-    final working => AIAgentActivity(
-      state: working.isWorking
-          ? AIAgentActivityState.checkingExternalSources
-          : AIAgentActivityState.thinking,
-      text: working.label,
-      skills: working.skills,
-    ),
-  };
-
-  // The model failing to write an answer means nothing more of it comes; the agent answering
-  // again takes that back.
-  void _onAgentEvent(AgentEvent event) {
-    if (_disposed) return;
-    if (event.kind == AgentEventKind.responding) {
-      if (_agentFailure == null && !_stoppedActivity) return;
-      _agentFailure = null;
-      _stoppedActivity = false;
-    } else if (const {'llm', 'sts'}.contains(event['context'])) {
-      _awaitingReply = false;
-      _stoppedActivity = false;
-      final error = event.error;
-      _agentFailure = ReportedException(
-        code: error?.code ?? '',
-        type: error?.type ?? '',
-        context: '${event['context']}',
-        message: error?.message ?? '',
-      );
-    } else {
-      return;
     }
     _syncDerivedState();
   }
@@ -1168,19 +924,43 @@ final class AgentSessionController extends ChangeNotifier {
       ..add(
         session.approvals.stream.listen((approvals) {
           _batchUpdate(
-            () => _setList(_pendingApprovals, List<ToolApprovalRequest>.unmodifiable(approvals)),
+            () =>
+                _state.update(pendingApprovals: List<ToolApprovalRequest>.unmodifiable(approvals)),
           );
           _syncToolCalls(session.conversation.value, approvals: approvals);
         }),
       );
     _sessionFailure = session.failure.value;
     _batchUpdate(
-      () => _setList(
-        _pendingApprovals,
-        List<ToolApprovalRequest>.unmodifiable(session.approvals.value),
+      () => _state.update(
+        pendingApprovals: List<ToolApprovalRequest>.unmodifiable(session.approvals.value),
       ),
     );
     _syncToolCalls(session.conversation.value, approvals: session.approvals.value);
+  }
+
+  // The model failing to write an answer means nothing more of it comes; the agent answering
+  // again takes that back.
+  void _onAgentEvent(AgentEvent event) {
+    if (_disposed) return;
+    if (event.kind == AgentEventKind.responding) {
+      if (_agentFailure == null && !_stoppedActivity) return;
+      _agentFailure = null;
+      _stoppedActivity = false;
+    } else if (const {'llm', 'sts'}.contains(event['context'])) {
+      _awaitingReply = false;
+      _stoppedActivity = false;
+      final error = event.error;
+      _agentFailure = ReportedException(
+        code: error?.code ?? '',
+        type: error?.type ?? '',
+        context: '${event['context']}',
+        message: error?.message ?? '',
+      );
+    } else {
+      return;
+    }
+    _syncDerivedState();
   }
 
   void _syncToolCalls(Conversation conversation, {List<ToolApprovalRequest>? approvals}) {
@@ -1189,7 +969,8 @@ final class AgentSessionController extends ChangeNotifier {
     final answer = AIToolCallPart.latestAnswer(conversation, startedAt: _startTimesByCallId);
     final startTimesAdded = _startTimesByCallId.length != known;
 
-    final activeApprovals = approvals ?? _readySession?.approvals.value ?? _pendingApprovals.value;
+    final activeApprovals =
+        approvals ?? _readySession?.approvals.value ?? _state.pendingApprovals.value;
     final waiting = {for (final request in activeApprovals) request.id};
     final nextCalls = waiting.isEmpty
         ? answer
@@ -1201,15 +982,36 @@ final class AgentSessionController extends ChangeNotifier {
                 call,
           ]);
 
-    _batchUpdate(() {
-      var changed = false;
-      if (_setList(_activeToolCalls, nextCalls)) changed = true;
-      if (startTimesAdded &&
-          _setMap(_toolCallStartTimes, Map<String, DateTime>.unmodifiable(_startTimesByCallId))) {
-        changed = true;
-      }
-      return changed;
-    });
+    _batchUpdate(
+      () => _state.update(
+        activeToolCalls: nextCalls,
+        toolCallStartTimes: startTimesAdded
+            ? Map<String, DateTime>.unmodifiable(_startTimesByCallId)
+            : null,
+      ),
+    );
+  }
+
+  void _syncOpening() => _batchUpdate(() {
+    final error = _computeError();
+    final changed = _state.update(
+      isOffline: isOfflineError(error),
+      isOpening: _computeOpening(),
+      error: error,
+    );
+    return _state.update(connection: _connection) || changed;
+  });
+
+  void _showPreviewOpen() {
+    _connection = const SessionConnectionReady();
+    _previewError = null;
+    _sendError = null;
+    _agentFailure = null;
+    _loadOlderError = null;
+    _previewOffline = false;
+    _previewConnected = true;
+    _previewReconnecting = false;
+    _syncDerivedState(forceNotify: true);
   }
 
   void _cancelSessionSubscriptions() {
@@ -1219,8 +1021,92 @@ final class AgentSessionController extends ChangeNotifier {
     _sessionSubscriptions.clear();
   }
 
-  void _checkNotClosed() {
-    if (_closed) throw const AIConversationCancelledException();
+  Future<void> _send(AIRequestContext request) async {
+    if (_closed || _disposed) return;
+    if (_isPreview) {
+      await _performPreviewSend(request);
+      return;
+    }
+    await _performSend(request);
+  }
+
+  Future<void> _performSend(AIRequestContext request) async {
+    _checkNotClosed();
+    _sendError = null;
+    _unreadablePhotos = const [];
+    _agentFailure = null;
+    _loadOlderError = null;
+    _lastRequest = request;
+
+    final pendingId = 'pending-${++_nextLocalId}';
+    final pending = AIPendingMessage(
+      id: pendingId,
+      text: request.text,
+      attachments: [for (final item in request.attachments) item.toMessageAttachment()],
+      createdAt: DateTime.now(),
+    );
+    _newestIdWhenAsked = _state.messages.value.lastOrNull?.id;
+    _isAsked = false;
+    _awaitingReply = true;
+    _stoppedReplyId = null;
+    _stoppedActivity = false;
+    _batchUpdate(() => _state.update(hasSent: true, pendingMessage: pending));
+    _syncDerivedState();
+
+    final stops = _stops;
+    try {
+      final session = await open();
+      _checkNotStopped(stops, request);
+
+      final encoded = await Photos.trySources(request.attachments);
+      _checkNotStopped(stops, request);
+
+      if (encoded.failed.isNotEmpty) {
+        _awaitingReply = false;
+        _unreadablePhotos = encoded.failed;
+        _sendError = UnreadablePhotosException([
+          for (final file in encoded.failed)
+            if (file.name.isNotEmpty) file.name else file.path,
+        ]);
+        _syncDerivedState();
+        return;
+      }
+
+      final reqOptions = _requestBuilder?.call(request);
+      _isAsked = true;
+      _sawActive = false;
+      await session.responses.create(
+        request.text,
+        images: encoded.images,
+        audio: reqOptions?.audio,
+        maxOutputTokens: reqOptions?.maxOutputTokens,
+        reasoningEffort: reqOptions?.reasoningEffort,
+        uiAction: request.uiAction ?? reqOptions?.uiAction,
+      );
+      // Another question asked since would be stopped along with this one.
+      if (stops != _stops && identical(_lastRequest, request)) {
+        await interrupt();
+      }
+    } on AIConversationCancelledException {
+      // [interrupt] already cleared it, and another question may be waiting since.
+      if (stops != _stops) return;
+      _awaitingReply = false;
+      _batchUpdate(() => _state.update(pendingMessage: null));
+      _syncDerivedState();
+    } on Object catch (error) {
+      // A stopped question isn't a failed send, so [retry] only opens the session again.
+      if (stops != _stops) {
+        if (!_closed) _restoreDraft(request);
+        return;
+      }
+      _awaitingReply = false;
+      if (!_closed && !_disposed) {
+        _sendError = reportingFailure(error);
+        // Kept with its error, also when the conversation showed it meanwhile.
+        _batchUpdate(() => _state.update(pendingMessage: pending));
+        _syncDerivedState();
+      }
+    }
   }
 
   void _checkNotStopped(int stops, AIRequestContext request) {
@@ -1228,6 +1114,89 @@ final class AgentSessionController extends ChangeNotifier {
     if (stops == _stops) return;
     _restoreDraft(request);
     throw const AIConversationCancelledException();
+  }
+
+  Future<void> _performPreviewSend(AIRequestContext request) async {
+    _sendError = null;
+    _agentFailure = null;
+    _loadOlderError = null;
+    _lastRequest = request;
+    _batchUpdate(() => _state.update(pendingMessage: null));
+
+    final stops = _stops;
+    final userMsg = AIMessage(
+      id: _allocatePreviewId('preview-user'),
+      role: MessageRole.user,
+      text: request.text,
+      attachments: [for (final item in request.attachments) item.toMessageAttachment()],
+    );
+    _previewMessages.add(userMsg);
+    _batchUpdate(
+      () => _state.update(hasSent: true, messages: List<AIMessage>.unmodifiable(_previewMessages)),
+    );
+
+    final respond = _previewOnSend;
+    if (respond == null) {
+      _awaitingReply = false;
+      _working = null;
+      _syncDerivedState();
+      return;
+    }
+
+    _awaitingReply = true;
+    _working = const ThinkingStatusThinking();
+    _syncDerivedState();
+
+    try {
+      final replyText = await respond(request.text);
+      if (_closed || _disposed || stops != _stops) {
+        _awaitingReply = false;
+        _working = null;
+        _syncDerivedState();
+        return;
+      }
+      _previewMessages.add(
+        AIMessage(
+          id: _allocatePreviewId('preview-assistant'),
+          role: MessageRole.assistant,
+          text: replyText,
+        ),
+      );
+      _awaitingReply = false;
+      _working = null;
+      _batchUpdate(() => _state.update(messages: List<AIMessage>.unmodifiable(_previewMessages)));
+      _syncDerivedState();
+    } on Object catch (error) {
+      _awaitingReply = false;
+      if (!_closed && !_disposed) {
+        _sendError = reportingFailure(error);
+        // Shown as waiting to go, as a question that could not be sent is, so that Dismiss takes
+        // it back and Retry sends it once.
+        _previewMessages.remove(userMsg);
+        _batchUpdate(() {
+          _state.update(
+            messages: List<AIMessage>.unmodifiable(_previewMessages),
+            pendingMessage: AIPendingMessage(
+              id: userMsg.id,
+              text: userMsg.text,
+              attachments: userMsg.attachments,
+              createdAt: DateTime.now(),
+            ),
+          );
+          _working = null;
+          return true;
+        });
+        _syncDerivedState();
+      }
+    }
+  }
+
+  String _allocatePreviewId(String prefix) {
+    late String candidate;
+    do {
+      candidate = '$prefix-${++_nextLocalId}';
+    } while (_previewMessages.any((message) => message.id == candidate));
+    return candidate;
   }
 
   void _restoreDraft(AIRequestContext request, {List<ComposerAttachment> without = const []}) {
@@ -1243,32 +1212,48 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  void _setToolApprovalState(String toolCallId, AIToolApprovalState state) {
-    if (_disposed) return;
-    final next = Map<String, AIToolApprovalState>.of(_toolApprovalStates.value)
-      ..[toolCallId] = state;
-    _batchUpdate(
-      () => _setMap(_toolApprovalStates, Map<String, AIToolApprovalState>.unmodifiable(next)),
-    );
+  void _checkNotClosed() {
+    if (_closed) throw const AIConversationCancelledException();
   }
 
-  void _setToolAuthorizationState(String toolCallId, AIToolAuthorizationState state) {
-    if (_disposed) return;
-    final next = Map<String, AIToolAuthorizationState>.of(_toolAuthorizationStates.value)
-      ..[toolCallId] = state;
-    _batchUpdate(
-      () => _setMap(
-        _toolAuthorizationStates,
-        Map<String, AIToolAuthorizationState>.unmodifiable(next),
-      ),
-    );
+  bool get _canRetry =>
+      _sendError is! UnreadablePhotosException && (_sendError != null || _agentFailure == null);
+
+  Future<void> _authorizeTool(String toolCallId, Uri? url, {required bool retry}) async {
+    if (_closed || _disposed) return;
+    final onSignIn = _onSignIn;
+    if (onSignIn == null) return;
+    final page = _shownAuthorizationCall(toolCallId, retry: retry)?.authorization?.launchUrl;
+    if (page == null || page != url) {
+      _setToolAuthorizationState(
+        toolCallId,
+        AIToolAuthorizationFailed(_authorizationNotShown(toolCallId)),
+      );
+      return;
+    }
+
+    _setToolAuthorizationState(toolCallId, const AIToolAuthorizationConnecting());
+    try {
+      final connected = await onSignIn('$page');
+      if (_disposed) return;
+      _setToolAuthorizationState(
+        toolCallId,
+        connected ? const AIToolAuthorizationConnected() : const AIToolAuthorizationIdle(),
+      );
+    } on Object catch (error) {
+      if (_disposed) return;
+      _setToolAuthorizationState(toolCallId, AIToolAuthorizationFailed(error));
+    }
   }
+
+  void _setToolAuthorizationState(String toolCallId, AIToolAuthorizationState state) =>
+      _batchUpdate(() => _state.setAuthorizationState(toolCallId, state));
 
   /// Tool call [id] as the newest message that may ask this user shows it: waiting for them to
   /// sign in, or, with [retry], offering to sign in again. `null` when none does.
   AIToolCallPart? _shownAuthorizationCall(String id, {required bool retry}) {
     final userId = currentUserId;
-    for (final message in _messages.value.reversed) {
+    for (final message in _state.messages.value.reversed) {
       if (!message.canAsk) continue;
       for (final part in message.parts) {
         final call = part.toolCall;
@@ -1286,40 +1271,68 @@ final class AgentSessionController extends ChangeNotifier {
     "no reply of the agent's shows tool call $id waiting for you to sign in",
   );
 
-  AgentsException? _computeError() =>
-      _sendError ?? _agentFailure ?? _loadOlderError ?? _openFailure ?? _sessionFailure;
+  Future<void> _doClose({List<_LifecycleHook> extraHooks = const []}) async {
+    _closed = true;
+    _awaitingReply = false;
+    if (_isPreview) {
+      _previewConnected = false;
+      _previewReconnecting = false;
+    } else {
+      _batchUpdate(() {
+        _state.update(session: null);
+        _applyDerivedState();
+        return true;
+      });
+    }
 
-  AgentsException? get _openFailure => _isPreview
-      ? _previewError
-      : switch (_state) {
-          SessionConnectionFailed(:final cause) => cause,
-          _ => null,
-        };
-
-  ThinkingStatus _computeStatus() {
-    final current = _messages.value;
-    for (var i = current.length - 1; i >= 0; i--) {
-      final m = current[i];
-      if (m.role == MessageRole.assistant && m.isGenerating && m.id != _stoppedReplyId) {
-        return const ThinkingStatusStreaming();
+    final hooks = <_LifecycleHook>[...extraHooks, ..._lifecycleHooks];
+    for (final hook in hooks) {
+      final beforeClose = hook.onBeforeClose;
+      if (beforeClose != null) {
+        await beforeClose().then<void>((_) {}, onError: (Object _) {});
       }
     }
-    if (_working case final working? when !_stoppedActivity) return working;
-    if (_awaitingReply) return const ThinkingStatusThinking();
-    if (_sendError case final error?) {
-      return ThinkingStatusError(
-        message: error.message,
-        cause: error,
-        canRetry: error is! UnreadablePhotosException,
-      );
+
+    AgentSession? session;
+    if (!_isPreview) {
+      if (_opening case final opening?) {
+        await opening.then<void>((_) {}, onError: (Object _) {});
+      }
+      _cancelSessionSubscriptions();
+      _channelSync?.disconnect();
+      _channelSync = null;
+      session = _current;
+      _current = null;
     }
-    if (_agentFailure case final failure?) {
-      return ThinkingStatusError(message: failure.message, cause: failure, canRetry: false);
+
+    if (!_disposed) {
+      _composer.setGenerating(false);
+      _batchUpdate(() {
+        final changed = _state.update(isOpening: false, isConnected: false, isReconnecting: false);
+        return _state.update(
+              pendingMessage: null,
+              status: const ThinkingStatusIdle(),
+              pendingApprovals: const [],
+              activeToolCalls: const [],
+            ) ||
+            changed;
+      });
     }
-    if (_loadOlderError case final error?) {
-      return ThinkingStatusError(message: error.message, cause: error);
+
+    if (session != null) await _release(session);
+  }
+
+  Future<void> _release(AgentSession session) async {
+    if (_closeOnDispose) {
+      await session.close().then<void>((_) {}, onError: (Object _) {});
+    } else {
+      await session.detach().then<void>((_) {}, onError: (Object _) {});
     }
-    return const ThinkingStatusIdle();
+  }
+
+  void _syncDerivedState({bool forceNotify = false}) {
+    if (_disposed) return;
+    _batchUpdate(() => _applyDerivedState() || forceNotify);
   }
 
   bool _applyDerivedState() {
@@ -1346,177 +1359,100 @@ final class AgentSessionController extends ChangeNotifier {
       offline = isOfflineError(mergedError);
     }
     _composer.setGenerating(nextStatus.isBusy);
-    var changed = false;
-    // ignore: deprecated_member_use_from_same_package, kept for the deprecated activity.
-    if (_set(_activity, _currentActivity)) changed = true;
-    if (_setStatus(nextStatus)) changed = true;
-    if (_set(_isOpening, _computeOpening())) changed = true;
-    if (_set(_isConnected, connected)) changed = true;
-    if (_set(_isReconnecting, reconnecting)) changed = true;
-    if (_set(_error, mergedError)) changed = true;
-    if (_set(_isOffline, offline)) changed = true;
-    // Last, so what listens to it reads the rest already up to date.
-    if (_set(_connection, _state)) changed = true;
-    return changed;
+    // What listens to one value may open again or close, so the connection is read again for each
+    // step.
+    var changed = _state.update(
+      status: nextStatus,
+      // ignore: deprecated_member_use_from_same_package, kept for the deprecated activity.
+      activity: _currentActivity,
+    );
+    changed |= _state.update(
+      isReconnecting: reconnecting,
+      isOffline: offline,
+      isOpening: _computeOpening(),
+      isConnected: connected,
+      error: mergedError,
+    );
+    return _state.update(connection: _connection) || changed;
   }
 
-  bool _computeOpening() => _state is SessionConnectionConnecting && !_closed;
-
-  void _syncOpening() => _batchUpdate(() {
-    var changed = false;
-    final error = _computeError();
-    if (_set(_isOpening, _computeOpening())) changed = true;
-    if (_set(_error, error)) changed = true;
-    if (_set(_isOffline, isOfflineError(error))) changed = true;
-    if (_set(_connection, _state)) changed = true;
-    return changed;
-  });
-
-  void _hold(AgentSession? session) {
-    if (identical(_current, session)) return;
-    _current = session;
-    _batchUpdate(() => true);
-  }
-
-  void _syncDerivedState({bool forceNotify = false}) {
-    if (_disposed) return;
-    _batchUpdate(() => _applyDerivedState() || forceNotify);
-  }
-
-  Future<void> _doClose({List<_LifecycleHook> extraHooks = const []}) async {
-    _closed = true;
-    _awaitingReply = false;
-    if (_isPreview) {
-      _previewConnected = false;
-      _previewReconnecting = false;
-    } else {
-      _syncDerivedState(forceNotify: true);
-    }
-
-    final hooks = <_LifecycleHook>[...extraHooks, ..._lifecycleHooks];
-    for (final hook in hooks) {
-      final beforeClose = hook.onBeforeClose;
-      if (beforeClose != null) {
-        await beforeClose().then<void>((_) {}, onError: (Object _) {});
+  ThinkingStatus _computeStatus() {
+    final current = _state.messages.value;
+    for (var i = current.length - 1; i >= 0; i--) {
+      final m = current[i];
+      if (m.role == MessageRole.assistant && m.isGenerating && m.id != _stoppedReplyId) {
+        return const ThinkingStatusStreaming();
       }
     }
-
-    AgentSession? session;
-    if (!_isPreview) {
-      if (_opening case final opening?) {
-        await opening.then<void>((_) {}, onError: (Object _) {});
-      }
-      _cancelSessionSubscriptions();
-      _channelSync?.disconnect();
-      _channelSync = null;
-      session = _current;
-      _current = null;
+    if (_working case final working? when !_stoppedActivity) return working;
+    if (_awaitingReply) return const ThinkingStatusThinking();
+    if (_sendError case final error?) {
+      return ThinkingStatusError(
+        message: error.message,
+        cause: error,
+        canRetry: error is! UnreadablePhotosException,
+      );
     }
-
-    if (!_disposed) {
-      _composer.setGenerating(false);
-      _batchUpdate(() {
-        var changed = false;
-        if (_set(_isOpening, false)) changed = true;
-        if (_set(_isConnected, false)) changed = true;
-        if (_set(_isReconnecting, false)) changed = true;
-        if (_setPending(null)) changed = true;
-        if (_setStatus(const ThinkingStatusIdle())) changed = true;
-        if (_setList(_pendingApprovals, const <ToolApprovalRequest>[])) changed = true;
-        if (_setList(_activeToolCalls, const <AIToolCallPart>[])) changed = true;
-        return changed;
-      });
+    if (_agentFailure case final failure?) {
+      return ThinkingStatusError(message: failure.message, cause: failure, canRetry: false);
     }
-
-    if (session != null) await _release(session);
-  }
-
-  Future<void> _release(AgentSession session) async {
-    if (_closeOnDispose) {
-      await session.close().then<void>((_) {}, onError: (Object _) {});
-    } else {
-      await session.detach().then<void>((_) {}, onError: (Object _) {});
+    if (_loadOlderError case final error?) {
+      return ThinkingStatusError(message: error.message, cause: error);
     }
+    return const ThinkingStatusIdle();
   }
 
-  bool _setPending(AIPendingMessage? next) {
-    final changed = _set(_pendingMessage, next);
-    _set(_hasMessages, _messages.value.isNotEmpty || next != null);
-    return changed;
+  @Deprecated('Only for the deprecated AgentSessionController.activity.')
+  AIAgentActivity? get _currentActivity => switch (_working) {
+    null when _agentFailure != null => const AIAgentActivity(state: AIAgentActivityState.error),
+    null => null,
+    final working => AIAgentActivity(
+      state: working.isWorking
+          ? AIAgentActivityState.checkingExternalSources
+          : AIAgentActivityState.thinking,
+      text: working.label,
+      skills: working.skills,
+    ),
+  };
+
+  @Deprecated('Only for the deprecated AgentSessionController.preview activity.')
+  void _applyPreviewActivity(AIAgentActivity activity) {
+    if (activity.state == AIAgentActivityState.error) return;
+    _working = ThinkingStatusThinking(
+      label: activity.text,
+      skills: activity.skills,
+      isWorking: activity.state == AIAgentActivityState.checkingExternalSources,
+    );
   }
 
-  bool _setMessages(List<AIMessage> next) {
-    final changed = _setList(_messages, next);
-    _set(_hasMessages, next.isNotEmpty || _pendingMessage.value != null);
-    return changed;
-  }
+  bool _computeOpening() => _connection is SessionConnectionConnecting && !_closed;
 
-  bool _setStatus(ThinkingStatus next) {
-    if (_disposed) return false;
-    return _status.update(next);
-  }
+  AgentsException? _computeError() =>
+      _sendError ?? _agentFailure ?? _loadOlderError ?? _openFailure ?? _sessionFailure;
 
-  bool _set<T>(ValueNotifier<T> notifier, T next) {
-    if (_disposed || notifier.value == next) return false;
-    notifier.value = next;
-    return true;
-  }
+  AgentsException? get _openFailure => _isPreview
+      ? _previewError
+      : switch (_connection) {
+          SessionConnectionFailed(:final cause) => cause,
+          _ => null,
+        };
 
-  bool _setList<T>(ValueNotifier<List<T>> notifier, List<T> next) {
-    if (_disposed || listEquals(notifier.value, next)) return false;
-    notifier.value = next;
-    return true;
-  }
-
-  bool _setMap<K, V>(ValueNotifier<Map<K, V>> notifier, Map<K, V> next) {
-    if (_disposed || mapEquals(notifier.value, next)) return false;
-    notifier.value = next;
-    return true;
-  }
-
+  // Tells listeners once for all that [mutate] updates, if it returns true.
   void _batchUpdate(bool Function() mutate) {
     if (_disposed) return;
-    if (mutate() && !_disposed) {
-      notifyListeners();
+    final wasBatching = _isBatching;
+    _isBatching = true;
+    final bool changed;
+    try {
+      changed = mutate();
+    } finally {
+      _isBatching = wasBatching;
     }
+    if (changed && !_disposed) notifyListeners();
   }
 
-  @override
-  void dispose() {
-    if (_disposed) return;
-    _disposed = true;
-    if (_ownsComposer) {
-      _composer.dispose();
-    }
-    final hooks = List<_LifecycleHook>.of(_lifecycleHooks);
-    _lifecycleHooks.clear();
-    for (final hook in hooks) {
-      hook.onDispose?.call();
-    }
-    _activeSessionId.dispose();
-    _isOpening.dispose();
-    _connection.dispose();
-    _messages.dispose();
-    _pendingMessage.dispose();
-    _hasMessages.dispose();
-    _status.dispose();
-    _activity.dispose();
-    _hasOlderMessages.dispose();
-    _isLoadingOlderMessages.dispose();
-    _ratings.dispose();
-    _toolApprovalStates.dispose();
-    _toolAuthorizationStates.dispose();
-    _isConnected.dispose();
-    _isReconnecting.dispose();
-    _isOffline.dispose();
-    _error.dispose();
-    _pendingApprovals.dispose();
-    _activeToolCalls.dispose();
-    _toolCallStartTimes.dispose();
-    if (!_closed) {
-      unawaited(_closing ??= _doClose(extraHooks: hooks));
-    }
-    super.dispose();
+  void _onStateChanged() {
+    if (!_isBatching && !_disposed) notifyListeners();
   }
 }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +64,24 @@ void main() {
     final opening = controller.open();
 
     await expectLater(opening, throwsA(isA<AIConversationCancelledException>()));
+  });
+
+  test('Retry from what listens to a socket stopping for good goes to Connecting once', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = _controller(createSession: agents.chat);
+    await controller.open();
+    router.socketGate = Completer<void>();
+    // ignore: deprecated_member_use_from_same_package, what an app may still listen to.
+    controller.error.addListener(() => unawaited(controller.retry()));
+    final states = <SessionConnectionState>[];
+    controller.connection.addListener(() => states.add(controller.connection.value));
+
+    // A frame over the socket's limit stops it for good.
+    router.latestSocket.sendRaw('a' * (17 << 20));
+    await waitUntil(() => router.arrived.any((request) => request.contains('/s2/events')));
+
+    expect(states, [const SessionConnectionConnecting()]);
+    router.socketGate!.complete();
   });
 }
 
