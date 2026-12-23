@@ -372,7 +372,7 @@ final Turn previewVoiceLiveUITurn = Turn(
 
 /// Gives [builder] an [AIUIHost] that draws A2UI and OpenUI cards, and frees it with the use case.
 /// What the person does in a card goes to [send], as an app sends it with the controller's
-/// `send`, or shows as a toast without one.
+/// `createResponse`, or shows as a toast without one.
 class PreviewUIHost extends StatefulWidget {
   const PreviewUIHost({super.key, this.send, required this.builder});
 

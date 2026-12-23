@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 // ignore: deprecated_member_use
@@ -6,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
+import 'package:stream_agents_ui/src/ui/session_error_state.dart' show AIStatusBanner;
 import 'package:stream_agents_ui/src/ui/ui.dart';
 import 'package:stream_core_flutter/core.dart' show StreamIconData;
 
 import '../support/fake_router.dart';
+import '../support/fake_stream_chat.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -294,7 +297,7 @@ void main() {
         ),
       );
 
-      await preview.send('Hi');
+      await preview.createResponse('Hi');
       await tester.pump();
       expect(find.textContaining('something went wrong'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
@@ -567,7 +570,7 @@ void main() {
         equals(snapshots.first.hashCode),
       );
 
-      await preview.send('Another prompt');
+      await preview.createResponse('Another prompt');
       await tester.pump();
       expect(find.text('msgs:4'), findsOneWidget);
 
@@ -590,7 +593,7 @@ void main() {
       await tester.pump();
       expect(snapshots.length, countBeforeOldUpdate);
 
-      await previewB.send('Hello B');
+      await previewB.createResponse('Hello B');
       await tester.pump();
       expect(find.text('msgsB:2'), findsOneWidget);
 
@@ -611,7 +614,7 @@ void main() {
         controller = AgentSessionController(agents: agents);
         await controller.open();
 
-        await controller.send('First question');
+        await controller.createResponse('First question');
         router.latestSocket
           ..send({'type': 'responding', 'turn_id': 't1'})
           ..send({'type': 'responded', 'turn_id': 't1', 'text': 'First reply.'});
@@ -646,7 +649,7 @@ void main() {
 
       // Send a second prompt and stream multiple deltas on the new turn.
       await tester.runAsync(() async {
-        await controller.send('Second question');
+        await controller.createResponse('Second question');
         router.latestSocket
           ..send({'type': 'responding', 'turn_id': 't2'})
           ..send({'type': 'response_delta', 'turn_id': 't2', 'text': 'Streaming '});
@@ -676,6 +679,282 @@ void main() {
         controller.dispose();
         agents.close();
         await router.close();
+      });
+    });
+  });
+
+  group('AgentSessionView while a session opens', () {
+    late FakeTestRouter router;
+    late StreamAgents agents;
+
+    setUp(() async {
+      router = await FakeTestRouter.start();
+      agents = StreamAgents(url: router.url, customerId: 'acme')
+        ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+    });
+
+    tearDown(() async {
+      agents.close();
+      await router.close();
+    });
+
+    Future<void> show(WidgetTester tester, AgentSessionController controller) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AgentSessionView(controller: controller, suggestions: const ['Track my order']),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    Future<void> dispose(WidgetTester tester, AgentSessionController controller) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await controller.close();
+        controller.dispose();
+      });
+    }
+
+    testWidgets('a new conversation shows only the connecting view until it opens', (tester) async {
+      late AgentSessionController controller;
+      await tester.runAsync(() async => controller = AgentSessionController(agents: agents));
+      await show(tester, controller);
+
+      expect(find.text('Connecting…'), findsOneWidget);
+      expect(find.byType(MessageComposer), findsNothing);
+      expect(find.text('Track my order'), findsNothing);
+      expect(find.byType(DefaultSessionEmptyState), findsNothing);
+
+      await pumpUntil(tester, () => controller.activeSessionId.value != null);
+      await tester.pump();
+      expect(find.text('Connecting…'), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+      expect(find.text('Track my order'), findsOneWidget);
+      expect(find.byType(DefaultSessionEmptyState), findsOneWidget);
+
+      await dispose(tester, controller);
+    });
+
+    testWidgets('a question stopped while the session opens keeps the composer', (tester) async {
+      router.socketGate = Completer<void>();
+      late AgentSessionController controller;
+      await tester.runAsync(() async => controller = AgentSessionController(agents: agents));
+      await show(tester, controller);
+      unawaited(controller.createResponse('Where is my order?'));
+      await tester.pump();
+
+      await controller.interrupt();
+      await tester.pump();
+      expect(controller.isOpening.value, isTrue);
+      expect(find.text('Connecting…'), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+
+      router.socketGate!.complete();
+      await pumpUntil(tester, () => controller.isConnected.value);
+      await tester.pump();
+      expect(controller.composer.textEditingController.text, 'Where is my order?');
+
+      await dispose(tester, controller);
+    });
+
+    testWidgets(
+      'a question stopped while the session opens goes back into the composer when it fails to open',
+      (tester) async {
+        router
+          ..socketGate = Completer<void>()
+          ..refuseSockets = true;
+        late AgentSessionController controller;
+        await tester.runAsync(() async => controller = AgentSessionController(agents: agents));
+        await show(tester, controller);
+        unawaited(controller.createResponse('Where is my order?'));
+        await tester.pump();
+        await controller.interrupt();
+
+        router.socketGate!.complete();
+        await pumpUntil(tester, () => controller.error.value != null);
+        await tester.pump();
+        expect(find.byType(SessionErrorState), findsNothing);
+        expect(find.byType(MessageComposer), findsOneWidget);
+        expect(controller.composer.textEditingController.text, 'Where is my order?');
+
+        router.refuseSockets = false;
+        unawaited(controller.retry());
+        await pumpUntil(tester, () => controller.isConnected.value);
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        expect(router.asked, isEmpty);
+
+        await dispose(tester, controller);
+      },
+    );
+
+    testWidgets('an existing conversation shows the connecting view until its socket opens', (
+      tester,
+    ) async {
+      router.socketGate = Completer<void>();
+      late AgentSessionController controller;
+      await tester.runAsync(
+        () async => controller = AgentSessionController(agents: agents, sessionId: 's9'),
+      );
+      await show(tester, controller);
+      await pumpUntil(tester, () => !controller.isOpening.value);
+      await tester.pump();
+
+      expect(find.text('Connecting…'), findsOneWidget);
+      expect(find.byType(MessageComposer), findsNothing);
+
+      router.socketGate!.complete();
+      await pumpUntil(tester, () => controller.isConnected.value);
+      await tester.pump();
+      expect(find.text('Connecting…'), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+
+      await dispose(tester, controller);
+    });
+
+    testWidgets('an existing conversation whose socket fails to start shows only the failure', (
+      tester,
+    ) async {
+      router.refuseSockets = true;
+      late AgentSessionController controller;
+      await tester.runAsync(
+        () async => controller = AgentSessionController(agents: agents, sessionId: 's9'),
+      );
+      await show(tester, controller);
+      await pumpUntil(tester, () => controller.error.value != null);
+      await tester.pump();
+
+      expect(find.byType(SessionErrorState), findsOneWidget);
+      expect(find.byType(MessageComposer), findsNothing);
+
+      router.refuseSockets = false;
+      // Off the fake clock, which would hold the new socket's timeout past the test.
+      await tester.runAsync(() async => unawaited(controller.retry()));
+      await pumpUntil(tester, () => controller.isConnected.value);
+      await tester.pump();
+
+      expect(router.createdBodies, isEmpty);
+      expect(find.byType(SessionErrorState), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+
+      await dispose(tester, controller);
+    });
+
+    testWidgets('a new lazy conversation keeps the composer while it opens', (tester) async {
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        await router.goAway();
+        controller = AgentSessionController(agents: agents, lazy: true);
+      });
+      await show(tester, controller);
+
+      await tester.enterText(find.byType(TextField), 'Where is my order?');
+      await tester.pump();
+      expect(controller.isOpening.value, isTrue);
+      expect(find.text('Connecting…'), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+      expect(find.text('Where is my order?'), findsOneWidget);
+
+      await pumpUntil(tester, () => controller.error.value != null);
+      await dispose(tester, controller);
+    });
+
+    testWidgets('a new lazy conversation that fails to open shows the failure above the composer', (
+      tester,
+    ) async {
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        await router.goAway();
+        controller = AgentSessionController(agents: agents, lazy: true);
+      });
+      await show(tester, controller);
+
+      await tester.enterText(find.byType(TextField), 'Where is my order?');
+      await pumpUntil(tester, () => controller.error.value != null);
+      await tester.pump();
+
+      expect(find.byType(SessionErrorState), findsNothing);
+      expect(find.text('Track my order'), findsNothing);
+      expect(find.text('Where is my order?'), findsOneWidget);
+      final banner = find.byWidgetPredicate((w) => w is AIStatusBanner || w is OfflineBanner);
+      expect(
+        tester.getRect(banner).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
+      );
+
+      await dispose(tester, controller);
+    });
+
+    testWidgets('a failure after the session opened shows above the composer', (tester) async {
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        controller = AgentSessionController(agents: agents);
+        await controller.open();
+      });
+      await show(tester, controller);
+
+      // A frame over the socket's limit stops following the session for good.
+      await tester.runAsync(() async {
+        router.latestSocket.send({
+          'type': 'response_delta',
+          'turn_id': 't1',
+          'text': 'a' * (17 * 1024 * 1024),
+        });
+      });
+      await pumpUntil(tester, () => controller.error.value != null);
+      await tester.pump();
+
+      expect(find.byType(SessionErrorState), findsNothing);
+      expect(
+        tester.getRect(find.byType(AIStatusBanner)).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(MessageComposer)).top),
+      );
+
+      await dispose(tester, controller);
+    });
+
+    testWidgets('Retry on a chat lost after the session opened keeps the composer', (tester) async {
+      late FakeStreamChat chat;
+      late StreamAgents keyed;
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        chat = await FakeStreamChat.start(
+          page: [],
+          answers: [ChatAnswer.connect, const ChatAnswer.refuse(code: 43, status: 401)],
+        );
+        router.conversationId = 'messaging:c1';
+        keyed = StreamAgents(url: router.url, apiKey: 'key')
+          // ignore: invalid_use_of_internal_member
+          ..backend.chatUrl = chat.url
+          ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+        controller = AgentSessionController(agents: keyed);
+        await controller.open();
+      });
+      await show(tester, controller);
+      chat.drop();
+      await pumpUntil(tester, () => controller.error.value != null);
+      await tester.pump();
+
+      // Answered late, so the chat is still opening again when the screen is checked.
+      chat.answerQueries((_) => (201, chatPage([]), const Duration(milliseconds: 300)));
+      late Future<void> retried;
+      await tester.runAsync(() async {
+        retried = controller.retry();
+        await Future<void>.delayed(Duration.zero);
+      });
+      await tester.pump();
+      expect(controller.isOpening.value, isTrue);
+      expect(find.text('Connecting…'), findsNothing);
+      expect(find.byType(MessageComposer), findsOneWidget);
+
+      await tester.runAsync(() => retried);
+      expect(controller.error.value, isNull);
+      await dispose(tester, controller);
+      await tester.runAsync(() async {
+        await keyed.disconnect();
+        keyed.close();
+        await chat.close();
       });
     });
   });
