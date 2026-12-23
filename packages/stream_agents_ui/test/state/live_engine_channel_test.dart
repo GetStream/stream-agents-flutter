@@ -306,6 +306,25 @@ void main() {
     expect(live.state.messages.value, isEmpty);
   });
 
+  test('a reply finished while the socket was away ends the wait once the channel opens', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+    router.latestSocket.send({'type': 'responding', 'turn_id': 't1'});
+    await waitUntil(() => live.state.status.value.isBusy);
+    router.socketGate = Completer<void>();
+    await router.latestSocket.drop();
+    await waitUntil(() => live.state.isReconnecting.value);
+    router
+      ..page = ['r1']
+      ..pageFromAgent = true;
+
+    await live.engine.retry();
+    await waitUntil(() => live.state.messages.value.isNotEmpty);
+
+    expect(live.state.isReconnecting.value, isTrue);
+    expect(live.state.status.value, const ThinkingStatusIdle());
+    router.socketGate!.complete();
+  });
+
   test('closing as a lost channel opens again lets go of the session', () async {
     final (:live, :chat, router: _) = await _losesItsChannel();
     final session = live.state.session.value!;

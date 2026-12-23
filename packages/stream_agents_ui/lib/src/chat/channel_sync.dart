@@ -27,7 +27,8 @@ final class AIChannelSync {
   }) {
     _follow();
     _publish();
-    _tell();
+    // Told whatever it is, as what an earlier one told may no longer be so.
+    onAgentState(_agentState = _stateToTell);
     _tellFailure(_channel?.failure);
   }
 
@@ -252,9 +253,11 @@ final class AIChannelSync {
     _tell();
   }
 
+  ConversationState? get _stateToTell => _answeredWhileAway ? null : session.state;
+
   void _tell() {
     if (_disconnected) return;
-    final state = _answeredWhileAway ? null : session.state;
+    final state = _stateToTell;
     if (state == _agentState) return;
     _agentState = state;
     onAgentState(state);
