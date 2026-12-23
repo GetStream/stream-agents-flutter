@@ -4,6 +4,7 @@ import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
+import '../../core/a2ui_test_surfaces.dart';
 
 void main() {
   for (final (variant, size) in [
@@ -78,12 +79,6 @@ void main() {
     expect(_props(tester).fit, BoxFit.fill);
   });
 
-  testWidgets('an image loads from the URL the media function gives', (tester) async {
-    await _pumpImage(tester, mediaUrl: (url) => Uri.parse('https://cdn.example.com${url.path}'));
-
-    expect(_loadedUrl(tester), 'https://cdn.example.com/lake.png');
-  });
-
   testWidgets('the media function gets the URL the agent wrote', (tester) async {
     final asked = <Uri>[];
 
@@ -92,30 +87,19 @@ void main() {
     expect(asked, [Uri.parse('https://example.com/lake.png')]);
   });
 
-  testWidgets('an image whose URL the media function refuses is not loaded', (tester) async {
-    await _pumpImage(tester, mediaUrl: (url) => null);
+  testWidgets('only a web link loads when the renderer has no media function of its own', (tester) async {
+    await showDocuments(tester, testHost(), {
+      'm': a2uiDocument([
+        createSurface(
+          inColumn([
+            {'id': 'file', 'component': 'Image', 'url': 'file:///etc/hosts'},
+            {'id': 'web', 'component': 'Image', 'url': 'https://example.com/lake.png'},
+          ]),
+        ),
+      ]),
+    });
 
-    expect(find.byType(StreamNetworkImage), findsNothing);
-  });
-
-  testWidgets('a file URL is not loaded by default', (tester) async {
-    await _pumpImage(tester, url: 'file:///etc/hosts');
-
-    expect(find.byType(StreamNetworkImage), findsNothing);
-  });
-
-  testWidgets('a name without a scheme is not loaded', (tester) async {
-    await _pumpImage(tester, url: 'lake.png');
-
-    expect(find.byType(StreamNetworkImage), findsNothing);
-  });
-
-  testWidgets('the media function is not asked for a name without a scheme', (tester) async {
-    final asked = <Uri>[];
-
-    await _pumpImage(tester, url: 'lake.png', mediaUrl: (url) => (asked..add(url)).last);
-
-    expect(asked, isEmpty);
+    expect(_loadedUrl(tester), 'https://example.com/lake.png');
   });
 
   testWidgets('an image shows a spinner while it loads', (tester) async {

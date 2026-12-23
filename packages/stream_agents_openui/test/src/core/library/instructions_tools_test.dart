@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
-import 'app_component_lines.dart';
 import 'instructions_test_support.dart';
 
 const _changing = 'It changes something: use it only in Mutation(), which runs when the person taps.';

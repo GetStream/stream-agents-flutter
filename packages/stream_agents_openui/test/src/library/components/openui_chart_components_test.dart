@@ -181,28 +181,6 @@ void main() {
       ]);
     });
 
-    testWidgets('a height is kept between 60 and 1000', (tester) async {
-      tester.view.physicalSize = const Size(800, 2400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await _draw(tester, 'BarChart(["A"], [Series("S", [1])])');
-      final standard = tester.getSize(_charts).height;
-
-      for (final (given, kept) in [(5, 60.0), (300, 300.0), (1e9, 1000.0), (-4, standard), (0, standard)]) {
-        await _draw(tester, 'BarChart(["A"], [Series("S", [1])], "grouped", "x", "y", $given)');
-        expect(tester.getSize(_charts).height, kept, reason: 'height $given');
-      }
-    });
-
-    testWidgets('a height sets the plot height, and without one the chart keeps its own', (tester) async {
-      await _draw(tester, 'BarChart(["A"], [Series("S", [1])])');
-      final standard = tester.getSize(_charts).height;
-
-      await _draw(tester, 'BarChart(["A"], [Series("S", [1])], "grouped", "x", "y", 300)');
-      expect(tester.getSize(_charts).height, 300);
-      expect(standard, isNot(300));
-    });
-
     testWidgets('a chart with nothing to draw shows nothing', (tester) async {
       await _draw(tester, 'BarChart([], [])');
       expect(_charts, findsNothing);
@@ -477,20 +455,6 @@ void main() {
       await _draw(tester, nine, theme: const OpenUIThemeData(chartPalette: []));
 
       expect(barColors(tester), defaults);
-    });
-
-    testWidgets("the legend's text and the chart's chrome take the renderer theme's colors", (tester) async {
-      const secondary = Color(0xFF123456);
-      const border = Color(0xFF654321);
-      await _draw(
-        tester,
-        'PieChart(["A", "B"], [40, 60]), BarChart(["Q1"], [Series("S", [1])])',
-        theme: const OpenUIThemeData(secondaryText: secondary, border: border),
-      );
-
-      expect(tester.widget<Text>(find.text('A')).style!.color, secondary);
-      final grid = tester.widget<fl.BarChart>(find.byType(fl.BarChart)).data.gridData;
-      expect(grid.getDrawingHorizontalLine(0).color, border);
     });
   });
 }

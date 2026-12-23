@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
-import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
 import 'a2ui_test_surfaces.dart';

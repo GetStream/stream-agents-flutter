@@ -115,13 +115,12 @@ void main() {
     // arrives from there, outside any build.
     host = testHost(
       renderer: A2UIRenderer(onError: (error, _) => errors.add(error)),
-      tools: [email],
+      tools: [email.agentTool],
       send: (_) async {
         await Future<void>.value();
         receiveReplies(host, [HarnessReply('m1', a2uiDocument(grown, isStreaming: true))]);
       },
     );
-    addTearDown(host.dispose);
     await tester.pumpWidget(_hostApp(host, a2uiDocument([book], isStreaming: true)));
     await tester.pumpAndSettle();
 
@@ -216,12 +215,10 @@ void main() {
         _ReceivingTool(
           'book',
           () => receiveReplies(host, [HarnessReply('m1', a2uiDocument(grown, isStreaming: true))]),
-        ),
-        email,
+        ).agentTool,
+        email.agentTool,
       ],
-      send: (_) async {},
     );
-    addTearDown(host.dispose);
     receiveReplies(host, [
       HarnessReply('m1', a2uiDocument([tap], isStreaming: true)),
     ]);

@@ -9,43 +9,18 @@ import '../openui_program_test_support.dart';
 void main() {
   const text = {'type': 'string'};
   const number = {'type': 'number'};
-  const fields = {
-    'type': 'object',
-    'properties': {'name': text, 'size': number},
-    'required': ['name'],
-  };
 
   for (final (type, schema, argument, received) in <(String, Map<String, Object?>, String, Object?)>[
     ('a string', text, '"a"', 'a'),
     ('a number', number, '2.5', 2.5),
-    ('an integer, as any number', {'type': 'integer'}, '2.5', 2.5),
     ('a boolean', {'type': 'boolean'}, 'true', true),
-    (
-      'one of an enum',
-      {
-        'enum': ['a', 'b'],
-      },
-      '"b"',
-      'b',
-    ),
     ('a const', {'const': 'a'}, '"a"', 'a'),
     ('a list', {'type': 'array', 'items': number}, '[1, 2]', [1, 2]),
-    ('a list of any', {'type': 'array'}, '[1, "a", true]', [1, 'a', true]),
-    ('an object', fields, '{name: "a", size: 1}', {'name': 'a', 'size': 1}),
-    ('an object with other fields', fields, '{name: "a", more: 1}', {'name': 'a', 'more': 1}),
     (
       'a record, whatever its values',
       {'type': 'object', 'additionalProperties': number},
       '{a: 1, b: "x"}',
       {'a': 1, 'b': 'x'},
-    ),
-    (
-      'a union, whatever the value',
-      {
-        'anyOf': [text, number],
-      },
-      'true',
-      true,
     ),
     (
       'any value',
@@ -70,19 +45,7 @@ void main() {
       in <(String, Map<String, Object?>, String, String, String, Map<String, Object?>)>[
         ('a string', text, '5', '/value', 'string but got number', {}),
         ('a number', number, '"5"', '/value', 'number but got string', {}),
-        ('an integer', {'type': 'integer'}, '"5"', '/value', 'number but got string', {}),
         ('a boolean', {'type': 'boolean'}, '"true"', '/value', 'boolean but got string', {}),
-        (
-          'an enum',
-          {
-            'enum': ['a', 'b'],
-          },
-          '"c"',
-          '/value',
-          'one of ["a", "b"] but got "c"',
-          {},
-        ),
-        ('a const', {'const': 'a'}, '"b"', '/value', 'one of ["a"] but got "b"', {}),
         (
           'a type that may be null',
           {
@@ -108,27 +71,6 @@ void main() {
         ),
         ('a list', {'type': 'array', 'items': text}, '"a"', '/value', 'array but got string', {}),
         (
-          'an item of a list',
-          {'type': 'array', 'items': text},
-          '["a", 2, "c"]',
-          '/value/1',
-          'string but got number',
-          {
-            'value': ['a', 'c'],
-          },
-        ),
-        ('an object', fields, '"a"', '/value', 'object but got string', {}),
-        (
-          'a field of an object',
-          fields,
-          '{name: "a", size: "b"}',
-          '/value/size',
-          'number but got string',
-          {
-            'value': {'name': 'a'},
-          },
-        ),
-        (
           'a record',
           {'type': 'object', 'additionalProperties': number},
           '5',
@@ -147,22 +89,6 @@ void main() {
       expect(error.message, 'field "$path" expects $problem');
     });
   }
-
-  testWidgets('arguments are matched with the parameters by position', (tester) async {
-    final probe = ProbeComponent('probe', const {'z': text, 'a': number});
-    await pumpReply(tester, 'root = Card([Probe("first", 2)])', components: [probe]);
-
-    expect(probe.received.single, {'z': 'first', 'a': 2});
-  });
-
-  testWidgets('only a required parameter that is missing is reported, with the signature', (tester) async {
-    final probe = ProbeComponent('probe', const {'a': text, 'b': number}, required: ['a']);
-    final reply = await pumpReply(tester, 'root = Card([Probe()])', components: [probe]);
-
-    expect(probe.received, isEmpty);
-    expect(reply.errors.single.code, OpenUIErrorCode.missingRequired);
-    expect(reply.errors.single.message, 'missing required field "/a" — signature: Probe(a*: string, b: number)');
-  });
 
   for (final (reason, schema, arguments, received, problems)
       in <(String, Map<String, Object?>, String, Object?, List<String>)>[

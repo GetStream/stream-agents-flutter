@@ -4,9 +4,9 @@
 
 This package is a copy of `stream_chat_flutter_ai_openui` from
 [GetStream/stream-chat-flutter-ai](https://github.com/GetStream/stream-chat-flutter-ai), at
-`01fa8b1f0ad96bc10153a563fc20bdde27df7119`. Its charts (`lib/src/chart`, `test/src/chart`) are
-`stream_chat_flutter_ai`'s `lib/src/chart` and `lib/src/theme/components/chart_theme.dart`, with
-their tests, at the same commit.
+`01fa8b1f0ad96bc10153a563fc20bdde27df7119`. Its charts (`lib/src/chart`) are
+`stream_chat_flutter_ai`'s `lib/src/chart` and `lib/src/theme/components/chart_theme.dart`, at the
+same commit.
 
 The files were copied as they are, and then only package names and import paths were renamed.
 Every later change is a commit of its own. The conformance suites are a package of their own,

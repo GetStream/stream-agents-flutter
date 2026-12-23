@@ -1,20 +1,20 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
 import '../a2ui_test_app.dart';
+import 'a2ui_scope_test_support.dart';
 
 // The children a builder reads of its component, and what it reads of each,
 // through a probe that replaces the builder of the root's type.
 void main() {
   testWidgets("child is the component a Card's child names", (tester) async {
-    final id = await _readComponent(tester, 'Card', _card(), (scope) => scope.child()?.id);
+    final id = await readComponent(tester, 'Card', _card(), (scope) => scope.child()?.id);
 
     expect(id, 'inner');
   });
 
   testWidgets('child is null when the child has not arrived', (tester) async {
-    final child = await _readComponent(tester, 'Card', [
+    final child = await readComponent(tester, 'Card', [
       {'id': 'root', 'component': 'Card', 'child': 'missing'},
     ], (scope) => scope.child());
 
@@ -22,7 +22,7 @@ void main() {
   });
 
   testWidgets('child is null for a property that holds a list of children', (tester) async {
-    final child = await _readComponent(tester, 'Column', [
+    final child = await readComponent(tester, 'Column', [
       {
         'id': 'root',
         'component': 'Column',
@@ -35,7 +35,7 @@ void main() {
   });
 
   testWidgets('children are the components the list of ids names, in order', (tester) async {
-    final ids = await _readComponent(tester, 'Column', [
+    final ids = await readComponent(tester, 'Column', [
       {
         'id': 'root',
         'component': 'Column',
@@ -49,7 +49,7 @@ void main() {
   });
 
   testWidgets('a template gives one child for each item of its list', (tester) async {
-    final count = await _readComponent(
+    final count = await readComponent(
       tester,
       'List',
       _template(),
@@ -61,7 +61,7 @@ void main() {
   });
 
   testWidgets('the children of a template have distinct keys', (tester) async {
-    final keys = await _readComponent(
+    final keys = await readComponent(
       tester,
       'List',
       _template(),
@@ -73,7 +73,7 @@ void main() {
   });
 
   testWidgets('a property that holds no children gives no children', (tester) async {
-    final children = await _readComponent(tester, 'Text', [
+    final children = await readComponent(tester, 'Text', [
       {'id': 'root', 'component': 'Text', 'text': 'x'},
     ], (scope) => scope.children());
 
@@ -81,7 +81,7 @@ void main() {
   });
 
   testWidgets("a component inside a property value is a child, such as a tab's child", (tester) async {
-    final child = await _readComponent(tester, 'Tabs', [
+    final child = await readComponent(tester, 'Tabs', [
       {
         'id': 'root',
         'component': 'Tabs',
@@ -98,7 +98,7 @@ void main() {
   testWidgets("a component inside a property value that has not arrived is null, such as a tab's child", (
     tester,
   ) async {
-    final child = await _readComponent(tester, 'Tabs', [
+    final child = await readComponent(tester, 'Tabs', [
       {
         'id': 'root',
         'component': 'Tabs',
@@ -124,7 +124,7 @@ void main() {
   });
 
   testWidgets('children leave out a child of a type the catalog has no builder for', (tester) async {
-    final ids = await _readComponent(
+    final ids = await readComponent(
       tester,
       'Column',
       [
@@ -144,7 +144,7 @@ void main() {
   });
 
   testWidgets('children leave out a child of a type the agent made up', (tester) async {
-    final ids = await _readComponent(tester, 'Column', [
+    final ids = await readComponent(tester, 'Column', [
       {
         'id': 'root',
         'component': 'Column',
@@ -158,7 +158,7 @@ void main() {
   });
 
   testWidgets('a weight above 0 is the weight of a child', (tester) async {
-    final weight = await _readComponent(tester, 'Row', _weighted(2), (scope) => scope.children().single.weight);
+    final weight = await readComponent(tester, 'Row', _weighted(2), (scope) => scope.children().single.weight);
 
     expect(weight, 2.0);
   });
@@ -171,26 +171,26 @@ void main() {
     await pumpSurface(
       tester,
       messages: [message],
-      catalog: _recording('Row', (scope) => weight = scope.children().single.weight),
+      catalog: recording('Row', (scope) => weight = scope.children().single.weight),
     );
 
     expect(weight, isNull);
   });
 
   testWidgets('a weight of 0 is no weight', (tester) async {
-    final weight = await _readComponent(tester, 'Row', _weighted(0), (scope) => scope.children().single.weight);
+    final weight = await readComponent(tester, 'Row', _weighted(0), (scope) => scope.children().single.weight);
 
     expect(weight, isNull);
   });
 
   testWidgets('two reads of the same child are equal', (tester) async {
-    final equal = await _readComponent(tester, 'Card', _card(), (scope) => scope.child() == scope.child());
+    final equal = await readComponent(tester, 'Card', _card(), (scope) => scope.child() == scope.child());
 
     expect(equal, isTrue);
   });
 
   testWidgets('two different children are not equal', (tester) async {
-    final children = await _readComponent(tester, 'Column', [
+    final children = await readComponent(tester, 'Column', [
       {
         'id': 'root',
         'component': 'Column',
@@ -208,7 +208,7 @@ void main() {
     final surface = await pumpSurface(
       tester,
       components: _card(),
-      catalog: _recording('Card', (scope) => reads.add(scope.child())),
+      catalog: recording('Card', (scope) => reads.add(scope.child())),
     );
 
     await surface.apply([
@@ -228,10 +228,10 @@ void main() {
     final surface = await pumpSurface(
       tester,
       components: _card(),
-      catalog: _recording(
+      catalog: recording(
         'Column',
         (scope) => reads.add(scope.children().single),
-        catalog: _recording('Card', (scope) => reads.add(scope.child())),
+        catalog: recording('Card', (scope) => reads.add(scope.child())),
       ),
     );
 
@@ -289,36 +289,3 @@ List<Map<String, Object?>> _weighted(num weight) => [
   },
   {'id': 'a', 'component': 'Text', 'text': 'a', 'weight': weight},
 ];
-
-// [catalog] with the builder of [type] replaced by one that calls [read] with
-// its scope and draws nothing.
-A2UICatalog _recording(
-  String type,
-  void Function(A2UIComponentScope scope) read, {
-  A2UICatalog catalog = A2UICatalog.basic,
-}) {
-  return catalog.replacing(type, (context, scope) {
-    read(scope);
-    return const SizedBox();
-  });
-}
-
-// What [read] reads of the root component of [type] among [components], on a
-// surface with [data].
-Future<T> _readComponent<T>(
-  WidgetTester tester,
-  String type,
-  List<Map<String, Object?>> components,
-  T Function(A2UIComponentScope scope) read, {
-  Map<String, Object?> data = const {},
-  A2UICatalog catalog = A2UICatalog.basic,
-}) async {
-  late T result;
-  await pumpSurface(
-    tester,
-    components: components,
-    data: data,
-    catalog: _recording(type, (scope) => result = read(scope), catalog: catalog),
-  );
-  return result;
-}

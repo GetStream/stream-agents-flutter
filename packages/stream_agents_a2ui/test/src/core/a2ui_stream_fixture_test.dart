@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
 import 'a2ui_test_surfaces.dart';
@@ -55,13 +54,8 @@ String _plain(String message) {
 Future<({List<String> texts, List<A2UIError> errors})> _shown(WidgetTester tester, String content) async {
   final errors = <A2UIError>[];
   final host = testHost(errors: errors);
-  await showReplies(tester, host, {
-    'm': AIUIPart(
-      format: AIUIFormat.a2ui,
-      version: A2UIRenderer.version,
-      isStreaming: true,
-      content: '$_surfaces\n$content',
-    ),
+  await showDocuments(tester, host, {
+    'm': a2uiDocument([_surfaces, content], isStreaming: true),
   });
   await tester.pump();
   final texts = [

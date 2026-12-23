@@ -153,6 +153,22 @@ void main() {
     expect(surface.errors.single.code, A2UIErrorCode.validationFailed);
   });
 
+  for (final (what, max) in [('missing', null), ('text', 'eight')]) {
+    testWidgets('a slider whose maximum is $what is not drawn, and is reported', (tester) async {
+      final surface = await pumpSurface(
+        tester,
+        components: [
+          {..._slider()..remove('max'), 'max': ?max},
+        ],
+        data: {'size': 3},
+      );
+
+      expect(find.byType(Slider), findsNothing);
+      expect(surface.errors.single.code, A2UIErrorCode.validationFailed);
+      expect(surface.errors.single.path, '/components/0/max');
+    });
+  }
+
   testWidgets('a slider is read with its label and its value', (tester) async {
     await pumpSurface(tester, components: [_slider()], data: {'size': 3});
 

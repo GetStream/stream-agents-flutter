@@ -13,15 +13,15 @@ import 'a2ui_test_surfaces.dart';
 void main() {
   group('the messages of a reply', () {
     testWidgets('are the objects on separate lines', (tester) async {
-      await _show(tester, '${_text('a', 'Ohrid')}\n${_text('b', 'Struga')}');
+      await _show(tester, '${textSurface('a', 'Ohrid')}\n${textSurface('b', 'Struga')}');
 
       expect(find.text('Ohrid'), findsOneWidget);
       expect(find.text('Struga'), findsOneWidget);
     });
 
     testWidgets('leave out an object cut off at the end of the text', (tester) async {
-      final second = _text('b', 'Struga');
-      await _show(tester, '${_text('a', 'Ohrid')}\n${second.substring(0, second.length - 3)}', isStreaming: true);
+      final second = textSurface('b', 'Struga');
+      await _show(tester, '${textSurface('a', 'Ohrid')}\n${second.substring(0, second.length - 3)}', isStreaming: true);
 
       expect(find.text('Ohrid'), findsOneWidget);
       expect(find.text('Struga'), findsNothing);
@@ -29,32 +29,36 @@ void main() {
 
     testWidgets('take in an object cut off at the end once it is whole', (tester) async {
       final host = testHost();
-      final second = _text('b', 'Struga');
-      await showReplies(tester, host, {
-        'm': _reply('${_text('a', 'Ohrid')}\n${second.substring(0, second.length - 3)}', isStreaming: true),
+      final second = textSurface('b', 'Struga');
+      await showDocuments(tester, host, {
+        'm': a2uiDocument([
+          '${textSurface('a', 'Ohrid')}\n${second.substring(0, second.length - 3)}',
+        ], isStreaming: true),
       });
 
-      await showReplies(tester, host, {'m': _reply('${_text('a', 'Ohrid')}\n$second', isStreaming: true)});
+      await showDocuments(tester, host, {
+        'm': a2uiDocument(['${textSurface('a', 'Ohrid')}\n$second'], isStreaming: true),
+      });
 
       expect(find.text('Struga'), findsOneWidget);
     });
 
     testWidgets('leave out a sentence before and after them', (tester) async {
-      final errors = await _show(tester, 'Here is your plan.\n${_text('a', 'Ohrid')}\nEnjoy it.');
+      final errors = await _show(tester, 'Here is your plan.\n${textSurface('a', 'Ohrid')}\nEnjoy it.');
 
       expect(find.text('Ohrid'), findsOneWidget);
       expect(errors, isEmpty);
     });
 
     testWidgets('are each object of a JSON list written as text', (tester) async {
-      await _show(tester, '[${_text('a', 'Ohrid')}, ${_text('b', 'Struga')}]');
+      await _show(tester, '[${textSurface('a', 'Ohrid')}, ${textSurface('b', 'Struga')}]');
 
       expect(find.text('Ohrid'), findsOneWidget);
       expect(find.text('Struga'), findsOneWidget);
     });
 
     testWidgets('keep a pretty-printed object as one message', (tester) async {
-      final pretty = const JsonEncoder.withIndent('  ').convert(jsonDecode(_text('a', 'Ohrid')));
+      final pretty = const JsonEncoder.withIndent('  ').convert(jsonDecode(textSurface('a', 'Ohrid')));
 
       await _show(tester, '$pretty\n');
 
@@ -62,26 +66,26 @@ void main() {
     });
 
     testWidgets("don't end an object at a brace inside a string", (tester) async {
-      await _show(tester, _text('a', '} {'));
+      await _show(tester, textSurface('a', '} {'));
 
       expect(find.text('} {'), findsOneWidget);
     });
 
     testWidgets("don't end a string at an escaped quote", (tester) async {
-      await _show(tester, '${_text('a', 'say "}"')}${_text('b', 'Struga')}');
+      await _show(tester, '${textSurface('a', 'say "}"')}${textSurface('b', 'Struga')}');
 
       expect(find.text('say "}"'), findsOneWidget);
       expect(find.text('Struga'), findsOneWidget);
     });
 
     testWidgets("don't start a string at a quote before the first object", (tester) async {
-      await _show(tester, 'A 5" screen.\n${_text('a', 'Ohrid')}');
+      await _show(tester, 'A 5" screen.\n${textSurface('a', 'Ohrid')}');
 
       expect(find.text('Ohrid'), findsOneWidget);
     });
 
     testWidgets('take braces in the text around them for an object, which is reported and skipped', (tester) async {
-      final errors = await _show(tester, 'Use {curly} braces.\n${_text('a', 'Ohrid')}');
+      final errors = await _show(tester, 'Use {curly} braces.\n${textSurface('a', 'Ohrid')}');
 
       expect(find.text('Ohrid'), findsOneWidget);
       expect(errors.single.code, A2UIErrorCode.validationFailed);
@@ -89,7 +93,7 @@ void main() {
     });
 
     testWidgets('keep characters outside ASCII intact', (tester) async {
-      await _show(tester, _text('a', 'Plaošnik 🌊'));
+      await _show(tester, textSurface('a', 'Plaošnik 🌊'));
 
       expect(find.text('Plaošnik 🌊'), findsOneWidget);
     });
@@ -105,7 +109,7 @@ void main() {
       await _show(
         tester,
         jsonEncode({
-          'messages': [jsonDecode(_text('a', 'Ohrid')), jsonDecode(_text('b', 'Struga'))],
+          'messages': [jsonDecode(textSurface('a', 'Ohrid')), jsonDecode(textSurface('b', 'Struga'))],
         }),
       );
 
@@ -114,13 +118,13 @@ void main() {
     });
 
     testWidgets('are none after a { that is never closed', (tester) async {
-      await _show(tester, 'Hmm :{\n${_text('a', 'Ohrid')}');
+      await _show(tester, 'Hmm :{\n${textSurface('a', 'Ohrid')}');
 
       expect(find.text('Ohrid'), findsNothing);
     });
 
     testWidgets('are split at lines that end with a carriage return', (tester) async {
-      await _show(tester, '${_text('a', 'Ohrid')}\r\n${_text('b', 'Struga')}\r\n');
+      await _show(tester, '${textSurface('a', 'Ohrid')}\r\n${textSurface('b', 'Struga')}\r\n');
 
       expect(find.text('Ohrid'), findsOneWidget);
       expect(find.text('Struga'), findsOneWidget);
@@ -130,11 +134,11 @@ void main() {
   group('a reply whose messages', () {
     testWidgets('grow applies the new ones to its surfaces as they are', (tester) async {
       final host = testHost();
-      await showReplies(tester, host, {'m': a2uiReply(_form, isStreaming: true)});
+      await showDocuments(tester, host, {'m': a2uiDocument(_form, isStreaming: true)});
       await tester.enterText(find.byType(EditableText), 'ada@example.com');
 
-      await showReplies(tester, host, {
-        'm': a2uiReply([..._form, _text('more', 'Struga')], isStreaming: true),
+      await showDocuments(tester, host, {
+        'm': a2uiDocument([..._form, textSurface('more', 'Struga')], isStreaming: true),
       });
 
       expect(find.text('Struga'), findsOneWidget);
@@ -143,11 +147,11 @@ void main() {
 
     testWidgets('grow only by a message still being written stay as they are', (tester) async {
       final host = testHost();
-      await showReplies(tester, host, {'m': a2uiReply(_form, isStreaming: true)});
+      await showDocuments(tester, host, {'m': a2uiDocument(_form, isStreaming: true)});
       await tester.enterText(find.byType(EditableText), 'ada@example.com');
 
-      await showReplies(tester, host, {
-        'm': a2uiReply([..._form, '{"version":"1.0","createSur'], isStreaming: true),
+      await showDocuments(tester, host, {
+        'm': a2uiDocument([..._form, '{"version":"1.0","createSur'], isStreaming: true),
       });
 
       expect(find.text('Typed: ada@example.com'), findsOneWidget);
@@ -155,11 +159,11 @@ void main() {
 
     testWidgets('change start its surfaces again', (tester) async {
       final host = testHost();
-      await showReplies(tester, host, {'m': a2uiReply(_form, isStreaming: true)});
+      await showDocuments(tester, host, {'m': a2uiDocument(_form, isStreaming: true)});
       await tester.enterText(find.byType(EditableText), 'ada@example.com');
 
-      await showReplies(tester, host, {
-        'm': a2uiReply([_form.first, _formComponents(prefix: 'Entered')], isStreaming: true),
+      await showDocuments(tester, host, {
+        'm': a2uiDocument([_form.first, _formComponents(prefix: 'Entered')], isStreaming: true),
       });
 
       expect(find.text('Entered: '), findsOneWidget);
@@ -167,11 +171,15 @@ void main() {
 
     testWidgets('change and grow start its surfaces again', (tester) async {
       final host = testHost();
-      await showReplies(tester, host, {'m': a2uiReply(_form, isStreaming: true)});
+      await showDocuments(tester, host, {'m': a2uiDocument(_form, isStreaming: true)});
       await tester.enterText(find.byType(EditableText), 'ada@example.com');
 
-      await showReplies(tester, host, {
-        'm': a2uiReply([_form.first, _formComponents(prefix: 'Entered'), _text('more', 'Struga')], isStreaming: true),
+      await showDocuments(tester, host, {
+        'm': a2uiDocument([
+          _form.first,
+          _formComponents(prefix: 'Entered'),
+          textSurface('more', 'Struga'),
+        ], isStreaming: true),
       });
 
       expect(find.text('Entered: '), findsOneWidget);
@@ -180,23 +188,18 @@ void main() {
 
     testWidgets('lose one start its surfaces again', (tester) async {
       final host = testHost();
-      await showReplies(tester, host, {
-        'm': a2uiReply([..._form, _text('more', 'Struga')], isStreaming: true),
+      await showDocuments(tester, host, {
+        'm': a2uiDocument([..._form, textSurface('more', 'Struga')], isStreaming: true),
       });
       await tester.enterText(find.byType(EditableText), 'ada@example.com');
 
-      await showReplies(tester, host, {'m': a2uiReply(_form, isStreaming: true)});
+      await showDocuments(tester, host, {'m': a2uiDocument(_form, isStreaming: true)});
 
       expect(find.text('Struga'), findsNothing);
       expect(find.text('Typed: '), findsOneWidget);
     });
   });
 }
-
-// The message that creates surface [surfaceId] showing [text].
-String _text(String surfaceId, String text) => createSurface([
-  {'id': 'root', 'component': 'Text', 'text': text},
-], surfaceId: surfaceId);
 
 // A field bound to `/email` and a text showing what it holds after [prefix].
 String _formComponents({String prefix = 'Typed'}) => updateComponents(
@@ -220,14 +223,12 @@ String _formComponents({String prefix = 'Typed'}) => updateComponents(
 
 final _form = [createSurface(const []), _formComponents()];
 
-AIUIPart _reply(String content, {bool isStreaming = false}) {
-  return AIUIPart(format: AIUIFormat.a2ui, version: A2UIRenderer.version, isStreaming: isStreaming, content: content);
-}
-
 // Shows a reply of [content], and gives the problems reported with it.
 Future<List<A2UIError>> _show(WidgetTester tester, String content, {bool isStreaming = false}) async {
   final errors = <A2UIError>[];
-  await showReplies(tester, testHost(errors: errors), {'m': _reply(content, isStreaming: isStreaming)});
+  await showDocuments(tester, testHost(errors: errors), {
+    'm': a2uiDocument([content], isStreaming: isStreaming),
+  });
   await tester.pump();
   return errors;
 }

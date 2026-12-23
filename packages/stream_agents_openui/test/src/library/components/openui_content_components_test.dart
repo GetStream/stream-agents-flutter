@@ -292,10 +292,10 @@ root = Card([Callout("info", "T", "D", $show), Button("Again", Action([@Set($sho
         'root = Card([TextContent("x")], [{url: "https://a.dev", title: "Alpha", sourceName: "a"}])',
       );
       Future<Size> sizeAt(double scale) async {
-        await tester.pumpWidget(
-          MediaQuery(
+        await reply.showIn(
+          (view) => MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: testApp(reply.view()),
+            child: testApp(view),
           ),
         );
         return tester.getSize(find.ancestor(of: find.text('Alpha'), matching: find.byType(ConstrainedBox)).first);

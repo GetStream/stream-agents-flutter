@@ -1,6 +1,5 @@
-import 'dart:ui';
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
@@ -39,11 +38,19 @@ void main() {
   for (final link in ['mailto:ada@example.com', 'mailto:', 'MAILTO:ada@example.com', 'tel:+3590000000']) {
     testWidgets("an action's openUrl hands $link to the host", (tester) async {
       final opened = <Uri>[];
-      await _pumpLink(tester, link, opened: opened, linkSchemes: {...AIUIHost.defaultLinkSchemes, 'tel'});
+      final errors = <A2UIError>[];
+      await _pumpLink(
+        tester,
+        link,
+        opened: opened,
+        errors: errors,
+        linkSchemes: {...AIUIHost.defaultLinkSchemes, 'tel'},
+      );
 
       await _open(tester);
 
       expect(opened, [Uri.parse(link)]);
+      expect(errors, isEmpty);
     });
   }
 
@@ -109,36 +116,7 @@ void main() {
 
     expect(surface.errors.single.message, contains('requires user activation'));
   });
-
-  testWidgets("the format functions use the app's locale", (tester) async {
-    tester.platformDispatcher.localeTestValue = const Locale('de', 'DE');
-    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
-
-    await pumpSurface(tester, components: _price, data: {'price': 1234.5});
-
-    expect(find.text('1.234,5'), findsOneWidget);
-  });
-
-  testWidgets('the format functions use en-US by default', (tester) async {
-    await pumpSurface(tester, components: _price, data: {'price': 1234.5});
-
-    expect(find.text('1,234.5'), findsOneWidget);
-  });
 }
-
-const _price = [
-  {
-    'id': 'root',
-    'component': 'Text',
-    'text': {
-      '@call': 'formatNumber',
-      'args': {
-        'value': {'@path': '/price'},
-        'decimals': 1,
-      },
-    },
-  },
-];
 
 // A button saying `Open` whose action opens [url].
 List<Map<String, Object?>> _linkButton(Object url, {String id = 'root'}) {
@@ -159,16 +137,17 @@ List<Map<String, Object?>> _linkButton(Object url, {String id = 'root'}) {
 }
 
 // A button opening [link] through a host that opens [linkSchemes] into
-// [opened].
+// [opened], with the problems reported in [errors].
 Future<void> _pumpLink(
   WidgetTester tester,
   String link, {
   required List<Uri> opened,
+  List<A2UIError>? errors,
   required Set<String> linkSchemes,
 }) {
-  final host = testHost(linkSchemes: linkSchemes, open: opened.add);
-  return showReplies(tester, host, {
-    'm': a2uiReply([createSurface(_linkButton(link))]),
+  final host = testHost(errors: errors, linkSchemes: linkSchemes, open: opened.add);
+  return showDocuments(tester, host, {
+    'm': a2uiDocument([createSurface(_linkButton(link))]),
   });
 }
 

@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_openui/stream_agents_openui.dart';
 
-import 'app_component_lines.dart';
 import 'instructions_test_support.dart';
 
 // The instructions of the chat library without the components [types].

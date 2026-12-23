@@ -89,18 +89,6 @@ void main() {
     expect(_slider(tester).activeTickMarkColor, _light.colorScheme.textOnAccent);
   });
 
-  testWidgets('the text color is the primary text color', (tester) async {
-    await _pumpText(tester, 'Ohrid');
-
-    expect(_drawnStyle(tester, 'Ohrid').color, _light.colorScheme.textPrimary);
-  });
-
-  testWidgets('the secondary text color is the secondary text color', (tester) async {
-    await _pumpText(tester, 'Ohrid', variant: 'caption');
-
-    expect(_drawnStyle(tester, 'Ohrid').color, _light.colorScheme.textSecondary);
-  });
-
   testWidgets('the surface is the card background', (tester) async {
     await pumpSurface(tester, components: _cardAndSlider, data: _size);
 

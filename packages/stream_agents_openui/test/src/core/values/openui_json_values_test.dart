@@ -8,7 +8,6 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../../openui_test_reply.dart';
 import '../openui_program_test_support.dart';
-import '../runtime/openui_component_value_test_support.dart';
 
 void main() {
   group("a tool's answer reads as the JSON it is", () {

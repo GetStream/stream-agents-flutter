@@ -30,7 +30,7 @@ Future<StreamTheme> _inside(
     stream: stream,
     appTheme: registered,
   );
-  if (around != null) await _pumpAround(tester, reply, around, stream: stream, registered: registered);
+  if (around != null) await _pumpAround(reply, around, stream: stream, registered: registered);
   // A change of the app's theme animates in.
   await tester.pumpAndSettle();
   return inside;
@@ -38,15 +38,13 @@ Future<StreamTheme> _inside(
 
 // Pumps [reply]'s view again, in an OpenUITheme of [data].
 Future<void> _pumpAround(
-  WidgetTester tester,
   TestReply reply,
   OpenUIThemeData data, {
   StreamTheme? stream,
   OpenUIThemeData? registered,
-}) async {
-  final view = reply.view();
-  await tester.pumpWidget(
-    testApp(
+}) {
+  return reply.showIn(
+    (view) => testApp(
       OpenUITheme(data: data, child: view),
       stream: stream,
       openUI: registered,
@@ -403,9 +401,9 @@ void main() {
     });
     final reply = await pumpReply(tester, 'root = Card([CardHeader("t")])', library: library);
 
-    await _pumpAround(tester, reply, const OpenUIThemeData(accent: _red));
+    await _pumpAround(reply, const OpenUIThemeData(accent: _red));
     expect(inside.colorScheme.accentPrimary, _red);
-    await _pumpAround(tester, reply, const OpenUIThemeData(accent: _blue));
+    await _pumpAround(reply, const OpenUIThemeData(accent: _blue));
     expect(inside.colorScheme.accentPrimary, _blue);
   });
 

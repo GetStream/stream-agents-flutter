@@ -18,11 +18,6 @@ Future<TestReply> _pump(WidgetTester tester, String program, {bool isStreaming =
 String _inForm(String fields) =>
     'root = Stack([Form("f", Buttons([Button("Send", @ToAssistant("Send"))]), [$fields])])';
 
-// [reply]'s view in the tree [wrap] builds around it.
-Future<void> _showIn(WidgetTester tester, TestReply reply, Widget Function(Widget view) wrap) async {
-  await tester.pumpWidget(wrap(reply.view()));
-}
-
 // The day [date] as the fields write it.
 String _day(DateTime date) =>
     '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -781,7 +776,7 @@ root = Stack([CheckBoxGroup("o", [CheckBoxItem("A", "", "a", true), CheckBoxItem
 
     Future<void> pumpIn(WidgetTester tester, Widget Function(Widget view) app) async {
       final reply = await _pump(tester, program);
-      await _showIn(tester, reply, app);
+      await reply.showIn(app);
       await tester.pump();
     }
 
@@ -822,9 +817,7 @@ root = Stack([CheckBoxGroup("o", [CheckBoxItem("A", "", "a", true), CheckBoxItem
     testWidgets('a select box grows with the text size', (tester) async {
       final reply = await _pump(tester, 'root = Stack([Select("s", [SelectItem("a", "A")])])');
       Future<double> heightAt(double scale) async {
-        await _showIn(
-          tester,
-          reply,
+        await reply.showIn(
           (view) => MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
             child: testApp(view),

@@ -7,12 +7,6 @@ import 'a2ui_test_surfaces.dart';
 
 // What a component reads: its properties, bound or not, and its children.
 void main() {
-  testWidgets('the children of a Column are in order', (tester) async {
-    final probe = await pumpPlan(tester, {'Column'});
-
-    expect(probe['root'].children().map((child) => child.id), ['title', 'pace', 'email', 'update']);
-  });
-
   testWidgets('a property that holds no components has no children', (tester) async {
     final probe = await pumpPlan(tester, {'Column'});
 
@@ -41,14 +35,6 @@ void main() {
     final probe = await pumpPlan(tester, {'Button'});
 
     expect(probe['update'].value('action'), isNull);
-  });
-
-  testWidgets('a component inside a value reads as a child', (tester) async {
-    final probe = await _pumpTabs(tester);
-
-    final tabs = probe['root'].value('tabs')! as List<Object?>;
-
-    expect(((tabs.single! as Map<String, Object?>)['child']! as A2UIChild).id, 'saturday');
   });
 
   testWidgets("a value a component reads can't be changed", (tester) async {
@@ -121,14 +107,6 @@ void main() {
     expect(find.text('Arrived'), findsOneWidget);
   });
 
-  testWidgets('template children are one child per item, each with its own key', (tester) async {
-    final probe = ScopeProbe({'List'});
-
-    await _pumpPlaces(tester, probe.catalog);
-
-    expect({for (final child in probe['root'].children()) child.key}, hasLength(2));
-  });
-
   testWidgets('a template child reads its own item', (tester) async {
     await _pumpPlaces(tester, A2UICatalog.basic);
 
@@ -164,21 +142,6 @@ void main() {
 
     expect(probe['root'].child()?.id, 'inner');
     expect(probe['inner'].child(), isNull);
-  });
-
-  testWidgets("a child that hasn't arrived yet isn't a child", (tester) async {
-    final probe = ScopeProbe({'Card'});
-
-    await pumpSurface(
-      tester,
-      components: [
-        {'id': 'root', 'component': 'Card', 'child': 'later'},
-      ],
-      catalog: probe.catalog,
-      isStreaming: true,
-    );
-
-    expect(probe['root'].child(), isNull);
   });
 }
 

@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
 import 'a2ui_test_surfaces.dart';
@@ -75,7 +74,7 @@ void main() {
     ('Divider', 'axis'),
   ]) {
     testWidgets('a $type with an unlisted $property shows', (tester) async {
-      await _pumpRoot(tester, {
+      final surface = await _pumpRoot(tester, {
         'id': 'root',
         'component': type,
         if (type == 'Image') 'url': 'https://example.com/a.png',
@@ -83,7 +82,7 @@ void main() {
         property: 'unlisted',
       });
 
-      expect(_canShow(tester), isTrue);
+      expect(surface.canShow, isTrue);
     });
   }
 
@@ -102,9 +101,9 @@ void main() {
     ('ChoicePicker', 'displayStyle', <String, Object?>{'options': <Object?>[], 'value': <Object?>[]}),
   ]) {
     testWidgets('a $type with a $property that is not a string shows', (tester) async {
-      await _pumpRoot(tester, {'id': 'root', 'component': type, ...extra, property: 3});
+      final surface = await _pumpRoot(tester, {'id': 'root', 'component': type, ...extra, property: 3});
 
-      expect(_canShow(tester), isTrue);
+      expect(surface.canShow, isTrue);
     });
   }
 
@@ -119,7 +118,7 @@ void main() {
   testWidgets('an Icon with a name that is not a string is still checked', (tester) async {
     final surface = await _pumpRoot(tester, {'id': 'root', 'component': 'Icon', 'name': 3});
 
-    expect(_canShow(tester), isFalse);
+    expect(surface.canShow, isFalse);
     expect(surface.errors.map((error) => error.code), [A2UIErrorCode.validationFailed]);
   });
 
@@ -130,7 +129,7 @@ void main() {
   });
 
   testWidgets('a DateTimeInput with a minimum and a maximum shows', (tester) async {
-    await _pumpRoot(tester, {
+    final surface = await _pumpRoot(tester, {
       'id': 'root',
       'component': 'DateTimeInput',
       'value': '',
@@ -138,11 +137,11 @@ void main() {
       'max': '2026-10-20',
     });
 
-    expect(_canShow(tester), isTrue);
+    expect(surface.canShow, isTrue);
   });
 
   testWidgets('a DateTimeInput with a minimum time shows', (tester) async {
-    await _pumpRoot(tester, {
+    final surface = await _pumpRoot(tester, {
       'id': 'root',
       'component': 'DateTimeInput',
       'value': '',
@@ -150,7 +149,7 @@ void main() {
       'min': '09:00:00',
     });
 
-    expect(_canShow(tester), isTrue);
+    expect(surface.canShow, isTrue);
   });
 }
 
@@ -174,7 +173,3 @@ Future<TestSurface> _pumpRoot(WidgetTester tester, Map<String, Object?> componen
     mediaUrl: (_) => null,
   );
 }
-
-// Whether the reply shows its surface, which a finished reply does only when
-// the surface has a root.
-bool _canShow(WidgetTester tester) => tester.widget<AIUIView>(find.byType(AIUIView)).canShow;

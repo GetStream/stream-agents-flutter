@@ -38,8 +38,8 @@ void main() {
   testWidgets("the app's own link opener throwing is reported", (tester) async {
     final errors = <A2UIError>[];
     final host = testHost(errors: errors, open: (_) => throw StateError('no browser'));
-    await showReplies(tester, host, {
-      'm': a2uiReply([createSurface(_openUrlButton)]),
+    await showDocuments(tester, host, {
+      'm': a2uiDocument([createSurface(_openUrlButton)]),
     });
 
     await _tap(tester, 'Open');
@@ -87,7 +87,7 @@ void main() {
     final surface = await _pumpPlan(tester);
 
     surface.host.receive([
-      replyMessage(TestSurface.messageId, a2uiReply([_plan, deleteSurface()], isStreaming: true)),
+      replyMessage(TestSurface.messageId, a2uiDocument([_plan, deleteSurface()], isStreaming: true)),
     ]);
     await _tap(tester, 'Update the plan');
 
@@ -102,7 +102,7 @@ void main() {
     surface.host.receive([
       replyMessage(
         TestSurface.messageId,
-        a2uiReply([
+        a2uiDocument([
           createSurface(const [], surfaceId: 'first'),
           _plan,
         ], isStreaming: true),

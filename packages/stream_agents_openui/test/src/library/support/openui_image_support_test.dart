@@ -55,27 +55,4 @@ void main() {
       expect(widths(tester, BoxFit.cover), [2048]);
     });
   });
-
-  group('the text of a number in an EntityList', () {
-    // Shows an EntityList whose one row has the number [right] on its right,
-    // from a variable, as only the program's state can put a number there.
-    Future<void> pump(WidgetTester tester, String right) async {
-      await pumpReply(tester, '\$n = $right\nroot = Card([EntityList([{left: "L", right: \$n}])])');
-    }
-
-    testWidgets('prints a whole number in full without a decimal point', (tester) async {
-      await pump(tester, '42');
-      expect(find.text('42'), findsOneWidget);
-
-      await pump(tester, '1e20');
-      expect(find.text('100000000000000000000'), findsOneWidget);
-    });
-
-    testWidgets('does not clamp a number beyond the integer range', (tester) async {
-      await pump(tester, '1e300');
-
-      expect(find.text('9223372036854775807'), findsNothing);
-      expect(find.text('1e+300'), findsOneWidget);
-    });
-  });
 }

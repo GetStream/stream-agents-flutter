@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../openui_test_reply.dart';
 import '../openui_program_test_support.dart';
-import 'openui_component_value_test_support.dart';
 
 void main() {
   void evaluatesTo(String expression, Object? expected, {String statements = ''}) {

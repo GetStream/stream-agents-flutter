@@ -76,53 +76,34 @@ Future<ScopeProbe> pumpPlan(WidgetTester tester, Set<String> types) async {
   return probe;
 }
 
-// A reply's A2UI of [messages], one per line.
-AIUIPart a2uiReply(List<String> messages, {bool isStreaming = false}) {
-  return AIUIPart(
-    format: AIUIFormat.a2ui,
-    version: A2UIRenderer.version,
-    isStreaming: isStreaming,
-    content: messages.join('\n'),
-  );
-}
+// The message that creates surface [surfaceId], whose root shows [text].
+String textSurface(String surfaceId, String text) => createSurface([
+  {'id': 'root', 'component': 'Text', 'text': text},
+], surfaceId: surfaceId);
+
+// A root column that lists one text [count] times.
+List<Map<String, Object?>> listing(int count) => [
+  {'id': 'root', 'component': 'Column', 'children': List.filled(count, 'text')},
+  {'id': 'text', 'component': 'Text', 'text': 'x'},
+];
 
 // The agent's message [id] whose UI is [document].
 AIMessage replyMessage(String id, AIUIPart document) {
   return AIMessage(id: id, role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]);
 }
 
-// Shows [replies], by message id, through [host], one below the other, as a
-// conversation does.
-Future<void> showReplies(WidgetTester tester, AIUIHost host, Map<String, AIUIPart> replies) async {
-  host.receive([for (final MapEntry(:key, :value) in replies.entries) replyMessage(key, value)]);
+// Shows the replies of [documents], by message id, through [host], one below
+// the other, as a conversation does.
+Future<void> showDocuments(WidgetTester tester, AIUIHost host, Map<String, AIUIPart> documents) async {
+  host.receive([for (final MapEntry(:key, :value) in documents.entries) replyMessage(key, value)]);
   await tester.pumpWidget(
     surfaceApp(
       Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final MapEntry(:key, :value) in replies.entries) AIUIView(host: host, document: value, messageId: key),
+          for (final MapEntry(:key, :value) in documents.entries) AIUIView(host: host, document: value, messageId: key),
         ],
       ),
     ),
   );
-}
-
-// A host of one [A2UIRenderer] whose problems go to [errors], disposed when
-// the test ends.
-AIUIHost testHost({
-  List<A2UIError>? errors,
-  String catalogId = A2UIRenderer.defaultCatalogId,
-  A2UIErrorHandler? onError,
-  Set<String> linkSchemes = AIUIHost.defaultLinkSchemes,
-  AIUILinkOpener? open,
-  List<AIUIAction>? actions,
-}) {
-  final host = AIUIHost(
-    renderers: [A2UIRenderer(catalogId: catalogId, onError: onError ?? (error, _) => errors?.add(error))],
-    linkSchemes: linkSchemes,
-    open: open ?? (_) {},
-    send: (action) async => actions?.add(action),
-  );
-  addTearDown(host.dispose);
-  return host;
 }

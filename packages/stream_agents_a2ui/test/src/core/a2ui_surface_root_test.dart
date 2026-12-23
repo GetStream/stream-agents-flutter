@@ -62,12 +62,12 @@ void main() {
 
   testWidgets('a surface whose messages change, rather than grow, shows nothing of before', (tester) async {
     final host = testHost();
-    await showReplies(tester, host, {
-      'm': a2uiReply([createSurface(planComponents, data: planData)], isStreaming: true),
+    await showDocuments(tester, host, {
+      'm': a2uiDocument([createSurface(planComponents, data: planData)], isStreaming: true),
     });
 
-    await showReplies(tester, host, {
-      'm': a2uiReply([createSurface(const [])], isStreaming: true),
+    await showDocuments(tester, host, {
+      'm': a2uiDocument([createSurface(const [])], isStreaming: true),
     });
 
     expect(find.text('A weekend in Ohrid'), findsNothing);

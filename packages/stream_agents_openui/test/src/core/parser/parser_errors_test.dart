@@ -14,7 +14,7 @@ void main() {
       },
       required: const ['title'],
     );
-    return (await pumpReply(tester, program, components: [panel])).errors;
+    return (await pumpReply(tester, program, components: [panel, ProbeComponent('zeta', const {})])).errors;
   }
 
   testWidgets('a missing argument is reported in full, with the signature as a hint', (tester) async {
@@ -57,7 +57,7 @@ void main() {
     expect(error.hint, startsWith(prefix));
     expect(
       error.hint!.substring(prefix.length).split(', '),
-      unorderedEquals([...OpenUILibrary.chat.types, 'Panel']),
+      unorderedEquals([...OpenUILibrary.chat.types, 'Panel', 'Zeta']),
     );
   });
 

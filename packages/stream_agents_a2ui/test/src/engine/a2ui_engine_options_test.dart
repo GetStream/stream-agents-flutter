@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
@@ -8,29 +6,6 @@ import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
-  testWidgets("a surface naming the renderer's catalog id shows its components", (tester) async {
-    final message = jsonEncode({
-      'version': '1.0',
-      'createSurface': {
-        'surfaceId': 's',
-        'catalogId': 'acme:catalog',
-        'components': [
-          {'id': 'root', 'component': 'Text', 'text': 'Hello'},
-        ],
-      },
-    });
-
-    await pumpReplies(
-      tester,
-      [
-        HarnessReply('m1', a2uiDocument([message])),
-      ],
-      renderer: (onError) => A2UIRenderer(catalogId: 'acme:catalog', onError: onError),
-    );
-
-    expect(find.text('Hello'), findsOneWidget);
-  });
-
   testWidgets("a reply's components are drawn by the renderer's catalog", (tester) async {
     final catalog = A2UICatalog.basic.replacing('Text', (context, scope) => Text('Drawn: ${scope.string('text')}'));
 

@@ -4,7 +4,7 @@ import 'package:stream_agents_openui/stream_agents_openui.dart';
 
 import '../../openui_test_reply.dart';
 import '../openui_program_test_support.dart';
-import 'app_component_lines.dart';
+import 'instructions_test_support.dart';
 
 // How the chat and standard libraries describe their own components, to the
 // agent and to the programs it writes.
@@ -83,32 +83,16 @@ void main() {
     });
   }
 
-  for (final (name, library, root) in [
-    ('chat', OpenUILibrary.chat, 'Card'),
-    ('standard', OpenUILibrary.standard, 'Stack'),
-  ]) {
-    testWidgets('a $name program without a root statement shows its first $root', (tester) async {
-      final reply = await pumpReply(
-        tester,
-        'other = TextContent("other")\nbody = $root([TextContent("body")])',
-        library: library,
-      );
-
-      expect(find.text('body', findRichText: true), findsOneWidget);
-      expect(find.text('other', findRichText: true), findsNothing);
-      expect(reply.errors.single.code, OpenUIErrorCode.noRoot);
-    });
-  }
-
-  testWidgets('a component the library does not have is reported with the ones it has', (tester) async {
+  testWidgets('a standard program without a root statement shows its first Stack', (tester) async {
     final reply = await pumpReply(
       tester,
-      'root = Card([Nope()])',
-      components: [ProbeComponent('zeta', const {}), ProbeComponent('alpha', const {})],
+      'other = TextContent("other")\nbody = Stack([TextContent("body")])',
+      library: OpenUILibrary.standard,
     );
 
-    final available = reply.errors.single.message.split('Available components: ').last.split(', ');
-    expect(available, unorderedEquals([...OpenUILibrary.chat.types, 'Zeta', 'Alpha']));
+    expect(find.text('body', findRichText: true), findsOneWidget);
+    expect(find.text('other', findRichText: true), findsNothing);
+    expect(reply.errors.single.code, OpenUIErrorCode.noRoot);
   });
 
   testWidgets('the components available are listed each before the ones only it takes', (tester) async {

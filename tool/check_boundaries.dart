@@ -338,10 +338,9 @@ List<String> _checkRenderer({
     final nonPublic = RegExp(r'^package:[^/]+/(src/|internal\.dart$)');
     for (final MapEntry(key: path, value: uris) in _directives(root, 'test/').entries) {
       for (final uri in uris) {
-        final resolved = Uri.parse(path).resolveUri(Uri.parse(uri)).normalizePath().toString();
-        if (nonPublic.hasMatch(resolved) ||
-            resolved.startsWith('file:') ||
-            !uri.contains(':') && !resolved.startsWith('test/')) {
+        if (nonPublic.hasMatch(uri) ||
+            uri.startsWith('file:') ||
+            _leavesDir(path, uri, ['test/'])) {
           violations.add('[$packageName test reaches past the public API] $path: $uri');
         }
       }

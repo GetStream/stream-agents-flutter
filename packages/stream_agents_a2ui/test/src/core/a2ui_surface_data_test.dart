@@ -8,22 +8,6 @@ import 'a2ui_test_surfaces.dart';
 // A surface's data model, as its components read and write it and as an
 // action of a surface that asks for it carries it.
 void main() {
-  testWidgets('an action of a surface that asks for its data model carries all of it', (tester) async {
-    final surface = await _pumpSending(tester, data: {'title': 'Ohrid'});
-
-    await _book(tester);
-
-    expect(surface.actions.single.payload['dataModel'], {'title': 'Ohrid'});
-  });
-
-  testWidgets("an action of a surface that doesn't ask for its data model carries none", (tester) async {
-    final surface = await pumpSurface(tester, components: _bookButton, data: {'title': 'Ohrid'});
-
-    await _book(tester);
-
-    expect(surface.actions.single.payload, isNot(contains('dataModel')));
-  });
-
   testWidgets('a component bound to a path shows the value there', (tester) async {
     await pumpSurface(
       tester,
@@ -61,15 +45,6 @@ void main() {
 
     final pace = (surface.actions.single.payload['dataModel']! as Map<String, Object?>)['pace']! as List<Object?>;
     expect(() => pace.add('packed'), throwsUnsupportedError);
-  });
-
-  testWidgets('what a person enters is in the data model an action carries', (tester) async {
-    final surface = await _pumpSending(tester, data: {'title': 'Ohrid'}, field: '/title');
-
-    await tester.enterText(find.byType(EditableText), 'Struga');
-    await _book(tester);
-
-    expect(surface.actions.single.payload['dataModel'], {'title': 'Struga'});
   });
 
   testWidgets('writing null removes the value', (tester) async {

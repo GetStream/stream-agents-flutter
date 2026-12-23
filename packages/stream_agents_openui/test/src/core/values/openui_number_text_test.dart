@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../openui_program_test_support.dart';
-import '../runtime/openui_component_value_test_support.dart';
 
 void main() {
   group('a number joined to text', () {

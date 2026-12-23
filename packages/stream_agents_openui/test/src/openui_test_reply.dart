@@ -50,8 +50,10 @@ final class TestReply {
   // The reply's OpenUI as it stands.
   AIUIPart get document => _document.value!;
 
-  // The reply's view, for a test that shows it in a tree of its own.
-  AIUIView view() => AIUIView(host: host, document: document, messageId: messageId);
+  // Shows the reply again, in the tree [wrap] builds around its view.
+  Future<void> showIn(Widget Function(Widget view) wrap) {
+    return _tester.pumpWidget(wrap(AIUIView(host: host, document: document, messageId: messageId)));
+  }
 
   // Shows the reply with [program] in place of its program, and pumps once.
   Future<void> update(String program, {bool? isStreaming}) async {

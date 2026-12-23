@@ -1,22 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
-// A reply's A2UI document of [messages], one per line.
-AIUIPart a2uiDocument(List<String> messages, {bool isStreaming = false}) {
-  return AIUIPart(
-    format: AIUIFormat.a2ui,
-    version: A2UIRenderer.version,
-    isStreaming: isStreaming,
-    content: messages.join('\n'),
-  );
-}
+import '../a2ui_test_app.dart';
 
-// A button `go` saying [text], whose action names [event].
+// A button `root` saying [text], whose action names [event].
 List<Map<String, Object?>> buttonSaying(
   String text, {
   String event = 'book',
@@ -118,28 +111,6 @@ final class HarnessTool extends HarnessHostTool {
   }
 }
 
-// A conversation's host with one A2UI [renderer], the app's [components] and
-// [tools], which sends actions with [send] and opens links with [open].
-AIUIHost testHost({
-  required A2UIRenderer renderer,
-  List<AIUIComponent<Object?>> components = const [],
-  List<HarnessHostTool> tools = const [],
-  required AIUIActionSender send,
-  AIUILinkOpener? open,
-}) {
-  return AIUIHost(
-    renderers: [renderer],
-    components: components,
-    tools: [for (final tool in tools) tool.agentTool],
-    readOnlyTools: {
-      for (final tool in tools)
-        if (tool.isReadOnly) tool.name,
-    },
-    open: open ?? (_) {},
-    send: send,
-  );
-}
-
 // What a conversation's host got from the replies' UI.
 final class ReplyHarness {
   ReplyHarness(this.host);
@@ -168,13 +139,16 @@ Future<ReplyHarness> pumpReplies(
   void onError(A2UIError error, String messageId) => harness.errors.add((error, messageId));
   final host = testHost(
     renderer: renderer?.call(onError) ?? A2UIRenderer(onError: onError),
-    tools: tools,
     components: components,
+    tools: [for (final tool in tools) tool.agentTool],
+    readOnlyTools: {
+      for (final tool in tools)
+        if (tool.isReadOnly) tool.name,
+    },
     send: (action) async => harness.actions.add(action),
     open: (url) => harness.links.add(url),
   );
   harness = ReplyHarness(host);
-  addTearDown(host.dispose);
   await showReplies(tester, harness, replies);
   return harness;
 }
@@ -209,4 +183,40 @@ Future<void> showReplies(WidgetTester tester, ReplyHarness harness, List<Harness
     ),
   );
   await tester.pump();
+}
+
+// Captures what reaches [FlutterError.onError] and what debug builds print,
+// until the test calls [Reports.stop], which it does before it checks them, so
+// a failing check isn't captured too.
+Reports captureReports() {
+  final reports = Reports._(FlutterError.onError, debugPrint);
+  FlutterError.onError = (details) {
+    reports.exceptions.add(details.exception);
+    reports.messages.add(details.exceptionAsString());
+  };
+  debugPrint = (message, {wrapWidth}) {
+    if (message != null) reports.messages.add(message);
+  };
+  addTearDown(reports.stop);
+  return reports;
+}
+
+final class Reports {
+  Reports._(this._onError, this._debugPrint);
+
+  final FlutterExceptionHandler? _onError;
+  final DebugPrintCallback _debugPrint;
+  final exceptions = <Object>[];
+  final messages = <String>[];
+
+  // Stops capturing and returns the messages that contain [text], or all of
+  // them.
+  List<String> stop({String text = ''}) {
+    FlutterError.onError = _onError;
+    debugPrint = _debugPrint;
+    return [
+      for (final message in messages)
+        if (message.contains(text)) message,
+    ];
+  }
 }

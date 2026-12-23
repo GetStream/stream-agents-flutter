@@ -7,7 +7,6 @@ import 'package:stream_agents_openui/stream_agents_openui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../../openui_test_reply.dart';
-import 'app_component_lines.dart';
 import 'instructions_test_support.dart';
 
 // The instructions the Stream agent backend gives its model for the trip

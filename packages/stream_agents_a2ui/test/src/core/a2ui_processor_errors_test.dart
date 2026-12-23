@@ -20,12 +20,12 @@ void main() {
   testWidgets("a problem is reported again once the reply's messages change rather than grow", (tester) async {
     final errors = <A2UIError>[];
     final host = testHost(errors: errors);
-    await showReplies(tester, host, {
-      'm': a2uiReply([createSurface(const [], surfaceId: 'a'), _updateMissing('missing')], isStreaming: true),
+    await showDocuments(tester, host, {
+      'm': a2uiDocument([createSurface(const [], surfaceId: 'a'), _updateMissing('missing')], isStreaming: true),
     });
 
-    await showReplies(tester, host, {
-      'm': a2uiReply([createSurface(const [], surfaceId: 'b'), _updateMissing('missing')], isStreaming: true),
+    await showDocuments(tester, host, {
+      'm': a2uiDocument([createSurface(const [], surfaceId: 'b'), _updateMissing('missing')], isStreaming: true),
     });
 
     expect(errors, hasLength(2));
@@ -34,12 +34,12 @@ void main() {
   testWidgets("a component's problem isn't reported while the reply's messages are applied", (tester) async {
     final errors = <A2UIError>[];
     final host = testHost(errors: errors);
-    await showReplies(tester, host, {
-      'm': a2uiReply([createSurface(const [])], isStreaming: true),
+    await showDocuments(tester, host, {
+      'm': a2uiDocument([createSurface(const [])], isStreaming: true),
     });
 
     host.receive([
-      replyMessage('m', a2uiReply([createSurface(const []), _tripMap], isStreaming: true)),
+      replyMessage('m', a2uiDocument([createSurface(const []), _tripMap], isStreaming: true)),
     ]);
 
     expect(errors, isEmpty);
@@ -60,13 +60,13 @@ void main() {
   testWidgets("a component's problem found after the reply is removed isn't reported", (tester) async {
     final errors = <A2UIError>[];
     final host = testHost(errors: errors);
-    await showReplies(tester, host, {
-      'm': a2uiReply([createSurface(const [])], isStreaming: true),
+    await showDocuments(tester, host, {
+      'm': a2uiDocument([createSurface(const [])], isStreaming: true),
     });
 
     host
       ..receive([
-        replyMessage('m', a2uiReply([createSurface(const []), _tripMap], isStreaming: true)),
+        replyMessage('m', a2uiDocument([createSurface(const []), _tripMap], isStreaming: true)),
       ])
       ..receive([]);
     await tester.pump();
@@ -77,16 +77,16 @@ void main() {
   testWidgets("a component's problem found before the reply's messages change isn't reported", (tester) async {
     final errors = <A2UIError>[];
     final host = testHost(errors: errors);
-    await showReplies(tester, host, {
-      'm': a2uiReply([createSurface(const [])], isStreaming: true),
+    await showDocuments(tester, host, {
+      'm': a2uiDocument([createSurface(const [])], isStreaming: true),
     });
 
     host
       ..receive([
-        replyMessage('m', a2uiReply([createSurface(const []), _tripMap], isStreaming: true)),
+        replyMessage('m', a2uiDocument([createSurface(const []), _tripMap], isStreaming: true)),
       ])
       ..receive([
-        replyMessage('m', a2uiReply([createSurface(const [], surfaceId: 'other')], isStreaming: true)),
+        replyMessage('m', a2uiDocument([createSurface(const [], surfaceId: 'other')], isStreaming: true)),
       ]);
     await tester.pump();
 

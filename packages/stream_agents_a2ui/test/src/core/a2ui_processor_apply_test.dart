@@ -99,12 +99,6 @@ void main() {
     expect(surface.errors.single.path, '');
   });
 
-  testWidgets('a message whose version is spelled v1.0 applies', (tester) async {
-    await pumpSurface(tester, messages: [_titled('plan', version: 'v1.0')]);
-
-    expect(find.text('plan'), findsOneWidget);
-  });
-
   testWidgets('the messages of a batch with spelled versions apply', (tester) async {
     await pumpSurface(
       tester,
@@ -152,12 +146,6 @@ void main() {
     expect(surface.errors.single.code, A2UIErrorCode.catalogNotFound);
     expect(surface.errors.single.surfaceId, 'plan');
     expect(find.text('plan'), findsNothing);
-  });
-
-  testWidgets('a surface naming the basic catalog is created', (tester) async {
-    await pumpSurface(tester, messages: [_titled('plan', catalogId: A2UIRenderer.basicCatalogId)]);
-
-    expect(find.text('plan'), findsOneWidget);
   });
 
   testWidgets('messages keep applying after one that is reported', (tester) async {

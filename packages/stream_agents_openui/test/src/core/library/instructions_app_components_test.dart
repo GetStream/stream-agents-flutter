@@ -3,7 +3,6 @@ import 'package:stream_agents_openui/stream_agents_openui.dart';
 
 import '../../openui_test_reply.dart';
 import '../openui_program_test_support.dart';
-import 'app_component_lines.dart';
 import 'instructions_test_support.dart';
 
 // Where the agent's model is told an app's components go.

@@ -7,7 +7,7 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../../openui_test_reply.dart';
 import '../openui_program_test_support.dart';
-import 'app_component_lines.dart';
+import 'instructions_test_support.dart';
 
 // Which of an app's components the agent can place, and where the
 // instructions tell it of them.

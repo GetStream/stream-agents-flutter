@@ -33,13 +33,13 @@ void main() {
   });
 
   testWidgets('a surface that grows past the component limit is hidden', (tester) async {
-    await _receive(tester, [createSurface(_text('Ohrid'))], [updateComponents(_listing(5000))]);
+    await _receive(tester, [createSurface(_text('Ohrid'))], [updateComponents(listing(5000))]);
 
     expect(find.byType(Text), findsNothing);
   });
 
   testWidgets('a surface that comes back under the component limit shows', (tester) async {
-    await _receive(tester, [createSurface(_listing(5000))], [updateComponents(_text('Ohrid'))]);
+    await _receive(tester, [createSurface(listing(5000))], [updateComponents(_text('Ohrid'))]);
 
     expect(find.text('Ohrid'), findsOneWidget);
   });
@@ -49,19 +49,13 @@ void main() {
 // building its view again.
 Future<void> _receive(WidgetTester tester, List<String> shown, List<String> added) async {
   final host = testHost(errors: <A2UIError>[]);
-  await showReplies(tester, host, {'m': a2uiReply(shown, isStreaming: true)});
+  await showDocuments(tester, host, {'m': a2uiDocument(shown, isStreaming: true)});
   host.receive([
-    replyMessage('m', a2uiReply([...shown, ...added], isStreaming: true)),
+    replyMessage('m', a2uiDocument([...shown, ...added], isStreaming: true)),
   ]);
   await tester.pump();
 }
 
 List<Map<String, Object?>> _text(String text) => [
   {'id': 'root', 'component': 'Text', 'text': text},
-];
-
-// A root column that lists one text [count] times.
-List<Map<String, Object?>> _listing(int count) => [
-  {'id': 'root', 'component': 'Column', 'children': List.filled(count, 'text')},
-  {'id': 'text', 'component': 'Text', 'text': 'x'},
 ];

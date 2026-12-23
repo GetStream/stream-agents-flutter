@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../openui_program_test_support.dart';
-import 'app_component_lines.dart';
+import 'instructions_test_support.dart';
 
 // The line the instructions teach an app component with: its name, its
 // parameters with their types, and what it is for.

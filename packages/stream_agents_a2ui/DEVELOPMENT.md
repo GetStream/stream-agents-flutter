@@ -85,7 +85,6 @@ The public API and the prompt match the Agent SDKs on the other platforms:
 - Golden tests removed: `test/src/a2ui_components_golden_test.dart`, `a2ui_inputs_golden_test.dart`,
   `a2ui_media_golden_test.dart`, `test/src/goldens/`, `test/flutter_test_config.dart` and `dart_test.yaml` (its only tag
   was `golden`). No package of this SDK has golden tests yet.
-- Lint fixes only: the remaining test files.
 
 ## Stream's design system
 

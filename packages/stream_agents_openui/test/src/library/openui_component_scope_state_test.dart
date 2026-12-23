@@ -105,9 +105,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
 
     captured.stateField('n').set('later');
-    await tester.pumpWidget(
-      testApp(reply.view()),
-    );
+    await reply.showIn(testApp);
     await tester.tap(find.text('Go'));
     await tester.pump();
 

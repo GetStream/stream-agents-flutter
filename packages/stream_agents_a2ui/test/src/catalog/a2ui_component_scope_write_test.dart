@@ -38,7 +38,9 @@ void main() {
     final (:surface, :scope) = await _pumpScope(tester, {'value': 'Ada'}, withSend: true);
 
     scope().write('value', 'Grace');
+    await tester.pump();
 
+    expect(scope().value('value'), 'Ada');
     expect(await sentDataModel(tester, surface), isEmpty);
   });
 

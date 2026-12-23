@@ -7,8 +7,8 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import 'openui_test_reply.dart';
 
-// The example app's gallery shows these programs (test/fixtures/README.md), so each must read without a
-// problem and draw.
+// The example app's gallery shows these programs (test/fixtures/README.md), so
+// each must read without a problem and draw.
 void main() {
   const chartTypes = [
     'BarChart',

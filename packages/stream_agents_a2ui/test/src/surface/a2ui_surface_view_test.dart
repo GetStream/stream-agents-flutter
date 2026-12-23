@@ -28,30 +28,6 @@ void main() {
     expect(color(), StreamTheme.dark().colorScheme.textPrimary);
   });
 
-  testWidgets('a surface shows nothing before its root arrives', (tester) async {
-    await pumpSurface(
-      tester,
-      components: [
-        {'id': 'title', 'component': 'Text', 'text': 'Ohrid'},
-      ],
-    );
-
-    expect(find.text('Ohrid'), findsNothing);
-  });
-
-  testWidgets('a surface shows its root once it arrives', (tester) async {
-    final surface = await pumpSurface(tester, components: const [], isStreaming: true);
-
-    await surface.apply([
-      updateComponents([
-        {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
-      ]),
-    ]);
-    await tester.pump();
-
-    expect(find.text('Ohrid'), findsOneWidget);
-  });
-
   testWidgets('a component of a type the agent made up shows nothing', (tester) async {
     await pumpSurface(
       tester,
@@ -106,17 +82,6 @@ void main() {
     expect(find.ancestor(of: find.text('replaced'), matching: find.byType(AIUIEntrance)), findsOneWidget);
   });
 
-  testWidgets('without a theme, text takes the primary text color of the Stream theme', (tester) async {
-    await pumpSurface(
-      tester,
-      components: [
-        {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
-      ],
-    );
-
-    expect(_colorOf(tester, 'Ohrid'), StreamTheme.light().colorScheme.textPrimary);
-  });
-
   testWidgets('without a theme, a dark Stream theme gives dark colors', (tester) async {
     await pumpSurface(
       tester,
@@ -127,18 +92,6 @@ void main() {
     );
 
     expect(_colorOf(tester, 'Ohrid'), StreamTheme.dark().colorScheme.textPrimary);
-  });
-
-  testWidgets("a given theme's values are used instead of the Stream theme's", (tester) async {
-    await pumpSurface(
-      tester,
-      components: [
-        {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
-      ],
-      theme: const A2UIThemeData(text: Color(0xFF123456)),
-    );
-
-    expect(_colorOf(tester, 'Ohrid'), const Color(0xFF123456));
   });
 
   testWidgets("a given theme's unset values follow a dark Stream theme", (tester) async {
@@ -227,20 +180,6 @@ void main() {
     await tester.pump();
 
     expect(find.byType(Text), findsNothing);
-  });
-
-  testWidgets('a deleted surface shows nothing', (tester) async {
-    final surface = await pumpSurface(
-      tester,
-      components: [
-        {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
-      ],
-    );
-
-    await surface.apply([deleteSurface()]);
-    await tester.pump();
-
-    expect(find.text('Ohrid'), findsNothing);
   });
 }
 

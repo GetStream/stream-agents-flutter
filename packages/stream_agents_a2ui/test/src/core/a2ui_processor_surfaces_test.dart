@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../a2ui_test_app.dart';
+import 'a2ui_test_surfaces.dart';
 
 void main() {
   testWidgets("a reply's surfaces show in the order they were created", (tester) async {
-    await pumpSurface(tester, messages: [_titled('b', 'Struga'), _titled('a', 'Ohrid')]);
+    await pumpSurface(tester, messages: [textSurface('b', 'Struga'), textSurface('a', 'Ohrid')]);
 
     expect(tester.getTopLeft(find.text('Struga')).dy, lessThan(tester.getTopLeft(find.text('Ohrid')).dy));
   });
 
   testWidgets('a deleteSurface message removes the surface', (tester) async {
-    final surface = await pumpSurface(tester, messages: [_titled('plan', 'Ohrid')], isStreaming: true);
+    final surface = await pumpSurface(tester, messages: [textSurface('plan', 'Ohrid')], isStreaming: true);
 
     await surface.apply([deleteSurface(surfaceId: 'plan')]);
 
@@ -19,9 +20,9 @@ void main() {
   });
 
   testWidgets('a surface deleted and created again under its id shows the new one', (tester) async {
-    final surface = await pumpSurface(tester, messages: [_titled('plan', 'Ohrid')], isStreaming: true);
+    final surface = await pumpSurface(tester, messages: [textSurface('plan', 'Ohrid')], isStreaming: true);
 
-    await surface.apply([deleteSurface(surfaceId: 'plan'), _titled('plan', 'Struga')]);
+    await surface.apply([deleteSurface(surfaceId: 'plan'), textSurface('plan', 'Struga')]);
 
     expect(find.text('Ohrid'), findsNothing);
     expect(find.text('Struga'), findsOneWidget);
@@ -44,7 +45,3 @@ void main() {
     expect(find.text('ada@example.com'), findsNothing);
   });
 }
-
-String _titled(String surfaceId, String title) => createSurface([
-  {'id': 'root', 'component': 'Text', 'text': title},
-], surfaceId: surfaceId);

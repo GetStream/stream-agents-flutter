@@ -290,13 +290,6 @@ void main() {
     final values = [for (var i = 1; i <= 12; i++) '$i'].join(', ');
     final pie = 'root = Card([PieChart([$labels], [$values])])';
 
-    testWidgets('names an unnamed slice and its overflow in English', (tester) async {
-      await pumpReply(tester, pie);
-
-      expect(find.text('Slice 1'), findsOneWidget);
-      expect(find.text('+3 more'), findsOneWidget);
-    });
-
     testWidgets("names an unnamed slice and its overflow in the translations' words", (tester) async {
       await pumpReply(tester, pie, translations: const _German());
 

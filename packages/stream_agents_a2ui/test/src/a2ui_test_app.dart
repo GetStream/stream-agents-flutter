@@ -29,6 +29,9 @@ final class TestSurface {
   // The reply's view, for a test that shows it in a tree of its own.
   AIUIView view() => AIUIView(host: host, document: document, messageId: messageId);
 
+  // Whether the reply shows its surfaces, rather than its text.
+  bool get canShow => _tester.widget<AIUIView>(find.byType(AIUIView)).canShow;
+
   // Adds [messages] to the reply's A2UI and shows it again.
   Future<void> apply(List<String> messages, {bool? isStreaming}) async {
     _messages.addAll(messages);
@@ -38,17 +41,47 @@ final class TestSurface {
   }
 
   void _receive() {
-    final document = AIUIPart(
-      format: AIUIFormat.a2ui,
-      version: A2UIRenderer.version,
-      isStreaming: _isStreaming,
-      content: _messages.join('\n'),
-    );
+    final document = a2uiDocument(_messages, isStreaming: _isStreaming);
     host.receive([
       AIMessage(id: messageId, role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document)]),
     ]);
     _document.value = document;
   }
+}
+
+// A reply's A2UI document of [messages], one per line.
+AIUIPart a2uiDocument(List<String> messages, {bool isStreaming = false}) {
+  return AIUIPart(
+    format: AIUIFormat.a2ui,
+    version: A2UIRenderer.version,
+    isStreaming: isStreaming,
+    content: messages.join('\n'),
+  );
+}
+
+// A host of [renderer], or of one whose problems go to [errors], disposed when
+// the test ends.
+AIUIHost testHost({
+  A2UIRenderer? renderer,
+  List<A2UIError>? errors,
+  List<AIUIComponent<Object?>> components = const [],
+  List<AgentTool> tools = const [],
+  Set<String> readOnlyTools = const {},
+  Set<String> linkSchemes = AIUIHost.defaultLinkSchemes,
+  AIUILinkOpener? open,
+  AIUIActionSender? send,
+}) {
+  final host = AIUIHost(
+    renderers: [renderer ?? A2UIRenderer(onError: (error, _) => errors?.add(error))],
+    components: components,
+    tools: tools,
+    readOnlyTools: readOnlyTools,
+    linkSchemes: linkSchemes,
+    open: open ?? (_) {},
+    send: send ?? (_) async {},
+  );
+  addTearDown(host.dispose);
+  return host;
 }
 
 // Shows the reply of [messages], or the surface `s` of [components] and
@@ -76,22 +109,19 @@ Future<TestSurface> pumpSurface(
   A2UITranslations? translations,
 }) async {
   late final TestSurface surface;
-  final host = AIUIHost(
-    renderers: [
-      A2UIRenderer(
-        catalog: catalog,
-        theme: theme,
-        mediaUrl: mediaUrl,
-        onError: (error, _) => surface.errors.add(error),
-      ),
-    ],
+  final host = testHost(
+    renderer: A2UIRenderer(
+      catalog: catalog,
+      theme: theme,
+      mediaUrl: mediaUrl,
+      onError: (error, _) => surface.errors.add(error),
+    ),
     components: appComponents,
     tools: tools,
     readOnlyTools: readOnlyTools,
     open: (url) => surface.links.add(url),
     send: (action) async => surface.actions.add(action),
   );
-  addTearDown(host.dispose);
   surface = TestSurface._(tester, host, [
     ...messages ?? [createSurface(components, data: data)],
   ], isStreaming).._receive();

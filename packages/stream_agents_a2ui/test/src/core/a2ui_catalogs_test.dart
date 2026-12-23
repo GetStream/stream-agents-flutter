@@ -58,9 +58,9 @@ void main() {
   });
 
   testWidgets("one renderer serves several replies' surfaces", (tester) async {
-    await showReplies(tester, testHost(), {
-      'first': a2uiReply([_text('Ohrid', catalogId: A2UIRenderer.defaultCatalogId)]),
-      'second': a2uiReply([_text('Struga', catalogId: A2UIRenderer.defaultCatalogId)]),
+    await showDocuments(tester, testHost(), {
+      'first': a2uiDocument([_text('Ohrid', catalogId: A2UIRenderer.defaultCatalogId)]),
+      'second': a2uiDocument([_text('Struga', catalogId: A2UIRenderer.defaultCatalogId)]),
     });
 
     expect(find.text('Ohrid'), findsOneWidget);
@@ -80,8 +80,11 @@ Future<List<A2UIError>> _pumpText(
   String rendererCatalogId = A2UIRenderer.defaultCatalogId,
 }) async {
   final errors = <A2UIError>[];
-  await showReplies(tester, testHost(errors: errors, catalogId: rendererCatalogId), {
-    'm': a2uiReply([_text('Ohrid', catalogId: catalogId)]),
+  final host = testHost(
+    renderer: A2UIRenderer(catalogId: rendererCatalogId, onError: (error, _) => errors.add(error)),
+  );
+  await showDocuments(tester, host, {
+    'm': a2uiDocument([_text('Ohrid', catalogId: catalogId)]),
   });
   return errors;
 }

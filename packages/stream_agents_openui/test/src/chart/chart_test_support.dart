@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../openui_test_reply.dart';
 
@@ -27,14 +26,7 @@ Color legendSwatch(WidgetTester tester, String name) {
 
 // Shows [reply]'s UI again, inside what [wrap] puts around it.
 Future<void> showAgain(WidgetTester tester, TestReply reply, Widget Function(Widget view) wrap) async {
-  await tester.pumpWidget(
-    testApp(
-      Align(
-        alignment: Alignment.topLeft,
-        child: wrap(AIUIView(host: reply.host, document: reply.document, messageId: TestReply.messageId)),
-      ),
-    ),
-  );
+  await reply.showIn((view) => testApp(Align(alignment: Alignment.topLeft, child: wrap(view))));
   await tester.pump();
 }
 

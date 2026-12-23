@@ -158,6 +158,7 @@ void main() {
           'combo': {'anything': true},
         },
       ),
+      ('a value of another type in a slot for several types', 'AnyBox(true)', {'combo': true}),
       (
         'any items of a list without an item schema',
         'ListBox([1, "a", true])',

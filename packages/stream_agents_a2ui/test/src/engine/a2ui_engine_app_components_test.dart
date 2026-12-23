@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
@@ -144,7 +144,7 @@ void main() {
   testWidgets("while the reply streams, a component whose values don't fit shows nothing and isn't reported", (
     tester,
   ) async {
-    final reports = _captureReports();
+    final reports = captureReports();
 
     final harness = await _pumpReply(tester, [
       _placeCard(title: 42),
@@ -167,7 +167,7 @@ void main() {
   });
 
   testWidgets('an error the component throws reading its values is reported to onError', (tester) async {
-    final reports = _captureReports();
+    final reports = captureReports();
 
     final harness = await _pumpReply(tester, [_placeCard()], components: const [_Throwing(inRead: true)]);
     await tester.pump();
@@ -179,7 +179,7 @@ void main() {
   });
 
   testWidgets('an error the component throws building its widget is reported to onError', (tester) async {
-    final reports = _captureReports();
+    final reports = captureReports();
 
     final harness = await _pumpReply(tester, [_placeCard()], components: const [_Throwing(inRead: false)]);
     await tester.pump();
@@ -437,7 +437,7 @@ void main() {
   });
 
   testWidgets('an app component named like a basic one never replaces it', (tester) async {
-    final reports = _captureReports();
+    final reports = captureReports();
     final harness = await _pumpReply(
       tester,
       [
@@ -454,7 +454,7 @@ void main() {
   });
 
   testWidgets('a component left out of the catalog is reported in debug builds, not to onError', (tester) async {
-    final reports = _captureReports();
+    final reports = captureReports();
 
     final harness = await _pumpReply(
       tester,
@@ -559,37 +559,6 @@ String _surface(
 // The agent's `PlaceCard`, the root of its surface.
 Map<String, Object?> _placeCard({Object? title = 'St. Naum', Object? note}) {
   return {'id': 'root', 'component': 'PlaceCard', 'title': title, 'note': ?note};
-}
-
-// What is reported to [FlutterError.onError] and printed in debug builds,
-// until the test calls [_Reports.stop], which it does before it checks them.
-_Reports _captureReports() {
-  final reports = _Reports(FlutterError.onError, debugPrint);
-  FlutterError.onError = (details) => reports.messages.add(details.exceptionAsString());
-  debugPrint = (message, {wrapWidth}) {
-    if (message != null) reports.messages.add(message);
-  };
-  addTearDown(reports.stop);
-  return reports;
-}
-
-final class _Reports {
-  _Reports(this._onError, this._debugPrint);
-
-  final FlutterExceptionHandler? _onError;
-  final DebugPrintCallback _debugPrint;
-  final messages = <String>[];
-
-  // Stops capturing, giving the test framework its handlers back, and
-  // returns the messages that contain [text], or all of them.
-  List<String> stop({String text = ''}) {
-    FlutterError.onError = _onError;
-    debugPrint = _debugPrint;
-    return [
-      for (final message in messages)
-        if (message.contains(text)) message,
-    ];
-  }
 }
 
 // A place: its title, an optional note, and a button that asks about it.

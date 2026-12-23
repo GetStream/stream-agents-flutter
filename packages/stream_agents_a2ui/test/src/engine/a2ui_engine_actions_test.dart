@@ -303,66 +303,6 @@ void main() {
 
     expect(harness.actions, hasLength(2));
   });
-
-  testWidgets("a link a person's tap opens goes to the host", (tester) async {
-    final harness = await _pumpButton(tester, [
-      {
-        'id': 'root',
-        'component': 'Button',
-        'child': 'label',
-        'action': {
-          'functionCall': {
-            '@call': 'openUrl',
-            'args': {'url': 'https://ohrid.example/boat'},
-          },
-        },
-      },
-      {'id': 'label', 'component': 'Text', 'text': 'Boat times'},
-    ]);
-
-    await tester.tap(find.text('Boat times'));
-    await tester.pump();
-
-    expect(harness.links, [Uri.parse('https://ohrid.example/boat')]);
-  });
-
-  testWidgets("an email link a person's tap opens goes to the host", (tester) async {
-    final harness = await _pumpButton(tester, [
-      {
-        'id': 'root',
-        'component': 'Button',
-        'child': 'label',
-        'action': {
-          'functionCall': {
-            '@call': 'openUrl',
-            'args': {'url': 'mailto:boats@ohrid.example'},
-          },
-        },
-      },
-      {'id': 'label', 'component': 'Text', 'text': 'Email the harbour'},
-    ]);
-
-    await tester.tap(find.text('Email the harbour'));
-    await tester.pump();
-
-    expect(harness.links, [Uri.parse('mailto:boats@ohrid.example')]);
-    expect(harness.errors, isEmpty);
-  });
-
-  testWidgets('a link opens only from a tap, not as a surface shows', (tester) async {
-    final harness = await _pumpButton(tester, [
-      {
-        'id': 'root',
-        'component': 'Text',
-        'text': {
-          '@call': 'openUrl',
-          'args': {'url': 'https://ohrid.example/boat'},
-        },
-      },
-    ]);
-
-    expect(harness.links, isEmpty);
-  });
 }
 
 Future<ReplyHarness> _pumpButton(
@@ -375,7 +315,6 @@ Future<ReplyHarness> _pumpButton(
   return pumpReplies(tester, [HarnessReply('m1', document)]);
 }
 
-// A password field and a Sign in button, the field of [variant].
 const _pins = {
   'items': [
     {'pinHint': 'your birth year'},
@@ -417,6 +356,7 @@ List<Map<String, Object?>> _pinList({required String labelPath}) => [
   },
 ];
 
+// A password field and a Sign in button, the field of [variant].
 List<Map<String, Object?>> _signIn({String? variant, Object labelText = 'Sign in'}) => [
   {
     'id': 'root',

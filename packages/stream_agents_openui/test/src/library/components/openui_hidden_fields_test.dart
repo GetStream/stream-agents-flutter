@@ -6,16 +6,8 @@ import '../../openui_test_reply.dart';
 
 final _library = OpenUILibrary.standard;
 
-Future<TestReply> _pump(WidgetTester tester, String program, {bool isStreaming = false, OpenUILibrary? library}) async {
-  final reply = await pumpReply(tester, program, isStreaming: isStreaming, library: library ?? _library);
-  await tester.pump();
-  return reply;
-}
-
-Future<void> _update(WidgetTester tester, TestReply reply, String program, {bool isStreaming = false}) async {
-  await reply.update(program, isStreaming: isStreaming);
-  await tester.pump();
-}
+Future<TestReply> _pump(WidgetTester tester, String program, {bool isStreaming = false, OpenUILibrary? library}) =>
+    pumpReply(tester, program, isStreaming: isStreaming, library: library ?? _library);
 
 const _required = 'FormControl("Email", Input("email", "", "email", {required: true}))';
 const _required2 = 'FormControl("Phone", Input("phone", "", "text", {required: true}))';
@@ -96,7 +88,7 @@ void main() {
       // A default kept while the reply streams would outlast the one it ends with.
       final reply = await _pump(tester, program('free'), isStreaming: true);
 
-      await _update(tester, reply, program('pro'));
+      await reply.update(program('pro'), isStreaming: false);
 
       expect(await sentValue(tester, reply, 'plan', button: 'Go'), 'pro');
     });
@@ -104,7 +96,7 @@ void main() {
     testWidgets('a reply written again drops the rules of what it no longer holds', (tester) async {
       final reply = await _pump(tester, _form(_tabs(_required, 'TextContent("Other")')));
 
-      await _update(tester, reply, _form(_tabs('TextContent("One")', 'TextContent("Other")')));
+      await reply.update(_form(_tabs('TextContent("One")', 'TextContent("Other")')));
       await tester.tap(find.text('Go'));
       await tester.pump();
 

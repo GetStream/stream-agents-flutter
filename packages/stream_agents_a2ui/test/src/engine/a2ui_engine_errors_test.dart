@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,7 +75,7 @@ void main() {
 
   testWidgets('an onError that throws once still gets the problems after it', (tester) async {
     final seen = <A2UIError>[];
-    final reports = _captureReports();
+    final reports = captureReports();
     await pumpReplies(
       tester,
       [
@@ -92,13 +91,13 @@ void main() {
 
     reports.stop();
     expect(seen, hasLength(2));
-    expect(reports.list.single.exception, isA<StateError>());
+    expect(reports.exceptions.single, isA<StateError>());
   });
 
   testWidgets('an onError that throws while a reply applies outside a build stops none of its messages', (
     tester,
   ) async {
-    final reports = _captureReports();
+    final reports = captureReports();
     final first = createSurface(_text);
     final harness = await pumpReplies(
       tester,
@@ -115,7 +114,7 @@ void main() {
 
     reports.stop();
     expect(find.text('Later'), findsOneWidget);
-    expect(reports.list.single.exception, isA<StateError>());
+    expect(reports.exceptions.single, isA<StateError>());
   });
 
   testWidgets('an onError that removes its reply gets no more of its problems', (tester) async {
@@ -129,9 +128,7 @@ void main() {
           host.receive(const []);
         },
       ),
-      send: (_) async {},
     );
-    addTearDown(host.dispose);
     receiveReplies(host, [HarnessReply('m1', document)]);
 
     await tester.pumpWidget(
@@ -159,10 +156,9 @@ void main() {
     late final AIUIHost host;
     host = testHost(
       renderer: A2UIRenderer(onError: (_, _) => host.receive(const [])),
-      tools: [city],
-      send: (_) async {},
+      tools: [city.agentTool],
+      readOnlyTools: {'city'},
     );
-    addTearDown(host.dispose);
     receiveReplies(host, [HarnessReply('m1', document)]);
 
     await tester.pumpWidget(
@@ -227,16 +223,14 @@ void main() {
   });
 
   testWidgets('without onError, a problem is reported to FlutterError.onError', (tester) async {
-    final (reported, _) = await _reportsOf(tester, a2uiDocument([createSurface(_unknown)]), onError: false);
+    final reports = captureReports();
 
-    expect(reported.single.exception, isA<A2UIError>());
-  });
+    await pumpReplies(tester, [
+      HarnessReply('m1', a2uiDocument([createSurface(_unknown)])),
+    ], renderer: (_) => const A2UIRenderer());
 
-  testWidgets("a message that isn't JSON is reported through onError", (tester) async {
-    final document = a2uiDocument(['{not json}', createSurface(_text)]);
-    final (_, handled) = await _reportsOf(tester, document, onError: true);
-
-    expect(handled.single.message, contains("isn't a JSON object"));
+    reports.stop();
+    expect(reports.exceptions.single, isA<A2UIError>());
   });
 }
 
@@ -252,48 +246,8 @@ final _text = [
   {'id': 'root', 'component': 'Text', 'text': 'Hello'},
 ];
 
-// What reaches [FlutterError.onError] while [document] shows, and what
-// reaches the renderer's onError when it has one.
-Future<(List<FlutterErrorDetails>, List<A2UIError>)> _reportsOf(
-  WidgetTester tester,
-  AIUIPart document, {
-  required bool onError,
-}) async {
-  final reported = <FlutterErrorDetails>[];
-  final previous = FlutterError.onError;
-  FlutterError.onError = reported.add;
-  addTearDown(() => FlutterError.onError = previous);
-  final handled = <A2UIError>[];
-  await pumpReplies(
-    tester,
-    [HarnessReply('m1', document)],
-    renderer: (_) => A2UIRenderer(onError: onError ? (error, _) => handled.add(error) : null),
-  );
-  FlutterError.onError = previous;
-  return (reported, handled);
-}
-
 // A message of A2UI [version], which isn't read.
 String _versioned(String version) => createSurface(_text).replaceFirst('"1.0"', '"$version"');
-
-// What reaches [FlutterError.onError] from now on. The test calls
-// [_Reports.stop] before it asserts, so a failing expectation is reported as
-// a failure rather than to the capture.
-_Reports _captureReports() {
-  final reports = _Reports(FlutterError.onError);
-  FlutterError.onError = reports.list.add;
-  addTearDown(reports.stop);
-  return reports;
-}
-
-final class _Reports {
-  _Reports(this._previous);
-
-  final FlutterExceptionHandler? _previous;
-  final list = <FlutterErrorDetails>[];
-
-  void stop() => FlutterError.onError = _previous;
-}
 
 List<Map<String, Object?>> _shown(String text) => [
   {'id': 'root', 'component': 'Text', 'text': text},

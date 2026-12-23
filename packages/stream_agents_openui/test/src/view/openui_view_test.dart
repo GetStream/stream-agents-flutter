@@ -22,17 +22,6 @@ Future<(TestReply, TestTool)> _pumpLoading(
   return (reply, list);
 }
 
-// Pumps [reply]'s view again, inside [wrap], under [stream].
-Future<void> _repump(
-  WidgetTester tester,
-  TestReply reply, {
-  Widget Function(Widget view)? wrap,
-  StreamTheme? stream,
-}) async {
-  final view = reply.view();
-  await tester.pumpWidget(testApp(wrap?.call(view) ?? view, stream: stream));
-}
-
 void main() {
   testWidgets('draws nothing while the program has no root', (tester) async {
     await pumpReply(tester, 'root = Ca', isStreaming: true);
@@ -86,10 +75,8 @@ void main() {
     });
     final reply = await pumpReply(tester, 'root = Card([CardHeader("t")])', library: library);
 
-    await _repump(
-      tester,
-      reply,
-      wrap: (view) => IconTheme(data: const IconThemeData(size: 40), child: view),
+    await reply.showIn(
+      (view) => testApp(IconTheme(data: const IconThemeData(size: 40), child: view)),
     );
 
     expect(inside.size, 40);
@@ -141,10 +128,8 @@ void main() {
     testWidgets('puts the spinner at the top left in a right-to-left layout', (tester) async {
       final (reply, _) = await _pumpLoading(tester);
 
-      await _repump(
-        tester,
-        reply,
-        wrap: (view) => Directionality(textDirection: TextDirection.rtl, child: view),
+      await reply.showIn(
+        (view) => testApp(Directionality(textDirection: TextDirection.rtl, child: view)),
       );
 
       final spacing = StreamTheme.light().spacing.xs;
@@ -157,10 +142,10 @@ void main() {
 
   testWidgets('a change of the Stream theme reaches the design system components inside', (tester) async {
     final (reply, _) = await _pumpLoading(tester);
-    await _repump(tester, reply);
+    await reply.showIn(testApp);
     expect(_spinnerTheme(tester).colorScheme.accentPrimary, StreamTheme.light().colorScheme.accentPrimary);
 
-    await _repump(tester, reply, stream: StreamTheme.dark());
+    await reply.showIn((view) => testApp(view, stream: StreamTheme.dark()));
     // The app animates to its new theme.
     await tester.pump(const Duration(seconds: 1));
     expect(_spinnerTheme(tester).colorScheme.accentPrimary, StreamTheme.dark().colorScheme.accentPrimary);

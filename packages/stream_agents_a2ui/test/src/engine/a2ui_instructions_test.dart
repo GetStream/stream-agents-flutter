@@ -8,15 +8,6 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 void main() {
   group('A2UIRenderer.capabilities', () {
-    test('holds the fence, the catalog id and the instructions', () {
-      final capabilities = const A2UIRenderer(catalogId: 'app').capabilities(const [], const []);
-
-      expect(capabilities.keys, ['fence', 'catalog_id', 'instructions']);
-      expect(capabilities['fence'], 'ui:a2ui@1.0');
-      expect(capabilities['catalog_id'], 'app');
-      expect(capabilities['instructions'], isA<String>());
-    });
-
     test('the instructions have their sections in order, each once', () {
       final text = _instructions(
         const A2UIRenderer(catalogId: 'app', instructions: 'Show places as cards.'),

@@ -1,10 +1,12 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
 import '../a2ui_test_app.dart';
 
-// A number field writes the text the person typed, so the functions that read
-// a number read a string holding one as that number.
+// The functions that read a number. A number field writes the text the person
+// typed, so they read a string holding one as that number.
 void main() {
   testWidgets('numeric passes a string holding a number in range', (tester) async {
     await _pumpGuests(tester, '5');
@@ -74,6 +76,21 @@ void main() {
     expect(find.text('1,234.5'), findsOneWidget);
   });
 
+  testWidgets("formatNumber uses the app's locale", (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('de', 'DE');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+
+    await _pumpText(tester, _price, data: {'price': 1234.5});
+
+    expect(find.text('1.234,5'), findsOneWidget);
+  });
+
+  testWidgets('formatNumber uses en-US by default', (tester) async {
+    await _pumpText(tester, _price, data: {'price': 1234.5});
+
+    expect(find.text('1,234.5'), findsOneWidget);
+  });
+
   testWidgets('formatCurrency formats a string holding a number', (tester) async {
     await _pumpText(
       tester,
@@ -90,6 +107,14 @@ void main() {
     expect(find.text('€12.00'), findsOneWidget);
   });
 }
+
+const _price = {
+  '@call': 'formatNumber',
+  'args': {
+    'value': {'@path': '/price'},
+    'decimals': 1,
+  },
+};
 
 const _message = 'Between 1 and 10 guests.';
 

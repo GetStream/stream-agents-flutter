@@ -213,95 +213,8 @@ void main() {
     });
   });
 
-  group('review fixes', () {
-    testWidgets('an entity row puts its right text at the end of the row, with a gap after the left one', (
-      tester,
-    ) async {
-      await pumpReply(tester, 'root = Card([EntityList([{left: "A", right: "1"}])])');
-
-      expect(tester.getTopRight(find.text('1')).dx, closeTo(360 - 16, 0.01));
-      expect(tester.getTopLeft(find.text('A')).dx, closeTo(16, 0.01));
-    });
-
-    testWidgets('an image gallery inside a composite card does not break the card', (tester) async {
-      await pumpReply(
-        tester,
-        'root = Card([CompositeCardBlock([CompositeCardItem("a", Text("text", "Head"), [ImageGallery([{src: "https://a.dev/1.png", alt: "One"}])])])])',
-      );
-
-      expect(tester.takeException(), isNull);
-      expect(find.text('Head'), findsOneWidget);
-    });
-
-    testWidgets('a placeholder is not scaled up to fill a large box', (tester) async {
-      await pumpReply(tester, 'root = Card([ImageBlock("ftp://x", "alt text")])');
-
-      expect(tester.getSize(find.byType(Icon)).width, lessThanOrEqualTo(24));
-    });
-
-    testWidgets('a tag is as wide as its content in a column that stretches', (tester) async {
-      await pumpReply(tester, 'root = Card([Tag("New")])');
-
-      expect(
-        tester.getSize(find.ancestor(of: find.text('New'), matching: find.byType(DecoratedBox)).first).width,
-        lessThan(100),
-      );
-    });
-
-    testWidgets('a standalone icon is 20 and grows with the text size', (tester) async {
-      await pumpReply(tester, 'root = Card([Icon("check")])');
-      expect(tester.getSize(find.byType(Icon)), const Size(20, 20));
-    });
-
-    testWidgets('cards of a context block stretch to the height of their row', (tester) async {
-      await pumpReply(
-        tester,
-        'root = Card([ContextCardBlock([ContextCardItem("a", "T", "short"), ContextCardItem("b", "T", "A body that is much much longer than the other one so that it wraps over several lines")])])',
-      );
-
-      final heights = tester
-          .widgetList<ClipRRect>(find.byType(ClipRRect))
-          .map((box) => tester.getSize(find.byWidget(box)).height)
-          .toSet();
-      expect(heights, hasLength(1));
-    });
-
-    testWidgets('a replacement for Tag or MetricIndicatorInline wins inside card blocks', (tester) async {
-      final library = OpenUILibrary.chat
-          .replacing('Tag', (context, scope) => const Text('mine-tag'))
-          .replacing('MetricIndicatorInline', (context, scope) => const Text('mine-metric'));
-      await pumpReply(
-        tester,
-        'root = Card([OverviewCardBlock([OverviewCardItem("a", Text("text", "T"), Text("text", "9"))]), ContextCardBlock([ContextCardItem("b", Tag("Hot"), "x")])])',
-        library: library,
-      );
-
-      expect(find.text('mine-metric'), findsOneWidget);
-      expect(find.text('mine-tag'), findsOneWidget);
-    });
-
-    testWidgets('a block inside an unbounded width scrolls instead of throwing', (tester) async {
-      final reply = await pumpReply(
-        tester,
-        'root = Card([OverviewCardBlock([OverviewCardItem("a", Text("text", "T")), OverviewCardItem("b", Text("text", "U"))])])',
-      );
-      await tester.pumpWidget(
-        testApp(
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: UnconstrainedBox(
-              child: SizedBox(width: 1000, child: reply.view()),
-            ),
-          ),
-        ),
-      );
-
-      expect(tester.takeException(), isNull);
-    });
-  });
-
-  group('EntityList size', () {
-    testWidgets('small has less space around its rows, and draws no header or footer', (tester) async {
+  group('EntityList', () {
+    testWidgets('of the small size has less space around its rows, and draws no header or footer', (tester) async {
       Future<double> rowHeight(String size) async {
         await pumpReply(
           tester,
@@ -317,6 +230,36 @@ void main() {
       expect(small, lessThan(normal));
       expect(find.text('H'), findsNothing);
       expect(find.text('F'), findsNothing);
+    });
+
+    testWidgets('puts the right text of a row at its end, with a gap after the left one', (tester) async {
+      await pumpReply(tester, 'root = Card([EntityList([{left: "A", right: "1"}])])');
+
+      expect(tester.getTopRight(find.text('1')).dx, closeTo(360 - 16, 0.01));
+      expect(tester.getTopLeft(find.text('A')).dx, closeTo(16, 0.01));
+    });
+
+    group('the text of a number', () {
+      // Shows an EntityList whose one row has the number [right] on its right,
+      // from a variable, as only the program's state can put a number there.
+      Future<void> pump(WidgetTester tester, String right) async {
+        await pumpReply(tester, '\$n = $right\nroot = Card([EntityList([{left: "L", right: \$n}])])');
+      }
+
+      testWidgets('prints a whole number in full without a decimal point', (tester) async {
+        await pump(tester, '42');
+        expect(find.text('42'), findsOneWidget);
+
+        await pump(tester, '1e20');
+        expect(find.text('100000000000000000000'), findsOneWidget);
+      });
+
+      testWidgets('does not clamp a number beyond the integer range', (tester) async {
+        await pump(tester, '1e300');
+
+        expect(find.text('9223372036854775807'), findsNothing);
+        expect(find.text('1e+300'), findsOneWidget);
+      });
     });
   });
 
@@ -342,18 +285,24 @@ void main() {
       await reply.update('root = Card([Icon("zzz-qqq")])');
       expect(tester.widget<Icon>(find.byType(Icon)).icon, Icons.circle_outlined);
     });
+
+    testWidgets('a standalone icon is 20 wide and high', (tester) async {
+      await pumpReply(tester, 'root = Card([Icon("check")])');
+
+      expect(tester.getSize(find.byType(Icon)), const Size(20, 20));
+    });
   });
 
   group('text size and direction', () {
     Future<void> pumpScaled(WidgetTester tester, String program, {double scale = 1, TextDirection? direction}) async {
       final reply = await pumpReply(tester, program);
-      await tester.pumpWidget(
-        MediaQuery(
+      await reply.showIn(
+        (view) => MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(scale)),
           child: testApp(
             Directionality(
               textDirection: direction ?? TextDirection.ltr,
-              child: reply.view(),
+              child: view,
             ),
           ),
         ),
@@ -406,6 +355,25 @@ void main() {
 
       expect(tester.getTopRight(find.text('Alpha')).dx, greaterThan(left));
       expect(tester.getTopRight(find.text('Sources')).dx, greaterThan(300));
+    });
+  });
+
+  group('Tag', () {
+    testWidgets('is as wide as its content in a column that stretches', (tester) async {
+      await pumpReply(tester, 'root = Card([Tag("New")])');
+
+      expect(
+        tester.getSize(find.ancestor(of: find.text('New'), matching: find.byType(DecoratedBox)).first).width,
+        lessThan(100),
+      );
+    });
+  });
+
+  group('ImageBlock', () {
+    testWidgets('a placeholder is not scaled up to fill a large box', (tester) async {
+      await pumpReply(tester, 'root = Card([ImageBlock("ftp://x", "alt text")])');
+
+      expect(tester.getSize(find.byType(Icon)).width, lessThanOrEqualTo(24));
     });
   });
 
@@ -576,6 +544,62 @@ void main() {
       expect(find.text('USD 9'), findsOneWidget);
       expect(find.text('Buy'), findsOneWidget);
       expect(tester.getTopLeft(find.text('USD 9')).dy, greaterThan(tester.getTopLeft(find.text('Line')).dy));
+    });
+
+    testWidgets('cards of a context block stretch to the height of their row', (tester) async {
+      await pumpReply(
+        tester,
+        'root = Card([ContextCardBlock([ContextCardItem("a", "T", "short"), ContextCardItem("b", "T", "A body that is much much longer than the other one so that it wraps over several lines")])])',
+      );
+
+      final heights = tester
+          .widgetList<ClipRRect>(find.byType(ClipRRect))
+          .map((box) => tester.getSize(find.byWidget(box)).height)
+          .toSet();
+      expect(heights, hasLength(1));
+    });
+
+    testWidgets('an image gallery inside a composite card does not break the card', (tester) async {
+      await pumpReply(
+        tester,
+        'root = Card([CompositeCardBlock([CompositeCardItem("a", Text("text", "Head"), [ImageGallery([{src: "https://a.dev/1.png", alt: "One"}])])])])',
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Head'), findsOneWidget);
+    });
+
+    testWidgets('a replacement for Tag or MetricIndicatorInline wins inside card blocks', (tester) async {
+      final library = OpenUILibrary.chat
+          .replacing('Tag', (context, scope) => const Text('mine-tag'))
+          .replacing('MetricIndicatorInline', (context, scope) => const Text('mine-metric'));
+      await pumpReply(
+        tester,
+        'root = Card([OverviewCardBlock([OverviewCardItem("a", Text("text", "T"), Text("text", "9"))]), ContextCardBlock([ContextCardItem("b", Tag("Hot"), "x")])])',
+        library: library,
+      );
+
+      expect(find.text('mine-metric'), findsOneWidget);
+      expect(find.text('mine-tag'), findsOneWidget);
+    });
+
+    testWidgets('a block inside an unbounded width scrolls instead of throwing', (tester) async {
+      final reply = await pumpReply(
+        tester,
+        'root = Card([OverviewCardBlock([OverviewCardItem("a", Text("text", "T")), OverviewCardItem("b", Text("text", "U"))])])',
+      );
+      await reply.showIn(
+        (view) => testApp(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: UnconstrainedBox(
+              child: SizedBox(width: 1000, child: view),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
     });
   });
 }

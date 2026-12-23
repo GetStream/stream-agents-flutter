@@ -57,12 +57,8 @@ void main() {
     final text = _example();
     final errors = <A2UIError>[];
     final actions = <AIUIAction>[];
-    final host = AIUIHost(
-      renderers: [A2UIRenderer(onError: (error, _) => errors.add(error))],
-      send: (action) async => actions.add(action),
-    );
-    addTearDown(host.dispose);
-    final document = ValueNotifier(_document(''));
+    final host = testHost(errors: errors, send: (action) async => actions.add(action));
+    final document = ValueNotifier(a2uiDocument(const [], isStreaming: true));
     await tester.pumpWidget(
       surfaceApp(
         ValueListenableBuilder(
@@ -72,7 +68,7 @@ void main() {
       ),
     );
     Future<void> write(int end, {bool isStreaming = true}) async {
-      document.value = _document(text.substring(0, end), isStreaming: isStreaming);
+      document.value = a2uiDocument([text.substring(0, end)], isStreaming: isStreaming);
       host.receive([
         AIMessage(id: 'm1', role: MessageRole.assistant, text: '', parts: [MessagePart.ui(document.value)]),
       ]);
@@ -112,7 +108,3 @@ void main() {
 String _example() => File('test/fixtures/ohrid_prompt_example.jsonl').readAsStringSync();
 
 String _prefix({required int lines}) => _example().split('\n').take(lines).join('\n');
-
-AIUIPart _document(String content, {bool isStreaming = true}) {
-  return AIUIPart(format: AIUIFormat.a2ui, version: A2UIRenderer.version, isStreaming: isStreaming, content: content);
-}

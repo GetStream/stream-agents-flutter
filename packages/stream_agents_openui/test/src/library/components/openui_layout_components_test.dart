@@ -11,23 +11,13 @@ import '../../openui_test_reply.dart';
 final _standard = OpenUILibrary.standard;
 final _light = StreamTheme.light();
 
-Future<TestReply> _pump(WidgetTester tester, String program, {bool isStreaming = false, OpenUILibrary? library}) async {
-  final reply = await pumpReply(tester, program, isStreaming: isStreaming, library: library ?? _standard);
-  await tester.pump();
-  return reply;
-}
-
-Future<void> _update(WidgetTester tester, TestReply reply, String program, {bool isStreaming = false}) async {
-  await reply.update(program, isStreaming: isStreaming);
-  await tester.pump();
-}
+Future<TestReply> _pump(WidgetTester tester, String program, {bool isStreaming = false, OpenUILibrary? library}) =>
+    pumpReply(tester, program, isStreaming: isStreaming, library: library ?? _standard);
 
 // Shows [reply] again in a tree built anew, as when it scrolls back into view.
 Future<void> _showAgain(WidgetTester tester, TestReply reply) async {
   await tester.pumpWidget(const SizedBox());
-  await tester.pumpWidget(
-    testApp(reply.view()),
-  );
+  await reply.showIn(testApp);
 }
 
 class _Counted extends SingleChildRenderObjectWidget {
@@ -72,13 +62,13 @@ void main() {
 
     testWidgets('a row is laid out from the right in a right-to-left app', (tester) async {
       final reply = await _pump(tester, 'root = Stack([Tag("A"), Tag("B")], "row")');
-      await tester.pumpWidget(
-        Directionality(
+      await reply.showIn(
+        (view) => Directionality(
           textDirection: TextDirection.rtl,
           child: testApp(
             Directionality(
               textDirection: TextDirection.rtl,
-              child: reply.view(),
+              child: view,
             ),
           ),
         ),
@@ -204,14 +194,12 @@ void main() {
         'root = Stack([Tabs([TabItem("a", "One", [TextContent("First")])])])',
         isStreaming: true,
       );
-      await _update(tester, reply, program, isStreaming: true);
+      await reply.update(program, isStreaming: true);
       expect(find.text('Second'), findsOneWidget);
 
       await tester.tap(find.text('One'));
       await tester.pump();
-      await _update(
-        tester,
-        reply,
+      await reply.update(
         'root = Stack([Tabs([TabItem("a", "One", [TextContent("First")]), TabItem("b", "Two", [TextContent("Second more")])])])',
         isStreaming: true,
       );
@@ -261,9 +249,7 @@ void main() {
       await tester.pump();
       expect(find.text('First'), findsNothing);
 
-      await _update(
-        tester,
-        reply,
+      await reply.update(
         'root = Stack([Accordion([AccordionItem("a", "One", [TextContent("First")]), AccordionItem("b", "Two", [TextContent("Second")])])])',
       );
 
@@ -279,9 +265,7 @@ void main() {
       );
       expect(find.text('First'), findsOneWidget);
 
-      await _update(
-        tester,
-        reply,
+      await reply.update(
         'root = Stack([Accordion([AccordionItem("a", "One", [TextContent("First")]), AccordionItem("b", "Two", [TextContent("Second")])])])',
         isStreaming: true,
       );
@@ -301,11 +285,11 @@ void main() {
         isStreaming: true,
         library: OpenUILibrary.chat,
       );
-      await _update(tester, reply, two, isStreaming: true);
+      await reply.update(two, isStreaming: true);
       expect(find.text('First'), findsOneWidget);
       expect(find.text('Second'), findsOneWidget);
 
-      await _update(tester, reply, two);
+      await reply.update(two, isStreaming: false);
       expect(find.text('First'), findsOneWidget);
       expect(find.text('Second'), findsNothing);
     });
@@ -386,7 +370,7 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))]), Tex
 
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
-      await _update(tester, reply, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
+      await reply.update('root = Stack([Modal("Note", true, [TextContent("Hi")])])');
       await tester.pumpAndSettle();
 
       expect(find.text('Hi'), findsNothing);
@@ -437,7 +421,7 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))]), Tex
       await tester.pumpAndSettle();
       expect(find.text('Hi'), findsNothing);
 
-      await _update(tester, reply, 'root = Stack([Modal("Note", true, [TextContent("Changed")])])');
+      await reply.update('root = Stack([Modal("Note", true, [TextContent("Changed")])])');
       await tester.pumpAndSettle();
 
       expect(find.text('Changed'), findsOneWidget);
@@ -515,11 +499,11 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))]), Tex
       final reply = await _pump(tester, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
       await tester.pumpAndSettle();
 
-      await _update(tester, reply, 'root = Stack([Modal("Note", true, [TextContent("Hello")])])');
+      await reply.update('root = Stack([Modal("Note", true, [TextContent("Hello")])])');
       await tester.pumpAndSettle();
       expect(find.text('Hello'), findsOneWidget);
 
-      await _update(tester, reply, 'root = Stack([TextContent("Gone")])');
+      await reply.update('root = Stack([TextContent("Gone")])');
       await tester.pumpAndSettle();
       expect(find.text('Hello'), findsNothing);
     });

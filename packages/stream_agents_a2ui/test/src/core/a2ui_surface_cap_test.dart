@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
 import 'a2ui_test_surfaces.dart';
@@ -11,9 +10,9 @@ import 'a2ui_test_surfaces.dart';
 // 50 levels below the root, isn't built: a finished reply of it shows nothing.
 void main() {
   testWidgets('a surface that fans out past the limit is not shown', (tester) async {
-    await _pump(tester, _fanOut(width: 10, depth: 5));
+    final surface = await _pump(tester, _fanOut(width: 10, depth: 5));
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   // A component of a type the catalog doesn't have is reported only when the
@@ -105,16 +104,16 @@ void main() {
 
   testWidgets('a surface that expands to exactly 5000 components is shown', (tester) async {
     // The root and one text listed 4,999 times.
-    await _pump(tester, _listing(4999));
+    final surface = await _pump(tester, listing(4999));
 
-    expect(_shows(tester), isTrue);
+    expect(surface.canShow, isTrue);
   });
 
   testWidgets('a surface that expands to 5001 components is not shown', (tester) async {
     // The root and one text listed 5,000 times.
-    await _pump(tester, _listing(5000));
+    final surface = await _pump(tester, listing(5000));
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('distinct components count once each', (tester) async {
@@ -125,16 +124,16 @@ void main() {
 
   testWidgets('a template child counts once for each item of its list', (tester) async {
     // The root and 4,999 items.
-    await _pump(tester, _template(), data: {'items': _items(4999)});
+    final surface = await _pump(tester, _template(), data: {'items': _items(4999)});
 
-    expect(_shows(tester), isTrue);
+    expect(surface.canShow, isTrue);
   });
 
   testWidgets('a template whose list takes the surface past the limit is not shown', (tester) async {
     // The root and 5,000 items.
-    await _pump(tester, _template(), data: {'items': _items(5000)});
+    final surface = await _pump(tester, _template(), data: {'items': _items(5000)});
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('a surface created with data past the limit is not built while it is applied', (tester) async {
@@ -145,7 +144,7 @@ void main() {
 
   testWidgets('a template inside a template multiplies the components', (tester) async {
     // 150 rows of 150 cells, both read from the same list.
-    await _pump(
+    final surface = await _pump(
       tester,
       [
         {
@@ -163,12 +162,12 @@ void main() {
       data: {'items': _items(150)},
     );
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets("a template inside a template reads its list from the outer template's item", (tester) async {
     // The root, 100 groups and 50 cells in each: 5,101 components.
-    await _pump(
+    final surface = await _pump(
       tester,
       [
         {
@@ -188,7 +187,7 @@ void main() {
       },
     );
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('a data change that takes a template past the limit hides the surface', (tester) async {
@@ -196,7 +195,7 @@ void main() {
 
     await surface.apply([updateData('/items', _items(6000))]);
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('a data change that takes a template past the limit is not built while it is applied', (tester) async {
@@ -246,7 +245,7 @@ void main() {
   testWidgets('a component reached first deep in the tree counts its children everywhere', (tester) async {
     // `fan` shows 9 times, 47 levels down the first time, and expands to
     // 1,111 components each time.
-    await _pump(tester, [
+    final surface = await _pump(tester, [
       {
         'id': 'root',
         'component': 'Column',
@@ -264,12 +263,12 @@ void main() {
       {'id': 'f3', 'component': 'Text', 'text': 'x'},
     ]);
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('a reference to a component that has not arrived counts once', (tester) async {
     // The root and 5,000 references to components that haven't arrived.
-    await _pump(tester, [
+    final surface = await _pump(tester, [
       {
         'id': 'root',
         'component': 'Column',
@@ -277,7 +276,7 @@ void main() {
       },
     ]);
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('a component that holds one of its ancestors counts its other children each time it shows', (
@@ -285,7 +284,7 @@ void main() {
   ) async {
     // `a` and `b` hold each other; `a` shows 21 times, each time with the
     // 3,000 texts of `g`.
-    await _pump(tester, [
+    final surface = await _pump(tester, [
       {
         'id': 'root',
         'component': 'Column',
@@ -305,12 +304,12 @@ void main() {
       {'id': 'z', 'component': 'Text', 'text': 'x'},
     ]);
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('a template whose path is the item itself counts the items of each list', (tester) async {
     // The root, 100 groups and 50 cells in each: 5,101 components.
-    await _pump(
+    final surface = await _pump(
       tester,
       [
         {
@@ -330,7 +329,7 @@ void main() {
       },
     );
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('a template whose path is not a data path is applied without failing', (tester) async {
@@ -377,7 +376,7 @@ void main() {
   testWidgets('a template that places its own component for each item counts each placement', (tester) async {
     // Each of the 8 items places `node` for each of the 8 items again, at
     // another data path each time, down to where the paths repeat.
-    await _pump(
+    final surface = await _pump(
       tester,
       [
         {
@@ -394,13 +393,13 @@ void main() {
       data: {'items': List.filled(8, 'x')},
     );
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('a template that places its own component for each reply in a thread is shown', (tester) async {
-    await _pump(tester, _thread(), data: {'replies': _replies(depth: 3)});
+    final surface = await _pump(tester, _thread(), data: {'replies': _replies(depth: 3)});
 
-    expect(_shows(tester), isTrue);
+    expect(surface.canShow, isTrue);
   });
 
   testWidgets('a template that places its own component more than 50 levels deep is reported', (tester) async {
@@ -410,15 +409,15 @@ void main() {
   });
 
   testWidgets('components nested 50 levels below the root are shown', (tester) async {
-    await _pump(tester, _chain(50));
+    final surface = await _pump(tester, _chain(50));
 
-    expect(_shows(tester), isTrue);
+    expect(surface.canShow, isTrue);
   });
 
   testWidgets('components nested more than 50 levels below the root are not shown', (tester) async {
-    await _pump(tester, _chain(51));
+    final surface = await _pump(tester, _chain(51));
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('components nested more than 50 levels below the root are reported', (tester) async {
@@ -429,13 +428,13 @@ void main() {
   });
 
   testWidgets('a chain of 1200 components is not shown', (tester) async {
-    await _pump(tester, _chain(1200));
+    final surface = await _pump(tester, _chain(1200));
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets("the children of each tab's child count", (tester) async {
-    await _pump(tester, [
+    final surface = await _pump(tester, [
       {
         'id': 'root',
         'component': 'Tabs',
@@ -447,11 +446,11 @@ void main() {
       {'id': 'text', 'component': 'Text', 'text': 'x'},
     ]);
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('a component inside itself counts once without its children', (tester) async {
-    await _pump(tester, [
+    final surface = await _pump(tester, [
       {
         'id': 'root',
         'component': 'Column',
@@ -464,7 +463,7 @@ void main() {
       },
     ]);
 
-    expect(_shows(tester), isTrue);
+    expect(surface.canShow, isTrue);
   });
 
   testWidgets('a later message that fans the surface out past the limit hides it', (tester) async {
@@ -472,7 +471,7 @@ void main() {
 
     await surface.apply([updateComponents(_fanOut(width: 10, depth: 5))]);
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 
   testWidgets('a later message that brings the surface under the limit shows it again', (tester) async {
@@ -509,7 +508,7 @@ void main() {
 
     await surface.apply([updateData('/x', 1)]);
 
-    expect(_shows(tester), isFalse);
+    expect(surface.canShow, isFalse);
   });
 }
 
@@ -523,10 +522,6 @@ Future<TestSurface> _pump(
   await tester.pump();
   return surface;
 }
-
-// Whether the reply shows its surface, which a finished reply does only when
-// the surface is built.
-bool _shows(WidgetTester tester) => tester.widget<AIUIView>(find.byType(AIUIView)).canShow;
 
 // A template of three texts, and a text `count` bound to the template's
 // list.
@@ -619,12 +614,6 @@ List<Map<String, Object?>> _thread() => [
 // One reply with one reply below it, [depth] replies deep.
 List<Object?> _replies({required int depth}) => [
   {'replies': depth > 1 ? _replies(depth: depth - 1) : <Object?>[]},
-];
-
-// A root column that lists one text [count] times.
-List<Map<String, Object?>> _listing(int count) => [
-  {'id': 'root', 'component': 'Column', 'children': List.filled(count, 'text')},
-  {'id': 'text', 'component': 'Text', 'text': 'x'},
 ];
 
 // A root column with [childCount] distinct texts.
