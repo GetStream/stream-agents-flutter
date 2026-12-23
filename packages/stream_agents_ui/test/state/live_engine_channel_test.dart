@@ -76,33 +76,116 @@ void main() {
     expect(live.state.connection.value, isA<SessionConnectionFailed>());
   });
 
-  test('a question asked with the channel lost goes once it is open again', () async {
+  test('a question asked with the channel lost opens it again', () async {
     final (:live, chat: _, :router) = await _losesItsChannel();
 
     await live.engine.send(question);
+    await waitUntil(() => live.state.connection.value is SessionConnectionReady);
 
     expect(questionsOf(router), [question.text]);
     expect(live.state.connection.value, const SessionConnectionReady());
   });
 
-  test('a question asked with the channel refused again goes over the socket', () async {
+  test('a question goes with the channel refused again', () async {
     final (:live, chat: _, :router) = await _losesItsChannel(refusals: 2);
 
     await live.engine.send(question);
+    await _waitUntilFailed(live);
 
     expect(questionsOf(router), [question.text]);
     expect(live.state.status.value, const ThinkingStatusThinking());
     expect(live.state.connection.value, isA<SessionConnectionFailed>());
   });
 
+  test('a question asked with the channel lost does not wait for it to open', () async {
+    final (:live, chat: _, :router) = await _losesItsChannelForNow();
+
+    await live.engine.send(question).timeout(const Duration(seconds: 5));
+
+    expect(questionsOf(router), [question.text]);
+    expect(live.state.connection.value, const SessionConnectionConnecting());
+    router.queryGate!.complete();
+  });
+
+  test('an approval given with the channel lost does not wait for it to open', () async {
+    final (:live, :chat, :router) = await _losesItsChannelForNow(
+      whileOpen: (chat) => chat.receive(
+        'r1',
+        '',
+        userId: 'a1',
+        fromAgent: true,
+        attachments: const [_approvalShown],
+      ),
+    );
+
+    await live.engine.decideTool('c1', allowed: true).timeout(const Duration(seconds: 5));
+    await waitUntil(() => commandsOf(router, 'tool_approval').isNotEmpty);
+
+    expect(
+      live.state.toolApprovalStates.value['c1'],
+      const AIToolApprovalSent(AIToolApprovalDecision.allowed),
+    );
+    router.queryGate!.complete();
+  });
+
+  test('voice starts with the channel lost without waiting for it to open', () async {
+    final (:live, chat: _, :router) = await _losesItsChannelForNow();
+
+    final session = await live.engine.openSocket().timeout(const Duration(seconds: 5));
+
+    expect(session, same(live.state.session.value));
+    router.queryGate!.complete();
+  });
+
+  test('a question goes with the channel refused and the socket away', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel(refusals: 2);
+    router.socketGate = Completer<void>();
+    await router.latestSocket.drop();
+    await waitUntil(() => live.state.isReconnecting.value);
+
+    await live.engine.send(question);
+
+    expect(questionsOf(router), [question.text]);
+    expect(live.state.status.value, const ThinkingStatusThinking());
+    router.socketGate!.complete();
+  });
+
+  test('stopping a question asked with the channel lost tells the router', () async {
+    final (:live, chat: _, :router) = await _losesItsChannelForNow();
+    await live.engine.send(question).timeout(const Duration(seconds: 5));
+
+    await live.engine.interrupt();
+    await waitUntil(() => commandsOf(router, 'interrupt').isNotEmpty);
+
+    expect(live.returned, isEmpty);
+    expect(live.state.status.value, const ThinkingStatusIdle());
+    router.queryGate!.complete();
+  });
+
+  test('two questions asked with the channel lost open it again once', () async {
+    final (:live, chat: _, :router) = await _losesItsChannelForNow();
+    final queries = router.queried.length;
+
+    await live.engine.send(question).timeout(const Duration(seconds: 5));
+    await live.engine.send(question).timeout(const Duration(seconds: 5));
+    await waitUntil(() => router.queried.length > queries);
+    router.queryGate!.complete();
+    await waitUntil(() => live.state.connection.value is SessionConnectionReady);
+
+    // The channel lost before reads it too, as the chat it follows is back.
+    expect(router.queried, hasLength(queries + 2));
+  });
+
   test('one Retry opens the channel again and sends the question that failed', () async {
     final (:live, chat: _, :router) = await _losesItsChannel(refusals: 2);
     router.failResponses = 500;
     await live.engine.send(question);
+    await _waitUntilFailed(live);
     final failed = live.state.status.value;
     router.failResponses = null;
 
     await live.engine.retry();
+    await waitUntil(() => live.state.connection.value is SessionConnectionReady);
 
     expect(failed, isA<ThinkingStatusError>());
     expect(questionsOf(router), [question.text]);
@@ -161,10 +244,11 @@ void main() {
     expect(router.createdBodies, hasLength(1));
   });
 
-  test('an approval given with the channel lost opens it again first', () async {
+  test('an approval given with the channel lost opens it again', () async {
     final (:live, chat: _, router: _) = await _losesItsChannel();
 
     await live.engine.decideTool('c1', allowed: true);
+    await waitUntil(() => live.state.connection.value is SessionConnectionReady);
 
     expect(live.state.connection.value, const SessionConnectionReady());
   });
@@ -441,6 +525,25 @@ Future<({LiveEngine live, FakeChat chat, FakeTestRouter router})> _losesItsChann
   await live.engine.open();
   chat.server.drop();
   await _waitUntilFailed(live);
+  return (live: live, chat: chat, router: router);
+}
+
+// An open conversation whose channel Stream refused, and doesn't answer about until the router's
+// `queryGate` completes.
+Future<({LiveEngine live, FakeChat chat, FakeTestRouter router})> _losesItsChannelForNow({
+  void Function(FakeChat chat)? whileOpen,
+}) async {
+  final (:router, :agents) = await startRouter();
+  final chat = await keepConversation(router, agents, answersNext: [_refused]);
+  final live = liveEngine(agents.chat);
+  await live.engine.open();
+  if (whileOpen != null) {
+    whileOpen(chat);
+    await waitUntil(() => live.state.messages.value.isNotEmpty);
+  }
+  chat.server.drop();
+  await _waitUntilFailed(live);
+  router.queryGate = Completer<void>();
   return (live: live, chat: chat, router: router);
 }
 

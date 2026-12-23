@@ -91,13 +91,13 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   }
 
   @override
-  Future<AgentSession> openSocket() async {
-    try {
-      return await open();
-    } on Object {
-      if (_openedSession case final session? when session.isConnected.value) return session;
-      rethrow;
+  Future<AgentSession> openSocket() {
+    if (_openedSession case final session? when !_isOver(session)) {
+      // How opening the chat goes shows in [AgentSessionState.connection].
+      if (_connection is! SessionConnectionReady) _connect().ignore();
+      return Future<AgentSession>.syncValue(session);
     }
+    return open();
   }
 
   // The session that asked for what is answered. Making another would leave the conversation.

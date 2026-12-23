@@ -20,10 +20,10 @@ abstract interface class AgentSessionEngine {
   /// open.
   Future<AgentSession> open();
 
-  /// Opens the session for what goes over its socket, such as a question or a call.
+  /// Opens the session for what goes to the agent, such as a question or a call.
   ///
-  /// Opens the chat of an open session again when it was lost, and returns the session also when
-  /// that fails, as long as its socket is open. Otherwise the same as [open].
+  /// Returns an open session at once, also when its chat was lost, which starts to open again.
+  /// Otherwise the same as [open].
   Future<AgentSession> openSocket();
 
   /// Sends [question] to the agent, opening the session first.

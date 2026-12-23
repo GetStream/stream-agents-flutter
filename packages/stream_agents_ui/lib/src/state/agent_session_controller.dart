@@ -612,9 +612,9 @@ extension AgentSessionControllerInternal on AgentSessionController {
   /// Whether [AgentSessionController.dispose] has already been called.
   bool get isDisposed => _disposed;
 
-  /// Opens the session for a call, which needs its socket and not its chat.
+  /// Opens the session for a call, which needs the session and not its chat.
   ///
-  /// Returns an open session whose chat was lost and can't be opened, as long as its socket is open.
+  /// Returns an open session at once, also when its chat was lost, which starts to open again.
   Future<AgentSession> openAndMarkUsed() async {
     final session = await _engine.openSocket();
     if (_closed) throw const AIConversationCancelledException();
