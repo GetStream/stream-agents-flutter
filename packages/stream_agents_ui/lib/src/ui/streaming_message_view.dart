@@ -310,11 +310,11 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
     if (!_didInitDependencies) {
       _didInitDependencies = true;
       if (widget.expectMoreText) {
+        final builtBefore = _noteBuilt();
         if (reduceMotion) {
           _displayText = widget.text;
           _reportState(TypewriterState.idle);
         } else {
-          final builtBefore = _noteBuilt();
           final ctrl = _ensureController(initialText: builtBefore ? widget.text : '');
           ctrl.updateText(widget.text);
           _displayText = ctrl.value.text;
@@ -332,6 +332,7 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
   @override
   void didUpdateWidget(covariant StreamingMessageView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.expectMoreText && !oldWidget.expectMoreText) _noteBuilt();
     if (widget.text != oldWidget.text) {
       final typesOut = widget.expectMoreText || oldWidget.expectMoreText;
       if (_reduceMotion || !typesOut) {

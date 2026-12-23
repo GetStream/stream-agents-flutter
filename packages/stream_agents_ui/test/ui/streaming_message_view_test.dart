@@ -60,6 +60,12 @@ void main() {
         await controller.open();
         await controller.createResponse('First question');
       });
+      addTearDown(() async {
+        await controller.close();
+        controller.dispose();
+        agents.close();
+        await router.close();
+      });
       await receive('responded', 't1', 'A finished reply. ' * 200);
       await tester.runAsync(() => controller.createResponse('Second question'));
       await tester.pumpWidget(
@@ -89,14 +95,6 @@ void main() {
       expect(shown(tester), received);
       await tester.pump(const Duration(seconds: 1));
       expect(shown(tester), received + more);
-
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.runAsync(() async {
-        await controller.close();
-        controller.dispose();
-        agents.close();
-        await router.close();
-      });
     },
   );
 }
