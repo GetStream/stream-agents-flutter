@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_assistant/agent_chat.dart';
 import 'package:flutter_assistant/device_tools.dart';
@@ -116,6 +117,23 @@ void main() {
         expect(sessions.deleted, isEmpty);
       },
     );
+
+    test('a new conversation closed with a question on its way is kept', () async {
+      final chat = AgentChat(null, agents: sessions.agents);
+      await chat.controller.open();
+      // Its photo is still being read, so the conversation doesn't show the question yet.
+      final read = Completer<Uint8List>();
+      final photo = ComposerAttachment.fromLoader(name: 'cat.jpg', readBytes: () => read.future);
+      unawaited(chat.controller.createResponse('What is this?', attachments: [photo]));
+
+      await chat.close();
+      chat.dispose();
+      await pumpEventQueue();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(sessions.deleted, isEmpty);
+      read.complete(Uint8List(0));
+    });
 
     group('a seat selector', () {
       const tables = <DiningTableItem>[

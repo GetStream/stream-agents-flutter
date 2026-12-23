@@ -260,8 +260,9 @@ class AgentChat {
     // Waits for a session still being opened, so that one is deleted too.
     await controller.close();
     final unused = _used || asking ? null : _openedId;
-    if (unused == null) return;
+    // Forgotten also when kept, as closing again no longer sees the question on its way.
     _openedId = null;
+    if (unused == null) return;
     try {
       await _agents.sessions.delete(unused);
     } on Object catch (error, stack) {
