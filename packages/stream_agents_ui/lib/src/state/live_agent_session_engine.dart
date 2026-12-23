@@ -663,7 +663,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   @override
   Future<void> retryOpen() async {
     try {
-      await _connect();
+      await open();
     } on Object {
       // Shown through [AgentSessionState.connection].
     }
