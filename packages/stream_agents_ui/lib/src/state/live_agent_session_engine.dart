@@ -288,7 +288,11 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       ..add(
         session.failure.stream.listen((failure) {
           _sessionFailure = failure;
-          _show();
+          // Told always: the session itself has the failure, not one of the values that stay.
+          _state.batch(() {
+            _update();
+            return true;
+          });
         }),
       )
       ..add(

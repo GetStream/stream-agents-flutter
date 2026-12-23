@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/state/agent_session_state.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
 import '../support/live_engine.dart';
@@ -36,6 +37,33 @@ void main() {
     final session = await engine.open();
 
     expect(sessions, [same(session)]);
+  });
+
+  test('a session that stops tells listeners also without the deprecated values', () async {
+    final (:router, :agents) = await startRouter();
+    late final AgentSessionState state;
+    var told = 0;
+    void count() => told += 1;
+    final live = liveEngine(() async {
+      final session = await agents.chat();
+      // Hears of the failure before the engine does, and sets the values that go in 1.0.0, so that
+      // they aren't what tells.
+      final subscription = session.failure.stream.listen((failure) {
+        if (failure == null) return;
+        state
+          ..update(isConnected: false, error: failure)
+          ..addListener(count);
+      });
+      addTearDown(subscription.cancel);
+      return session;
+    });
+    state = live.state;
+    await live.engine.open();
+
+    await stopSocket(router, state);
+    await pumpEventQueue();
+
+    expect(told, isPositive);
   });
 
   test('what listens to the connection reads the status of a question that waited', () async {
