@@ -1062,6 +1062,8 @@ final class AgentSessionController extends ChangeNotifier {
       _checkNotStopped(stops, request);
 
       if (encoded.failed.isNotEmpty) {
+        // The turn is another question's by now.
+        if (!identical(_lastRequest, request)) return;
         _awaitingReply = false;
         _unreadablePhotos = encoded.failed;
         _sendError = UnreadablePhotosException([
@@ -1099,6 +1101,8 @@ final class AgentSessionController extends ChangeNotifier {
         if (!_closed) _restoreDraft(request);
         return;
       }
+      // The turn is another question's by now.
+      if (!identical(_lastRequest, request)) return;
       _awaitingReply = false;
       if (!_closed && !_disposed) {
         _sendError = reportingFailure(error);

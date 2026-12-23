@@ -376,6 +376,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   answered a question of photos alone.
 - A question asked right after stopping another one no longer disappears, nor has its reply stopped,
   when the stopped one was still waiting for the session or on its way to the agent.
+- A question that fails to send after another one was asked no longer takes the place of the newer
+  one, which `retry` then sent twice.
 
 ## 0.9.0
 

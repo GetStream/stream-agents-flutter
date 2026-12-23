@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
 import '../support/fake_chat.dart';
@@ -60,6 +62,38 @@ void main() {
     await waitUntil(() => router.commands.any((c) => c['type'] != 'interrupt'));
 
     expect(router.commands.where((c) => c['type'] == 'interrupt'), hasLength(1));
+  });
+
+  test('a question stays waiting when an earlier one is refused', () async {
+    final (:router, :controller) = await _startKeptConversation();
+    await controller.open();
+    final first = await _post(router, controller, 'Where is my order?');
+    final second = await _post(router, controller, 'And my refund?');
+
+    first.gate.completeError('refused');
+    await first.asking;
+
+    expect(controller.pendingMessage.value?.text, 'And my refund?');
+    expect(controller.status.value, const ThinkingStatusThinking());
+    second.gate.complete();
+  });
+
+  test("a question stays waiting when an earlier one's photos could not be read", () async {
+    final (:router, :controller) = await _startKeptConversation();
+    await controller.open();
+    final photo = Completer<Uint8List>();
+    final first = controller.createResponse(
+      'What is this?',
+      attachments: [ComposerAttachment.fromLoader(name: 'cat.jpg', readBytes: () => photo.future)],
+    );
+    final second = await _post(router, controller, 'And my refund?');
+
+    photo.completeError('unreadable');
+    await first;
+
+    expect(controller.pendingMessage.value?.text, 'And my refund?');
+    expect(controller.status.value, const ThinkingStatusThinking());
+    second.gate.complete();
   });
 }
 

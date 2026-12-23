@@ -43,7 +43,7 @@ final class FakeTestRouter {
   Completer<void>? queryGate;
 
   /// Holds each `POST …/responses` answer, after the question is recorded in [asked], until it
-  /// completes.
+  /// completes. Completing it with an error refuses the question.
   Completer<void>? responseGate;
 
   Uri get url => Uri.parse('http://127.0.0.1:${_server.port}');
@@ -165,7 +165,12 @@ final class FakeTestRouter {
         }
         if (body != null) asked.add(body);
         if (responseGate case final gate?) {
-          await gate.future;
+          try {
+            await gate.future;
+          } on Object {
+            await _writeError(request, 500, 'the agent could not take the question');
+            return;
+          }
         }
         await _writeJson(request, {
           'id': 'r-${asked.length}',
