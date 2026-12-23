@@ -20,7 +20,12 @@ workspace:
   - packages/stream_agents_openui_conformance
 
 dependency_overrides:
-  # Carries StreamColorScheme.shadowColor, which is not on pub.dev yet.
+  # We occasionally pin stream_core_flutter to a git ref to iterate on it
+  # alongside this SDK between its releases.
+  #
+  # **Note:** Before publishing the stream_agents packages, this MUST be swapped
+  # back to a pub version constraint — pub.dev ignores overrides, so the
+  # release would resolve a stream_core_flutter without these changes.
   stream_core_flutter:
     git:
       url: https://github.com/GetStream/stream-core-flutter.git
