@@ -195,6 +195,12 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       // The session stays in hand: the next attempt opens it again, or replaces it once it has
       // stopped, and closing lets go of it.
       if (_closed) throw const AIConversationCancelledException();
+      // The channel lost before is back by itself meanwhile.
+      if (_openedSession case final session? when !_isOver(session) && _channel?.failure == null) {
+        _connection = const SessionConnectionReady();
+        _show();
+        return session;
+      }
       _connection = _failed(reportingFailure(error));
       _show();
       rethrow;

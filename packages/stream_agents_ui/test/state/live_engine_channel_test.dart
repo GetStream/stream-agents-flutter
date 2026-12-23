@@ -218,6 +218,59 @@ void main() {
     expect(live.state.error.value, same(live.state.session.value!.failure.value));
   }, timeout: const Timeout(Duration(seconds: 60)));
 
+  test('a failed Retry leaves the channel coming back by itself', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents);
+    final live = liveEngine(agents.chat);
+    await live.engine.open();
+    router.failQuery = true;
+    chat.server.drop();
+    await _waitUntilFailed(live);
+
+    await live.engine.retry();
+    final retried = live.state.connection.value;
+    router.failQuery = false;
+    await waitUntil(
+      () => live.state.connection.value is SessionConnectionReady,
+      timeout: const Duration(seconds: 25),
+    );
+    chat.receive('r1', 'It arrives.', userId: 'a1', fromAgent: true);
+    await waitUntil(() => live.state.messages.value.isNotEmpty);
+
+    expect(retried, isA<SessionConnectionFailed>());
+    expect(live.state.messages.value.single.text, 'It arrives.');
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('a Retry that fails once the channel is back by itself leaves it Ready', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents);
+    final live = liveEngine(agents.chat);
+    await live.engine.open();
+    router.failQuery = true;
+    chat.server.drop();
+    await _waitUntilFailed(live);
+    final refused = Completer<void>();
+    var queries = 0;
+    chat.server.answerQueries((request) async {
+      if (!request.path.endsWith('/query')) return (200, '{}', Duration.zero);
+      if (++queries > 1) return (201, chatPage([chatMessage('m1', text: 'm1')]), Duration.zero);
+      await refused.future;
+      return (500, '{"message":"query failed"}', Duration.zero);
+    });
+
+    final retrying = live.engine.retry();
+    await waitUntil(
+      () => live.state.messages.value.isNotEmpty,
+      timeout: const Duration(seconds: 25),
+    );
+    final meanwhile = live.state.connection.value;
+    refused.complete();
+    await retrying;
+
+    expect(meanwhile, const SessionConnectionConnecting());
+    expect(live.state.connection.value, const SessionConnectionReady());
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
   test('a channel lost while the socket still opens fails the open', () async {
     final (:router, :agents) = await startRouter();
     await keepConversation(router, agents);
