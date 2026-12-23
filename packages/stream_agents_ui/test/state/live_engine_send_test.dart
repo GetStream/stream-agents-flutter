@@ -68,6 +68,25 @@ void main() {
     ]);
   });
 
+  test('a question names the skills the agent works with', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    await engine.send(question);
+
+    router.latestSocket.send({
+      'type': 'delegated',
+      'turn_id': 't1',
+      'task_id': 'k1',
+      'skill': 'web_search',
+    });
+    await waitUntil(() => state.status.value != const ThinkingStatusThinking());
+
+    expect(
+      state.status.value,
+      const ThinkingStatusThinking(skills: ['web_search'], isWorking: true),
+    );
+  });
+
   test('a question the router refuses stays pending with its error', () async {
     final (:router, :agents) = await startRouter();
     router.failResponses = 500;

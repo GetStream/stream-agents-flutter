@@ -53,6 +53,51 @@ void main() {
     expect(state.connection.value, const SessionConnectionReady());
   });
 
+  test('Retry of a session whose socket could not open keeps the session', () async {
+    final (:router, :agents) = await startRouter();
+    router.refuseSockets = true;
+    final (:engine, :state, returned: _) = liveEngine(
+      () => agents.sessions.attach('s1', start: false),
+    );
+    await expectLater(engine.open(), throwsA(isA<AgentsException>()));
+    final session = state.session.value;
+    router.refuseSockets = false;
+
+    await engine.retry();
+
+    expect(state.session.value, allOf(isNotNull, same(session)));
+    expect(state.connection.value, const SessionConnectionReady());
+  });
+
+  test('Retry of a stopped session opens it after a failed Retry was dismissed', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    await engine.open();
+    await stopSocket(router, state);
+    router.refuseSockets = true;
+    await engine.retry();
+    engine.clearError();
+    router.refuseSockets = false;
+
+    await engine.retry();
+
+    expect(state.connection.value, const SessionConnectionReady());
+  });
+
+  test('Retry of a stopped session sends the question that failed to send once', () async {
+    final (:router, :agents) = await startRouter();
+    await keepConversation(router, agents);
+    router.failResponses = 500;
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    await engine.send(question);
+    await stopSocket(router, state);
+    router.failResponses = null;
+
+    await engine.retry();
+
+    expect(questionsOf(router), [question.text]);
+  });
+
   test('Retry of a failure to open sends the question that waited', () async {
     final (:router, :agents) = await startRouter();
     router.failGet = true;

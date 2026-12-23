@@ -12,6 +12,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
 
+  test('a controller opens its session at once by default', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = _controller(createSession: agents.chat);
+
+    await waitUntil(() => controller.connection.value is SessionConnectionReady);
+
+    expect(router.createdBodies, hasLength(1));
+    expect(controller.currentUserId, 'ada');
+  });
+
   test('a session that opens on demand stays Idle while the person writes', () async {
     final (:router, :agents) = await _startRouter();
     final controller = _controller(createSession: agents.chat, startsImmediately: false);
@@ -54,6 +64,23 @@ void main() {
 
     expect(controller.connection.value, const SessionConnectionReady());
     expect(router.asked, isEmpty);
+  });
+
+  test('a question asked after a failure to open opens the session again', () async {
+    final (:router, :agents) = await _startRouter();
+    router.failGet = true;
+    final controller = _controller(
+      createSession: () => agents.sessions.attach('existing-42', start: false),
+      startsImmediately: false,
+    );
+    await expectLater(controller.open(), throwsA(isA<RouterException>()));
+    controller.clearError();
+    router.failGet = false;
+
+    await controller.createResponse('Where is my order?');
+
+    expect(controller.connection.value, const SessionConnectionReady());
+    expect(router.asked.single['text'], 'Where is my order?');
   });
 
   test('open after close fails the future it returns, rather than throwing', () async {

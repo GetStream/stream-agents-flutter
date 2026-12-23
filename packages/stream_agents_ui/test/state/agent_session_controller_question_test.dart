@@ -1,0 +1,90 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_agents_ui/src/state/state.dart';
+
+import '../support/fake_router.dart';
+import '../support/live_engine.dart';
+import '../support/session_controller.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
+
+  test('a question is sent without the spaces around it', () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+
+    await controller.createResponse('  Where is my order?  ');
+
+    expect(questionsOf(router), ['Where is my order?']);
+  });
+
+  test('a question of only spaces is not sent', () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+
+    await controller.createResponse('   ');
+
+    expect(router.asked, isEmpty);
+  });
+
+  test('a question asked after close is not sent', () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+    await controller.open();
+    await controller.close();
+
+    await controller.createResponse('Where is my order?');
+
+    expect(router.asked, isEmpty);
+  });
+
+  test('a UI action is sent with its label and payload', () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+
+    await controller.createResponse(_pickSeat.label, uiAction: _pickSeat.json);
+
+    expect(
+      router.asked.single,
+      allOf(containsPair('text', 'Pick seat A1'), containsPair('ui_action', _pickSeat.json)),
+    );
+  });
+
+  test('a UI action with no label is reported rather than sent', () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+    final reports = <String>[];
+    debugPartIssueReporter = reports.add;
+    addTearDown(() => debugPartIssueReporter = null);
+
+    await controller.createResponse('  ', uiAction: _pickSeat.json);
+
+    expect(router.asked, isEmpty);
+    expect(reports.single, contains("A UI action wasn't sent"));
+  });
+
+  test('regenerating a reply asks the question before it again', () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+    await controller.createResponse('Where is my order?');
+    router.latestSocket
+      ..send({'type': 'responding', 'turn_id': 't1'})
+      ..send({'type': 'responded', 'turn_id': 't1', 'text': 'It arrives tomorrow.'});
+    await waitUntil(() => controller.status.value == const ThinkingStatusIdle());
+
+    await controller.regenerate(controller.messages.value.last);
+
+    expect(questionsOf(router), ['Where is my order?', 'Where is my order?']);
+  });
+}
+
+const _pickSeat = AIUIAction(
+  messageId: 'm1',
+  format: AIUIFormat.openUI,
+  name: 'pick_seat',
+  label: 'Pick seat A1',
+  payload: {'seat': 'A1'},
+);

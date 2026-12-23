@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
@@ -127,6 +129,15 @@ Future<void> stopSocket(FakeTestRouter router, AgentSessionState state) async {
   final session = state.session.value!;
   router.latestSocket.sendRaw('a' * (17 << 20));
   await waitUntil(() => session.failure.value != null);
+}
+
+/// Completes once [session] has heard an event of [kind], and what follows it had its turn.
+Future<void> hears(AgentSession session, AgentEventKind kind) async {
+  final heard = Completer<void>();
+  final subscription = session.on(kind, (_) => heard.complete());
+  await heard.future;
+  await subscription.cancel();
+  await pumpEventQueue();
 }
 
 /// The commands of [type] the router got.

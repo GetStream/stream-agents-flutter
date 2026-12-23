@@ -34,6 +34,34 @@ void main() {
     expect(statuses, [const ThinkingStatusThinking()]);
   });
 
+  test('the composer is on send again once the question fails', () async {
+    final (:router, :agents) = await _startRouter();
+    router.failResponses = 500;
+    final composer = _composer();
+    final controller = _controller(agents, composer);
+
+    await controller.createResponse('Where is my order?');
+
+    expect(composer.isGenerating, isFalse);
+  });
+
+  test('dispose leaves a composer given to the controller usable', () {
+    final composer = _composer();
+
+    AgentSessionController.preview(composer: composer).dispose();
+
+    expect(() => composer.text = 'Hi', returnsNormally);
+  });
+
+  test('dispose disposes the composer the controller made', () {
+    final controller = AgentSessionController.preview();
+    final composer = controller.composer;
+
+    controller.dispose();
+
+    expect(() => composer.addListener(() {}), throwsFlutterError);
+  });
+
   test('a question stopped before it was sent goes back into the composer', () async {
     final (:router, :agents) = await _startRouter();
     final composer = _composer();
@@ -65,6 +93,18 @@ void main() {
     final controller = _controller(agents, composer);
 
     final asking = controller.createResponse('Where is my order?', isRegenerate: true);
+    await controller.interrupt();
+    await asking;
+
+    expect(composer.text, isEmpty);
+  });
+
+  test('a UI action stopped before it was sent does not go into the composer', () async {
+    final (:router, :agents) = await _startRouter();
+    final composer = _composer();
+    final controller = _controller(agents, composer);
+
+    final asking = controller.createResponse('Book it', uiAction: const {'name': 'book'});
     await controller.interrupt();
     await asking;
 

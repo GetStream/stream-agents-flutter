@@ -58,6 +58,30 @@ void main() {
     expect(live.returned, isEmpty);
   });
 
+  test('a reply still written after it was stopped leaves the status Idle', () async {
+    final (:router, :agents) = await startRouter();
+    final live = liveEngine(agents.chat);
+    await streamReply(router, live);
+
+    await live.engine.interrupt();
+    router.latestSocket.send({'type': 'response_delta', 'turn_id': 't1', 'text': ' tomorrow'});
+    await waitUntil(() => live.state.messages.value.last.text == 'It arrives tomorrow');
+
+    expect(live.state.status.value, const ThinkingStatusIdle());
+  });
+
+  test('the agent answering again after a stop shows as busy', () async {
+    final (:router, :agents) = await startRouter();
+    final live = liveEngine(agents.chat);
+    await streamReply(router, live);
+    await live.engine.interrupt();
+
+    router.latestSocket.send({'type': 'responding', 'turn_id': 't2'});
+    await hears(live.state.session.value!, AgentEventKind.responding);
+
+    expect(live.state.status.value.isBusy, isTrue);
+  });
+
   test('stopping a reply with the socket down leaves the agent busy', () async {
     final (:router, :agents) = await startRouter();
     final live = liveEngine(agents.chat);

@@ -127,6 +127,23 @@ void main() {
     expect(states, isEmpty);
   });
 
+  test('a question is no longer pending once the channel opened again shows it', () async {
+    final (:live, :chat) = await _losesItsChannel();
+    await live.engine.send(question);
+    final pending = live.state.pendingMessage.value;
+    // Only as long as what was loaded before, so it isn't there being more messages that answers.
+    chat.server.answerQueries(
+      (_) =>
+          (201, chatPage([chatMessage('q1', text: question.text, author: 'ada')]), Duration.zero),
+    );
+
+    await live.engine.retry();
+    await waitUntil(() => live.state.messages.value.isNotEmpty);
+
+    expect(pending, isNotNull);
+    expect(live.state.pendingMessage.value, isNull);
+  });
+
   test('another session in place of a stopped one follows its own channel', () async {
     final (:router, :agents) = await startRouter();
     await keepConversation(router, agents, answersNext: [_refused]);

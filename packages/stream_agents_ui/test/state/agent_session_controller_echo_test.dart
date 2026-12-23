@@ -36,6 +36,16 @@ void main() {
     expect(controller.pendingMessage.value, isNull);
   });
 
+  test('a question stays pending when the newest message is deleted', () async {
+    final (router: _, :chat, :controller) = await _openKeptConversation();
+    await controller.createResponse('Where is my order?');
+
+    chat.remove('m29');
+    await waitUntil(() => controller.messages.value.length == 29);
+
+    expect(controller.pendingMessage.value?.text, 'Where is my order?');
+  });
+
   test('a question stays waiting while the history arrives before it is sent', () async {
     final (:router, :controller) = await _askWhileHistoryLoads();
 

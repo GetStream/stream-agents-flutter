@@ -43,6 +43,43 @@ void main() {
     expect(ran, 1);
   });
 
+  test('dispose without close ends the session', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    await controller.open();
+
+    controller.dispose();
+    await waitUntil(() => _closeCommands(router).isNotEmpty);
+
+    expect(_closeCommands(router), hasLength(1));
+  });
+
+  test('dispose without close detaches the session with closeOnDispose false', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(
+      createSession: agents.chat,
+      closeOnDispose: false,
+    );
+    final session = await controller.open();
+
+    controller.dispose();
+    await waitUntil(() => !session.isConnected.value);
+
+    expect(_closeCommands(router), isEmpty);
+  });
+
+  test('dispose twice tells what was attached to it once', () {
+    final controller = AgentSessionController.preview();
+    var disposed = 0;
+    controller.attachLifecycleHooks(onDispose: () => disposed += 1);
+
+    controller
+      ..dispose()
+      ..dispose();
+
+    expect(disposed, 1);
+  });
+
   test('dispose as the connection turns to Connecting ends the session being made', () async {
     _ignoreFlutterErrors();
     final (:router, :agents) = await _startRouter();

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
@@ -97,6 +98,35 @@ void main() {
     await expectLater(engine.open(), throwsA(isA<RouterException>()));
 
     expect(state.connection.value, isA<SessionConnectionFailed>());
+  });
+
+  test('a bug in createSession fails to open and is reported', () async {
+    final reported = <Object>[];
+    final onError = FlutterError.onError;
+    FlutterError.onError = (details) => reported.add(details.exception);
+    addTearDown(() => FlutterError.onError = onError);
+    final (:engine, :state, returned: _) = liveEngine(
+      () async => throw StateError('no agent chosen'),
+    );
+
+    await expectLater(engine.open(), throwsStateError);
+
+    expect(state.connection.value, isA<SessionConnectionFailed>());
+    expect(reported, [isA<StateError>()]);
+  });
+
+  test('a session that cannot be made is not reported as a bug', () async {
+    final reported = <Object>[];
+    final onError = FlutterError.onError;
+    FlutterError.onError = (details) => reported.add(details.exception);
+    addTearDown(() => FlutterError.onError = onError);
+    final (:engine, state: _, returned: _) = liveEngine(
+      () async => throw const RouterException(503, 'unavailable'),
+    );
+
+    await expectLater(engine.open(), throwsA(isA<RouterException>()));
+
+    expect(reported, isEmpty);
   });
 
   test('a closed engine opens nothing', () async {
