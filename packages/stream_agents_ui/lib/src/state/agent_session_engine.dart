@@ -6,11 +6,15 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 /// What carries out the actions of an `AgentSessionController`, and writes what comes of them into
 /// its `AgentSessionState`.
 ///
-/// The controller owns it, and calls nothing but [interrupt] and [clearError] once closed, and
-/// nothing once disposed.
+/// Only [open] reports a failure through the future it returns. What else fails shows in the state.
+///
+/// The controller owns it. Once closed it calls only [interrupt] and [clearError], and once disposed
+/// only [close], with the state already disposed. It reads [canRetry] and [canClearError] at any time.
 @internal
 abstract interface class AgentSessionEngine {
   /// Opens the session, or returns the one already open.
+  ///
+  /// Calls made while it opens share that attempt.
   ///
   /// Throws an [AIConversationCancelledException] if it is closed meanwhile, or has no session to
   /// open.

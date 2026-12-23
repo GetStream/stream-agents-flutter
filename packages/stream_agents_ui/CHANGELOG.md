@@ -378,6 +378,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   when the stopped one was still waiting for the session or on its way to the agent.
 - A question that fails to send after another one was asked no longer takes the place of the newer
   one, which `retry` then sent twice.
+- `AgentSessionController.close` called from a listener of the controller no longer calls itself
+  until the stack overflows.
 
 ## 0.9.0
 

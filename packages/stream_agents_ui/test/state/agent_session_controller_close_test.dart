@@ -1,0 +1,79 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/state/agent_session_controller.dart';
+import 'package:stream_agents_ui/src/state/state.dart';
+
+import '../support/fake_router.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
+
+  test('dispose from what listens to the controller ends the session', () async {
+    _ignoreFlutterErrors();
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    await controller.open();
+    controller.addListener(controller.dispose);
+
+    unawaited(controller.createResponse('Where is my order?'));
+    await waitUntil(() => _closeCommands(router).isNotEmpty);
+
+    expect(router.asked, isEmpty);
+  });
+
+  test('dispose from what listens to the controller runs what goes before the close', () async {
+    _ignoreFlutterErrors();
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    await controller.open();
+    var ran = 0;
+    controller
+      ..attachLifecycleHooks(onBeforeClose: () async => ran += 1)
+      ..addListener(controller.dispose);
+
+    unawaited(controller.createResponse('Where is my order?'));
+    await waitUntil(() => _closeCommands(router).isNotEmpty);
+
+    expect(ran, 1);
+  });
+
+  test('close from what listens to the controller ends the session once', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    addTearDown(controller.dispose);
+    await controller.open();
+    controller.addListener(() {
+      if (controller.status.value is ThinkingStatusError) unawaited(controller.close());
+    });
+
+    router.latestSocket.send({'type': 'error', 'context': 'llm', 'error': 'provider 500'});
+    await waitUntil(() => _closeCommands(router).isNotEmpty);
+    await controller.close();
+
+    expect(_closeCommands(router), hasLength(1));
+  });
+}
+
+Iterable<Object?> _closeCommands(FakeTestRouter router) =>
+    router.commands.where((command) => command['type'] == 'close');
+
+// Disposing a notifier while it tells its listeners is reported in debug builds.
+void _ignoreFlutterErrors() {
+  final onError = FlutterError.onError;
+  FlutterError.onError = (_) {};
+  addTearDown(() => FlutterError.onError = onError);
+}
+
+Future<({FakeTestRouter router, StreamAgents agents})> _startRouter() async {
+  final router = await FakeTestRouter.start();
+  addTearDown(router.close);
+  final agents = StreamAgents(url: router.url, customerId: 'acme')
+    ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+  addTearDown(agents.close);
+  return (router: router, agents: agents);
+}

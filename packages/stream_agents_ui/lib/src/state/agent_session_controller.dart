@@ -433,7 +433,11 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Disconnects channel sync and ends or detaches the underlying session according to
   /// `closeOnDispose`.
-  Future<void> close() => _closing ??= _doClose();
+  Future<void> close() {
+    // Called again from a listener the close tells, before [_closing] is set.
+    if (_closed) return _closing ?? Future<void>.value();
+    return _closing = _doClose();
+  }
 
   @override
   void dispose() {
@@ -447,13 +451,17 @@ final class AgentSessionController extends ChangeNotifier {
     for (final hook in hooks) {
       hook.onDispose?.call();
     }
-    _state
-      ..update(session: null)
-      ..dispose();
-    if (!_closed) {
-      unawaited(_closing ??= _doClose(extraHooks: hooks));
+    // Disposed from a listener, the state throws in debug builds, and the session still has to go.
+    try {
+      _state
+        ..update(session: null)
+        ..dispose();
+    } finally {
+      if (!_closed) {
+        unawaited(_closing = _doClose(extraHooks: hooks));
+      }
+      super.dispose();
     }
-    super.dispose();
   }
 
   /// Retries opening the session after a failure, publishing any new failure to [error].
