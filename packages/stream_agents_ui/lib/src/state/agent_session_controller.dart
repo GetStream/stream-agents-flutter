@@ -243,7 +243,32 @@ final class AgentSessionController extends ChangeNotifier {
   ValueListenable<String?> get activeSessionId => _activeSessionId;
 
   /// Whether the controller is initially opening the session or loading channel history.
+  ///
+  /// An existing session's socket can still be opening once this is false, after its history
+  /// loaded: [isConnected] turns true once it is open.
   ValueListenable<bool> get isOpening => _isOpening;
+
+  /// Whether this is a new lazy conversation, which can be written in before it opens.
+  ///
+  /// Stays true after the session opens.
+  @internal
+  bool get opensWhileWriting => _lazy && _sessionId == null;
+
+  /// Whether the session is opening, its socket included, which an existing session's history can
+  /// load before. Opening an open session's chat again doesn't count, though [isOpening] is true.
+  @internal
+  bool get isStartingSession =>
+      !_closed &&
+      _session == null &&
+      (_isOpening.value || (_opening != null && _openError == null));
+
+  /// Whether opening the session failed, rather than the session failing after it opened.
+  @internal
+  bool get failedToOpen => _openError != null;
+
+  /// Whether a question was sent, even one stopped or taken back since.
+  @internal
+  bool get hasSent => _lastRequest != null;
 
   /// Whether the underlying session socket is currently connected.
   ValueListenable<bool> get isConnected => _isConnected;
@@ -474,7 +499,9 @@ final class AgentSessionController extends ChangeNotifier {
     await _performSend(request);
   }
 
-  /// Stops the reply in flight and cancels any pending send still awaiting [open].
+  /// Stops the reply in flight and cancels any pending send still awaiting [open]. A question it
+  /// cancels goes back into the composer if that is empty, also when the session then fails to
+  /// open, and [retry] then opens the session again without sending it.
   Future<void> stop() async {
     if (_disposed) return;
     _stops += 1;
@@ -706,7 +733,12 @@ final class AgentSessionController extends ChangeNotifier {
     } on Object catch (error) {
       _awaitingReply = false;
       if (!_closed && !_disposed) {
-        _sendError = reportingFailure(error);
+        // A stopped question isn't a failed send, so [retry] only opens the session again.
+        if (stops == _stops) {
+          _sendError = reportingFailure(error);
+        } else {
+          _restoreDraft(request);
+        }
         _syncDerivedState();
       }
     }

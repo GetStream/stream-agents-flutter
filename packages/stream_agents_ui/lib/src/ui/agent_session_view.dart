@@ -43,6 +43,12 @@ import 'tool_calls_panel.dart';
 /// The composer, with the suggestions and the error banner above it, floats over the end of the
 /// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
+/// While a session with nothing in it and nothing sent yet opens, only the connecting view shows.
+/// If it fails to open, only the failure with its retry shows, when [showErrorBanner] is on with
+/// the default error banner or a [connectionFailedBuilder]; an [errorBuilder] shows above the
+/// composer instead. Neither shows the composer. A new lazy conversation keeps the composer, and
+/// its failure shows in the error banner above it, as does a failure after the session opened.
+///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
 class AgentSessionView extends StatelessWidget {
@@ -143,16 +149,17 @@ class AgentSessionView extends StatelessWidget {
   /// Optional footer widget placed beneath the latest turn inside [MessageList].
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
-  /// Optional builder displayed while initially opening an existing session with no messages yet.
+  /// Optional builder displayed while the session opens with no messages and nothing sent yet.
   ///
-  /// It fills the room above the floating composer: the view keeps it clear of the composer and
-  /// the bottom safe area, so it needn't pad itself for either.
+  /// It fills the screen below the top bar and header in place of the composer, clear of the bottom
+  /// safe area. A new lazy conversation keeps the composer instead.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional connection failure builder shown when initial open fails with zero messages.
+  /// Optional builder displayed when the session fails to open with nothing in it and nothing sent
+  /// yet.
   ///
-  /// It fills the room above the floating composer: the view keeps it clear of the composer and
-  /// the bottom safe area, so it needn't pad itself for either.
+  /// It fills the screen below the top bar and header in place of the composer, clear of the bottom
+  /// safe area. A new lazy conversation shows the failure in the error banner instead.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   connectionFailedBuilder;
 
@@ -261,13 +268,25 @@ class AgentSessionView extends StatelessWidget {
 
   void _retry() => unawaited(controller.retry());
 
+  // Whether the session is opening with nothing in it and nothing sent yet, so the connecting view
+  // shows in the conversation's place. A question stopped while it waited keeps the composer.
+  bool _isConnecting(AgentSessionController ctrl) =>
+      ctrl.isStartingSession &&
+      ctrl.messages.value.isEmpty &&
+      ctrl.pendingMessage.value == null &&
+      !ctrl.hasSent &&
+      !ctrl.opensWhileWriting;
+
   bool _isConnectionFailed(AgentSessionController ctrl) {
     final activeError = ctrl.error.value;
     final canShowConnectionFailed =
         showErrorBanner &&
+        !ctrl.opensWhileWriting &&
+        ctrl.failedToOpen &&
         activeError != null &&
         ctrl.messages.value.isEmpty &&
         ctrl.pendingMessage.value == null &&
+        !ctrl.hasSent &&
         !ctrl.isOpening.value;
     return canShowConnectionFailed &&
         (connectionFailedBuilder != null ||
@@ -359,7 +378,7 @@ class AgentSessionView extends StatelessWidget {
           controller: controller,
           select: (ctrl) {
             final hasMessages = ctrl.messages.value.isNotEmpty;
-            final loading = ctrl.isOpening.value && !hasMessages && !ctrl.canSend;
+            final loading = _isConnecting(ctrl);
             final failed = !loading && _isConnectionFailed(ctrl);
             return (
               loading: loading,
@@ -375,24 +394,37 @@ class AgentSessionView extends StatelessWidget {
           },
           child: messageList,
           builder: (context, state, conversationChild) {
-            // Centred in the room above the floating composer, not behind it.
-            Widget clearOfComposer(Widget child) =>
+            // The connecting and failure views take the composer's place, so this keeps them
+            // clear of the bottom safe area.
+            Widget clearOfBottomInset(Widget child) =>
                 SafeArea(top: false, left: false, right: false, child: child);
             if (state.loading) {
-              return clearOfComposer(
+              return clearOfBottomInset(
                 connectingBuilder?.call(context) ??
                     Center(
-                      child: CircularProgressIndicator.adaptive(
-                        valueColor: AlwaysStoppedAnimation(
-                          ConversationTheme.of(context).loadingIndicatorColor ??
-                              context.streamColorScheme.textSecondary,
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: context.streamSpacing.sm,
+                        children: [
+                          CircularProgressIndicator.adaptive(
+                            valueColor: AlwaysStoppedAnimation(
+                              ConversationTheme.of(context).loadingIndicatorColor ??
+                                  context.streamColorScheme.textSecondary,
+                            ),
+                          ),
+                          Text(
+                            AITranslations.of(context).connecting,
+                            style: context.streamTextTheme.bodyDefault.copyWith(
+                              color: context.streamColorScheme.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
               );
             }
             if (state.failed && state.error != null) {
-              return clearOfComposer(
+              return clearOfBottomInset(
                 connectionFailedBuilder?.call(context, state.error!, _retry) ??
                     // Centred in the room left, and scrollable once it outgrows it, as when the
                     // keyboard is up.
@@ -414,92 +446,88 @@ class AgentSessionView extends StatelessWidget {
           },
         );
 
-    // The suggestions, the error banner and the composer, over the end of the conversation.
-    final composerBar = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (effectiveSuggestions != null && effectiveSuggestions.isNotEmpty)
-          _SessionSelector<bool>(
-            controller: controller,
-            select: (ctrl) =>
-                ctrl.messages.value.isEmpty &&
-                ctrl.pendingMessage.value == null &&
-                !ctrl.isOpening.value &&
-                ctrl.canSend &&
-                !_isConnectionFailed(ctrl),
-            builder: (context, show, _) {
-              if (!show) return const SizedBox.shrink();
-              if (suggestionsBuilder case final buildSuggestions?) {
-                return buildSuggestions(context, effectiveSuggestions, _sendSuggestion);
-              }
-              return SuggestionsView(
-                suggestions: effectiveSuggestions,
-                onSuggestionSelected: _sendSuggestion,
-              );
-            },
-          ),
-        if (showErrorBanner)
-          _SessionSelector<
-            ({
-              bool suppressed,
-              AgentsException? error,
-              bool offline,
-              bool retryable,
-              bool dismissable,
-            })
-          >(
-            controller: controller,
-            select: (ctrl) {
-              final suppressed = _isConnectionFailed(ctrl);
-              final err = ctrl.error.value;
-              final offline = ctrl.isOffline.value || (err != null && isOfflineError(err));
-              return (
-                suppressed: suppressed,
-                error: suppressed ? null : err,
-                offline: !suppressed && offline,
-                retryable: ctrl.canRetry,
-                dismissable: ctrl.canClearError,
-              );
-            },
-            builder: (context, state, _) {
-              if (state.suppressed) return const SizedBox.shrink();
-              final activeError = state.error;
-              if (activeError != null && errorBuilder != null) {
-                return errorBuilder!(context, activeError, _retry);
-              }
-              if (errorBuilder == null && state.offline && !state.dismissable) {
-                return OfflineBanner(onRetry: _retry);
-              }
-              if (activeError != null) {
-                return AIStatusBanner(
-                  icon: context.streamIcons.exclamationCircleFill,
-                  message: userFacingErrorMessage(
-                    activeError,
-                    isOffline: state.offline,
-                    translations: AITranslations.of(context),
-                  ),
-                  onAction: state.retryable ? _retry : null,
-                  onDismiss: state.dismissable ? controller.clearError : null,
+    // The suggestions, the error banner and the composer, over the end of the conversation. None
+    // shows while the screen is the connecting view or the failure's, with its retry.
+    final composerBar = _SessionSelector<bool>(
+      controller: controller,
+      select: (ctrl) => _isConnecting(ctrl) || _isConnectionFailed(ctrl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (effectiveSuggestions != null && effectiveSuggestions.isNotEmpty)
+            _SessionSelector<bool>(
+              controller: controller,
+              select: (ctrl) =>
+                  ctrl.messages.value.isEmpty &&
+                  ctrl.pendingMessage.value == null &&
+                  !ctrl.isOpening.value &&
+                  !ctrl.failedToOpen &&
+                  ctrl.canSend,
+              builder: (context, show, _) {
+                if (!show) return const SizedBox.shrink();
+                if (suggestionsBuilder case final buildSuggestions?) {
+                  return buildSuggestions(context, effectiveSuggestions, _sendSuggestion);
+                }
+                return SuggestionsView(
+                  suggestions: effectiveSuggestions,
+                  onSuggestionSelected: _sendSuggestion,
                 );
-              }
-              return const SizedBox.shrink();
-            },
-          ),
-        if (messageComposerBuilder case final buildComposer?)
-          AgentSessionBuilder(
-            controller: controller,
-            builder: (context, snapshot, _) => buildComposer(context, snapshot),
-          )
-        else
-          MessageComposer(
-            session: controller,
-            trailingBuilder: composerTrailingBuilder,
-            enableAttachments: enableAttachments,
-            onPickAttachments: onPickAttachments,
-            enableVoiceDictation: enableVoiceDictation,
-            focusNode: composerFocus,
-          ),
-      ],
+              },
+            ),
+          if (showErrorBanner)
+            _SessionSelector<
+              ({AgentsException? error, bool offline, bool retryable, bool dismissable})
+            >(
+              controller: controller,
+              select: (ctrl) {
+                final err = ctrl.error.value;
+                return (
+                  error: err,
+                  offline: ctrl.isOffline.value || (err != null && isOfflineError(err)),
+                  retryable: ctrl.canRetry,
+                  dismissable: ctrl.canClearError,
+                );
+              },
+              builder: (context, state, _) {
+                final activeError = state.error;
+                if (activeError != null && errorBuilder != null) {
+                  return errorBuilder!(context, activeError, _retry);
+                }
+                if (errorBuilder == null && state.offline && !state.dismissable) {
+                  return OfflineBanner(onRetry: _retry);
+                }
+                if (activeError != null) {
+                  return AIStatusBanner(
+                    icon: context.streamIcons.exclamationCircleFill,
+                    message: userFacingErrorMessage(
+                      activeError,
+                      isOffline: state.offline,
+                      translations: AITranslations.of(context),
+                    ),
+                    onAction: state.retryable ? _retry : null,
+                    onDismiss: state.dismissable ? controller.clearError : null,
+                  );
+                }
+                return const SizedBox.shrink();
+              },
+            ),
+          if (messageComposerBuilder case final buildComposer?)
+            AgentSessionBuilder(
+              controller: controller,
+              builder: (context, snapshot, _) => buildComposer(context, snapshot),
+            )
+          else
+            MessageComposer(
+              session: controller,
+              trailingBuilder: composerTrailingBuilder,
+              enableAttachments: enableAttachments,
+              onPickAttachments: onPickAttachments,
+              enableVoiceDictation: enableVoiceDictation,
+              focusNode: composerFocus,
+            ),
+        ],
+      ),
+      builder: (context, screen, bar) => screen ? const SizedBox.shrink() : bar!,
     );
 
     final layout = Column(
