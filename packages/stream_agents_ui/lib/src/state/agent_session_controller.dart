@@ -131,10 +131,7 @@ final class AgentSessionController extends ChangeNotifier {
       error: error,
       activity: activity,
     );
-    _state
-      ..addListener(_onStateChanged)
-      ..status.addListener(_onStatusChanged);
-    _composer.setGenerating(status.isBusy);
+    _followState();
   }
 
   /// The composer controller associated with this session.
@@ -551,12 +548,19 @@ final class AgentSessionController extends ChangeNotifier {
 
   void _start(bool opensNow) {
     _connection = opensNow ? const SessionConnectionConnecting() : const SessionConnectionIdle();
-    _state
-      ..update(isOpening: opensNow, connection: _connection)
-      ..addListener(_onStateChanged);
+    _state.update(isOpening: opensNow, connection: _connection);
+    _followState();
     if (opensNow) {
       unawaited(open().then<void>((_) {}, onError: (Object _) {}));
     }
+  }
+
+  void _followState() {
+    _state
+      ..addListener(_onStateChanged)
+      ..status.addListener(_onStatusChanged);
+    // A composer the app uses again may have been left generating by another conversation.
+    _onStatusChanged();
   }
 
   static Future<AgentSession> _noSession() =>
@@ -1205,7 +1209,6 @@ final class AgentSessionController extends ChangeNotifier {
     _current = null;
 
     if (!_disposed) {
-      _composer.setGenerating(false);
       _state.batch(() {
         final changed = _state.update(isOpening: false, isConnected: false, isReconnecting: false);
         return _state.update(
@@ -1247,7 +1250,6 @@ final class AgentSessionController extends ChangeNotifier {
         !connected &&
         _sessionFailure == null &&
         !ended;
-    _composer.setGenerating(nextStatus.isBusy);
     // What listens to one value may open again or close, so the connection is read again for each
     // step.
     var changed = _state.update(

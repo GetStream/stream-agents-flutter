@@ -380,6 +380,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   one, which `retry` then sent twice.
 - `AgentSessionController.close` called from a listener of the controller no longer calls itself
   until the stack overflows.
+- A `MessageComposerController` left on stop by a disposed conversation is back on send as soon as
+  another `AgentSessionController` is made with it.
 
 ## 0.9.0
 
