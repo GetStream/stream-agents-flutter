@@ -9,6 +9,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 
 import '../support/fake_chat.dart';
 import '../support/fake_router.dart';
+import '../support/fake_stream_chat.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +21,7 @@ void main() {
 
     setUp(() async {
       router = await FakeTestRouter.start();
-      agents = StreamAgents(url: router.url, customerId: 'acme')
+      agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
         ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
     });
 
@@ -75,30 +76,45 @@ void main() {
     });
 
     test('a question asked after older messages failed to load is not shown as failed', () async {
-      router
-        ..conversationId = 'messaging:agent-s1'
-        ..page = [for (var i = 0; i < 30; i++) 'm$i'];
-      final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
-      addTearDown(chat.dispose);
-      final controller = AgentSessionController.create(
-        createSession: () => agents.agent('support').chat(),
+      final chat = await FakeStreamChat.start(
+        page: [for (var i = 0; i < 30; i++) chatMessage('m$i', text: 'm$i')],
       );
-      addTearDown(controller.dispose);
+      router.conversationId = 'messaging:c1';
+      final keyed = StreamAgents(url: router.url, apiKey: 'key')
+        // ignore: invalid_use_of_internal_member
+        ..backend.chatUrl = chat.url
+        ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+      final controller = AgentSessionController.create(
+        createSession: () => keyed.agent('support').chat(),
+      );
+      addTearDown(() async {
+        await controller.close();
+        controller.dispose();
+        await keyed.disconnect();
+        keyed.close();
+        await chat.close();
+      });
       await controller.open();
       await waitUntil(() => controller.hasOlderMessages.value);
 
-      router.failQuery = true;
+      chat.answerQueries((_) => (500, '{"message":"query failed"}', Duration.zero));
       await controller.loadOlderMessages();
       expect(controller.status.value, isA<ThinkingStatusError>());
 
       await controller.createResponse('Where is my order?');
       chat
-        ..receive('q1', 'Where is my order?', userId: 'ada')
-        ..receive('r1', 'It arrives tomorrow.', userId: 'a1', fromAgent: true);
+        ..send(
+          chatEvent('message.new', chatMessage('q1', text: 'Where is my order?', author: 'ada')),
+        )
+        ..send(
+          chatEvent(
+            'message.new',
+            chatMessage('r1', text: 'It arrives tomorrow.', custom: {'ai_generated': true}),
+          ),
+        );
       await waitUntil(() => controller.messages.value.lastOrNull?.text == 'It arrives tomorrow.');
 
       expect(controller.status.value, const ThinkingStatusIdle());
-      await controller.close();
     });
 
     test('status carries the latest failure even when it says the same', () async {
@@ -170,8 +186,120 @@ void main() {
       expect(controller.status.value, const ThinkingStatusIdle());
     });
 
+    // A conversation whose chat Stream refused for good shows as an error rather than standing
+    // still, and retry() opens the chat again.
+    test('a chat Stream refused for good shows as an error, and retry opens it again', () async {
+      final chat = await FakeStreamChat.start(
+        page: [chatMessage('question', text: 'Where is my order?', author: 'ada')],
+        answers: [ChatAnswer.connect, const ChatAnswer.refuse(code: 43, status: 401)],
+      );
+      router.conversationId = 'messaging:c1';
+      final keyed = StreamAgents(url: router.url, apiKey: 'key')
+        // ignore: invalid_use_of_internal_member
+        ..backend.chatUrl = chat.url
+        ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+      final controller = AgentSessionController.create(
+        createSession: () => keyed.sessions.attach('s1', start: false),
+      );
+      addTearDown(() async {
+        await controller.close();
+        controller.dispose();
+        await keyed.disconnect();
+        keyed.close();
+        await chat.close();
+      });
+
+      await controller.open();
+      expect([for (final m in controller.messages.value) m.id], ['question']);
+      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
+      expect(controller.error.value, isNull);
+
+      chat.drop();
+      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
+      await waitUntil(() => controller.error.value != null, timeout: const Duration(seconds: 15));
+
+      await controller.retry();
+      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
+      expect(controller.error.value, isNull);
+      chat.send(chatEvent('message.new', chatMessage('answer', text: 'It shipped.')));
+      await waitUntil(
+        () => [for (final m in controller.messages.value) m.id].join(',') == 'question,answer',
+      );
+    });
+
+    // The chat opened again holds only the newest page, which can be as long as what was loaded
+    // before: the question is answered by a new newest message, not by there being more of them.
+    test('a question is no longer pending once the chat opened again shows it', () async {
+      final chat = await FakeStreamChat.start(
+        page: [chatMessage('question', text: 'Where is my order?', author: 'ada')],
+        answers: [ChatAnswer.connect, const ChatAnswer.refuse(code: 43, status: 401)],
+      );
+      router.conversationId = 'messaging:c1';
+      final keyed = StreamAgents(url: router.url, apiKey: 'key')
+        // ignore: invalid_use_of_internal_member
+        ..backend.chatUrl = chat.url
+        ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+      final controller = AgentSessionController.create(
+        createSession: () => keyed.sessions.attach('s1', start: false),
+      );
+      addTearDown(() async {
+        await controller.close();
+        controller.dispose();
+        await keyed.disconnect();
+        keyed.close();
+        await chat.close();
+      });
+      await controller.open();
+      chat.drop();
+      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
+      await waitUntil(() => controller.error.value != null, timeout: const Duration(seconds: 15));
+      await controller.createResponse('Hi');
+      expect(controller.pendingMessage.value?.text, 'Hi');
+
+      chat.answerQueries(
+        (_) => (201, chatPage([chatMessage('echo', text: 'Hi', author: 'ada')]), Duration.zero),
+      );
+      await controller.retry();
+
+      await waitUntil(() => controller.pendingMessage.value == null);
+      expect([for (final m in controller.messages.value) m.id], ['echo']);
+    });
+
+    test('a question stays pending when the newest message is deleted', () async {
+      final chat = await FakeStreamChat.start(
+        page: [
+          chatMessage('question', text: 'Where is my order?', author: 'ada'),
+          chatMessage('answer', text: 'It shipped.'),
+        ],
+      );
+      router.conversationId = 'messaging:c1';
+      final keyed = StreamAgents(url: router.url, apiKey: 'key')
+        // ignore: invalid_use_of_internal_member
+        ..backend.chatUrl = chat.url
+        ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+      final controller = AgentSessionController.create(
+        createSession: () => keyed.sessions.attach('s1', start: false),
+      );
+      addTearDown(() async {
+        await controller.close();
+        controller.dispose();
+        await keyed.disconnect();
+        keyed.close();
+        await chat.close();
+      });
+      await controller.open();
+      await controller.createResponse('Hi');
+
+      chat.send(chatEvent('message.deleted', chatMessage('answer', deleted: true), hard: true));
+      await waitUntil(() => controller.messages.value.length == 1);
+      expect(controller.pendingMessage.value?.text, 'Hi');
+
+      chat.send(chatEvent('message.new', chatMessage('echo', text: 'Hi', author: 'ada')));
+      await waitUntil(() => controller.pendingMessage.value == null);
+    });
+
     test(
-      'eager open streams replies and keeps session on close, and sendUIAction sends payloads',
+      'eager open streams replies and keeps session on close, and a UI action sends its payload',
       () async {
         final ratings = <(String, AIMessageRating?)>[];
         final controller = AgentSessionController.create(
@@ -232,7 +360,7 @@ void main() {
         // Eager sessions are never deleted on close.
         expect(router.deletedIds, isEmpty);
 
-        // sendUIAction opens a session that opens on demand, and sends the ui_action payload.
+        // A UI action opens a session that opens on demand, and sends the ui_action payload.
         final uiActionController = AgentSessionController.create(
           createSession: agents.chat,
           startsImmediately: false,
@@ -245,12 +373,12 @@ void main() {
           payload: {'seat': 'A1'},
         );
 
-        await uiActionController.sendUIAction(action);
+        await uiActionController.createResponse(action.label, uiAction: action.json);
 
         // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
         expect(uiActionController.activeSessionId.value, 's2');
         expect(router.asked.last['text'], 'Pick seat A1');
-        expect(router.asked.last['ui_action'], action.toJson());
+        expect(router.asked.last['ui_action'], action.json);
 
         await uiActionController.close();
         uiActionController.dispose();
@@ -303,6 +431,50 @@ void main() {
       expect(controller.composer.attachments, isEmpty);
 
       await controller.close();
+    });
+
+    test('send trims, opens a session that failed to open, and Stop before it opens keeps the text '
+        'but not a UI action', () async {
+      router.failGet = true;
+      final controller = AgentSessionController.create(
+        createSession: () => agents.sessions.attach('existing-42', start: false),
+      );
+      await waitUntil(() => controller.connection.value is SessionConnectionFailed);
+      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
+      expect(controller.error.value, isA<RouterException>());
+
+      router.failGet = false;
+      await controller.createResponse('  Hello  ');
+      expect(router.asked.single['text'], 'Hello');
+
+      final reports = <String>[];
+      debugPartIssueReporter = reports.add;
+      addTearDown(() => debugPartIssueReporter = null);
+      await controller.createResponse('  ', uiAction: const {'name': 'book'});
+      expect(router.asked, hasLength(1));
+      expect(reports.single, contains("A UI action wasn't sent"));
+      await controller.close();
+      controller.dispose();
+
+      Future<String> stopWhileOpening(Map<String, Object?>? uiAction) async {
+        router.socketGate = Completer<void>();
+        final waiting = AgentSessionController.create(
+          createSession: () => agents.sessions.attach('existing-43', start: false),
+        );
+        final sent = waiting.createResponse('Book it', uiAction: uiAction);
+        await waiting.interrupt();
+        router.socketGate!.complete();
+        router.socketGate = null;
+        await sent;
+        final draft = waiting.composer.text;
+        await waiting.close();
+        waiting.dispose();
+        return draft;
+      }
+
+      expect(await stopWhileOpening(null), 'Book it');
+      expect(await stopWhileOpening(const {'name': 'book'}), isEmpty);
+      expect(router.asked, hasLength(1));
     });
 
     test(
@@ -633,7 +805,7 @@ void main() {
       expect(completed, equals(completedCopy));
       expect(completed.hashCode, equals(completedCopy.hashCode));
 
-      // Preview mode: seeded messages, retryOpen, onSend, sendUIAction, close.
+      // Preview mode: seeded messages, retryOpen, onSend, a UI action, close.
       final previewTool = AIToolCallPart(
         id: 'preview-tc-1',
         name: 'search_docs',
@@ -677,15 +849,14 @@ void main() {
       ]);
       expect(preview.status.value, const ThinkingStatusIdle());
 
-      await preview.sendUIAction(
-        const AIUIAction(
-          messageId: 'm-2',
-          format: AIUIFormat.openUI,
-          name: 'select',
-          label: 'Select Tokyo',
-          payload: {'city': 'Tokyo'},
-        ),
+      const select = AIUIAction(
+        messageId: 'm-2',
+        format: AIUIFormat.openUI,
+        name: 'select',
+        label: 'Select Tokyo',
+        payload: {'city': 'Tokyo'},
       );
+      await preview.createResponse(select.label, uiAction: select.json);
       expect(preview.messages.value.last.text, 'Echo: Select Tokyo');
 
       await preview.interrupt();
@@ -718,7 +889,7 @@ void main() {
       expect(startedCall.name, 'get_weather');
       expect(startedCall.displayTitle, isNull);
       expect(startedCall.status, AIToolCallStatus.running);
-      // On this device's clock, not the router's started_at, as Kotlin and Swift time it.
+      // On this device's clock, not the router's started_at, which runs on another clock.
       final firstSeenStart = live.toolCallStartTimes.value['tc-live-1']!;
       expect(firstSeenStart.isBefore(beforeStart), isFalse);
 
@@ -730,7 +901,7 @@ void main() {
         'status': 'in_progress',
         'progress': 'Fetching forecast...',
       });
-      // What it is doing while it runs, which the views title it by, as Kotlin and Swift do.
+      // What it is doing while it runs, which the views title it by.
       await waitUntil(() => live.activeToolCalls.value.single.progress == 'Fetching forecast...');
       expect(live.activeToolCalls.value.single.displayTitle, isNull);
       expect(live.activeToolCalls.value.single.summary, isNull);
@@ -882,7 +1053,7 @@ void main() {
           ..socketGate = Completer<void>()
           ..conversationId = 'messaging:agent-existing-42'
           ..page = ['m1'];
-        final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-existing-42');
+        final chat = await FakeChat.use(agents, router, cid: 'messaging:agent-existing-42');
         addTearDown(chat.dispose);
         final controller = AgentSessionController.create(
           createSession: () => agents.sessions.attach('existing-42', start: false),

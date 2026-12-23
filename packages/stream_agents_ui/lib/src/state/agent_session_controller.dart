@@ -8,7 +8,6 @@ import 'agent_session_engine.dart';
 import 'agent_session_state.dart';
 import 'live_agent_session_engine.dart';
 import 'message_composer_controller.dart';
-import 'offline_error.dart';
 import 'preview_agent_session_engine.dart';
 import 'session_connection_state.dart';
 import 'thinking_status.dart';
@@ -201,6 +200,11 @@ final class AgentSessionController extends ChangeNotifier {
   @internal
   bool get hasSent => _state.hasSent;
 
+  /// Why the conversation's channel stopped following it, or `null`: [connection] stays ready, and
+  /// [retry] opens the channel again.
+  @internal
+  ValueListenable<AgentsException?> get channelFailure => _state.channelFailure;
+
   /// Whether the open session's socket dropped and is being opened again: not once it stopped for
   /// good ([AgentSession.failure]) or ended, nor for a session opened with no socket.
   ValueListenable<bool> get isReconnecting => _state.isReconnecting;
@@ -240,11 +244,13 @@ final class AgentSessionController extends ChangeNotifier {
   ValueListenable<bool> get isConnected => _state.isConnected;
 
   /// Unified error covering open, send (photos that could not be read and generated UI actions
-  /// included), loading older messages, the agent failing to answer, and session failures.
+  /// included), loading older messages, the agent failing to answer, session failures, and the
+  /// conversation's channel no longer following it.
   /// [canRetry] says whether [retry] can help with it.
   ///
   /// [status] has a question, the answer or older messages that failed, [connection] a failure to
-  /// open, and the session's [AgentSession.failure] its socket stopping for good.
+  /// open, and the session's [AgentSession.failure] its socket stopping for good. The channel's
+  /// failure is only here, with [connection] still ready.
   @Deprecated('Use status, connection or session?.failure instead.')
   ValueListenable<AgentsException?> get error => _state.error;
 
@@ -285,7 +291,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// always for a preview.
   Future<AgentSession> open() => _engine.open();
 
-  /// Tries again on what failed: opening the session, its socket, a question or older messages.
+  /// Tries again on what failed: opening the session, its socket, a question, older messages, or
+  /// the channel that stopped following the conversation.
   ///
   /// An error trying again cannot help with ([ThinkingStatusError.canRetry] false) is dismissed
   /// instead. A call while a retry runs waits for that retry.
@@ -307,7 +314,13 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Sends [text] with optional [attachments] and [chatOption] to the agent. [uiAction] is what
-  /// the person did in the UI an earlier reply showed, which [text] says in words.
+  /// the person did in the UI an earlier reply showed, such as an [AIUIAction]'s `json`, which
+  /// [text] says in their words, such as its `label`.
+  ///
+  /// The text is sent trimmed, and a question with no text and nothing attached is not sent. The
+  /// question shows at once; a session not open yet, such as an attached one while its history
+  /// loads or one that failed to open, is opened first, and [interrupt] takes the question back
+  /// until it is asked.
   Future<void> createResponse(
     String text, {
     List<ComposerAttachment> attachments = const [],
@@ -317,11 +330,16 @@ final class AgentSessionController extends ChangeNotifier {
   }) async {
     if (_closed || _disposed) return;
     final trimmed = text.trim();
-    if (trimmed.isEmpty && attachments.isEmpty && uiAction == null) return;
+    if (trimmed.isEmpty && attachments.isEmpty) {
+      if (uiAction != null) {
+        reportPartIssue(() => "A UI action wasn't sent: it has no label to send as the question.");
+      }
+      return;
+    }
 
     await _engine.send(
       AIRequestContext(
-        text: text,
+        text: trimmed,
         attachments: List<ComposerAttachment>.unmodifiable(attachments),
         chatOption: chatOption,
         uiAction: uiAction,
@@ -329,11 +347,6 @@ final class AgentSessionController extends ChangeNotifier {
       ),
     );
   }
-
-  /// Sends a generated UI [action] as the person's next question: its label, with what they did.
-  /// Waits for a session that is still opening, as an attached one is while its history shows.
-  Future<void> sendUIAction(AIUIAction action) =>
-      createResponse(action.label, uiAction: action.toJson());
 
   /// Stops the reply in flight and cancels any pending send still awaiting [open]. A question it
   /// cancels goes back into the composer if that is empty, also when the session then fails to
@@ -491,7 +504,8 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Retries opening the session after a failure, publishing any new failure to [error].
+  /// Retries opening the session after a failure, or opens again the channel that stopped
+  /// following an open conversation, publishing any new failure to [error].
   @Deprecated('Use retry instead.')
   Future<void> retryOpen() async {
     if (_closed || _disposed) return;
@@ -555,7 +569,8 @@ final class AgentSessionController extends ChangeNotifier {
 
   void _restoreDraft(AIRequestContext request, {List<ComposerAttachment> without = const []}) {
     if (_disposed || _composer.hasContent) return;
-    if (request.isRegenerate) return;
+    // The composer can't carry a UI action, so its label alone would send without it.
+    if (request.isRegenerate || request.uiAction != null) return;
     _composer.textEditingController.text = request.text;
     _composer.addAttachments([
       for (final attachment in request.attachments)

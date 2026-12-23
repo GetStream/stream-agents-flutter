@@ -314,7 +314,7 @@ const _llmError =
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter(WidgetTester tester) async {
   final started = await tester.runAsync(() async {
     final router = await FakeTestRouter.start();
-    final agents = StreamAgents(url: router.url, customerId: 'acme')
+    final agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
       ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
     return (router: router, agents: agents);
   });
@@ -394,7 +394,7 @@ Future<void> _refusingQuestions(
     ..conversationId = 'messaging:agent-s1'
     ..failResponses = 500;
   final chat = (await tester.runAsync(
-    () => FakeChat.use(agents, router.url, cid: 'messaging:agent-s1'),
+    () => FakeChat.use(agents, router, cid: 'messaging:agent-s1'),
   ))!;
   addTearDown(() => tester.runAsync(chat.dispose));
 }

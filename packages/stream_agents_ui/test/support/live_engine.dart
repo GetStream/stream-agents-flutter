@@ -7,6 +7,7 @@ import 'package:stream_agents_ui/src/state/thinking_status.dart';
 
 import 'fake_chat.dart';
 import 'fake_router.dart';
+import 'fake_stream_chat.dart';
 import 'turn_state.dart';
 
 /// The channel of a kept conversation of [startRouter]'s.
@@ -41,16 +42,27 @@ const toolCallStarted = {
 Future<({FakeTestRouter router, StreamAgents agents})> startRouter() async {
   final router = await FakeTestRouter.start();
   addTearDown(router.close);
-  final agents = StreamAgents(url: router.url, customerId: 'acme')
+  final agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
     ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
   addTearDown(agents.close);
   return (router: router, agents: agents);
 }
 
 /// Keeps the conversations of [agents] in the channel [cid], and returns it.
-Future<FakeChat> keepConversation(FakeTestRouter router, StreamAgents agents) async {
+///
+/// Its first socket opens, and Stream answers the later ones with [answersNext].
+Future<FakeChat> keepConversation(
+  FakeTestRouter router,
+  StreamAgents agents, {
+  List<ChatAnswer> answersNext = const [],
+}) async {
   router.conversationId = cid;
-  final chat = await FakeChat.use(agents, router.url, cid: cid);
+  final chat = await FakeChat.use(
+    agents,
+    router,
+    cid: cid,
+    answers: [ChatAnswer.connect, ...answersNext],
+  );
   addTearDown(chat.dispose);
   return chat;
 }

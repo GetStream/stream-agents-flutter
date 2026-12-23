@@ -83,6 +83,10 @@ final class AgentSessionState extends ChangeNotifier {
   ValueListenable<bool> get isOffline => _isOffline;
   final _isOffline = ValueNotifier<bool>(false);
 
+  /// Why the conversation's channel stopped following it, or `null`.
+  ValueListenable<AgentsException?> get channelFailure => _channelFailure;
+  final _channelFailure = ValueNotifier<AgentsException?>(null);
+
   /// The tool calls the session holds for the person's approval.
   ValueListenable<List<ToolApprovalRequest>> get pendingApprovals => _pendingApprovals;
   final _pendingApprovals = ValueNotifier<List<ToolApprovalRequest>>(const []);
@@ -176,6 +180,7 @@ final class AgentSessionState extends ChangeNotifier {
     ThinkingStatus? status,
     bool? isReconnecting,
     bool? isOffline,
+    Object? channelFailure = _keep,
     List<ToolApprovalRequest>? pendingApprovals,
     List<AIToolCallPart>? activeToolCalls,
     Map<String, DateTime>? toolCallStartTimes,
@@ -215,6 +220,9 @@ final class AgentSessionState extends ChangeNotifier {
     if (isReconnecting != null) changed |= _set(_isReconnecting, isReconnecting);
     if (!identical(error, _keep)) changed |= _set(_error, error as AgentsException?);
     if (isOffline != null) changed |= _set(_isOffline, isOffline);
+    if (!identical(channelFailure, _keep)) {
+      changed |= _set(_channelFailure, channelFailure as AgentsException?);
+    }
     if (pendingApprovals != null) changed |= _setList(_pendingApprovals, pendingApprovals);
     if (activeToolCalls != null) changed |= _setList(_activeToolCalls, activeToolCalls);
     if (toolCallStartTimes != null) changed |= _setMap(_toolCallStartTimes, toolCallStartTimes);
@@ -253,6 +261,7 @@ final class AgentSessionState extends ChangeNotifier {
     _isLoadingOlderMessages.dispose();
     _isReconnecting.dispose();
     _isOffline.dispose();
+    _channelFailure.dispose();
     _pendingApprovals.dispose();
     _activeToolCalls.dispose();
     _toolCallStartTimes.dispose();

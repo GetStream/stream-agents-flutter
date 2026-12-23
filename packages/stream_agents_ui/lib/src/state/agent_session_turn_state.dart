@@ -15,7 +15,7 @@ final class AgentSessionTurnState {
   const AgentSessionTurnState()
     : lastRequest = null,
       pending = null,
-      _anchor = null,
+      _known = const {},
       _isPosted = false,
       _sawActive = false,
       _awaitingReply = false,
@@ -30,7 +30,7 @@ final class AgentSessionTurnState {
   const AgentSessionTurnState._({
     required this.lastRequest,
     required this.pending,
-    required this._anchor,
+    required this._known,
     required this._isPosted,
     required this._sawActive,
     required this._awaitingReply,
@@ -64,8 +64,9 @@ final class AgentSessionTurnState {
   /// The state of the agent as last reported, or `null` when it is not known.
   final ConversationState? agentState;
 
-  // The newest message when the question was posted: a newer one is the question showing.
-  final String? _anchor;
+  // The ids of the messages there when the question was posted: a newest one not among them is the
+  // question showing, and not one left as the newest once another was deleted.
+  final Set<String> _known;
 
   // Whether the question is on its way to the agent, no longer waiting for the session or its
   // photos.
@@ -123,17 +124,16 @@ final class AgentSessionTurnState {
 
   /// Asks [question], shown as [pending] until the conversation shows it.
   ///
-  /// Clears what failed or was stopped before. The [anchor] is the id of the newest message in the
-  /// conversation, or `null` when it is empty.
+  /// Clears what failed or was stopped before. The [messages] are the conversation's so far.
   AgentSessionTurnState asked(
     AIRequestContext question, {
     required AIPendingMessage pending,
-    required String? anchor,
+    required List<AIMessage> messages,
   }) {
     return AgentSessionTurnState._(
       lastRequest: question,
       pending: pending,
-      anchor: anchor,
+      known: _idsOf(messages),
       isPosted: false,
       sawActive: false,
       awaitingReply: true,
@@ -155,7 +155,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: pending,
-      anchor: _anchor,
+      known: _known,
       isPosted: true,
       sawActive: false,
       awaitingReply: _awaitingReply,
@@ -174,13 +174,13 @@ final class AgentSessionTurnState {
   /// A question that failed to send stays in [pending] whatever arrives.
   AgentSessionTurnState received(List<AIMessage> messages) {
     final last = messages.lastOrNull;
-    final anchor = _isPosted ? _anchor : last?.id;
-    final hasNewer = last != null && last.id != anchor;
+    final known = _isPosted ? _known : _idsOf(messages);
+    final hasNewer = last != null && !known.contains(last.id);
     final hasReply = hasNewer && last.role == MessageRole.assistant;
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: hasNewer && sendError == null ? null : pending,
-      anchor: anchor,
+      known: known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: _awaitingReply && !hasReply,
@@ -209,7 +209,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: pending,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: isActive || (_sawActive && !wentQuiet),
       awaitingReply: _awaitingReply && !wentQuiet,
@@ -228,7 +228,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: pending,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: false,
@@ -247,7 +247,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: pending,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: false,
@@ -266,7 +266,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: null,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: false,
@@ -287,7 +287,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: pending,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: _awaitingReply,
@@ -306,7 +306,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: pending,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: _awaitingReply,
@@ -325,7 +325,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: pending,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: false,
@@ -344,7 +344,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: pending,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: _awaitingReply,
@@ -363,7 +363,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: pending,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: _awaitingReply,
@@ -382,7 +382,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: sendError == null ? pending : null,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: _awaitingReply,
@@ -421,7 +421,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: pending,
-      anchor: sameConversation ? _anchor : null,
+      known: sameConversation ? _known : const {},
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: sameConversation ? _awaitingReply : pending != null && sendError == null,
@@ -442,7 +442,7 @@ final class AgentSessionTurnState {
     return AgentSessionTurnState._(
       lastRequest: lastRequest,
       pending: null,
-      anchor: _anchor,
+      known: _known,
       isPosted: _isPosted,
       sawActive: _sawActive,
       awaitingReply: false,
@@ -455,6 +455,10 @@ final class AgentSessionTurnState {
       stoppedReplyId: _stoppedReplyId,
     );
   }
+
+  static Set<String> _idsOf(List<AIMessage> messages) => {
+    for (final message in messages) message.id,
+  };
 
   static bool _isWriting(AIMessage message) =>
       message.role == MessageRole.assistant && message.isGenerating;

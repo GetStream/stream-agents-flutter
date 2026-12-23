@@ -193,13 +193,18 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
-  // What failed: a question, the answer or older messages; opening the session; or its socket,
-  // stopped for good.
+  // What failed: a question, the answer or older messages; opening the session; its socket, stopped
+  // for good; or its chat, no longer following the conversation.
   AgentsException? _failure(AgentSessionSnapshot snapshot) => switch (snapshot) {
     AgentSessionSnapshot(status: ThinkingStatusError(:final cause?)) => cause,
     AgentSessionSnapshot(connection: SessionConnectionFailed(:final cause?)) => cause,
-    _ => _chat.controller.session?.failure.value,
+    // ignore: deprecated_member_use, the one place the chat's failure shows.
+    _ => _chat.controller.session?.failure.value ?? _chatFailure(snapshot.error),
   };
+
+  // The agent failing to answer shows from the status, once its skills are done.
+  static AgentsException? _chatFailure(AgentsException? error) =>
+      error is ReportedException ? null : error;
 
   String? _failureText(AgentSessionSnapshot snapshot, String? toolFailure) =>
       switch (_failure(snapshot)) {
@@ -275,14 +280,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     child: BrandThemeScope(
                       child: MessageList(
                         controller: _chat.controller,
-                        uiBuilder: _chat.buildUI,
+                        ui: _chat.ui,
                         // A reply's text gives way to its UI as the UI arrives, rather than
                         // jumping. Only then: a text-only reply streams smoothly without
                         // animation lag, and reopened history renders immediately.
                         assistantMessageBuilder: (_, message, defaultView) => SmoothSize(
                           duration: const Duration(milliseconds: 350),
                           curve: Curves.easeInOut,
-                          animates: message.uiDocument != null && message.isGenerating,
+                          animates:
+                              message.parts.any((part) => part.ui != null) && message.isGenerating,
                           child: defaultView,
                         ),
                         footer: workingStatus != null

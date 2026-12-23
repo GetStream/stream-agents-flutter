@@ -250,7 +250,7 @@ void _askApproval(FakeTestRouter router) => router.latestSocket.send({
 Future<({FakeTestRouter router, StreamAgents agents})> _startRouter() async {
   final router = await FakeTestRouter.start();
   addTearDown(router.close);
-  final agents = StreamAgents(url: router.url, customerId: 'acme')
+  final agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
     ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
   addTearDown(agents.close);
   return (router: router, agents: agents);
@@ -317,7 +317,7 @@ AIToolCallPart _shownCall(AgentSessionController controller, String callId) =>
 // A kept conversation whose agent's newest reply waits for the person to sign in.
 Future<AgentSessionController> _liveSignIn(FakeTestRouter router, StreamAgents agents) async {
   router.conversationId = 'messaging:agent-s1';
-  final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s1');
+  final chat = await FakeChat.use(agents, router, cid: 'messaging:agent-s1');
   addTearDown(chat.dispose);
   final controller = AgentSessionController.create(
     createSession: agents.chat,

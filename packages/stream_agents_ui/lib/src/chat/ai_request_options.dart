@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'ai_message.dart';
-import 'ai_message_parts.dart';
 
 /// A photo or file queued in `MessageComposer` to be sent with the user's next message.
 ///
@@ -166,7 +165,7 @@ final class AIRequestContext {
   /// Selected [ChatOption] active when the user sent the message, if any.
   final ChatOption? chatOption;
 
-  /// What the person did in the UI an earlier reply showed (such as [AIUIAction.toJson]), which
+  /// What the person did in the UI an earlier reply showed (such as [AIUIAction.json]), which
   /// [text] says in words.
   final Map<String, Object?>? uiAction;
 
@@ -178,21 +177,13 @@ final class AIRequestContext {
 @immutable
 final class AgentRequestOptions {
   /// Creates options for a single request.
-  const AgentRequestOptions({
-    this.maxOutputTokens,
-    this.reasoningEffort,
-    this.uiAction,
-    this.audio,
-  });
+  const AgentRequestOptions({this.maxOutputTokens, this.reasoningEffort, this.audio});
 
   /// Caps the answer, reasoning included. Left null, the session's own applies.
   final int? maxOutputTokens;
 
   /// How long the model may think first, e.g. `'high'`.
   final String? reasoningEffort;
-
-  /// Structured interaction payload from a reply's generated UI (such as [AIUIAction.toJson]).
-  final Map<String, Object?>? uiAction;
 
   /// Optional voice note sent alongside or instead of text.
   final AgentAudio? audio;
@@ -203,16 +194,15 @@ final class AgentRequestOptions {
       other is AgentRequestOptions &&
           other.maxOutputTokens == maxOutputTokens &&
           other.reasoningEffort == reasoningEffort &&
-          deepJsonEquals(other.uiAction, uiAction) &&
           other.audio == audio;
 
   @override
-  int get hashCode => Object.hash(maxOutputTokens, reasoningEffort, deepJsonHash(uiAction), audio);
+  int get hashCode => Object.hash(maxOutputTokens, reasoningEffort, audio);
 
   @override
   String toString() =>
       'AgentRequestOptions(maxOutputTokens: $maxOutputTokens, '
-      'reasoningEffort: $reasoningEffort, uiAction: $uiAction, audio: $audio)';
+      'reasoningEffort: $reasoningEffort, audio: $audio)';
 }
 
 /// Optimistic user message displayed immediately before the server/channel echoes it back.

@@ -10,7 +10,6 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'agent_session_engine.dart';
 import 'agent_session_state.dart';
 import 'agent_session_turn_state.dart';
-import 'offline_error.dart';
 import 'session_connection_state.dart';
 import 'thinking_status.dart';
 
@@ -58,6 +57,8 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   AIChannelSync? _channel;
   final _following = <StreamSubscription<Object?>>[];
   AgentsException? _sessionFailure;
+  // Why the conversation's channel stopped following it, which shows as the session failing.
+  AgentsException? _channelFailure;
   final _startedAt = <String, DateTime>{};
 
   // A question being sent compares it to know that it was stopped.
@@ -90,10 +91,15 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
   Future<AgentSession> _connect() {
     if (_opening case final opening?) return opening;
-    // Set before Connecting shows, as what listens to it may open again or close.
+    // Set before anything shows, as what listens to it may open again or close.
     final opening = Completer<AgentSession>();
     _opening = opening.future;
-    opening.complete(_openSession().whenComplete(() => _opening = null));
+    final attempt = switch (_readySession) {
+      final session? when _channelFailure != null && session.failure.value == null =>
+        _reopenChannel(session),
+      _ => _openSession(),
+    };
+    opening.complete(attempt.whenComplete(() => _opening = null));
     return opening.future;
   }
 
@@ -121,6 +127,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       // when this attempt fails before it has a session to open.
       _channel?.disconnect();
       _channel = null;
+      _channelFailure = null;
       _showOpening();
 
       if (_closed) throw const AIConversationCancelledException();
@@ -135,6 +142,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         session,
         onMessages: _onMessages,
         onAgentState: _onAgentState,
+        onFailure: _onChannelFailure,
       );
 
       if (_closed) {
@@ -175,6 +183,35 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       _show();
       rethrow;
     }
+  }
+
+  // Opens the channel of the open [session] again, once it stopped following the conversation. The
+  // connection stays ready.
+  Future<AgentSession> _reopenChannel(AgentSession session) async {
+    // One still trying to watch the conversation again is asked to now, keeping what it holds.
+    if (_channel?.watchAgainNow() ?? false) return session;
+    _channel?.disconnect();
+    _channel = null;
+    _channelFailure = null;
+    _show();
+    try {
+      final channel = await AIChannelSync.open(
+        session,
+        onMessages: _onMessages,
+        onAgentState: _onAgentState,
+        onFailure: _onChannelFailure,
+      );
+      if (_closed) {
+        channel.disconnect();
+        return session;
+      }
+      _channel = channel;
+    } on Object catch (error) {
+      if (_closed) return session;
+      _channelFailure = reportingFailure(error);
+    }
+    _show();
+    return session;
   }
 
   Future<AgentSession> _makeSession() async {
@@ -233,6 +270,12 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   void _onAgentState(ConversationState? state) {
     if (_closed) return;
     _turn = _turn.changed(state);
+  }
+
+  void _onChannelFailure(AgentsException? failure) {
+    if (_closed) return;
+    _channelFailure = failure;
+    _show();
   }
 
   void _follow(AgentSession session) {
@@ -323,7 +366,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       attachments: [for (final item in question.attachments) item.toMessageAttachment()],
       createdAt: DateTime.now(),
     );
-    _turn = _turn.asked(question, pending: pending, anchor: _state.messages.value.lastOrNull?.id);
+    _turn = _turn.asked(question, pending: pending, messages: _state.messages.value);
 
     final stops = _stops;
     try {
@@ -354,7 +397,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         audio: options?.audio,
         maxOutputTokens: options?.maxOutputTokens,
         reasoningEffort: options?.reasoningEffort,
-        uiAction: question.uiAction ?? options?.uiAction,
+        uiAction: question.uiAction,
       );
       // Another question asked since would be stopped along with this one.
       if (stops != _stops && identical(_turn.lastRequest, question) && !_state.isDisposed) {
@@ -424,6 +467,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     }
     final (:next, :question, :loadOlder) = _turn.retried();
     if (question != null) return send(question);
+    if (identical(next, _turn)) {
+      if (_channelFailure != null) await _connect();
+      return;
+    }
     _dismiss(next);
     if (loadOlder) await loadOlderMessages();
   }
@@ -465,7 +512,13 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     try {
       await open();
       if (_closed) return;
-      _channel!.decideTool(toolCallId, allowed: allowed, summary: summary);
+      // None while the channel is opened again, or after that failed.
+      final channel = _channel;
+      if (channel == null) {
+        throw _channelFailure ??
+            const ConfigurationException('the conversation is opening again: try once it has');
+      }
+      channel.decideTool(toolCallId, allowed: allowed, summary: summary);
       _setApprovalState(toolCallId, AIToolApprovalSent(decision));
     } on Object catch (error) {
       _setApprovalState(toolCallId, AIToolApprovalFailed(decision, error));
@@ -558,6 +611,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       isOffline: isOfflineError(error),
       isOpening: _isOpening,
       error: error,
+      channelFailure: _channelFailure,
     );
     return _state.update(connection: _connection) || changed;
   });
@@ -587,6 +641,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       isOpening: _isOpening,
       isConnected: connected,
       error: error,
+      channelFailure: _channelFailure,
     );
     return _state.update(connection: _connection) || changed;
   }
@@ -600,12 +655,21 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         SessionConnectionFailed(:final cause) => cause,
         _ => null,
       } ??
-      _sessionFailure;
+      _sessionFailure ??
+      _channelFailure;
 
   // The members below, and what is given to [AgentSessionState.update] for them, back only
   // deprecated members of the controller and go with them in 1.0.0.
 
-  bool get _isOpening => _connection is SessionConnectionConnecting && !_closed;
+  // An open session's channel opened again counts too, though the connection stays ready.
+  bool get _isOpening {
+    if (_closed) return false;
+    return switch (_connection) {
+      SessionConnectionConnecting() => true,
+      SessionConnectionReady() => _channel == null && _channelFailure == null,
+      SessionConnectionIdle() || SessionConnectionFailed() => false,
+    };
+  }
 
   AIAgentActivity? get _activity => switch (_turn.agentState) {
     Responding() => const AIAgentActivity(state: AIAgentActivityState.thinking),

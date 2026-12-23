@@ -5,7 +5,6 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'agent_session_engine.dart';
 import 'agent_session_state.dart';
-import 'offline_error.dart';
 import 'session_connection_state.dart';
 import 'thinking_status.dart';
 

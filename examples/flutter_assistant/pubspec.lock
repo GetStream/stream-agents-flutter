@@ -501,14 +501,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  freezed_annotation:
-    dependency: transitive
-    description:
-      name: freezed_annotation
-      sha256: "7294967ff0a6d98638e7acb774aac3af2550777accd8149c90af5b014e6d44d8"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.1.0"
   geoclue:
     dependency: transitive
     description:
@@ -1117,14 +1109,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.2"
-  photo_manager:
-    dependency: transitive
-    description:
-      name: photo_manager
-      sha256: "2d00a785b501bf1e5f6180bbef772846e767be11d45d11112b63092ef54a419e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.12.0"
   platform:
     dependency: transitive
     description:
@@ -1245,22 +1229,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.2"
-  share_plus:
-    dependency: transitive
-    description:
-      name: share_plus
-      sha256: db40767f130189d53f3ae8a6393c217ff4a492da1baff718a9873679c0c00224
-      url: "https://pub.dev"
-    source: hosted
-    version: "13.3.1"
-  share_plus_platform_interface:
-    dependency: transitive
-    description:
-      name: share_plus_platform_interface
-      sha256: "365ef7379fc22507256adda3385152942ffce08935452bc972c2e52a0bebae41"
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.2.0"
   shared_preferences:
     dependency: "direct main"
     description:
@@ -1426,10 +1394,24 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
+  stream_agents_a2ui:
+    dependency: "direct main"
+    description:
+      path: "../../packages/stream_agents_a2ui"
+      relative: true
+    source: path
+    version: "0.9.0"
   stream_agents_core:
     dependency: "direct overridden"
     description:
       path: "../../packages/stream_agents_core"
+      relative: true
+    source: path
+    version: "0.9.0"
+  stream_agents_openui:
+    dependency: "direct main"
+    description:
+      path: "../../packages/stream_agents_openui"
       relative: true
     source: path
     version: "0.9.0"
@@ -1455,38 +1437,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.4"
-  stream_chat:
-    dependency: "direct main"
-    description:
-      name: stream_chat
-      sha256: bde4a4174b1450546a183ed3e255617d0aff5c074398c6b3919aaee78f76bc8f
-      url: "https://pub.dev"
-    source: hosted
-    version: "10.4.0"
-  stream_chat_flutter_ai:
-    dependency: "direct main"
-    description:
-      name: stream_chat_flutter_ai
-      sha256: "1e540a8260dbdd5e9da3ded08c7cbc13458f7111ccc1471e34f95edb8692129b"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.0"
-  stream_chat_flutter_ai_a2ui:
-    dependency: "direct main"
-    description:
-      name: stream_chat_flutter_ai_a2ui
-      sha256: "3dc4e8f738bf1823eb9aebf753e81f735fc3e45a207314b40c406b579d6e1034"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.0"
-  stream_chat_flutter_ai_openui:
-    dependency: "direct main"
-    description:
-      name: stream_chat_flutter_ai_openui
-      sha256: "78685d5081ab08a2ec67dfe67e6fcfe9d06c3fc0cfe630ee20dd8ff33215d157"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.0"
   stream_core:
     dependency: transitive
     description:

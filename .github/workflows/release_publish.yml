@@ -32,7 +32,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # The packages release together: every one of them has to be at the tag's version.
+      # The packages release together: every one of them has to be at the tag's version. The
+      # renderers' conformance suites (publish_to: none) are tests only and have no version.
       - name: 🏷️ Check Package Versions Match The Tag
         shell: bash
         env:
@@ -42,6 +43,7 @@ jobs:
           version="${TAG_NAME#[vV]}"
           failed=false
           for pubspec in packages/*/pubspec.yaml; do
+            if grep -q '^publish_to:[[:space:]]*none' "$pubspec"; then continue; fi
             committed="$(sed -n 's/^version:[[:space:]]*//p' "$pubspec")"
             if [[ "$committed" != "$version" ]]; then
               echo "::error file=$pubspec::version $committed is not the tag's $version"

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/state/agent_session_turn_state.dart';
 import 'package:stream_agents_ui/src/state/thinking_status.dart';
 
 import '../support/turn_state.dart';
@@ -125,5 +126,14 @@ void main() {
     final failed = postedAfter(null).couldNotAnswer(agentFailure);
 
     expect(failed.changed(ConversationState.idle).agentFailure, agentFailure);
+  });
+
+  test('a posted question stays pending when the newest message is deleted', () {
+    final turn = const AgentSessionTurnState()
+        .asked(question, pending: pendingQuestion, messages: [asking('q0'), reply('r0')])
+        .posted()
+        .received([asking('q0')]);
+
+    expect(turn.pending, pendingQuestion);
   });
 }

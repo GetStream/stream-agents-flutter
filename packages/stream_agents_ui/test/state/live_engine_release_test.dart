@@ -190,7 +190,7 @@ void main() {
 
   test('older messages that fail to load while closing show no error', () async {
     final (:router, :agents) = await startRouter();
-    await keepConversation(router, agents);
+    final chat = await keepConversation(router, agents);
     router.page = [for (var i = 0; i < 30; i++) 'm$i'];
     final (:engine, :state, returned: _) = liveEngine(agents.chat);
     await engine.open();
@@ -200,7 +200,7 @@ void main() {
     await waitUntil(() => router.queried.length > queries);
 
     await engine.close(null);
-    await router.goAway();
+    await chat.server.close();
     await loading;
 
     expect(state.status.value, const ThinkingStatusIdle());
