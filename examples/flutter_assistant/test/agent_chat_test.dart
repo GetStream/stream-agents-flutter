@@ -59,6 +59,22 @@ void main() {
       expect(sessions.askedBodies.single['reasoning_effort'], 'high');
     });
 
+    test('a new conversation opens its session as its first message is written', () async {
+      final chat = closing(AgentChat(null, agents: sessions.agents));
+
+      chat.composer.text = 'Plan a weekend';
+
+      expect(chat.controller.connection.value, const SessionConnectionConnecting());
+    });
+
+    test('a conversation from the list does not open as something is written', () async {
+      final chat = closing(AgentChat('s1', agents: sessions.agents, autoOpen: false));
+
+      chat.composer.text = 'Plan a weekend';
+
+      expect(chat.controller.connection.value, const SessionConnectionIdle());
+    });
+
     test("close deletes a new conversation's session that was opened and never used", () async {
       final chat = AgentChat(null, agents: sessions.agents);
       await chat.controller.open();

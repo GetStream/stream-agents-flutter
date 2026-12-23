@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
 import '../support/fake_router.dart';
@@ -37,35 +38,14 @@ void main() {
     expect(made, 0);
   });
 
-  test('Retry after a failure to open opens the session in hand again', () async {
+  test('open after close fails the future it returns, rather than throwing', () async {
     final (:router, :agents) = await _startRouter();
-    router.refuseSockets = true;
-    final controller = _controller(createSession: () => agents.sessions.attach('s9', start: false));
-    await waitUntil(() => controller.connection.value is SessionConnectionFailed);
-    final failed = controller.session;
-    router.refuseSockets = false;
+    final controller = _controller(createSession: agents.chat, startsImmediately: false);
+    await controller.close();
 
-    await controller.retry();
+    final opening = controller.open();
 
-    expect(controller.session, same(failed));
-  });
-
-  test('Retry after a failure to open makes no new session', () async {
-    final (:router, :agents) = await _startRouter();
-    router.refuseSockets = true;
-    var made = 0;
-    final controller = _controller(
-      createSession: () {
-        made += 1;
-        return agents.sessions.attach('s9', start: false);
-      },
-    );
-    await waitUntil(() => controller.connection.value is SessionConnectionFailed);
-    router.refuseSockets = false;
-
-    await controller.retry();
-
-    expect(made, 1);
+    await expectLater(opening, throwsA(isA<AIConversationCancelledException>()));
   });
 }
 

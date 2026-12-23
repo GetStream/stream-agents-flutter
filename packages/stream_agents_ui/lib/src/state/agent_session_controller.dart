@@ -339,9 +339,11 @@ final class AgentSessionController extends ChangeNotifier {
       _toolAuthorizationStates.value[toolCallId] ?? const AIToolAuthorizationIdle();
 
   /// Opens the session and channel synchronizer idempotently (single-flight).
+  ///
+  /// The returned future fails with [AIConversationCancelledException] once this is closed, and
+  /// always for a preview.
   Future<AgentSession> open() {
-    _checkNotClosed();
-    if (_isPreview) {
+    if (_closed || _isPreview) {
       return Future<AgentSession>.error(const AIConversationCancelledException());
     }
     if (_readySession case final existing?) return Future<AgentSession>.syncValue(existing);

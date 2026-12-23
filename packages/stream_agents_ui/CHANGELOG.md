@@ -121,27 +121,32 @@ Row(
 - `AgentSessionController.retry` acts on what failed, in this order: it opens again a session that
   failed to open, sending the question that waited for it, or whose socket stopped for good, which
   another session from `createSession` replaces; it sends again a question that failed to send, and
-  loads again older messages that failed to load. A replacement that carries on the same session,
-  as `agents.sessions.attach(id, start: false)` makes, keeps the conversation and a question still
-  waiting for its reply, and a new one starts an empty conversation. A stopped session is opened again this way also after a failure to open it
-  again was dismissed. An error trying again
-  cannot help with (`canRetry` false on `ThinkingStatusError`) is dismissed instead. A Retry tapped
-  while one runs waits for it.
+  loads again older messages that failed to load. A replacement that carries on the same session, as
+  `agents.sessions.attach(id, start: false)` makes, keeps the conversation and a question still
+  waiting for its reply, and a new one starts an empty conversation. A stopped session is opened
+  again this way also after a failure to open it again was dismissed. An error trying again cannot
+  help with (`canRetry` false on `ThinkingStatusError`) is dismissed instead. A Retry tapped while
+  one runs waits for it.
 - `AgentSessionController.session` is the session as soon as `createSession` made it, or the one
   given to `fromSession`, rather than only once it is open, and `null` once the controller is
   closed. Read `connection` to tell whether it is open.
-- Removed the unnamed `AgentSessionController` constructor: make the controller with `AgentSessionController.create`, or with `AgentSessionController.fromSession` for a session the app already has. The controller no longer opens a session while the person writes, no longer deletes one nothing was asked in, and keeps one that failed to open, which the next attempt opens again. An app that wants a session opened while the first message is written, or an unused one deleted, does it itself:
+- Removed the unnamed `AgentSessionController` constructor: make the controller with
+  `AgentSessionController.create`, or with `AgentSessionController.fromSession` for a session the
+  app already has. The controller no longer opens a session while the person writes, no longer
+  deletes one nothing was asked in, and keeps one that failed to open, which the next attempt opens
+  again. An app that wants a session opened while the first message is written, or an unused one
+  deleted, does it itself:
 
 | Before | After |
 |---|---|
 | `AgentSessionController(agents: agents)` | `AgentSessionController.create(createSession: agents.chat)` |
 | `agent: 'support'` | `createSession: () => agents.agent('support').chat()` |
-| `sessionId: id` | `createSession: () => agents.sessions.attach(id, start: false)` |
+| `sessionId: id` | `createSession: () => agents.sessions.attach(id, tools: tools, start: false)` |
 | `tools:` and `options:` | `createSession: () => agents.chat(tools: tools, options: options)` |
 | `autoOpen: false` | `startsImmediately: false` |
 | `lazy: true` | `startsImmediately: false`: the session opens once the person asks something, starts voice or `open` is called. To open it while the first message is written, call `open` from a listener on `composer` |
 | a `lazy` session nothing was asked in, deleted on `close` | `agents.sessions.delete(id)` after `close`, in the app |
-| Retry after the session's socket stopped for good carried the conversation on | a `createSession` that attaches to the session it made first, with `agents.sessions.attach(id, start: false)` |
+| Retry after the session's socket stopped for good carried the conversation on | a `createSession` that attaches to the session it made first, with `agents.sessions.attach(id, tools: tools, start: false)` |
 | `onSessionStarted` | listen to the controller and read `session` and `messages` |
 
 - `MessageComposer` is enabled unless `enabled` says otherwise, rather than following the
@@ -246,8 +251,14 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
-- A question asked before the session is open waits for it to open. `clearError` dismisses a failure to open in every
-  conversation, after which the next question opens the session again.
+- `AgentSessionController.open` returns a future that fails with `AIConversationCancelledException`
+  once the controller is closed, rather than throwing.
+- `AgentSessionController.activeSessionId` and `AgentSessionSnapshot.activeSessionId` (deprecated)
+  are the session's id once it opens, for every controller: no longer before then for a
+  conversation attached by its id, nor only once something was asked in a session that opens on
+  demand.
+- A question asked before the session is open waits for it to open. `clearError` dismisses a failure
+  to open in every conversation, after which the next question opens the session again.
 - Stop ends the reply at once: `status` is idle and the stop button goes when it is tapped, rather
   than when the reply is marked done, once the session was told to stop. What the agent was doing
   is not shown again until it answers again, fails to, or the person asks again.

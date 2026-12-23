@@ -18,16 +18,16 @@ import 'trip_components.dart';
 /// tool lifecycle.
 ///
 /// A conversation from the list is carried on by its id, and shows from its channel while its
-/// socket opens. A new one has no session until it is asked something, talked to or opened, as
-/// [ChatScreen] does while its first message is written; closing it before anything was asked
-/// deletes that session, so it is not left in the list.
+/// socket opens. A new one opens its session as its first message is written, or once it is asked
+/// something or talked to; closing it before anything was asked deletes that session, so it is not
+/// left in the list.
 class AgentChat {
   /// Creates Juno's conversation wrapper for [sessionId], or a new conversation when null, which
   /// tells [onSessionStarted] its session's id once something is asked in it.
   ///
   /// A conversation from the list opens at once unless [autoOpen] is false, and then once it is
-  /// asked something, talked to or opened. A new one opens once it is asked something, talked to
-  /// or opened, whatever [autoOpen] says.
+  /// asked something, talked to or opened. A new one opens once something is written in its
+  /// composer, asked or talked to, whatever [autoOpen] says.
   AgentChat(
     String? sessionId, {
     StreamAgents? agents,
@@ -50,6 +50,7 @@ class AgentChat {
     );
     controller.addListener(_onControllerChanged);
     _boundSession = controller.session;
+    if (sessionId == null) controller.composer.addListener(_openWhileWriting);
   }
 
   final String? _sessionId;
@@ -75,6 +76,14 @@ class AgentChat {
     };
     _openedId = session.id;
     return session;
+  }
+
+  // Opening a session takes seconds, so a new conversation's opens as its first message is written
+  // rather than once it is sent. One that failed to open waits for Retry or the question.
+  void _openWhileWriting() {
+    if (_closed || !controller.composer.hasContent) return;
+    if (controller.connection.value is! SessionConnectionIdle) return;
+    unawaited(controller.open().then<void>((_) {}, onError: (Object _) {}));
   }
 
   // A new conversation's session is in use once the person's first question reached it: one that
@@ -294,6 +303,7 @@ class AgentChat {
 
   /// Releases all resources held by this conversation wrapper, and closes it.
   void dispose() {
+    controller.composer.removeListener(_openWhileWriting);
     unawaited(close());
     controller.removeListener(_onControllerChanged);
     controller.dispose();

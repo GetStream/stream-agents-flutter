@@ -40,11 +40,13 @@ void main() {
     );
     await _show(tester, controller);
 
-    await tester.runAsync(() async => unawaited(controller.open()));
+    await tester.runAsync(
+      () async => unawaited(controller.open().then<void>((_) {}, onError: (Object _) {})),
+    );
     await tester.pump();
 
+    expect(find.text('Connecting…'), findsOneWidget);
     expect(find.byType(MessageComposer), findsNothing);
-    await pumpUntil(tester, () => controller.session?.isConnected.value ?? false);
   });
 }
 
@@ -71,6 +73,8 @@ Future<AgentSessionController> _controller(
 ) async {
   final controller = (await tester.runAsync(() async => make()))!;
   addTearDown(() async {
+    // An open left running would end in another zone than the close's, which reports it.
+    await pumpUntil(tester, () => controller.connection.value is! SessionConnectionConnecting);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(() async {
       await controller.close();

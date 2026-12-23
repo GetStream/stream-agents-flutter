@@ -498,8 +498,6 @@ void main() {
         await waitUntil(() => router.commands.where((c) => c['type'] == 'close').length == 1);
         expect(router.voiceStoppedIds, ['s1', 's1']);
         handoff.dispose();
-        // Used via voice, so never deleted as empty chat.
-        expect(router.deletedIds, isEmpty);
         // Accessing session.voice after dispose returns the already-created cached instance.
         expect(handoff.voice, same(voice));
 
