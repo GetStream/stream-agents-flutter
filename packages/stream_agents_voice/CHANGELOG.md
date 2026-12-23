@@ -66,8 +66,7 @@
 
 - A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
   showing the router's own text.
-- The `ReportedException` in `VoiceController.failure` for a failure the agent reports keeps its
-  `type` and `docUrl`, the page of the docs that explains its code.
+- `VoiceController.failure` keeps the `type` and `docUrl` of a failure the agent reports.
 
 ## 0.9.0
 

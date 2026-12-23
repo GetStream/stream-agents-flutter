@@ -200,6 +200,14 @@ void main() {
       );
     });
 
+    test('failures that name different docs pages are not equal', () {
+      const page = 'https://getstream.io/agents/docs/api/errors/#invalid_image';
+      const code = 'invalid_image';
+
+      expect(const AgentError(code: code, docUrl: page), isNot(const AgentError(code: code)));
+      expect(ReportedException(code: code, docUrl: page), isNot(ReportedException(code: code)));
+    });
+
     test('handles turn completion, pending work, interruption, and prompt-injection refusals', () {
       // Responded with pending_work false vs true.
       final answered = play([
