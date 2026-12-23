@@ -45,6 +45,9 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
       Future<AgentSession>.error(const AIConversationCancelledException());
 
   @override
+  Future<AgentSession> openSocket() => open();
+
+  @override
   Future<void> send(AIRequestContext question) async {
     _failed = null;
     _state.update(pendingMessage: null);

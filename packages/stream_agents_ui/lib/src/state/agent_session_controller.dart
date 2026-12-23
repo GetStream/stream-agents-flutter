@@ -628,17 +628,11 @@ extension AgentSessionControllerInternal on AgentSessionController {
 
   /// Opens the session for a call, which needs its socket and not its chat.
   ///
-  /// Returns a session whose chat could not be opened as long as its socket is open.
+  /// Returns an open session whose chat was lost and can't be opened, as long as its socket is open.
   Future<AgentSession> openAndMarkUsed() async {
-    try {
-      final session = await open();
-      if (_closed) throw const AIConversationCancelledException();
-      return session;
-    } on Object {
-      // A call needs the session, not the chat that may have failed it.
-      if (session case final open? when open.isConnected.value) return open;
-      rethrow;
-    }
+    final session = await _engine.openSocket();
+    if (_closed) throw const AIConversationCancelledException();
+    return session;
   }
 
   /// Registers optional [onBeforeClose] and [onDispose] hooks on this session controller.

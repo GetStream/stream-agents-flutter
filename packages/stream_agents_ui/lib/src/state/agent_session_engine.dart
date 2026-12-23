@@ -21,6 +21,12 @@ abstract interface class AgentSessionEngine {
   /// open.
   Future<AgentSession> open();
 
+  /// Opens the session for what goes over its socket, such as a question or a call.
+  ///
+  /// Opens the chat of an open session again when it was lost, and returns the session also when
+  /// that fails, as long as its socket is open. Otherwise the same as [open].
+  Future<AgentSession> openSocket();
+
   /// Sends [question] to the agent, opening the session first.
   Future<void> send(AIRequestContext question);
 
@@ -39,13 +45,14 @@ abstract interface class AgentSessionEngine {
 
   /// Answers the approval the call [toolCallId] waits for.
   ///
-  /// The [summary] tells the agent what the person decided.
+  /// The [summary] tells the agent what the person decided. It fails with no session to answer, as
+  /// one that stopped, rather than making another.
   Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''});
 
   /// Has the person sign in at [url] for the call [toolCallId].
   Future<void> connectTool(String toolCallId, String url);
 
-  /// Declines the sign-in the call [toolCallId] waits for.
+  /// Declines the sign-in the call [toolCallId] waits for, which fails as [decideTool] does.
   Future<void> declineToolAuthorization(String toolCallId);
 
   /// Closes the conversation, and lets go of the session.

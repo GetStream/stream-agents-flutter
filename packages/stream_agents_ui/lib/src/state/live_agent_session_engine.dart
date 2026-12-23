@@ -90,6 +90,28 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     return _connect();
   }
 
+  @override
+  Future<AgentSession> openSocket() async {
+    try {
+      return await open();
+    } on Object {
+      if (_openedSession case final session? when session.isConnected.value) return session;
+      rethrow;
+    }
+  }
+
+  // The session that asked for what is answered. Making another would leave the conversation.
+  Future<AgentSession> _sessionToAnswer() {
+    final session = _current;
+    if (_opening == null && (session == null || _isOver(session))) {
+      throw session?.failure.value ??
+          const ConfigurationException('there is no open session to answer');
+    }
+    return openSocket();
+  }
+
+  static bool _isOver(AgentSession session) => session.failure.value != null || session.hasStopped;
+
   Future<AgentSession> _connect() {
     if (_opening case final opening?) return opening;
     // Set before Connecting shows, as what listens to it may open again or close.
@@ -106,7 +128,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     try {
       final AgentSession session;
       final previous = _current;
-      if (previous != null && previous.failure.value == null && !previous.hasStopped) {
+      if (previous != null && !_isOver(previous)) {
         // Made by an attempt that could not finish opening it, or open with its channel lost.
         session = previous;
       } else {
@@ -119,10 +141,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
               'the session to open has stopped: it was closed, detached or ended',
             );
       }
-      // An earlier attempt's history, kept while it failed, gives way to this attempt's. Kept too
-      // when this attempt fails before it has a session to open.
-      _channel?.disconnect();
-      _channel = null;
+      // An earlier channel goes on being followed until this attempt has one, so that a tool call
+      // it shows can be answered meanwhile. One of another session has nothing more to tell.
+      final earlier = _channel;
+      if (!identical(earlier?.session, session)) earlier?.disconnect();
       _showOpening();
 
       if (_closed) throw const AIConversationCancelledException();
@@ -135,7 +157,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
       final channel = await AIChannelSync.open(
         session,
-        onMessages: _onMessages,
+        onMessages: (messages, hasOlderMessages) {
+          earlier?.disconnect();
+          _onMessages(messages, hasOlderMessages);
+        },
         onAgentState: _onAgentState,
         onFailure: _onChannelFailure,
       );
@@ -342,7 +367,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
     final stops = _stops;
     try {
-      final session = await open();
+      final session = await openSocket();
       _checkNotStopped(stops, question);
 
       final encoded = await Photos.trySources(question.attachments);
@@ -478,7 +503,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     final decision = allowed ? AIToolApprovalDecision.allowed : AIToolApprovalDecision.declined;
     _setApprovalState(toolCallId, AIToolApprovalSending(decision));
     try {
-      await open();
+      await _sessionToAnswer();
       if (_closed) return;
       _channel!.decideTool(toolCallId, allowed: allowed, summary: summary);
       _setApprovalState(toolCallId, AIToolApprovalSent(decision));
@@ -512,7 +537,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   Future<void> declineToolAuthorization(String toolCallId) async {
     _setAuthorizationState(toolCallId, const AIToolAuthorizationDeclining());
     try {
-      final session = await open();
+      final session = await _sessionToAnswer();
       if (_closed) return;
       session.declineLogin(toolCallId);
       _setAuthorizationState(toolCallId, const AIToolAuthorizationDeclined());

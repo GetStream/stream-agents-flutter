@@ -377,9 +377,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - A conversation whose Stream Chat channel stops following it, as when Stream refuses the user's
   token for good or watching it keeps failing, shows as a failed `connection`. `retry()`, `open()`
   or the next question opens the channel again, keeping the session, and it is ready again by
-  itself if watching it succeeds later. A question, an approval or a declined sign-in waits for it,
-  and fails if it can't be opened. Opening it again shows the newest messages, without older ones
-  loaded before.
+  itself if watching it succeeds later. Meanwhile a question, an
+  approval and a declined sign-in still go over the session's socket. Opening the chat again shows the
+  newest messages, without older ones loaded before.
 - The last screen showing a conversation to close stops Stream watching its channel.
 - A failure the agent reported, or Stream Video or Stream Chat's server answered with, is never
   taken for being offline, whatever its message says.

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/agent_session_controller.dart';
 import 'package:stream_agents_ui/src/state/session_connection_state.dart';
 import 'package:stream_agents_ui/src/state/thinking_status.dart';
@@ -84,16 +85,80 @@ void main() {
     expect(live.state.connection.value, const SessionConnectionReady());
   });
 
+  test('a question asked with the channel refused again goes over the socket', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel(refusals: 2);
+
+    await live.engine.send(question);
+
+    expect(questionsOf(router), [question.text]);
+    expect(live.state.status.value, const ThinkingStatusThinking());
+    expect(live.state.connection.value, isA<SessionConnectionFailed>());
+  });
+
   test('one Retry opens the channel again and sends the question that failed', () async {
     final (:live, chat: _, :router) = await _losesItsChannel(refusals: 2);
+    router.failResponses = 500;
     await live.engine.send(question);
     final failed = live.state.status.value;
+    router.failResponses = null;
 
     await live.engine.retry();
 
     expect(failed, isA<ThinkingStatusError>());
     expect(questionsOf(router), [question.text]);
     expect(live.state.connection.value, const SessionConnectionReady());
+  });
+
+  test('an approval of a call the chat shows goes with the channel refused again', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents, answersNext: [_refused, _refused]);
+    final live = liveEngine(agents.chat);
+    await live.engine.open();
+    chat.receive('r1', '', userId: 'a1', fromAgent: true, attachments: const [_approvalShown]);
+    await waitUntil(() => live.state.messages.value.isNotEmpty);
+    chat.server.drop();
+    await _waitUntilFailed(live);
+
+    await live.engine.decideTool('c1', allowed: true);
+    await waitUntil(() => commandsOf(router, 'tool_approval').isNotEmpty);
+
+    expect(
+      live.state.toolApprovalStates.value['c1'],
+      const AIToolApprovalSent(AIToolApprovalDecision.allowed),
+    );
+  });
+
+  test('a sign-in is declined with the channel refused again', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel(refusals: 2);
+
+    await live.engine.declineToolAuthorization('c1');
+    await waitUntil(() => commandsOf(router, 'tool_approval').isNotEmpty);
+
+    expect(live.state.toolAuthorizationStates.value['c1'], const AIToolAuthorizationDeclined());
+  });
+
+  test('an approval with the session stopped fails and keeps the conversation', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+    await stopSocket(router, live.state);
+    final session = live.state.session.value;
+
+    await live.engine.decideTool('c1', allowed: true);
+
+    expect(live.state.toolApprovalStates.value['c1'], isA<AIToolApprovalFailed>());
+    expect(live.state.session.value, same(session));
+    expect(router.createdBodies, hasLength(1));
+  });
+
+  test('declining a sign-in with the session stopped fails and keeps the conversation', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+    await stopSocket(router, live.state);
+    final session = live.state.session.value;
+
+    await live.engine.declineToolAuthorization('c1');
+
+    expect(live.state.toolAuthorizationStates.value['c1'], isA<AIToolAuthorizationFailed>());
+    expect(live.state.session.value, same(session));
+    expect(router.createdBodies, hasLength(1));
   });
 
   test('an approval given with the channel lost opens it again first', () async {
@@ -205,19 +270,18 @@ void main() {
     expect(session.isConnected.value, isFalse);
   });
 
-  test('opening from what listens as a lost channel opens again opens it once', () async {
-    final (:live, chat: _, :router) = await _losesItsChannel();
-    final queries = router.queried.length;
+  test('opening from what listens as a lost channel opens again shares the attempt', () async {
+    final (:live, chat: _, router: _) = await _losesItsChannel();
     late final Future<AgentSession> again;
     live.state.connection.addListener(() {
       if (live.state.connection.value is SessionConnectionConnecting) again = live.engine.open();
     });
 
-    await live.engine.retry();
-    await again;
+    final retrying = live.engine.retry();
+    final attempt = live.engine.open();
+    await retrying;
 
-    expect(router.queried, hasLength(queries + 1));
-    expect(live.state.connection.value, const SessionConnectionReady());
+    expect(again, same(attempt));
   });
 
   test('a question is no longer pending once the channel opened again shows it', () async {
@@ -271,6 +335,12 @@ void main() {
     expect(live.state.connection.value, const SessionConnectionReady());
   });
 }
+
+const _approvalShown = (
+  type: 'ai_tool_call',
+  id: 'c1',
+  data: {'name': 'send_email', 'status': 'awaiting_approval'},
+);
 
 const _refused = ChatAnswer.refuse(code: 43, status: 401);
 

@@ -58,7 +58,6 @@
   visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 - Moving a chat onto its call starts voice only when the agent is not on the call already.
-- A call starts also when the conversation's chat could not be opened, as long as its session is.
 
 🐞 Fixed
 

@@ -105,6 +105,7 @@ void main() {
     final (:router, :agents) = await startRouter();
     router.socketGate = Completer<void>();
     final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    unawaited(engine.open().then<void>((_) {}, onError: (Object _) {}));
     final deciding = engine.decideTool('c1', allowed: true);
 
     final closing = engine.close(null);
@@ -122,6 +123,7 @@ void main() {
     final (:router, :agents) = await startRouter();
     router.socketGate = Completer<void>();
     final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    unawaited(engine.open().then<void>((_) {}, onError: (Object _) {}));
     final declining = engine.declineToolAuthorization('c1');
 
     final closing = engine.close(null);
