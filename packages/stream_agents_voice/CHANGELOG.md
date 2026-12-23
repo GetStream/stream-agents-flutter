@@ -10,13 +10,6 @@
   - `contentPadding` is `VoiceView.padding`.
   - `VoiceTheme.maybeOf`, `defaultAgentColors`, `defaultDarkAgentColors`, `defaultUserColors` and `defaultDarkUserColors` are removed. `VoiceGlow` and `VoiceWave` take the `VoiceVisualizationTheme`'s `colors` when given none, and `VoiceVisualizationTheme.paletteOf` gives the palette for the agent listening (`listening: true`) to an app that draws its own.
   - `VoiceTheme.copyWith` and `VoiceTheme.lerp` are generated and return `ThemeExtension<VoiceTheme>`.
-- `AIToolCallPart`, which `VoiceController.toolCalls`, `VoiceBuilder.toolCalls` and
-  `VoiceView.toolCallsBuilder` give, has no `displayName`, and keeps what a running call is doing
-  in `progress` rather than in `displayTitle` and `summary`. See `stream_agents_ui`'s changelog to
-  migrate.
-- `VoiceToolApprovalCard` names a tool without a title through `AITranslations.toolName`, in the
-  app's language and in sentence case (`Web search`), as the chat's approval card does, rather
-  than as `web search`.
 - `VoiceIndicator.isUserSpeaking` is removed: the indicator takes `listeningColors` while its `state` is `VoiceAgentState.listening`.
 - `VoicePresence.statusLabel`, `VoiceSnapshot.statusLabel` and `describeAgentWork` are removed:
   `voiceStatusLabel(presence, VoiceTranslations.of(context), isJoined: ...)` says the status in
@@ -31,15 +24,19 @@
   `agents.useChat(client)` and `AIMessage.message` are removed, `SessionChat` and
   `LiveReasoning` are no longer exported, and `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`.
   See `stream_agents_ui`'s changelog to migrate.
-- The unnamed `AgentSessionController` constructor, which this package re-exports, is removed: use
-  `AgentSessionController.create` or `fromSession`. See `stream_agents_ui`'s changelog to migrate.
+- The unnamed `AgentSessionController` constructor and `AIToolCallPart.displayName`, which this
+  package re-exports, are removed. See `stream_agents_ui`'s changelog to migrate.
+- `AgentTool`, `ToolApproval`, `StreamAgents.chat`, `StreamAgents.voice` and `Sessions.create`,
+  which this package re-exports, take other parameters. See `stream_agents_core`'s changelog to
+  migrate.
 
 ✅ Added
 
 - Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
   `SessionOptions.tools`.
 - `VoiceView(ui:)`: an `AIUIHost` draws the interactive UI of the agent's latest turn on a call.
-- `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
+- `VoiceController.toolCalls`, `VoiceSnapshot.toolCalls`, `VoiceView.toolCallsBuilder` and
+  `VoiceToolCalls`: tool-call progress on a call.
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.
 - `VoicePresence.isOver`: whether the call is over for this device.
@@ -51,18 +48,19 @@
 
 🔄 Changed
 
-- The voice palette follows the Agent SDK design: `accentPrimary` while the agent idles, listens, thinks or speaks, and `accentError` with `accentWarning` while the person speaks, rather than Stream's blue gradients and navy.
+- The voice palette follows the Agent SDK design: `accentError` with `accentWarning` while the agent listens, and `accentPrimary` otherwise, rather than Stream's blue gradients and navy.
+- `VoiceToolApprovalCard` titles a tool call without a title with the tool's name (`Web search`,
+  from `AITranslations.toolName`), rather than with "Allow web search?".
 - Captions sit on `backgroundOverlayDarkStrong`, with `captionDefault` text.
 - The call's buttons take their icons from the `StreamTheme`'s icon set.
-- New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
-  visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
+- New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." Screen
+  readers read an idle visualizer as "Ready" rather than "Idle".
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 - Moving a chat onto its call starts voice only when the agent is not on the call already.
 
 🐞 Fixed
 
 - `VoiceSession.caption` no longer captions the chat's last turn, written before the call.
-- The voice palette follows the `StreamTheme`'s brightness rather than the Material theme's.
 - A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
   showing the router's own text.
 
