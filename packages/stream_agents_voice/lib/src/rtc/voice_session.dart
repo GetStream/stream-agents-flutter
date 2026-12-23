@@ -283,7 +283,9 @@ final class VoiceSession {
         id: session.session.callId,
         backend: session.backend,
       );
-      joined.isWanted = () => session.isOnCall && session.failure.value == null;
+      joined
+        ..onAppClosed = (() => leave().ignore())
+        ..isWanted = () => session.isOnCall && session.failure.value == null;
       joinedMuted = _isMuted.value;
       // `join` creates the call too: which of the agent and this device arrives first is a
       // race.

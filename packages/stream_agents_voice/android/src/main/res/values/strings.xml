@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification of a voice call. An app overrides or translates a text by a string of the same
+     name in its own res/values. -->
+<resources>
+    <string name="stream_ai_voice_call_channel">Voice calls</string>
+    <string name="stream_ai_voice_call_title">Voice call</string>
+    <string name="stream_ai_voice_call_text">Your microphone is on</string>
+</resources>

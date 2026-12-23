@@ -56,6 +56,11 @@ class _DemoVoiceViewState extends State<DemoVoiceView> {
       }
       return;
     }
+    if (Platform.isAndroid) {
+      // A call without its notification works all the same.
+      await Permission.notification.request();
+    }
+    if (!mounted) return;
     await _voice.start();
   }
 

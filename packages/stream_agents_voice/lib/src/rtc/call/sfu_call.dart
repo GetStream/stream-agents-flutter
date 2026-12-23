@@ -14,6 +14,7 @@ import '../voice_call.dart';
 import 'call_coordinator.dart';
 import 'call_host.dart';
 import 'call_media.dart';
+import 'call_service.dart';
 import 'proto/event/events.pb.dart' as sfu_events;
 import 'proto/models/models.pb.dart' as sfu_models;
 import 'sfu_session.dart';
@@ -83,6 +84,9 @@ final class SfuCall implements VoiceCall {
 
   /// Whether the call is worth joining again: without the agent, there is nobody to come back to.
   bool Function() isWanted = () => true;
+
+  /// Told when the app is swiped away while [CallService] runs for the call.
+  void Function()? onAppClosed;
 
   /// Everybody on the call.
   LiveValue<List<VoiceParticipant>> get participants => _participants;
@@ -172,7 +176,21 @@ final class SfuCall implements VoiceCall {
     if (_over) {
       throw _endedWith ?? const CallFailedException('the call was left');
     }
+    _keepInBackground();
     _signals.listen(_onDevice, onCall: () => true);
+  }
+
+  void _keepInBackground() {
+    if (!_over) {
+      CallService.instance.hold(this, onAppClosed: () => onAppClosed?.call());
+    }
+  }
+
+  /// Turns the microphone on, and has it go on in the background.
+  Future<MediaStreamTrack> _openMicrophone() async {
+    final track = await _media.microphone();
+    _keepInBackground();
+    return track;
   }
 
   static AgentsException _failureOf(Object error) => switch (error) {
@@ -208,7 +226,7 @@ final class SfuCall implements VoiceCall {
       await _media.releaseMicrophone();
     } else if (!_over) {
       try {
-        await _media.microphone();
+        await _openMicrophone();
       } on Object {
         _muted = true;
         rethrow;
@@ -240,15 +258,19 @@ final class SfuCall implements VoiceCall {
     _offline = null;
     _bySession.clear();
     _participants.close();
-    await _media.releaseMicrophone();
-    await Future.wait([
-      ?_session?.leave(reason),
-      ?_connecting?.leave(reason),
-      ?_replaced?.leave(reason),
-    ]);
-    _session = null;
-    _replaced = null;
-    await _media.dispose();
+    try {
+      await _media.releaseMicrophone();
+      await Future.wait([
+        ?_session?.leave(reason),
+        ?_connecting?.leave(reason),
+        ?_replaced?.leave(reason),
+      ]);
+      _session = null;
+      _replaced = null;
+      await _media.dispose();
+    } finally {
+      CallService.instance.release(this);
+    }
   }
 
   // Joining.
@@ -428,7 +450,7 @@ final class SfuCall implements VoiceCall {
     if (_muted) {
       return;
     }
-    final track = await _media.microphone();
+    final track = await _openMicrophone();
     if (_muted) {
       await _media.releaseMicrophone();
       return;
@@ -844,6 +866,8 @@ final class SfuCall implements VoiceCall {
             _reconnect(const SessionLost('the device went to cellular', strategy: Reconnect.fast)),
           );
         }
+      case Foreground():
+        _keepInBackground();
       default:
         break;
     }

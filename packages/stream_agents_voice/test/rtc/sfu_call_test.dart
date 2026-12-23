@@ -4,8 +4,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/internal.dart';
+import 'package:stream_agents_voice/src/rtc/call/call_service.dart';
 import 'package:stream_agents_voice/src/rtc/call/proto/event/events.pb.dart';
 import 'package:stream_agents_voice/src/rtc/call/proto/models/models.pb.dart' as models;
 import 'package:stream_agents_voice/src/rtc/call/sdp.dart';
@@ -472,6 +474,74 @@ void main() {
       await waitUntil(() => server.publishes.length == 2);
 
       await waitUntil(() => webRtc.output == 'speaker');
+    });
+  });
+
+  group('a call in the background', () {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late List<String> asked;
+
+    setUp(() {
+      asked = [];
+      messenger.setMockMethodCallHandler(CallService.channel, (it) async {
+        asked.add(it.method);
+        return null;
+      });
+    });
+
+    tearDown(() => messenger.setMockMethodCallHandler(CallService.channel, null));
+
+    test('is kept going from when the microphone is on until it is left', () async {
+      webRtc.microphoneGate = Completer();
+      final joining = call.join(muted: false);
+      await waitUntil(() => webRtc.isMicrophoneAsked);
+      expect(asked, isEmpty);
+      webRtc.microphoneGate!.complete();
+      await joining;
+      expect(asked, isNotEmpty);
+      expect(asked, everyElement('start'));
+
+      await call.leave();
+      expect(asked.last, 'stop');
+      expect(asked.where((it) => it == 'stop'), hasLength(1));
+    });
+
+    test('is let go when it ends for everybody, and when it cannot be joined', () async {
+      await call.join(muted: false);
+      server.endCall();
+      await waitUntil(() => ends.isNotEmpty);
+      expect(asked.last, 'stop');
+
+      asked.clear();
+      webRtc.microphoneError = 'NotAllowedError';
+      final refused = SfuCall(
+        callType: 'agent',
+        callId: 's2',
+        host: BackendCallHost(agents.backend),
+        engine: webRtc,
+      );
+      await expectLater(refused.join(muted: false), throwsA(isA<AgentsException>()));
+      expect(asked, isEmpty);
+    });
+
+    test('is asked for again when the app is back on the screen', () async {
+      await call.join(muted: true);
+      asked.clear();
+      device.say!(const Foreground());
+      await pumpEventQueue();
+      expect(asked, ['start']);
+    });
+
+    test('is over when the app is swiped away', () async {
+      var swipedAway = 0;
+      call.onAppClosed = () => swipedAway++;
+      await call.join(muted: false);
+      await messenger.handlePlatformMessage(
+        CallService.channel.name,
+        CallService.channel.codec.encodeMethodCall(const MethodCall('appClosed')),
+        (_) {},
+      );
+      expect(swipedAway, 1);
     });
   });
 

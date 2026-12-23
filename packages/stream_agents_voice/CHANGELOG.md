@@ -46,6 +46,12 @@
 
 ✅ Added
 
+- Calls keep the microphone on in the background on Android, with a foreground service and a
+  notification. Google Play asks apps to declare it in the Play Console. To opt out, remove
+  `FOREGROUND_SERVICE_MICROPHONE` with `tools:node="remove"`.
+- The notification's texts and icon can be overridden in the app's resources:
+  `stream_ai_voice_call_title`, `stream_ai_voice_call_text`, `stream_ai_voice_call_channel` and
+  `stream_agents_ic_call`.
 - Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
   `SessionOptions.tools`.
 - `VoiceView(ui:)`: an `AIUIHost` draws the interactive UI of the agent's latest turn on a call.
@@ -62,7 +68,7 @@
 🔄 Changed
 
 - Calls are left when they end or cannot be reconnected, and on `VoiceSession.dispose()` and
-  `StreamAgents.disconnect()`.
+  `StreamAgents.disconnect()`. On Android also when the app is swiped away.
 - A call left because another one was joined says so in `failure`.
 - Joining a call fails when the microphone is not allowed, unless it is joined muted.
 - The name and image of `StreamUser` are no longer sent to the call.

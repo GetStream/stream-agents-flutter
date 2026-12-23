@@ -135,6 +135,8 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
       }
       return;
     }
+    // A call without its notification works all the same.
+    await Permissions.allOf([Permission.notification]);
     if (!mounted) return;
     await _voice.start();
   }

@@ -17,8 +17,8 @@
 ///
 /// An app can have only one, since both hold the same native code: with two it does not build. If
 /// this package brought one, no app could have it and Stream Video. A Stream Video older than 2
-/// cannot be in the same app. Without a plugin, joining a call sets [VoiceSession.failure] to a
-/// [ConfigurationException].
+/// cannot be in the same app. Without a plugin an Android app does not build, and on iOS joining a
+/// call sets [VoiceSession.failure] to a [ConfigurationException].
 library;
 
 export 'package:stream_agents_ui/stream_agents_ui.dart';

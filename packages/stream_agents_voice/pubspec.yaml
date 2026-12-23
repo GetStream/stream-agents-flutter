@@ -51,6 +51,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  plugin:
+    platforms:
+      android:
+        package: io.getstream.agents.voice
+        pluginClass: StreamAgentsVoicePlugin
   shaders:
     - shaders/voice_glow.frag
     - shaders/voice_wave.frag
