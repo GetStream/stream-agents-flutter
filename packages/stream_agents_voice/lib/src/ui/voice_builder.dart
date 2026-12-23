@@ -21,6 +21,7 @@ final class VoiceSnapshot {
     required this.pendingApproval,
     required this.approvalState,
     required this.failure,
+    this.cameraFailure,
     this.toolCalls = const [],
   });
 
@@ -38,6 +39,7 @@ final class VoiceSnapshot {
     pendingApproval: controller.pendingApproval.value,
     approvalState: controller.approvalState.value,
     failure: controller.failure.value,
+    cameraFailure: controller.cameraFailure.value,
     toolCalls: controller.toolCalls.value,
   );
 
@@ -77,6 +79,10 @@ final class VoiceSnapshot {
   /// Unified voice failure, or `null` when healthy.
   final AgentsException? failure;
 
+  /// Why the camera could not be turned on, or went off by itself, or `null`
+  /// ([VoiceController.cameraFailure]).
+  final AgentsException? cameraFailure;
+
   /// The tool calls of the agent's answer on the call ([VoiceController.toolCalls]).
   final List<AIToolCallPart> toolCalls;
 
@@ -115,6 +121,7 @@ final class VoiceSnapshot {
           other.pendingApproval == pendingApproval &&
           other.approvalState == approvalState &&
           other.failure == failure &&
+          other.cameraFailure == cameraFailure &&
           listEquals(other.toolCalls, toolCalls);
 
   @override
@@ -131,6 +138,7 @@ final class VoiceSnapshot {
     pendingApproval,
     approvalState,
     failure,
+    cameraFailure,
     Object.hashAll(toolCalls),
   );
 }

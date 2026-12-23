@@ -5,11 +5,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_voice/src/rtc/camera/call_camera.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_webrtc_interface/stream_webrtc_interface.dart' show WebRtcEngine;
 
 import '../support/fake_call_server.dart';
+import '../support/fake_camera.dart';
 import '../support/fake_router.dart';
 import '../support/fake_webrtc.dart';
 
@@ -599,17 +602,6 @@ void main() {
       });
     });
 
-    test('is joined without the camera, which it says is not available', () async {
-      await _withCall((voice, server, agents) async {
-        await voice.join(camera: true);
-
-        expect(voice.call.value, isNotNull);
-        expect(voice.isCameraEnabled.value, isFalse);
-        expect(voice.failure.value, isA<ConfigurationException>());
-        await voice.leave();
-      });
-    });
-
     test('leaves the call and turns the microphone off when the user signs out', () async {
       await _withCall((voice, server, agents) async {
         await voice.join();
@@ -696,6 +688,173 @@ void main() {
         expect(voice.failure.value?.message, contains('Stream Video 2'));
         expect(voice.failure.value?.message, isNot(contains('audio_only')));
         await voice.end();
+      });
+    });
+  });
+
+  group('The camera of a call', () {
+    late FakeCamera camera;
+    final asked = DateTime(2026, 12, 23, 12);
+
+    setUp(() {
+      FakeWebRtcEngine.register();
+      camera = FakeCamera(CallCamera.channel);
+    });
+
+    /// The pictures the agent gets for a question at [asked], by id.
+    Future<List<int>?> look(VoiceSession voice, int limit) async {
+      final pictures = await voice.session.camera?.call(asked, limit);
+      return pictures?.map((it) => it.jpeg.single).toList();
+    }
+
+    test('is on once the call is joined with it, and off once the call is left', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join(camera: true);
+        await waitUntil(() => voice.isCameraEnabled.value);
+        expect(camera.starts, ['back']);
+        expect(voice.failure.value, isNull);
+
+        await voice.leave();
+
+        expect(camera.isOn, isFalse);
+        expect(voice.session.camera, isNull);
+      });
+    });
+
+    test('goes off when the call ends for everybody', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        await voice.setCameraEnabled(true);
+        expect(camera.isOn, isTrue);
+
+        server.endCall();
+        await waitUntil(() => voice.call.value == null);
+
+        expect(camera.isOn, isFalse);
+        expect(voice.isCameraEnabled.value, isFalse);
+      });
+    });
+
+    test('shows the agent what it saw when the question was asked', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        expect(await look(voice, 2), isNull);
+        await voice.setCameraEnabled(true);
+        expect(await look(voice, 2), isEmpty);
+        for (var i = 0; i < 10; i++) {
+          // From 3 s before the question to 6 s after it, a second apart.
+          await camera.show(i, asked.add(Duration(seconds: i - 3)));
+        }
+
+        // The clocks may be 2 s apart, so 5 is the last from then. The first two are forgotten.
+        expect(await look(voice, 2), [4, 5]);
+        expect(await look(voice, 8), [2, 3, 4, 5]);
+
+        await voice.setCameraEnabled(false);
+        await voice.setCameraEnabled(true);
+        expect(await look(voice, 8), isEmpty, reason: 'what a camera turned off showed is gone');
+        await camera.show(20, asked.subtract(const Duration(seconds: 6)));
+        expect(await look(voice, 8), isEmpty, reason: 'it is too old');
+        await voice.leave();
+      });
+    });
+
+    test('changes lens, also while it is off', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        await voice.switchCamera();
+        expect(voice.cameraFacing.value, CameraFacing.front);
+        expect(camera.starts, isEmpty);
+
+        await voice.setCameraEnabled(true);
+        await voice.switchCamera();
+
+        expect(camera.starts, ['front', 'back']);
+        expect(voice.cameraFacing.value, CameraFacing.back);
+        expect(voice.isCameraEnabled.value, isTrue);
+        await voice.leave();
+      });
+    });
+
+    test('stays off when it is turned off while it is coming on', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        camera.gate = Completer();
+        final starting = voice.setCameraEnabled(true);
+        final again = voice.setCameraEnabled(true);
+        await voice.setCameraEnabled(false);
+        camera.gate!.complete();
+        await Future.wait([starting, again]);
+
+        expect(camera.starts, hasLength(1));
+        expect(camera.isOn, isFalse);
+        expect(voice.isCameraEnabled.value, isFalse);
+        await voice.leave();
+      });
+    });
+
+    test('that cannot be had says why, and the call goes on', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        camera.refusal = 'no-permission';
+        await voice.setCameraEnabled(true);
+        expect(voice.isCameraEnabled.value, isFalse);
+        expect(voice.cameraFailure.value, isA<CallFailedException>());
+
+        camera.refusal = 'undeclared';
+        await voice.setCameraEnabled(true);
+        expect(voice.cameraFailure.value, isA<ConfigurationException>());
+
+        camera.refusal = null;
+        await voice.setCameraEnabled(true);
+        expect(voice.isCameraEnabled.value, isTrue);
+        expect(voice.cameraFailure.value, isNull);
+        await camera.end('in-use');
+        expect(voice.isCameraEnabled.value, isFalse);
+        expect(voice.session.camera, isNull);
+        expect(voice.cameraFailure.value, isA<CallFailedException>());
+        expect(voice.call.value, isNotNull);
+        expect(voice.failure.value, isNull, reason: 'nothing is wrong with the call');
+
+        await voice.leave();
+        expect(voice.cameraFailure.value, isNull);
+      });
+    });
+
+    test('goes off with the app, which is no failure', () async {
+      await _withCall((voice, server, agents) async {
+        Future<void> move(List<AppLifecycleState> states) {
+          states.forEach(TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged);
+          return pumpEventQueue();
+        }
+
+        await voice.join();
+        await voice.setCameraEnabled(true);
+
+        await move(const [.inactive, .hidden, .paused]);
+        expect(camera.isOn, isFalse);
+        expect(voice.isCameraEnabled.value, isFalse);
+        expect(voice.failure.value, isNull);
+
+        await voice.setCameraEnabled(true);
+        expect(camera.starts, hasLength(1), reason: 'the app is in the background');
+
+        await move(const [.hidden, .inactive, .resumed]);
+        expect(voice.isCameraEnabled.value, isFalse);
+        await voice.leave();
+      });
+    });
+
+    test('is not there on other platforms, which it says', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        await voice.setCameraEnabled(true);
+
+        expect(voice.cameraFailure.value, isA<ConfigurationException>());
+        expect(camera.starts, isEmpty);
+        await voice.leave();
       });
     });
   });

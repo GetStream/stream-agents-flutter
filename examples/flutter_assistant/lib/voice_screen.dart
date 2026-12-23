@@ -197,7 +197,7 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
         child: VoiceBuilder(
           controller: _voice,
           builder: (context, snapshot, _) {
-            final failure = _failureText(snapshot.failure);
+            final failure = _failureText(snapshot.failure ?? snapshot.cameraFailure);
             final status = voiceStatusLabel(
               snapshot.presence,
               VoiceTranslations.of(context),

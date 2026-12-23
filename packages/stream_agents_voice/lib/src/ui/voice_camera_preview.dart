@@ -2,6 +2,8 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
+import 'package:flutter/services.dart' show StandardMessageCodec;
 import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
@@ -53,10 +55,10 @@ class VoiceCameraPreview extends StatelessWidget {
     Widget buildFeed(
       BuildContext context, {
       required bool isCameraEnabled,
-      required VoiceCall? call,
       required Widget? overlay,
     }) {
-      if (!isCameraEnabled || call == null) {
+      final session = voice.voiceSession;
+      if (!isCameraEnabled || session == null) {
         return placeholder ?? const SizedBox.shrink();
       }
       return Semantics(
@@ -66,12 +68,17 @@ class VoiceCameraPreview extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // No picture yet: a call sends audio only, and the camera beside it comes later.
-              placeholder ??
-                  ColoredBox(
-                    color:
-                        VoiceControlsTheme.of(context).backgroundColor ?? colors.backgroundSurface,
-                  ),
+              _CameraPicture(
+                session: session,
+                fit: fit ?? BoxFit.cover,
+                placeholder:
+                    placeholder ??
+                    ColoredBox(
+                      color:
+                          VoiceControlsTheme.of(context).backgroundColor ??
+                          colors.backgroundSurface,
+                    ),
+              ),
               ?overlay,
             ],
           ),
@@ -85,7 +92,6 @@ class VoiceCameraPreview extends StatelessWidget {
         builder: (context, snapshot, _) => buildFeed(
           context,
           isCameraEnabled: snapshot.isCameraEnabled,
-          call: snapshot.call,
           overlay: buildOverlay(context, snapshot),
         ),
       );
@@ -112,12 +118,56 @@ class VoiceCameraPreview extends StatelessWidget {
 
     return ListenableBuilder(
       listenable: Listenable.merge([voice.isCameraEnabled, voice.call]),
-      builder: (context, _) => buildFeed(
-        context,
-        isCameraEnabled: voice.isCameraEnabled.value,
-        call: voice.call.value,
-        overlay: defaultOverlay,
-      ),
+      builder: (context, _) =>
+          buildFeed(context, isCameraEnabled: voice.isCameraEnabled.value, overlay: defaultOverlay),
+    );
+  }
+}
+
+/// What the camera of [session] shows, upright.
+class _CameraPicture extends StatelessWidget {
+  const _CameraPicture({required this.session, required this.fit, required this.placeholder});
+
+  final VoiceSession session;
+  final BoxFit fit;
+  final Widget placeholder;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: session.cameraPreview,
+      builder: (context, preview, _) {
+        if (preview == null) {
+          return placeholder;
+        }
+        final texture = preview.texture;
+        if (texture == null) {
+          // It takes how it fits once, when it is made.
+          return UiKitView(
+            key: ValueKey(fit),
+            viewType: preview.viewType,
+            creationParams: fit.name,
+            creationParamsCodec: const StandardMessageCodec(),
+            hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+          );
+        }
+        return ClipRect(
+          child: FittedBox(
+            fit: fit,
+            clipBehavior: Clip.hardEdge,
+            child: Transform.flip(
+              flipX: preview.mirrored,
+              child: RotatedBox(
+                quarterTurns: preview.turns,
+                child: SizedBox.fromSize(
+                  size: preview.size,
+                  child: Texture(textureId: texture),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

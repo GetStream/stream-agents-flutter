@@ -3,13 +3,14 @@
 
 import 'dart:async';
 
-import 'package:meta/meta.dart';
+import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'call/sfu_call.dart';
 import 'call/voice_calls.dart';
 import 'call_phase.dart';
+import 'camera/call_camera.dart';
 import 'camera_facing.dart';
 import 'voice_agent_state.dart';
 import 'voice_call.dart';
@@ -18,8 +19,6 @@ import 'voice_presence.dart';
 import 'voice_speaker.dart';
 
 const _kind = 'video';
-
-const _noCamera = ConfigurationException('the camera is not available on a call yet');
 
 /// A spoken conversation: the agent on a call, and this device on the same call.
 ///
@@ -98,8 +97,12 @@ final class VoiceSession {
   /// The call that was left, once it was.
   SfuCall? _leftCall;
   final _isMuted = LiveValueController(false);
+
+  /// This device's camera, beside the call rather than on it. On only while the call is joined.
+  late final _camera = CallCamera()..onEnded = _cameraEnded;
   final _isCameraEnabled = LiveValueController(false);
   final _cameraFacing = LiveValueController(CameraFacing.back);
+  final _cameraFailure = LiveValueController<AgentsException?>(null);
   LiveValueController<AgentsException?> _failure = LiveValueController(null);
 
   /// Whether the call is being joined, is joined or was left, which says what a join, a leave
@@ -124,13 +127,25 @@ final class VoiceSession {
   /// Whether this device's camera is on.
   LiveValue<bool> get isCameraEnabled => _isCameraEnabled;
 
+  /// What the camera shows, null while it is not on.
+  @internal
+  ValueListenable<CameraPreview?> get cameraPreview => _camera.preview;
+
   /// Which camera lens this device is configured to use.
   LiveValue<CameraFacing> get cameraFacing => _cameraFacing;
 
-  /// Why the last join, mute, camera or speaker change failed, or why the session stopped under
-  /// the joined call, or null.
+  /// Why the camera could not be turned on, or went off by itself, or null.
   ///
-  /// A join that works clears it; a mute, camera or speaker change that works leaves it as it is.
+  /// The person did not allow it, the device has none, another app took it, or the app's Info.plist
+  /// has no `NSCameraUsageDescription`. Off Android and iOS it is a [ConfigurationException]. The
+  /// call goes on either way. Null again once the camera is next turned on or off, or the call is
+  /// left.
+  LiveValue<AgentsException?> get cameraFailure => _cameraFailure;
+
+  /// Why the last join, mute or speaker change failed, or why the session stopped under the joined
+  /// call, or null. The camera's failures are [cameraFailure].
+  ///
+  /// A join that works clears it; a mute or speaker change that works leaves it as it is.
   /// Kept rather than thrown, so a join that nobody awaits still reports why it failed. A session
   /// that ended normally while the call was joined leaves the call, and this is a
   /// [ConfigurationException] saying so. One whose socket stopped for good keeps the call, since
@@ -225,8 +240,9 @@ final class VoiceSession {
   /// Joins the call from this device.
   ///
   /// The agent is already there: it joined when the session was created. The microphone is
-  /// on unless [setMuted] turned it off before, and the speaker is the loudspeaker. [camera] is
-  /// not available yet: the call is joined without it, as [setCameraEnabled] says.
+  /// on unless [setMuted] turned it off before, and the speaker is the loudspeaker. With [camera],
+  /// the camera is turned on once the call is joined, on [facing], as [setCameraEnabled] does; the
+  /// join does not wait for it.
   ///
   /// It joins with the agents' key, user and token. A join that fails with an exception reports it
   /// in [failure] rather than throwing it. With no user set, or with no key, it joins nothing and
@@ -296,9 +312,12 @@ final class VoiceSession {
       }
       _phase = on;
       _cameraFacing.value = facing;
-      _setFailure(camera ? _noCamera : null);
+      _setFailure(null);
       joined.onEnded = (failure) => _callEnded(joined, failure);
       _call.value = joined;
+      if (camera) {
+        setCameraEnabled(true).ignore();
+      }
       _following = session.stopped.asStream().listen(_hangUpWhenEnded);
       published = joined;
       _syncMeter();
@@ -357,33 +376,98 @@ final class VoiceSession {
     await _setMicrophone(call, muted: muted);
   }
 
-  /// Turns this device's camera on or off.
+  /// Turns this device's camera on or off, asking the person to allow it the first time.
   ///
-  /// Turning it on is not available yet, and sets [failure] to a [ConfigurationException] saying
-  /// so. [facing] is kept for when it is.
+  /// While it is on, the agent can look through it: when its vision skill asks, [session] answers
+  /// with what the camera showed at the time of the question. Nothing of the camera is sent before
+  /// that, and nothing over the call. When [facing] is given, it switches to that lens; otherwise
+  /// it keeps [cameraFacing]. A device with one lens uses that one.
+  ///
+  /// It goes off by itself when the app goes to the background, and when the camera fails, which
+  /// [cameraFailure] says; the call goes on either way. It is on Android and iOS only: elsewhere
+  /// turning it on sets [cameraFailure] to a [ConfigurationException]. Does nothing before the call
+  /// is joined.
   Future<void> setCameraEnabled(bool enabled, {CameraFacing? facing}) async {
-    if (_call.value == null) {
+    final call = _call.value;
+    if (call == null) {
       return;
     }
-    if (facing != null) {
-      _cameraFacing.value = facing;
+    if (!enabled) {
+      _cameraOff();
+      _cameraFacing.value = facing ?? _cameraFacing.value;
+      return;
     }
-    if (enabled) {
-      _setFailure(_noCamera);
+    final wanted = facing ?? _startingCamera?.$1 ?? _cameraFacing.value;
+    if (_startingCamera case (final starting, final started) when starting == wanted) {
+      return started;
+    }
+    if (_startingCamera == null && _isCameraEnabled.value && wanted == _cameraFacing.value) {
+      return;
+    }
+    _cameraFailure.value = null;
+    late final (CameraFacing, Future<void>) starting;
+    starting = _startingCamera = (
+      wanted,
+      _startCamera(call, wanted).whenComplete(() {
+        if (_startingCamera == starting) {
+          _startingCamera = null;
+        }
+      }),
+    );
+    return starting.$2;
+  }
+
+  /// The lens the camera is being turned on with, and when it is.
+  (CameraFacing, Future<void>)? _startingCamera;
+
+  Future<void> _startCamera(SfuCall call, CameraFacing facing) async {
+    try {
+      final got = await _camera.start(facing);
+      if (got == null || !identical(_call.value, call)) {
+        return;
+      }
+      _cameraFacing.value = got;
+      session.camera = _camera.look;
+      _isCameraEnabled.value = true;
+    } on AgentsException catch (failure) {
+      if (identical(_call.value, call)) {
+        _cameraEnded(failure);
+      }
     }
   }
 
-  /// Switches between the front and back camera lenses, for when the camera is turned on.
+  void _cameraOff() {
+    _startingCamera = null;
+    _camera.stop();
+    session.camera = null;
+    _isCameraEnabled.value = false;
+    _cameraFailure.value = null;
+  }
+
+  /// The camera went off by itself, or could not be turned on.
+  void _cameraEnded(AgentsException? failure) {
+    _cameraOff();
+    _cameraFailure.value = failure;
+  }
+
+  /// Switches between the front and back camera lenses.
   ///
-  /// Does nothing before the call is joined.
-  Future<void> switchCamera() => setCameraFacing(
-    _cameraFacing.value == CameraFacing.back ? CameraFacing.front : CameraFacing.back,
-  );
+  /// While the camera is off, it changes the one it is turned on with. Does nothing before the call
+  /// is joined.
+  Future<void> switchCamera() {
+    final current = _startingCamera?.$1 ?? _cameraFacing.value;
+    return setCameraFacing(current == CameraFacing.back ? CameraFacing.front : CameraFacing.back);
+  }
 
   /// Changes to the [facing] lens, as [switchCamera] does.
   @internal
   Future<void> setCameraFacing(CameraFacing facing) async {
-    if (_call.value != null) {
+    if (_call.value == null) {
+      return;
+    }
+    if (_isCameraEnabled.value || _startingCamera != null) {
+      await setCameraEnabled(true, facing: facing);
+    } else {
       _cameraFacing.value = facing;
     }
   }
@@ -433,6 +517,7 @@ final class VoiceSession {
     }
     _dialing?.leave().ignore();
     if (_call.value case final call?) {
+      _cameraOff();
       _joinedOn?.forget(call);
       call.leave().ignore();
     }
@@ -660,6 +745,7 @@ final class VoiceSession {
     _isMuted.close();
     _isCameraEnabled.close();
     _cameraFacing.close();
+    _cameraFailure.close();
     _failure.close();
     _agentState?.close();
     _presence?.close();
@@ -691,6 +777,9 @@ final class VoiceSession {
     _dialing?.leave().ignore();
     if (because != null) {
       _setFailure(because);
+    }
+    if (call != null) {
+      _cameraOff();
     }
     _call.value = null;
     try {

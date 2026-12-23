@@ -42,7 +42,9 @@
   - Updated `call` of `VoiceSession`, `VoiceController` and `VoiceSnapshot` from Stream Video's
     `Call` to `VoiceCall`, which has the call's ids only.
   - Updated `VoiceCameraPreview.fit` from `VideoFit` to `BoxFit`.
-- The camera is not available on a call for now.
+- The camera is no longer sent on the call: only the agent sees it. It is on Android and iOS only.
+- Camera failures are in the new `cameraFailure` of `VoiceSession`, `VoiceController` and
+  `VoiceSnapshot`, instead of `failure`.
 
 ✅ Added
 
@@ -67,6 +69,9 @@
 
 🔄 Changed
 
+- The agent sees what the camera showed when the question was asked, not pictures taken afterwards.
+- The camera turns off when the app goes to the background.
+- `isCameraEnabled` is true only once the camera is on. `join(camera: true)` does not wait for it.
 - Calls are left when they end or cannot be reconnected, and on `VoiceSession.dispose()` and
   `StreamAgents.disconnect()`. On Android also when the app is swiped away.
 - A call left because another one was joined says so in `failure`.

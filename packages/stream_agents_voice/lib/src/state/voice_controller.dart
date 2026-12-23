@@ -105,6 +105,7 @@ final class VoiceController extends ChangeNotifier {
     bool isMuted = false,
     bool isCameraEnabled = false,
     CameraFacing cameraFacing = CameraFacing.back,
+    AgentsException? cameraFailure,
     AgentsException? failure,
     Turn? liveUITurn,
     ToolApprovalRequest? pendingApproval,
@@ -129,6 +130,7 @@ final class VoiceController extends ChangeNotifier {
     _isMuted.value = isMuted;
     _isCameraEnabled.value = isCameraEnabled;
     _cameraFacing.value = cameraFacing;
+    _cameraFailure.value = cameraFailure;
     _failure.value = failure;
     _liveUITurn.value = liveUITurn;
     _toolCalls.value = List<AIToolCallPart>.unmodifiable(toolCalls);
@@ -150,6 +152,7 @@ final class VoiceController extends ChangeNotifier {
   final _isMuted = ValueNotifier<bool>(false);
   final _isCameraEnabled = ValueNotifier<bool>(false);
   final _cameraFacing = ValueNotifier<CameraFacing>(CameraFacing.back);
+  final _cameraFailure = ValueNotifier<AgentsException?>(null);
   final _failure = _LoggedFailure();
   final _call = ValueNotifier<VoiceCall?>(null);
   final _liveUITurn = ValueNotifier<Turn?>(null);
@@ -199,6 +202,10 @@ final class VoiceController extends ChangeNotifier {
   /// Which camera lens is currently configured.
   ValueListenable<CameraFacing> get cameraFacing => _cameraFacing;
 
+  /// Why the camera could not be turned on, or went off by itself, or null
+  /// ([VoiceSession.cameraFailure]). The call goes on either way.
+  ValueListenable<AgentsException?> get cameraFailure => _cameraFailure;
+
   /// Unified failure covering start/join errors, [VoiceSession.failure], and agent-side error
   /// events (automatically cleared when the agent hears, responds, or speaks again).
   ValueListenable<AgentsException?> get failure => _failure;
@@ -241,6 +248,7 @@ final class VoiceController extends ChangeNotifier {
         if (_set(_presence, _listeningPresence)) changed = true;
         if (_set(_failure, null)) changed = true;
         if (_set(_isCameraEnabled, camera)) changed = true;
+        if (_set(_cameraFailure, null)) changed = true;
         if (_set(_cameraFacing, facing)) changed = true;
         return changed;
       });
@@ -545,6 +553,7 @@ final class VoiceController extends ChangeNotifier {
       _batchUpdate(() {
         var changed = false;
         if (_set(_isCameraEnabled, enabled)) changed = true;
+        if (_set(_cameraFailure, null)) changed = true;
         if (facing != null && _set(_cameraFacing, facing)) changed = true;
         return changed;
       });
@@ -660,6 +669,9 @@ final class VoiceController extends ChangeNotifier {
         voice.cameraFacing.stream.listen((next) => _batchUpdate(() => _set(_cameraFacing, next))),
       )
       ..add(
+        voice.cameraFailure.stream.listen((next) => _batchUpdate(() => _set(_cameraFailure, next))),
+      )
+      ..add(
         voice.failure.stream.listen((next) {
           _voiceFailure = next;
           _batchUpdate(() => _set(_failure, _computeFailure()));
@@ -687,6 +699,7 @@ final class VoiceController extends ChangeNotifier {
       if (_set(_isMuted, voice.isMuted.value)) changed = true;
       if (_set(_isCameraEnabled, voice.isCameraEnabled.value)) changed = true;
       if (_set(_cameraFacing, voice.cameraFacing.value)) changed = true;
+      if (_set(_cameraFailure, voice.cameraFailure.value)) changed = true;
       if (_set(_failure, _computeFailure())) changed = true;
       return changed;
     });
@@ -784,6 +797,7 @@ final class VoiceController extends ChangeNotifier {
       if (_set(_presence, _idlePresence)) changed = true;
       if (_set(_caption, null)) changed = true;
       if (_set(_isCameraEnabled, false)) changed = true;
+      if (_set(_cameraFailure, null)) changed = true;
       if (_set(_failure, null)) changed = true;
       if (_set(_call, null)) changed = true;
       if (_set(_liveUITurn, null)) changed = true;
@@ -844,6 +858,7 @@ final class VoiceController extends ChangeNotifier {
     _isMuted.dispose();
     _isCameraEnabled.dispose();
     _cameraFacing.dispose();
+    _cameraFailure.dispose();
     _failure.dispose();
     _call.dispose();
     _liveUITurn.dispose();

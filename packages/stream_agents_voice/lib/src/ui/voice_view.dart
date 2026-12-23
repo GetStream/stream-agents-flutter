@@ -133,7 +133,9 @@ class VoiceView extends StatefulWidget {
   )?
   approvalBuilder;
 
-  /// Optional replacement for the default error banner when [VoiceSnapshot.failure] is non-null.
+  /// Optional replacement for the default error banners, shown when [VoiceSnapshot.failure] or
+  /// [VoiceSnapshot.cameraFailure] is non-null. `retry` starts the call again for the first, and
+  /// turns the camera on again for the second.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
@@ -373,6 +375,23 @@ class _VoiceViewState extends State<VoiceView> {
                       actionLabel: VoiceTranslations.of(context).retry,
                       padding: EdgeInsets.zero,
                       onAction: _retry,
+                    );
+              },
+            ),
+            ValueListenableBuilder<AgentsException?>(
+              valueListenable: voice.cameraFailure,
+              builder: (context, failure, _) {
+                if (failure == null) return const SizedBox.shrink();
+                void turnOn() => unawaited(voice.setCameraEnabled(true));
+                return widget.errorBuilder?.call(context, failure, turnOn) ??
+                    AIStatusBanner(
+                      icon: context.streamIcons.videoOffFill,
+                      message: voiceFailureMessage(failure, VoiceTranslations.of(context)),
+                      actionLabel: VoiceTranslations.of(context).retry,
+                      isError: false,
+                      padding: EdgeInsets.zero,
+                      onAction: turnOn,
+                      onDismiss: () => unawaited(voice.setCameraEnabled(false)),
                     );
               },
             ),

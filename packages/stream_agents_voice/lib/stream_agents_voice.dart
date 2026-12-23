@@ -1,4 +1,4 @@
-/// Voice calls with Stream Agents.
+/// Voice calls with Stream Agents, with a camera the agent can look through.
 ///
 /// Re-exports `package:stream_agents_ui/stream_agents_ui.dart` and adds [VoiceSession],
 /// [VoiceController], `session.voice` ([AgentSessionVoice]), GLSL voice visualizers
