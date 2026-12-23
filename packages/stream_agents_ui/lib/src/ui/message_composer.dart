@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart'
-    show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
+    show StreamColorScheme, StreamElevation, StreamTextTheme, StreamThemeExtension;
 
 import 'ai_translations.dart';
 import 'composer_attach_button.dart';
@@ -509,89 +509,81 @@ class _MessageComposerState extends State<MessageComposer> {
     // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
     // and its edge rather than over them.
     final pillRadius = BorderRadius.all(context.streamRadius.xxxl);
-    Widget inputPill = DecoratedBox(
-      decoration: BoxDecoration(
-        color: effectiveFill,
+    Widget inputPill = Material(
+      color: effectiveFill,
+      elevation: composerTheme.elevation ?? defaults.elevation,
+      shadowColor: composerTheme.shadowColor ?? defaults.shadowColor,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: pillRadius,
-        boxShadow: context.streamBoxShadow.elevation3,
+        side: BorderSide(color: effectiveBorder),
       ),
-      child: ClipRRect(
-        borderRadius: pillRadius,
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            borderRadius: pillRadius,
-            border: Border.all(color: effectiveBorder),
-          ),
-          // Taps on the field's buttons don't take focus off its text, which would fold it to
-          // one line under them.
-          child: TextFieldTapRegion(
-            child: ComposerAttachMenuAnchor(
-              link: _pillLink,
-              targetKey: _pillKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ValueListenableBuilder<List<ComposerAttachment>>(
-                    valueListenable: _attachmentsNotifier,
-                    builder: (context, attachments, _) => attachments.isEmpty
-                        ? const SizedBox.shrink()
-                        : ComposerAttachmentStrip(composer: composer, attachments: attachments),
-                  ),
-                  ValueListenableBuilder<ChatOption?>(
-                    valueListenable: _selectedOptionNotifier,
-                    builder: (context, option, _) => option == null
-                        ? const SizedBox.shrink()
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                            child: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: SelectedOptionChip(
-                                option: option,
-                                backgroundColor:
-                                    composerTheme.chatOptionBackgroundColor ??
-                                    defaults.chatOptionBackgroundColor,
-                                textStyle: defaults.chatOptionTextStyle.merge(
-                                  composerTheme.chatOptionTextStyle,
-                                ),
-                                onClear: () => composer.selectChatOption(null),
-                              ),
-                            ),
-                          ),
-                  ),
-                  // The slots' builders read the composer, so they run again as it changes.
-                  ListenableBuilder(
-                    listenable: Listenable.merge([
-                      _expandedNotifier,
-                      _enabledNotifier,
-                      composer,
-                      _dictation,
-                    ]),
-                    builder: (context, _) {
-                      final inputTrailing = buildInputTrailing();
-                      final trailing = buildTrailing();
-                      if (_dictation.status
-                          case DictationStatus.dictating || DictationStatus.transcribing) {
-                        return ComposerDictationField(
-                          dictation: _dictation,
-                          dictationButton: inputTrailing,
-                          trailing: trailing,
-                        );
-                      }
-                      final leading = buildLeading();
-                      // With no button to put in the second row, the field stays a single row
-                      // rather than showing an empty one.
-                      final hasButtons =
-                          leading != null || inputTrailing != null || trailing != null;
-                      return _expandedNotifier.value && hasButtons
-                          ? twoRows(leading, inputTrailing, trailing)
-                          : oneLine(leading, inputTrailing, trailing);
-                    },
-                  ),
-                ],
+      // Taps on the field's buttons don't take focus off its text, which would fold it to
+      // one line under them.
+      child: TextFieldTapRegion(
+        child: ComposerAttachMenuAnchor(
+          link: _pillLink,
+          targetKey: _pillKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ValueListenableBuilder<List<ComposerAttachment>>(
+                valueListenable: _attachmentsNotifier,
+                builder: (context, attachments, _) => attachments.isEmpty
+                    ? const SizedBox.shrink()
+                    : ComposerAttachmentStrip(composer: composer, attachments: attachments),
               ),
-            ),
+              ValueListenableBuilder<ChatOption?>(
+                valueListenable: _selectedOptionNotifier,
+                builder: (context, option, _) => option == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: SelectedOptionChip(
+                            option: option,
+                            backgroundColor:
+                                composerTheme.chatOptionBackgroundColor ??
+                                defaults.chatOptionBackgroundColor,
+                            textStyle: defaults.chatOptionTextStyle.merge(
+                              composerTheme.chatOptionTextStyle,
+                            ),
+                            onClear: () => composer.selectChatOption(null),
+                          ),
+                        ),
+                      ),
+              ),
+              // The slots' builders read the composer, so they run again as it changes.
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  _expandedNotifier,
+                  _enabledNotifier,
+                  composer,
+                  _dictation,
+                ]),
+                builder: (context, _) {
+                  final inputTrailing = buildInputTrailing();
+                  final trailing = buildTrailing();
+                  if (_dictation.status
+                      case DictationStatus.dictating || DictationStatus.transcribing) {
+                    return ComposerDictationField(
+                      dictation: _dictation,
+                      dictationButton: inputTrailing,
+                      trailing: trailing,
+                    );
+                  }
+                  final leading = buildLeading();
+                  // With no button to put in the second row, the field stays a single row
+                  // rather than showing an empty one.
+                  final hasButtons = leading != null || inputTrailing != null || trailing != null;
+                  return _expandedNotifier.value && hasButtons
+                      ? twoRows(leading, inputTrailing, trailing)
+                      : oneLine(leading, inputTrailing, trailing);
+                },
+              ),
+            ],
           ),
         ),
       ),
@@ -713,9 +705,11 @@ class _Fade extends StatelessWidget {
 class _ComposerDefaults extends ComposerThemeData {
   _ComposerDefaults(BuildContext context)
     : _colors = context.streamColorScheme,
+      _elevation = context.streamElevation,
       _textTheme = context.streamTextTheme;
 
   final StreamColorScheme _colors;
+  final StreamElevation _elevation;
   final StreamTextTheme _textTheme;
 
   @override
@@ -723,6 +717,12 @@ class _ComposerDefaults extends ComposerThemeData {
 
   @override
   Color get borderColor => _colors.borderDefault;
+
+  @override
+  double get elevation => _elevation.level3;
+
+  @override
+  Color get shadowColor => _colors.shadowColor;
 
   @override
   TextStyle get textStyle => _textTheme.bodyDefault.copyWith(color: _colors.textPrimary);

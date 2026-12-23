@@ -19,13 +19,13 @@ void main() {
   testWidgets('an input has no fill', (tester) async {
     await pumpSurface(tester, components: [_input()], data: {'day': '2026-10-02'});
 
-    expect(_frameOf(tester).color, isNull);
+    expect((_frameOf(tester).decoration! as ShapeDecoration).color, isNull);
   });
 
   testWidgets('an input is outlined in the border color', (tester) async {
     await pumpSurface(tester, components: [_input()], data: {'day': '2026-10-02'});
 
-    expect((_frameOf(tester).shape as RoundedSuperellipseBorder).side.color, lightTheme().border);
+    expect(_borderOf(tester).color, lightTheme().border);
   });
 
   testWidgets('a required input left empty is outlined in the error color', (tester) async {
@@ -35,7 +35,7 @@ void main() {
       data: const {},
     );
 
-    expect((_frameOf(tester).shape as RoundedSuperellipseBorder).side.color, lightTheme().error);
+    expect(_borderOf(tester).color, lightTheme().error);
     expect(find.text('Pick a day.'), findsOneWidget);
   });
 
@@ -46,7 +46,7 @@ void main() {
       data: {'day': '2026-10-02'},
     );
 
-    expect((_frameOf(tester).shape as RoundedSuperellipseBorder).side.color, lightTheme().border);
+    expect(_borderOf(tester).color, lightTheme().border);
   });
 
   testWidgets('an input is at least as tall as a person can tap', (tester) async {
@@ -510,9 +510,13 @@ const _required = [
   },
 ];
 
-ShapeDecoration _frameOf(WidgetTester tester) {
-  final frame = find.descendant(of: find.byType(A2UIStreamFieldFrame), matching: find.byType(Container));
-  return tester.widget<Container>(frame).decoration! as ShapeDecoration;
+Container _frameOf(WidgetTester tester) => tester.widget<Container>(
+  find.descendant(of: find.byType(A2UIStreamFieldFrame), matching: find.byType(Container)),
+);
+
+BorderSide _borderOf(WidgetTester tester) {
+  final decoration = _frameOf(tester).foregroundDecoration! as ShapeDecoration;
+  return (decoration.shape as RoundedSuperellipseBorder).side;
 }
 
 Object? _value(A2UIProcessor processor) => processor.surface('s')!.read('/day');

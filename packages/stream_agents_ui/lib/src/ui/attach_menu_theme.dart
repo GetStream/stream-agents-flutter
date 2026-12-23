@@ -46,6 +46,8 @@ class AttachMenuThemeData with _$AttachMenuThemeData {
   const AttachMenuThemeData({
     this.backgroundColor,
     this.borderColor,
+    this.elevation,
+    this.shadowColor,
     this.iconColor,
     this.checkmarkColor,
     this.optionTitleStyle,
@@ -58,6 +60,13 @@ class AttachMenuThemeData with _$AttachMenuThemeData {
 
   /// Edge of the menu and the line between its sections. Defaults to `borderDefault`.
   final Color? borderColor;
+
+  /// How far the menu is raised over the conversation. Defaults to `StreamElevation.level3`.
+  final double? elevation;
+
+  /// The color of the shadow the menu casts at [elevation]. Defaults to
+  /// `StreamColorScheme.shadowColor`.
+  final Color? shadowColor;
 
   /// Icons of the menu's items. Defaults to `textSecondary`, at 40% opacity while disabled.
   final WidgetStateProperty<Color?>? iconColor;

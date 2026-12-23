@@ -53,6 +53,8 @@ class ComposerThemeData with _$ComposerThemeData {
   const ComposerThemeData({
     this.backgroundColor,
     this.borderColor,
+    this.elevation,
+    this.shadowColor,
     this.textStyle,
     this.placeholderStyle,
     this.iconColor,
@@ -67,6 +69,13 @@ class ComposerThemeData with _$ComposerThemeData {
 
   /// Edge of the text field. Defaults to `borderDefault`.
   final Color? borderColor;
+
+  /// How far the text field is raised over the conversation. Defaults to `StreamElevation.level3`.
+  final double? elevation;
+
+  /// The color of the shadow the text field casts at [elevation]. Defaults to
+  /// `StreamColorScheme.shadowColor`.
+  final Color? shadowColor;
 
   /// What is typed in the text field. Laid over `bodyDefault` in `textPrimary`.
   final TextStyle? textStyle;

@@ -30,7 +30,11 @@ dependencies:
   # The brand chosen in Settings, kept between launches.
   shared_preferences: ^2.5.3
   # Stream's design system: its widgets for the app's own screens (app bar, buttons, sheets).
-  stream_core_flutter: ^0.5.4
+  stream_core_flutter:
+    git:
+      url: https://github.com/GetStream/stream-core-flutter.git
+      ref: f9ac2c8fd150d13e84d55e3169258faa1d4270d1
+      path: packages/stream_core_flutter
   stream_video_flutter: 1.6.0
   # The SDK as it is in this checkout.
   stream_agents_voice:

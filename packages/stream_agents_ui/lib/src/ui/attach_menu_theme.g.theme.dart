@@ -32,6 +32,8 @@ mixin _$AttachMenuThemeData {
     return AttachMenuThemeData(
       backgroundColor: Color.lerp(a.backgroundColor, b.backgroundColor, t),
       borderColor: Color.lerp(a.borderColor, b.borderColor, t),
+      elevation: lerpDouble$(a.elevation, b.elevation, t),
+      shadowColor: Color.lerp(a.shadowColor, b.shadowColor, t),
       iconColor: WidgetStateProperty.lerp<Color?>(
         a.iconColor,
         b.iconColor,
@@ -63,6 +65,8 @@ mixin _$AttachMenuThemeData {
   AttachMenuThemeData copyWith({
     Color? backgroundColor,
     Color? borderColor,
+    double? elevation,
+    Color? shadowColor,
     WidgetStateProperty<Color?>? iconColor,
     Color? checkmarkColor,
     WidgetStateProperty<TextStyle?>? optionTitleStyle,
@@ -74,6 +78,8 @@ mixin _$AttachMenuThemeData {
     return AttachMenuThemeData(
       backgroundColor: backgroundColor ?? _this.backgroundColor,
       borderColor: borderColor ?? _this.borderColor,
+      elevation: elevation ?? _this.elevation,
+      shadowColor: shadowColor ?? _this.shadowColor,
       iconColor: iconColor ?? _this.iconColor,
       checkmarkColor: checkmarkColor ?? _this.checkmarkColor,
       optionTitleStyle: optionTitleStyle ?? _this.optionTitleStyle,
@@ -97,6 +103,8 @@ mixin _$AttachMenuThemeData {
     return copyWith(
       backgroundColor: other.backgroundColor,
       borderColor: other.borderColor,
+      elevation: other.elevation,
+      shadowColor: other.shadowColor,
       iconColor: other.iconColor,
       checkmarkColor: other.checkmarkColor,
       optionTitleStyle: other.optionTitleStyle,
@@ -120,6 +128,8 @@ mixin _$AttachMenuThemeData {
 
     return _other.backgroundColor == _this.backgroundColor &&
         _other.borderColor == _this.borderColor &&
+        _other.elevation == _this.elevation &&
+        _other.shadowColor == _this.shadowColor &&
         _other.iconColor == _this.iconColor &&
         _other.checkmarkColor == _this.checkmarkColor &&
         _other.optionTitleStyle == _this.optionTitleStyle &&
@@ -135,6 +145,8 @@ mixin _$AttachMenuThemeData {
       runtimeType,
       _this.backgroundColor,
       _this.borderColor,
+      _this.elevation,
+      _this.shadowColor,
       _this.iconColor,
       _this.checkmarkColor,
       _this.optionTitleStyle,
