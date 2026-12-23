@@ -637,7 +637,7 @@ void main() {
 
         // Tool and typed tool wire declarations. A timeout left unset is not sent, one under a
         // millisecond goes as 1, since 0 is the router's default, and a session's longer than
-        // the router's 32-bit column goes as the longest it holds, as Kotlin and Swift send.
+        // the router's 32-bit column goes as the longest it holds.
         await (await agents.sessions.create(
           options: const SessionOptions(toolTimeout: Duration(microseconds: 1)),
           tools: [

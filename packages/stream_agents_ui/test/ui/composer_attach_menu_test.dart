@@ -99,6 +99,53 @@ void main() {
     expect(find.text('Photos'), findsNothing);
   });
 
+  testWidgets('closing the menu fades it out over a moment instead of removing it at once', (
+    tester,
+  ) async {
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+
+    await _openMenu(tester);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+
+    final fades = find.ancestor(of: find.text('Photos'), matching: find.byType(FadeTransition));
+    final opacities = tester.widgetList<FadeTransition>(fades).map((fade) => fade.opacity.value);
+    expect(opacities, contains(inExclusiveRange(0, 1)));
+
+    await tester.pumpAndSettle();
+    expect(find.text('Photos'), findsNothing);
+  });
+
+  testWidgets('with animations disabled the menu still fades out, without shrinking', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final composer = MessageComposerController();
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+    await _openMenu(tester);
+    final photos = find.text('Photos');
+    final open = tester.getRect(photos);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+
+    expect(tester.getRect(photos), open);
+    final fades = find.ancestor(of: photos, matching: find.byType(FadeTransition));
+    final opacities = tester.widgetList<FadeTransition>(fades).map((fade) => fade.opacity.value);
+    expect(opacities, contains(inExclusiveRange(0, 1)));
+
+    await tester.pumpAndSettle();
+    expect(photos, findsNothing);
+  });
+
   testWidgets('Photos asks for what the composer still takes and adds the picks', (tester) async {
     final composer = MessageComposerController(maxAttachments: 5)
       ..addAttachments([ComposerAttachment.fromBytes(name: 'first.jpg', bytes: Uint8List(0))]);

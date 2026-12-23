@@ -7,7 +7,7 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import 'openui_test_reply.dart';
 
-// Chat AI's example app's gallery shows these programs (test/fixtures/README.md), so each must read without a
+// The example app's gallery shows these programs (test/fixtures/README.md), so each must read without a
 // problem and draw.
 void main() {
   const chartTypes = [
@@ -27,12 +27,12 @@ void main() {
   for (final type in chartTypes) {
     library = library.replacing(type, (context, scope) => _Chart(child: scope.buildDefault()));
   }
-  final files = Directory('test/fixtures/gallery').listSync().whereType<File>().toList()
+  final files = Directory('example/assets/gallery').listSync().whereType<File>().toList()
     ..sort((a, b) => a.path.compareTo(b.path));
 
   test('the gallery has examples, one with every chart type', () {
     expect(files, isNotEmpty);
-    final charts = File('test/fixtures/gallery/06_charts.oui').readAsStringSync();
+    final charts = File('example/assets/gallery/06_charts.oui').readAsStringSync();
     for (final type in chartTypes) {
       expect(charts, contains('$type('));
     }

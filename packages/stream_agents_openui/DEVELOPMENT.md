@@ -73,8 +73,8 @@ Beyond those renames:
 - Golden tests removed: `test/src/chart/chart_view_kinds_golden_test.dart`, the `golden` and
   `golden themed` groups of `chart_view_test.dart`, `test/src/chart/goldens/` and
   `test/flutter_test_config.dart`.
-- Tests: the gallery test reads the example gallery from `test/fixtures/gallery/` (this package
-  has no example app) and draws it in an `AIUIView`; `tel` links are not offered by default (see
+- Tests: the gallery test reads the example app's gallery from `example/assets/gallery/` and
+  draws it in an `AIUIView`; `tel` links are not offered by default (see
   above) in `openui_components_test.dart` and `openui_content_components_test.dart`.
 - Tests: `test/src/openui_renderer_test.dart` (a test host that implements `AIUIHosting`, the
   link rule, `OpenUITranslations`, the conversation test on `AIUIHost` and `AIUIView`, an app's
@@ -88,7 +88,11 @@ Beyond those renames:
   `stream_core_flutter` 0.5.5; the partial text style test reads the installed `StreamTheme`.
 - `test/src/library/components/openui_form_components_test.dart`: `containsSemantics` is
   `isSemantics`, as the deprecation asks.
-- `test/fixtures/README.md`: lists `gallery/`, the source example gallery's programs.
+- `example/`: on `AIUIHost` and `AIUIView`, without the conversation page, which the SDK's
+  example apps show; it shows the source gallery's six programs and the Ohrid example, with a
+  light-or-dark switch and no language switch.
+- `test/fixtures/README.md`: lists the example app's `assets/gallery/`, the source example
+  gallery's programs.
 
 - `lib/src/library/openui_theme.dart`: the source's `OpenUIThemeData.defaults(StreamTheme)` is the
   internal top-level `openUIStreamDefaults(StreamTheme)`, so no public signature names a
