@@ -101,9 +101,11 @@ final class AIChannelSync {
     return (_idle ??= Completer<void>()).future;
   }
 
-  /// Watches the channel again now, when watching it again failed and is still being tried.
-  /// Returns whether it is ([ChatChannel.watchAgainNow]).
-  bool watchAgainNow() => !_disconnected && (_channel?.watchAgainNow() ?? false);
+  /// Why the channel stopped following the conversation, or `null` while it follows it.
+  AgentsException? get failure => switch (_channel?.failure) {
+    final failure? => reportingFailure(failure),
+    null => null,
+  };
 
   /// Loads the next older page of channel messages.
   Future<void> loadOlderMessages() async {

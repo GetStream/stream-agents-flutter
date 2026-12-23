@@ -4,13 +4,11 @@ import 'dart:io';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/session_error_state.dart' show AIStatusBanner;
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
 import '../support/fake_router.dart';
-import '../support/fake_stream_chat.dart';
 import '../support/session_view.dart';
 import '../support/turn_state.dart';
 
@@ -161,29 +159,6 @@ void main() {
     );
   });
 
-  testWidgets('a conversation whose channel is lost offers Retry', (tester) async {
-    final (:router, :agents) = await startRouterFor(tester);
-
-    await _losesItsChannel(tester, router, agents);
-
-    expect(find.text('Retry'), findsOneWidget);
-  });
-
-  testWidgets('Retry of a lost channel keeps the composer', (tester) async {
-    final (:router, :agents) = await startRouterFor(tester);
-    final controller = await _losesItsChannel(tester, router, agents);
-    router.queryGate = Completer<void>();
-    final queries = router.queried.length;
-
-    await tester.runAsync(() async => unawaited(controller.retry()));
-    await pumpUntil(tester, () => router.queried.length > queries);
-    await tester.pump();
-
-    expect(find.text('Connecting…'), findsNothing);
-    expect(find.byType(MessageComposer), findsOneWidget);
-    router.queryGate!.complete();
-  });
-
   testWidgets('tapping Stop in the composer ends the wait for a reply', (tester) async {
     final (router: _, :agents) = await startRouterFor(tester);
     final controller = await openController(tester, agents);
@@ -206,28 +181,4 @@ Future<void> _askAndStop(WidgetTester tester, AgentSessionController controller)
     await controller.interrupt();
   });
   await tester.pump();
-}
-
-// An open conversation on screen whose channel Stream refused for good.
-Future<AgentSessionController> _losesItsChannel(
-  WidgetTester tester,
-  FakeTestRouter router,
-  StreamAgents agents,
-) async {
-  final chat = await keepConversationFor(
-    tester,
-    router,
-    agents,
-    answersNext: const [ChatAnswer.refuse(code: 43, status: 401)],
-  );
-  final controller = await openController(tester, agents);
-  await show(tester, AgentSessionView(controller: controller));
-  chat.server.drop();
-  await pumpUntil(
-    tester,
-    () => controller.channelFailure.value != null,
-    timeout: const Duration(seconds: 15),
-  );
-  await tester.pump();
-  return controller;
 }

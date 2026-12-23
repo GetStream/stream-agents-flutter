@@ -193,18 +193,13 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
-  // What failed: a question, the answer or older messages; opening the session; its socket, stopped
-  // for good; or its chat, no longer following the conversation.
+  // What failed: a question, the answer or older messages; opening the session or its chat; or its
+  // socket, stopped for good.
   AgentsException? _failure(AgentSessionSnapshot snapshot) => switch (snapshot) {
     AgentSessionSnapshot(status: ThinkingStatusError(:final cause?)) => cause,
     AgentSessionSnapshot(connection: SessionConnectionFailed(:final cause?)) => cause,
-    // ignore: deprecated_member_use, the one place the chat's failure shows.
-    _ => _chat.controller.session?.failure.value ?? _chatFailure(snapshot.error),
+    _ => _chat.controller.session?.failure.value,
   };
-
-  // The agent failing to answer shows from the status, once its skills are done.
-  static AgentsException? _chatFailure(AgentsException? error) =>
-      error is ReportedException ? null : error;
 
   String? _failureText(AgentSessionSnapshot snapshot, String? toolFailure) =>
       switch (_failure(snapshot)) {
