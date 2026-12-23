@@ -20,11 +20,13 @@ void main() {
     await waitUntil(() => state.pendingApprovals.value.isNotEmpty);
 
     await engine.decideTool('c1', allowed: true);
+    await waitUntil(() => commandsOf(router, 'tool_approval').isNotEmpty);
 
     expect(
       state.toolApprovalStates.value['c1'],
       const AIToolApprovalSent(AIToolApprovalDecision.allowed),
     );
+    expect(commandsOf(router, 'tool_approval').single['allowed'], isTrue);
   });
 
   test('an approval nothing waits for fails', () async {

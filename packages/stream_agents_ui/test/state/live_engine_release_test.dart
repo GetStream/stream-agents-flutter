@@ -204,6 +204,7 @@ void main() {
     await loading;
 
     expect(state.status.value, const ThinkingStatusIdle());
+    expect(state.error.value, isNull);
   });
 
   test('Dismiss after closing leaves the status Idle', () async {

@@ -49,9 +49,9 @@ abstract interface class AgentSessionEngine {
 
   /// Closes the conversation, and lets go of the session.
   ///
-  /// Nothing more of the conversation shows from the call on. The values clear by the time
-  /// [beforeRelease] is done, and the session goes last. With a session, the pending question and
-  /// the status clear at once.
+  /// Nothing more of the conversation shows from the call on. With a session, the pending question
+  /// and the status clear at once. The rest clears once [beforeRelease] and an open in progress are
+  /// done, and the session goes last.
   Future<void> close(Future<void> Function()? beforeRelease);
 
   // The members below back only deprecated members of the controller and go with them in 1.0.0.
