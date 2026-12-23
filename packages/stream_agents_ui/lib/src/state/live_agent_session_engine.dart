@@ -520,14 +520,22 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       return true;
     });
 
-    if (beforeRelease != null) await beforeRelease();
+    await beforeRelease?.call();
 
     if (_opening case final opening?) {
       await opening.then<void>((_) {}, onError: (Object _) {});
     }
     final session = _current;
     _current = null;
-    _state.batch(() => _state.update(pendingApprovals: const [], activeToolCalls: const []));
+    // Once more, as an update whose listener closed this has set its other values since.
+    _state.batch(() {
+      final changed = _state.update(
+        pendingMessage: null,
+        pendingApprovals: const [],
+        activeToolCalls: const [],
+      );
+      return _update() || changed;
+    });
 
     if (session != null) await _release(session);
   }

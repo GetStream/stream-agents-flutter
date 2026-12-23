@@ -73,10 +73,65 @@ void main() {
 
     expect(_closeCommands(router), hasLength(1));
   });
+
+  test('close from what listens to the status leaves nothing reconnecting', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    addTearDown(controller.dispose);
+    controller.attachLifecycleHooks(onBeforeClose: pumpEventQueue);
+    await controller.createResponse('Where is my order?');
+    _streamReply(router);
+    await waitUntil(() => controller.status.value is ThinkingStatusStreaming);
+    router.socketGate = Completer<void>();
+    controller.status.addListener(() => unawaited(controller.close()));
+
+    await router.latestSocket.drop();
+    await waitUntil(() => controller.session == null);
+    await controller.close();
+
+    expect(controller.isReconnecting.value, isFalse);
+    router.socketGate!.complete();
+  });
+
+  test('close from what listens to the activity leaves the status Idle', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    addTearDown(controller.dispose);
+    await controller.createResponse('Where is my order?');
+    // ignore: deprecated_member_use_from_same_package, set before the status.
+    controller.activity.addListener(() => unawaited(controller.close()));
+
+    _streamReply(router);
+    await waitUntil(() => controller.session == null);
+    await controller.close();
+
+    expect(controller.status.value, const ThinkingStatusIdle());
+  });
+
+  test('close from what listens to the messages clears a question that failed to send', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    addTearDown(controller.dispose);
+    router.failResponses = 500;
+    await controller.createResponse('Where is my order?');
+    final failed = controller.pendingMessage.value;
+    controller.messages.addListener(() => unawaited(controller.close()));
+
+    _streamReply(router);
+    await waitUntil(() => controller.session == null);
+    await controller.close();
+
+    expect(failed, isNotNull);
+    expect(controller.pendingMessage.value, isNull);
+  });
 }
 
 Iterable<Object?> _closeCommands(FakeTestRouter router) =>
     router.commands.where((command) => command['type'] == 'close');
+
+void _streamReply(FakeTestRouter router) => router.latestSocket
+  ..send({'type': 'responding', 'turn_id': 't1'})
+  ..send({'type': 'response_delta', 'turn_id': 't1', 'text': 'It arrives'});
 
 // Disposing a notifier while it tells its listeners is reported in debug builds.
 void _ignoreFlutterErrors() {
