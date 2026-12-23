@@ -10,7 +10,8 @@ import 'thinking_status_notifier.dart';
 /// The values an `AgentSessionController` publishes, each to listen to on its own.
 ///
 /// They change only through [update] and the setters for one tool call or reply. Listeners of this
-/// are told once for each of those that changed something, after the listeners of the values.
+/// are told once for each of those that changed something, after the listeners of the values, or
+/// once for all those made in a [batch].
 ///
 /// The controller that makes it disposes it.
 @internal
@@ -137,7 +138,24 @@ final class AgentSessionState extends ChangeNotifier {
   // Stands for a nullable value [update] was not given.
   static const _keep = Object();
 
+  var _isBatching = false;
   var _isDisposed = false;
+
+  /// Tells listeners once for all that [mutate] updates, if it returns `true`.
+  ///
+  /// Does nothing once disposed.
+  void batch(bool Function() mutate) {
+    if (_isDisposed) return;
+    final wasBatching = _isBatching;
+    _isBatching = true;
+    final bool changed;
+    try {
+      changed = mutate();
+    } finally {
+      _isBatching = wasBatching;
+    }
+    if (changed && !_isDisposed) notifyListeners();
+  }
 
   /// Sets the values given, and returns whether any of them changed.
   ///
@@ -247,7 +265,7 @@ final class AgentSessionState extends ChangeNotifier {
   }
 
   bool _tell(bool changed) {
-    if (changed && !_isDisposed) notifyListeners();
+    if (changed && !_isBatching && !_isDisposed) notifyListeners();
     return changed;
   }
 

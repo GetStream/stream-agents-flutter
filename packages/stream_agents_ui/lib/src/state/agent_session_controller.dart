@@ -348,7 +348,7 @@ final class AgentSessionController extends ChangeNotifier {
   void clearError() {
     if (_disposed) return;
     if (_sendError != null) {
-      _batchUpdate(() => _state.update(pendingMessage: null));
+      _state.batch(() => _state.update(pendingMessage: null));
       if ((_sendError, _lastRequest) case (UnreadablePhotosException(), final request?)) {
         _restoreDraft(request, without: _unreadablePhotos);
       }
@@ -396,7 +396,7 @@ final class AgentSessionController extends ChangeNotifier {
     if (_disposed) return;
     _stops += 1;
     _awaitingReply = false;
-    _batchUpdate(() {
+    _state.batch(() {
       final changed = _state.update(pendingMessage: null);
       if (_isPreview) _working = null;
       return changed;
@@ -431,7 +431,7 @@ final class AgentSessionController extends ChangeNotifier {
     if (!_state.hasOlderMessages.value || _state.isLoadingOlderMessages.value) return;
     final sync = _channelSync;
     if (sync == null) return;
-    _batchUpdate(() => _state.update(isLoadingOlderMessages: true));
+    _state.batch(() => _state.update(isLoadingOlderMessages: true));
     try {
       await sync.loadOlderMessages();
       if (!_disposed && _loadOlderError != null) {
@@ -445,7 +445,7 @@ final class AgentSessionController extends ChangeNotifier {
       }
     } finally {
       if (!_disposed) {
-        _batchUpdate(() => _state.update(isLoadingOlderMessages: false));
+        _state.batch(() => _state.update(isLoadingOlderMessages: false));
       }
     }
   }
@@ -453,7 +453,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// Records a thumbs-up or thumbs-down [rating] for [reply] (or clears it when `null`).
   Future<void> rate(AIMessage reply, AIMessageRating? rating) async {
     if (_disposed) return;
-    _batchUpdate(() => _state.setRating(reply.id, rating));
+    _state.batch(() => _state.setRating(reply.id, rating));
     await _onRate?.call(reply, rating);
   }
 
@@ -487,7 +487,7 @@ final class AgentSessionController extends ChangeNotifier {
         for (final req in _state.pendingApprovals.value)
           if (req.id != toolCallId) req,
       ];
-      _batchUpdate(
+      _state.batch(
         () => _state.update(pendingApprovals: List<ToolApprovalRequest>.unmodifiable(updated)),
       );
       return;
@@ -506,7 +506,7 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   void _setToolApprovalState(String toolCallId, AIToolApprovalState state) =>
-      _batchUpdate(() => _state.setApprovalState(toolCallId, state));
+      _state.batch(() => _state.setApprovalState(toolCallId, state));
 
   /// Opens [url], the sign-in page for [toolCallId], with `onSignIn`.
   ///
@@ -701,7 +701,6 @@ final class AgentSessionController extends ChangeNotifier {
   var _closed = false;
   var _askingAgainToSignIn = false;
   var _disposed = false;
-  var _isBatching = false;
 
   void _start(bool opensNow) {
     _connection = opensNow ? const SessionConnectionConnecting() : const SessionConnectionIdle();
@@ -810,7 +809,7 @@ final class AgentSessionController extends ChangeNotifier {
       _followSession(session);
       _connection = const SessionConnectionReady();
       // One update, so what listens reads the open session, its socket and its id together.
-      _batchUpdate(() {
+      _state.batch(() {
         _state.update(activeSessionId: session.id);
         _applyDerivedState();
         return true;
@@ -852,7 +851,7 @@ final class AgentSessionController extends ChangeNotifier {
   void _hold(AgentSession? session) {
     if (identical(_current, session)) return;
     _current = session;
-    _batchUpdate(() {
+    _state.batch(() {
       if (!_closed) _state.update(session: session);
       return true;
     });
@@ -876,7 +875,7 @@ final class AgentSessionController extends ChangeNotifier {
 
     if (_awaitingReply && hasNewer && last.role == MessageRole.assistant) _awaitingReply = false;
 
-    _batchUpdate(() {
+    _state.batch(() {
       final changed = _state.update(
         messages: nextMessages,
         hasOlderMessages: hasOlder,
@@ -923,7 +922,7 @@ final class AgentSessionController extends ChangeNotifier {
       ..add(session.on(AgentEventKind.responding, _onAgentEvent))
       ..add(
         session.approvals.stream.listen((approvals) {
-          _batchUpdate(
+          _state.batch(
             () =>
                 _state.update(pendingApprovals: List<ToolApprovalRequest>.unmodifiable(approvals)),
           );
@@ -931,7 +930,7 @@ final class AgentSessionController extends ChangeNotifier {
         }),
       );
     _sessionFailure = session.failure.value;
-    _batchUpdate(
+    _state.batch(
       () => _state.update(
         pendingApprovals: List<ToolApprovalRequest>.unmodifiable(session.approvals.value),
       ),
@@ -982,7 +981,7 @@ final class AgentSessionController extends ChangeNotifier {
                 call,
           ]);
 
-    _batchUpdate(
+    _state.batch(
       () => _state.update(
         activeToolCalls: nextCalls,
         toolCallStartTimes: startTimesAdded
@@ -992,7 +991,7 @@ final class AgentSessionController extends ChangeNotifier {
     );
   }
 
-  void _syncOpening() => _batchUpdate(() {
+  void _syncOpening() => _state.batch(() {
     final error = _computeError();
     final changed = _state.update(
       isOffline: isOfflineError(error),
@@ -1050,7 +1049,7 @@ final class AgentSessionController extends ChangeNotifier {
     _awaitingReply = true;
     _stoppedReplyId = null;
     _stoppedActivity = false;
-    _batchUpdate(() => _state.update(hasSent: true, pendingMessage: pending));
+    _state.batch(() => _state.update(hasSent: true, pendingMessage: pending));
     _syncDerivedState();
 
     final stops = _stops;
@@ -1093,7 +1092,7 @@ final class AgentSessionController extends ChangeNotifier {
       // [interrupt] already cleared it, and another question may be waiting since.
       if (stops != _stops) return;
       _awaitingReply = false;
-      _batchUpdate(() => _state.update(pendingMessage: null));
+      _state.batch(() => _state.update(pendingMessage: null));
       _syncDerivedState();
     } on Object catch (error) {
       // A stopped question isn't a failed send, so [retry] only opens the session again.
@@ -1107,7 +1106,7 @@ final class AgentSessionController extends ChangeNotifier {
       if (!_closed && !_disposed) {
         _sendError = reportingFailure(error);
         // Kept with its error, also when the conversation showed it meanwhile.
-        _batchUpdate(() => _state.update(pendingMessage: pending));
+        _state.batch(() => _state.update(pendingMessage: pending));
         _syncDerivedState();
       }
     }
@@ -1125,7 +1124,7 @@ final class AgentSessionController extends ChangeNotifier {
     _agentFailure = null;
     _loadOlderError = null;
     _lastRequest = request;
-    _batchUpdate(() => _state.update(pendingMessage: null));
+    _state.batch(() => _state.update(pendingMessage: null));
 
     final stops = _stops;
     final userMsg = AIMessage(
@@ -1135,7 +1134,7 @@ final class AgentSessionController extends ChangeNotifier {
       attachments: [for (final item in request.attachments) item.toMessageAttachment()],
     );
     _previewMessages.add(userMsg);
-    _batchUpdate(
+    _state.batch(
       () => _state.update(hasSent: true, messages: List<AIMessage>.unmodifiable(_previewMessages)),
     );
 
@@ -1168,7 +1167,7 @@ final class AgentSessionController extends ChangeNotifier {
       );
       _awaitingReply = false;
       _working = null;
-      _batchUpdate(() => _state.update(messages: List<AIMessage>.unmodifiable(_previewMessages)));
+      _state.batch(() => _state.update(messages: List<AIMessage>.unmodifiable(_previewMessages)));
       _syncDerivedState();
     } on Object catch (error) {
       _awaitingReply = false;
@@ -1177,7 +1176,7 @@ final class AgentSessionController extends ChangeNotifier {
         // Shown as waiting to go, as a question that could not be sent is, so that Dismiss takes
         // it back and Retry sends it once.
         _previewMessages.remove(userMsg);
-        _batchUpdate(() {
+        _state.batch(() {
           _state.update(
             messages: List<AIMessage>.unmodifiable(_previewMessages),
             pendingMessage: AIPendingMessage(
@@ -1251,7 +1250,7 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   void _setToolAuthorizationState(String toolCallId, AIToolAuthorizationState state) =>
-      _batchUpdate(() => _state.setAuthorizationState(toolCallId, state));
+      _state.batch(() => _state.setAuthorizationState(toolCallId, state));
 
   /// Tool call [id] as the newest message that may ask this user shows it: waiting for them to
   /// sign in, or, with [retry], offering to sign in again. `null` when none does.
@@ -1282,7 +1281,7 @@ final class AgentSessionController extends ChangeNotifier {
       _previewConnected = false;
       _previewReconnecting = false;
     } else {
-      _batchUpdate(() {
+      _state.batch(() {
         _state.update(session: null);
         _applyDerivedState();
         return true;
@@ -1311,7 +1310,7 @@ final class AgentSessionController extends ChangeNotifier {
 
     if (!_disposed) {
       _composer.setGenerating(false);
-      _batchUpdate(() {
+      _state.batch(() {
         final changed = _state.update(isOpening: false, isConnected: false, isReconnecting: false);
         return _state.update(
               pendingMessage: null,
@@ -1336,7 +1335,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   void _syncDerivedState({bool forceNotify = false}) {
     if (_disposed) return;
-    _batchUpdate(() => _applyDerivedState() || forceNotify);
+    _state.batch(() => _applyDerivedState() || forceNotify);
   }
 
   bool _applyDerivedState() {
@@ -1441,22 +1440,8 @@ final class AgentSessionController extends ChangeNotifier {
           _ => null,
         };
 
-  // Tells listeners once for all that [mutate] updates, if it returns true.
-  void _batchUpdate(bool Function() mutate) {
-    if (_disposed) return;
-    final wasBatching = _isBatching;
-    _isBatching = true;
-    final bool changed;
-    try {
-      changed = mutate();
-    } finally {
-      _isBatching = wasBatching;
-    }
-    if (changed && !_disposed) notifyListeners();
-  }
-
   void _onStateChanged() {
-    if (!_isBatching && !_disposed) notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 }
 

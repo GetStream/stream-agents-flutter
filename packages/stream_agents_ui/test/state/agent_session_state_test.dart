@@ -50,6 +50,46 @@ void main() {
     expect(state.pendingMessage.value, isNull);
   });
 
+  test('a batch of several updates tells listeners once', () {
+    final state = _state();
+    final told = _count(state);
+
+    state.batch(() {
+      final changed = state.update(isOffline: true);
+      return state.update(isReconnecting: true) || changed;
+    });
+
+    expect(told(), 1);
+  });
+
+  test('a batch that returns false tells no listener', () {
+    final state = _state();
+    final told = _count(state);
+
+    state.batch(() => false);
+
+    expect(told(), 0);
+  });
+
+  test('an update after a batch that threw tells listeners', () {
+    final state = _state();
+    final told = _count(state);
+    expect(() => state.batch(() => throw StateError('failed')), throwsStateError);
+
+    state.update(isOffline: true);
+
+    expect(told(), 1);
+  });
+
+  test('a batch does nothing once disposed', () {
+    final state = AgentSessionState()..dispose();
+    var ran = false;
+
+    state.batch(() => ran = true);
+
+    expect(ran, isFalse);
+  });
+
   test('what listens to the connection reads the rest of the update', () {
     final state = _state();
     ThinkingStatus? read;
