@@ -46,9 +46,12 @@ func TestGmailCallsNameTheUser(t *testing.T) {
 // Catches a send the hosted router refuses: with a key and secret, the router takes a request
 // only with the key in its query, as it is on the SDK's own calls.
 func TestGmailSendCarriesTheAPIKey(t *testing.T) {
+	var mu sync.Mutex
 	var key string
 	router := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		key = r.URL.Query().Get("api_key")
+		mu.Unlock()
 		_, _ = w.Write([]byte(`{"id":"m1"}`))
 	}))
 	defer router.Close()
@@ -59,6 +62,8 @@ func TestGmailSendCarriesTheAPIKey(t *testing.T) {
 	if _, err := proxy(t.Context(), "anya", "c1", "gmail/v1/users/me/messages/send", map[string]string{"raw": "x"}); err != nil {
 		t.Fatal(err)
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if key != "key" {
 		t.Errorf("the send carried api_key %q, want key", key)
 	}
@@ -105,17 +110,17 @@ func TestUIInstructionsComeFromTheFormatsOwnFile(t *testing.T) {
 	}
 }
 
-// A body written with Windows line endings is sent with one CRLF per line, not a stray CR, which
-// some mail servers reject.
+// Every line of the body is sent with one CRLF, whichever line endings it was written with: some
+// mail servers reject a stray CR.
 func TestPlainMailEndsEachLineOnce(t *testing.T) {
-	message, err := plainMail("anya@example.com", "Hi", "one\r\ntwo\nthree")
+	message, err := plainMail("anya@example.com", "Hi", "one\r\ntwo\nthree\rfour")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(message), "\r\r\n") {
 		t.Errorf("a line ends in a stray CR: %q", message)
 	}
-	if !strings.HasSuffix(string(message), "one\r\ntwo\r\nthree") {
+	if !strings.HasSuffix(string(message), "\r\n\r\none\r\ntwo\r\nthree\r\nfour") {
 		t.Errorf("body sent as %q", message)
 	}
 }
