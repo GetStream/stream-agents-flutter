@@ -355,7 +355,7 @@ void main() {
       expect(find.byType(MessageComposer), findsNothing);
     });
 
-    testWidgets('a failure to open with messages on screen can be dismissed', (tester) async {
+    testWidgets('a failure to open with messages on screen can only be retried', (tester) async {
       final preview = AgentSessionController.preview(
         messages: [AIMessage(id: 'm-user', role: MessageRole.user, text: 'Hi')],
         connection: const SessionConnectionFailed(
@@ -372,10 +372,8 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('agent unavailable'), findsOneWidget);
-      await tester.tap(find.text('Dismiss'));
-      await tester.pump();
-      expect(find.textContaining('agent unavailable'), findsNothing);
-      expect(preview.connection.value, const SessionConnectionIdle());
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Dismiss'), findsNothing);
     });
 
     testWidgets('supports preview slots, cited sources, audio attachments, SourcesRow, and '

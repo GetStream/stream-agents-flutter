@@ -15,8 +15,7 @@ sealed class SessionConnectionState {
 
 /// Nothing is open yet.
 ///
-/// `open()` opens the session, as do, depending on how the controller was made, the first
-/// question, the person writing or a call.
+/// `open()` opens the session, as do the first question and a call.
 final class SessionConnectionIdle extends SessionConnectionState {
   /// Creates a [SessionConnectionIdle] state.
   const SessionConnectionIdle();

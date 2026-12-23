@@ -385,10 +385,7 @@ final class AgentSessionController extends ChangeNotifier {
       (final error?, final request?) when error is! UnreadablePhotosException => request,
       _ => null,
     };
-    // A stopped session stays in hand once a failure to open it again is dismissed.
-    final stopped =
-        (_state is SessionConnectionReady || _state is SessionConnectionIdle) &&
-        _current?.failure.value != null;
+    final stopped = _state is SessionConnectionReady && _current?.failure.value != null;
     if (_state is SessionConnectionFailed || stopped) {
       if (_isPreview && unsent == null) return _showPreviewOpen();
       // Sending the question that waited opens the session by itself.
@@ -441,20 +438,17 @@ final class AgentSessionController extends ChangeNotifier {
       _sendError is! UnreadablePhotosException && (_sendError != null || _agentFailure == null);
 
   /// Whether [clearError] clears [error], so a banner can offer to dismiss it: a failed send, the
-  /// agent failing to answer, a failed load of older messages, or a failure to open.
+  /// agent failing to answer, or a failed load of older messages.
   ///
-  /// [clearError] dismisses any [ThinkingStatusError] in [status] and a [SessionConnectionFailed]
-  /// in [connection].
-  @Deprecated('No longer needed: clearError dismisses any error in status or connection.')
-  bool get canClearError =>
-      _sendError != null || _agentFailure != null || _loadOlderError != null || _clearsOpenError;
-
-  bool get _clearsOpenError => _state is SessionConnectionFailed;
+  /// [clearError] dismisses any [ThinkingStatusError] in [status].
+  @Deprecated('No longer needed: clearError dismisses any error in status.')
+  bool get canClearError => _sendError != null || _agentFailure != null || _loadOlderError != null;
 
   /// Clears a failed send, taking back the question that could not be sent, the agent failing to
-  /// answer, a failed load of older messages, and a failure to open, after which the next question
-  /// opens the session again. A question whose photos could not be read goes back to the composer
-  /// without them.
+  /// answer, and a failed load of older messages.
+  ///
+  /// A question whose photos could not be read goes back to the composer without them. A failure
+  /// to open stays in [connection] until [retry] or the next question opens the session again.
   void clearError() {
     if (_disposed) return;
     if (_sendError != null) {
@@ -467,11 +461,6 @@ final class AgentSessionController extends ChangeNotifier {
     _unreadablePhotos = const [];
     _agentFailure = null;
     _loadOlderError = null;
-    if (_clearsOpenError) {
-      _state = const SessionConnectionIdle();
-      _previewError = null;
-      _previewOffline = false;
-    }
     _syncDerivedState();
   }
 

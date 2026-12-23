@@ -123,10 +123,12 @@ Row(
   another session from `createSession` replaces; it sends again a question that failed to send, and
   loads again older messages that failed to load. A replacement that carries on the same session, as
   `agents.sessions.attach(id, start: false)` makes, keeps the conversation and a question still
-  waiting for its reply, and a new one starts an empty conversation. A stopped session is opened
-  again this way also after a failure to open it again was dismissed. An error trying again cannot
+  waiting for its reply, and a new one starts an empty conversation. An error trying again cannot
   help with (`canRetry` false on `ThinkingStatusError`) is dismissed instead. A Retry tapped while
   one runs waits for it.
+- `AgentSessionController.clearError` leaves a failure to open alone, and `canClearError` is false
+  for one: it stays until `retry` or the next question opens the session again. A banner of your
+  own offers Retry for a `SessionConnectionFailed`, and Dismiss only for a `ThinkingStatusError`.
 - `AgentSessionController.session` is the session as soon as `createSession` made it, or the one
   given to `fromSession`, rather than only once it is open, and `null` once the controller is
   closed. Read `connection` to tell whether it is open.
@@ -225,8 +227,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   `MessageListAction.regenerate`, which asks the latest reply's question again while the agent is
   not answering, for a question with no attachments.
 - The error banner above the composer has a Dismiss button, `AITranslations.dismiss`, for a failed
-  send, the agent failing to answer, a failed load of older messages, and a failure to open, which
-  the next question opens again.
+  send, the agent failing to answer, and a failed load of older messages.
 - The agent failing to answer shows in the error banner, "The agent couldn't answer."
   (`AITranslations.agentCouldNotAnswer`), with Dismiss and no Retry.
 - `AgentSessionController.canClearError`: whether `clearError` clears the current error, for an
@@ -242,7 +243,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`), `messageAttachmentsTheme` (`MessageAttachmentsTheme`) and `attachMenuTheme` (`AttachMenuTheme`), the menu the composer's `+` button opens, whose items' icons, titles and descriptions resolve by state, such as disabled, along with their highlight while pressed or hovered and the chosen chat option's check. Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, icons and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
 - `AgentSessionController.create`, which opens the session a `createSession` function makes, and calls it again on retry after it threw, returned a session that has stopped, which fails the open, or the session's socket stopped for good. With `startsImmediately: false` the session opens once the person asks something or starts voice, or when `open` is called.
 - `AgentSessionController.fromSession`, which follows a session that is already open, failing to open if it has stopped, and detaches it on `close` and `dispose` unless `closeOnDispose` is `true`.
-- `AgentSessionController.connection`, a `SessionConnectionState`: `SessionConnectionIdle` until a session that opens on demand is needed, `SessionConnectionConnecting` while it opens, `SessionConnectionReady` once its conversation shows and its socket is open, and `SessionConnectionFailed`, with the failure's `message`, `cause` and `isOffline`, when it could not open. A socket that drops or stops after that leaves it ready: the session's `isConnected` and `failure` say so. A failure to open that `clearError` dismisses goes back to idle, and the next question opens the session again. `AgentSessionSnapshot.connection` and the `connection` parameter of `AgentSessionController.preview` carry it too.
+- `AgentSessionController.connection`, a `SessionConnectionState`: `SessionConnectionIdle` until a session that opens on demand is needed, `SessionConnectionConnecting` while it opens, `SessionConnectionReady` once its conversation shows and its socket is open, and `SessionConnectionFailed`, with the failure's `message`, `cause` and `isOffline`, when it could not open. A socket that drops or stops after that leaves it ready: the session's `isConnected` and `failure` say so. A failure to open stays until `retry` or the next question opens the session again. `AgentSessionSnapshot.connection` and the `connection` parameter of `AgentSessionController.preview` carry it too.
 - `AgentSessionController.createResponse`, `interrupt` and `connectTool(toolCallId, url)`, the names for asking the agent, stopping its reply and signing in for a connector's tool call. `createResponse` takes what `send` took, `uiAction` included. `connectTool` opens the page only while the call waits for the sign-in.
 - `AgentSessionController.retryToolAuthorization`, which opens a connector's sign-in page again while its call still waits for it, and once the sign-in expired or failed asks the agent to start a new one, with a question sent as the person's, such as "Please try connecting Gmail again." It asks nothing while an earlier one is on its way or the agent answers, so a second tap doesn't ask twice.
 - `ThinkingStatus`, what the agent is doing about the latest question: `ThinkingStatusIdle`,
@@ -257,17 +258,17 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   are the session's id once it opens, for every controller: no longer before then for a
   conversation attached by its id, nor only once something was asked in a session that opens on
   demand.
-- A question asked before the session is open waits for it to open. `clearError` dismisses a failure
-  to open in every conversation, after which the next question opens the session again.
+- A question asked before the session is open waits for it to open, and one asked after it failed
+  to open opens it again.
 - Stop ends the reply at once: `status` is idle and the stop button goes when it is tapped, rather
   than when the reply is marked done, once the session was told to stop. What the agent was doing
   is not shown again until it answers again, fails to, or the person asks again.
 - `AgentSessionView` decides its error banner from the session's `failure`, `status` and
   `connection`, in that order, except that a failure to open the session again comes before the
-  session's `failure`. A failure to open shown in the banner, with messages on screen,
-  offers Dismiss. A failure with no `cause` shows its `message`, and
-  reaches an `errorBuilder` as a `ReportedException` with it. An error from `status` shows once the
-  agent stops thinking or writing, rather than at once.
+  session's `failure`. A failure to open shown in the banner, with messages on screen, offers Retry
+  only. A failure with no `cause` shows its `message`, and reaches an `errorBuilder` as a
+  `ReportedException` with it. An error from `status` shows once the agent stops thinking or
+  writing, rather than at once.
 - The failure screen shows for any failure to open with nothing on screen, one without a `cause`
   included, and reads as offline when the failure to open or what failed since is offline.
 - While the session connects with messages on screen, as after Retry, while a conversation's

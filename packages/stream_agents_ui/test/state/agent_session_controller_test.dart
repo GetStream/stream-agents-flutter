@@ -258,57 +258,52 @@ void main() {
       },
     );
 
-    test(
-      'a conversation attached by sessionId takes a question while it opens, its failure to open '
-      'can be dismissed, and an unreadable photo fails the send',
-      () async {
-        router.failGet = true;
-        final controller = AgentSessionController.create(
-          createSession: () => agents.sessions.attach('existing-42', start: false),
-        );
-        addTearDown(controller.dispose);
+    test('a conversation attached by sessionId takes a question after it failed to open, and an '
+        'unreadable photo fails the send', () async {
+      router.failGet = true;
+      final controller = AgentSessionController.create(
+        createSession: () => agents.sessions.attach('existing-42', start: false),
+      );
+      addTearDown(controller.dispose);
 
-        await waitUntil(() => controller.connection.value is SessionConnectionFailed);
-        controller.clearError();
-        expect(controller.connection.value, const SessionConnectionIdle());
+      await waitUntil(() => controller.connection.value is SessionConnectionFailed);
 
-        router.failGet = false;
-        await controller.createResponse('Hello Juno');
-        expect(controller.connection.value, const SessionConnectionReady());
-        expect(controller.session?.id, 'existing-42');
-        expect(router.asked.single['text'], 'Hello Juno');
-        expect(router.createdBodies, isEmpty);
+      router.failGet = false;
+      await controller.createResponse('Hello Juno');
+      expect(controller.connection.value, const SessionConnectionReady());
+      expect(controller.session?.id, 'existing-42');
+      expect(router.asked.single['text'], 'Hello Juno');
+      expect(router.createdBodies, isEmpty);
 
-        final badFile = ComposerAttachment.fromBytes(
-          bytes: Uint8List.fromList([1, 2, 3]),
-          name: 'notes.pdf',
-          path: 'notes.pdf',
-        );
-        await controller.createResponse('Please read this', attachments: [badFile]);
-        await pumpEventQueue();
+      final badFile = ComposerAttachment.fromBytes(
+        bytes: Uint8List.fromList([1, 2, 3]),
+        name: 'notes.pdf',
+        path: 'notes.pdf',
+      );
+      await controller.createResponse('Please read this', attachments: [badFile]);
+      await pumpEventQueue();
 
-        expect(controller.pendingMessage.value?.text, 'Please read this');
-        expect(
-          controller.status.value,
-          isA<ThinkingStatusError>()
-              .having(
-                (s) => s.cause,
-                'cause',
-                isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
-              )
-              .having((s) => s.canRetry, 'canRetry', isFalse),
-        );
-        expect(router.asked, hasLength(1));
+      expect(controller.pendingMessage.value?.text, 'Please read this');
+      expect(
+        controller.status.value,
+        isA<ThinkingStatusError>()
+            .having(
+              (s) => s.cause,
+              'cause',
+              isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
+            )
+            .having((s) => s.canRetry, 'canRetry', isFalse),
+      );
+      expect(router.asked, hasLength(1));
 
-        controller.clearError();
-        expect(controller.status.value, const ThinkingStatusIdle());
-        expect(controller.pendingMessage.value, isNull);
-        expect(controller.composer.text, 'Please read this');
-        expect(controller.composer.attachments, isEmpty);
+      controller.clearError();
+      expect(controller.status.value, const ThinkingStatusIdle());
+      expect(controller.pendingMessage.value, isNull);
+      expect(controller.composer.text, 'Please read this');
+      expect(controller.composer.attachments, isEmpty);
 
-        await controller.close();
-      },
-    );
+      await controller.close();
+    });
 
     test(
       'tracks pendingApprovals, decideTool, and the reconnecting state after a socket drop',
@@ -1173,7 +1168,7 @@ void main() {
     });
 
     test(
-      'a failure to open can be dismissed, and the next question opens the session again',
+      'a failure to open stays when cleared, and the next question opens the session again',
       () async {
         router.failGet = true;
         var calls = 0;
@@ -1187,7 +1182,7 @@ void main() {
         await waitUntil(() => controller.connection.value is SessionConnectionFailed);
 
         controller.clearError();
-        expect(controller.connection.value, const SessionConnectionIdle());
+        expect(controller.connection.value, isA<SessionConnectionFailed>());
 
         router.failGet = false;
         await controller.createResponse('Hello Juno');

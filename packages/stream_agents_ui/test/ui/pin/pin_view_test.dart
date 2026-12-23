@@ -125,12 +125,11 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
-  // Changes in S3: a failure to open offers Retry only.
-  testWidgets('a failure to open with messages on screen offers Dismiss', (tester) async {
+  testWidgets('a failure to open with messages on screen offers no Dismiss', (tester) async {
     final controller = _failedPreviewWithMessages();
     await _show(tester, controller);
 
-    expect(find.text('Dismiss'), findsOneWidget);
+    expect(find.text('Dismiss'), findsNothing);
   });
 
   testWidgets('a question that failed to send shows a banner with Retry', (tester) async {

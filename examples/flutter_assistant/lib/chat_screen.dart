@@ -219,23 +219,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return null;
   }
 
-  // A conversation from the list that could not open keeps its failure and Retry. A question
-  // asked in it that failed can be taken back, and the conversation is then opened again.
-  VoidCallback? _dismissAction(AgentSessionSnapshot snapshot) {
-    final controller = _chat.controller;
-    if (snapshot.status is ThinkingStatusError) {
-      if (!_isOpeningExisting) return controller.clearError;
-      return () {
-        controller.clearError();
-        // A failure to open shows through `connection`.
-        unawaited(controller.open().then<void>((_) {}, onError: (Object _) {}));
-      };
-    }
-    if (snapshot.connection is SessionConnectionFailed && !_isOpeningExisting) {
-      return controller.clearError;
-    }
-    return null;
-  }
+  VoidCallback? _dismissAction(AgentSessionSnapshot snapshot) =>
+      snapshot.status is ThinkingStatusError ? _chat.controller.clearError : null;
 
   @override
   Widget build(BuildContext context) {

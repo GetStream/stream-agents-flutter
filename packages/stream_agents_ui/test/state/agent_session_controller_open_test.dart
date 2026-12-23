@@ -38,6 +38,23 @@ void main() {
     expect(made, 0);
   });
 
+  test('Retry of a failure to open does not ask a question that was dismissed', () async {
+    final (:router, :agents) = await _startRouter();
+    router.failGet = true;
+    final controller = _controller(
+      createSession: () => agents.sessions.attach('existing-42', start: false),
+      startsImmediately: false,
+    );
+    await controller.createResponse('Where is my order?');
+    controller.clearError();
+    router.failGet = false;
+
+    await controller.retry();
+
+    expect(controller.connection.value, const SessionConnectionReady());
+    expect(router.asked, isEmpty);
+  });
+
   test('open after close fails the future it returns, rather than throwing', () async {
     final (:router, :agents) = await _startRouter();
     final controller = _controller(createSession: agents.chat, startsImmediately: false);

@@ -84,14 +84,13 @@ void main() {
     expect(controller.canClearError, isTrue);
   });
 
-  // Changes in S3: Dismiss leaves a failure to open alone.
-  test('canClearError is true for a failure to open', () async {
+  test('canClearError is false for a failure to open', () async {
     final (:router, :agents) = await _startRouter();
     final controller = _failingToOpen(router, agents);
 
     await waitUntil(() => controller.connection.value is SessionConnectionFailed);
 
-    expect(controller.canClearError, isTrue);
+    expect(controller.canClearError, isFalse);
   });
 
   test('canClearError is false with nothing failed', () async {

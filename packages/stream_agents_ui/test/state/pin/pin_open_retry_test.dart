@@ -249,8 +249,7 @@ void main() {
     expect([for (final asked in router.asked) asked['text']], ['Where is my order?']);
   });
 
-  // Changes in S3: Dismiss leaves a failure to open alone.
-  test('Dismiss of a failure to open shows Idle', () async {
+  test('Dismiss leaves a failure to open alone', () async {
     final (:router, :agents) = await _startRouter();
     router.failGet = true;
     final controller = _controller(
@@ -260,10 +259,9 @@ void main() {
 
     controller.clearError();
 
-    expect(controller.connection.value, const SessionConnectionIdle());
+    expect(controller.connection.value, isA<SessionConnectionFailed>());
   });
 
-  // Changes in S3: Dismiss leaves a failure to open alone.
   test('the question after a dismissed failure to open opens the session again', () async {
     final (:router, :agents) = await _startRouter();
     router.failGet = true;
@@ -279,7 +277,6 @@ void main() {
     expect(controller.connection.value, const SessionConnectionReady());
   });
 
-  // Changes in S3: Dismiss leaves a failure to open alone.
   test('the question after a dismissed failure to open calls createSession again', () async {
     final (:router, :agents) = await _startRouter();
     router.failGet = true;
@@ -387,7 +384,6 @@ void main() {
     },
   );
 
-  // Changes in S3: Retry no longer reads a stopped session from an Idle connection.
   test('Retry opens a stopped session again after a failed Retry was dismissed', () async {
     final (:router, :agents) = await _startRouter();
     final controller = _controller(createSession: agents.chat);

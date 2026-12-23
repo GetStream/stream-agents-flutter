@@ -861,7 +861,7 @@ _Banner _bannerOf(AgentSessionController ctrl) {
       message: message,
       offline: offline || failedOffline || isOfflineError(cause),
       retryable: true,
-      dismissable: true,
+      dismissable: false,
     );
   }
   return (error: null, message: null, offline: offline, retryable: true, dismissable: false);
