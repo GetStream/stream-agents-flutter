@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/session_connection_state.dart';
 import 'package:stream_agents_ui/src/state/thinking_status.dart';
@@ -96,6 +97,18 @@ void main() {
 
     expect(state.pendingMessage.value?.text, question.text);
     expect(state.status.value, isA<ThinkingStatusError>());
+  });
+
+  test('a question asked while the session fails to open stays pending with the failure', () async {
+    final (:engine, :state, returned: _) = liveEngine(
+      () async => throw const RouterException(503, 'unavailable'),
+    );
+
+    await engine.send(question);
+
+    expect(state.pendingMessage.value?.text, question.text);
+    expect(state.status.value, isA<ThinkingStatusError>());
+    expect(state.connection.value, isA<SessionConnectionFailed>());
   });
 
   test('a question whose photos cannot be read is not sent', () async {
