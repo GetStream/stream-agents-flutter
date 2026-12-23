@@ -1,6 +1,3 @@
-// Sibling Flutter package bridging internal hooks in stream_agents_core.
-// ignore_for_file: invalid_use_of_internal_member
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -9,7 +6,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'agent_session_engine.dart';
 import 'agent_session_state.dart';
-import 'agent_session_turn_state.dart';
+import 'live_agent_session_engine.dart';
 import 'message_composer_controller.dart';
 import 'offline_error.dart';
 import 'preview_agent_session_engine.dart';
@@ -40,18 +37,25 @@ final class AgentSessionController extends ChangeNotifier {
   /// voice, or when [open] is called. [close] and [dispose] end the session unless [closeOnDispose]
   /// is `false`, which detaches it; it is never deleted.
   AgentSessionController.create({
-    required this._createSession,
-    this._closeOnDispose = true,
+    required Future<AgentSession> Function() createSession,
+    bool closeOnDispose = true,
     bool startsImmediately = true,
     MessageComposerController? composer,
     this._onSignIn,
-    this._requestBuilder,
+    AgentRequestOptions Function(AIRequestContext request)? requestBuilder,
     this._onRate,
   }) : _ownsComposer = composer == null,
        _state = AgentSessionState(),
        _composer = composer ?? MessageComposerController() {
-    _engine = _ControllerEngine(this);
-    _start(startsImmediately);
+    _engine = LiveAgentSessionEngine(
+      _state,
+      createSession: createSession,
+      closeOnDispose: closeOnDispose,
+      onReturned: _restoreDraft,
+      onSignIn: _onSignIn,
+      requestBuilder: requestBuilder,
+    );
+    _start(opensNow: startsImmediately);
   }
 
   /// Follows [session], which is already open. Opening fails if it has stopped.
@@ -59,19 +63,24 @@ final class AgentSessionController extends ChangeNotifier {
   /// [close] and [dispose] detach it unless [closeOnDispose] is `true`.
   AgentSessionController.fromSession(
     AgentSession session, {
-    this._closeOnDispose = false,
+    bool closeOnDispose = false,
     MessageComposerController? composer,
     this._onSignIn,
-    this._requestBuilder,
+    AgentRequestOptions Function(AIRequestContext request)? requestBuilder,
     this._onRate,
-  }) : _createSession = (() async => session),
-       _ownsComposer = composer == null,
+  }) : _ownsComposer = composer == null,
        _state = AgentSessionState(),
        _composer = composer ?? MessageComposerController() {
-    _engine = _ControllerEngine(this);
-    _current = session;
-    _state.update(session: session);
-    _start(true);
+    _engine = LiveAgentSessionEngine(
+      _state,
+      createSession: () async => session,
+      closeOnDispose: closeOnDispose,
+      onReturned: _restoreDraft,
+      onSignIn: _onSignIn,
+      requestBuilder: requestBuilder,
+      session: session,
+    );
+    _start(opensNow: true);
   }
 
   /// Creates a zero-network session controller pre-populated with preview state for widget
@@ -100,10 +109,7 @@ final class AgentSessionController extends ChangeNotifier {
     MessageComposerController? composer,
     this._onSignIn,
     this._onRate,
-  }) : _createSession = _noSession,
-       _closeOnDispose = false,
-       _requestBuilder = null,
-       _ownsComposer = composer == null,
+  }) : _ownsComposer = composer == null,
        _state = AgentSessionState.seeded(
          messages: messages,
          connection:
@@ -132,7 +138,7 @@ final class AgentSessionController extends ChangeNotifier {
       error: error,
       activity: activity,
     );
-    _followState();
+    _start(opensNow: false);
   }
 
   /// The composer controller associated with this session.
@@ -143,7 +149,7 @@ final class AgentSessionController extends ChangeNotifier {
   AgentSession? get session => _state.session.value;
 
   /// Current user id, if any.
-  String? get currentUserId => _current?.backend.user?.id;
+  String? get currentUserId => session?.backend.user?.id;
 
   /// Whether a connector sign-in handler was supplied to this controller.
   bool get hasSignInHandler => _onSignIn != null;
@@ -271,10 +277,7 @@ final class AgentSessionController extends ChangeNotifier {
   ///
   /// The returned future fails with [AIConversationCancelledException] once this is closed, and
   /// always for a preview.
-  Future<AgentSession> open() {
-    if (_closed) return Future<AgentSession>.error(const AIConversationCancelledException());
-    return _engine.open();
-  }
+  Future<AgentSession> open() => _engine.open();
 
   /// Tries again on what failed: opening the session, its socket, a question or older messages.
   ///
@@ -284,6 +287,8 @@ final class AgentSessionController extends ChangeNotifier {
     if (_closed || _disposed) return Future<void>.value();
     return _retrying ??= _engine.retry().whenComplete(() => _retrying = null);
   }
+
+  Future<void>? _retrying;
 
   /// Clears a failed send, taking back the question that could not be sent, the agent failing to
   /// answer, and a failed load of older messages.
@@ -405,6 +410,8 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
+  var _askingAgainToSignIn = false;
+
   static String _connectorName(AIToolAuthorization authorization) {
     final provider = authorization.providerName?.trim() ?? '';
     if (provider.isNotEmpty) return provider;
@@ -435,6 +442,21 @@ final class AgentSessionController extends ChangeNotifier {
     // Called again from a listener the close tells, before [_closing] is set.
     if (_closed) return _closing ?? Future<void>.value();
     return _closing = _doClose();
+  }
+
+  Future<void>? _closing;
+
+  Future<void> _doClose({List<_LifecycleHook> extraHooks = const []}) {
+    _closed = true;
+    List<Future<void> Function()> beforeClose() => [
+      for (final hook in [...extraHooks, ..._lifecycleHooks]) ?hook.onBeforeClose,
+    ];
+    if (beforeClose().isEmpty) return _engine.close(null);
+    return _engine.close(() async {
+      for (final run in beforeClose()) {
+        await run().then<void>((_) {}, onError: (Object _) {});
+      }
+    });
   }
 
   @override
@@ -497,539 +519,32 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  final Future<AgentSession> Function() _createSession;
-  final bool _closeOnDispose;
+  final AgentSessionState _state;
+  late final AgentSessionEngine _engine;
   final Future<bool> Function(String url)? _onSignIn;
-  final AgentRequestOptions Function(AIRequestContext request)? _requestBuilder;
   final Future<void> Function(AIMessage reply, AIMessageRating? rating)? _onRate;
   final bool _ownsComposer;
   final MessageComposerController _composer;
-
   final _lifecycleHooks = <_LifecycleHook>[];
-
-  final AgentSessionState _state;
-  late final AgentSessionEngine _engine;
-
-  final _sessionSubscriptions = <StreamSubscription<Object?>>[];
-  final _startTimesByCallId = <String, DateTime>{};
-
-  var _nextLocalId = 0;
-
-  late SessionConnectionState _connection;
-  // The session in hand: [_readySession] once open, and before that one that is still opening
-  // or that could not finish opening. Once closed, [session] is `null` while this one is let go of.
-  AgentSession? _current;
-  AIChannelSync? _channelSync;
-  Future<AgentSession>? _opening;
-  Future<void>? _closing;
-  AgentsException? _sessionFailure;
-
-  AgentSessionTurnState _turnValue = const AgentSessionTurnState();
-
-  AgentSessionTurnState get _turn => _turnValue;
-
-  // Shows each change. What shows along with something else sets [_turnValue] instead.
-  set _turn(AgentSessionTurnState next) {
-    if (identical(next, _turnValue)) return;
-    _turnValue = next;
-    _state.batch(
-      () => _state.update(hasSent: next.lastRequest != null, pendingMessage: next.pending),
-    );
-    _syncDerivedState();
-  }
-
-  var _stops = 0;
-  Future<void>? _retrying;
   var _closed = false;
-  var _askingAgainToSignIn = false;
   var _disposed = false;
 
-  void _start(bool opensNow) {
-    _connection = opensNow ? const SessionConnectionConnecting() : const SessionConnectionIdle();
-    _state.update(isOpening: opensNow, connection: _connection);
-    _followState();
-    if (opensNow) {
-      unawaited(open().then<void>((_) {}, onError: (Object _) {}));
-    }
-  }
-
-  void _followState() {
+  void _start({required bool opensNow}) {
     _state
       ..addListener(_onStateChanged)
       ..status.addListener(_onStatusChanged);
     // A composer the app uses again may have been left generating by another conversation.
     _onStatusChanged();
-  }
-
-  static Future<AgentSession> _noSession() =>
-      Future<AgentSession>.error(const AIConversationCancelledException());
-
-  Future<AgentSession> _openSession() {
-    if (_readySession case final existing?) return Future<AgentSession>.syncValue(existing);
-    return _connect();
-  }
-
-  AgentSession? get _readySession => _connection is SessionConnectionReady ? _current : null;
-
-  Future<AgentSession> _connect() {
-    if (_opening case final inFlight?) return inFlight;
-    late final Future<AgentSession> tracked;
-    tracked = _doOpen().whenComplete(() {
-      if (identical(_opening, tracked)) _opening = null;
-    });
-    return _opening = tracked;
-  }
-
-  Future<AgentSession> _doOpen() async {
-    _connection = const SessionConnectionConnecting();
-    _syncOpening();
-
-    try {
-      final AgentSession session;
-      final previous = _current;
-      if (previous != null && previous.failure.value == null && !previous.hasStopped) {
-        // Made by an attempt that could not finish opening it.
-        session = previous;
-      } else {
-        session = await _newSession();
-        if (previous != null && !identical(previous, session)) {
-          _cancelSessionSubscriptions();
-          _sessionFailure = null;
-          // Shows with the conversation of the new session.
-          _turnValue = _turn.carriedInto(sameConversation: previous.id == session.id);
-        }
-        _hold(session);
-        if (previous != null && !identical(previous, session)) {
-          // Could not finish opening and has stopped since, so another takes its place. One the
-          // new session carries on is only detached: ending it would end the new session too.
-          unawaited(
-            previous.id == session.id
-                ? previous.detach().then<void>((_) {}, onError: (Object _) {})
-                : _release(previous),
-          );
-        }
-      }
-      if (session.hasStopped) {
-        throw session.failure.value ??
-            const ConfigurationException(
-              'the session to open has stopped: it was closed, detached or ended',
-            );
-      }
-      // An earlier attempt's history, kept while it failed, gives way to this attempt's. Kept too
-      // when this attempt fails before it has a session to open.
-      _channelSync?.disconnect();
-      _channelSync = null;
-      _syncOpening();
-
-      if (_closed) throw const AIConversationCancelledException();
-
-      // Started alongside its channel, so a session returned before its socket opened shows its
-      // history meanwhile. One already starting is not started twice.
-      final watching = session.isWatched && !session.isConnected.value
-          ? (session.start()..ignore())
-          : null;
-
-      final sync = await AIChannelSync.open(
-        session,
-        onMessages: _onSyncMessages,
-        onAgentState: _onAgentState,
-      );
-
-      if (_closed) {
-        sync.disconnect();
-        throw const AIConversationCancelledException();
-      }
-
-      _channelSync = sync;
-
-      if (watching != null) {
-        await watching;
-      }
-
-      if (_closed) {
-        sync.disconnect();
-        _channelSync = null;
-        throw const AIConversationCancelledException();
-      }
-
-      // Followed first, so an update it makes comes before the session shows as open.
-      _followSession(session);
-      _connection = const SessionConnectionReady();
-      // One update, so what listens reads the open session, its socket and its id together.
-      _state.batch(() {
-        _state.update(activeSessionId: session.id);
-        _applyDerivedState();
-        return true;
-      });
-      return session;
-    } on Object catch (error) {
-      // The session stays in hand: the next attempt opens it again, or replaces it once it has
-      // stopped, and closing lets go of it.
-      if (_closed) throw const AIConversationCancelledException();
-      final failure = reportingFailure(error);
-      _connection = SessionConnectionFailed(
-        message: failure.message,
-        cause: failure,
-        isOffline: isOfflineError(failure),
-      );
-      _syncDerivedState();
-      rethrow;
+    if (opensNow) {
+      unawaited(open().then<void>((_) {}, onError: (Object _) {}));
     }
   }
 
-  Future<AgentSession> _newSession() async {
-    // A bug in the app's own function, which the failure to connect on screen would hide.
-    try {
-      return await _createSession();
-      // ignore: avoid_catching_errors
-    } on Error catch (error, stack) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'stream_agents_ui',
-          context: ErrorDescription('while createSession made the session'),
-        ),
-      );
-      rethrow;
-    }
+  void _onStateChanged() {
+    if (!_disposed) notifyListeners();
   }
 
-  void _hold(AgentSession? session) {
-    if (identical(_current, session)) return;
-    _current = session;
-    _state.batch(() {
-      if (!_closed) _state.update(session: session);
-      return true;
-    });
-  }
-
-  void _onSyncMessages(List<AIMessage> nextMessages, bool hasOlder) {
-    if (_disposed) return;
-
-    _turnValue = _turn.received(nextMessages);
-    _state.batch(() {
-      final changed = _state.update(
-        messages: nextMessages,
-        hasOlderMessages: hasOlder,
-        pendingMessage: _turn.pending,
-      );
-      return _applyDerivedState() || changed;
-    });
-  }
-
-  void _onAgentState(ConversationState? state) {
-    if (_disposed) return;
-    _turn = _turn.changed(state);
-  }
-
-  void _followSession(AgentSession session) {
-    _cancelSessionSubscriptions();
-    _sessionSubscriptions
-      ..add(session.isConnected.stream.listen((_) => _syncDerivedState()))
-      ..add(
-        session.failure.stream.listen((failure) {
-          _sessionFailure = failure;
-          _syncDerivedState();
-        }),
-      )
-      ..add(
-        session.conversation.stream.listen((conversation) {
-          _syncToolCalls(conversation);
-          _syncDerivedState();
-        }),
-      )
-      ..add(session.on(AgentEventKind.error, _onAgentEvent))
-      ..add(session.on(AgentEventKind.responding, _onAgentEvent))
-      ..add(
-        session.approvals.stream.listen((approvals) {
-          _state.batch(
-            () =>
-                _state.update(pendingApprovals: List<ToolApprovalRequest>.unmodifiable(approvals)),
-          );
-          _syncToolCalls(session.conversation.value, approvals: approvals);
-        }),
-      );
-    _sessionFailure = session.failure.value;
-    _state.batch(
-      () => _state.update(
-        pendingApprovals: List<ToolApprovalRequest>.unmodifiable(session.approvals.value),
-      ),
-    );
-    _syncToolCalls(session.conversation.value, approvals: session.approvals.value);
-  }
-
-  // The model failing to write an answer means nothing more of it comes; the agent answering
-  // again takes that back.
-  void _onAgentEvent(AgentEvent event) {
-    if (_disposed) return;
-    if (event.kind == AgentEventKind.responding) {
-      _turn = _turn.responding();
-    } else if (const {'llm', 'sts'}.contains(event['context'])) {
-      final error = event.error;
-      _turn = _turn.couldNotAnswer(
-        ReportedException(
-          code: error?.code ?? '',
-          type: error?.type ?? '',
-          context: '${event['context']}',
-          message: error?.message ?? '',
-        ),
-      );
-    }
-  }
-
-  void _syncToolCalls(Conversation conversation, {List<ToolApprovalRequest>? approvals}) {
-    if (_disposed) return;
-    final known = _startTimesByCallId.length;
-    final answer = AIToolCallPart.latestAnswer(conversation, startedAt: _startTimesByCallId);
-    final startTimesAdded = _startTimesByCallId.length != known;
-
-    final activeApprovals =
-        approvals ?? _readySession?.approvals.value ?? _state.pendingApprovals.value;
-    final waiting = {for (final request in activeApprovals) request.id};
-    final nextCalls = waiting.isEmpty
-        ? answer
-        : List<AIToolCallPart>.unmodifiable([
-            for (final call in answer)
-              if (waiting.contains(call.id) && call.isRunning)
-                call.copyWith(status: AIToolCallStatus.awaitingApproval)
-              else
-                call,
-          ]);
-
-    _state.batch(
-      () => _state.update(
-        activeToolCalls: nextCalls,
-        toolCallStartTimes: startTimesAdded
-            ? Map<String, DateTime>.unmodifiable(_startTimesByCallId)
-            : null,
-      ),
-    );
-  }
-
-  void _syncOpening() => _state.batch(() {
-    final error = _computeError();
-    final changed = _state.update(
-      isOffline: isOfflineError(error),
-      isOpening: _computeOpening(),
-      error: error,
-    );
-    return _state.update(connection: _connection) || changed;
-  });
-
-  void _cancelSessionSubscriptions() {
-    for (final subscription in _sessionSubscriptions) {
-      unawaited(subscription.cancel());
-    }
-    _sessionSubscriptions.clear();
-  }
-
-  Future<void> _send(AIRequestContext request) async {
-    if (_closed || _disposed) return;
-    await _performSend(request);
-  }
-
-  Future<void> _performSend(AIRequestContext request) async {
-    _checkNotClosed();
-    final pending = AIPendingMessage(
-      id: 'pending-${++_nextLocalId}',
-      text: request.text,
-      attachments: [for (final item in request.attachments) item.toMessageAttachment()],
-      createdAt: DateTime.now(),
-    );
-    _turn = _turn.asked(request, pending: pending, anchor: _state.messages.value.lastOrNull?.id);
-
-    final stops = _stops;
-    try {
-      final session = await open();
-      _checkNotStopped(stops, request);
-
-      final encoded = await Photos.trySources(request.attachments);
-      _checkNotStopped(stops, request);
-
-      if (encoded.failed.isNotEmpty) {
-        // The turn is another question's by now.
-        if (!identical(_turn.lastRequest, request)) return;
-        _turn = _turn.photosUnreadable(
-          encoded.failed,
-          UnreadablePhotosException([
-            for (final file in encoded.failed)
-              if (file.name.isNotEmpty) file.name else file.path,
-          ]),
-        );
-        return;
-      }
-
-      final reqOptions = _requestBuilder?.call(request);
-      _turn = _turn.posted();
-      await session.responses.create(
-        request.text,
-        images: encoded.images,
-        audio: reqOptions?.audio,
-        maxOutputTokens: reqOptions?.maxOutputTokens,
-        reasoningEffort: reqOptions?.reasoningEffort,
-        uiAction: request.uiAction ?? reqOptions?.uiAction,
-      );
-      // Another question asked since would be stopped along with this one.
-      if (stops != _stops && identical(_turn.lastRequest, request)) {
-        await interrupt();
-      }
-    } on AIConversationCancelledException {
-      // [interrupt] already cleared it, and another question may be waiting since.
-      if (stops != _stops) return;
-      _turn = _turn.stopped();
-    } on Object catch (error) {
-      // A stopped question isn't a failed send, so [retry] only opens the session again.
-      if (stops != _stops) {
-        if (!_closed) _restoreDraft(request);
-        return;
-      }
-      // The turn is another question's by now.
-      if (!identical(_turn.lastRequest, request)) return;
-      // Kept with its error, also when the conversation showed it meanwhile.
-      if (!_closed) _turn = _turn.sendFailed(reportingFailure(error), pending: pending);
-    }
-  }
-
-  void _checkNotStopped(int stops, AIRequestContext request) {
-    _checkNotClosed();
-    if (stops == _stops) return;
-    _restoreDraft(request);
-    throw const AIConversationCancelledException();
-  }
-
-  void _clearError() => _dismiss(_turn.cleared());
-
-  void _dismiss(AgentSessionTurnState next) {
-    final dismissed = _turn;
-    _turn = next;
-    if ((dismissed.sendError, dismissed.lastRequest) case (
-      UnreadablePhotosException(),
-      final request?,
-    )) {
-      _restoreDraft(request, without: dismissed.unreadablePhotos);
-    }
-  }
-
-  Future<void> _retryOnce() async {
-    final unsent = _turn.unsent;
-    final stopped = _connection is SessionConnectionReady && _current?.failure.value != null;
-    if (_connection is SessionConnectionFailed || stopped) {
-      // Sending the question that waited opens the session by itself.
-      if (stopped || unsent == null) {
-        try {
-          await _connect();
-        } on Object {
-          return; // Shown through [connection].
-        }
-        // Dismissed or followed by another question while the session opened again.
-        if (!identical(_turn.unsent, unsent)) return;
-      }
-      if (unsent != null) await _send(unsent);
-      return;
-    }
-    final (:next, :question, :loadOlder) = _turn.retried();
-    if (question != null) return _send(question);
-    _dismiss(next);
-    if (loadOlder) await loadOlderMessages();
-  }
-
-  Future<void> _interrupt() async {
-    _stops += 1;
-    _turn = _turn.stopped();
-
-    final session = _readySession;
-    if (session == null || !session.isWatched) return;
-    try {
-      session.interrupt();
-    } on SocketClosedException {
-      // The router wasn't told, so a reply it keeps writing keeps its stop button.
-      return;
-      // ignore: avoid_catching_errors, interrupt reports a session that isn't running this way.
-    } on StateError {
-      // Session not started or already closed.
-      return;
-    }
-    // Only once the router was told: a reply it keeps writing keeps its stop button.
-    _turn = _turn.routerStopped(_state.messages.value);
-  }
-
-  Future<void> _loadOlderMessages() async {
-    if (!_state.hasOlderMessages.value || _state.isLoadingOlderMessages.value) return;
-    final sync = _channelSync;
-    if (sync == null) return;
-    _state.batch(() => _state.update(isLoadingOlderMessages: true));
-    try {
-      await sync.loadOlderMessages();
-      if (!_disposed) _turn = _turn.loadOlderSucceeded();
-    } on Object catch (error) {
-      if (!_disposed) _turn = _turn.loadOlderFailed(reportingFailure(error));
-    } finally {
-      if (!_disposed) {
-        _state.batch(() => _state.update(isLoadingOlderMessages: false));
-      }
-    }
-  }
-
-  Future<void> _decideTool(
-    String toolCallId, {
-    required bool allowed,
-    required String summary,
-  }) async {
-    final decision = allowed ? AIToolApprovalDecision.allowed : AIToolApprovalDecision.declined;
-
-    _setToolApprovalState(toolCallId, AIToolApprovalSending(decision));
-    try {
-      await open();
-      if (_closed || _disposed) return;
-      _channelSync!.decideTool(toolCallId, allowed: allowed, summary: summary);
-      _setToolApprovalState(toolCallId, AIToolApprovalSent(decision));
-    } on Object catch (error) {
-      if (_disposed) return;
-      _setToolApprovalState(toolCallId, AIToolApprovalFailed(decision, error));
-    }
-  }
-
-  void _setToolApprovalState(String toolCallId, AIToolApprovalState state) =>
-      _state.batch(() => _state.setApprovalState(toolCallId, state));
-
-  Future<void> _declineToolAuthorization(String toolCallId) async {
-    _setToolAuthorizationState(toolCallId, const AIToolAuthorizationDeclining());
-    try {
-      final session = await open();
-      if (_closed || _disposed) return;
-      session.declineLogin(toolCallId);
-      _setToolAuthorizationState(toolCallId, const AIToolAuthorizationDeclined());
-    } on Object catch (error) {
-      if (_disposed) return;
-      _setToolAuthorizationState(toolCallId, AIToolAuthorizationFailed(error));
-    }
-  }
-
-  Future<void> _retryOpen() async {
-    try {
-      await _connect();
-    } on Object {
-      // Published to [error].
-    }
-  }
-
-  Future<void> _connectTool(String toolCallId, String url) async {
-    final onSignIn = _onSignIn;
-    if (onSignIn == null) return;
-    _setToolAuthorizationState(toolCallId, const AIToolAuthorizationConnecting());
-    try {
-      final connected = await onSignIn(url);
-      if (_disposed) return;
-      _setToolAuthorizationState(
-        toolCallId,
-        connected ? const AIToolAuthorizationConnected() : const AIToolAuthorizationIdle(),
-      );
-    } on Object catch (error) {
-      if (_disposed) return;
-      _setToolAuthorizationState(toolCallId, AIToolAuthorizationFailed(error));
-    }
-  }
+  void _onStatusChanged() => _composer.setGenerating(_state.status.value.isBusy);
 
   void _restoreDraft(AIRequestContext request, {List<ComposerAttachment> without = const []}) {
     if (_disposed || _composer.hasContent) return;
@@ -1043,13 +558,6 @@ final class AgentSessionController extends ChangeNotifier {
       _composer.selectChatOption(option);
     }
   }
-
-  void _checkNotClosed() {
-    if (_closed) throw const AIConversationCancelledException();
-  }
-
-  bool get _canRetry =>
-      _turn.unsent != null || (_turn.sendError == null && _turn.agentFailure == null);
 
   Future<void> _authorizeTool(String toolCallId, Uri? url, {required bool retry}) async {
     if (_closed || _disposed) return;
@@ -1090,182 +598,6 @@ final class AgentSessionController extends ChangeNotifier {
   static ConfigurationException _authorizationNotShown(String id) => ConfigurationException(
     "no reply of the agent's shows tool call $id waiting for you to sign in",
   );
-
-  Future<void> _doClose({List<_LifecycleHook> extraHooks = const []}) {
-    _closed = true;
-    List<Future<void> Function()> beforeClose() => [
-      for (final hook in [...extraHooks, ..._lifecycleHooks]) ?hook.onBeforeClose,
-    ];
-    if (beforeClose().isEmpty) return _engine.close(null);
-    return _engine.close(() async {
-      for (final run in beforeClose()) {
-        await run().then<void>((_) {}, onError: (Object _) {});
-      }
-    });
-  }
-
-  Future<void> _closeSession(Future<void> Function()? beforeRelease) async {
-    _turnValue = _turn.closed();
-    _state.batch(() {
-      _state.update(session: null);
-      _applyDerivedState();
-      return true;
-    });
-
-    if (beforeRelease != null) await beforeRelease();
-
-    if (_opening case final opening?) {
-      await opening.then<void>((_) {}, onError: (Object _) {});
-    }
-    _cancelSessionSubscriptions();
-    _channelSync?.disconnect();
-    _channelSync = null;
-    final session = _current;
-    _current = null;
-
-    if (!_disposed) {
-      _state.batch(() {
-        final changed = _state.update(isOpening: false, isConnected: false, isReconnecting: false);
-        return _state.update(
-              pendingMessage: null,
-              status: const ThinkingStatusIdle(),
-              pendingApprovals: const [],
-              activeToolCalls: const [],
-            ) ||
-            changed;
-      });
-    }
-
-    if (session != null) await _release(session);
-  }
-
-  Future<void> _release(AgentSession session) async {
-    if (_closeOnDispose) {
-      await session.close().then<void>((_) {}, onError: (Object _) {});
-    } else {
-      await session.detach().then<void>((_) {}, onError: (Object _) {});
-    }
-  }
-
-  void _syncDerivedState() {
-    if (_disposed) return;
-    _state.batch(_applyDerivedState);
-  }
-
-  bool _applyDerivedState() {
-    final mergedError = _computeError();
-    final nextStatus = _turn.status(_state.messages.value);
-    final session = _readySession;
-    final connected = !_closed && (session?.isConnected.value ?? false);
-    final ended = session != null && (session.hasStopped || session.state is Ended);
-    final reconnecting =
-        !_closed &&
-        session != null &&
-        session.isWatched &&
-        !connected &&
-        _sessionFailure == null &&
-        !ended;
-    // What listens to one value may open again or close, so the connection is read again for each
-    // step.
-    var changed = _state.update(
-      status: nextStatus,
-      // ignore: deprecated_member_use_from_same_package, kept for the deprecated activity.
-      activity: _currentActivity,
-    );
-    changed |= _state.update(
-      isReconnecting: reconnecting,
-      isOffline: isOfflineError(mergedError),
-      isOpening: _computeOpening(),
-      isConnected: connected,
-      error: mergedError,
-    );
-    return _state.update(connection: _connection) || changed;
-  }
-
-  @Deprecated('Only for the deprecated AgentSessionController.activity.')
-  AIAgentActivity? get _currentActivity => switch (_turn.agentState) {
-    Responding() => const AIAgentActivity(state: AIAgentActivityState.thinking),
-    Working(:final skills) => AIAgentActivity(
-      state: AIAgentActivityState.checkingExternalSources,
-      skills: skills,
-    ),
-    _ when _turn.agentFailure != null => const AIAgentActivity(state: AIAgentActivityState.error),
-    _ => null,
-  };
-
-  bool _computeOpening() => _connection is SessionConnectionConnecting && !_closed;
-
-  AgentsException? _computeError() =>
-      _turn.sendError ??
-      _turn.agentFailure ??
-      _turn.loadOlderError ??
-      _openFailure ??
-      _sessionFailure;
-
-  AgentsException? get _openFailure => switch (_connection) {
-    SessionConnectionFailed(:final cause) => cause,
-    _ => null,
-  };
-
-  void _onStateChanged() {
-    if (!_disposed) notifyListeners();
-  }
-
-  void _onStatusChanged() => _composer.setGenerating(_state.status.value.isBusy);
-}
-
-// Puts the controller's own work on a session behind the engine's interface, until it has an
-// engine of its own.
-final class _ControllerEngine implements AgentSessionEngine {
-  _ControllerEngine(this._controller);
-
-  final AgentSessionController _controller;
-
-  @override
-  Future<AgentSession> open() => _controller._openSession();
-
-  @override
-  Future<void> send(AIRequestContext question) => _controller._send(question);
-
-  @override
-  Future<void> interrupt() => _controller._interrupt();
-
-  @override
-  Future<void> retry() => _controller._retryOnce();
-
-  @override
-  void clearError() => _controller._clearError();
-
-  @override
-  Future<void> loadOlderMessages() => _controller._loadOlderMessages();
-
-  @override
-  Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''}) =>
-      _controller._decideTool(toolCallId, allowed: allowed, summary: summary);
-
-  @override
-  Future<void> connectTool(String toolCallId, String url) =>
-      _controller._connectTool(toolCallId, url);
-
-  @override
-  Future<void> declineToolAuthorization(String toolCallId) =>
-      _controller._declineToolAuthorization(toolCallId);
-
-  @override
-  Future<void> close(Future<void> Function()? beforeRelease) =>
-      _controller._closeSession(beforeRelease);
-
-  @override
-  Future<void> retryOpen() => _controller._retryOpen();
-
-  @override
-  bool get canRetry => _controller._canRetry;
-
-  @override
-  bool get canClearError =>
-      _controller._turn.sendError != null ||
-      _controller._turn.agentFailure != null ||
-      _controller._turn.loadOlderError != null;
 }
 
 /// Internal lifecycle and preview hooks for sibling packages such as `stream_agents_voice`.
@@ -1280,7 +612,7 @@ extension AgentSessionControllerInternal on AgentSessionController {
   /// Opens the session and verifies it has not been closed.
   Future<AgentSession> openAndMarkUsed() async {
     final session = await open();
-    _checkNotClosed();
+    if (_closed) throw const AIConversationCancelledException();
     return session;
   }
 

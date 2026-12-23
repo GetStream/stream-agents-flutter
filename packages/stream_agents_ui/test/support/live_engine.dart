@@ -1,0 +1,104 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_agents_ui/src/state/agent_session_state.dart';
+import 'package:stream_agents_ui/src/state/live_agent_session_engine.dart';
+import 'package:stream_agents_ui/src/state/thinking_status.dart';
+
+import 'fake_chat.dart';
+import 'fake_router.dart';
+import 'turn_state.dart';
+
+/// The channel of a kept conversation of [startRouter]'s.
+const cid = 'messaging:agent-s1';
+
+/// A question given back, with the photos of it that could not be read.
+typedef Returned = ({AIRequestContext question, List<ComposerAttachment> without});
+
+/// An engine, the state it writes into and the questions it gave back.
+typedef LiveEngine = ({
+  LiveAgentSessionEngine engine,
+  AgentSessionState state,
+  List<Returned> returned,
+});
+
+/// A photo that cannot be read.
+final unreadablePhoto = ComposerAttachment.fromLoader(
+  name: 'cat.jpg',
+  readBytes: () async => throw const FormatException('unreadable'),
+);
+
+/// What the router sends as the agent starts using the tool `send_email`.
+const toolCallStarted = {
+  'type': 'tool_call.started',
+  'turn_id': 't1',
+  'tool_call_id': 'c1',
+  'tool': 'send_email',
+  'status': 'in_progress',
+};
+
+/// Starts a router, stopped at the end of the test, and what makes sessions at it.
+Future<({FakeTestRouter router, StreamAgents agents})> startRouter() async {
+  final router = await FakeTestRouter.start();
+  addTearDown(router.close);
+  final agents = StreamAgents(url: router.url, customerId: 'acme')
+    ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+  addTearDown(agents.close);
+  return (router: router, agents: agents);
+}
+
+/// Keeps the conversations of [agents] in the channel [cid], and returns it.
+Future<FakeChat> keepConversation(FakeTestRouter router, StreamAgents agents) async {
+  router.conversationId = cid;
+  final chat = await FakeChat.use(agents, router.url, cid: cid);
+  addTearDown(chat.dispose);
+  return chat;
+}
+
+/// Creates an engine that opens what [createSession] makes, closed at the end of the test.
+LiveEngine liveEngine(
+  Future<AgentSession> Function() createSession, {
+  bool closeOnDispose = true,
+  Future<bool> Function(String url)? onSignIn,
+  AgentRequestOptions Function(AIRequestContext request)? requestBuilder,
+}) {
+  final state = AgentSessionState();
+  addTearDown(state.dispose);
+  final returned = <Returned>[];
+  final engine = LiveAgentSessionEngine(
+    state,
+    createSession: createSession,
+    closeOnDispose: closeOnDispose,
+    onReturned: (question, {without = const []}) =>
+        returned.add((question: question, without: without)),
+    onSignIn: onSignIn,
+    requestBuilder: requestBuilder,
+  );
+  addTearDown(() => engine.close(null));
+  return (engine: engine, state: state, returned: returned);
+}
+
+/// Asks [question] and waits until its reply is being written.
+Future<void> streamReply(FakeTestRouter router, LiveEngine live) async {
+  await live.engine.send(question);
+  router.latestSocket
+    ..send({'type': 'responding', 'turn_id': 't1'})
+    ..send({'type': 'response_delta', 'turn_id': 't1', 'text': 'It arrives'});
+  await waitUntil(() => live.state.status.value == const ThinkingStatusStreaming());
+}
+
+/// Stops the socket of the session in [state] for good, with a frame over its limit.
+Future<void> stopSocket(FakeTestRouter router, AgentSessionState state) async {
+  final session = state.session.value!;
+  router.latestSocket.sendRaw('a' * (17 << 20));
+  await waitUntil(() => session.failure.value != null);
+}
+
+/// The commands of [type] the router got.
+Iterable<Map<String, Object?>> commandsOf(FakeTestRouter router, String type) =>
+    router.commands.where((command) => command['type'] == type);
+
+/// The texts of the questions the router got.
+List<Object?> questionsOf(FakeTestRouter router) => [
+  for (final asked in router.asked) asked['text'],
+];

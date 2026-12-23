@@ -112,6 +112,10 @@ final class AgentSessionState extends ChangeNotifier {
   bool get hasSent => _hasSent;
   var _hasSent = false;
 
+  /// Whether [dispose] was called, after which nothing changes.
+  bool get isDisposed => _isDisposed;
+  var _isDisposed = false;
+
   // The values below, and their parameters of [update], back only deprecated getters of the
   // controller and go with them in 1.0.0.
 
@@ -139,7 +143,6 @@ final class AgentSessionState extends ChangeNotifier {
   static const _keep = Object();
 
   var _isBatching = false;
-  var _isDisposed = false;
 
   /// Tells listeners once for all that [mutate] updates, if it returns `true`.
   ///
