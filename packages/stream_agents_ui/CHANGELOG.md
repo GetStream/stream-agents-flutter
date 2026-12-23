@@ -383,7 +383,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionController.close` called from a listener of one value, such as `status` or `messages`,
   no longer leaves others, such as `isReconnecting` or `pendingMessage`, as they were.
 - `AgentSessionController.close` clears `status` and `pendingMessage` at once, and nothing more of
-  the conversation shows from then on, also while a voice call is still being left.
+  the conversation shows from then on, also while a voice call is still being left or an answer to a
+  tool call is under way.
 - `AgentSessionController.open`, `close` or `dispose` called from a listener as `connection` turns to
   `SessionConnectionConnecting` no longer leaves a session open.
 - A `MessageComposerController` left on stop by a disposed conversation is back on send as soon as

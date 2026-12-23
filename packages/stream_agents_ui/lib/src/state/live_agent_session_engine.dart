@@ -472,8 +472,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     }
   }
 
-  void _setApprovalState(String toolCallId, AIToolApprovalState state) =>
-      _state.batch(() => _state.setApprovalState(toolCallId, state));
+  void _setApprovalState(String toolCallId, AIToolApprovalState state) {
+    if (_closed) return;
+    _state.batch(() => _state.setApprovalState(toolCallId, state));
+  }
 
   @override
   Future<void> connectTool(String toolCallId, String url) async {
@@ -504,8 +506,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     }
   }
 
-  void _setAuthorizationState(String toolCallId, AIToolAuthorizationState state) =>
-      _state.batch(() => _state.setAuthorizationState(toolCallId, state));
+  void _setAuthorizationState(String toolCallId, AIToolAuthorizationState state) {
+    if (_closed) return;
+    _state.batch(() => _state.setAuthorizationState(toolCallId, state));
+  }
 
   @override
   Future<void> close(Future<void> Function()? beforeRelease) async {

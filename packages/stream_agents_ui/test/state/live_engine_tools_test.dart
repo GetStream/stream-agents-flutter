@@ -90,6 +90,53 @@ void main() {
     expect(state.toolAuthorizationStates.value['c1'], const AIToolAuthorizationDeclined());
     expect(commandsOf(router, 'tool_approval').single['allowed'], isFalse);
   });
+
+  test('an approval still waiting for the session shows nothing more once closed', () async {
+    final (:router, :agents) = await startRouter();
+    router.socketGate = Completer<void>();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    final deciding = engine.decideTool('c1', allowed: true);
+
+    final closing = engine.close(null);
+    router.socketGate!.complete();
+    await deciding;
+    await closing;
+
+    expect(
+      state.toolApprovalStates.value['c1'],
+      const AIToolApprovalSending(AIToolApprovalDecision.allowed),
+    );
+  });
+
+  test('a declined sign-in still waiting for the session shows nothing more once closed', () async {
+    final (:router, :agents) = await startRouter();
+    router.socketGate = Completer<void>();
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    final declining = engine.declineToolAuthorization('c1');
+
+    final closing = engine.close(null);
+    router.socketGate!.complete();
+    await declining;
+    await closing;
+
+    expect(state.toolAuthorizationStates.value['c1'], const AIToolAuthorizationDeclining());
+  });
+
+  test('a sign-in that ends once closed does not show', () async {
+    final signedIn = Completer<bool>();
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(
+      agents.chat,
+      onSignIn: (_) => signedIn.future,
+    );
+    final connecting = engine.connectTool('c1', 'https://auth.example/linear');
+
+    await engine.close(null);
+    signedIn.complete(true);
+    await connecting;
+
+    expect(state.toolAuthorizationStates.value['c1'], const AIToolAuthorizationConnecting());
+  });
 }
 
 const _approvalAsked = {
