@@ -326,6 +326,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   session's socket is down.
 - The widgets take every color from Stream's design tokens, and no longer from the app's Material `ColorScheme`: an app without one no longer gets Material's purple in the buttons, spinners, text selection, markdown and the chat-option sheet. The buttons of `ToolApprovalCard`, `ToolAuthorizationCard`, `SessionErrorState` and `OfflineBanner` are `stream_core_flutter`'s `StreamButton`.
 - `MessageList`'s `emptyContent` scrolls rather than overflowing when it is taller than the room left for it.
+- `MessageList`'s button that scrolls to the end shows as soon as a growing reply runs below the screen, rather than only once the person scrolls, and no longer flashes while a new question scrolls to the top.
 - Photos scrolled to the side of `MessageComposer`'s field go under its rounded corners and edge, rather than over them.
 - `MessageComposer` shows a photo added with `ComposerAttachment.fromLoader`, rather than a placeholder, and reads it once for both the preview and the send. A read that fails is tried again.
 - Photos in a sent message are decoded near the size they're shown, and one that can't be decoded shows a placeholder. Photos from a URL are cached.
