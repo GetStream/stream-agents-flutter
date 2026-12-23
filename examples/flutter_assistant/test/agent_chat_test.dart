@@ -8,6 +8,7 @@ import 'package:flutter_assistant/trip_components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 
+import '../../../packages/stream_agents_ui/test/support/fake_stream_chat.dart';
 import 'support/fake_router.dart';
 import 'support/fake_sessions.dart';
 
@@ -134,6 +135,47 @@ void main() {
       expect(sessions.deleted, isEmpty);
       read.complete(Uint8List(0));
     });
+
+    test(
+      'a new conversation closed with a question on its way is kept with its chat lost',
+      () async {
+        final streamChat = await FakeStreamChat.start(
+          answers: [ChatAnswer.connect, for (var i = 0; i < 3; i++) _refused],
+        );
+        addTearDown(streamChat.close);
+        sessions.answer('POST /v1/agents/sessions', 201, {
+          ...sessionJson('s1'),
+          'conversation_id': 'messaging:c1',
+        });
+        final agents = StreamAgents(url: sessions.url, customerId: 'acme', apiKey: 'key')
+          // ignore: invalid_use_of_internal_member
+          ..backend.chatUrl = streamChat.url
+          ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+        addTearDown(() async {
+          await agents.disconnect();
+          agents.close();
+        });
+        final chat = AgentChat(null, agents: agents);
+        await chat.controller.open();
+        streamChat.drop();
+        await until(
+          () => chat.controller.connection.value is SessionConnectionFailed,
+          within: const Duration(seconds: 15),
+        );
+        final read = Completer<Uint8List>();
+        final photo = ComposerAttachment.fromLoader(name: 'cat.jpg', readBytes: () => read.future);
+        unawaited(chat.controller.createResponse('What is this?', attachments: [photo]));
+        await until(() => chat.controller.connection.value is SessionConnectionFailed);
+
+        await chat.close();
+        chat.dispose();
+        await pumpEventQueue();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        expect(sessions.deleted, isEmpty);
+        read.complete(Uint8List(0));
+      },
+    );
 
     group('a seat selector', () {
       const tables = <DiningTableItem>[
@@ -433,3 +475,5 @@ void main() {
     });
   });
 }
+
+const _refused = ChatAnswer.refuse(code: 43, status: 401);

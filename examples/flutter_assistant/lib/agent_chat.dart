@@ -253,10 +253,11 @@ class AgentChat {
   Future<void> close() async {
     _closed = true;
     // A question on its way in the open session, or a turn of voice, keeps the conversation before
-    // the channel shows it.
+    // the channel shows it, also while the chat is lost.
+    final session = controller.session;
     final asking =
-        (controller.status.value.isBusy && controller.connection.value is SessionConnectionReady) ||
-        (controller.session?.turns.isNotEmpty ?? false);
+        session != null &&
+        ((controller.status.value.isBusy && session.isConnected.value) || session.turns.isNotEmpty);
     // Waits for a session still being opened, so that one is deleted too.
     await controller.close();
     final unused = _used || asking ? null : _openedId;
