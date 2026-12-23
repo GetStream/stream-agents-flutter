@@ -167,7 +167,6 @@ final class AgentSessionController extends ChangeNotifier {
   // ignore: deprecated_member_use_from_same_package, kept for [activity].
   final _activity = ValueNotifier<AIAgentActivity?>(null);
   ThinkingStatusThinking? _working;
-  var _unanswered = false;
   final _hasOlderMessages = ValueNotifier<bool>(false);
   final _isLoadingOlderMessages = ValueNotifier<bool>(false);
   final _ratings = ValueNotifier<Map<String, AIMessageRating>>(const {});
@@ -529,10 +528,7 @@ final class AgentSessionController extends ChangeNotifier {
     _batchUpdate(() {
       var changed = false;
       if (_setPending(null)) changed = true;
-      if (_isPreview) {
-        _working = null;
-        _unanswered = false;
-      }
+      if (_isPreview) _working = null;
       return changed;
     });
     _syncDerivedState();
@@ -836,7 +832,6 @@ final class AgentSessionController extends ChangeNotifier {
     _sendError = null;
     _agentFailure = null;
     _loadOlderError = null;
-    _unanswered = false;
     _lastRequest = request;
     _batchUpdate(() => _setPending(null));
 
@@ -964,7 +959,6 @@ final class AgentSessionController extends ChangeNotifier {
           _loadOlderError = null;
           _stoppedActivity = false;
           _stoppedReplyId = null;
-          _unanswered = false;
           _working = null;
           if (previous.id != session.id) {
             // A new conversation: only a question asked while it opened waits for its reply here.
@@ -1090,10 +1084,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   @Deprecated('Only for the deprecated AgentSessionController.preview activity.')
   void _applyPreviewActivity(AIAgentActivity activity) {
-    if (activity.state == AIAgentActivityState.error) {
-      _unanswered = true;
-      return;
-    }
+    if (activity.state == AIAgentActivityState.error) return;
     _working = ThinkingStatusThinking(
       label: activity.text,
       skills: activity.skills,
@@ -1102,32 +1093,29 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   @Deprecated('Only for the deprecated AgentSessionController.activity.')
-  AIAgentActivity? get _currentActivity => _unanswered
-      ? const AIAgentActivity(state: AIAgentActivityState.error)
-      : switch (_working) {
-          null => null,
-          final working => AIAgentActivity(
-            state: working.isWorking
-                ? AIAgentActivityState.checkingExternalSources
-                : AIAgentActivityState.thinking,
-            text: working.label,
-            skills: working.skills,
-          ),
-        };
+  AIAgentActivity? get _currentActivity => switch (_working) {
+    null when _agentFailure != null => const AIAgentActivity(state: AIAgentActivityState.error),
+    null => null,
+    final working => AIAgentActivity(
+      state: working.isWorking
+          ? AIAgentActivityState.checkingExternalSources
+          : AIAgentActivityState.thinking,
+      text: working.label,
+      skills: working.skills,
+    ),
+  };
 
   // The model failing to write an answer means nothing more of it comes; the agent answering
   // again takes that back.
   void _onAgentEvent(AgentEvent event) {
     if (_disposed) return;
     if (event.kind == AgentEventKind.responding) {
-      if (_agentFailure == null && !_stoppedActivity && !_unanswered) return;
+      if (_agentFailure == null && !_stoppedActivity) return;
       _agentFailure = null;
       _stoppedActivity = false;
-      _unanswered = false;
     } else if (const {'llm', 'sts'}.contains(event['context'])) {
       _awaitingReply = false;
       _stoppedActivity = false;
-      _unanswered = true;
       final error = event.error;
       _agentFailure = ReportedException(
         code: error?.code ?? '',
@@ -1298,10 +1286,8 @@ final class AgentSessionController extends ChangeNotifier {
         return const ThinkingStatusStreaming();
       }
     }
-    if (_working case final working? when !_unanswered && !_stoppedActivity) return working;
-    if ((_pendingMessage.value != null && _sendError == null) || _awaitingReply) {
-      return const ThinkingStatusThinking();
-    }
+    if (_working case final working? when !_stoppedActivity) return working;
+    if (_awaitingReply) return const ThinkingStatusThinking();
     if (_sendError case final error?) {
       return ThinkingStatusError(
         message: error.message,

@@ -133,7 +133,6 @@ void main() {
     );
   });
 
-  // Changes in S3: the agent failing to answer no longer sets its own activity.
   test('activity is an error once the agent fails to answer', () async {
     final (:router, :agents) = await _startRouter();
     final controller = await _openController(agents);
