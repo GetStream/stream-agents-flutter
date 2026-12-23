@@ -176,19 +176,24 @@ void main() {
     expect(controller.isOpening.value, isFalse);
   });
 
-  // Changes in S3: isOpening stays true for as long as the connection is connecting.
   test(
-    "isOpening turns false once an existing conversation's channel is in, while its socket still opens",
+    "isOpening stays true once an existing conversation's channel is in, while its socket still opens",
     () async {
       final (:router, :agents) = await _startRouter();
-      router.socketGate = Completer<void>();
+      router
+        ..socketGate = Completer<void>()
+        ..conversationId = 'messaging:agent-existing-42'
+        ..page = ['m1'];
+      final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-existing-42');
+      addTearDown(chat.dispose);
       final controller = _controller(
         createSession: () => agents.sessions.attach('existing-42', start: false),
       );
 
-      await waitUntil(() => !controller.isOpening.value);
+      await waitUntil(() => controller.messages.value.isNotEmpty);
+      await pumpEventQueue();
 
-      expect(controller.connection.value, const SessionConnectionConnecting());
+      expect(controller.isOpening.value, isTrue);
       router.socketGate!.complete();
     },
   );

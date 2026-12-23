@@ -878,15 +878,18 @@ void main() {
     test(
       'a session createSession returns before its socket opened is started while its history loads',
       () async {
-        router.socketGate = Completer<void>();
+        router
+          ..socketGate = Completer<void>()
+          ..conversationId = 'messaging:agent-existing-42'
+          ..page = ['m1'];
+        final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-existing-42');
+        addTearDown(chat.dispose);
         final controller = AgentSessionController.create(
           createSession: () => agents.sessions.attach('existing-42', start: false),
         );
         addTearDown(controller.dispose);
 
-        // Its channel is in, so the conversation shows, while its socket still opens.
-        // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-        await waitUntil(() => !controller.isOpening.value);
+        await waitUntil(() => controller.messages.value.isNotEmpty);
         expect(controller.connection.value, const SessionConnectionConnecting());
         expect(controller.session?.id, 'existing-42');
 

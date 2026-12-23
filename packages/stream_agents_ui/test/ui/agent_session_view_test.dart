@@ -11,6 +11,7 @@ import 'package:stream_agents_ui/src/ui/session_error_state.dart' show AIStatusB
 import 'package:stream_agents_ui/src/ui/ui.dart';
 import 'package:stream_core_flutter/core.dart' show StreamIconData;
 
+import '../support/fake_chat.dart';
 import '../support/fake_router.dart';
 
 void main() {
@@ -942,16 +943,20 @@ void main() {
     testWidgets('an existing conversation shows the connecting view until its socket opens', (
       tester,
     ) async {
-      router.socketGate = Completer<void>();
+      router
+        ..socketGate = Completer<void>()
+        ..conversationId = 'messaging:agent-s9'
+        ..page = ['m1'];
       late AgentSessionController controller;
-      await tester.runAsync(
-        () async => controller = AgentSessionController.create(
+      await tester.runAsync(() async {
+        final chat = await FakeChat.use(agents, router.url, cid: 'messaging:agent-s9');
+        addTearDown(() => tester.runAsync(chat.dispose));
+        controller = AgentSessionController.create(
           createSession: () => agents.sessions.attach('s9', start: false),
-        ),
-      );
+        );
+      });
       await show(tester, controller);
-      // ignore: deprecated_member_use_from_same_package, the deprecated member is what this covers.
-      await pumpUntil(tester, () => !controller.isOpening.value);
+      await pumpUntil(tester, () => controller.messages.value.isNotEmpty);
       await tester.pump();
       expect(controller.connection.value, const SessionConnectionConnecting());
 

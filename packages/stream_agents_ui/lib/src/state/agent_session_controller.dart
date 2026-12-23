@@ -277,10 +277,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// leaves it ready; the session's `isConnected` and `failure` report that.
   ValueListenable<SessionConnectionState> get connection => _connection;
 
-  /// Whether the controller is initially opening the session or loading channel history.
-  ///
-  /// An existing session's socket can still be opening once this is false, after its history
-  /// loaded: [isConnected] turns true once it is open.
+  /// Whether the session is being opened, its conversation and its socket included: [connection] is
+  /// [SessionConnectionConnecting] and the controller is not closed.
   @Deprecated('Use connection instead.')
   ValueListenable<bool> get isOpening => _isOpening;
 
@@ -1008,7 +1006,6 @@ final class AgentSessionController extends ChangeNotifier {
       }
 
       _channelSync = sync;
-      _syncOpening();
 
       if (watching != null) {
         await watching;
@@ -1342,11 +1339,7 @@ final class AgentSessionController extends ChangeNotifier {
     return changed;
   }
 
-  // An open the controller was closed during stays opening until it settles.
-  bool _computeOpening() =>
-      _state is SessionConnectionConnecting &&
-      _channelSync == null &&
-      !(_closed && _opening == null);
+  bool _computeOpening() => _state is SessionConnectionConnecting && !_closed;
 
   void _syncOpening() => _batchUpdate(() {
     var changed = false;

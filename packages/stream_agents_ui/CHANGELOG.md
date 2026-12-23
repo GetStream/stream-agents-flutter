@@ -338,6 +338,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `StreamAgentsFlutter.ensureInitialized()` registers the device's IANA zone, read with
   `flutter_timezone`, so sessions are opened in it unless the app names another.
 - Deprecated `AgentSessionController.isOpening`, `AgentSessionSnapshot.isOpening` and the `isOpening` parameter of `AgentSessionController.preview`. Use `connection`.
+- `AgentSessionController.isOpening` and `AgentSessionSnapshot.isOpening` (deprecated) stay true
+  until the session's socket is open too, rather than only until its history loaded, and turn false
+  as soon as the controller is closed.
 - Deprecated `AgentSessionController.activity`, `AgentSessionSnapshot.activity`, the `activity`
   parameter of `AgentSessionController.preview`, and `AIConversationStatus`. Use `status`.
 - `AgentSessionView`'s typing indicator names the skills the agent uses, or that it checks
