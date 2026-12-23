@@ -9,6 +9,7 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'agent_session_engine.dart';
 import 'agent_session_state.dart';
+import 'agent_session_turn_state.dart';
 import 'message_composer_controller.dart';
 import 'offline_error.dart';
 import 'preview_agent_session_engine.dart';
@@ -508,7 +509,6 @@ final class AgentSessionController extends ChangeNotifier {
 
   final AgentSessionState _state;
   late final AgentSessionEngine _engine;
-  ThinkingStatusThinking? _working;
 
   final _sessionSubscriptions = <StreamSubscription<Object?>>[];
   final _startTimesByCallId = <String, DateTime>{};
@@ -522,24 +522,22 @@ final class AgentSessionController extends ChangeNotifier {
   AIChannelSync? _channelSync;
   Future<AgentSession>? _opening;
   Future<void>? _closing;
-  AIRequestContext? _lastRequest;
-  // The newest message when the last question was sent: a newer one is the question showing.
-  String? _newestIdWhenAsked;
-  // Whether the last question is on its way to the agent, no longer waiting for the session or its
-  // photos.
-  var _isAsked = false;
-  // Whether the agent was answering since then, so its going quiet ends the wait for its reply.
-  var _sawActive = false;
-
-  AgentsException? _sendError;
-  List<ComposerAttachment> _unreadablePhotos = const [];
   AgentsException? _sessionFailure;
-  AgentsException? _agentFailure;
-  AgentsException? _loadOlderError;
 
-  var _awaitingReply = false;
-  String? _stoppedReplyId;
-  var _stoppedActivity = false;
+  AgentSessionTurnState _turnValue = const AgentSessionTurnState();
+
+  AgentSessionTurnState get _turn => _turnValue;
+
+  // Shows each change. What shows along with something else sets [_turnValue] instead.
+  set _turn(AgentSessionTurnState next) {
+    if (identical(next, _turnValue)) return;
+    _turnValue = next;
+    _state.batch(
+      () => _state.update(hasSent: next.lastRequest != null, pendingMessage: next.pending),
+    );
+    _syncDerivedState();
+  }
+
   var _stops = 0;
   Future<void>? _retrying;
   var _closed = false;
@@ -597,15 +595,8 @@ final class AgentSessionController extends ChangeNotifier {
         if (previous != null && !identical(previous, session)) {
           _cancelSessionSubscriptions();
           _sessionFailure = null;
-          _agentFailure = null;
-          _loadOlderError = null;
-          _stoppedActivity = false;
-          _stoppedReplyId = null;
-          _working = null;
-          if (previous.id != session.id) {
-            // A new conversation: only a question asked while it opened waits for its reply here.
-            _awaitingReply = _state.pendingMessage.value != null && _sendError == null;
-          }
+          // Shows with the conversation of the new session.
+          _turnValue = _turn.carriedInto(sameConversation: previous.id == session.id);
         }
         _hold(session);
         if (previous != null && !identical(previous, session)) {
@@ -716,26 +707,12 @@ final class AgentSessionController extends ChangeNotifier {
   void _onSyncMessages(List<AIMessage> nextMessages, bool hasOlder) {
     if (_disposed) return;
 
-    final last = nextMessages.lastOrNull;
-    if (!_isAsked) _newestIdWhenAsked = last?.id;
-    final hasNewer = last != null && last.id != _newestIdWhenAsked;
-
-    var nextPending = _state.pendingMessage.value;
-    if (nextPending != null && _sendError == null && hasNewer) nextPending = null;
-
-    if (_stoppedReplyId case final stopped?) {
-      final stillWriting = nextMessages.any((m) => m.id == stopped && m.isGenerating);
-      final newer = nextMessages.any((m) => m.id != stopped && m.isGenerating);
-      if (!stillWriting || newer) _stoppedReplyId = null;
-    }
-
-    if (_awaitingReply && hasNewer && last.role == MessageRole.assistant) _awaitingReply = false;
-
+    _turnValue = _turn.received(nextMessages);
     _state.batch(() {
       final changed = _state.update(
         messages: nextMessages,
         hasOlderMessages: hasOlder,
-        pendingMessage: nextPending,
+        pendingMessage: _turn.pending,
       );
       return _applyDerivedState() || changed;
     });
@@ -743,19 +720,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   void _onAgentState(ConversationState? state) {
     if (_disposed) return;
-    _working = switch (state) {
-      Responding() => const ThinkingStatusThinking(),
-      Working(:final skills) => ThinkingStatusThinking(skills: skills, isWorking: true),
-      _ => null,
-    };
-    if (_working != null) {
-      _sawActive = true;
-      // A null state is the channel's older reply with the socket down, not the agent going quiet.
-    } else if (state != null && _sawActive && _isAsked) {
-      _sawActive = false;
-      _awaitingReply = false;
-    }
-    _syncDerivedState();
+    _turn = _turn.changed(state);
   }
 
   void _followSession(AgentSession session) {
@@ -799,23 +764,18 @@ final class AgentSessionController extends ChangeNotifier {
   void _onAgentEvent(AgentEvent event) {
     if (_disposed) return;
     if (event.kind == AgentEventKind.responding) {
-      if (_agentFailure == null && !_stoppedActivity) return;
-      _agentFailure = null;
-      _stoppedActivity = false;
+      _turn = _turn.responding();
     } else if (const {'llm', 'sts'}.contains(event['context'])) {
-      _awaitingReply = false;
-      _stoppedActivity = false;
       final error = event.error;
-      _agentFailure = ReportedException(
-        code: error?.code ?? '',
-        type: error?.type ?? '',
-        context: '${event['context']}',
-        message: error?.message ?? '',
+      _turn = _turn.couldNotAnswer(
+        ReportedException(
+          code: error?.code ?? '',
+          type: error?.type ?? '',
+          context: '${event['context']}',
+          message: error?.message ?? '',
+        ),
       );
-    } else {
-      return;
     }
-    _syncDerivedState();
   }
 
   void _syncToolCalls(Conversation conversation, {List<ToolApprovalRequest>? approvals}) {
@@ -871,26 +831,13 @@ final class AgentSessionController extends ChangeNotifier {
 
   Future<void> _performSend(AIRequestContext request) async {
     _checkNotClosed();
-    _sendError = null;
-    _unreadablePhotos = const [];
-    _agentFailure = null;
-    _loadOlderError = null;
-    _lastRequest = request;
-
-    final pendingId = 'pending-${++_nextLocalId}';
     final pending = AIPendingMessage(
-      id: pendingId,
+      id: 'pending-${++_nextLocalId}',
       text: request.text,
       attachments: [for (final item in request.attachments) item.toMessageAttachment()],
       createdAt: DateTime.now(),
     );
-    _newestIdWhenAsked = _state.messages.value.lastOrNull?.id;
-    _isAsked = false;
-    _awaitingReply = true;
-    _stoppedReplyId = null;
-    _stoppedActivity = false;
-    _state.batch(() => _state.update(hasSent: true, pendingMessage: pending));
-    _syncDerivedState();
+    _turn = _turn.asked(request, pending: pending, anchor: _state.messages.value.lastOrNull?.id);
 
     final stops = _stops;
     try {
@@ -902,20 +849,19 @@ final class AgentSessionController extends ChangeNotifier {
 
       if (encoded.failed.isNotEmpty) {
         // The turn is another question's by now.
-        if (!identical(_lastRequest, request)) return;
-        _awaitingReply = false;
-        _unreadablePhotos = encoded.failed;
-        _sendError = UnreadablePhotosException([
-          for (final file in encoded.failed)
-            if (file.name.isNotEmpty) file.name else file.path,
-        ]);
-        _syncDerivedState();
+        if (!identical(_turn.lastRequest, request)) return;
+        _turn = _turn.photosUnreadable(
+          encoded.failed,
+          UnreadablePhotosException([
+            for (final file in encoded.failed)
+              if (file.name.isNotEmpty) file.name else file.path,
+          ]),
+        );
         return;
       }
 
       final reqOptions = _requestBuilder?.call(request);
-      _isAsked = true;
-      _sawActive = false;
+      _turn = _turn.posted();
       await session.responses.create(
         request.text,
         images: encoded.images,
@@ -925,15 +871,13 @@ final class AgentSessionController extends ChangeNotifier {
         uiAction: request.uiAction ?? reqOptions?.uiAction,
       );
       // Another question asked since would be stopped along with this one.
-      if (stops != _stops && identical(_lastRequest, request)) {
+      if (stops != _stops && identical(_turn.lastRequest, request)) {
         await interrupt();
       }
     } on AIConversationCancelledException {
       // [interrupt] already cleared it, and another question may be waiting since.
       if (stops != _stops) return;
-      _awaitingReply = false;
-      _state.batch(() => _state.update(pendingMessage: null));
-      _syncDerivedState();
+      _turn = _turn.stopped();
     } on Object catch (error) {
       // A stopped question isn't a failed send, so [retry] only opens the session again.
       if (stops != _stops) {
@@ -941,14 +885,9 @@ final class AgentSessionController extends ChangeNotifier {
         return;
       }
       // The turn is another question's by now.
-      if (!identical(_lastRequest, request)) return;
-      _awaitingReply = false;
-      if (!_closed && !_disposed) {
-        _sendError = reportingFailure(error);
-        // Kept with its error, also when the conversation showed it meanwhile.
-        _state.batch(() => _state.update(pendingMessage: pending));
-        _syncDerivedState();
-      }
+      if (!identical(_turn.lastRequest, request)) return;
+      // Kept with its error, also when the conversation showed it meanwhile.
+      if (!_closed) _turn = _turn.sendFailed(reportingFailure(error), pending: pending);
     }
   }
 
@@ -959,25 +898,21 @@ final class AgentSessionController extends ChangeNotifier {
     throw const AIConversationCancelledException();
   }
 
-  void _clearError() {
-    if (_sendError != null) {
-      _state.batch(() => _state.update(pendingMessage: null));
-      if ((_sendError, _lastRequest) case (UnreadablePhotosException(), final request?)) {
-        _restoreDraft(request, without: _unreadablePhotos);
-      }
+  void _clearError() => _dismiss(_turn.cleared());
+
+  void _dismiss(AgentSessionTurnState next) {
+    final dismissed = _turn;
+    _turn = next;
+    if ((dismissed.sendError, dismissed.lastRequest) case (
+      UnreadablePhotosException(),
+      final request?,
+    )) {
+      _restoreDraft(request, without: dismissed.unreadablePhotos);
     }
-    _sendError = null;
-    _unreadablePhotos = const [];
-    _agentFailure = null;
-    _loadOlderError = null;
-    _syncDerivedState();
   }
 
   Future<void> _retryOnce() async {
-    final unsent = switch ((_sendError, _lastRequest)) {
-      (final error?, final request?) when error is! UnreadablePhotosException => request,
-      _ => null,
-    };
+    final unsent = _turn.unsent;
     final stopped = _connection is SessionConnectionReady && _current?.failure.value != null;
     if (_connection is SessionConnectionFailed || stopped) {
       // Sending the question that waited opens the session by itself.
@@ -988,29 +923,20 @@ final class AgentSessionController extends ChangeNotifier {
           return; // Shown through [connection].
         }
         // Dismissed or followed by another question while the session opened again.
-        if (!identical(_lastRequest, unsent) || _sendError == null) return;
+        if (!identical(_turn.unsent, unsent)) return;
       }
       if (unsent != null) await _send(unsent);
-    } else if (!_canRetry) {
-      clearError();
-    } else if (_sendError != null) {
-      if (_lastRequest case final request?) {
-        await _send(request);
-      } else {
-        clearError();
-      }
-    } else if (_loadOlderError != null) {
-      _loadOlderError = null;
-      _syncDerivedState();
-      await loadOlderMessages();
+      return;
     }
+    final (:next, :question, :loadOlder) = _turn.retried();
+    if (question != null) return _send(question);
+    _dismiss(next);
+    if (loadOlder) await loadOlderMessages();
   }
 
   Future<void> _interrupt() async {
     _stops += 1;
-    _awaitingReply = false;
-    _state.batch(() => _state.update(pendingMessage: null));
-    _syncDerivedState();
+    _turn = _turn.stopped();
 
     final session = _readySession;
     if (session == null || !session.isWatched) return;
@@ -1025,12 +951,7 @@ final class AgentSessionController extends ChangeNotifier {
       return;
     }
     // Only once the router was told: a reply it keeps writing keeps its stop button.
-    _stoppedReplyId = _state.messages.value
-        .where((m) => m.role == MessageRole.assistant && m.isGenerating)
-        .lastOrNull
-        ?.id;
-    _stoppedActivity = true;
-    _syncDerivedState();
+    _turn = _turn.routerStopped(_state.messages.value);
   }
 
   Future<void> _loadOlderMessages() async {
@@ -1040,15 +961,9 @@ final class AgentSessionController extends ChangeNotifier {
     _state.batch(() => _state.update(isLoadingOlderMessages: true));
     try {
       await sync.loadOlderMessages();
-      if (!_disposed && _loadOlderError != null) {
-        _loadOlderError = null;
-        _syncDerivedState();
-      }
+      if (!_disposed) _turn = _turn.loadOlderSucceeded();
     } on Object catch (error) {
-      if (!_disposed) {
-        _loadOlderError = reportingFailure(error);
-        _syncDerivedState();
-      }
+      if (!_disposed) _turn = _turn.loadOlderFailed(reportingFailure(error));
     } finally {
       if (!_disposed) {
         _state.batch(() => _state.update(isLoadingOlderMessages: false));
@@ -1134,7 +1049,7 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   bool get _canRetry =>
-      _sendError is! UnreadablePhotosException && (_sendError != null || _agentFailure == null);
+      _turn.unsent != null || (_turn.sendError == null && _turn.agentFailure == null);
 
   Future<void> _authorizeTool(String toolCallId, Uri? url, {required bool retry}) async {
     if (_closed || _disposed) return;
@@ -1190,7 +1105,7 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   Future<void> _closeSession(Future<void> Function()? beforeRelease) async {
-    _awaitingReply = false;
+    _turnValue = _turn.closed();
     _state.batch(() {
       _state.update(session: null);
       _applyDerivedState();
@@ -1239,7 +1154,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   bool _applyDerivedState() {
     final mergedError = _computeError();
-    final nextStatus = _computeStatus();
+    final nextStatus = _turn.status(_state.messages.value);
     final session = _readySession;
     final connected = !_closed && (session?.isConnected.value ?? false);
     final ended = session != null && (session.hasStopped || session.state is Ended);
@@ -1267,49 +1182,25 @@ final class AgentSessionController extends ChangeNotifier {
     return _state.update(connection: _connection) || changed;
   }
 
-  ThinkingStatus _computeStatus() {
-    final current = _state.messages.value;
-    for (var i = current.length - 1; i >= 0; i--) {
-      final m = current[i];
-      if (m.role == MessageRole.assistant && m.isGenerating && m.id != _stoppedReplyId) {
-        return const ThinkingStatusStreaming();
-      }
-    }
-    if (_working case final working? when !_stoppedActivity) return working;
-    if (_awaitingReply) return const ThinkingStatusThinking();
-    if (_sendError case final error?) {
-      return ThinkingStatusError(
-        message: error.message,
-        cause: error,
-        canRetry: error is! UnreadablePhotosException,
-      );
-    }
-    if (_agentFailure case final failure?) {
-      return ThinkingStatusError(message: failure.message, cause: failure, canRetry: false);
-    }
-    if (_loadOlderError case final error?) {
-      return ThinkingStatusError(message: error.message, cause: error);
-    }
-    return const ThinkingStatusIdle();
-  }
-
   @Deprecated('Only for the deprecated AgentSessionController.activity.')
-  AIAgentActivity? get _currentActivity => switch (_working) {
-    null when _agentFailure != null => const AIAgentActivity(state: AIAgentActivityState.error),
-    null => null,
-    final working => AIAgentActivity(
-      state: working.isWorking
-          ? AIAgentActivityState.checkingExternalSources
-          : AIAgentActivityState.thinking,
-      text: working.label,
-      skills: working.skills,
+  AIAgentActivity? get _currentActivity => switch (_turn.agentState) {
+    Responding() => const AIAgentActivity(state: AIAgentActivityState.thinking),
+    Working(:final skills) => AIAgentActivity(
+      state: AIAgentActivityState.checkingExternalSources,
+      skills: skills,
     ),
+    _ when _turn.agentFailure != null => const AIAgentActivity(state: AIAgentActivityState.error),
+    _ => null,
   };
 
   bool _computeOpening() => _connection is SessionConnectionConnecting && !_closed;
 
   AgentsException? _computeError() =>
-      _sendError ?? _agentFailure ?? _loadOlderError ?? _openFailure ?? _sessionFailure;
+      _turn.sendError ??
+      _turn.agentFailure ??
+      _turn.loadOlderError ??
+      _openFailure ??
+      _sessionFailure;
 
   AgentsException? get _openFailure => switch (_connection) {
     SessionConnectionFailed(:final cause) => cause,
@@ -1372,9 +1263,9 @@ final class _ControllerEngine implements AgentSessionEngine {
 
   @override
   bool get canClearError =>
-      _controller._sendError != null ||
-      _controller._agentFailure != null ||
-      _controller._loadOlderError != null;
+      _controller._turn.sendError != null ||
+      _controller._turn.agentFailure != null ||
+      _controller._turn.loadOlderError != null;
 }
 
 /// Internal lifecycle and preview hooks for sibling packages such as `stream_agents_voice`.
