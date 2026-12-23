@@ -52,7 +52,7 @@ void main() {
       final thinkHarder = ChatOption(id: AgentChat.thinkHarder, text: 'Think harder');
       final chat = closing(AgentChat(null, agents: sessions.agents));
 
-      await chat.controller.send('Plan a weekend in Ohrid', chatOption: thinkHarder);
+      await chat.controller.createResponse('Plan a weekend in Ohrid', chatOption: thinkHarder);
 
       expect(sessions.askedBodies.single['text'], 'Plan a weekend in Ohrid');
       expect(sessions.askedBodies.single['reasoning_effort'], 'high');
@@ -74,7 +74,7 @@ void main() {
       expect(sessions.askedBodies.single['ui_action'], action.json);
     });
 
-    test('close deletes an unused lazy session', () async {
+    test("close deletes a new conversation's session that was opened and never used", () async {
       final chat = AgentChat(null, agents: sessions.agents);
       await chat.controller.open();
 
@@ -83,6 +83,23 @@ void main() {
 
       expect(sessions.deleted, ['s1']);
     });
+
+    test(
+      'a new conversation tells its session once something is asked, and keeps it on close',
+      () async {
+        final started = <String>[];
+        final chat = AgentChat(null, agents: sessions.agents, onSessionStarted: started.add);
+        await chat.controller.open();
+        expect(started, isEmpty);
+
+        await chat.controller.createResponse('Plan a weekend in Ohrid');
+        expect(started, ['s1']);
+
+        await chat.close();
+        chat.dispose();
+        expect(sessions.deleted, isEmpty);
+      },
+    );
 
     group('a seat selector', () {
       const tables = <DiningTableItem>[

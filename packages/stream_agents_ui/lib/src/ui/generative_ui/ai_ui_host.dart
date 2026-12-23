@@ -69,7 +69,7 @@ abstract class AIUIHosting {
 /// final ui = AIUIHost(
 ///   renderers: [A2UIRenderer(), OpenUIRenderer()],
 ///   components: const [PlaceCardComponent()],
-///   send: (action) => controller.send(action.label, uiAction: action.json),
+///   send: (action) => controller.createResponse(action.label, uiAction: action.json),
 /// );
 ///
 /// AgentSessionView(controller: controller, ui: ui);

@@ -540,6 +540,11 @@ void main() {
       await show(AgentSessionView(controller: empty));
       sweep('no messages yet');
 
+      final connecting = AgentSessionController.preview(isOpening: true);
+      addTearDown(connecting.dispose);
+      await show(AgentSessionView(controller: connecting));
+      sweep('connecting');
+
       // An error the SDK did not raise, which says nothing a person can read.
       await show(SessionErrorState(error: StateError('internal'), onRetry: () {}));
       sweep('an error of the app');
@@ -553,6 +558,7 @@ void main() {
         'signInExpired',
         'connectTo',
         'reconnecting',
+        'connecting',
         'thinking',
         'workingOn',
         'checkingSources',
