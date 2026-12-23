@@ -47,7 +47,7 @@ export 'suggestion_card.dart';
 export 'suggestion_card_deck.dart';
 export 'suggestions_theme.dart';
 export 'suggestions_view.dart';
-export 'tool_approval_card.dart' hide ToolApprovalDefaults, ToolApprovalSurface;
+export 'tool_approval_card.dart' hide ToolApprovalDefaults;
 export 'tool_approval_theme.dart';
 export 'tool_authorization_card.dart';
 export 'tool_call_theme.dart';

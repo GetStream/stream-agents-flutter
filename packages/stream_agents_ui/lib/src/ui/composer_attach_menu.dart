@@ -65,7 +65,6 @@ class ComposerAttachMenu extends StatelessWidget {
     final theme = AttachMenuTheme.of(context);
     final defaults = _AttachMenuDefaults(context);
     final border = theme.borderColor ?? defaults.borderColor;
-    final radius = BorderRadius.all(context.streamRadius.xxxl);
     final sections = [
       for (final section in this.sections)
         if (section.isNotEmpty) section,
@@ -74,18 +73,17 @@ class ComposerAttachMenu extends StatelessWidget {
 
     final menu = Material(
       color: theme.backgroundColor ?? defaults.backgroundColor,
-      borderRadius: radius,
       elevation: theme.elevation ?? defaults.elevation,
       shadowColor: theme.shadowColor ?? defaults.shadowColor,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(context.streamRadius.xxxl),
+        side: BorderSide(color: border),
+      ),
       child: Container(
         width: hasDescriptions ? _widthWithDescriptions : _width,
         constraints: BoxConstraints(maxHeight: maxHeight),
         padding: EdgeInsets.symmetric(vertical: context.streamSpacing.xxs),
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(color: border),
-        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

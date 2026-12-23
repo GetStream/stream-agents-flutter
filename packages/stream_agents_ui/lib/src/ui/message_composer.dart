@@ -17,7 +17,6 @@ import 'composer_dictation_field.dart';
 import 'composer_send_button.dart';
 import 'composer_theme.dart';
 import 'message_composer_props.dart';
-import 'raised_surface.dart';
 import 'token_text_selection.dart';
 
 /// Callback invoked when the user submits a message from a standalone [MessageComposer].
@@ -510,13 +509,15 @@ class _MessageComposerState extends State<MessageComposer> {
     // What it holds is clipped to its shape, so photos scrolled to an edge go under its corners
     // and its edge rather than over them.
     final pillRadius = BorderRadius.all(context.streamRadius.xxxl);
-    Widget inputPill = RaisedSurface(
+    Widget inputPill = Material(
       color: effectiveFill,
-      borderColor: effectiveBorder,
-      borderRadius: pillRadius,
       elevation: composerTheme.elevation ?? defaults.elevation,
       shadowColor: composerTheme.shadowColor ?? defaults.shadowColor,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: pillRadius,
+        side: BorderSide(color: effectiveBorder),
+      ),
       // Taps on the field's buttons don't take focus off its text, which would fold it to
       // one line under them.
       child: TextFieldTapRegion(

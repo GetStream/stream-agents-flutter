@@ -16,7 +16,6 @@ import 'package:stream_core_flutter/core.dart'
 
 import 'ai_translations.dart';
 import 'contrast.dart';
-import 'raised_surface.dart';
 import 'tool_approval_theme.dart';
 
 /// Interactive card asking the user to allow or decline a pending tool call.
@@ -140,7 +139,14 @@ class ToolApprovalCard extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      child: ToolApprovalSurface(
+      child: Material(
+        color: theme.backgroundColor ?? defaults.backgroundColor,
+        elevation: theme.elevation ?? defaults.elevation,
+        shadowColor: theme.shadowColor ?? defaults.shadowColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(context.streamRadius.lg),
+          side: BorderSide(color: theme.borderColor ?? defaults.borderColor),
+        ),
         child: Padding(
           padding: EdgeInsets.all(context.streamSpacing.sm),
           child: Column(
@@ -227,29 +233,6 @@ class ToolApprovalCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The raised card of [ToolApprovalCard] and `ToolAuthorizationCard`.
-@internal
-class ToolApprovalSurface extends StatelessWidget {
-  const ToolApprovalSurface({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = ToolApprovalTheme.of(context);
-    final defaults = ToolApprovalDefaults(context);
-
-    return RaisedSurface(
-      color: theme.backgroundColor ?? defaults.backgroundColor,
-      borderColor: theme.borderColor ?? defaults.borderColor,
-      borderRadius: BorderRadius.all(context.streamRadius.lg),
-      elevation: theme.elevation ?? defaults.elevation,
-      shadowColor: theme.shadowColor ?? defaults.shadowColor,
-      child: child,
     );
   }
 }

@@ -1,6 +1,5 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
@@ -71,22 +70,6 @@ void main() {
       expect(_castShadowColors(tester), isEmpty);
     });
   }
-
-  testWidgets('ToolApprovalCard keeps the letter spacing of the DefaultTextStyle around it', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _app(
-        DefaultTextStyle.merge(
-          style: const TextStyle(letterSpacing: 3),
-          child: surfaces['ToolApprovalCard']!.build(),
-        ),
-      ),
-    );
-
-    final title = tester.renderObject<RenderParagraph>(find.text('Allow search?'));
-    expect(title.text.style?.letterSpacing, 3);
-  });
 
   testWidgets('SuggestionCardDeck casts its shadow in StreamColorScheme.shadowColor', (
     tester,

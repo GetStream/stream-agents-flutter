@@ -6,7 +6,6 @@ import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'ai_translations.dart';
-import 'raised_surface.dart';
 import 'tool_call_theme.dart';
 
 /// Compact inline row displaying a single [AIToolCallPart] step inside an assistant message.
@@ -28,7 +27,18 @@ class AIToolCallView extends StatelessWidget {
         ? AITranslations.of(context).toolCallDuration(call.duration!, running: false)
         : null;
 
-    return ToolCallSurface(
+    final colors = context.streamColorScheme;
+    final theme = ToolCallTheme.of(context);
+    final defaults = ToolCallDefaults(context);
+
+    return Material(
+      color: colors.backgroundElevation1,
+      elevation: theme.elevation ?? defaults.elevation,
+      shadowColor: theme.shadowColor ?? defaults.shadowColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(context.streamRadius.lg),
+        side: BorderSide(color: colors.borderSubtle),
+      ),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
         child: ToolCallRowContent(
@@ -42,30 +52,6 @@ class AIToolCallView extends StatelessWidget {
           onRetryAuthorization: onRetryAuthorization,
         ),
       ),
-    );
-  }
-}
-
-/// The raised surface the calls sit on, shared by [AIToolCallView] and `ToolCallsPanel`.
-@internal
-class ToolCallSurface extends StatelessWidget {
-  const ToolCallSurface({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.streamColorScheme;
-    final theme = ToolCallTheme.of(context);
-    final defaults = ToolCallDefaults(context);
-
-    return RaisedSurface(
-      color: colors.backgroundElevation1,
-      borderColor: colors.borderSubtle,
-      borderRadius: BorderRadius.all(context.streamRadius.lg),
-      elevation: theme.elevation ?? defaults.elevation,
-      shadowColor: theme.shadowColor ?? defaults.shadowColor,
-      child: child,
     );
   }
 }
