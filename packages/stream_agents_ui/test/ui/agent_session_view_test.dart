@@ -1110,53 +1110,52 @@ void main() {
       await dispose(tester, controller);
     });
 
-    testWidgets('Retry on a chat lost after the session opened keeps the composer', (tester) async {
-      late FakeStreamChat chat;
-      late StreamAgents keyed;
-      late AgentSessionController controller;
-      await tester.runAsync(() async {
-        chat = await FakeStreamChat.start(
-          page: [],
-          answers: [ChatAnswer.connect, const ChatAnswer.refuse(code: 43, status: 401)],
-        );
-        router.conversationId = 'messaging:c1';
-        keyed = StreamAgents(url: router.url, apiKey: 'key')
-          // ignore: invalid_use_of_internal_member
-          ..backend.chatUrl = chat.url
-          ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
-        controller = AgentSessionController.create(createSession: keyed.chat);
-        await controller.open();
-      });
-      await show(tester, controller);
-      chat.drop();
-      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
-      await pumpUntil(tester, () => controller.error.value != null);
-      await tester.pump();
-      expect(find.text('Retry'), findsOneWidget);
+    testWidgets(
+      'a chat lost with nothing on screen shows the failure, and Retry the connecting view',
+      (tester) async {
+        late FakeStreamChat chat;
+        late StreamAgents keyed;
+        late AgentSessionController controller;
+        await tester.runAsync(() async {
+          chat = await FakeStreamChat.start(
+            page: [],
+            answers: [ChatAnswer.connect, const ChatAnswer.refuse(code: 43, status: 401)],
+          );
+          router.conversationId = 'messaging:c1';
+          keyed = StreamAgents(url: router.url, apiKey: 'key')
+            // ignore: invalid_use_of_internal_member
+            ..backend.chatUrl = chat.url
+            ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+          controller = AgentSessionController.create(createSession: keyed.chat);
+          await controller.open();
+        });
+        await show(tester, controller);
+        chat.drop();
+        await pumpUntil(tester, () => controller.connection.value is SessionConnectionFailed);
+        await tester.pump();
+        expect(find.text('Retry'), findsOneWidget);
+        expect(find.byType(MessageComposer), findsNothing);
 
-      // Answered late, so the chat is still opening again when the screen is checked.
-      chat.answerQueries((_) => (201, chatPage([]), const Duration(milliseconds: 300)));
-      late Future<void> retried;
-      await tester.runAsync(() async {
-        retried = controller.retry();
-        await Future<void>.delayed(Duration.zero);
-      });
-      await tester.pump();
-      // ignore: deprecated_member_use_from_same_package, the one read of the chat opening again.
-      expect(controller.isOpening.value, isTrue);
-      expect(controller.connection.value, const SessionConnectionReady());
-      expect(find.text('Connecting…'), findsNothing);
-      expect(find.byType(MessageComposer), findsOneWidget);
+        // Answered late, so the chat is still opening again when the screen is checked.
+        chat.answerQueries((_) => (201, chatPage([]), const Duration(milliseconds: 300)));
+        late Future<void> retried;
+        await tester.runAsync(() async {
+          retried = controller.retry();
+          await Future<void>.delayed(Duration.zero);
+        });
+        await tester.pump();
+        expect(find.text('Connecting…'), findsOneWidget);
+        expect(find.byType(MessageComposer), findsOneWidget);
 
-      await tester.runAsync(() => retried);
-      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
-      expect(controller.error.value, isNull);
-      await dispose(tester, controller);
-      await tester.runAsync(() async {
-        await keyed.disconnect();
-        keyed.close();
-        await chat.close();
-      });
-    });
+        await tester.runAsync(() => retried);
+        expect(controller.connection.value, const SessionConnectionReady());
+        await dispose(tester, controller);
+        await tester.runAsync(() async {
+          await keyed.disconnect();
+          keyed.close();
+          await chat.close();
+        });
+      },
+    );
   });
 }

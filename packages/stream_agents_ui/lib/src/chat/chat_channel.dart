@@ -103,24 +103,10 @@ final class ChatChannel {
     unawaited(_queue.close());
   }
 
-  // Stopped following for good, the channel no longer waits to watch again: [watchAgainNow] then
-  // says so, and Retry opens a new one.
+  // Stopped following for good, the channel no longer waits to watch again.
   void _stopTrying() {
     _reminder?.cancel();
     _reminder = null;
-  }
-
-  /// Watches the channel again now rather than after the wait, when watching it again failed and
-  /// is still being tried. Returns whether it is, as a channel Stream refused for good is not.
-  bool watchAgainNow() {
-    final reminder = _reminder;
-    if (_disposed || reminder == null) return false;
-    // One whose wait is over has already asked.
-    if (reminder.isActive) {
-      reminder.cancel();
-      _queue.add(ChatConnected(_connection.connectionId ?? ''));
-    }
-    return true;
   }
 
   // The connection was disposed, as on signing out: nothing more comes, and asking again opens a

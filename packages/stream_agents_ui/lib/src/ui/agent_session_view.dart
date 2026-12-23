@@ -168,8 +168,8 @@ class AgentSessionView extends StatelessWidget {
   connectionFailedBuilder;
 
   /// Optional inline error banner builder, for a question, the answer or older messages that
-  /// failed ([AgentSessionController.status]), a failure to open shown inline, a session whose
-  /// socket stopped for good, and a conversation whose channel stopped following it.
+  /// failed ([AgentSessionController.status]), a failure to open shown inline, and a session whose
+  /// socket stopped for good.
   ///
   /// `retry` is [AgentSessionController.retry], which only dismisses an error trying again cannot
   /// help with: read `canRetry` on a [ThinkingStatusError] to leave Retry out for one.
@@ -830,8 +830,7 @@ class _DefaultConversationFooter extends StatelessWidget {
 
 // What the error banner over the composer shows, in this order: the session's socket stopped for
 // good, unless a failure to open it again shows; a question, the answer or older messages that
-// failed; a failure to open shown inline; the conversation's channel no longer following it; or no
-// network.
+// failed; a failure to open shown inline; or no network.
 typedef _Banner = ({
   AgentsException? error,
   String? message,
@@ -884,8 +883,7 @@ _Banner _bannerOf(AgentSessionController ctrl) {
       dismissable: false,
     );
   }
-  final lost = ctrl.channelFailure.value;
-  return (error: lost, message: null, offline: offline, retryable: true, dismissable: false);
+  return (error: null, message: null, offline: offline, retryable: true, dismissable: false);
 }
 
 class _SessionSelector<T> extends StatefulWidget {

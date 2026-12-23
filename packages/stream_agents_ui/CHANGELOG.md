@@ -148,10 +148,10 @@ Row(
 - `AIUIAction.toJson()` is the `json` getter.
 - `AgentRequestOptions.uiAction` is removed: pass `uiAction` to `createResponse`.
 - `AgentSessionController.retry` acts on what failed, in this order: it opens again a session that
-  failed to open, sending the question that waited for it, or whose socket stopped for good, which
+  failed to open, or whose chat stopped following the conversation, sending the question that
+  failed with it, or whose socket stopped for good, which
   another session from `createSession` replaces; it sends again a question that failed to send, and
-  loads again older messages that failed to load; and it opens again the chat that stopped following
-  the conversation. A replacement that carries on the same session, as
+  loads again older messages that failed to load. A replacement that carries on the same session, as
   `agents.sessions.attach(id, start: false)` makes, keeps the conversation and a question still
   waiting for its reply, and a new one starts an empty conversation. An error trying again cannot
   help with (`canRetry` false on `ThinkingStatusError`) is dismissed instead. A Retry tapped while
@@ -310,8 +310,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Stop ends the reply at once: `status` is idle and the stop button goes when it is tapped, rather
   than when the reply is marked done, once the session was told to stop. What the agent was doing
   is not shown again until it answers again, fails to, or the person asks again.
-- `AgentSessionView` decides its error banner from the session's `failure`, `status`, `connection`
-  and the chat no longer following the conversation, in that order, except that a failure to open the session again comes before the
+- `AgentSessionView` decides its error banner from the session's `failure`, `status` and
+  `connection`, in that order, except that a failure to open the session again comes before the
   session's `failure`. A failure to open shown in the banner, with messages on screen, offers Retry
   only. A failure with no `cause` shows its `message`, and reaches an `errorBuilder` as a
   `ReportedException` with it. An error from `status` shows once the agent stops thinking or
@@ -328,8 +328,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Deprecated `AgentSessionController.error`, `canRetry`, `canClearError`, `AgentSessionSnapshot.error`
   and the `error` parameter of `AgentSessionController.preview`. Use `status` for a question, the
   answer or older messages (`ThinkingStatusError`, with `canRetry`), `connection` for opening
-  (`SessionConnectionFailed`) and the session's `failure` for its socket. A chat that no longer
-  follows the conversation shows only in `error`.
+  (`SessionConnectionFailed`) and the session's `failure` for its socket.
 - Deprecated `AgentSessionController.retryOpen`. Use `retry`.
 - Deprecated `AgentSessionController.canSend` and `AgentSessionSnapshot.canSend`: a question can be
   asked until the controller is closed.
@@ -379,8 +378,10 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - A message Stream marks shadowed (its author is shadow banned) is left out of the conversation,
   as a deleted one is, and a message Stream marks deleted in any way counts as deleted.
 - A conversation whose Stream Chat channel stops following it, as when Stream refuses the user's
-  token for good or watching it keeps failing, shows as `AgentSessionController.error`, and
-  `retry()` opens the channel again. Watching it again clears the error once it succeeds.
+  token for good or watching it keeps failing, shows as a failed `connection`. `retry()`, `open()`
+  or the next question opens the channel again, keeping the session, and it is ready again by
+  itself if watching it succeeds later. Retry shows the newest messages, without older ones loaded
+  before.
 - The last screen showing a conversation to close stops Stream watching its channel.
 - A failure the agent reported, or Stream Video or Stream Chat's server answered with, is never
   taken for being offline, whatever its message says.
@@ -397,8 +398,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Deprecated `AgentSessionController.isOpening`, `AgentSessionSnapshot.isOpening` and the `isOpening` parameter of `AgentSessionController.preview`. Use `connection`.
 - `AgentSessionController.isOpening` and `AgentSessionSnapshot.isOpening` (deprecated) stay true
   until the session's socket is open too, rather than only until its history loaded, and turn false
-  as soon as the controller is closed. They are true too while a chat that stopped following the
-  conversation is opened again.
+  as soon as the controller is closed.
 - Deprecated `AgentSessionController.activity`, `AgentSessionSnapshot.activity`, the `activity`
   parameter of `AgentSessionController.preview`, and `AIConversationStatus`. Use `status`.
 - `AgentSessionView`'s typing indicator names the skills the agent uses, or that it checks

@@ -193,17 +193,14 @@ final class AgentSessionController extends ChangeNotifier {
   ///
   /// Idle until a session that opens on demand is needed, then connecting, and ready once its
   /// conversation shows and its socket is open, or failed. A socket that drops or stops after that
-  /// leaves it ready; the session's `isConnected` and `failure` report that.
+  /// leaves it ready; the session's `isConnected` and `failure` report that. The chat no longer
+  /// following the conversation fails it, with the [session] still open, until it follows it again
+  /// or [retry], [open] or the next question opens it again.
   ValueListenable<SessionConnectionState> get connection => _state.connection;
 
   /// Whether a question was sent, even one stopped or taken back since.
   @internal
   bool get hasSent => _state.hasSent;
-
-  /// Why the conversation's channel stopped following it, or `null`: [connection] stays ready, and
-  /// [retry] opens the channel again.
-  @internal
-  ValueListenable<AgentsException?> get channelFailure => _state.channelFailure;
 
   /// Whether the open session's socket dropped and is being opened again: not once it stopped for
   /// good ([AgentSession.failure]) or ended, nor for a session opened with no socket.
@@ -244,13 +241,11 @@ final class AgentSessionController extends ChangeNotifier {
   ValueListenable<bool> get isConnected => _state.isConnected;
 
   /// Unified error covering open, send (photos that could not be read and generated UI actions
-  /// included), loading older messages, the agent failing to answer, session failures, and the
-  /// conversation's channel no longer following it.
+  /// included), loading older messages, the agent failing to answer, and session failures.
   /// [canRetry] says whether [retry] can help with it.
   ///
   /// [status] has a question, the answer or older messages that failed, [connection] a failure to
-  /// open, and the session's [AgentSession.failure] its socket stopping for good. The channel's
-  /// failure is only here, with [connection] still ready.
+  /// open, and the session's [AgentSession.failure] its socket stopping for good.
   @Deprecated('Use status, connection or session?.failure instead.')
   ValueListenable<AgentsException?> get error => _state.error;
 
@@ -291,8 +286,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// always for a preview.
   Future<AgentSession> open() => _engine.open();
 
-  /// Tries again on what failed: opening the session, its socket, a question, older messages, or
-  /// the channel that stopped following the conversation.
+  /// Tries again on what failed: opening the session or its chat, its socket, a question or older
+  /// messages.
   ///
   /// An error trying again cannot help with ([ThinkingStatusError.canRetry] false) is dismissed
   /// instead. A call while a retry runs waits for that retry.
@@ -504,8 +499,7 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Retries opening the session after a failure, or opens again the channel that stopped
-  /// following an open conversation, publishing any new failure to [error].
+  /// Retries opening the session after a failure, publishing any new failure to [error].
   @Deprecated('Use retry instead.')
   Future<void> retryOpen() async {
     if (_closed || _disposed) return;
@@ -633,9 +627,15 @@ extension AgentSessionControllerInternal on AgentSessionController {
 
   /// Opens the session and verifies it has not been closed.
   Future<AgentSession> openAndMarkUsed() async {
-    final session = await open();
-    if (_closed) throw const AIConversationCancelledException();
-    return session;
+    try {
+      final session = await open();
+      if (_closed) throw const AIConversationCancelledException();
+      return session;
+    } on Object {
+      // A call needs the session, not the chat that may have failed it.
+      if (session case final open? when open.isConnected.value) return open;
+      rethrow;
+    }
   }
 
   /// Registers optional [onBeforeClose] and [onDispose] hooks on this session controller.

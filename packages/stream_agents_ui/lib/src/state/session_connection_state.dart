@@ -45,7 +45,7 @@ final class SessionConnectionConnecting extends SessionConnectionState {
   String toString() => 'SessionConnectionConnecting()';
 }
 
-/// The session is open and its conversation shows.
+/// The session is open and its chat follows the conversation.
 final class SessionConnectionReady extends SessionConnectionState {
   /// Creates a [SessionConnectionReady] state.
   const SessionConnectionReady();
@@ -60,7 +60,8 @@ final class SessionConnectionReady extends SessionConnectionState {
   String toString() => 'SessionConnectionReady()';
 }
 
-/// The session could not be opened. `retry()` tries again.
+/// The session could not be opened, or its chat stopped following the conversation. `retry()` tries
+/// again.
 ///
 /// Two failures are equal when [message] and [isOffline] are; [cause] is not compared.
 final class SessionConnectionFailed extends SessionConnectionState {

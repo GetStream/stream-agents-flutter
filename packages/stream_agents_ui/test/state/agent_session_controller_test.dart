@@ -186,9 +186,9 @@ void main() {
       expect(controller.status.value, const ThinkingStatusIdle());
     });
 
-    // A conversation whose chat Stream refused for good shows as an error rather than standing
-    // still, and retry() opens the chat again.
-    test('a chat Stream refused for good shows as an error, and retry opens it again', () async {
+    // A conversation whose chat Stream refused for good fails its connection rather than
+    // standing still, and retry() opens the chat again.
+    test('a chat Stream refused for good fails the connection, and retry opens it again', () async {
       final chat = await FakeStreamChat.start(
         page: [chatMessage('question', text: 'Where is my order?', author: 'ada')],
         answers: [ChatAnswer.connect, const ChatAnswer.refuse(code: 43, status: 401)],
@@ -211,16 +211,16 @@ void main() {
 
       await controller.open();
       expect([for (final m in controller.messages.value) m.id], ['question']);
-      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
-      expect(controller.error.value, isNull);
+      expect(controller.connection.value, const SessionConnectionReady());
 
       chat.drop();
-      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
-      await waitUntil(() => controller.error.value != null, timeout: const Duration(seconds: 15));
+      await waitUntil(
+        () => controller.connection.value is SessionConnectionFailed,
+        timeout: const Duration(seconds: 15),
+      );
 
       await controller.retry();
-      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
-      expect(controller.error.value, isNull);
+      expect(controller.connection.value, const SessionConnectionReady());
       chat.send(chatEvent('message.new', chatMessage('answer', text: 'It shipped.')));
       await waitUntil(
         () => [for (final m in controller.messages.value) m.id].join(',') == 'question,answer',
@@ -250,11 +250,13 @@ void main() {
         await chat.close();
       });
       await controller.open();
-      chat.drop();
-      // ignore: deprecated_member_use_from_same_package, the one place the chat's failure shows.
-      await waitUntil(() => controller.error.value != null, timeout: const Duration(seconds: 15));
       await controller.createResponse('Hi');
       expect(controller.pendingMessage.value?.text, 'Hi');
+      chat.drop();
+      await waitUntil(
+        () => controller.connection.value is SessionConnectionFailed,
+        timeout: const Duration(seconds: 15),
+      );
 
       chat.answerQueries(
         (_) => (201, chatPage([chatMessage('echo', text: 'Hi', author: 'ada')]), Duration.zero),

@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/state/agent_session_controller.dart';
 import 'package:stream_agents_ui/src/state/session_connection_state.dart';
+import 'package:stream_agents_ui/src/state/thinking_status.dart';
 
 import '../support/fake_chat.dart';
 import '../support/fake_router.dart';
@@ -15,74 +17,136 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
 
-  test(
-    'a channel Stream refuses for good shows its failure, with the session still open',
-    () async {
-      final (:live, chat: _) = await _losesItsChannel();
+  test('a channel Stream refuses for good fails the connection, keeping the session', () async {
+    final (:live, chat: _, router: _) = await _losesItsChannel();
 
-      expect(live.state.channelFailure.value, isNotNull);
-      expect(live.state.error.value, same(live.state.channelFailure.value));
-      expect(live.state.connection.value, const SessionConnectionReady());
-    },
-  );
+    expect(
+      live.state.connection.value,
+      isA<SessionConnectionFailed>()
+          .having((failed) => failed.cause, 'cause', isA<TransportException>())
+          .having((failed) => failed.message, 'message', contains('refused (43)')),
+    );
+    expect(live.state.session.value, isNotNull);
+  });
 
-  test('Retry opens the channel again', () async {
-    final (:live, :chat) = await _losesItsChannel();
+  test('a lost channel says nothing of the socket', () async {
+    final (:live, chat: _, router: _) = await _losesItsChannel();
+
+    expect(live.state.isConnected.value, isTrue);
+    expect(live.state.isReconnecting.value, isFalse);
+  });
+
+  test('Stop reaches the router with the channel lost', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+
+    await live.engine.interrupt();
+    await waitUntil(() => commandsOf(router, 'interrupt').isNotEmpty);
+
+    expect(commandsOf(router, 'interrupt'), hasLength(1));
+  });
+
+  test('Retry opens the channel again, Connecting meanwhile', () async {
+    final (:live, :chat, router: _) = await _losesItsChannel();
+    final states = <SessionConnectionState>[];
+    live.state.connection.addListener(() => states.add(live.state.connection.value));
 
     await live.engine.retry();
     chat.receive('r1', 'It arrives.', userId: 'a1', fromAgent: true);
     await waitUntil(() => live.state.messages.value.isNotEmpty);
 
-    expect(live.state.channelFailure.value, isNull);
+    expect(states, const [SessionConnectionConnecting(), SessionConnectionReady()]);
   });
 
-  test('Retry shows the failure again when the channel is refused again', () async {
-    final (:live, chat: _) = await _losesItsChannel(refusals: 2);
+  test('Retry keeps the session whose channel was lost', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+    final session = live.state.session.value;
 
     await live.engine.retry();
 
-    expect(live.state.channelFailure.value, isNotNull);
-    expect(live.state.isOpening.value, isFalse);
+    expect(live.state.session.value, same(session));
+    expect(router.createdBodies, hasLength(1));
   });
 
-  test('Retry twice at once opens the channel again once', () async {
-    final (:live, :chat) = await _losesItsChannel();
-    final sockets = chat.server.auths.length;
+  test('Retry fails again when the channel is refused again', () async {
+    final (:live, chat: _, router: _) = await _losesItsChannel(refusals: 2);
 
-    await Future.wait([live.engine.retry(), live.engine.retryOpen()]);
+    await live.engine.retry();
 
-    expect(chat.server.auths, hasLength(sockets + 1));
+    expect(live.state.connection.value, isA<SessionConnectionFailed>());
   });
 
-  test('an approval given while the channel opens again fails, saying so', () async {
-    final (:live, :router, chat: _) = await _opensItsChannelAgain();
-
-    await live.engine.decideTool('c1', allowed: true);
-
-    expect(live.state.isOpening.value, isTrue);
-    expect(
-      live.state.toolApprovalStates.value['c1'],
-      isA<AIToolApprovalFailed>().having(
-        (state) => '${state.error}',
-        'error',
-        contains('opening again'),
-      ),
-    );
-    router.queryGate!.complete();
-  });
-
-  test('a question asked while the channel opens again is sent', () async {
-    final (:live, :router, chat: _) = await _opensItsChannelAgain();
+  test('a question asked with the channel lost goes once it is open again', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
 
     await live.engine.send(question);
 
     expect(questionsOf(router), [question.text]);
-    router.queryGate!.complete();
+    expect(live.state.connection.value, const SessionConnectionReady());
+  });
+
+  test('one Retry opens the channel again and sends the question that failed', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel(refusals: 2);
+    await live.engine.send(question);
+    final failed = live.state.status.value;
+
+    await live.engine.retry();
+
+    expect(failed, isA<ThinkingStatusError>());
+    expect(questionsOf(router), [question.text]);
+    expect(live.state.connection.value, const SessionConnectionReady());
+  });
+
+  test('an approval given with the channel lost opens it again first', () async {
+    final (:live, chat: _, router: _) = await _losesItsChannel();
+
+    await live.engine.decideTool('c1', allowed: true);
+
+    expect(live.state.connection.value, const SessionConnectionReady());
+  });
+
+  test('a channel that follows the conversation again by itself is Ready', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents);
+    final live = liveEngine(agents.chat);
+    await live.engine.open();
+    router.failQuery = true;
+    chat.server.drop();
+    await _waitUntilFailed(live);
+
+    router.failQuery = false;
+    await waitUntil(
+      () => live.state.connection.value is! SessionConnectionFailed,
+      timeout: const Duration(seconds: 25),
+    );
+
+    expect(live.state.connection.value, const SessionConnectionReady());
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('a channel lost while the socket still opens fails the open', () async {
+    final (:router, :agents) = await startRouter();
+    await keepConversation(router, agents);
+    router
+      ..page = ['m1']
+      ..socketGate = Completer<void>();
+    final live = liveEngine(() => agents.sessions.attach('s1', start: false));
+    final opening = live.engine.open().then<Object>((s) => s, onError: (Object error) => error);
+    await waitUntil(() => live.state.messages.value.isNotEmpty);
+
+    await agents.disconnect();
+    router.socketGate!.complete();
+
+    expect(await opening, isA<AgentsException>());
+    expect(live.state.connection.value, isA<SessionConnectionFailed>());
   });
 
   test('a channel opened again as the engine closes is let go, and shows nothing', () async {
-    final (:live, :router, :chat) = await _opensItsChannelAgain();
-    router.page = ['m1'];
+    final (:live, :chat, :router) = await _losesItsChannel();
+    router
+      ..page = ['m1']
+      ..queryGate = Completer<void>();
+    final queries = router.queried.length;
+    unawaited(live.engine.retry());
+    await waitUntil(() => router.queried.length > queries);
 
     final closing = live.engine.close(null);
     router.queryGate!.complete();
@@ -93,52 +157,55 @@ void main() {
     expect(live.state.messages.value, isEmpty);
   });
 
-  test('another session in place of a stopped one follows its own channel', () async {
+  test('voice starts on the session also when its lost channel is refused again', () async {
     final (:router, :agents) = await startRouter();
-    await keepConversation(router, agents, answersNext: [_refused]);
-    final live = liveEngine(() => agents.sessions.attach('s1', start: false));
-    final session = await live.engine.open();
-    router.latestSocket.sendRaw('a' * (17 << 20));
-    await waitUntil(() => session.failure.value != null);
-    await agents.disconnect();
-    await waitUntil(() => live.state.channelFailure.value != null);
+    final chat = await keepConversation(router, agents, answersNext: [_refused, _refused]);
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    addTearDown(() async {
+      await controller.close();
+      controller.dispose();
+    });
+    final session = await controller.open();
+    chat.server.drop();
+    await waitUntil(
+      () => controller.connection.value is SessionConnectionFailed,
+      timeout: const Duration(seconds: 15),
+    );
 
-    await live.engine.retry();
+    expect(await controller.openAndMarkUsed(), same(session));
+  });
 
-    expect(live.state.session.value, isNot(same(session)));
+  test('a channel lost after the socket stopped for good leaves the connection Ready', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents, answersNext: [_refused]);
+    final live = liveEngine(agents.chat);
+    await live.engine.open();
+    await stopSocket(router, live.state);
+
+    chat.server.drop();
+    await waitUntil(() => chat.server.auths.length == 2, timeout: const Duration(seconds: 15));
+    await pumpEventQueue();
+
+    expect(live.state.connection.value, const SessionConnectionReady());
   });
 }
 
 const _refused = ChatAnswer.refuse(code: 43, status: 401);
 
 // An open conversation whose channel Stream refused for good, and refuses [refusals] times in all.
-Future<({LiveEngine live, FakeChat chat})> _losesItsChannel({int refusals = 1}) async {
+Future<({LiveEngine live, FakeChat chat, FakeTestRouter router})> _losesItsChannel({
+  int refusals = 1,
+}) async {
   final (:router, :agents) = await startRouter();
   final chat = await keepConversation(router, agents, answersNext: List.filled(refusals, _refused));
   final live = liveEngine(agents.chat);
   await live.engine.open();
   chat.server.drop();
-  await waitUntil(
-    () => live.state.channelFailure.value != null,
-    timeout: const Duration(seconds: 15),
-  );
-  return (live: live, chat: chat);
+  await _waitUntilFailed(live);
+  return (live: live, chat: chat, router: router);
 }
 
-// A conversation whose lost channel is being opened again, held by the router's `queryGate`.
-Future<({LiveEngine live, FakeTestRouter router, FakeChat chat})> _opensItsChannelAgain() async {
-  final (:router, :agents) = await startRouter();
-  final chat = await keepConversation(router, agents, answersNext: [_refused]);
-  final live = liveEngine(agents.chat);
-  await live.engine.open();
-  chat.server.drop();
-  await waitUntil(
-    () => live.state.channelFailure.value != null,
-    timeout: const Duration(seconds: 15),
-  );
-  router.queryGate = Completer<void>();
-  final queries = router.queried.length;
-  unawaited(live.engine.retry());
-  await waitUntil(() => router.queried.length > queries);
-  return (live: live, router: router, chat: chat);
-}
+Future<void> _waitUntilFailed(LiveEngine live) => waitUntil(
+  () => live.state.connection.value is SessionConnectionFailed,
+  timeout: const Duration(seconds: 25),
+);
