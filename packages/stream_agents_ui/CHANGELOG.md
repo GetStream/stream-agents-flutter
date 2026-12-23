@@ -347,6 +347,10 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   sources, while it works on an answer and not once the answer is being written.
 - When the agent fails to answer while skills it handed work to still run, `status` is
   `ThinkingStatusThinking` with those skills until they finish, and the `ThinkingStatusError` then.
+  The deprecated `activity` is `checkingExternalSources` until then too, rather than `error`, and
+  `clearError` now clears its `error`.
+- The agent failing to answer shows in `status` also while the question still waits to show in the
+  conversation, rather than once it shows.
 - Deprecated `AgentSessionController.send`, `stop` and `authorizeTool`. Use `createResponse`, `interrupt`, and `connectTool` or `retryToolAuthorization`. `authorizeTool` still opens the sign-in page again for a sign-in that can be tried again, by the rule below.
 - "Try again" shows on a connector's tool call only once the call itself failed or was cancelled, and its sign-in failed or expired or, having no status, the call's summary says the sign-in expired or did not go through. `AIToolCallPart.canRetryAuthorization` says which, and a reply keeps such a call among its tool calls by the same rule. A call that still waits for a sign-in that failed or expired keeps its sign-in card, which says so, and `AIToolCallPart.isAwaitingAuthorization` is true for it.
 - "Try again" on a connector sign-in that expired or failed calls `AgentSessionController.retryToolAuthorization` rather than opening the same page again, and shows on the reply once the agent is done rather than under the answer while it is written. An `onAuthorizeTool` of the app's own is still called instead.
@@ -363,8 +367,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - With `showToolCalls: false`, a tool's sign-in that failed or expired still shows in the reply,
   so the person can try it again.
 - A question waiting to show in the conversation is no longer dropped when older messages load
-  meanwhile, nor shown twice when another message is removed: it waits for a message newer than the
-  latest one when it was asked.
+  meanwhile, or when the history of a conversation still opening arrives, nor shown twice when an
+  earlier message is removed. It waits until the newest message is no longer the one there was when
+  the question was sent.
 - In a conversation with no channel, a question the router refused, or that never left the device,
   no longer disappears: it stays on screen with its error.
 - In a conversation with no channel, `status` no longer stays on thinking once the agent has
