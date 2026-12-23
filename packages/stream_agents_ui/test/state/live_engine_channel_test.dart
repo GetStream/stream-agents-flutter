@@ -161,12 +161,13 @@ void main() {
     router.queryGate!.complete();
   });
 
-  test('voice starts with the channel lost without waiting for it to open', () async {
+  test('opening with the channel lost returns the session without waiting for it', () async {
     final (:live, chat: _, :router) = await _losesItsChannelForNow();
 
-    final session = await live.engine.openSocket().timeout(const Duration(seconds: 5));
+    final session = await live.engine.open().timeout(const Duration(seconds: 5));
 
     expect(session, same(live.state.session.value));
+    expect(live.state.connection.value, const SessionConnectionConnecting());
     router.queryGate!.complete();
   });
 
@@ -459,18 +460,20 @@ void main() {
     expect(session.isConnected.value, isFalse);
   });
 
-  test('opening from what listens as a lost channel opens again shares the attempt', () async {
-    final (:live, chat: _, router: _) = await _losesItsChannel();
+  test('opening from what listens as a lost channel opens again makes one attempt', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+    final queries = router.queried.length;
     late final Future<AgentSession> again;
     live.state.connection.addListener(() {
       if (live.state.connection.value is SessionConnectionConnecting) again = live.engine.open();
     });
 
-    final retrying = live.engine.retry();
-    final attempt = live.engine.open();
-    await retrying;
+    await live.engine.retry();
+    await again;
+    await pumpEventQueue();
 
-    expect(again, same(attempt));
+    // The channel lost before reads it too, as the chat it follows is back.
+    expect(router.queried, hasLength(queries + 2));
   });
 
   test('a question is no longer pending once the channel opened again shows it', () async {

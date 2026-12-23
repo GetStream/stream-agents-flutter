@@ -130,21 +130,6 @@ void main() {
     expect((before, meanwhile, state.isOpening.value), (false, true, false));
   });
 
-  test('retryOpen of an open session leaves it as it is', () async {
-    final (:router, :agents) = await startRouter();
-    await keepConversation(router, agents);
-    final (:engine, :state, returned: _) = liveEngine(agents.chat);
-    await engine.open();
-    final states = <SessionConnectionState>[];
-    state.connection.addListener(() => states.add(state.connection.value));
-    final queries = router.queried.length;
-
-    await engine.retryOpen();
-
-    expect(states, isEmpty);
-    expect(router.queried, hasLength(queries));
-  });
-
   test('closing keeps the id of the session, no longer connected', () async {
     final (router: _, :agents) = await startRouter();
     final (:engine, :state, returned: _) = liveEngine(agents.chat);

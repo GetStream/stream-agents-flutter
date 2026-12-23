@@ -13,6 +13,22 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
 
+  test('retryOpen of an open session leaves it as it is', () async {
+    final (:router, :agents) = await startRouter();
+    await keepConversation(router, agents);
+    final controller = sessionController(agents.chat);
+    await controller.open();
+    final states = <SessionConnectionState>[];
+    controller.connection.addListener(() => states.add(controller.connection.value));
+    final queries = router.queried.length;
+
+    // ignore: deprecated_member_use_from_same_package, kept until 1.0.0.
+    await controller.retryOpen();
+
+    expect(states, isEmpty);
+    expect(router.queried, hasLength(queries));
+  });
+
   test('Retry called while one runs opens the session once', () async {
     final (:router, :agents) = await startRouter();
     final controller = sessionController(agents.chat);

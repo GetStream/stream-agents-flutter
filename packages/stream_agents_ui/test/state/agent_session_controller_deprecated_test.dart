@@ -123,6 +123,23 @@ void main() {
     expect(controller.error.value, isNull);
     expect(controller.connection.value, const SessionConnectionReady());
   });
+
+  test('retryOpen of a preview does not send a question that failed', () async {
+    final asked = <String>[];
+    final controller = AgentSessionController.preview(
+      onSend: (text) {
+        asked.add(text);
+        return Future.error(const RouterException(500, 'something went wrong'));
+      },
+    );
+    addTearDown(controller.dispose);
+    await controller.createResponse('Where is my order?');
+
+    await controller.retryOpen();
+
+    expect(asked, ['Where is my order?']);
+    expect(controller.status.value, const ThinkingStatusIdle());
+  });
 }
 
 final _signIn = MessagePart(

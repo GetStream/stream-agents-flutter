@@ -14,17 +14,12 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 abstract interface class AgentSessionEngine {
   /// Opens the session, or returns the one already open.
   ///
-  /// Calls made while it opens share that attempt.
+  /// Calls made while it opens share that attempt. An open session whose chat was lost is returned
+  /// at once, and its chat opens again meanwhile.
   ///
   /// Throws an [AIConversationCancelledException] if it is closed meanwhile, or has no session to
   /// open.
   Future<AgentSession> open();
-
-  /// Opens the session for what goes to the agent, such as a question or a call.
-  ///
-  /// Returns an open session at once, also when its chat was lost, which starts to open again.
-  /// Otherwise the same as [open].
-  Future<AgentSession> openSocket();
 
   /// Sends [question] to the agent, opening the session first.
   Future<void> send(AIRequestContext question);
@@ -60,9 +55,4 @@ abstract interface class AgentSessionEngine {
   /// and the status clear at once. The rest clears once [beforeRelease] and an open in progress are
   /// done, and the session goes last. An open session doesn't wait for its lost chat to open again.
   Future<void> close(Future<void> Function()? beforeRelease);
-
-  // The member below backs only a deprecated member of the controller and goes with it in 1.0.0.
-
-  /// Opens the session again without sending a question that failed.
-  Future<void> retryOpen();
 }

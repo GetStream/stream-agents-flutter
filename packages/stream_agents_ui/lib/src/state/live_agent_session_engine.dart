@@ -84,18 +84,14 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   @override
   Future<AgentSession> open() {
     if (_closed) return Future<AgentSession>.error(const AIConversationCancelledException());
+    if (_usableSession case final session?) {
+      _openLostChat();
+      return Future<AgentSession>.syncValue(session);
+    }
     if ((_connection, _current) case (SessionConnectionReady(), final session?)) {
       return Future<AgentSession>.syncValue(session);
     }
     return _connect();
-  }
-
-  @override
-  Future<AgentSession> openSocket() {
-    final session = _usableSession;
-    if (session == null) return open();
-    _openLostChat();
-    return Future<AgentSession>.syncValue(session);
   }
 
   // The open session unless it has stopped, whatever its chat does.
@@ -117,7 +113,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       throw session?.failure.value ??
           const ConfigurationException('there is no open session to answer');
     }
-    return openSocket();
+    return open();
   }
 
   static bool _isOver(AgentSession session) => session.failure.value != null || session.hasStopped;
@@ -682,13 +678,4 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     _ when _turn.agentFailure != null => const AIAgentActivity(state: AIAgentActivityState.error),
     _ => null,
   };
-
-  @override
-  Future<void> retryOpen() async {
-    try {
-      await open();
-    } on Object {
-      // Shown through [AgentSessionState.connection].
-    }
-  }
 }

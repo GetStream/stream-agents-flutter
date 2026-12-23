@@ -266,9 +266,10 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Opens the session, or returns the one already open.
   ///
-  /// Calls made while it opens share that attempt.
+  /// Calls made while it opens share that attempt. If only the chat was lost, the session is
+  /// returned at once and the chat opens again in the background: see [connection].
   ///
-  /// The returned future fails with [AIConversationCancelledException] once this is closed, and
+  /// The returned future fails with an [AIConversationCancelledException] once this is closed, and
   /// always for a preview.
   Future<AgentSession> open() => _engine.open();
 
@@ -488,7 +489,12 @@ final class AgentSessionController extends ChangeNotifier {
   @Deprecated('Use retry instead.')
   Future<void> retryOpen() async {
     if (_closed || _disposed) return;
-    await _engine.retryOpen();
+    if (_engine case final PreviewAgentSessionEngine preview) return preview.showReady();
+    try {
+      await open();
+    } on Object {
+      // Shown in [connection].
+    }
   }
 
   /// Use [createResponse].
@@ -610,11 +616,9 @@ extension AgentSessionControllerInternal on AgentSessionController {
   /// Whether [AgentSessionController.dispose] has already been called.
   bool get isDisposed => _disposed;
 
-  /// Opens the session for a call, which needs the session and not its chat.
-  ///
-  /// Returns an open session at once, also when its chat was lost, which starts to open again.
+  /// Opens the session for a call, as [AgentSessionController.open] does.
   Future<AgentSession> openAndMarkUsed() async {
-    final session = await _engine.openSocket();
+    final session = await _engine.open();
     if (_closed) throw const AIConversationCancelledException();
     return session;
   }

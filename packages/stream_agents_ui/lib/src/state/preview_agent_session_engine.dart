@@ -45,9 +45,6 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
       Future<AgentSession>.error(const AIConversationCancelledException());
 
   @override
-  Future<AgentSession> openSocket() => open();
-
-  @override
   Future<void> send(AIRequestContext question) async {
     _failed = null;
     _state.update(pendingMessage: null);
@@ -117,12 +114,13 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
   @override
   Future<void> retry() async {
     final failed = _failed;
-    if (failed == null) return _showReady();
+    if (failed == null) return showReady();
     if (failed.error is UnreadablePhotosException) return clearError();
     await send(failed.question);
   }
 
-  void _showReady() {
+  /// Shows the preview as open, without sending a question that failed.
+  void showReady() {
     _failed = null;
     _openError = null;
     _isOffline = false;
@@ -274,7 +272,4 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
       skills: working.skills,
     ),
   };
-
-  @override
-  Future<void> retryOpen() async => _showReady();
 }
