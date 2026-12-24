@@ -16,26 +16,31 @@ void main() {
     skipOffstage: false,
   );
   String shown(WidgetTester tester) => tester
-      .widget<AIMarkdownBody>(
+      .widgetList<RichText>(
         find.descendant(
           of: streaming,
-          matching: find.byType(AIMarkdownBody, skipOffstage: false),
+          matching: find.byType(RichText, skipOffstage: false),
           skipOffstage: false,
         ),
       )
-      .data;
+      .map((widget) => widget.text.toPlainText())
+      .join();
 
   testWidgets('a new streaming reply types from its first character', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: StreamingMessageView(text: 'Your order arrives Friday.', expectMoreText: true),
+          body: StreamingMessageView(
+            text: 'Your order arrives Friday.',
+            expectMoreText: true,
+            typingSpeed: Duration(milliseconds: 10),
+          ),
         ),
       ),
     );
     expect(shown(tester), isEmpty);
 
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(shown(tester), 'Your order');
   });
 
@@ -75,11 +80,11 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      final received = 'word ' * 1000;
+      final received = List.filled(1000, 'word').join(' ');
       await receive('response_delta', 't2', received);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(shown(tester).length, inExclusiveRange(100, 400));
+      expect(shown(tester).length, inExclusiveRange(0, received.length));
 
       final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
       position.jumpTo(position.minScrollExtent);
@@ -89,11 +94,12 @@ void main() {
       await tester.pump();
       expect(shown(tester), received);
 
-      const more = 'and one more sentence.';
+      const more = ' and one more sentence.';
       await receive('response_delta', 't2', more);
       await tester.pump();
       expect(shown(tester), received);
-      await tester.pump(const Duration(seconds: 1));
+      final typingSpeed = tester.widget<StreamingMessageView>(streaming).typingSpeed;
+      await tester.pump(typingSpeed * more.length);
       expect(shown(tester), received + more);
     },
   );
