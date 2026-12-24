@@ -16,7 +16,7 @@ void main() {
         token: () async => 'token',
       );
       final controller = AgentSessionController.create(
-        createSession: () => agents.agent('swift_demo').chat(),
+        createSession: () => agents.agent('flutter_demo').chat(),
         startsImmediately: false,
       );
 
@@ -50,7 +50,7 @@ void main() {
       );
       final controller = AgentSessionController.create(
         createSession: () => agents
-            .agent('swift_demo')
+            .agent('flutter_demo')
             .chat(options: const SessionOptions(incognito: true)),
         startsImmediately: false,
       );

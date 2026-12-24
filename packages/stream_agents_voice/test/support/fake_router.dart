@@ -160,7 +160,12 @@ final class VoiceTestRouter {
       ..headers.contentType = ContentType.json
       ..write(
         jsonEncode({
-          'error': {'message': message, 'type': 'api_error', 'code': 'unavailable', 'doc_url': ''},
+          'error': {
+            'message': message,
+            'type': 'api_error',
+            'code': 'unavailable',
+            'doc_url': 'https://getstream.io/agents/docs/api/errors/#unavailable',
+          },
         }),
       );
     await request.response.close();

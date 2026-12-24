@@ -10,13 +10,11 @@ import 'errors.dart';
 import 'generated/api.dart' as api;
 import 'guests.dart';
 import 'models.dart';
+import 'version.dart';
 import 'wire.dart';
 
-/// The release this is: the `version` in pubspec.yaml, which a package cannot read when it runs.
-const sdkVersion = '0.9.0';
-
 /// This SDK and its release, as the router reads it: any client named stream-agents- is an SDK.
-const streamClient = 'stream-agents-dart-v$sdkVersion';
+const streamClient = 'stream-agents-dart-v$packageVersion';
 
 /// This SDK and its release again, for the router's request log, in place of the HTTP client's own.
 ///
@@ -24,7 +22,7 @@ const streamClient = 'stream-agents-dart-v$sdkVersion';
 /// allows `User-Agent`, so a page that set it would be refused at the preflight.
 const String? userAgent = bool.fromEnvironment('dart.library.js_interop')
     ? null
-    : 'stream-agents-dart/$sdkVersion';
+    : 'stream-agents-dart/$packageVersion';
 
 /// Hands over a token for the user, and a fresh one when asked again.
 typedef _TokenProvider = Future<String> Function();

@@ -30,7 +30,9 @@ void main() {
             (status) => status.cause,
             'cause',
             isA<ReportedException>()
-                .having((error) => error.code, 'code', 'rate_limit_exceeded')
+                .having((error) => error.code, 'code', 'rate_limited')
+                .having((error) => error.type, 'type', 'rate_limited')
+                .having((error) => error.docUrl, 'docUrl', _docUrl)
                 .having((error) => error.context, 'context', 'llm'),
           ),
     );
@@ -176,9 +178,13 @@ void main() {
   });
 }
 
+const _docUrl = 'https://getstream.io/agents/docs/api/errors/#rate_limited';
+
 const _rateLimited = {
   'type': 'error',
   'context': 'llm',
-  'code': 'rate_limit_exceeded',
+  'code': 'rate_limited',
+  'error_type': 'rate_limited',
+  'doc_url': _docUrl,
   'error': 'too many requests',
 };

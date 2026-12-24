@@ -1,34 +1,58 @@
 # Flutter demo
 
-The Flutter half of [swift_demo](https://github.com/GetStream/agents/tree/main/examples/voice_agents/swift_demo): the same agent, talked to by a Flutter app on
-iOS and Android. The agent, its skill and its knowledge, and the two Go programs that store it and
-sign the phone's Stream token, are all swift_demo's. Only the app is here.
+A support agent for Larkspur, a shop: it looks up the caller's orders, decides with its refund
+skill and its knowledge of the shop's policy whether they are owed a refund, and refunds them
+once they agree. The app talks to it in a Chat tab and a Voice tab, on iOS and Android.
 
 ```
-pubspec.yaml   builds the app against packages/ as it is in this checkout
-lib/           the phone half: chat, voice, and tools that run on the device
+agent.yaml           the agent's tools, as the app declares them
+instructions.md      what the agent is told
+skills/              the refund skill
+knowledge/           the shop's policy, which the agent searches
+configure/main.go    the backend half that runs once: stores the agent, its skill and knowledge
+backend/main.go      the backend half that stays up: signs the device's Stream token
+pubspec.yaml         builds the app against packages/ as it is in this checkout
+lib/                 the phone half: chat, voice, and tools that run on the device
 ```
 
 ## Run it
 
-Start the router and store the agent as [swift_demo's README](https://github.com/GetStream/agents/tree/main/examples/voice_agents/swift_demo/README.md) says:
-`docker compose up --build` from the root of a [GetStream/agents](https://github.com/GetStream/agents) checkout with `ROUTER_AUTH_MODE=proxy` in its
-`.env` (that README says when it also needs `ROUTER_DEV_KEK`), then
-`go run ./configure` and
-`STREAM_API_SECRET=<the router's STREAM_API_SECRET> go run ./backend` in
-`examples/voice_agents/swift_demo`. The backend signs the phone's Stream token with that secret,
-and does not start without it.
-
-Then run the app on a simulator or emulator, with the `STREAM_API_KEY` the router runs with:
+The agent runs on Stream's hosted router. You need the
+[Stream CLI](https://getstream.io/cli/docs/install/), Go 1.25 or newer and Flutter. From this
+directory, pick or create the Stream app the agent runs in, and write its API key and secret to
+`.env`. Git ignores `.env` and the `.stream/` that `getstream init` writes.
 
 ```bash
-flutter run --dart-define=STREAM_API_KEY=<the router's STREAM_API_KEY>
+cd examples/flutter_demo
+getstream init              # pick or create a Stream app
+getstream env --target web  # writes STREAM_API_KEY and STREAM_API_SECRET to .env
+set -a; source .env; set +a
+go run ./configure
+go run ./backend
+```
+
+`configure` stores the agent, its skill and its knowledge; run it again whenever this directory
+changes. The backend signs the device's Stream token with the secret, does not start without
+it, and listens on `:8099`. It has no sign-in: anyone who can reach its port can get a token for
+any user. Use a throwaway Stream app and a network you trust. Then run the app on a simulator or
+emulator, with the same key:
+
+```bash
+flutter run --dart-define=STREAM_API_KEY=<the STREAM_API_KEY in .env>
 ```
 
 The iOS simulator reaches your Mac's localhost, and the Android emulator reaches it as
-`10.0.2.2`, so it works as it stands. On a device, add `--dart-define=ROUTER_URL=...` and
-`--dart-define=BACKEND_URL=...` with your Mac's address on the network, for example
-`http://192.168.1.20:8080` and `http://192.168.1.20:8099`.
+`10.0.2.2`, so it works as it stands. On a device, add `--dart-define=BACKEND_URL=...` with your
+Mac's address on the network, for example `http://192.168.1.20:8099`.
+
+To run it on a router of your own, run the router from a checkout of
+[GetStream/Agents](https://github.com/GetStream/Agents) with `ROUTER_AUTH_MODE=noauth` and
+`DEVELOPMENT=true` in its `.env`, run `configure` and `backend` with
+`STREAM_ACCELERATION_URL=http://localhost:8080` and `STREAM_ACCELERATION_CUSTOMER_ID=examples`
+(and the router's `STREAM_API_SECRET` for the backend), and run the app with
+`--dart-define=ROUTER_URL=http://localhost:8080` and `--dart-define=CUSTOMER_ID=examples` beside
+the router's `STREAM_API_KEY`. On the Android emulator, `localhost` is the emulator itself, so
+use `http://10.0.2.2:8080` there, or run `adb reverse tcp:8080 tcp:8080` first.
 
 The app depends on `packages/stream_agents_voice` (and `stream_agents_ui`) by path, so a change to
 the SDK shows up in the app immediately without publishing it — with zero external AI or core UI

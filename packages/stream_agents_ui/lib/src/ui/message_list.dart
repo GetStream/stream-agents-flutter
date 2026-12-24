@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
@@ -77,7 +78,7 @@ class MessageList extends StatefulWidget {
     this.actions = const {MessageListAction.rate},
     this.footer,
     this.emptyContent,
-    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 16),
+    this.padding = const EdgeInsets.all(16),
     this.scrollController,
   });
 
@@ -173,7 +174,8 @@ class _MessageListState extends State<MessageList> {
 
   /// Cached built widgets for completed turns and unchanged messages so streaming tokens only
   /// rebuild the actively generating message.
-  final _turnCache = <String, ({AIMessage? user, List<AIMessage> replies, Widget widget})>{};
+  final _turnCache =
+      <String, ({AIMessage? user, List<AIMessage> replies, double gapBelow, Widget widget})>{};
   final _messageCache =
       <
         String,
@@ -365,12 +367,26 @@ class _MessageListState extends State<MessageList> {
         return;
       }
 
+      final turn = turnContext.findRenderObject()!;
+      final position = _scrollController.position;
+      final top = RenderAbstractViewport.of(turn).getOffsetToReveal(turn, 0).offset;
+      final target = (top - widget.padding.top).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if (!animate) {
+        position.jumpTo(target);
+        _scrollingTurnToTop = false;
+        return;
+      }
       unawaited(
-        Scrollable.ensureVisible(
-          turnContext,
-          duration: animate ? const Duration(milliseconds: 260) : Duration.zero,
-          curve: Curves.easeOutCubic,
-        ).whenComplete(() => _scrollingTurnToTop = false),
+        position
+            .animateTo(
+              target,
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+            )
+            .whenComplete(() => _scrollingTurnToTop = false),
       );
     });
   }
@@ -527,6 +543,7 @@ class _MessageListState extends State<MessageList> {
     required double minLatestHeight,
     required bool showThinkingIndicator,
     required Widget? footer,
+    double gapBelow = _turnGap,
     bool isAnswering = false,
   }) {
     final ctrl = widget.controller;
@@ -537,7 +554,8 @@ class _MessageListState extends State<MessageList> {
     Widget turnView({
       required double bottom,
       Widget Function(AIMessage reply)? replyView,
-      List<Widget> trailing = const [],
+      Widget? thinking,
+      Widget? footer,
     }) => KeyedSubtree(
       key: key,
       child: RepaintBoundary(
@@ -546,14 +564,21 @@ class _MessageListState extends State<MessageList> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
             children: [
-              if (turn.user case final userMsg?)
-                _cachedUserMessage(context, userMsg, isPending: turn.isPending),
-              for (final reply in turn.replies)
-                if (replyShows(reply, widget.ui))
-                  replyView?.call(reply) ?? _cachedAssistantMessage(context, reply, ctrl),
-              ...trailing,
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: _partGap,
+                children: [
+                  if (turn.user case final userMsg?)
+                    _cachedUserMessage(context, userMsg, isPending: turn.isPending),
+                  for (final reply in turn.replies)
+                    if (replyShows(reply, widget.ui))
+                      replyView?.call(reply) ?? _cachedAssistantMessage(context, reply, ctrl),
+                  ?thinking,
+                ],
+              ),
+              if (footer != null) _GapAbove(gap: _partGap, child: footer),
             ],
           ),
         ),
@@ -562,14 +587,18 @@ class _MessageListState extends State<MessageList> {
 
     if (!isLatest) {
       final cached = _turnCache[turn.id];
-      if (cached != null && cached.user == turn.user && listEquals(cached.replies, turn.replies)) {
+      if (cached != null &&
+          cached.user == turn.user &&
+          cached.gapBelow == gapBelow &&
+          listEquals(cached.replies, turn.replies)) {
         return cached.widget;
       }
 
-      final built = turnView(bottom: 20);
+      final built = turnView(bottom: gapBelow);
       _turnCache[turn.id] = (
         user: turn.user,
         replies: List<AIMessage>.of(turn.replies),
+        gapBelow: gapBelow,
         widget: built,
       );
       return built;
@@ -589,7 +618,8 @@ class _MessageListState extends State<MessageList> {
             _asksAgain(turn.user) &&
             reply == lastReply,
       ),
-      trailing: [if (showThinkingIndicator) const AITypingIndicatorView(), ?footer],
+      thinking: showThinkingIndicator ? const AITypingIndicatorView() : null,
+      footer: footer,
     );
 
     if (minLatestHeight > 0) {
@@ -710,7 +740,7 @@ class _MessageListState extends State<MessageList> {
               slivers: [
                 if (olderTurns.isNotEmpty)
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(padding.left, 0, padding.right, 0),
+                    padding: padding.copyWith(bottom: 0),
                     sliver: SliverList.builder(
                       itemCount: olderTurns.length,
                       itemBuilder: (context, reverseIndex) {
@@ -722,6 +752,10 @@ class _MessageListState extends State<MessageList> {
                           minLatestHeight: 0,
                           showThinkingIndicator: false,
                           footer: null,
+                          // The turn below keeps the top padding it had before older ones loaded.
+                          gapBelow: reverseIndex == 0
+                              ? math.max(0, _turnGap - padding.top)
+                              : _turnGap,
                         );
                       },
                     ),
@@ -801,6 +835,10 @@ class _MessageListState extends State<MessageList> {
   }
 }
 
+// The space between turns, and between the parts of one.
+const _turnGap = 24.0;
+const _partGap = 16.0;
+
 final class _TurnGroup {
   _TurnGroup({required this.id, required this.user, required this.replies, this.isPending = false});
 
@@ -808,6 +846,55 @@ final class _TurnGroup {
   final AIMessage? user;
   final List<AIMessage> replies;
   final bool isPending;
+}
+
+// Leaves [gap] above its child while the child has a height.
+class _GapAbove extends SingleChildRenderObjectWidget {
+  const _GapAbove({required this.gap, required Widget super.child});
+
+  final double gap;
+
+  @override
+  _RenderGapAbove createRenderObject(BuildContext context) => _RenderGapAbove(gap);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGapAbove renderObject) =>
+      renderObject.gap = gap;
+}
+
+class _RenderGapAbove extends RenderShiftedBox {
+  _RenderGapAbove(this._gap) : super(null);
+
+  double get gap => _gap;
+  double _gap;
+  set gap(double value) {
+    if (value == _gap) return;
+    _gap = value;
+    markNeedsLayout();
+  }
+
+  double _heightWith(double childHeight) => childHeight > 0 ? childHeight + _gap : 0;
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _heightWith(super.computeMinIntrinsicHeight(width));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _heightWith(super.computeMaxIntrinsicHeight(width));
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final size = child?.getDryLayout(constraints) ?? Size.zero;
+    return constraints.constrain(Size(size.width, _heightWith(size.height)));
+  }
+
+  @override
+  void performLayout() {
+    final child = this.child!..layout(constraints, parentUsesSize: true);
+    size = constraints.constrain(Size(child.size.width, _heightWith(child.size.height)));
+    (child.parentData! as BoxParentData).offset = Offset(0, size.height - child.size.height);
+  }
 }
 
 class _ScrollToEndButton extends StatelessWidget {

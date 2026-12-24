@@ -288,7 +288,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                     AITranslations.of(context).workingOn(workingStatus.skills),
                               )
                             : null,
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       ),
                     ),
                   ),

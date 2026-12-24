@@ -777,6 +777,8 @@ final class VoiceController extends ChangeNotifier {
         if (event.error case final error?) {
           _agentError = ReportedException(
             code: error.code,
+            type: error.type,
+            docUrl: error.docUrl,
             context: error.context,
             message: error.message,
           );

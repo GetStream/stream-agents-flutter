@@ -19,7 +19,7 @@ dependencies:
     sdk: flutter
   stream_agents_a2ui: any
   # The generative UI host the gallery shows surfaces in, and the Stream theme.
-  stream_agents_ui: any
+  stream_agents_ui: ^0.9.0
   stream_core_flutter: ^0.5.4
 
 flutter:

@@ -117,6 +117,7 @@ Row(
   ]);
   ```
 - `MessageComposer`'s `padding` is 16 on every side, after the Agent SDK design. It was `EdgeInsets.fromLTRB(12, 8, 12, 12)`: pass that to keep the old spacing.
+- Updated the default `padding` of `MessageList` and `AgentSessionView` from `EdgeInsets.fromLTRB(16, 12, 16, 16)` to `EdgeInsets.all(16)`.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
 - `AIAgentActivity.text` is no longer set to "Working on …": read `ThinkingStatusThinking.skills`,
@@ -369,6 +370,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - The person's messages follow the Agent SDK design: the brand's tint (`brand.shade100`, with text in `shade900`), 20 corners with a square bottom-end one, and `bodyDefault` text. The agent's replies are `bodyDefault`, with links in `textLink`.
 - The agent's reply follows the Agent SDK design. Its headings are closer in size: the first level is `headingSm`, the size of the reply's text, and the others `headingXs`, a step smaller, where they ran from 22 down to 13. Its paragraphs, headings, lists, code and tables are 12 apart (`spacing.sm`), with no space between the items of a list, and its bullets are `•`, `◦` and then `⁃` by depth, the item's text 24 in. The parts of a reply, such as its reasoning, tool calls and answer, are 16 apart (`spacing.md`), and the buttons under it 8.
 - `AIReplyActionsView` follows the Agent SDK design: small, secondary, ghost `StreamButton`s, 32 circles with 20 icons, 8 apart in a 48 row with 4 above and below. Their icons are the foreground of a secondary ghost button, `textPrimary` unless the app's `StreamButtonTheme` sets it, rather than `textTertiary`; `ConversationThemeData.messageActionColor` overrides it. Regenerate stays `textTertiary`. The row starts 6 before its leading edge, the button's inset around its icon, so the first icon lines up with the reply's text.
+- Updated the spacing between turns from 20 to 24, and between the messages of a turn from 12 to 16.
+- `MessageList` keeps its top padding above a new question taller than the list, and above the oldest message once older ones load.
+- `MessageList` leaves no space for a `footer` that shows nothing.
 - The spinners shown while connecting, reconnecting and loading older messages are `textSecondary`.
 - The button that scrolls to the end of the conversation is a bordered circle centred just above the composer, rather than a Material floating action button at the right.
 - The photos and files in a sent message take 16 corners, and files sit on a `backgroundElevation1` card with a `borderDefault` edge and a `captionEmphasis` name.

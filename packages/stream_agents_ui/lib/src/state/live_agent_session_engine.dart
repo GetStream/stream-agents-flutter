@@ -316,6 +316,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       ReportedException(
         code: error?.code ?? '',
         type: error?.type ?? '',
+        docUrl: error?.docUrl ?? '',
         context: '${event['context']}',
         message: error?.message ?? '',
       ),
