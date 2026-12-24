@@ -41,6 +41,12 @@ void main() {
         ..send({'type': 'responded', 'turn_id': 't1', 'text': 'Hi.'});
       await waitUntil(() => controller.messages.value.any((m) => m.text == 'Hi.'));
     });
+    addTearDown(() async {
+      await controller.close();
+      controller.dispose();
+      agents.close();
+      await router.close();
+    });
 
     await tester.pumpWidget(
       MaterialApp(
@@ -107,13 +113,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(below(), 0);
     expect(button, findsNothing);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(() async {
-      await controller.close();
-      controller.dispose();
-      agents.close();
-      await router.close();
-    });
   });
 }
