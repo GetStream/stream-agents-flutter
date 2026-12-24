@@ -12,7 +12,8 @@ final class AgentSessionSnapshot {
   const AgentSessionSnapshot({
     required this.status,
     required this.messages,
-    required this.isOpening,
+    this.connection = const SessionConnectionReady(),
+    @Deprecated('Use connection instead.') this.isOpening = false,
     required this.isConnected,
     required this.isReconnecting,
     required this.canSend,
@@ -37,6 +38,8 @@ final class AgentSessionSnapshot {
         activity: controller.activity.value,
         hasOlderMessages: controller.hasOlderMessages.value,
         isLoadingOlderMessages: controller.isLoadingOlderMessages.value,
+        connection: controller.connection.value,
+        // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         isOpening: controller.isOpening.value,
         isConnected: controller.isConnected.value,
         isReconnecting: controller.isReconnecting.value,
@@ -67,7 +70,11 @@ final class AgentSessionSnapshot {
   /// Whether older messages are currently being loaded.
   final bool isLoadingOlderMessages;
 
+  /// Where opening the session is ([AgentSessionController.connection]).
+  final SessionConnectionState connection;
+
   /// Whether the session or its channel history is currently opening.
+  @Deprecated('Use connection instead.')
   final bool isOpening;
 
   /// Whether the underlying session socket is connected.
@@ -110,6 +117,8 @@ final class AgentSessionSnapshot {
           other.activity == activity &&
           other.hasOlderMessages == hasOlderMessages &&
           other.isLoadingOlderMessages == isLoadingOlderMessages &&
+          other.connection == connection &&
+          // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.isOpening == isOpening &&
           other.isConnected == isConnected &&
           other.isReconnecting == isReconnecting &&
@@ -129,6 +138,8 @@ final class AgentSessionSnapshot {
     activity,
     hasOlderMessages,
     isLoadingOlderMessages,
+    connection,
+    // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     isOpening,
     isConnected,
     isReconnecting,

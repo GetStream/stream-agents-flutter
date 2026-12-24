@@ -119,7 +119,10 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
         appBar: AppBar(title: const Text('Opening Session')),
         body: PreviewControllerHost<AgentSessionController, String>(
           config: 'connecting',
-          create: (_) => AgentSessionController.preview(isOpening: true, isConnected: false),
+          create: (_) => AgentSessionController.preview(
+            connection: const SessionConnectionConnecting(),
+            isConnected: false,
+          ),
           builder: (context, controller) => AgentSessionView(controller: controller),
         ),
       ),
@@ -132,13 +135,19 @@ WidgetbookComponent _buildChatViewComponent() => WidgetbookComponent(
           appBar: AppBar(title: const Text('Offline Session')),
           body: PreviewControllerHost<AgentSessionController, bool>(
             config: offline,
-            create: (isOff) => AgentSessionController.preview(
-              isConnected: false,
-              isOffline: isOff,
-              error: isOff
+            create: (isOff) {
+              final AgentsException failure = isOff
                   ? const TransportException('Network unreachable')
-                  : const RouterException(502, 'Upstream gateway timed out', requestId: 'req_404'),
-            ),
+                  : const RouterException(502, 'Upstream gateway timed out', requestId: 'req_404');
+              return AgentSessionController.preview(
+                isConnected: false,
+                connection: SessionConnectionFailed(
+                  message: failure.message,
+                  cause: failure,
+                  isOffline: isOff,
+                ),
+              );
+            },
             builder: (context, controller) => AgentSessionView(controller: controller),
           ),
         );
@@ -352,6 +361,7 @@ WidgetbookComponent _buildHeadlessBuildersComponent() => WidgetbookComponent(
                       ),
                       Text('status: ${snapshot.status.name}'),
                       Text('messages: ${snapshot.messages.length}'),
+                      Text('connection: ${snapshot.connection}'),
                       Text('isConnected: ${snapshot.isConnected} · canSend: ${snapshot.canSend}'),
                       Text('activeToolCalls: ${snapshot.activeToolCalls.length}'),
                     ],

@@ -194,7 +194,7 @@ class _MessageListState extends State<MessageList> {
     ctrl.messages,
     ctrl.pendingMessage,
     ctrl.status,
-    ctrl.isOpening,
+    ctrl.connection,
     ctrl.isLoadingOlderMessages,
   ]);
 

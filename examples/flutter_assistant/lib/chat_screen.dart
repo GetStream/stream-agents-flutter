@@ -199,7 +199,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       };
 
   // A conversation from the list whose session is not open yet, or could not be opened.
-  bool get _isOpeningExisting => widget.sessionId != null && _chat.controller.session == null;
+  bool get _isOpeningExisting =>
+      widget.sessionId != null && _chat.controller.connection.value is! SessionConnectionReady;
 
   VoidCallback? _retryAction(AgentSessionSnapshot snapshot) {
     if (snapshot.status == AIConversationStatus.error && _chat.controller.canRetry) {
@@ -231,7 +232,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       builder: (context, snapshot, _) {
         final activity = snapshot.activity;
         final showInitialLoader =
-            snapshot.isOpening &&
+            snapshot.connection is SessionConnectionConnecting &&
             snapshot.messages.isEmpty &&
             snapshot.pendingMessage == null &&
             _isOpeningExisting;
