@@ -204,6 +204,7 @@ class AssistantMessageItem extends StatelessWidget {
               generatedUI
             else if (message.text.isNotEmpty)
               StreamingMessageView(
+                key: StreamedReplyKey(message.id),
                 text: message.text,
                 expectMoreText: message.isGenerating,
                 onTapLink: _handleLink,
