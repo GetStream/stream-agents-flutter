@@ -209,7 +209,7 @@ class _LocalNetworkState extends State<_LocalNetwork> {
   /// Whether the router or the backend is on the local network: a private address, or a
   /// `.local` name. The phone's own localhost and a hosted router need no asking.
   static bool get _onLocalNetwork =>
-      [Assistant.routerUrl, Assistant.backendUrl].any((url) => isLocalNetwork(url.host));
+      [?Assistant.routerUrl, Assistant.backendUrl].any((url) => isLocalNetwork(url.host));
 
   late final Future<bool> _allowed = !Platform.isAndroid || !_onLocalNetwork
       ? Future.value(true)
@@ -255,7 +255,7 @@ class _NoKey extends StatelessWidget {
       child: Notice(
         icon: context.streamIcons.lock,
         title: 'No Stream key yet',
-        message: "Run with --dart-define=STREAM_API_KEY=<the router's STREAM_API_KEY>.",
+        message: "Run with --dart-define=STREAM_API_KEY=<your Stream app's API key>.",
       ),
     ),
   );

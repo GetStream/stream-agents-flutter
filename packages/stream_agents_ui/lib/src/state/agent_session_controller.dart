@@ -1214,6 +1214,7 @@ final class AgentSessionController extends ChangeNotifier {
       _agentFailure = ReportedException(
         code: error?.code ?? '',
         type: error?.type ?? '',
+        docUrl: error?.docUrl ?? '',
         context: '${event['context']}',
         message: error?.message ?? '',
       );

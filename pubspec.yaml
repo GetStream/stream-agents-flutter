@@ -21,7 +21,9 @@ workspace:
 
 dev_dependencies:
   melos: ^8.1.0
-  # Parses package pubspec.yaml files in tool/check_boundaries.dart.
+  # Used by tool/generate_version.dart.
+  path: ^1.9.0
+  # Parses package pubspec.yaml files in tool/check_boundaries.dart and tool/generate_version.dart.
   yaml: ^3.1.3
 
 melos:
@@ -41,7 +43,15 @@ melos:
         stream_agents_core: ^0.9.0
         stream_agents_ui: ^0.9.0
 
+      hooks:
+        # Syncs lib/src/version.dart with the version in stream_agents_core's pubspec.
+        post: melos run version:update
+
   scripts:
+    version:update:
+      run: dart tool/generate_version.dart
+      description: Updates packages/stream_agents_core/lib/src/version.dart from its pubspec.yaml version.
+
     postclean:
       run: melos run clean:flutter --no-select
       description: Runs "flutter clean" in all Flutter packages
