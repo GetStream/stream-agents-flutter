@@ -10,6 +10,8 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 
 import 'message_composer_controller.dart';
 import 'session_connection_state.dart';
+import 'thinking_status.dart';
+import 'thinking_status_notifier.dart';
 
 typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback? onDispose});
 
@@ -114,7 +116,8 @@ final class AgentSessionController extends ChangeNotifier {
   /// locally without touching any backend, router, or WebSocket.
   ///
   /// [connection] defaults to connecting when [isOpening] is true, failed with [error] when it is
-  /// set, and ready otherwise.
+  /// set, and ready otherwise. An `activity` gives its label and skills to a [status] of
+  /// `ThinkingStatusThinking()` that has none of its own.
   AgentSessionController.preview({
     List<AIMessage> messages = const [],
     Future<String> Function(String text)? onSend,
@@ -124,8 +127,9 @@ final class AgentSessionController extends ChangeNotifier {
     bool isReconnecting = false,
     bool isOffline = false,
     AgentsException? error,
+    @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
     AIAgentActivity? activity,
-    AIConversationStatus status = AIConversationStatus.ready,
+    ThinkingStatus status = const ThinkingStatusIdle(),
     List<AIToolCallPart> activeToolCalls = const [],
     List<ToolApprovalRequest> pendingApprovals = const [],
     MessageComposerController? composer,
@@ -165,7 +169,9 @@ final class AgentSessionController extends ChangeNotifier {
     _isOpening = ValueNotifier<bool>(state is SessionConnectionConnecting);
     _connection = ValueNotifier<SessionConnectionState>(state);
     _messages.value = List<AIMessage>.unmodifiable(_previewMessages);
-    _status.value = status;
+    _status.value = status == const ThinkingStatusThinking()
+        ? _thinkingFrom(activity) ?? status
+        : status;
     _activity.value = activity;
     _isConnected.value = isConnected;
     _isReconnecting.value = isReconnecting;
@@ -179,7 +185,7 @@ final class AgentSessionController extends ChangeNotifier {
       }
     }
     _toolCallStartTimes.value = Map<String, DateTime>.unmodifiable(_startTimesByCallId);
-    _composer.setGenerating(status.isAnswering);
+    _composer.setGenerating(status.isBusy);
   }
 
   final StreamAgents? _agents;
@@ -204,7 +210,7 @@ final class AgentSessionController extends ChangeNotifier {
   late final ValueNotifier<SessionConnectionState> _connection;
   final _messages = ValueNotifier<List<AIMessage>>(const []);
   final _pendingMessage = ValueNotifier<AIPendingMessage?>(null);
-  final _status = ValueNotifier<AIConversationStatus>(AIConversationStatus.ready);
+  final _status = ThinkingStatusNotifier();
   final _activity = ValueNotifier<AIAgentActivity?>(null);
   final _hasOlderMessages = ValueNotifier<bool>(false);
   final _isLoadingOlderMessages = ValueNotifier<bool>(false);
@@ -280,10 +286,14 @@ final class AgentSessionController extends ChangeNotifier {
   /// Optimistic user message currently being submitted, or `null`.
   ValueListenable<AIPendingMessage?> get pendingMessage => _pendingMessage;
 
-  /// High-level conversation status (`ready`, `submitted`, `streaming`, `error`).
-  ValueListenable<AIConversationStatus> get status => _status;
+  /// What the agent is doing about the latest question.
+  ///
+  /// Idle, thinking, streaming its reply, or the error a question, the agent's answer or older
+  /// messages ran into.
+  ValueListenable<ThinkingStatus> get status => _status;
 
   /// Live activity reported by the agent while answering a turn, or `null`.
+  @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
   ValueListenable<AIAgentActivity?> get activity => _activity;
 
   /// Whether older messages are available to load via [loadOlderMessages].
@@ -760,7 +770,7 @@ final class AgentSessionController extends ChangeNotifier {
     } else if (shown.canRetryAuthorization(userId: currentUserId)) {
       // The button stays while the session opens and the agent answers, so a second tap would ask
       // twice.
-      if (_askingAgainToSignIn || _status.value.isAnswering) return;
+      if (_askingAgainToSignIn || _status.value.isBusy) return;
       _askingAgainToSignIn = true;
       try {
         await createResponse('Please try connecting ${_connectorName(authorization)} again.');
@@ -819,6 +829,7 @@ final class AgentSessionController extends ChangeNotifier {
     _sendError = null;
     _unreadablePhotos = const [];
     _agentFailure = null;
+    _loadOlderError = null;
     _lastRequest = request;
 
     final pendingId = 'pending-${++_nextLocalId}';
@@ -887,6 +898,7 @@ final class AgentSessionController extends ChangeNotifier {
   Future<void> _performPreviewSend(AIRequestContext request) async {
     _sendError = null;
     _agentFailure = null;
+    _loadOlderError = null;
     _lastRequest = request;
     _batchUpdate(() => _set(_pendingMessage, null));
 
@@ -1404,25 +1416,43 @@ final class AgentSessionController extends ChangeNotifier {
           _ => null,
         };
 
-  AIConversationStatus _computeStatus() {
+  static ThinkingStatusThinking? _thinkingFrom(AIAgentActivity? activity) => switch (activity) {
+    AIAgentActivity(:final state, :final text, :final skills)
+        when state != AIAgentActivityState.error =>
+      ThinkingStatusThinking(
+        label: text,
+        skills: skills,
+        isWorking: state == AIAgentActivityState.checkingExternalSources,
+      ),
+    _ => null,
+  };
+
+  ThinkingStatus _computeStatus() {
     final current = _messages.value;
     for (var i = current.length - 1; i >= 0; i--) {
       final m = current[i];
       if (m.role == MessageRole.assistant && m.isGenerating) {
-        return AIConversationStatus.streaming;
+        return const ThinkingStatusStreaming();
       }
     }
-    final act = _activity.value;
-    if ((_pendingMessage.value != null && _sendError == null) ||
-        _awaitingReply ||
-        act?.state == AIAgentActivityState.thinking ||
-        act?.state == AIAgentActivityState.checkingExternalSources) {
-      return AIConversationStatus.submitted;
+    if (_thinkingFrom(_activity.value) case final thinking?) return thinking;
+    if ((_pendingMessage.value != null && _sendError == null) || _awaitingReply) {
+      return const ThinkingStatusThinking();
     }
-    if (_sendError != null || _agentFailure != null) {
-      return AIConversationStatus.error;
+    if (_sendError case final error?) {
+      return ThinkingStatusError(
+        message: error.message,
+        cause: error,
+        canRetry: error is! UnreadablePhotosException,
+      );
     }
-    return AIConversationStatus.ready;
+    if (_agentFailure case final failure?) {
+      return ThinkingStatusError(message: failure.message, cause: failure, canRetry: false);
+    }
+    if (_loadOlderError case final error?) {
+      return ThinkingStatusError(message: error.message, cause: error);
+    }
+    return const ThinkingStatusIdle();
   }
 
   bool _applyDerivedState() {
@@ -1448,9 +1478,9 @@ final class AgentSessionController extends ChangeNotifier {
           !ended;
       offline = isOfflineError(mergedError);
     }
-    _composer.setGenerating(nextStatus.isAnswering);
+    _composer.setGenerating(nextStatus.isBusy);
     var changed = false;
-    if (_set(_status, nextStatus)) changed = true;
+    if (_setStatus(nextStatus)) changed = true;
     if (_set(_isOpening, _computeOpening())) changed = true;
     if (_set(_isConnected, connected)) changed = true;
     if (_set(_isReconnecting, reconnecting)) changed = true;
@@ -1522,7 +1552,7 @@ final class AgentSessionController extends ChangeNotifier {
         if (_set(_isConnected, false)) changed = true;
         if (_set(_isReconnecting, false)) changed = true;
         if (_set(_pendingMessage, null)) changed = true;
-        if (_set(_status, AIConversationStatus.ready)) changed = true;
+        if (_setStatus(const ThinkingStatusIdle())) changed = true;
         if (_setList(_pendingApprovals, const <ToolApprovalRequest>[])) changed = true;
         if (_setList(_activeToolCalls, const <AIToolCallPart>[])) changed = true;
         return changed;
@@ -1542,6 +1572,11 @@ final class AgentSessionController extends ChangeNotifier {
     } else {
       await session.detach().then<void>((_) {}, onError: (Object _) {});
     }
+  }
+
+  bool _setStatus(ThinkingStatus next) {
+    if (_disposed) return false;
+    return _status.update(next);
   }
 
   bool _set<T>(ValueNotifier<T> notifier, T next) {
