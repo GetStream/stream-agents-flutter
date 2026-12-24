@@ -1,0 +1,68 @@
+#!/bin/bash
+# Prints what changed in the files copied from GetStream/Agents since <base>, as far as a device can
+# see it. Run it after scripts/sync-spec.sh.
+# Usage: drift_report.sh <path to a GetStream/Agents clone> [base ref of this repo, default HEAD]
+set -euo pipefail
+agents="${1:?usage: drift_report.sh <agents clone> [base ref]}"
+base="${2:-HEAD}"
+agents="$(cd "$agents" && pwd)"
+cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+
+commit() { sed -n 's/^agents_commit=//p'; }
+from="$(git show "$base:spec/SOURCE" | commit)"
+to="$(commit < spec/SOURCE)"
+echo "Agents $from..$to"
+if [ "$from" = "$to" ]; then
+  echo "spec/SOURCE names the same commit as at $base: nothing to compare."
+  exit 0
+fi
+
+# Lines only in the old or only in the new version of a file, after a filter has read both.
+changed() {
+  local title="$1" file="$2" filter="$3" out
+  # A filter that reads nothing would report no change, so it is an error.
+  if [ -z "$("$filter" < "$file" || true)" ]; then
+    echo "$title: found none in $file, whose layout must have changed. Fix '$filter' in $0." >&2
+    exit 1
+  fi
+  out="$(diff <(git show "$base:$file" | "$filter" | sort -u) <("$filter" < "$file" | sort -u) |
+    sed -n 's/^</  removed/p; s/^>/  added  /p' || true)"
+  echo
+  echo "$title:"
+  echo "${out:-  none}"
+}
+
+frames() { grep -oE '"type":[[:space:]]*"[A-Za-z0-9_.]+"' | sed -E 's/.*"([^"]+)"$/\1/'; }
+phases() { grep -oE 'ToolCallPhase = "[a-z_]+"' | sed -E 's/.*"([^"]+)"$/tool_call.\1/'; }
+commands() {
+  awk '/^func \(s \*Server\) applyCommand\(/ {on = 1} on && /^}/ {on = 0} on' |
+    grep -E '^[[:space:]]*case "' | grep -oE '"[a-z_]+"' | tr -d '"'
+}
+operations() {
+  awk '
+    function flush() { if (id != "" && open) print id; id = ""; open = 0 }
+    /^    (get|put|post|patch|delete|head|options):/ || /^  [^ ]/ { flush() }
+    /^      operationId:/ { id = $2 }
+    /^      x-client-accessible: true/ { open = 1 }
+    END { flush() }'
+}
+
+changed "Frames the router sends" spec/router/sessionws.go frames
+changed "Tool call phases" spec/router/tool_call_state.go phases
+changed "Commands the router takes on the socket" spec/router/sessionws.go commands
+changed "Operations a device may call" spec/openapi.yaml operations
+
+echo
+echo "Copies and generated client:"
+git diff --stat "$base" -- spec packages/stream_agents_core/lib/src/generated \
+  examples/flutter_assistant/assets/UIComponents.json
+
+echo
+echo "Agents commits that touched the copied files:"
+sources=()
+while read -r _ path _; do sources+=("$path"); done < <(grep -E '^[0-9a-f]{40} ' spec/SOURCE)
+git -C "$agents" log --format='  %h %s' "$from..$to" -- "${sources[@]}"
+
+echo
+echo "Notes for the SDKs added or changed in Agents (read with git -C <clone> show $to:<path>):"
+git -C "$agents" diff --name-only --diff-filter=AM "$from" "$to" -- .claude/skills/sdk/notes | sed 's/^/  /'
