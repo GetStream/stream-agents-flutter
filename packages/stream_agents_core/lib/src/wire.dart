@@ -266,8 +266,8 @@ bool _wrongRegion(http.Response response) =>
 ///
 /// Every failure the router answers is `{"error": {"message", "type", "code", "doc_url"}}`.
 /// A proxy's page, an empty body or an older router's `{"error": "..."}` is not, so it keeps
-/// its own text as the message, or the status phrase when it has none, and leaves the type
-/// and code null rather than failing to read. The request id and the wait in
+/// its own text as the message, or the status phrase when it has none, and leaves the type,
+/// code and doc url null rather than failing to read. The request id and the wait in
 /// `Retry-After` are read either way, since a proxy may still pass them on.
 RouterException _refusalOf(http.Response response, String operation) {
   final requestId = _text(response.headers['x-request-id']);
@@ -280,6 +280,7 @@ RouterException _refusalOf(http.Response response, String operation) {
       operation: operation,
       type: _text(error['type']),
       code: _text(error['code']),
+      docUrl: _text(error['doc_url']),
       requestId: requestId,
       retryAfterSeconds: retryAfterSeconds,
     );

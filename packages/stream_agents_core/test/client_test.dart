@@ -459,6 +459,11 @@ void main() {
                 .having((e) => e.type, 'type', 'internal')
                 .having((e) => e.code, 'code', 'internal_error')
                 .having((e) => e.reason, 'reason', 'something went wrong')
+                .having(
+                  (e) => e.docUrl,
+                  'docUrl',
+                  'https://getstream.io/agents/docs/api/errors/#internal_error',
+                )
                 .having((e) => e.requestId, 'requestId', 'req-7f3a'),
           ),
         );
@@ -511,6 +516,7 @@ void main() {
                 .having((e) => e.reason, 'reason', '<html>try later</html>')
                 .having((e) => e.type, 'type', isNull)
                 .having((e) => e.code, 'code', isNull)
+                .having((e) => e.docUrl, 'docUrl', isNull)
                 .having((e) => e.requestId, 'requestId', 'req-edge')
                 .having((e) => e.retryAfterSeconds, 'retryAfterSeconds', 5),
           ),
