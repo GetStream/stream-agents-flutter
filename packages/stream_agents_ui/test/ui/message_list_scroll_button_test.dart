@@ -1,13 +1,21 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
 import '../support/fake_router.dart';
+
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==',
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -45,12 +53,31 @@ void main() {
     final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
     double below() => position.maxScrollExtent - position.pixels;
 
-    // The question scrolls to the top, which leaves room for its reply.
-    await tester.runAsync(() => controller.createResponse('Tell me a story'));
-    for (var i = 0; i < 30; i++) {
+    // The question scrolls to the top, which leaves room for its reply. It scrolls again once its
+    // photo is read and it's sent, while the first scroll still runs.
+    final photo = Completer<Uint8List>();
+    late Future<void> sent;
+    await tester.runAsync(() async {
+      sent = controller.createResponse(
+        'Tell me a story',
+        attachments: [
+          ComposerAttachment.fromLoader(name: 'fox.png', readBytes: () => photo.future),
+        ],
+      );
+    });
+    for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(milliseconds: 16));
       expect(button, findsNothing);
     }
+    await tester.runAsync(() {
+      photo.complete(_png);
+      return sent;
+    });
+    expect(position.isScrollingNotifier.value, isTrue);
+    do {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(button, findsNothing);
+    } while (position.isScrollingNotifier.value);
     expect(below(), 0);
 
     final story = 'Once upon a time there was a fox.\n\n' * 20;
@@ -64,11 +91,18 @@ void main() {
     expect(button, findsNothing);
 
     // The reply types itself out.
-    await tester.pump(const Duration(seconds: 5));
+    for (var i = 0; i < 1000 && below() <= 28; i++) {
+      expect(button, findsNothing);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
     await tester.pump();
     expect(below(), greaterThan(28));
     expect(button, findsOneWidget);
 
+    final typingSpeed = tester
+        .widget<StreamingMessageView>(find.byType(StreamingMessageView).last)
+        .typingSpeed;
+    await tester.pump(typingSpeed * story.length);
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(below(), 0);
