@@ -6,10 +6,14 @@ import 'package:stream_core_flutter/core.dart' show StreamNetworkImage, StreamTh
 import 'ai_translations.dart';
 import 'conversation_theme.dart';
 import 'message_attachments_theme.dart';
+import 'message_media/message_media_view.dart';
 import 'token_text_selection.dart';
 
-/// Displays a user message bubble aligned to the trailing edge, with automatic rendering for image,
-/// audio, video, and file attachments.
+/// A message the person sent, at the trailing edge: its images, then its other attachments, then
+/// its text in a bubble.
+///
+/// One image shows in its own shape. Several show as a stack of cards to swipe through, over a
+/// label that counts them.
 class UserMessageItem extends StatelessWidget {
   /// Creates an [UserMessageItem].
   const UserMessageItem({
@@ -26,14 +30,24 @@ class UserMessageItem extends StatelessWidget {
   /// Optional media and file attachments sent with the message.
   final List<MessageAttachment> attachments;
 
-  /// Whether the message is still being sent. See [MessageAttachmentsView.isPending].
+  /// Whether the message is still being sent: a photo with neither bytes nor a URL is then still
+  /// being read, and shows a photo placeholder rather than a broken image.
   final bool isPending;
 
-  /// Optional tap handler for attachments.
+  /// Optional tap handler for attachments. A tap on a stack of images gives the one in front.
   final ValueChanged<MessageAttachment>? onAttachmentTap;
 
   @override
   Widget build(BuildContext context) {
+    final images = [
+      for (final attachment in attachments)
+        if (attachment.kind == MessageAttachmentKind.image) attachment,
+    ];
+    final files = [
+      for (final attachment in attachments)
+        if (attachment.kind != MessageAttachmentKind.image) attachment,
+    ];
+    final hasText = text.trim().isNotEmpty;
     final theme = ConversationTheme.of(context);
     final colors = context.streamColorScheme;
     final spacing = context.streamSpacing;
@@ -52,13 +66,22 @@ class UserMessageItem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           spacing: 8,
           children: [
-            if (attachments.isNotEmpty)
-              MessageAttachmentsView(
-                attachments: attachments,
-                isPending: isPending,
-                onAttachmentTap: onAttachmentTap,
+            if (images.isNotEmpty)
+              Padding(
+                // An image alone stands further from what follows than a stack, which has its
+                // label between them.
+                padding: EdgeInsets.only(
+                  bottom: images.length == 1 && (files.isNotEmpty || hasText) ? spacing.md : 0,
+                ),
+                child: MessageMediaView(
+                  images: images,
+                  isPending: isPending,
+                  onImageTap: onAttachmentTap,
+                ),
               ),
-            if (text.trim().isNotEmpty)
+            if (files.isNotEmpty)
+              MessageAttachmentsView(attachments: files, onAttachmentTap: onAttachmentTap),
+            if (hasText)
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: bubbleColor,
@@ -83,19 +106,10 @@ class UserMessageItem extends StatelessWidget {
 /// Renders a list of [MessageAttachment] items (images, audio, video, and file chips).
 class MessageAttachmentsView extends StatelessWidget {
   /// Creates an [MessageAttachmentsView].
-  const MessageAttachmentsView({
-    super.key,
-    required this.attachments,
-    this.isPending = false,
-    this.onAttachmentTap,
-  });
+  const MessageAttachmentsView({super.key, required this.attachments, this.onAttachmentTap});
 
   /// Attachments to render.
   final List<MessageAttachment> attachments;
-
-  /// Whether the message is still being sent: a photo with neither bytes nor a URL is then still
-  /// being read, and shows a photo placeholder rather than a broken image.
-  final bool isPending;
 
   /// Optional tap callback for attachments.
   final ValueChanged<MessageAttachment>? onAttachmentTap;
@@ -151,7 +165,7 @@ class MessageAttachmentsView extends StatelessWidget {
           errorBuilder: (_, _, _) => _brokenImage(style),
         );
       } else {
-        image = isPending ? _photoTile(style, context.streamIcons.image) : _brokenImage(style);
+        image = _brokenImage(style);
       }
 
       return GestureDetector(

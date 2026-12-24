@@ -259,6 +259,23 @@ abstract class AITranslations {
   /// What an attachment without a name is called.
   String get attachment;
 
+  /// How many images a message has, under the stack that shows them. A screen reader reads it too,
+  /// until the stack is first touched or moved.
+  String imageCount(int count);
+
+  /// Which of a message's [count] images is in front of their stack, under it. [index] starts at 1.
+  String imagePosition(int index, int count);
+
+  /// What a screen reader reads for the image in front of a message's stack of [count]. [index]
+  /// starts at 1.
+  String imageLabel(int index, int count);
+
+  /// What brings the next image to the front of a message's stack, for a screen reader.
+  String get nextImage;
+
+  /// What brings the previous image back to the front of a message's stack, for a screen reader.
+  String get previousImage;
+
   /// That the photos in [names] could not be read, so the message was not sent.
   String photosNotRead(List<String> names);
 }
@@ -472,6 +489,21 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get attachment => 'Attachment';
+
+  @override
+  String imageCount(int count) => count == 1 ? '1 image' : '$count images';
+
+  @override
+  String imagePosition(int index, int count) => '$index of $count';
+
+  @override
+  String imageLabel(int index, int count) => 'Image $index of $count';
+
+  @override
+  String get nextImage => 'Next image';
+
+  @override
+  String get previousImage => 'Previous image';
 
   @override
   String photosNotRead(List<String> names) =>

@@ -5,7 +5,7 @@ import 'ai_theme.dart';
 
 part 'message_attachments_theme.g.theme.dart';
 
-/// Overrides the [MessageAttachmentsView] theme for the widgets below it.
+/// Overrides the theme of a message's photos and files for the widgets below it.
 ///
 /// What it sets is laid over [AITheme.messageAttachmentsTheme].
 ///
@@ -32,8 +32,8 @@ class MessageAttachmentsTheme extends InheritedTheme {
   bool updateShouldNotify(MessageAttachmentsTheme oldWidget) => data != oldWidget.data;
 }
 
-/// Colors and text style of the photos and files in a sent message, [MessageAttachmentsView],
-/// set through [AITheme.messageAttachmentsTheme] or a [MessageAttachmentsTheme].
+/// Colors and text styles of the photos and files in a message, set through
+/// [AITheme.messageAttachmentsTheme] or a [MessageAttachmentsTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token the Agent SDK design
 /// uses for it, from the ambient `StreamTheme`.
@@ -47,6 +47,7 @@ class MessageAttachmentsThemeData with _$MessageAttachmentsThemeData {
     this.borderColor,
     this.iconColor,
     this.nameStyle,
+    this.imageCountStyle,
   });
 
   /// What shows while a photo loads or when it cannot be shown. Defaults to
@@ -64,6 +65,10 @@ class MessageAttachmentsThemeData with _$MessageAttachmentsThemeData {
 
   /// A file's name. Laid over `captionEmphasis` in `textPrimary`.
   final TextStyle? nameStyle;
+
+  /// The label under a stack of images, such as "4 images", and the color of its icon. Laid over
+  /// `metadataEmphasis` in `textSecondary`.
+  final TextStyle? imageCountStyle;
 
   /// Linearly interpolates between two message attachments themes.
   static MessageAttachmentsThemeData? lerp(

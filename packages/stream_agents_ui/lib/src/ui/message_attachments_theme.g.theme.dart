@@ -39,6 +39,7 @@ mixin _$MessageAttachmentsThemeData {
       borderColor: Color.lerp(a.borderColor, b.borderColor, t),
       iconColor: Color.lerp(a.iconColor, b.iconColor, t),
       nameStyle: TextStyle.lerp(a.nameStyle, b.nameStyle, t),
+      imageCountStyle: TextStyle.lerp(a.imageCountStyle, b.imageCountStyle, t),
     );
   }
 
@@ -48,6 +49,7 @@ mixin _$MessageAttachmentsThemeData {
     Color? borderColor,
     Color? iconColor,
     TextStyle? nameStyle,
+    TextStyle? imageCountStyle,
   }) {
     final _this = (this as MessageAttachmentsThemeData);
 
@@ -58,6 +60,7 @@ mixin _$MessageAttachmentsThemeData {
       borderColor: borderColor ?? _this.borderColor,
       iconColor: iconColor ?? _this.iconColor,
       nameStyle: nameStyle ?? _this.nameStyle,
+      imageCountStyle: imageCountStyle ?? _this.imageCountStyle,
     );
   }
 
@@ -78,6 +81,9 @@ mixin _$MessageAttachmentsThemeData {
       borderColor: other.borderColor,
       iconColor: other.iconColor,
       nameStyle: _this.nameStyle?.merge(other.nameStyle) ?? other.nameStyle,
+      imageCountStyle:
+          _this.imageCountStyle?.merge(other.imageCountStyle) ??
+          other.imageCountStyle,
     );
   }
 
@@ -98,7 +104,8 @@ mixin _$MessageAttachmentsThemeData {
         _other.backgroundColor == _this.backgroundColor &&
         _other.borderColor == _this.borderColor &&
         _other.iconColor == _this.iconColor &&
-        _other.nameStyle == _this.nameStyle;
+        _other.nameStyle == _this.nameStyle &&
+        _other.imageCountStyle == _this.imageCountStyle;
   }
 
   @override
@@ -112,6 +119,7 @@ mixin _$MessageAttachmentsThemeData {
       _this.borderColor,
       _this.iconColor,
       _this.nameStyle,
+      _this.imageCountStyle,
     );
   }
 }

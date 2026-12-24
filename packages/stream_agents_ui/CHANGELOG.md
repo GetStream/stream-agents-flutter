@@ -221,8 +221,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AIMarkdownImageLoading` (`never`, the default, `hosts`, `custom`; HTTPS only) and an
   `imageLoading` parameter on `AgentSessionView`, `MessageList`, `AssistantMessageItem`,
   `StreamingMessageView` and `AIMarkdownBody`.
-- `UserMessageItem.isPending` and `MessageAttachmentsView.isPending`: while the message is still
-  being sent, a photo with nothing to show yet shows a photo placeholder rather than a broken image.
+- `UserMessageItem.isPending`: while the message is still being sent, a photo with nothing to show
+  yet shows a photo placeholder rather than a broken image.
 - `AgentSessionView.composerTrailingBuilder`, which builds a widget in the default composer's field from `MessageComposerTrailingProps`, in the send button's place whenever neither the send nor the stop button shows.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
@@ -253,6 +253,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionController.fromSession`, which follows a session that is already open, failing to open if it has stopped, and detaches it on `close` and `dispose` unless `closeOnDispose` is `true`.
 - `AgentSessionController.createResponse`, `interrupt` and `connectTool(toolCallId, url)`, the names for asking the agent, stopping its reply and signing in for a connector's tool call. `createResponse` takes what `send` took, `uiAction` included. `connectTool` opens the page only while the call waits for the sign-in.
 - `AgentSessionController.retryToolAuthorization`, which opens a connector's sign-in page again while its call still waits for it, and once the sign-in expired or failed asks the agent to start a new one, with a question sent as the person's, such as "Please try connecting Gmail again." It asks nothing while an earlier one is on its way or the agent answers, so a second tap doesn't ask twice.
+- `AITranslations.imageCount`, `imagePosition`, `imageLabel`, `nextImage` and `previousImage`: the
+  texts of a stack of sent images, on screen and for a screen reader.
+- `MessageAttachmentsThemeData.imageCountStyle`: the label under that stack.
 
 🔄 Changed
 
@@ -286,7 +289,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageList` leaves no space for a `footer` that shows nothing.
 - The spinners are `textSecondary`.
 - The button that scrolls to the end of the conversation is a bordered circle centred on the composer's top edge, rather than a Material floating action button at the right.
-- The photos and files in a sent message take 16 corners, and files sit on a `backgroundElevation1` card with a `borderDefault` edge and a `captionEmphasis` name.
+- Updated the images in a sent message from 140 square tiles to one image in its own shape, or several as a stack of cards to swipe through, where a tap gives `onAttachmentTap` the image in front. They come before the message's other attachments.
+- The files in a sent message and the photos and files in a reply take 16 corners, and files sit on a `backgroundElevation1` card with a `borderDefault` edge and a `captionEmphasis` name.
 - `ToolApprovalCard` and `ToolAuthorizationCard` follow the Agent SDK design: a raised `backgroundElevation1` card with the elevation-1 shadow and a 12 corner, a `captionEmphasis` title and `metadataDefault` message.
 - Tool calls follow the Agent SDK design: they sit on a raised `backgroundElevation1` surface with the elevation-1 shadow, their titles are `captionDefault`, their outcomes and durations `textSecondary`, and a call waiting for approval or sign-in is `accentPrimary` rather than `accentWarning`.
 - Reasoning follows the Agent SDK design: its text is `captionDefault` in `textSecondary`, its links `textLink`, and while the model thinks the header shimmers, and the rule beside the open reasoning shows, in `textPrimary` rather than `accentPrimary`. Its header lines up with the reply: the set's filled sparkle, a `captionEmphasis` title and a `textTertiary` chevron, 8 apart, and the indent and the rule show only beside the open reasoning.
