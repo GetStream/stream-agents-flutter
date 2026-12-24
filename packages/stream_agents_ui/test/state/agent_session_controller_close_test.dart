@@ -111,6 +111,43 @@ void main() {
     expect(_closeCommands(router), hasLength(1));
   });
 
+  test('close from what listens to the close waits until the session is released', () async {
+    final (router: _, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    addTearDown(controller.dispose);
+    final session = await controller.open();
+    Future<bool>? connected;
+    controller.addListener(
+      () => connected ??= controller.close().then((_) => session.isConnected.value),
+    );
+
+    await controller.close();
+
+    expect(await connected, isFalse);
+  });
+
+  test('close from what goes before a dispose waits until the session is released', () async {
+    final (:router, :agents) = await _startRouter();
+    final controller = AgentSessionController.create(createSession: agents.chat);
+    final session = await controller.open();
+    late final Future<bool> connected;
+    late final bool connectedBefore;
+    controller.attachLifecycleHooks(
+      onBeforeClose: () async {
+        connected = controller.close().then((_) => session.isConnected.value);
+        // Long enough for a close that doesn't wait for this to release the session.
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        connectedBefore = session.isConnected.value;
+      },
+    );
+
+    controller.dispose();
+    await controller.close();
+
+    expect((connectedBefore, await connected), (true, false));
+    expect(_closeCommands(router), hasLength(1));
+  });
+
   test('close from what listens to the status leaves nothing reconnecting', () async {
     final (:router, :agents) = await _startRouter();
     final controller = AgentSessionController.create(createSession: agents.chat);

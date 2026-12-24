@@ -418,10 +418,14 @@ final class AgentSessionController extends ChangeNotifier {
   /// Closes the conversation, and ends or detaches the session as `closeOnDispose` says.
   ///
   /// The conversation stops changing at once.
-  Future<void> close() {
-    // [_closing] isn't set yet when a listener told of the close calls this.
-    if (_closed) return _closing ?? Future<void>.value();
-    return _closing = _doClose();
+  Future<void> close() => _closing ?? _startClosing();
+
+  // Sets [_closing] first, as a listener told of the close may call [close].
+  Future<void> _startClosing({List<_LifecycleHook> extraHooks = const []}) {
+    final closing = Completer<void>();
+    _closing = closing.future;
+    closing.complete(_doClose(extraHooks: extraHooks));
+    return closing.future;
   }
 
   Future<void>? _closing;
@@ -458,7 +462,7 @@ final class AgentSessionController extends ChangeNotifier {
         ..dispose();
     } finally {
       if (!_closed) {
-        unawaited(_closing = _doClose(extraHooks: hooks));
+        unawaited(_startClosing(extraHooks: hooks));
       }
       super.dispose();
     }
@@ -603,6 +607,8 @@ extension AgentSessionControllerInternal on AgentSessionController {
   }
 
   /// Registers optional [onBeforeClose] and [onDispose] hooks on this session controller.
+  ///
+  /// [onBeforeClose] must not wait for [AgentSessionController.close], which waits for it.
   VoidCallback attachLifecycleHooks({
     Future<void> Function()? onBeforeClose,
     VoidCallback? onDispose,
