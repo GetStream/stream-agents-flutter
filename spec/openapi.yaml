@@ -1557,12 +1557,18 @@ components:
       properties:
         name:
           type: string
+        previous:
+          $ref: '#/components/schemas/ConnectionToolVersion'
+          description: 'For tool_edit_taken, the tool as it was pinned before the edit. It is absent if the router did not keep the old text of the tool. It is also absent if the description and the input schema of the old or the new version together are longer than 64 KiB: then the record keeps the digests and no text. For (instructions), description is the text of the instructions.'
         previous_schema_digest:
           description: The digest at which the tool was pinned before. It is absent if the tool had no pin for the current grant of the connection.
           type: string
         schema_digest:
           description: The digest at which the tool is pinned now.
           type: string
+        taken:
+          $ref: '#/components/schemas/ConnectionToolVersion'
+          description: 'For tool_edit_taken, the tool as the provider listed it. The router pinned this version. It is absent if the description and the input schema of the old or the new version together are longer than 64 KiB: then the record keeps the digests and no text. For (instructions), description is the text of the instructions.'
       required:
         - name
         - schema_digest
@@ -3092,6 +3098,24 @@ components:
         - state
         - user_message_id
       type: object
+    ConfirmConsentCommand:
+      description: Confirms a consent whose browser went back to the return_url with the status awaiting_confirmation. Only the user of the session can confirm it.
+      properties:
+        authorization_id:
+          description: The authorization_id in the query of the return_url.
+          type: string
+        confirmation_code:
+          description: The confirmation_code in the query of the return_url.
+          type: string
+        type:
+          enum:
+            - confirm_consent
+          type: string
+      required:
+        - type
+        - authorization_id
+        - confirmation_code
+      type: object
     ConnectChannelRequest:
       description: The credentials of a phone line of the app.
       properties:
@@ -3265,6 +3289,31 @@ components:
           type: string
       required:
         - text
+        - digest
+      type: object
+    ConnectionInstructionsChange:
+      description: 'The instructions of an MCP server after the server changed them: the version that is pinned and the version that the server sends now.'
+      properties:
+        listed:
+          $ref: '#/components/schemas/ConnectionInstructionsVersion'
+          description: The instructions that the server sends now. POST .../tools/approve pins this version.
+        pinned:
+          $ref: '#/components/schemas/ConnectionInstructionsVersion'
+          description: The instructions as they were when they were pinned.
+      required:
+        - pinned
+        - listed
+      type: object
+    ConnectionInstructionsVersion:
+      description: 'One version of the instructions of an MCP server: its text and its digest.'
+      properties:
+        digest:
+          description: The digest of the instructions.
+          type: string
+        text:
+          description: The text of the instructions. It is absent in pinned if the router did not keep the old text.
+          type: string
+      required:
         - digest
       type: object
     ConnectionInvocation:
@@ -3491,6 +3540,39 @@ components:
         - name
         - schema_digest
       type: object
+    ConnectionToolChange:
+      description: 'A tool that the provider changed: the version that is pinned and the version that the provider lists now.'
+      properties:
+        listed:
+          $ref: '#/components/schemas/ConnectionToolVersion'
+          description: The tool as the provider lists it now. POST .../tools/approve pins this version.
+        name:
+          description: The name of the tool, as in changed_tools.
+          type: string
+        pinned:
+          $ref: '#/components/schemas/ConnectionToolVersion'
+          description: The tool as it was when it was pinned.
+      required:
+        - name
+        - pinned
+        - listed
+      type: object
+    ConnectionToolVersion:
+      description: 'One version of a tool: its description, its input schema and the digest of its definition.'
+      properties:
+        description:
+          description: The description of the tool. It is absent in pinned if the router did not keep the old text of the tool.
+          type: string
+        input_schema:
+          additionalProperties: {}
+          description: The JSON Schema of the arguments. It is absent if the tool has no input schema, and in pinned if the router did not keep the old text of the tool.
+          type: object
+        schema_digest:
+          description: The SHA-256 digest of the tool definition.
+          type: string
+      required:
+        - schema_digest
+      type: object
     ConnectionTools:
       description: The tools of a connection, from the last validate that listed them.
       properties:
@@ -3565,6 +3647,9 @@ components:
         error:
           description: The reason for a status other than connected, for a person to read.
           type: string
+        instructions_change:
+          $ref: '#/components/schemas/ConnectionInstructionsChange'
+          description: The pinned version and the listed version of the server instructions. This field is present only if changed_tools has the name (instructions). It is not in last_validation.
         missing_scopes:
           description: The scopes that the checked tools need and that the grant does not have, sorted. Only with needs_scopes.
           items:
@@ -3573,6 +3658,12 @@ components:
           type: array
         status:
           $ref: '#/components/schemas/ConnectionValidationStatus'
+        tool_changes:
+          description: 'The pinned version and the listed version of each tool in changed_tools, sorted by name. The server instructions are not in this list: they are in instructions_change. This field is present only with needs_reapproval. It is not in last_validation. The digest of a tool of an HTTP source also covers its method, path, read_only, accepted and flags, which this answer does not show. If the two versions show the same description and input schema but different digests, the change is in one of those.'
+          items:
+            $ref: '#/components/schemas/ConnectionToolChange'
+          nullable: true
+          type: array
         tools_digest:
           description: The digest of the tool list in GET .../tools. It is absent if the validate did not list the tools.
           type: string
@@ -3741,7 +3832,7 @@ components:
         - created_at
       type: object
     ConnectorAuditAction:
-      description: 'The action of a connector audit event. With grant_created, a consent or a save of credentials gave the connection a grant. With grant_refreshed, the router renewed the credential. With grant_revoked, the grant ended: the provider refused or revoked it, or the connection was deleted. With token_export, your backend exported the access credential. With proxy_call, a direct call went to the provider through the connection. With tool_reapproved, your backend approved tools with their current schemas (approveConnectionTools). The tools field has these tools.'
+      description: 'The action of a connector audit event. With grant_created, a consent or a save of credentials gave the connection a grant. With grant_refreshed, the router renewed the credential. With grant_revoked, the grant ended: the provider refused or revoked it, or the connection was deleted. With token_export, your backend exported the access credential. With proxy_call, a direct call went to the provider through the connection. With tool_reapproved, your backend approved tools with their current schemas (approveConnectionTools). The tools field has these tools. With tool_edit_taken, a validate or a session pinned the changed tools of a custom connector at their new schema without an approval. The tools field has these tools, with their text before and after the edit. A tool whose text is longer than 64 KiB has its digests only.'
       enum:
         - grant_created
         - grant_refreshed
@@ -3749,6 +3840,7 @@ components:
         - token_export
         - proxy_call
         - tool_reapproved
+        - tool_edit_taken
       type: string
     ConnectorAuditCredential:
       description: The token fingerprints of a grant event. A fingerprint is the first 4 bytes of the SHA-256 of the token, as 8 lowercase hex characters. Two equal fingerprints are the same token.
@@ -3780,7 +3872,7 @@ components:
         - rotated
       type: object
     ConnectorAuditEvent:
-      description: 'An event in the connector audit: a grant of a connection, a token export, a direct call to the provider or a tool approval. It does not contain a user ID or a provider account ID.'
+      description: 'An event in the connector audit: a grant of a connection, a token export, a direct call to the provider, a tool approval or a tool edit that a validate or a session took. It does not contain a user ID or a provider account ID.'
       properties:
         action:
           $ref: '#/components/schemas/ConnectorAuditAction'
@@ -3797,7 +3889,7 @@ components:
           type: string
         credential:
           $ref: '#/components/schemas/ConnectorAuditCredential'
-          description: The token fingerprints of a grant event. For grant_revoked, the tokens that ended. It is absent for proxy_call, token_export, a delete of the connections of a user, a delete of a connector, and an auth scheme that has no token fingerprints.
+          description: The token fingerprints of a grant event. For grant_revoked, the tokens that ended. It is absent for proxy_call, token_export, tool_reapproved, tool_edit_taken, a delete of the connections of a user, a delete of a connector, and an auth scheme that has no token fingerprints.
         id:
           type: string
         latency_ms:
@@ -3817,7 +3909,7 @@ components:
           format: int64
           type: integer
         session_id:
-          description: The ID of the session whose tool call caused the event. It is absent for an incognito session, and after a delete of the connections of the user.
+          description: The ID of the session whose tool call caused the event. For tool_edit_taken, it is the session that took the edit when it opened, and it is absent for a validate. It is absent for an incognito session, and after a delete of the connections of the user.
           type: string
         status_code:
           description: For proxy_call, the HTTP status of the response of the provider. It is absent if the provider did not answer.
@@ -3827,7 +3919,7 @@ components:
           description: For proxy_call, the host that the call went to.
           type: string
         tools:
-          description: For tool_reapproved, the approved tools, sorted by name. Each tool has the approved schema digest and the digest from before the approval.
+          description: For tool_reapproved, the approved tools, sorted by name. Each tool has the approved schema digest and the digest from before the approval. For tool_edit_taken, the tools that a validate or a session pinned without an approval, sorted by name. Each tool also has its text before and after the edit.
           items:
             $ref: '#/components/schemas/ApprovedConnectionTool'
           nullable: true
@@ -4851,7 +4943,7 @@ components:
           $ref: '#/components/schemas/ResumeHistory'
           description: How the router sends the earlier conversation of a continued session to the model. A field that you set replaces the same field of the agent config and of the policies of the app and the organization. The session stores these values and uses them when it opens again. Only a server-side caller can set it.
         return_url:
-          description: The page of your app that the browser returns to after a login or a consent that the chat requires. The browser gets connection_id and status in the query. By default, the browser goes back to the dashboard. The URL must follow the rules of return_url of createAuthorization. A return_url from a client device must also match an entry in allowed_return_urls of the app policy. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks.
+          description: The page of your app that the browser returns to after a login or a consent that the chat requires. The browser gets connection_id and status in the query. If the app policy sets require_consent_confirmation, the status for a native app scheme or a loopback http URL can be awaiting_confirmation. By default, the browser goes back to the dashboard. The URL must follow the rules of return_url of createAuthorization. A return_url from a client device must also match an entry in allowed_return_urls of the app policy. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks.
           type: string
         search:
           description: The model for web search, or none for no search tool. Only a server-side caller can set it. By default, the session uses the search of the agent config, or search-fast if there is no config.
@@ -8037,7 +8129,7 @@ components:
           description: Custom data for the Stream call. The agent in the call can read it. It must not have the key phone_number. If the call of the session has no custom data, for example a call that an agent made, the call gets this custom data.
           type: object
         detect_voicemail:
-          description: If true, the vendor of the number reports whether an answering machine answers the call. For a machine, the agent does the action in the phone.voicemail field of the session. A vendor that cannot detect machines ignores it.
+          description: If true, the vendor of the number reports whether an answering machine answers the call. For a machine, the agent does the action in the phone.voicemail field of the session. A vendor that cannot detect machines ignores it. For such a vendor and for your own SIP trunk, the router decides from the first words on the call whether a machine answers. The router does this only if the session sets phone.voicemail and phone.vendor_call_id.
           type: boolean
         from:
           description: One of your phone numbers. The person sees this number.
@@ -8125,6 +8217,9 @@ components:
           type: boolean
         quota:
           $ref: '#/components/schemas/Quota'
+        require_consent_confirmation:
+          description: If true, a consent that a session starts with a return_url of a native app scheme or a loopback http URL connects only after the user of the session confirms it. The browser goes back to return_url with status awaiting_confirmation, authorization_id and confirmation_code, and the client of the session sends them in a confirm_consent frame on the events socket of the session (/v1/agents/sessions/{id}/events). Set it only in the app policy.
+          type: boolean
         require_own_stream_app:
           description: If true, the router never writes the data of the app to the Stream app of the router in app mode, also when the app has no registered Stream app of its own. The app can only read the data that it wrote there before. A true value in the organization policy or the app policy applies to the app. In the organization policy, only the operator of the router can change it. If you do not set it in an update of the organization policy, the stored value does not change.
           type: boolean
@@ -8215,14 +8310,8 @@ components:
         byok:
           description: If true, the entry is for work with the customer's own key, which the vendor bills to the customer. Only a BYOK entry prices this work, and a BYOK entry prices no other work.
           type: boolean
-        change:
-          description: The price change that set the price. For an entry in force, it is the price_version of each usage row that it prices. It is absent for a model that the deployment runs itself and that no price change prices.
-          type: string
-        description:
-          description: It is present only in upcoming. The reason for the price change.
-          type: string
         effective_at:
-          description: The time when the price took effect or takes effect. It is absent if no price change set it.
+          description: The time when the price took effect. It is absent if no price change set it.
           format: date-time
           type: string
         free:
@@ -8261,9 +8350,6 @@ components:
             type: string
           description: 'The item attributes of the entry, for example {"service_tier": "flex"}. If it is absent, the entry is the default entry of the item.'
           type: object
-        withdrawn:
-          description: It is present only in upcoming. If true, the router stops pricing the item from effective_at.
-          type: boolean
       required:
         - free
         - local
@@ -8766,15 +8852,9 @@ components:
           items:
             $ref: '#/components/schemas/Price'
           type: array
-        upcoming:
-          description: The prices from the price changes after at, soonest first.
-          items:
-            $ref: '#/components/schemas/Price'
-          type: array
       required:
         - at
         - entries
-        - upcoming
       type: object
     PromptCacheTtl:
       description: The time that the provider stores the tools and instructions of the agent in its cache, if the provider lets a request set it. Use 1h for an agent with a long shared prefix and turns that are minutes apart. Cache writes cost more with 1h. The router meters these writes as cache_write_1h_input_tokens.
@@ -10278,11 +10358,11 @@ components:
           description: The vendor that carries the outbound call.
           type: string
         vendor_call_id:
-          description: The ID of the outbound call at the vendor, for a call that the agent placed. Without it, the agent cannot press keys.
+          description: The ID of the outbound call at the vendor, for a call that the agent placed. Set it so that the agent can press keys and the router can detect an answering machine from the first words on the call.
           type: string
         voicemail:
           $ref: '#/components/schemas/SessionVoicemail'
-          description: The action of the agent when an answering machine answers the placed call. The router uses the verdict of the vendor if the placed call sets detect_voicemail. By default, the agent talks to a machine as to a person.
+          description: The action of the agent when an answering machine answers the placed call. The router uses the verdict of the vendor if the placed call sets detect_voicemail. If the vendor of the number cannot detect machines and the session sets vendor_call_id, the router detects them from the first words on the call. By default, the agent talks to a machine as to a person.
       required:
         - number
       type: object
@@ -17157,7 +17237,7 @@ paths:
       summary: Validate a connection
   /v1/agents/connector-audit:
     get:
-      description: 'Lists the connector audit events of the app, newest first: grants, token exports, direct calls to providers and tool approvals. The router does not delete the events of a deleted connection from the audit. A client device cannot call it.'
+      description: 'Lists the connector audit events of the app, newest first: grants, token exports, direct calls to providers, tool approvals and tool edits that a validate or a session took. The router does not delete the events of a deleted connection from the audit. A client device cannot call it.'
       operationId: listConnectorAudit
       parameters:
         - description: The ID of a connection. If you set it, the response has only the events of this connection, even if it is deleted.
@@ -17333,6 +17413,8 @@ paths:
         Deletes a custom connector of the app, with all its revisions and the OAuth client of the app for it. You cannot delete a built-in connector: the response is a 404. If a connection exists for the connector, or an agent config binds it, the response is a 409 that lists them, unless force is true.
 
         With force, the router deletes the connections of the connector as a forced delete of a connection does, and drops their credentials at once. The bindings do not change. Before the delete, bound_by in a get of the connector lists them. With revoke_on_delete, a forced delete first revokes the grant of each connection at the provider. Each forced delete first reads the grants to revoke. If that read fails, nothing changes and the response is a 500, also when no revision sets revoke_on_delete. If the router cannot read all grants in time, nothing changes and the response is a 503. Then send the request again. If the router cannot read the tokens of a connection, the response is a 500. Then delete that connection first, and then the connector. That delete revokes nothing, so the grant at the provider does not end. If an agent config binds the connection, delete the connection with force=true.
+
+        Without force, a consent can still hold a grant for its user to confirm after its connection is deleted. If no connection or agent config still uses the connector, the delete revokes that grant first, as a forced delete does, and ends the consent. If the router cannot lock the connector's OAuth client in time, nothing changes and the response is a 503. Then send the request again.
 
         You can create a connector with the same ID again, from revision 1. A client device cannot call it.
       operationId: deleteConnector
@@ -18036,7 +18118,7 @@ paths:
       summary: Receive an event of a built-in connector
   /v1/agents/connectors/oauth/callback:
     get:
-      description: 'The redirect URI of the router, where the provider sends the browser back. The state must identify an open consent, and the browser must have the cookie from the handoff. The router uses each consent one time. Then the router exchanges the code and sends the browser to the return_url of the consent, or to the dashboard if the consent has no return_url. The router adds connection_id and status to the query. Available statuses: "connected", "denied", "failed", "account_mismatch". With account_mismatch, the provider account is not the account of the connection, and the router stores no new credential. For a connector that checks the email of the owner, the first consent of a user-owned connection also ends with account_mismatch if the email of the provider account is not the email of the user who owns the connection, or if the provider did not verify it. It has no authentication. The provider sends the browser to it.'
+      description: 'The redirect URI of the router, where the provider sends the browser back. The state must identify an open consent, and the browser must have the cookie from the handoff. The router uses each consent one time. Then the router exchanges the code and sends the browser to the return_url of the consent, or to the dashboard if the consent has no return_url. The router adds connection_id and status to the query. Available statuses: "connected", "denied", "failed", "account_mismatch", "awaiting_confirmation". With awaiting_confirmation, the router has not stored the grant yet: the query also has authorization_id and confirmation_code, which the client of the session sends in a confirm_consent frame (require_consent_confirmation in the app policy). With account_mismatch, the provider account is not the account of the connection, and the router stores no new credential. For a connector that checks the email of the owner, the first consent of a user-owned connection also ends with account_mismatch if the email of the provider account is not the email of the user who owns the connection, or if the provider did not verify it. It has no authentication. The provider sends the browser to it.'
       operationId: finishConnectorConsent
       parameters:
         - description: The state from the authorize URL.
@@ -20470,7 +20552,7 @@ paths:
     get:
       description: |-
         Opens a WebSocket for the events of a session. The client also answers the tool calls of the session on it. OpenAPI cannot describe the frames after the upgrade. Each frame is a JSON object with a `type` and the fields of that event.
-        The router sends these frames: `joined`, `participant_joined`, `participant_left`, `speech_started`, `speech_stopped`, `hearing`, `heard`, `responding`, `response_delta`, `reasoning_delta`, `ui_delta`, `ui_completed`, `responded`, `blocked`, `said`, `speaking`, `spoke`, `turn`, `model_call`, `decision`, `delegated`, `task_settled`, `task_cancelled`, `tool_call`, `tool_cancel`, `tool_held`, `tool_updated`, `tool_started`, `tool_ran`, `tool_call.started`, `tool_call.progress`, `tool_call.finished`, `tool_approval_ignored`, `tool_result_ignored`, `transferred`, `pressed`, `looked_up`, `backchannel`, `interrupted`, `overlap_decided`, `conversation_compacted`, `models_changed`, `connector_unavailable`, `connector_scope_required`, `conversation_updated`, `command_accepted`, `command_stopped`, `error` and `left`. A resumable socket also gets `resumed`. A socket with `healthcheck=true` also gets `healthcheck`.
+        The router sends these frames: `joined`, `participant_joined`, `participant_left`, `speech_started`, `speech_stopped`, `hearing`, `heard`, `responding`, `response_delta`, `reasoning_delta`, `ui_delta`, `ui_completed`, `responded`, `blocked`, `said`, `speaking`, `spoke`, `turn`, `model_call`, `decision`, `delegated`, `task_settled`, `task_cancelled`, `tool_call`, `tool_cancel`, `tool_held`, `tool_updated`, `tool_started`, `tool_ran`, `tool_call.started`, `tool_call.progress`, `tool_call.finished`, `tool_approval_ignored`, `tool_result_ignored`, `transferred`, `pressed`, `looked_up`, `backchannel`, `interrupted`, `overlap_decided`, `conversation_compacted`, `models_changed`, `connector_unavailable`, `connector_scope_required`, `consent_confirmed`, `conversation_updated`, `command_accepted`, `command_stopped`, `error` and `left`. A resumable socket also gets `resumed`. A socket with `healthcheck=true` also gets `healthcheck`.
         `joined` has `on_call`: true if the agent is on the call of the session, false if the conversation is in text. The router sends it again each time voice starts or stops. `speech_started` and `speech_stopped` have `participant`, `line_id` and `at`. Use `at` to put an utterance of a person before a reply that overlaps it. `heard` has `line_id`, and optional `revision`, `provider_finality` and `capture_status`. `responding` has an optional `in_reply_to`: the `line_id` of the person. `response_delta` has an optional `replace`, true if its text replaces the earlier text, and an optional `revision`. `reasoning_delta` has `turn_id` and `text`: the next part of the thinking of the model on a written reply. The agent does not speak it. `responded` has `pending_work`, true while tools or delegated work are not finished. `said` is a line that the agent says as written, without the model, for example its greeting. It can have `purpose`.
         The router sends `speaking` when a person starts to hear an utterance. It has `turn_id`, `synthesis_id`, `text` (the text that the router sent to the voice for the utterance until then), `at` and `delay_ms`. `at` is the time of the first audible frame on the track of the call. If the router reports the utterance before the track plays it, `delay_ms` is the expected time from `at` until the person hears it. The router sends `spoke` when the synthesis of an utterance ends. It has `turn_id`, `synthesis_id`, `characters`, `audio_duration_ms` and `time_to_first_byte_ms`. It comes after the `speaking` of the utterance. `interrupted` has `turn_id`. If the person heard part of the utterance, it also has `synthesis_id` and `heard_ms`, the milliseconds of the utterance that the person heard. All character counts on this socket are in Unicode code points.
         `speaking`, `spoke` and `interrupted` can have `message_start` and `message_end`: the start and end of the text of the utterance in the Chat message of the reply, in Unicode code points. The Chat message is the message whose `turn_id` is the turn. Its text is not the same as the text of the voice: for example, directions for the voice and held sentences can be in one text and not in the other. The text of a streaming voice grows while the router sends it more text. The frames do not have the offsets if the router does not know them.
@@ -20480,8 +20562,9 @@ paths:
         The router sends `connector_scope_required` when it refuses a connector tool call and starts a step-up consent. The connection of the caller does not have the access that the provider asked for (insufficient_scope or a claims challenge). The frame has `name` (the alias of the binding), `connector_id`, `connection_id`, `scopes` (the access that the provider asked for, empty for a claims challenge), `authorization_id`, `launch_url`, `handoff_token` and `expires_at`. A page with the origin of the `return_url` of the session opens `launch_url` in a popup and posts `handoff_token` to it, as for `createAuthorization` with that `return_url`. For a session with no `return_url`, the dashboard does this. The launch page accepts the handoff from that origin, or, for a native app or a loopback http `return_url`, from the fragment of `launch_url`. After the consent, the browser goes to the `return_url` of the session, or to the dashboard. The old grant works until the step-up succeeds. After it, the same call works in the same session. While the step-up is open, the router sends no second frame for calls that it refuses for the same access.
         A persistent text session also sends `conversation_updated`, with `conversation_id` and the full `message`, for example `id`, `request_id`, `question_id`, `role`, `text`, `state`, `response_started_at`, `state_started_at`, `finished_at`, `duration_ms`, `saved`, `persistence_error`, `refused` (true on a reply that the prompt injection screen refused), `blocked` (on a reply that is the refusal of a guardrail: the `kind` of the guardrail) and `attachments`. Available states: "thinking", "queued", "tools", "writing", "completed", "failed", "cancelled", "interrupted". Each tool_calling attachment has `tool_call_id`, `name`, `title`, `status`, `phase`, `summary`, `started_at` (it does not change), `execution_started_at`, `finished_at` and `duration_ms`.
         A connector_authorization attachment shows that the person must connect a connector binding that the reply needs, with their own account. It has `name` (the alias of the binding), `connector_id`, `connection_id`, `authorization_id`, `title`, `launch_url`, `handoff_token` and `expires_at`. A page opens `launch_url` as for `connector_scope_required`. After the person logs in, the router sends the message again with the status connected and no `handoff_token`, and the agent continues. The call that needs the login waits on its own ai_tool_call step in `parts`: the status is awaiting_authorization, `target_user_id` is the caller, and `authorization` has the type oauth, with `provider` (the connector ID), `provider_name`, `title`, `message`, `url` (the launch page), `handoff_token` and `expires_at`. A page with the origin of the `return_url` opens `url` and posts `handoff_token` to it. A native app opens `url#handoff_token=<handoff_token>` in its web authentication sheet. A CLI's local page, on a loopback http `return_url` (localhost, 127.0.0.0/8 or [::1]), opens `url#handoff_token=<handoff_token>` in the browser. After the connection, the step runs again with `authorization.status` connected and no `handoff_token`, and the call runs in the same reply. The login is declined if the client sends a `tool_approval` with the `tool_call_id` and `allowed` false, or if the person refuses at the provider. A consent that ends without a connection for another reason, for example with another account, is failed. A consent that does not end before `expires_at` is expired. In each of these cases, the step is cancelled, `authorization.status` has the reason, and the call does nothing.
+        If the app policy sets `require_consent_confirmation`, a login or a step-up with a `return_url` of a native app scheme or a loopback http URL does not connect when the person signs in. The browser goes back to the `return_url` with the status `awaiting_confirmation`, and with `authorization_id` and `confirmation_code` in the query. The client of the session sends these two values in a `confirm_consent` frame. Only the user of the session can confirm, on a socket of that session. The router then stores the grant, and the session continues as after any login. Every watcher gets `consent_confirmed` with `authorization_id`, `connection_id` and `status`: "connected", "account_mismatch" or "failed". If the code is wrong or used, or the consent expired, only the socket that sent the frame gets an `error` frame with the `context` `consent`. A consent that nobody confirms before `expires_at` is expired.
         `tool_call.started`, `tool_call.progress` and `tool_call.finished` (`ToolCallState`) give the state of a call for a client to show, for each call, also for a call that another watcher runs. Each frame has the full state of the call: store only the last frame for each `tool_call_id`.
-        The client sends `tool_result`, `tool_hold`, `tool_update` and `tool_approval` about tool calls, and `say`, `respond`, `interrupt` and `close` to act on the session. Only a server-side caller can send `say`. If a client device sends it, the router sends an `error` frame with the `context` `command`, does not say the text, and does not close the socket. A client device needs the permissions of `createResponse` to send `respond` or `interrupt`, the permissions of `stopSession` to send `close`, and the permissions of `answerConversationToolApproval` to send `tool_approval`. If the user does not have the permissions for a frame, the router sends an `error` frame with the code `permission_denied` only to the socket that sent the frame, and does not close the socket. If the user cannot read sessions, the router refuses the upgrade with a 403 and the code `permission_denied`. One socket message must be 5 MiB or smaller.
+        The client sends `tool_result`, `tool_hold`, `tool_update` and `tool_approval` about tool calls, `confirm_consent` about a consent, and `say`, `respond`, `interrupt` and `close` to act on the session. Only a server-side caller can send `say`. If a client device sends it, the router sends an `error` frame with the `context` `command`, does not say the text, and does not close the socket. A client device needs the permissions of `createResponse` to send `respond` or `interrupt`, the permissions of `stopSession` to send `close`, and the permissions of `answerConversationToolApproval` to send `tool_approval`. If the user does not have the permissions for a frame, the router sends an `error` frame with the code `permission_denied` only to the socket that sent the frame, and does not close the socket. If the user cannot read sessions, the router refuses the upgrade with a 403 and the code `permission_denied`. One socket message must be 5 MiB or smaller.
         In a session in Stream Chat, a `respond` command with `request_id` gets a `command_accepted` frame with a `command` receipt: `request_id`, `user_message_id`, `assistant_message_id`, `state` and `duplicate`. A personal persistent text session needs `request_id`. A retry with the same `request_id`, text and images gets the same IDs, and the model does not run again. If the content is different, the router sends an `error` frame. `respond` can have `images: [{url, detail}]`, as the `images` of `createResponse`. In a session in Stream Chat, the images of a command with `request_id` or with no text must be data URIs. The list must have 8 items or fewer. The router uploads them to the channel of the conversation and shows them on the message of the person. On a session that a dispatch worker opened for a message from a channel, the message is in the channel. The router writes and uploads nothing, and `user_message_id` is empty. A reused `request_id` gets a duplicate receipt, also with different text or images. After a restart, the router reports an interrupted command and does not run it again. For video, the router sends `get_video_frames` tool calls, and the client answers them with `tool_result`. The router does not add video frames to a turn automatically.
         An `interrupt` command with `request_id` stops that command and sends `command_stopped` with its last receipt. If the command ended before, the router sends its receipt again and does not stop the current command. For an unknown command, the router sends an `error` frame. Without `request_id`, `interrupt` stops the current reply.
         A `tool_call` is the only frame that the client must answer. It has `id`, `name`, `arguments`, `request_id`, `turn_id`, `session_id`, `run`, `user` and `conversation`. `user` has the `id` and `name` of the person whose turn started the call, if the router knows them. `conversation` has the `cid` if the router stores the conversation, and the `custom` of the session. Every watcher gets every `tool_call`. `run` is true if this watcher runs the call. Only the watcher that runs the call answers it. The router drops a result from another watcher while the call waits. A watcher sets the tools that it runs with the `tools` query parameter. If it does not set it, the watcher runs the tools of the session if it is on the side that created the session. For a session that a backend created, this side is a backend. For a session that a device created, it is the same person. Only a backend runs a tool that a backend declared. If no attached watcher runs the tool, the call fails immediately. The router sends `tool_cancel` (`id`, `request_id`, `turn_id`) when the call is not necessary now: its timeout ended, or the caller interrupted a call to an `interruptible` tool.
@@ -20564,6 +20647,7 @@ paths:
         - $ref: '#/components/schemas/SessionRespondCommand'
         - $ref: '#/components/schemas/ToolResultCommand'
         - $ref: '#/components/schemas/ToolApprovalCommand'
+        - $ref: '#/components/schemas/ConfirmConsentCommand'
       x-server-frames:
         - $ref: '#/components/schemas/ToolCallState'
   /v1/agents/sessions/{id}/fork:
@@ -22628,7 +22712,7 @@ paths:
       summary: Link a user to a phone number
   /v1/agents/users/{user_id}/connections:
     delete:
-      description: Deletes all connections of a user permanently, for example for an erasure request. The delete includes connections that were deleted before, their credentials, their pending consents and their tool call records. If the connector sets revoke_on_delete, the router also asks the provider to revoke the grant. For each connection with a grant, the router adds a grant_revoked event to the audit. The audit events of these connections lose their request, session and attempt IDs. The operation does not delete sessions. The tool calls and audit events of the connections of the app still contain the IDs of the sessions of the user. If the user has no connections, the response is a 204. A client device cannot call it.
+      description: Deletes all connections of a user permanently, for example for an erasure request. The delete includes connections that were deleted before, their credentials, their pending consents and their tool call records. If the connector sets revoke_on_delete, the router also asks the provider to revoke the grant. For each connection with a grant, the router adds a grant_revoked event to the audit. The audit events of these connections lose their request, session and attempt IDs, and the text of the tool edits that a validate or a session took. The operation does not delete sessions. The tool calls and audit events of the connections of the app still contain the IDs of the sessions of the user. If the user has no connections, the response is a 204. A client device cannot call it.
       operationId: deleteUserConnections
       parameters:
         - description: The ID of the user, as in owner.user_id of the connections.
@@ -23367,7 +23451,7 @@ paths:
       summary: Classify text
   /v1/connectors/events/{connector_id}/{provider_app_id}:
     get:
-      description: Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the provider app in the URL. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. For another connector, a provider app that does not exist, or a deployment without connectors, the response is a 405. It has no authentication. Only the provider calls it.
+      description: Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the app at the provider, also when the URL ends in an events ID. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. In every other case, for example a query that does not match or a provider app that does not exist, the response is a 405. It has no authentication. Only the provider calls it.
       operationId: answerProviderAppHandshake
       parameters:
         - description: The ID of the connector of the provider app, for example whatsapp.
@@ -23376,7 +23460,7 @@ paths:
           required: true
           schema:
             type: string
-        - description: The ID of the app at the provider, for example a Meta app ID.
+        - description: The ID at the end of the events URL. It is the record's events ID. For a record that has no events ID, it is the ID of the app at the provider, for example a Meta app ID.
           in: path
           name: provider_app_id
           required: true
@@ -23404,16 +23488,14 @@ paths:
               schema:
                 type: string
           description: The challenge
-        "404":
-          description: 'The query does not match the handshake of this URL: another mode or token, or a challenge that does not have only digits'
         "405":
-          description: This connector or this deployment does not answer a handshake at this URL
+          description: 'This URL does not answer the query: the query does not match the handshake, the provider app does not exist, its connector has no handshake, or the deployment has no connectors.'
         "500":
           $ref: '#/components/responses/InternalError'
       security: []
       summary: Answer the handshake of a provider app
     post:
-      description: Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
+      description: Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. If the provider app does not exist, the response is the same 401. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
       operationId: receiveProviderAppEvent
       parameters:
         - description: The ID of the connector of the provider app, for example slack_bot.
@@ -23422,7 +23504,7 @@ paths:
           required: true
           schema:
             type: string
-        - description: The ID of the app at the provider, for example a Slack app ID.
+        - description: The ID at the end of the events URL. It is the record's events ID. For a record that has no events ID, it is the ID of the app at the provider, for example a Slack app ID.
           in: path
           name: provider_app_id
           required: true
@@ -23436,9 +23518,9 @@ paths:
                 type: string
           description: The router accepted the event, or the body is the challenge of a URL verification
         "401":
-          description: The request is not signed with the signing secret of the app, or its signed timestamp is more than the max_age of the manifest from the time of the router
+          description: The request is not signed with the signing secret of the app, or its signed timestamp is more than the max_age of the manifest from the time of the router. The response is the same if the provider app does not exist or its connector does not accept events at this URL.
         "404":
-          description: The provider app does not exist, or its connector does not accept events at this URL
+          description: This deployment has no connectors, so it does not accept events at this URL
         "413":
           description: The event is larger than 256 KiB
         "500":
@@ -27517,7 +27599,7 @@ paths:
       summary: Replace the quota of a user
   /v1/prices:
     get:
-      description: Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. The response also has the prices of the scheduled price changes, soonest first, with their reasons and the items that they withdraw. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
+      description: Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
       operationId: getPrices
       parameters:
         - description: Only the items of this modality, for example llm, stt, tts, sms or phone.

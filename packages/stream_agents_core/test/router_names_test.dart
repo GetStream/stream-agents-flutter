@@ -76,6 +76,7 @@ void main() {
       AgentEventKind.conversationCompacted,
       AgentEventKind.conversationUpdated,
       AgentEventKind.connectorScopeRequired,
+      AgentEventKind.consentConfirmed,
       AgentEventKind.commandAccepted,
       AgentEventKind.commandStopped,
       AgentEventKind.modelsChanged,
