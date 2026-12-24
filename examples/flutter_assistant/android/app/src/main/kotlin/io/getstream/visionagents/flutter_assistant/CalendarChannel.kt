@@ -19,8 +19,7 @@ import java.util.TimeZone
 import java.util.concurrent.Executors
 
 /**
- * The calendar, for the agent's list_events and add_reminder tools, as android_assistant's
- * tools use it. Android has no Reminders of its own for an app to add to, so a reminder is an
+ * The calendar, for the agent's list_events and add_reminder tools. Android has no Reminders of its own for an app to add to, so a reminder is an
  * event in the calendar new events go in, at the time it is due, with an alert then.
  *
  * The app asks for the calendar before calling. What the phone could not do comes back as a
