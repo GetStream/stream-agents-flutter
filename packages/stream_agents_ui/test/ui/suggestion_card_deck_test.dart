@@ -107,6 +107,58 @@ void main() {
     expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
   });
 
+  testWidgets('a pull longer than the deck is tall keeps the cards in view', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: 300,
+              child: SuggestionCardDeck(cards: cards, onSelect: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.pumpAndSettle();
+
+    final finger = await tester.startGesture(const Offset(400, 50));
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy(const Offset(0, 50));
+      await tester.pump();
+    }
+    expect(find.text(cards.first.title), findsWidgets);
+
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
+  });
+
+  testWidgets('a tap opens the stack again after a quick pull folds the list', (tester) async {
+    final controller = ExpansibleController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SuggestionCardDeck(cards: cards, onSelect: (_) {}, controller: controller),
+        ),
+      ),
+    );
+    controller.expand();
+    await tester.pumpAndSettle();
+
+    await tester.flingFrom(const Offset(400, 50), const Offset(0, 500), 2000);
+    // At a phone's frame rate: longer steps skip the start of the spring back.
+    await tester.pumpAndSettle(const Duration(milliseconds: 16));
+    expect(controller.isExpanded, isFalse);
+
+    await tester.tapAt(tester.getCenter(find.text(cards.first.title).first));
+    await tester.pumpAndSettle();
+    expect(controller.isExpanded, isTrue);
+  }, variant: TargetPlatformVariant.mobile());
+
   testWidgets('a screen reader opens the stack, and its controller closes it', (tester) async {
     final semantics = tester.ensureSemantics();
     final controller = ExpansibleController();
