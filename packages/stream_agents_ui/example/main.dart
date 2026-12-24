@@ -31,7 +31,7 @@ class _ExampleState extends State<Example> {
     user: const StreamUser(id: 'demo-caller'),
     token: () async => const String.fromEnvironment('STREAM_TOKEN'),
   );
-  late final _session = AgentSessionController(agents: _agents);
+  late final _session = AgentSessionController.create(createSession: _agents.chat);
 
   @override
   void dispose() {

@@ -188,9 +188,7 @@ class _MessageListState extends State<MessageList> {
   var _scrollingTurnToTop = false;
   ({double bottom, double height})? _lastRoom;
 
-  // The controller itself for [AgentSessionController.canSend], which regenerate follows.
   Listenable _buildTranscriptListenable(AgentSessionController ctrl) => Listenable.merge([
-    ctrl,
     ctrl.messages,
     ctrl.pendingMessage,
     ctrl.status,
@@ -617,7 +615,6 @@ class _MessageListState extends State<MessageList> {
         regenerates:
             widget.actions.contains(MessageListAction.regenerate) &&
             !isAnswering &&
-            ctrl.canSend &&
             _asksAgain(turn.user) &&
             reply == lastReply,
       ),

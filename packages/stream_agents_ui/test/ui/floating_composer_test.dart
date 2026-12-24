@@ -315,8 +315,10 @@ void main() {
 
   testWidgets('a connection failure shows with Retry tappable and no composer', (tester) async {
     final session = AgentSessionController.preview(
-      isConnected: false,
-      error: const SocketClosedException(1006, 'gone'),
+      connection: const SessionConnectionFailed(
+        message: 'gone',
+        cause: SocketClosedException(1006, 'gone'),
+      ),
     );
     addTearDown(session.dispose);
     tester.view.physicalSize = Size(

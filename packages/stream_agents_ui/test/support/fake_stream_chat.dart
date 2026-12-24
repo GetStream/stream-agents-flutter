@@ -101,7 +101,7 @@ final class FakeStreamChat {
   final _expired = <String>{};
   final _revoked = <String>{};
   final _watching = <String, Set<String>>{};
-  ChatQueryAnswer Function(ChatRequest request)? _queries;
+  FutureOr<ChatQueryAnswer> Function(ChatRequest request)? _queries;
   var _connections = 0;
   _Socket? _current;
 
@@ -121,7 +121,8 @@ final class FakeStreamChat {
 
   /// Answers channel queries with [answer] rather than [page].
   // ignore: use_setters_to_change_properties, reads as a call at its use sites.
-  void answerQueries(ChatQueryAnswer Function(ChatRequest request) answer) => _queries = answer;
+  void answerQueries(FutureOr<ChatQueryAnswer> Function(ChatRequest request) answer) =>
+      _queries = answer;
 
   /// Sends [frame] on the socket open now.
   void send(String frame) => _current?.socket.add(frame);
@@ -161,7 +162,7 @@ final class FakeStreamChat {
     );
     requests.add(asked);
     final (status, body, delay) =
-        _queries?.call(asked) ??
+        await _queries?.call(asked) ??
         (_expired.contains(headers['authorization'])
             ? (401, chatExpiredTokenBody, Duration.zero)
             : (201, chatPage(page), Duration.zero));

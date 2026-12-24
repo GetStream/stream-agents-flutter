@@ -1,22 +1,18 @@
-// Sibling Flutter package bridging internal hooks in stream_agents_core.
-// ignore_for_file: invalid_use_of_internal_member
-
 import 'dart:async';
 
 import 'package:meta/meta.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'ai_message.dart';
-import 'ai_request_options.dart';
 import 'channel_message.dart';
 import 'chat_channel.dart';
 import 'chat_failures.dart';
 import 'session_chat.dart';
 
 /// Direct synchronizer between an [AgentSession] (plus its optional Stream Chat [ChatChannel])
-/// and reactive [AIMessage] snapshots owned by `AgentSessionController`.
+/// and reactive [AIMessage] snapshots.
 ///
-/// Folds [LiveUI], upward pagination, live agent activity, and direct tool approval decisions
+/// Folds [LiveUI], upward pagination, what the agent is doing, and direct tool approval decisions
 /// (`shownToolCall` -> `decideShown` / `decide`).
 @internal
 final class AIChannelSync {
@@ -26,12 +22,13 @@ final class AIChannelSync {
     this.session,
     this._channel, {
     required this.onMessages,
-    required this.onActivity,
+    required this.onAgentState,
     this.onFailure,
   }) {
     _follow();
     _publish();
-    _tell();
+    // Told even if `null`, to replace what an earlier sync told.
+    onAgentState(_agentState = _stateToTell);
     _tellFailure(_channel?.failure);
   }
 
@@ -39,18 +36,18 @@ final class AIChannelSync {
   static Future<AIChannelSync> open(
     AgentSession session, {
     required void Function(List<AIMessage> messages, bool hasOlderMessages) onMessages,
-    required void Function(AIAgentActivity? activity) onActivity,
+    required void Function(ConversationState? state) onAgentState,
     void Function(AgentsException? failure)? onFailure,
   }) async {
     if (session.session.conversationId.isEmpty) {
-      return AIChannelSync(session, null, onMessages: onMessages, onActivity: onActivity);
+      return AIChannelSync(session, null, onMessages: onMessages, onAgentState: onAgentState);
     }
     final channel = await session.chat();
     return AIChannelSync(
       session,
       channel,
       onMessages: onMessages,
-      onActivity: onActivity,
+      onAgentState: onAgentState,
       onFailure: onFailure,
     );
   }
@@ -61,8 +58,10 @@ final class AIChannelSync {
   /// Callback invoked with updated messages (oldest first) and pagination availability.
   final void Function(List<AIMessage> messages, bool hasOlderMessages) onMessages;
 
-  /// Callback invoked when the agent's live activity state changes.
-  final void Function(AIAgentActivity? activity) onActivity;
+  /// Called with each new [ConversationState] of the session.
+  ///
+  /// It is `null` when the socket is down but the channel shows the reply finished.
+  final void Function(ConversationState? state) onAgentState;
 
   /// Callback invoked with why the channel stopped following the conversation, as when Stream
   /// refused the user's token for good, and with `null` once it follows it again.
@@ -79,8 +78,7 @@ final class AIChannelSync {
   var _disconnected = false;
   Completer<void>? _idle;
 
-  AIAgentActivity? _activity;
-  var _unanswered = false;
+  ConversationState? _agentState;
 
   /// Whether any reply in the channel or incognito turns is currently generating.
   bool get isGenerating {
@@ -105,9 +103,11 @@ final class AIChannelSync {
     return (_idle ??= Completer<void>()).future;
   }
 
-  /// Watches the channel again now, when watching it again failed and is still being tried.
-  /// Returns whether it is ([ChatChannel.watchAgainNow]).
-  bool watchAgainNow() => !_disconnected && (_channel?.watchAgainNow() ?? false);
+  /// Why the channel stopped following the conversation, or `null` while it follows it.
+  AgentsException? get failure => switch (_channel?.failure) {
+    final failure? => reportingFailure(failure),
+    null => null,
+  };
 
   /// Loads the next older page of channel messages.
   Future<void> loadOlderMessages() async {
@@ -149,11 +149,6 @@ final class AIChannelSync {
   }
 
   void _follow() {
-    if (session.isWatched) {
-      _subscriptions
-        ..add(session.on(AgentEventKind.error, _onEvent))
-        ..add(session.on(AgentEventKind.responding, _onEvent));
-    }
     final channel = _channel;
     if (channel != null) {
       channel.changed = () {
@@ -259,27 +254,14 @@ final class AIChannelSync {
     _tell();
   }
 
-  void _onEvent(AgentEvent event) {
-    if (event.kind == AgentEventKind.error && const {'llm', 'sts'}.contains(event['context'])) {
-      _unanswered = true;
-    } else if (event.kind == AgentEventKind.responding) {
-      _unanswered = false;
-    } else {
-      return;
-    }
-    _tell();
-  }
+  ConversationState? get _stateToTell => _answeredWhileAway ? null : session.state;
 
   void _tell() {
     if (_disconnected) return;
-    final activity = _unanswered
-        ? const AIAgentActivity(state: AIAgentActivityState.error)
-        : _answeredWhileAway
-        ? null
-        : _activityOf(session.state);
-    if (activity == _activity) return;
-    _activity = activity;
-    onActivity(activity);
+    final state = _stateToTell;
+    if (state == _agentState) return;
+    _agentState = state;
+    onAgentState(state);
   }
 
   /// Whether the channel's latest message is a finished reply while the session's socket is down.
@@ -297,13 +279,4 @@ final class AIChannelSync {
     }
     return false;
   }
-
-  static AIAgentActivity? _activityOf(ConversationState state) => switch (state) {
-    Responding() => const AIAgentActivity(state: AIAgentActivityState.thinking),
-    Working(:final skills) => AIAgentActivity(
-      state: AIAgentActivityState.checkingExternalSources,
-      skills: List.unmodifiable(skills),
-    ),
-    _ => null,
-  };
 }

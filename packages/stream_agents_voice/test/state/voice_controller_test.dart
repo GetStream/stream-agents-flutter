@@ -399,7 +399,9 @@ void main() {
           approval: const ToolApproval('Send email?'),
           run: (_) => 'ok',
         );
-        final live = AgentSessionController(agents: agents, tools: [approvalTool]);
+        final live = AgentSessionController.create(
+          createSession: () => agents.chat(options: SessionOptions(tools: [approvalTool])),
+        );
         await live.open();
         router.latestSocket.send({
           'type': 'tool_call',
@@ -446,6 +448,7 @@ void main() {
         expect(made, 0);
 
         await session.voice.start();
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(session.activeSessionId.value, 's1');
         expect(router.voiceStartedIds, ['s1']);
 
@@ -457,20 +460,26 @@ void main() {
       'AgentSessionVoice lazily attaches session.voice, awaits voice.leave before close, and disposes '
       'safely during active or starting calls',
       () async {
-        // 1. Lazy creation, identity caching, openAndMarkUsed, and chat-to-voice handoff.
-        final handoff = AgentSessionController(agents: agents, lazy: true);
+        // 1. Opening on voice, identity caching, and chat-to-voice handoff.
+        final handoff = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         final voice = handoff.voice;
         expect(handoff.voice, same(voice));
 
         await voice.start();
         expect(handoff.session, isNotNull);
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(handoff.activeSessionId.value, 's1');
         expect(router.voiceStartedIds, ['s1']);
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(handoff.isConnected.value, isTrue);
 
         // Leaving voice calls stopVoice while keeping the chat session open and connected.
         await voice.leave();
         expect(router.voiceStoppedIds, ['s1']);
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(handoff.isConnected.value, isTrue);
 
         // 2. Calling session.close() while voice is active awaits voice.leave() BEFORE closing
@@ -493,19 +502,23 @@ void main() {
         await waitUntil(() => router.commands.where((c) => c['type'] == 'close').length == 1);
         expect(router.voiceStoppedIds, ['s1', 's1']);
         handoff.dispose();
-        // Used via voice, so never deleted as empty chat.
-        expect(router.deletedIds, isEmpty);
         // Accessing session.voice after dispose returns the already-created cached instance.
         expect(handoff.voice, same(voice));
 
         // 3. Accessing session.voice for the first time AFTER session.dispose() throws StateError.
-        final untouched = AgentSessionController(agents: agents, autoOpen: false);
+        final untouched = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         untouched.dispose();
         expect(() => untouched.voice, throwsStateError);
 
         // 4. Direct session.dispose() (without prior session.close()) while voice is active
         //    tears down cleanly without "used after dispose" errors and leaves voice before closing.
-        final directDisposeActive = AgentSessionController(agents: agents, lazy: true);
+        final directDisposeActive = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         await directDisposeActive.voice.start();
         expect(router.voiceStartedIds, contains('s2'));
 
@@ -521,7 +534,10 @@ void main() {
 
         // 5. Direct session.dispose() while voice is still starting (in-flight startVoice)
         //    aborts cleanly without crashing or leaking.
-        final directDisposeStarting = AgentSessionController(agents: agents, lazy: true);
+        final directDisposeStarting = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         final startGate = router.startVoiceGate = Completer<void>();
         final starting = directDisposeStarting.voice.start();
         await waitUntil(() => router.arrived.contains('POST /v1/agents/sessions/s3/voice'));
@@ -537,7 +553,10 @@ void main() {
 
         // 6. Manual voice.dispose() while active still delays a subsequent session.close() until
         //    voice stop finishes.
-        final manualVoiceDispose = AgentSessionController(agents: agents, lazy: true);
+        final manualVoiceDispose = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         await manualVoiceDispose.voice.start();
         expect(router.voiceStartedIds, contains('s4'));
 
@@ -571,7 +590,10 @@ void main() {
         previewDirectDispose.dispose();
 
         // 8. Closing an idle session whose .voice getter was accessed (never started) succeeds.
-        final idleSession = AgentSessionController(agents: agents, autoOpen: false);
+        final idleSession = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         expect(idleSession.voice.isJoined.value, isFalse);
         await idleSession.close();
         idleSession.dispose();

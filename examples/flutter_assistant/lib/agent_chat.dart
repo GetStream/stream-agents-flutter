@@ -16,16 +16,14 @@ import 'trip_components.dart';
 /// `Think harder` reasoning option, connector sign-in, and dynamic `reserve_table` seat-selector
 /// tool lifecycle.
 ///
-/// A conversation from the list is carried on by its id, and shows from its channel while its
-/// socket opens. A new one has no session until it is first written or talked to, which opens
-/// one; closing it before anything was asked deletes that session, so it is not left in the list.
+/// A conversation from the list is carried on by its id. A new one opens its session as its first
+/// message is written, and deletes it on close if nothing was asked, so it is not left in the list.
 class AgentChat {
   /// Creates Juno's conversation wrapper for [sessionId], or a new conversation when null, which
   /// tells [onSessionStarted] its session's id once something is asked in it.
   ///
-  /// A conversation from the list opens at once unless [autoOpen] is false, and then once it is
-  /// written or talked to, or opened. A new one opens once it is written or talked to, whatever
-  /// [autoOpen] says.
+  /// A conversation from the list opens at once unless [autoOpen] is false. A new one always waits
+  /// until something is written, asked or said.
   AgentChat(
     String? sessionId, {
     StreamAgents? agents,
@@ -47,8 +45,8 @@ class AgentChat {
       requestBuilder: requestOptionsFor,
     );
     controller.addListener(_onControllerChanged);
-    controller.activeSessionId.addListener(_onSessionUsed);
     _boundSession = controller.session;
+    if (sessionId == null) controller.composer.addListener(_openWhileWriting);
   }
 
   final String? _sessionId;
@@ -76,10 +74,19 @@ class AgentChat {
     return session;
   }
 
-  // A new conversation's session is in use once something was asked in it or said on its call.
+  // Opening takes seconds, so it starts before the first message is sent. Only once: a session that
+  // failed to open waits for Retry or the question.
+  void _openWhileWriting() {
+    if (_closed || !controller.composer.hasContent) return;
+    if (controller.connection.value is! SessionConnectionIdle) return;
+    unawaited(controller.open().then<void>((_) {}, onError: (Object _) {}));
+  }
+
+  // A question that could not be sent leaves the session unused.
   void _onSessionUsed() {
-    final id = controller.activeSessionId.value;
-    if (id == null || _used) return;
+    final id = controller.session?.id;
+    final asked = controller.messages.value.any((message) => message.role == MessageRole.user);
+    if (id == null || !asked || _used) return;
     _used = true;
     if (_sessionId == null) _onSessionStarted?.call(id);
   }
@@ -139,6 +146,7 @@ class AgentChat {
 
   void _onControllerChanged() {
     if (_closed) return;
+    _onSessionUsed();
     final current = controller.session;
     if (identical(current, _boundSession)) return;
     _boundSession = current;
@@ -240,11 +248,12 @@ class AgentChat {
   /// written, and never used, is deleted, so it is not left in the list.
   Future<void> close() async {
     _closed = true;
+    final used = _used || (controller.session?.turns.isNotEmpty ?? false);
     // Waits for a session still being opened, so that one is deleted too.
     await controller.close();
-    final unused = _used ? null : _openedId;
-    if (unused == null) return;
+    final unused = used ? null : _openedId;
     _openedId = null;
+    if (unused == null) return;
     try {
       await _agents.sessions.delete(unused);
     } on Object catch (error, stack) {
@@ -255,9 +264,9 @@ class AgentChat {
 
   /// Releases all resources held by this conversation wrapper, and closes it.
   void dispose() {
+    controller.composer.removeListener(_openWhileWriting);
     unawaited(close());
     controller.removeListener(_onControllerChanged);
-    controller.activeSessionId.removeListener(_onSessionUsed);
     controller.dispose();
     _ui?.dispose();
     _reservations.dispose();

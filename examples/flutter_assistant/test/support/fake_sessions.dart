@@ -18,6 +18,9 @@ class FakeSessions {
   /// The [StreamAgents] client pointing at this loopback router.
   final StreamAgents agents;
 
+  /// Where the router is, for a client of the test's own.
+  Uri get url => _router.url;
+
   /// The requests the router took, each as `METHOD /path`, oldest first.
   List<String> get routes => _router.arrived;
 

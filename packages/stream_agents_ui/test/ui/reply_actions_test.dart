@@ -43,10 +43,6 @@ void main() {
         messages: _conversation(),
         status: const ThinkingStatusStreaming(),
       ),
-      AgentSessionController.preview(
-        messages: _conversation(),
-        connection: const SessionConnectionConnecting(),
-      ),
       AgentSessionController.preview(messages: _conversation(second: '  ')),
       AgentSessionController.preview(
         messages: _conversation(
@@ -58,18 +54,6 @@ void main() {
       await _show(tester, AgentSessionView(controller: hidden, actions: MessageListAction.all));
       expect(find.byTooltip('Regenerate'), findsNothing);
     }
-  });
-
-  testWidgets('regenerate goes away once the session closes', (tester) async {
-    final controller = AgentSessionController.preview(messages: _conversation());
-    addTearDown(controller.dispose);
-    await _show(tester, AgentSessionView(controller: controller, actions: MessageListAction.all));
-    expect(find.byTooltip('Regenerate'), findsOneWidget);
-
-    await controller.close();
-    await tester.pump();
-
-    expect(find.byTooltip('Regenerate'), findsNothing);
   });
 
   testWidgets('a custom row gets whether its reply is the latest, and its actions', (tester) async {

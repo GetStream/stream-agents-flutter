@@ -15,10 +15,9 @@ void main() {
         user: const StreamUser(id: 'demo-caller'),
         token: () async => 'token',
       );
-      final controller = AgentSessionController(
-        agents: agents,
-        agent: 'flutter_demo',
-        autoOpen: false,
+      final controller = AgentSessionController.create(
+        createSession: () => agents.agent('flutter_demo').chat(),
+        startsImmediately: false,
       );
 
       await tester.pumpWidget(_testApp(ChatView(controller: controller)));
@@ -49,11 +48,11 @@ void main() {
         user: const StreamUser(id: 'demo-caller'),
         token: () async => 'token',
       );
-      final controller = AgentSessionController(
-        agents: agents,
-        agent: 'flutter_demo',
-        options: const SessionOptions(incognito: true),
-        autoOpen: false,
+      final controller = AgentSessionController.create(
+        createSession: () => agents
+            .agent('flutter_demo')
+            .chat(options: const SessionOptions(incognito: true)),
+        startsImmediately: false,
       );
 
       await tester.pumpWidget(

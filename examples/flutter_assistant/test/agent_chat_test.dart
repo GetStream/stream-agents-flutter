@@ -7,6 +7,8 @@ import 'package:flutter_assistant/trip_components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 
+// The only fake of Stream Chat's server is the UI package's, which doesn't export its test support.
+import '../../../packages/stream_agents_ui/test/support/fake_stream_chat.dart';
 import 'support/fake_router.dart';
 import 'support/fake_sessions.dart';
 
@@ -58,6 +60,22 @@ void main() {
       expect(sessions.askedBodies.single['reasoning_effort'], 'high');
     });
 
+    test('a new conversation opens its session as its first message is written', () async {
+      final chat = closing(AgentChat(null, agents: sessions.agents));
+
+      chat.composer.text = 'Plan a weekend';
+
+      expect(chat.controller.connection.value, const SessionConnectionConnecting());
+    });
+
+    test('a conversation from the list does not open as something is written', () async {
+      final chat = closing(AgentChat('s1', agents: sessions.agents, autoOpen: false));
+
+      chat.composer.text = 'Plan a weekend';
+
+      expect(chat.controller.connection.value, const SessionConnectionIdle());
+    });
+
     test("sends a tap in a reply's UI as its label with the action", () async {
       final chat = closing(AgentChat(null, agents: sessions.agents));
       const action = AIUIAction(
@@ -100,6 +118,39 @@ void main() {
         expect(sessions.deleted, isEmpty);
       },
     );
+
+    test('a new conversation closed while its question is posted is kept', () async {
+      // Kept in a channel, which doesn't show the question yet.
+      final streamChat = await FakeStreamChat.start(answers: [ChatAnswer.connect]);
+      addTearDown(streamChat.close);
+      sessions.answer('POST /v1/agents/sessions', 201, {
+        ...sessionJson('s1'),
+        'conversation_id': 'messaging:c1',
+      });
+      final agents = StreamAgents(url: sessions.url, customerId: 'acme', apiKey: 'key')
+        // ignore: invalid_use_of_internal_member
+        ..backend.chatUrl = streamChat.url
+        ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+      addTearDown(() async {
+        await agents.disconnect();
+        agents.close();
+      });
+      final chat = AgentChat(null, agents: agents);
+      await chat.controller.open();
+      final posted = Completer<void>();
+      sessions.holdRoute('POST /v1/agents/sessions/s1/responses', posted.future);
+      final asking = chat.controller.createResponse('Plan a weekend in Ohrid');
+      await until(() => sessions.asked == 1);
+
+      await chat.close();
+      // Again, as disposing does.
+      await chat.close();
+      chat.dispose();
+
+      expect(sessions.deleted, isEmpty);
+      posted.complete();
+      await asking;
+    });
 
     group('a seat selector', () {
       const tables = <DiningTableItem>[
