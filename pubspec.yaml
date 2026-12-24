@@ -20,7 +20,7 @@ workspace:
   - packages/stream_agents_openui_conformance
 
 dev_dependencies:
-  melos: ^8.1.0
+  melos: ^8.11.1
   # Used by tool/generate_version.dart.
   path: ^1.9.0
   # Parses package pubspec.yaml files in tool/check_boundaries.dart and tool/generate_version.dart.
