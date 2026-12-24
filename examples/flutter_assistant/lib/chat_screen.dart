@@ -15,26 +15,13 @@ import 'voice_screen.dart';
 ///
 /// Backed by [AgentChat], whose `controller.voice` carries the conversation into [VoiceScreen].
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({
-    super.key,
-    required this.sessionId,
-    required this.onStarted,
-    required this.starters,
-    required this.writing,
-  });
+  const ChatScreen({super.key, required this.sessionId, required this.onStarted});
 
   /// The conversation to carry on, or null for a new one.
   final String? sessionId;
 
   /// Called with the session a new conversation became, once it is first written or talked to.
   final ValueChanged<String> onStarted;
-
-  /// Whether a new conversation's starters are open as a list, so the app bar can close them.
-  final ExpansibleController starters;
-
-  /// Whether the person is writing with no starter picked, which hides the starters, and so the
-  /// app bar's button that closes them.
-  final ValueNotifier<bool> writing;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -97,7 +84,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final _keyboardUp = ValueNotifier(false);
   // The window's own insets: the Scaffold takes the keyboard out of its body's MediaQuery.
   late FlutterView _view;
-  String? _pickedPrompt;
 
   late final _chat = AgentChat(
     widget.sessionId,
@@ -108,12 +94,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _chat.controller.addListener(_foldStartersOnceStarted);
-    widget.starters.addListener(_unpickOnClose);
     WidgetsBinding.instance.addObserver(this);
-    for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
-      listenable.addListener(_syncWriting);
-    }
   }
 
   @override
@@ -133,10 +114,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   // screen, and the starters in reach.
   bool get _isComposing => (_composerFocus.hasFocus && _keyboardUp.value) || _composer.hasContent;
 
-  void _syncWriting() => widget.writing.value = _pickedPrompt == null && _isComposing;
-
   void _pick(SuggestionCard card) {
-    _pickedPrompt = card.prompt;
     _composer.textEditingController.value = TextEditingValue(
       text: card.prompt,
       selection: TextSelection.collapsed(offset: card.prompt.length),
@@ -144,34 +122,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _composerFocus.requestFocus();
   }
 
-  // Closing the starters takes the picked prompt back out, with the focus it gave the composer,
-  // unless it was changed.
-  void _unpickOnClose() {
-    if (widget.starters.isExpanded) return;
-    if (_pickedPrompt case final prompt? when _composer.text == prompt) {
-      _composerFocus.unfocus();
-      _composer.text = '';
-    }
-    _pickedPrompt = null;
-    _syncWriting();
-  }
-
-  // The starters give way to the conversation, which the app bar's ✕ has no business closing.
-  void _foldStartersOnceStarted() {
-    final session = _chat.controller;
-    if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
-      widget.starters.collapse();
-    }
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
-      listenable.removeListener(_syncWriting);
-    }
-    _chat.controller.removeListener(_foldStartersOnceStarted);
-    widget.starters.removeListener(_unpickOnClose);
     _chat.dispose();
     _composer.dispose();
     _composerFocus.dispose();
@@ -252,7 +205,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   listenable: Listenable.merge([_composerFocus, _keyboardUp, _composer]),
                   builder: (context, _) => SuggestionCardDeck(
                     cards: _starters,
-                    controller: widget.starters,
                     isComposing: _isComposing,
                     header: const DefaultSessionEmptyState(),
                     onSelect: _pick,
