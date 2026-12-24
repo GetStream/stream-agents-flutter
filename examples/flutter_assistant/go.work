@@ -1,0 +1,8 @@
+// Lets go run ./configure and go run ./backend work from examples/flutter_assistant. CI checks
+// each module on its own, with GOWORK=off.
+go 1.25.0
+
+use (
+	./backend
+	./configure
+)
