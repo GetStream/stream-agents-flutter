@@ -32,11 +32,15 @@ class _ChatViewState extends State<ChatView> {
   late final bool _ownsController = widget.controller == null;
   late final AgentSessionController _controller =
       widget.controller ??
-      AgentSessionController(
-        agents: Demo.agents,
-        agent: Demo.agentName,
-        tools: Demo.tools,
-        options: SessionOptions(incognito: widget.incognito ? true : null),
+      AgentSessionController.create(
+        createSession: () => Demo.agents
+            .agent(Demo.agentName)
+            .chat(
+              tools: Demo.tools,
+              options: SessionOptions(
+                incognito: widget.incognito ? true : null,
+              ),
+            ),
       );
 
   @override
