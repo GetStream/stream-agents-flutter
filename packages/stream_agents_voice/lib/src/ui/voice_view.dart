@@ -468,7 +468,7 @@ class VoiceIndicator extends StatelessWidget {
             ?.trim() ??
         '';
 
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduceMotion = isMotionReduced(context);
     final resolvedColors =
         colors ??
         VoiceVisualizationTheme.paletteOf(context, listening: state == VoiceAgentState.listening);

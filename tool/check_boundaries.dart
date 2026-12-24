@@ -55,6 +55,7 @@ void main() {
           'src/state/agent_session_controller.dart',
           'src/ui/contrast.dart',
           'src/ui/generative_ui/openable_link.dart',
+          'src/ui/reduce_motion.dart',
           'src/ui/session_error_state.dart',
           'src/ui/translations_for_locale.dart',
         ],

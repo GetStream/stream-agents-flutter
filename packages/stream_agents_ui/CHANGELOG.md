@@ -335,6 +335,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Photos in a sent message are decoded near the size they're shown, and one that can't be decoded shows a placeholder. Photos from a URL are cached.
 - With `showToolCalls: false`, a tool's sign-in that failed or expired still shows in the reply,
   so the person can try it again.
+- The views that reduce their animations with Android's "Remove animations" on do so with iOS's
+  Reduce Motion too.
 
 ## 0.9.0
 

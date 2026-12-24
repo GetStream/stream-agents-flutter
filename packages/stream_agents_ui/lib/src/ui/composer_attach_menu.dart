@@ -5,6 +5,7 @@ import 'package:stream_core_flutter/core.dart'
     show StreamColorScheme, StreamTextTheme, StreamThemeExtension;
 
 import 'attach_menu_theme.dart';
+import 'reduce_motion.dart';
 
 /// One item of the composer's attach menu.
 @internal
@@ -101,7 +102,7 @@ class ComposerAttachMenu extends StatelessWidget {
       ),
     );
 
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (isMotionReduced(context)) {
       return FadeTransition(opacity: animation, child: menu);
     }
     final shift = opensDown ? -_closedShift : _closedShift;
