@@ -165,12 +165,16 @@ void main() {
         router.latestSocket.send({
           'type': 'error',
           'code': 'rate_limited',
+          'error_type': 'rate_limited',
+          'doc_url': 'https://getstream.io/agents/docs/api/errors/#rate_limited',
           'context': 'llm',
           'error': 'model overloaded',
         });
         await waitUntil(() => controller.failure.value is ReportedException);
         final reported = controller.failure.value! as ReportedException;
         expect(reported.code, 'rate_limited');
+        expect(reported.type, 'rate_limited');
+        expect(reported.docUrl, 'https://getstream.io/agents/docs/api/errors/#rate_limited');
         expect(reported.context, 'llm');
         expect(reported.message, 'model overloaded');
 
@@ -423,6 +427,29 @@ void main() {
 
         await live.close();
         live.dispose();
+      },
+    );
+
+    test(
+      'starting voice opens a session made with createSession that had not opened yet',
+      () async {
+        var made = 0;
+        final session = AgentSessionController.create(
+          startsImmediately: false,
+          createSession: () {
+            made += 1;
+            return agents.chat();
+          },
+        );
+        addTearDown(session.dispose);
+        await pumpEventQueue();
+        expect(made, 0);
+
+        await session.voice.start();
+        expect(session.activeSessionId.value, 's1');
+        expect(router.voiceStartedIds, ['s1']);
+
+        await session.close();
       },
     );
 

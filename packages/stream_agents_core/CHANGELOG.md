@@ -12,6 +12,8 @@
 
 🔄 Changed
 
+- `Responses.create` sends a `uiAction` as it is given: an empty one is sent too, rather than
+  dropped.
 - A session opened with no `SessionOptions.timezone` and no `StreamAgents.defaultTimezone` is
   opened in the device's zone, once `StreamAgentsFlutter.ensureInitialized()` has run. Pass
   `timezone: ''` to send none.
@@ -19,9 +21,6 @@
 - A model failure (`error` in `llm`) or voice stopping ends the open reply.
 - `Conversation.failure` clears only on a new question or reply.
 - `AgentSession.isOnCall` follows voice started or stopped on another device.
-- `RouterException.docUrl`, `ReportedException.docUrl` and `AgentError.docUrl` are deprecated: the
-  router no longer sends a doc url, so `RouterException.docUrl` is always null and the other two
-  are always empty.
 
 🐞 Fixed
 

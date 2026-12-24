@@ -198,14 +198,30 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         null => toolFailure,
       };
 
+  // A conversation from the list whose session is not open yet, or could not be opened.
+  bool get _isOpeningExisting => widget.sessionId != null && _chat.controller.session == null;
+
   VoidCallback? _retryAction(AgentSessionSnapshot snapshot) {
     if (snapshot.status == AIConversationStatus.error && _chat.controller.canRetry) {
       return () => unawaited(_chat.controller.retry());
     }
-    if (snapshot.error != null && !snapshot.canSend) {
+    if (snapshot.error != null && _isOpeningExisting) {
       return () => unawaited(_chat.controller.retryOpen());
     }
     return null;
+  }
+
+  // A conversation from the list that could not open keeps its failure and Retry. A question
+  // asked in it that failed can be taken back, and the conversation is then opened again.
+  VoidCallback? _dismissAction(AgentSessionSnapshot snapshot) {
+    final controller = _chat.controller;
+    if (!controller.canClearError) return null;
+    if (!_isOpeningExisting) return controller.clearError;
+    if (snapshot.status != AIConversationStatus.error) return null;
+    return () {
+      controller.clearError();
+      unawaited(controller.retryOpen());
+    };
   }
 
   @override
@@ -215,7 +231,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       builder: (context, snapshot, _) {
         final activity = snapshot.activity;
         final showInitialLoader =
-            snapshot.isOpening && snapshot.messages.isEmpty && !snapshot.canSend;
+            snapshot.isOpening &&
+            snapshot.messages.isEmpty &&
+            snapshot.pendingMessage == null &&
+            _isOpeningExisting;
         final isWelcoming =
             snapshot.messages.isEmpty && snapshot.pendingMessage == null && !showInitialLoader;
 
@@ -253,14 +272,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     child: BrandThemeScope(
                       child: MessageList(
                         controller: _chat.controller,
-                        uiBuilder: _chat.buildUI,
+                        ui: _chat.ui,
                         // A reply's text gives way to its UI as the UI arrives, rather than
                         // jumping. Only then: a text-only reply streams smoothly without
                         // animation lag, and reopened history renders immediately.
                         assistantMessageBuilder: (_, message, defaultView) => SmoothSize(
                           duration: const Duration(milliseconds: 350),
                           curve: Curves.easeInOut,
-                          animates: message.uiDocument != null && message.isGenerating,
+                          animates:
+                              message.parts.any((part) => part.ui != null) && message.isGenerating,
                           child: defaultView,
                         ),
                         footer:
@@ -324,7 +344,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             child: _FailureBanner(
               message: failure,
               onRetry: retry,
-              onDismiss: _chat.controller.canClearError ? _chat.controller.clearError : null,
+              onDismiss: _dismissAction(snapshot),
             ),
           ),
         MessageComposer(

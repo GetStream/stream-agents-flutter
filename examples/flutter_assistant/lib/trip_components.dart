@@ -12,8 +12,6 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
-import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart'
-    show AIUIArguments, AIUIComponent, AIUIComponentContext, AIUIComponentDefinition;
 
 import 'agent_chat.dart';
 import 'assistant.dart';
@@ -23,9 +21,9 @@ import 'device_tools.dart';
 /// The phone's own views the agent can place in the UI of a reply, such as a trip plan.
 ///
 /// What each one is, what the agent fills in and what it reports back are in
-/// `assets/UIComponents.json`, a copy of swift_assistant's, which the agent's instructions are
-/// written from too. Each one loads what it shows on the phone: the place cards their photos
-/// from Wikipedia, and the calendar the person's own days, which the agent never sees.
+/// `assets/UIComponents.json`, and the agent's `a2ui/` and `openui/` instructions describe the
+/// same components. Each one loads what it shows on the phone: the place cards their photos from
+/// Wikipedia, and the calendar the person's own days, which the agent never sees.
 abstract final class TripComponents {
   /// The components, once [load] has read their definitions.
   static List<AIUIComponent<Object?>> all = const [];
@@ -190,8 +188,8 @@ class _PlaceCardState extends State<PlaceCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 4,
                     children: [
-                      // The title stays the agent's and three summary lines are kept, so the
-                      // card does not change height when its summary arrives.
+                      // Three summary lines are kept while it loads, so the card keeps its
+                      // height; a place with no summary gives them up.
                       Text(
                         widget.title,
                         style: text.bodyEmphasis.copyWith(color: colors.textPrimary),
@@ -201,18 +199,19 @@ class _PlaceCardState extends State<PlaceCard> {
                           note,
                           style: text.captionDefault.copyWith(color: colors.accentPrimary),
                         ),
-                      Stack(
-                        children: [
-                          Text('\n\n', style: text.captionDefault),
-                          if (summary?.extract case final extract?)
-                            Text(
-                              extract,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.captionDefault.copyWith(color: colors.textSecondary),
-                            ),
-                        ],
-                      ),
+                      if (_isLoading || summary?.extract != null)
+                        Stack(
+                          children: [
+                            Text('\n\n', style: text.captionDefault),
+                            if (summary?.extract case final extract?)
+                              Text(
+                                extract,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.captionDefault.copyWith(color: colors.textSecondary),
+                              ),
+                          ],
+                        ),
                     ],
                   ),
                 ),

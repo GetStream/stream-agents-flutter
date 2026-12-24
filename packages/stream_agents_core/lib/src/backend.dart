@@ -10,13 +10,11 @@ import 'errors.dart';
 import 'generated/api.dart' as api;
 import 'guests.dart';
 import 'models.dart';
+import 'version.dart';
 import 'wire.dart';
 
-/// The release this is: the `version` in pubspec.yaml, which a package cannot read when it runs.
-const sdkVersion = '0.9.0';
-
 /// This SDK and its release, as the router reads it: any client named stream-agents- is an SDK.
-const streamClient = 'stream-agents-dart-v$sdkVersion';
+const streamClient = 'stream-agents-dart-v$packageVersion';
 
 /// This SDK and its release again, for the router's request log, in place of the HTTP client's own.
 ///
@@ -24,7 +22,7 @@ const streamClient = 'stream-agents-dart-v$sdkVersion';
 /// allows `User-Agent`, so a page that set it would be refused at the preflight.
 const String? userAgent = bool.fromEnvironment('dart.library.js_interop')
     ? null
-    : 'stream-agents-dart/$sdkVersion';
+    : 'stream-agents-dart/$packageVersion';
 
 /// Hands over a token for the user, and a fresh one when asked again.
 typedef _TokenProvider = Future<String> Function();
@@ -184,6 +182,10 @@ final class Backend {
   /// The public half of a credential, for a router verifying tokens, and the Stream app's key.
   final String apiKey;
 
+  /// The Stream Chat host that conversations are read from.
+  @internal
+  Uri chatUrl = Uri.parse('https://chat.stream-io-api.com');
+
   /// Formats a tool failure into the error string sent back to the model, or null to use the
   /// SDK's default message.
   ///
@@ -290,10 +292,9 @@ final class Backend {
   ///
   /// Every session still following a conversation for them is detached, as
   /// `AgentSession.detach` does: its socket closes and its tools stop answering, while the
-  /// conversation stays on the router. The clients the app gave with `useChat` and `useVideo`
-  /// stay connected. One that throws while
-  /// it disconnects is reported as uncaught in the zone this was called in, as on [setUser] with
-  /// another user and on `StreamAgents.disconnect`.
+  /// conversation stays on the router. The client the app gave with `useVideo` stays
+  /// connected. One that throws while it disconnects is reported as uncaught in the zone this
+  /// was called in, as on [setUser] with another user and on `StreamAgents.disconnect`.
   void clearUser() {
     _identity = null;
     _dropToken();
@@ -460,7 +461,7 @@ final class Backend {
   ///
   /// It is never disconnected here, and it stays across [setUser].
   ///
-  /// For chat and rtc, whose `useChat` and `useVideo` are what an app calls.
+  /// For rtc, whose `useVideo` is what an app calls.
   @internal
   void give(String kind, Object client) {
     _given[kind] = client;

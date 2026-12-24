@@ -4,10 +4,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:stream_agents_core/src/backend.dart'
-    show expireBackendToken, sdkVersion, streamClient;
+import 'package:stream_agents_core/src/backend.dart' show expireBackendToken, streamClient;
 import 'package:stream_agents_core/src/generated/api.dart' as api;
 import 'package:stream_agents_core/src/guests.dart';
+import 'package:stream_agents_core/src/version.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
@@ -55,7 +55,7 @@ void main() {
       () async {
         // Release version matches pubspec.yaml.
         final pubspec = loadYaml(File('pubspec.yaml').readAsStringSync()) as YamlMap;
-        expect(sdkVersion, pubspec['version']);
+        expect(packageVersion, pubspec['version']);
 
         // Default hosted URL and valid/invalid region URLs.
         final defaultBackend = Backend(apiKey: 'key')
@@ -97,8 +97,8 @@ void main() {
         expect(firstReq.header('X-Customer-Id'), isNull);
         expect(firstReq.header('Stream-Auth-Type'), isNull);
         expect(firstReq.header('X-Stream-User-Id'), isNull);
-        expect(firstReq.header('X-Stream-Client'), 'stream-agents-dart-v$sdkVersion');
-        expect(firstReq.header('User-Agent'), 'stream-agents-dart/$sdkVersion');
+        expect(firstReq.header('X-Stream-Client'), 'stream-agents-dart-v$packageVersion');
+        expect(firstReq.header('User-Agent'), 'stream-agents-dart/$packageVersion');
         expect(
           firstReq.header('Authorization'),
           'Bearer ${Backend.unsignedToken(appId: 'acme', userId: 'ada')}',
@@ -263,8 +263,8 @@ void main() {
         expect(request.header('X-Api-Key'), isNull);
         expect(request.header('Authorization'), 'Bearer token-1');
         expect(request.header('Stream-Auth-Type'), isNull);
-        expect(request.header('X-Stream-Client'), 'stream-agents-dart-v$sdkVersion');
-        expect(request.header('User-Agent'), 'stream-agents-dart/$sdkVersion');
+        expect(request.header('X-Stream-Client'), 'stream-agents-dart-v$packageVersion');
+        expect(request.header('User-Agent'), 'stream-agents-dart/$packageVersion');
         expect(request.header('X-Customer-Id'), isNull);
         expect(router.upgrades.single.wsToken, 'token-1');
         expect(router.upgrades.single.query.containsKey('token'), isFalse);
@@ -459,6 +459,11 @@ void main() {
                 .having((e) => e.type, 'type', 'internal')
                 .having((e) => e.code, 'code', 'internal_error')
                 .having((e) => e.reason, 'reason', 'something went wrong')
+                .having(
+                  (e) => e.docUrl,
+                  'docUrl',
+                  'https://getstream.io/agents/docs/api/errors/#internal_error',
+                )
                 .having((e) => e.requestId, 'requestId', 'req-7f3a'),
           ),
         );
@@ -511,6 +516,7 @@ void main() {
                 .having((e) => e.reason, 'reason', '<html>try later</html>')
                 .having((e) => e.type, 'type', isNull)
                 .having((e) => e.code, 'code', isNull)
+                .having((e) => e.docUrl, 'docUrl', isNull)
                 .having((e) => e.requestId, 'requestId', 'req-edge')
                 .having((e) => e.retryAfterSeconds, 'retryAfterSeconds', 5),
           ),
@@ -637,7 +643,7 @@ void main() {
 
         // Tool and typed tool wire declarations. A timeout left unset is not sent, one under a
         // millisecond goes as 1, since 0 is the router's default, and a session's longer than
-        // the router's 32-bit column goes as the longest it holds, as Kotlin and Swift send.
+        // the router's 32-bit column goes as the longest it holds.
         await (await agents.sessions.create(
           options: const SessionOptions(toolTimeout: Duration(microseconds: 1)),
           tools: [
@@ -1236,7 +1242,8 @@ void main() {
         expect(router.last('POST /v1/agents/sessions/s1/responses').json, {
           'request_id': requestId,
           'text': 'Plain',
-        }, reason: 'an empty action is not sent');
+          'ui_action': <String, Object?>{},
+        }, reason: 'an action is sent as given');
       },
     );
 
@@ -1468,8 +1475,8 @@ void main() {
           expect(anon.id, 'guest-1');
           final anonReq = r.last('POST /v1/agents/guests');
           expect(anonReq.header('Stream-Auth-Type'), isNull);
-          expect(anonReq.header('X-Stream-Client'), 'stream-agents-dart-v$sdkVersion');
-          expect(anonReq.header('User-Agent'), 'stream-agents-dart/$sdkVersion');
+          expect(anonReq.header('X-Stream-Client'), 'stream-agents-dart-v$packageVersion');
+          expect(anonReq.header('User-Agent'), 'stream-agents-dart/$packageVersion');
           expect(anonReq.header('Authorization'), isNull);
           expect(anonReq.query['api_key'], 'key');
 

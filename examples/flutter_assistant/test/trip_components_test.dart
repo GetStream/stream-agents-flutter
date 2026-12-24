@@ -4,8 +4,8 @@ import 'package:flutter_assistant/agent_chat.dart';
 import 'package:flutter_assistant/brand_theme.dart';
 import 'package:flutter_assistant/trip_components.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart';
-import 'package:stream_chat_flutter_ai_openui/stream_chat_flutter_ai_openui.dart';
+import 'package:stream_agents_voice/stream_agents_voice.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 
 import 'support/ui_message.dart';
 
@@ -16,6 +16,8 @@ void main() {
   });
 
   group('SeatSelectorComponent', () {
+    // The chats here never open a session, so nothing reaches this router.
+    final agents = StreamAgents(url: Uri.parse('http://localhost:1'), customerId: 'test');
     const offered = '''
 root = SeatSelector([{id: "T1", zone: "Cliff Terrace", seats: 2, available: true}, {id: "T4", zone: "Harbor Window", seats: 4, available: true}])
 ''';
@@ -41,7 +43,7 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
                 child: Column(
                   children: [
                     for (final reply in replies)
-                      AIUIView(host: host, document: reply.uiDocument, messageId: reply.id),
+                      AIUIView(host: host, document: reply.uiPart, messageId: reply.id),
                   ],
                 ),
               ),
@@ -53,7 +55,7 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
     }
 
     testWidgets('can\'t be tapped while the agent is still writing it', (tester) async {
-      final chat = AgentChat(null);
+      final chat = AgentChat(null, agents: agents);
       addTearDown(chat.dispose);
       await show(tester, chat, [
         UIMessage(
@@ -71,7 +73,7 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
     });
 
     testWidgets('starts with no table chosen', (tester) async {
-      final chat = AgentChat(null);
+      final chat = AgentChat(null, agents: agents);
       addTearDown(chat.dispose);
       await show(tester, chat, [UIMessage('m1', offered)]);
 
@@ -83,7 +85,7 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
     });
 
     testWidgets('shows the booking of one of its tables in place of the tables', (tester) async {
-      final chat = AgentChat(null);
+      final chat = AgentChat(null, agents: agents);
       addTearDown(chat.dispose);
       await show(tester, chat, [UIMessage('m1', offered), UIMessage('m2', others)]);
       expect(find.text('Select a table zone'), findsNWidgets(2));
@@ -101,6 +103,93 @@ root = SeatSelector([{id: "T7", zone: "Garden", seats: 6, available: true}])
       // The card of other tables still offers them.
       expect(find.text('Select a table zone'), findsOneWidget);
       expect(find.textContaining('T7 · Garden'), findsOneWidget);
+    });
+  });
+  group('PlaceCard', () {
+    tearDown(() => BrandProfile.active.value = BrandProfile.stream);
+
+    Widget branded(Widget child) => MaterialApp(
+      theme: ThemeData(
+        extensions: [
+          StreamTheme(
+            colorScheme: StreamColorScheme.light(accentPrimary: BrandProfile.ember.accent),
+          ),
+        ],
+      ),
+      home: Scaffold(body: BrandThemeScope(child: child)),
+    );
+
+    // In a column, as a reply's cards are: as tall as what it shows.
+    Widget card(String title) => branded(
+      Column(
+        children: [
+          PlaceCard(title: title, note: 'Take the morning boat', animates: false, onAsk: () {}),
+        ],
+      ),
+    );
+
+    // The card's padding and the space between its lines.
+    double bare(WidgetTester tester) =>
+        tester.getSize(find.text('Bay of Bones')).height +
+        4 +
+        tester.getSize(find.text('Take the morning boat')).height +
+        20;
+
+    testWidgets('writes its note in the brand\'s accent', (tester) async {
+      BrandProfile.active.value = BrandProfile.ember;
+      await tester.pumpWidget(card('Bay of Bones'));
+      await tester.pumpAndSettle();
+
+      final note = tester.widget<Text>(find.text('Take the morning boat'));
+      expect(note.style?.color, BrandProfile.ember.accent);
+    });
+
+    testWidgets('keeps the lines of a summary while it loads', (tester) async {
+      await tester.pumpWidget(card('Bay of Bones'));
+
+      expect(tester.getSize(find.byType(PlaceCard)).height, greaterThan(bare(tester) + 20));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('gives up the lines of a summary that never comes', (tester) async {
+      // A test's HTTP client answers every request with an error, as Wikipedia does for a place
+      // it has no article about.
+      await tester.pumpWidget(card('Bay of Bones'));
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.byType(PlaceCard)).height, lessThanOrEqualTo(bare(tester)));
+    });
+  });
+
+  group('TripMap', () {
+    tearDown(() => BrandProfile.active.value = BrandProfile.stream);
+
+    testWidgets('marks its places in the brand\'s accent', (tester) async {
+      BrandProfile.active.value = BrandProfile.ember;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            extensions: [
+              StreamTheme(
+                colorScheme: StreamColorScheme.light(accentPrimary: BrandProfile.ember.accent),
+              ),
+            ],
+          ),
+          home: Scaffold(
+            body: BrandThemeScope(
+              child: TripMap(
+                places: const [(name: 'Bay of Bones', latitude: 42.4, longitude: 18.7)],
+                dropsPins: false,
+                onSelect: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final pin = tester.widget<Icon>(find.byIcon(Icons.location_on));
+      expect(pin.color, BrandProfile.ember.accent);
     });
   });
 }

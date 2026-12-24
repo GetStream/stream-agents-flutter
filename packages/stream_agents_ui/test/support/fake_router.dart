@@ -28,7 +28,11 @@ final class FakeTestRouter {
   var _nextSessionNumber = 1;
   bool failGet = false;
   List<String> page = const [];
+
+  /// The Stream Chat channel each session's conversation is kept in, or empty for none.
+  String conversationId = '';
   Completer<void>? socketGate;
+  bool refuseSockets = false;
 
   Uri get url => Uri.parse('http://127.0.0.1:${_server.port}');
 
@@ -59,6 +63,10 @@ final class FakeTestRouter {
     if (WebSocketTransformer.isUpgradeRequest(request)) {
       if (socketGate case final gate?) {
         await gate.future;
+      }
+      if (refuseSockets) {
+        await _writeError(request, 503, 'socket unavailable');
+        return;
       }
       final testSocket = await _upgradeSocket(request, onCommand: commands.add);
       sockets.add(testSocket);
@@ -149,7 +157,7 @@ final class FakeTestRouter {
     'call_id': '',
     'call_type': 'default',
     'config_id': 'c1',
-    'conversation_id': '',
+    'conversation_id': conversationId,
     'created_at': '2026-09-24T09:54:56.038055-06:00',
     'modality': 'text',
     'mode': 'text',
@@ -172,7 +180,12 @@ final class FakeTestRouter {
       ..headers.contentType = ContentType.json
       ..write(
         jsonEncode({
-          'error': {'message': message, 'type': 'api_error', 'code': 'unavailable', 'doc_url': ''},
+          'error': {
+            'message': message,
+            'type': 'api_error',
+            'code': 'unavailable',
+            'doc_url': 'https://getstream.io/agents/docs/api/errors/#unavailable',
+          },
         }),
       );
     await request.response.close();

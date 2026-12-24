@@ -1,0 +1,30 @@
+name: stream_agents_openui_example
+description: "A gallery of the OpenUI replies stream_agents_openui shows: OpenUI's example programs and the Ohrid trip."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+# A member of the pub workspace defined in the root pubspec.yaml.
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  stream_agents_openui: any
+  # The generative UI host the gallery shows replies in, and the Stream theme.
+  stream_agents_ui: ^0.9.0
+  stream_core_flutter: ^0.5.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    # Six programs of an OpenUI example gallery: information, analytics, a
+    # form, recommendations, a table and every chart.
+    - assets/gallery/
+    # The Ohrid trip example the Stream agent backend gives its model, as in
+    # the package's `test/fixtures`.
+    - assets/ohrid_prompt_example.oui

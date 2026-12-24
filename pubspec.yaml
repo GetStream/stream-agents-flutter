@@ -5,15 +5,25 @@ publish_to: none
 environment:
   sdk: ^3.12.0
 
-# The example apps are left out: they keep their own lockfile and resolve on their own.
+# The apps under examples/ are left out: they keep their own lockfile and resolve on their own.
+# The A2UI and OpenUI galleries in packages/stream_agents_a2ui/example and
+# packages/stream_agents_openui/example are members, so each resolves with the package it shows.
 workspace:
   - packages/stream_agents_core
   - packages/stream_agents_ui
   - packages/stream_agents_voice
+  - packages/stream_agents_a2ui
+  - packages/stream_agents_a2ui/example
+  - packages/stream_agents_openui
+  - packages/stream_agents_openui/example
+  - packages/stream_agents_a2ui_conformance
+  - packages/stream_agents_openui_conformance
 
 dev_dependencies:
   melos: ^8.1.0
-  # Parses package pubspec.yaml files in tool/check_boundaries.dart.
+  # Used by tool/generate_version.dart.
+  path: ^1.9.0
+  # Parses package pubspec.yaml files in tool/check_boundaries.dart and tool/generate_version.dart.
   yaml: ^3.1.3
 
 melos:
@@ -33,7 +43,15 @@ melos:
         stream_agents_core: ^0.9.0
         stream_agents_ui: ^0.9.0
 
+      hooks:
+        # Syncs lib/src/version.dart with the version in stream_agents_core's pubspec.
+        post: melos run version:update
+
   scripts:
+    version:update:
+      run: dart tool/generate_version.dart
+      description: Updates packages/stream_agents_core/lib/src/version.dart from its pubspec.yaml version.
+
     postclean:
       run: melos run clean:flutter --no-select
       description: Runs "flutter clean" in all Flutter packages

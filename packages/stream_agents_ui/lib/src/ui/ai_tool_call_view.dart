@@ -143,7 +143,7 @@ class ToolCallRowContent extends StatelessWidget {
       ],
     );
 
-    final canRetry = (call.authorization?.canRetry ?? false) && onRetryAuthorization != null;
+    final canRetry = call.canRetryAuthorization() && onRetryAuthorization != null;
 
     return Row(
       mainAxisSize: expandTitle ? MainAxisSize.max : MainAxisSize.min,

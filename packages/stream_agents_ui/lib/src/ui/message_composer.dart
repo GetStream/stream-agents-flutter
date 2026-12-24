@@ -124,8 +124,9 @@ class MessageComposer extends StatefulWidget {
     this.borderColor,
   }) : session = null;
 
-  /// Session controller whose [AgentSessionController.composer], [AgentSessionController.send], and
-  /// [AgentSessionController.stop] power this composer.
+  /// Session controller whose [AgentSessionController.composer],
+  /// [AgentSessionController.createResponse], and [AgentSessionController.interrupt] power this
+  /// composer.
   final AgentSessionController? session;
 
   /// Standalone composer controller when constructed via [MessageComposer.standalone].
@@ -360,7 +361,7 @@ class _MessageComposerState extends State<MessageComposer> {
     composer.clear();
 
     if (widget.session case final session?) {
-      unawaited(session.send(text, attachments: attachments, chatOption: option));
+      unawaited(session.createResponse(text, attachments: attachments, chatOption: option));
     } else {
       widget.onSend?.call(text, attachments, option);
     }
@@ -368,7 +369,7 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _handleStop() {
     if (widget.session case final session?) {
-      unawaited(session.stop());
+      unawaited(session.interrupt());
     } else {
       widget.onStop?.call();
     }
