@@ -27,12 +27,6 @@ void main() {
     expect(state.messages.value.single.attachments.single.name, 'cat.jpg');
   });
 
-  test('a question counts as sent', () async {
-    final state = previewState();
-
-    await PreviewAgentSessionEngine(state).send(question);
-  });
-
   test('a question and its reply get ids no message given has', () async {
     final state = previewState(messages: [asking('preview-user-1'), reply('preview-assistant-3')]);
     final engine = PreviewAgentSessionEngine(state, onSend: (_) async => 'Hello!');
