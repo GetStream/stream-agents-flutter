@@ -29,8 +29,8 @@ Tell drift from a run that broke. It is drift only if one of these steps failed:
 | Step | What it means |
 | --- | --- |
 | Generated client matches Agents' spec | an operation the SDK calls, or a type it uses, changed |
-| Posture and wire tests | the router sends a name the SDK has no constant for, or no longer lets a device make a call the SDK makes |
-| The sample's `UIComponents.json` | the example agent's component library changed |
+| Posture and wire tests against Agents' files | the router sends a name the SDK has no constant for, or no longer lets a device make a call the SDK makes |
+| The sample's UIComponents.json matches Agents' example | the example agent's component library changed |
 
 Any other failed step (download, setup) is not drift: re-run the job and say so. A step after the comparisons can
 fail too, such as the one that opens the issue. Report it, but keep it out of the sync.
