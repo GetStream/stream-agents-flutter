@@ -101,7 +101,7 @@ void main() {
   });
 
   test('every OpenAPI enum value is declared with the exact router spelling', () {
-    const cases = <(String, String, List<String>)>[
+    final cases = <(String, String, List<String>)>[
       (
         'ToolCallState',
         'status',
@@ -165,6 +165,12 @@ void main() {
           ScheduledTaskRunState.failed,
           ScheduledTaskRunState.missed,
         ],
+      ),
+      ('SessionTool', 'executor', [ToolExecutor.server.name, ToolExecutor.client.name]),
+      (
+        'ImageSource',
+        'detail',
+        [ImageDetail.auto.name, ImageDetail.low.name, ImageDetail.high.name],
       ),
     ];
 

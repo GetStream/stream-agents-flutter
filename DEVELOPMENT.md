@@ -119,6 +119,7 @@ regenerates the client. Edit the copies only that way: `melos run check:spec` fa
 is not the blob `spec/SOURCE` records. The `Agents drift` workflow reads the same files from
 Agents' `main` every working day, all from one commit, and fails when the SDK or the sample no
 longer agrees with them. A failed run opens an `Agents drift` issue, or comments on the open one.
+The `/sync-agents-spec` skill in `.claude/skills` goes from such a run to a synced SDK.
 
 ### Regenerating the OpenAPI Client
 
