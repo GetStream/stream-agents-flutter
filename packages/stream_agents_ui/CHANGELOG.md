@@ -336,10 +336,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   is not shown again until it answers again, fails to, or the person asks again.
 - `AgentSessionView` decides its error banner from the session's `failure`, `status` and
   `connection`, in that order, except that a failure to open the session again comes before the
-  session's `failure`. A failure to open shown in the banner, with messages on screen, offers Retry
-  only. A failure with no `cause` shows its `message`, and reaches an `errorBuilder` as a
-  `ReportedException` with it. An error from `status` shows once the agent stops thinking or
-  writing, rather than at once.
+  session's `failure`. A failure to open shown in the banner offers Retry only. A failure with no
+  `cause` shows its `message`, and reaches an `errorBuilder` as a `ReportedException` with it. An
+  error from `status` shows once the agent stops thinking or writing, rather than at once.
 - `AgentSessionSnapshot.hasMessages` counts a question waiting to be sent too.
 - `AgentSessionSnapshot`'s `isOpening`, `isConnected`, `isReconnecting`, `canSend`,
   `activeSessionId` and `error` are optional.
@@ -349,9 +348,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageComposer`'s `+` button opens its menu while the agent replies too, so photos and a chat option can go with the next message as it is written.
 - `AgentSessionView` shows "Connecting…" while a new conversation opens too. The person can already write and send.
 - "Connecting…" also shows over messages that are already there, such as those of an earlier conversation.
-- When a conversation can't open the first time, the failure and Retry fill the screen, without the composer.
-- A conversation already on screen stays there, with the draft, while it opens or fails to. The failure shows in the error banner.
-- When the device loses its network, `AgentSessionView` shows "You're offline" rather than "Reconnecting…", and `isOffline` is `true`. The app needs to call `StreamAgentsFlutter.ensureInitialized()`.
+- A failure to open a conversation that was not on screen yet fills the screen, with Retry and without the composer. With an `errorBuilder` and no `connectionFailedBuilder`, `errorBuilder` builds it above the composer.
+- A conversation already on screen stays there, with the suggestions and the draft, while it opens or fails to. The failure shows in the error banner.
+- When the device loses its network, `AgentSessionView` shows "You're offline" rather than "Reconnecting…", with an `errorBuilder` too, unless another error shows. `AgentSessionController.isOffline` is `true` meanwhile. The app needs to call `StreamAgentsFlutter.ensureInitialized()`.
 - `OfflineBanner` looks like the error banner, and hides its button when `onRetry` is `null`.
 - A question stopped while the session opens goes back into the composer when the session then fails to open, as it does once the session opens, and Retry opens the session again without sending it. The failure shows in the error banner above the composer.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.

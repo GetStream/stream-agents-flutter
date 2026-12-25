@@ -192,6 +192,9 @@ final class AgentSessionController extends ChangeNotifier {
   ValueListenable<bool> get isReconnecting => _state.isReconnecting;
 
   /// Whether the device lost its network, or what failed is due to having none.
+  ///
+  /// Losing the network is noticed once `StreamAgentsFlutter.ensureInitialized()` was called. A
+  /// device that starts without one is not offline until something fails.
   ValueListenable<bool> get isOffline => _state.isOffline;
 
   /// Pending client tool approval requests waiting on the session.

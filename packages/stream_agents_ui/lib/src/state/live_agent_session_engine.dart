@@ -200,7 +200,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     }
   }
 
-  SessionConnectionFailed _failed(AgentsException failure) => SessionConnectionFailed(
+  static SessionConnectionFailed _failed(AgentsException failure) => SessionConnectionFailed(
     message: failure.message,
     cause: failure,
     isOffline: isOfflineError(failure),

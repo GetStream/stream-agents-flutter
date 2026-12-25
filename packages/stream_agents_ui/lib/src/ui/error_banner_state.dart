@@ -26,7 +26,8 @@ const ErrorBannerState noErrorBanner = (
 /// Picks what the banner shows for [ctrl].
 ///
 /// In order: a socket that stopped for good, unless opening it again failed; a question, the answer
-/// or older messages that failed; a failure to open; no network.
+/// or older messages that failed; a failure to open; no network. Nothing shows while a stopped
+/// session opens again.
 @internal
 ErrorBannerState errorBannerOf(AgentSessionController ctrl) {
   // A stopped session comes first, as Retry opens it again before anything else.
