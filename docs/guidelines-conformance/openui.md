@@ -29,7 +29,7 @@ Part of the [conformance report](README.md): how to read it is explained there.
 
 [Rule](../../STYLE_GUIDE.md#lazy-programming) · 9
 
-- [ ] `lib/src/chart/chart_theme.dart:419` `ChartTheme`: Nothing in the package places a ChartTheme and apps cannot import it, so the inherited theme, its merge and the lerp of ChartThemeData are used only by tests. (S)
+- [ ] `lib/src/chart/chart_theme.dart:419` `ChartTheme`: Nothing in the package places a ChartTheme and apps cannot import it, so the lookup every chart does with `ChartTheme.of` never finds one, and `ChartTheme.merge` and `ChartThemeData.lerp` are used only by tests. (S)
 - [ ] `lib/src/chart/chart_view.dart:903` `ChartView._buildHistogramChart`: No OpenUI component builds a histogram, so this method, _makeBins, _HistogramBin and the histogramBinCount theme field are unreachable. (S)
 - [ ] `lib/src/chart/heatmap_chart_view.dart:27` `HeatmapChartView`: OpenUI has no heatmap component and the chart area is not exported, so no reply and no app can reach this widget, its theme fields and its color ramps. (S)
 - [ ] `lib/src/chart/uspec.dart:314` `USpecParser`: About 520 lines of parsers for Chart.js, Plotly, ECharts, Highcharts and Vega-Lite that nothing in the package calls and that are not exported; only their own tests use them. (M)
