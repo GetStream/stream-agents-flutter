@@ -208,6 +208,9 @@ void main() {
               reasoning: (0, 'First thought.'),
             ),
           );
+          // It comes over a real socket, which pumping does not wait for. Pumped once it is here,
+          // so a second notification of the same update would be counted too.
+          await waitUntil(() => watcher.notifications > beforeCount);
           await pumpEventQueue();
 
           expect(watcher.notifications - beforeCount, 1);
@@ -225,7 +228,7 @@ void main() {
               reasoning: (14, ' Second thought.'),
             ),
           );
-          await pumpEventQueue();
+          await waitUntil(() => watcher.notifications > beforeCount + 1);
 
           final afterSecond = watcher.messages.single;
           expect(afterSecond, isNot(afterFirst));
@@ -322,7 +325,7 @@ void main() {
         socket
           ..sendRaw('{"type":"error","context":"llm","error":"provider 500"}')
           ..sendRaw('{"type":"delegated","skill":"refund_decision"}');
-        await waitUntil(() => watcher.activity?.state == AIAgentActivityState.error);
+        await waitUntil(() => h.session.state is Working);
         await pumpEventQueue();
         expect(watcher.activity?.state, AIAgentActivityState.error);
 
@@ -343,11 +346,13 @@ void main() {
         final watcher = _Watcher(h.session, await h.channelOf());
         h.track(watcher.sync.disconnect);
         final socket = await h.router.firstSocket;
+        var failed = false;
+        h.track(h.session.on(AgentEventKind.error, (_) => failed = true).cancel);
 
         socket
           ..sendRaw('{"type":"responding","turn_id":"t1"}')
           ..sendRaw('{"type":"error","context":"stt","error":"provider 500"}');
-        await waitUntil(() => watcher.activity != null);
+        await waitUntil(() => failed);
         await pumpEventQueue();
         expect(watcher.activity?.state, AIAgentActivityState.thinking);
       });
