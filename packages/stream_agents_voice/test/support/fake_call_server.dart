@@ -36,6 +36,9 @@ final class FakeCallServer {
   /// What the media server answers the next joins with, instead of a join response.
   final sfuRefusals = <SfuEvent>[];
 
+  /// Each join the media server refused, in order.
+  final refusedSfuJoins = <JoinRequest>[];
+
   /// The media server every join is sent to, instead of a new one each time.
   String? sfuName;
 
@@ -150,6 +153,7 @@ final class FakeCallServer {
       if (request.hasJoinRequest()) {
         final joined = FakeSfuConnection._(socket, query, request.joinRequest);
         if (sfuRefusals.isNotEmpty) {
+          refusedSfuJoins.add(request.joinRequest);
           joined.send(sfuRefusals.removeAt(0));
           return;
         }

@@ -751,7 +751,9 @@ final class SfuSession {
   // Ending.
 
   void _finish(SessionEnd end) {
-    if (_closed || _end != null) {
+    // A loss leaves the socket open while the call joins again, and the call can end meanwhile.
+    final isOverAfterLoss = _end is SessionLost && end is SessionOver;
+    if (_closed || (_end != null && !isOverAfterLoss)) {
       return;
     }
     if (_isOpening && end is SessionLost) {

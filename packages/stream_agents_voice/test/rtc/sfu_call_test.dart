@@ -85,6 +85,8 @@ void main() {
     agents.close();
     await server.close();
     deviceSignals = NoopDeviceSignals.new;
+    SfuCall.rejoinStabilityWindow = const Duration(seconds: 3);
+    SfuSession.migrationCompleteTimeout = const Duration(seconds: 7);
   });
 
   group('joining', () {
@@ -567,6 +569,31 @@ void main() {
       expect(ends, isEmpty);
     });
 
+    test('joins again as a new session after three tries to come back as the same one', () async {
+      await call.join(muted: false);
+      final before = server.sfuJoins.single;
+      server.sfuRefusals.addAll([
+        for (var i = 0; i < 3; i++)
+          FakeSfuConnection.errorOf(
+            models.WebsocketReconnectStrategy.WEBSOCKET_RECONNECT_STRATEGY_FAST,
+          ),
+      ]);
+
+      await before.drop();
+      await waitUntil(() => server.publishes.length == 2);
+
+      expect(server.refusedSfuJoins.map((it) => it.reconnectDetails.strategy), [
+        for (var i = 0; i < 3; i++)
+          models.WebsocketReconnectStrategy.WEBSOCKET_RECONNECT_STRATEGY_FAST,
+      ]);
+      expect(server.sfu.request.sessionId, isNot(before.request.sessionId));
+      expect(
+        server.sfu.request.reconnectDetails.strategy,
+        models.WebsocketReconnectStrategy.WEBSOCKET_RECONNECT_STRATEGY_REJOIN,
+      );
+      expect(ends, isEmpty);
+    });
+
     test('joins again as a new session when it was not kept, on the same microphone', () async {
       await call.join(muted: false);
       final before = server.sfuJoins.single;
@@ -717,6 +744,21 @@ void main() {
       expect(webRtc.microphone.isStopped, isTrue);
     });
 
+    test('tells the SFU it left a session it could not finish joining again', () async {
+      await call.join(muted: false);
+      server
+        ..keepsSessions = false
+        ..allowsAudio = false;
+
+      await server.sfuJoins.first.drop();
+      await waitUntil(() => ends.isNotEmpty);
+      await waitUntil(() => server.sfu.closeCode != null);
+
+      expect(server.sfu.request.sessionId, isNot(server.sfuJoins.first.request.sessionId));
+      expect(server.sfu.hasLeft, isTrue);
+      expect(server.sfu.closeCode, 1000);
+    });
+
     test('comes back once the device has a network again', () async {
       await call.join(muted: false);
       device.say!(const NetworkAvailable('wifi'));
@@ -824,6 +866,20 @@ void main() {
       await waitUntil(() => ends.isNotEmpty);
 
       expect(ends, [null]);
+    });
+
+    test('while it joins again after its connection failed says so too', () async {
+      await call.join(muted: false);
+      server.gate = Completer();
+      webRtc.publisher.onConnectionState!(RTCPeerConnectionState.RTCPeerConnectionStateFailed);
+      await waitUntil(() => server.joins.length == 2);
+
+      server.endCall();
+      await waitUntil(() => ends.isNotEmpty);
+      server.gate!.complete();
+
+      expect(ends, [null]);
+      expect(server.sfuJoins, hasLength(1));
     });
 
     test('because the SFU says to go while the device is coming back says why', () async {

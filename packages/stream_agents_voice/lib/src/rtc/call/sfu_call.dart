@@ -115,7 +115,6 @@ final class SfuCall implements VoiceCall {
   String? _lastSessionId;
   var _attempts = 0;
   var _muted = false;
-  var _joined = false;
   var _reconnecting = false;
 
   /// What was lost while a reconnect was under way, and on which session, for the next try or for
@@ -265,11 +264,14 @@ final class SfuCall implements VoiceCall {
         ?_connecting?.leave(reason),
         ?_replaced?.leave(reason),
       ]);
+    } finally {
       _session = null;
       _replaced = null;
-      await _media.dispose();
-    } finally {
-      CallService.instance.release(this);
+      try {
+        await _media.dispose();
+      } finally {
+        CallService.instance.release(this);
+      }
     }
   }
 
@@ -363,13 +365,12 @@ final class SfuCall implements VoiceCall {
       await _publish(session);
       session.checkOpen();
       _checkCurrent();
-      _joined = true;
       _session = session;
       _tellParticipants();
     } on Object {
-      await session.close(
-        _joined && !_over ? SfuCloseCode.disposeOldSocket : SfuCloseCode.normalClosure,
-      );
+      // Told it left: a later try joins anew, and would leave this one on the call until the SFU
+      // gave up on it.
+      await session.leave('the join did not finish');
       rethrow;
     } finally {
       if (identical(_connecting, session)) {
