@@ -572,6 +572,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   Future<void> close(Future<void> Function()? beforeRelease) async {
     _closed = true;
     _device.cancel();
+    _isNetworkGone = false;
     final opened = _openedSession;
     _stopFollowing();
     _channel?.disconnect();
