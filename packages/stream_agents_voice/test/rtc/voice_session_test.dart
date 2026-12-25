@@ -5,7 +5,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_voice/src/rtc/camera/call_camera.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
@@ -843,6 +844,47 @@ void main() {
         expect(voice.isCameraEnabled.value, isFalse);
         await voice.leave();
       });
+    });
+
+    testWidgets('is drawn by a preview made from its session, while it is on', (tester) async {
+      await tester.runAsync(
+        () => _withCall((voice, server, agents) async {
+          await voice.join();
+          await tester.pumpWidget(
+            MaterialApp(
+              home: VoiceCameraPreview.fromSession(voice, placeholder: const Text('Camera off')),
+            ),
+          );
+          expect(find.text('Camera off'), findsOneWidget);
+
+          await voice.setCameraEnabled(true);
+          await tester.pump(Duration.zero);
+          await tester.pump();
+          expect(find.byType(Texture), findsOneWidget);
+          expect(find.text('Camera off'), findsNothing);
+
+          await voice.setCameraEnabled(false);
+          await tester.pump(Duration.zero);
+          await tester.pump();
+          expect(find.byType(Texture), findsNothing);
+          expect(find.text('Camera off'), findsOneWidget);
+        }),
+      );
+    });
+
+    testWidgets('changes lens from the button of a preview made from its session', (tester) async {
+      await tester.runAsync(
+        () => _withCall((voice, server, agents) async {
+          await voice.join();
+          await voice.setCameraEnabled(true);
+          await tester.pumpWidget(MaterialApp(home: VoiceCameraPreview.fromSession(voice)));
+
+          await tester.tap(find.byTooltip('Switch camera'));
+          await waitUntil(() => camera.starts.length == 2);
+
+          expect(camera.starts, ['back', 'front']);
+        }),
+      );
     });
 
     test('is not there on other platforms, which it says', () async {

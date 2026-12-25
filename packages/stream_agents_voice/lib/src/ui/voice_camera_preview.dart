@@ -13,21 +13,42 @@ import 'voice_captions_theme.dart';
 import 'voice_controls_theme.dart';
 import 'voice_translations.dart';
 
-/// Displays the local camera preview for an active [VoiceController] call.
+/// Displays the local camera preview for an active [VoiceController] call, or for the call of a
+/// [VoiceSession] with [VoiceCameraPreview.fromSession].
 class VoiceCameraPreview extends StatelessWidget {
   /// Creates an [VoiceCameraPreview] bound to [voice].
   const VoiceCameraPreview({
     super.key,
-    required this.voice,
+    required VoiceController this.voice,
     this.borderRadius,
     this.fit,
     this.placeholder,
     this.overlayBuilder,
     this.showFlipButton = true,
-  });
+  }) : session = null;
 
-  /// The voice controller whose local video feed is displayed.
-  final VoiceController voice;
+  /// Creates a [VoiceCameraPreview] of the camera of [session], for an app that has no
+  /// [VoiceController].
+  ///
+  /// It has no `overlayBuilder`, whose [VoiceSnapshot] only a controller gives: put the preview in
+  /// a [Stack] instead.
+  const VoiceCameraPreview.fromSession(
+    VoiceSession this.session, {
+    super.key,
+    this.borderRadius,
+    this.fit,
+    this.placeholder,
+    this.showFlipButton = true,
+  }) : voice = null,
+       overlayBuilder = null;
+
+  /// The voice controller whose local video feed is displayed, or null for a preview made with
+  /// [VoiceCameraPreview.fromSession].
+  final VoiceController? voice;
+
+  /// The voice session whose local video feed is displayed, or null for a preview bound to
+  /// [voice].
+  final VoiceSession? session;
 
   /// Corner radius clipping applied around the preview surface. Defaults to `16`.
   final BorderRadiusGeometry? borderRadius;
@@ -55,9 +76,9 @@ class VoiceCameraPreview extends StatelessWidget {
     Widget buildFeed(
       BuildContext context, {
       required bool isCameraEnabled,
+      required VoiceSession? session,
       required Widget? overlay,
     }) {
-      final session = voice.voiceSession;
       if (!isCameraEnabled || session == null) {
         return placeholder ?? const SizedBox.shrink();
       }
@@ -86,17 +107,20 @@ class VoiceCameraPreview extends StatelessWidget {
       );
     }
 
-    if (overlayBuilder case final buildOverlay?) {
+    final voice = this.voice;
+    if (overlayBuilder case final buildOverlay? when voice != null) {
       return VoiceBuilder(
         controller: voice,
         builder: (context, snapshot, _) => buildFeed(
           context,
           isCameraEnabled: snapshot.isCameraEnabled,
+          session: voice.voiceSession,
           overlay: buildOverlay(context, snapshot),
         ),
       );
     }
 
+    final session = this.session;
     final defaultOverlay = showFlipButton
         ? Positioned(
             top: 8,
@@ -110,18 +134,83 @@ class VoiceCameraPreview extends StatelessWidget {
               child: IconButton(
                 tooltip: VoiceTranslations.of(context).switchCamera,
                 icon: Icon(context.streamIcons.cameraFlipFill, color: Colors.white, size: 20),
-                onPressed: () => unawaited(voice.switchCamera()),
+                onPressed: () => unawaited(voice?.switchCamera() ?? session?.switchCamera()),
               ),
             ),
           )
         : null;
 
+    if (voice == null) {
+      return _CameraOfSession(
+        session: session!,
+        builder: (context, isCameraEnabled) => buildFeed(
+          context,
+          isCameraEnabled: isCameraEnabled,
+          session: session,
+          overlay: defaultOverlay,
+        ),
+      );
+    }
     return ListenableBuilder(
       listenable: Listenable.merge([voice.isCameraEnabled, voice.call]),
-      builder: (context, _) =>
-          buildFeed(context, isCameraEnabled: voice.isCameraEnabled.value, overlay: defaultOverlay),
+      builder: (context, _) => buildFeed(
+        context,
+        isCameraEnabled: voice.isCameraEnabled.value,
+        session: voice.voiceSession,
+        overlay: defaultOverlay,
+      ),
     );
   }
+}
+
+/// Builds again as the camera of [session] goes on and off.
+class _CameraOfSession extends StatefulWidget {
+  const _CameraOfSession({required this.session, required this.builder});
+
+  final VoiceSession session;
+  final Widget Function(BuildContext context, bool isCameraEnabled) builder;
+
+  @override
+  State<_CameraOfSession> createState() => _CameraOfSessionState();
+}
+
+class _CameraOfSessionState extends State<_CameraOfSession> {
+  late bool _isCameraEnabled;
+  late StreamSubscription<bool> _changes;
+
+  @override
+  void initState() {
+    super.initState();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(_CameraOfSession oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.session, widget.session)) {
+      unawaited(_changes.cancel());
+      _follow();
+    }
+  }
+
+  void _follow() {
+    final isCameraEnabled = widget.session.isCameraEnabled;
+    _isCameraEnabled = isCameraEnabled.value;
+    _changes = isCameraEnabled.stream.listen((next) {
+      if (next != _isCameraEnabled) {
+        setState(() => _isCameraEnabled = next);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_changes.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _isCameraEnabled);
 }
 
 /// What the camera of [session] shows, upright.

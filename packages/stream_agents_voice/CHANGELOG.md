@@ -39,15 +39,20 @@
   - Android apps declare `INTERNET` and `POST_NOTIFICATIONS` themselves. Stream Video added them.
   - Removed `agents.useVideo`: calls use the user given to `setUser`.
   - Removed `VoiceController.localParticipant` and `VoiceSnapshot.localParticipant`.
+    `VoiceCameraPreview` draws the camera.
   - Updated `call` of `VoiceSession`, `VoiceController` and `VoiceSnapshot` from Stream Video's
     `Call` to `VoiceCall`, which has the call's ids only.
   - Updated `VoiceCameraPreview.fit` from `VideoFit` to `BoxFit`.
+- Updated `VoiceCameraPreview.voice` from `VoiceController` to `VoiceController?`: it is null in a
+  preview made with `VoiceCameraPreview.fromSession`.
 - The camera is no longer sent on the call: only the agent sees it. It is on Android and iOS only.
 - Camera failures are in the new `cameraFailure` of `VoiceSession`, `VoiceController` and
   `VoiceSnapshot`, instead of `failure`.
 
 ✅ Added
 
+- `VoiceCameraPreview.fromSession`: the camera preview for an app that has a `VoiceSession` and no
+  `VoiceController`.
 - Calls keep the microphone on in the background on Android, with a foreground service and a
   notification. Google Play asks apps to declare it in the Play Console. To opt out, remove
   `FOREGROUND_SERVICE_MICROPHONE` with `tools:node="remove"`.
