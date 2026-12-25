@@ -32,7 +32,8 @@ changed() {
   echo "${out:-  none}"
 }
 
-frames() { grep -oE '"type":[[:space:]]*"[A-Za-z0-9_.]+"' | sed -E 's/.*"([^"]+)"$/\1/'; }
+# Without `tool_call.`, which the router completes with a phase.
+frames() { grep -oE '"type":[[:space:]]*"[A-Za-z0-9_.]+"' | sed -E 's/.*"([^"]+)"$/\1/; /^tool_call\.$/d'; }
 phases() { grep -oE 'ToolCallPhase = "[a-z_]+"' | sed -E 's/.*"([^"]+)"$/tool_call.\1/'; }
 commands() {
   awk '/^func \(s \*Server\) applyCommand\(/ {on = 1} on && /^}/ {on = 0} on' |
@@ -56,6 +57,13 @@ echo
 echo "Copies and generated client:"
 git diff --stat "$base" -- spec packages/stream_agents_core/lib/src/generated \
   examples/flutter_assistant/assets/UIComponents.json
+
+if ! git -C "$agents" cat-file -e "$from^{commit}" 2>/dev/null; then
+  echo
+  echo "$agents is too shallow to have $from, so the Agents commits and notes are left out." >&2
+  echo "Run git -C $agents fetch --unshallow, then this again." >&2
+  exit 1
+fi
 
 echo
 echo "Agents commits that touched the copied files:"
