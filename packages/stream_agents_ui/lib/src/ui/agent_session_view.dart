@@ -380,7 +380,7 @@ class AgentSessionView extends StatelessWidget {
             return (
               loading: content == _SessionContent.connecting,
               failed: failed,
-              offline: failed != null && ctrl.isOffline.value,
+              offline: failed != null && (failed.isOffline || isOfflineError(failed.cause)),
               deck: suggestionCards.isNotEmpty && !hasMessages,
               reopening:
                   ctrl.messages.value.isNotEmpty &&

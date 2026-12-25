@@ -3,11 +3,13 @@ import 'dart:io';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/session_error_state.dart' show AIStatusBanner;
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
+import '../support/chat_harness.dart' show FakeDeviceSignals;
 import '../support/fake_router.dart';
 import '../support/session_view.dart';
 import '../support/turn_state.dart';
@@ -36,6 +38,28 @@ void main() {
     expect(find.byType(SessionErrorState), findsNothing);
     expect(find.byType(MessageComposer), findsOneWidget);
   });
+
+  for (final (moment, isLostFirst) in [('before it', true), ('after it', false)]) {
+    testWidgets('a failure that fills the screen keeps its words with the network lost $moment', (
+      tester,
+    ) async {
+      final device = FakeDeviceSignals();
+      deviceSignals = () => device;
+      addTearDown(() => deviceSignals = NoopDeviceSignals.new);
+      final controller = AgentSessionController.create(
+        createSession: () async => throw const RouterException(503, 'agent unavailable'),
+      );
+      addTearDown(controller.dispose);
+
+      if (isLostFirst) device.say(const NetworkLost('wifi'));
+      await show(tester, AgentSessionView(controller: controller));
+      device.say(const NetworkLost('wifi'));
+      await tester.pump();
+
+      expect(find.textContaining('agent unavailable'), findsOneWidget);
+      expect(find.text("You're offline"), findsNothing);
+    });
+  }
 
   testWidgets('connectionFailedBuilder builds the failure that fills the screen', (tester) async {
     final controller = previewOf(
