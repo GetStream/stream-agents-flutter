@@ -98,7 +98,7 @@ void main() {
     router.socketGate!.complete();
   });
 
-  testWidgets('a conversation the app opens shows the connecting view above the composer', (
+  testWidgets('a conversation on screen that the app opens keeps its empty state and composer', (
     tester,
   ) async {
     final (:router, :agents) = await _startRouter(tester);
@@ -111,7 +111,29 @@ void main() {
     await tester.runAsync(() async => _open(controller));
     await tester.pump();
 
-    _expectConnectingAboveComposer(tester);
+    expect(find.byType(DefaultSessionEmptyState), findsOneWidget);
+    expect(find.byType(MessageComposer), findsOneWidget);
+  });
+
+  testWidgets('a conversation on screen that fails to open keeps its draft and suggestions', (
+    tester,
+  ) async {
+    final (:router, :agents) = await _startRouter(tester);
+    router.refuseSockets = true;
+    final controller = await _controller(
+      tester,
+      () => AgentSessionController.create(createSession: agents.chat, startsImmediately: false),
+    );
+    await _show(tester, controller);
+    await tester.enterText(find.byType(TextField), 'Where is');
+
+    await tester.runAsync(() async => _open(controller));
+    await pumpUntil(tester, () => controller.connection.value is SessionConnectionFailed);
+    await tester.pump();
+
+    expect(find.text('Where is'), findsOneWidget);
+    expect(find.text('Track my order'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
   });
 
   testWidgets('a conversation opened as the first message is written keeps the keyboard', (

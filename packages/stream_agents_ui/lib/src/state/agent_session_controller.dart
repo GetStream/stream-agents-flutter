@@ -186,16 +186,15 @@ final class AgentSessionController extends ChangeNotifier {
   /// [isReconnecting] and [AgentSession.failure].
   ValueListenable<SessionConnectionState> get connection => _state.connection;
 
-  /// Whether a question was sent, even one stopped or taken back since.
-  @internal
-  bool get hasSent => _state.hasSent;
-
   /// Whether the session's socket dropped and is reconnecting.
   ///
   /// A socket that stopped for good is in [AgentSession.failure] instead.
   ValueListenable<bool> get isReconnecting => _state.isReconnecting;
 
-  /// Whether what failed is due to having no network.
+  /// Whether the device lost its network, or what failed is due to having none.
+  ///
+  /// Losing the network is noticed once `StreamAgentsFlutter.ensureInitialized()` was called. A
+  /// device that starts without one is not offline until something fails.
   ValueListenable<bool> get isOffline => _state.isOffline;
 
   /// Pending client tool approval requests waiting on the session.
