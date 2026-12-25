@@ -44,12 +44,14 @@ import 'tool_calls_panel.dart';
 /// The composer, with the suggestions and the error banner above it, floats over the end of the
 /// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
-/// While the session opens, the connecting view shows in place of an empty conversation, or over
-/// one with messages. The person can already write and send.
+/// A conversation whose session opens at once shows the connecting view until it is open, above the
+/// composer, which can already be written in and sent from. If it fails to open, the failure and its
+/// Retry fill the screen, unless there is an [errorBuilder] and no [connectionFailedBuilder].
 ///
-/// If an empty conversation fails to open, the failure and its Retry replace the composer too,
-/// unless there is an [errorBuilder] and no [connectionFailedBuilder]. Any other failure shows in
-/// the error banner above the composer.
+/// Once on screen, the conversation and what is written in the composer stay there, also while an
+/// empty one opens or fails to, such as when the app calls [AgentSessionController.open] as the
+/// first message is written. Failures then show in the error banner above the composer, and the
+/// connecting view shows over the messages, if there are any.
 ///
 /// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
 /// tokens never rebuild banners, suggestions, or [MessageComposer].
@@ -144,11 +146,12 @@ class AgentSessionView extends StatelessWidget {
 
   /// Optional builder displayed while the session opens.
   ///
-  /// It shows above the composer, in place of an empty conversation or over one with messages. It
-  /// doesn't show while the first question of a new conversation waits.
+  /// It shows above the composer, over the messages or in place of a conversation that was not on
+  /// screen yet. It doesn't show over an empty conversation, nor while the first question of a new
+  /// one waits.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional builder displayed when an empty conversation fails to open.
+  /// Optional builder displayed when a conversation that was not on screen yet fails to open.
   ///
   /// It fills the screen below the top bar and header, in place of the composer. `retry` opens the
   /// session again.
@@ -260,24 +263,24 @@ class AgentSessionView extends StatelessWidget {
 
   void _retry() => unawaited(controller.retry());
 
-  bool _isConnecting(AgentSessionController ctrl) =>
-      ctrl.connection.value is SessionConnectionConnecting &&
-      !ctrl.hasMessages.value &&
-      !ctrl.hasSent;
-
-  // Whether the failure fills the screen rather than showing in the error banner.
-  bool _isConnectionFailed(AgentSessionController ctrl) =>
-      showErrorBanner &&
-      ctrl.connection.value is SessionConnectionFailed &&
-      !ctrl.hasMessages.value &&
-      !ctrl.hasSent &&
-      (connectionFailedBuilder != null || errorBuilder == null);
+  // What fills the view. A conversation that was on screen stays, with its composer, while its
+  // session opens again or could not.
+  _SessionContent _contentFor(AgentSessionController ctrl, {required bool hasShownConversation}) =>
+      switch (ctrl.connection.value) {
+        _ when hasShownConversation => _SessionContent.conversation,
+        SessionConnectionConnecting() => _SessionContent.connecting,
+        SessionConnectionFailed()
+            when showErrorBanner && (connectionFailedBuilder != null || errorBuilder == null) =>
+          _SessionContent.connectionFailed,
+        _ => _SessionContent.conversation,
+      };
 
   @override
   Widget build(BuildContext context) => _SessionViewState(controller: controller, builder: _build);
 
   Widget _build(BuildContext context, _SessionViewStateBuilderProps props) {
-    final _SessionViewStateBuilderProps(:composerFocus, :keyboardUp, :pick) = props;
+    final _SessionViewStateBuilderProps(:composerFocus, :keyboardUp, :hasShownConversation, :pick) =
+        props;
     final colors = context.streamColorScheme;
     final effectiveSuggestions = suggestionCards.isEmpty ? suggestions : null;
     final emptyContent = emptyBuilder?.call(context);
@@ -347,24 +350,26 @@ class AgentSessionView extends StatelessWidget {
 
     Widget connectingView(BuildContext context) =>
         connectingBuilder?.call(context) ??
-        Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: context.streamSpacing.sm,
-            children: [
-              CircularProgressIndicator.adaptive(
-                valueColor: AlwaysStoppedAnimation(
-                  ConversationTheme.of(context).loadingIndicatorColor ??
-                      context.streamColorScheme.textSecondary,
+        IgnorePointer(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: context.streamSpacing.sm,
+              children: [
+                CircularProgressIndicator.adaptive(
+                  valueColor: AlwaysStoppedAnimation(
+                    ConversationTheme.of(context).loadingIndicatorColor ??
+                        context.streamColorScheme.textSecondary,
+                  ),
                 ),
-              ),
-              Text(
-                AITranslations.of(context).connecting,
-                style: context.streamTextTheme.bodyDefault.copyWith(
-                  color: context.streamColorScheme.textSecondary,
+                Text(
+                  AITranslations.of(context).connecting,
+                  style: context.streamTextTheme.bodyDefault.copyWith(
+                    color: context.streamColorScheme.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
 
@@ -374,13 +379,13 @@ class AgentSessionView extends StatelessWidget {
         >(
           controller: controller,
           select: (ctrl) {
-            final loading = _isConnecting(ctrl);
-            final failed = !loading && _isConnectionFailed(ctrl)
+            final content = _contentFor(ctrl, hasShownConversation: hasShownConversation());
+            final failed = content == _SessionContent.connectionFailed
                 ? ctrl.connection.value as SessionConnectionFailed
                 : null;
             final hasMessages = ctrl.hasMessages.value;
             return (
-              loading: loading,
+              loading: content == _SessionContent.connecting,
               failed: failed,
               offline: failed != null && ctrl.isOffline.value,
               deck: suggestionCards.isNotEmpty && !hasMessages,
@@ -440,15 +445,16 @@ class AgentSessionView extends StatelessWidget {
 
     final composerBar = _SessionSelector<bool>(
       controller: controller,
-      select: _isConnectionFailed,
+      select: (ctrl) =>
+          _contentFor(ctrl, hasShownConversation: hasShownConversation()) ==
+          _SessionContent.connectionFailed,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (effectiveSuggestions != null && effectiveSuggestions.isNotEmpty)
             _SessionSelector<bool>(
               controller: controller,
-              select: (ctrl) =>
-                  !ctrl.hasMessages.value && ctrl.connection.value is! SessionConnectionFailed,
+              select: (ctrl) => !ctrl.hasMessages.value,
               builder: (context, show, _) {
                 if (!show) return const SizedBox.shrink();
                 if (suggestionsBuilder case final buildSuggestions?) {
@@ -463,10 +469,7 @@ class AgentSessionView extends StatelessWidget {
           if (showErrorBanner)
             _SessionSelector<ErrorBannerState>(
               controller: controller,
-              // The connecting view already shows that a stopped session is being replaced.
-              select: (ctrl) => _isConnecting(ctrl) && ctrl.session?.failure.value != null
-                  ? noErrorBanner
-                  : errorBannerOf(ctrl),
+              select: errorBannerOf,
               builder: (context, state, _) {
                 final activeError = state.error;
                 if (errorBuilder case final buildError?
@@ -557,8 +560,10 @@ class AgentSessionView extends StatelessWidget {
   }
 }
 
+enum _SessionContent { connecting, connectionFailed, conversation }
+
 // What the view keeps between builds: the composer's focus and whether a keyboard is up, which
-// together hide the suggestion cards.
+// together hide the suggestion cards, and whether the conversation was on screen.
 class _SessionViewState extends StatefulWidget {
   const _SessionViewState({required this.controller, required this.builder});
 
@@ -573,11 +578,13 @@ class _SessionViewStateBuilderProps {
   const _SessionViewStateBuilderProps({
     required this.composerFocus,
     required this.keyboardUp,
+    required this.hasShownConversation,
     required this.pick,
   });
 
   final FocusNode composerFocus;
   final ValueListenable<bool> keyboardUp;
+  final ValueGetter<bool> hasShownConversation;
   final ValueChanged<String> pick;
 }
 
@@ -586,12 +593,32 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
   final _keyboardUp = ValueNotifier(false);
   // The window's own insets: a Scaffold takes the keyboard out of its body's MediaQuery.
   late FlutterView _view;
+  var _hasShownConversation = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.controller.addListener(_rememberShownConversation);
+    _rememberShownConversation();
   }
+
+  @override
+  void didUpdateWidget(_SessionViewState oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.controller, widget.controller)) return;
+    oldWidget.controller.removeListener(_rememberShownConversation);
+    widget.controller.addListener(_rememberShownConversation);
+    _hasShownConversation = false;
+    _rememberShownConversation();
+  }
+
+  void _rememberShownConversation() => _hasShownConversation |=
+      widget.controller.hasMessages.value ||
+      switch (widget.controller.connection.value) {
+        SessionConnectionIdle() || SessionConnectionReady() => true,
+        SessionConnectionConnecting() || SessionConnectionFailed() => false,
+      };
 
   @override
   void didChangeDependencies() {
@@ -617,6 +644,7 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.controller.removeListener(_rememberShownConversation);
     _composerFocus.dispose();
     _keyboardUp.dispose();
     super.dispose();
@@ -628,6 +656,7 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
     _SessionViewStateBuilderProps(
       composerFocus: _composerFocus,
       keyboardUp: _keyboardUp,
+      hasShownConversation: () => _hasShownConversation,
       pick: _pick,
     ),
   );

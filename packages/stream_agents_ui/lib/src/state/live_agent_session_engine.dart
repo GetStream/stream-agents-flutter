@@ -63,9 +63,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   set _turn(AgentSessionTurnState next) {
     if (identical(next, _turnValue)) return;
     _turnValue = next;
-    _state.batch(
-      () => _state.update(hasSent: next.lastRequest != null, pendingMessage: next.pending),
-    );
+    _state.batch(() => _state.update(pendingMessage: next.pending));
     _show();
   }
 

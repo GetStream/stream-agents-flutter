@@ -35,21 +35,23 @@ void main() {
     expect(find.text('Where is my order?'), findsOneWidget);
   });
 
-  testWidgets('a chat lost with nothing on screen fills it with the failure', (tester) async {
+  testWidgets('a chat lost before anything was asked keeps the composer', (tester) async {
     await _showLostChat(tester);
 
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.byType(MessageComposer), findsNothing);
+    expect(find.byType(MessageComposer), findsOneWidget);
   });
 
-  testWidgets('Retry on a chat lost with nothing on screen shows as connecting', (tester) async {
+  testWidgets('Retry on a chat lost before anything was asked takes the banner away', (
+    tester,
+  ) async {
     final (:controller, :router) = await _showLostChat(tester);
     router.queryGate = Completer<void>();
 
     await tester.runAsync(() async => unawaited(controller.retry()));
     await tester.pump();
 
-    expect(find.text('Connecting…'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
     expect(find.byType(MessageComposer), findsOneWidget);
     router.queryGate!.complete();
     await pumpUntilReady(tester, controller);

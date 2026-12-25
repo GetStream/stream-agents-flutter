@@ -33,6 +33,7 @@ ErrorBannerState errorBannerOf(AgentSessionController ctrl) {
   // A stopped session comes first, as Retry opens it again before anything else.
   if (ctrl.connection.value is! SessionConnectionFailed) {
     if (ctrl.session?.failure.value case final failure?) {
+      if (ctrl.connection.value is SessionConnectionConnecting) return noErrorBanner;
       return (
         error: failure,
         message: null,

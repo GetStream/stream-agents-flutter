@@ -340,7 +340,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   only. A failure with no `cause` shows its `message`, and reaches an `errorBuilder` as a
   `ReportedException` with it. An error from `status` shows once the agent stops thinking or
   writing, rather than at once.
-- The failure screen shows for any failure to open with nothing on screen and nothing asked yet, one
+- The failure screen shows for any failure to open a conversation that was not on screen yet, one
   without a `cause` included, and reads as offline when the failure to open or what failed since is
   offline.
 - While the session connects with messages on screen, as after Retry, or while a conversation's
@@ -353,7 +353,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded.
 - `MessageComposer`'s `+` button opens its menu while the agent replies too, so photos and a chat option can go with the next message as it is written.
-- `AgentSessionView` shows its connecting view above the composer and the `suggestions` chips while a session with nothing in it and nothing sent yet opens, its socket included, so a new conversation can be written in meanwhile: a question asked then is sent once the session is open. If the session can't open, only the failure with its retry shows, without the composer, the suggestions or the error banner, with `showErrorBanner` on and the default error banner or a `connectionFailedBuilder`.
+- `AgentSessionView` shows its connecting view above the composer and the `suggestions` chips while a session that opens at once does, so a new conversation can be written in meanwhile: a question asked then is sent once the session is open. If the session can't open, only the failure with its retry shows, without the composer, the suggestions or the error banner, with `showErrorBanner` on and the default error banner or a `connectionFailedBuilder`.
+- An empty conversation already on screen keeps its empty state, its suggestions and what is written in the composer while its session opens or fails to. The failure shows in the error banner, with Retry.
 - A question stopped while the session opens goes back into the composer when the session then fails to open, as it does once the session opens, and Retry opens the session again without sending it. The failure shows in the error banner above the composer.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.

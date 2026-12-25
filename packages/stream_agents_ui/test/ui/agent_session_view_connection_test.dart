@@ -68,9 +68,25 @@ void main() {
     expect(find.byType(MessageComposer), findsOneWidget);
   });
 
-  testWidgets('Retry of a stopped session with nothing sent shows only as connecting', (
-    tester,
-  ) async {
+  testWidgets('a drag on the connecting view scrolls the conversation under it', (tester) async {
+    final controller = previewOf(
+      messages: [
+        for (var i = 0; i < 20; i++) ...[asking('m$i'), reply('r$i')],
+      ],
+      connection: const SessionConnectionConnecting(),
+    );
+    await show(tester, AgentSessionView(controller: controller));
+    await tester.pump(const Duration(seconds: 1));
+    final list = find.descendant(of: find.byType(MessageList), matching: find.byType(Scrollable));
+    final position = tester.state<ScrollableState>(list.first).position;
+    final end = position.pixels;
+
+    await tester.dragFrom(tester.getCenter(find.text('Connecting…')), const Offset(0, 100));
+
+    expect(position.pixels, lessThan(end));
+  });
+
+  testWidgets('Retry of a stopped session with nothing sent keeps the empty state', (tester) async {
     final (:router, :agents) = await startRouterFor(tester);
     final again = Completer<void>();
     var made = 0;
@@ -85,7 +101,7 @@ void main() {
     await tester.runAsync(() async => unawaited(controller.retry()));
     await tester.pump();
 
-    expect(find.text('Connecting…'), findsOneWidget);
+    expect(find.byType(DefaultSessionEmptyState), findsOneWidget);
     expect(find.byType(AIStatusBanner), findsNothing);
     expect(find.byType(OfflineBanner), findsNothing);
     again.complete();

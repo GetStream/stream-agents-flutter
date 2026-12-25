@@ -31,8 +31,6 @@ void main() {
     final state = previewState();
 
     await PreviewAgentSessionEngine(state).send(question);
-
-    expect(state.hasSent, isTrue);
   });
 
   test('a question and its reply get ids no message given has', () async {

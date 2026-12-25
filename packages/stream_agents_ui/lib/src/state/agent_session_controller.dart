@@ -186,10 +186,6 @@ final class AgentSessionController extends ChangeNotifier {
   /// [isReconnecting] and [AgentSession.failure].
   ValueListenable<SessionConnectionState> get connection => _state.connection;
 
-  /// Whether a question was sent, even one stopped or taken back since.
-  @internal
-  bool get hasSent => _state.hasSent;
-
   /// Whether the session's socket dropped and is reconnecting.
   ///
   /// A socket that stopped for good is in [AgentSession.failure] instead.
