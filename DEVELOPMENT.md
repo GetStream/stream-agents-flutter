@@ -1,6 +1,7 @@
 # Working on the Dart SDK
 
 How the package is built, tested and released, and what it depends on. Using it is in the [README](README.md).
+How to write code and tests for it is in the [style guide](STYLE_GUIDE.md) and the [testing guide](TESTING.md).
 
 ## Package areas
 
