@@ -227,7 +227,7 @@ class AgentSessionView extends StatelessWidget {
 
   /// Whether a banner shows while a dropped socket reconnects. Defaults to `true`.
   ///
-  /// It gives way to the error banner while the device is offline.
+  /// It gives way to the banner that says that the device is offline.
   final bool showReconnectingBanner;
 
   /// Whether errors and being offline show, in the banner and over the full screen. Defaults to
@@ -529,9 +529,12 @@ class AgentSessionView extends StatelessWidget {
         if (showReconnectingBanner)
           _SessionSelector<bool>(
             controller: controller,
-            // The error banner says that the device is offline.
-            select: (ctrl) =>
-                ctrl.isReconnecting.value && !(showErrorBanner && errorBannerOf(ctrl).offline),
+            // Not beside the banner that says only that the device is offline.
+            select: (ctrl) {
+              final banner = errorBannerOf(ctrl);
+              final saysOffline = showErrorBanner && banner.offline && banner.error == null;
+              return ctrl.isReconnecting.value && !saysOffline;
+            },
             builder: (context, reconnecting, _) {
               if (!reconnecting) return const SizedBox.shrink();
               if (reconnectingBuilder case final buildReconnecting?) {
