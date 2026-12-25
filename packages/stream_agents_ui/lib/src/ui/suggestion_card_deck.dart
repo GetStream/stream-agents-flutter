@@ -614,8 +614,32 @@ class _PullToFoldPhysics extends ScrollPhysics {
     // Only the deck takes the finger's speed down: once it closes, the list can't go further past
     // its top, and would stop there rather than spring back.
     final pulled = position.pixels < position.minScrollExtent;
-    return super.createBallisticSimulation(position, pulled ? math.max(0, velocity) : velocity);
+    final simulation = super.createBallisticSimulation(
+      position,
+      pulled ? math.max(0, velocity) : velocity,
+    );
+    // It counts on the boundary conditions to stop it at the top, which let a pull go past it.
+    return simulation is ClampingScrollSimulation && velocity < 0
+        ? _StopAtTopSimulation(simulation, position.minScrollExtent)
+        : simulation;
   }
+}
+
+// A fling towards the top of the list, which ends once it gets there.
+class _StopAtTopSimulation extends Simulation {
+  _StopAtTopSimulation(this._fling, this._top);
+
+  final Simulation _fling;
+  final double _top;
+
+  @override
+  double x(double time) => math.max(_top, _fling.x(time));
+
+  @override
+  double dx(double time) => _fling.dx(time);
+
+  @override
+  bool isDone(double time) => _fling.x(time) <= _top || _fling.isDone(time);
 }
 
 // The cards blurring and fading away as the person starts writing.

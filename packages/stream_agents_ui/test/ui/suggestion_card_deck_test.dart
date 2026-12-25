@@ -136,6 +136,32 @@ void main() {
     expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
   });
 
+  testWidgets('a flick back to the top of the list keeps the cards in view', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: 200,
+              child: SuggestionCardDeck(cards: cards, onSelect: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(SuggestionCardDeck), const Offset(0, -500));
+    await tester.pumpAndSettle();
+
+    await tester.flingFrom(const Offset(400, 50), const Offset(0, 50), 4000);
+    do {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.text(cards.first.title), findsWidgets);
+    } while (tester.binding.hasScheduledFrame);
+  }, variant: TargetPlatformVariant.mobile());
+
   testWidgets('a tap opens the stack again after a quick pull folds the list', (tester) async {
     final controller = ExpansibleController();
     addTearDown(controller.dispose);
