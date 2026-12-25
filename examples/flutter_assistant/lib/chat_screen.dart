@@ -111,10 +111,9 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) => NotificationListener<ScrollUpdateNotification>(
     onNotification: (notification) {
+      if (notification.dragDetails == null) return false;
       // Not the composer's own text, which scrolls too.
-      final inConversation =
-          notification.context?.findAncestorWidgetOfExactType<MessageList>() != null;
-      if (notification.dragDetails != null && inConversation) {
+      if (notification.context?.findAncestorWidgetOfExactType<MessageList>() != null) {
         FocusManager.instance.primaryFocus?.unfocus();
       }
       return false;
