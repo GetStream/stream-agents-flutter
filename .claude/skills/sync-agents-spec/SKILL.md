@@ -80,9 +80,10 @@ Then read, in this order, with `<base>` the ref the report compared with:
 1. **The notes for the SDKs.** Each says which SDKs a change concerns and what they must do. Look for Flutter,
    Dart, or "device SDKs".
 2. **`git diff <base> -- spec/router`**, whole. It is short.
-3. **`git diff <base> -- spec/openapi.yaml`**. Most of it is server-side. Read what a device can see: the operations in
-   `packages/stream_agents_core/tool/generate.dart`, the types they use, and `watchSession`, whose description
-   documents the socket.
+3. **`git diff <base> -- spec/openapi.yaml`**. Most of it is server-side. Read what a device can see: the operations
+   marked `x-client-accessible: true`, the types they use, and `watchSession`, whose description documents the socket.
+   The SDK calls only those in `packages/stream_agents_core/tool/generate.dart`, so a change to another one is at most
+   a feature of its own.
 4. **The Agents commit** of each change that concerns a device (`git -C <clone> show <sha>`), for the reason and
    what happens with older routers.
 
