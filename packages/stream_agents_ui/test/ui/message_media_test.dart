@@ -89,6 +89,16 @@ void main() {
       expect(tester.getSize(find.byType(ImageCard)).width, closeTo(107, 1));
     });
 
+    testWidgets('shows as one with no size in its URL where that size is infinite', (tester) async {
+      Future<Size> sizeOf(String query) async {
+        final url = Uri.parse('https://us-east.stream-io-cdn.com/p.jpg$query');
+        await _pump(tester, [MessageAttachment.image(url: url)]);
+        return tester.getSize(find.byType(ImageCard));
+      }
+
+      expect(await sizeOf('?ow=1e400&oh=1e400'), await sizeOf(''));
+    });
+
     testWidgets('shows in its own shape before it is sent too', (tester) async {
       await tester.runAsync(() async {
         await _pump(tester, [MessageAttachment.image(bytes: await _png(40, 20))]);

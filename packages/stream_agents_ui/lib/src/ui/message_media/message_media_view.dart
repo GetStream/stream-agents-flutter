@@ -152,5 +152,6 @@ Size? _sizeInUrlOf(MessageAttachment image) {
   final parameters = url.queryParameters;
   final width = double.tryParse(parameters['ow'] ?? '') ?? 0;
   final height = double.tryParse(parameters['oh'] ?? '') ?? 0;
-  return width > 0 && height > 0 ? Size(width, height) : null;
+  final size = Size(width, height);
+  return size.isFinite && !size.isEmpty ? size : null;
 }
