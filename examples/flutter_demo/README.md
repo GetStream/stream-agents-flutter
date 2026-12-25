@@ -84,8 +84,7 @@ backend's to choose, and the router refuses a device that names one.
     Stream's blue and with yours in red. Who is talking comes from the call's audio levels:
     the agent first, and you only after a moment of talking and once the agent's echo has died
     away. A call has no per-frame audio level here, so these are the levels the
-    SFU reports, coarser than the iOS demo's meter: the glow follows the voices a little
-    behind them.
+    SFU reports: the glow follows the voices a little behind them.
   - Underneath it, a word says what the agent is doing: "Listening", "Thinking", "Working on
     refund decision", "Speaking".
   - The button at the top right picks the glow or Stream's voice wave (`VoiceWave`).

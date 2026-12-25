@@ -32,8 +32,8 @@
   `LiveReasoning` are no longer exported, and `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`.
   See `stream_agents_ui`'s changelog to migrate.
 - Removed the `stream_video_flutter` dependency. Calls use an audio-only client of our own:
-  - Apps add `stream_webrtc_flutter_audio_only`, or nothing with Stream Video 2. An app can have
-    only one WebRTC plugin, and Stream Video 1 cannot be in the same app.
+  - Apps add `stream_webrtc_flutter_audio_only`, or nothing with Stream Video 2 or in a browser. An
+    app can have only one WebRTC plugin, and Stream Video 1 cannot be in the same app.
   - Calls on macOS, Windows and Linux need Stream Video 2 in the app.
   - iOS apps need Swift Package Manager.
   - Android apps declare `INTERNET` and `POST_NOTIFICATIONS` themselves. Stream Video added them.
@@ -71,6 +71,8 @@
 
 - The agent sees what the camera showed when the question was asked, not pictures taken afterwards.
 - The camera turns off when the app goes to the background.
+- `VoiceView` shows a camera failure in a banner of its own, and gives it to `errorBuilder` with a
+  `retry` that turns the camera on.
 - `isCameraEnabled` is true only once the camera is on. `join(camera: true)` does not wait for it.
 - Calls are left when they end or cannot be reconnected, and on `VoiceSession.dispose()` and
   `StreamAgents.disconnect()`. On Android also when the app is swiped away.

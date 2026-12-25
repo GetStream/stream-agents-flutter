@@ -144,7 +144,7 @@ final class SfuSocketLost implements Exception {
   /// Creates a loss saying [reason].
   const SfuSocketLost(this.reason, {this.isFinal = false});
 
-  /// Why.
+  /// Why the socket went away.
   final String reason;
 
   /// Whether the SFU closed it for good, so there is nothing to come back to.

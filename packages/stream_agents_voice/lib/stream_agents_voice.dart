@@ -19,6 +19,14 @@
 /// this package brought one, no app could have it and Stream Video. A Stream Video older than 2
 /// cannot be in the same app. Without a plugin an Android app does not build, and on iOS joining a
 /// call sets [VoiceSession.failure] to a [ConfigurationException].
+///
+/// ## What the app declares
+///
+/// - Android: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `BLUETOOTH_CONNECT` and `INTERNET`, `CAMERA`
+///   for the camera, and `POST_NOTIFICATIONS` for the notification of a call in the background.
+/// - iOS: `NSMicrophoneUsageDescription`, `NSCameraUsageDescription` for the camera, and `audio` in
+///   `UIBackgroundModes` for a call to go on while the app is in the background. The audio-only
+///   plugin needs Swift Package Manager.
 library;
 
 export 'package:stream_agents_ui/stream_agents_ui.dart';
