@@ -126,6 +126,21 @@ void main() {
     expect(find.text('Reconnecting…'), findsNothing);
   });
 
+  testWidgets('a device without its network shows as offline, not as reconnecting', (tester) async {
+    final controller = AgentSessionController.preview(
+      messages: [asking('m1')],
+      isReconnecting: true,
+      isOffline: true,
+    );
+    addTearDown(controller.dispose);
+
+    await show(tester, AgentSessionView(controller: controller));
+
+    expect(find.byType(OfflineBanner), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Reconnecting…'), findsNothing);
+  });
+
   testWidgets('reconnectingBuilder builds what shows while reconnecting', (tester) async {
     await show(
       tester,

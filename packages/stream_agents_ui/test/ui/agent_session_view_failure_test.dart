@@ -116,6 +116,19 @@ void main() {
     expect(find.text('Track my order'), findsOneWidget);
   });
 
+  testWidgets('an answer that failed says why also while the device is offline', (tester) async {
+    final controller = AgentSessionController.preview(
+      messages: [asking('m1')],
+      isOffline: true,
+      status: const ThinkingStatusError(message: 'The model is busy.', canRetry: false),
+    );
+    addTearDown(controller.dispose);
+
+    await show(tester, AgentSessionView(controller: controller));
+
+    expect(find.text('The model is busy.'), findsOneWidget);
+  });
+
   testWidgets('the agent failing to answer can only be dismissed', (tester) async {
     final controller = previewOf(
       messages: [asking('m1')],

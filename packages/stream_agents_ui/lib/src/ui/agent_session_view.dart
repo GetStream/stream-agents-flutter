@@ -235,7 +235,8 @@ class AgentSessionView extends StatelessWidget {
   /// Optional share callback forwarded to [MessageList].
   final ValueChanged<AIMessage>? onShare;
 
-  /// Whether to show a reconnecting status banner when the socket drops. Defaults to `true`.
+  /// Whether to show a reconnecting status banner when the socket drops, unless the error banner
+  /// says that the device is offline. Defaults to `true`.
   final bool showReconnectingBanner;
 
   /// Whether to display error and offline feedback. Defaults to `true`.
@@ -472,18 +473,18 @@ class AgentSessionView extends StatelessWidget {
               select: errorBannerOf,
               builder: (context, state, _) {
                 final activeError = state.error;
-                if (errorBuilder case final buildError?
-                    when activeError != null || state.message != null) {
+                final hasFailed = activeError != null || state.message != null;
+                if (errorBuilder case final buildError? when hasFailed) {
                   return buildError(
                     context,
                     activeError ?? ReportedException(message: state.message!),
                     _retry,
                   );
                 }
-                if (errorBuilder == null && state.offline && !state.dismissable) {
-                  return OfflineBanner(onRetry: _retry);
+                if (state.offline && !state.dismissable) {
+                  return OfflineBanner(onRetry: state.retryable ? _retry : null);
                 }
-                if (activeError != null || state.message != null) {
+                if (hasFailed) {
                   return AIStatusBanner(
                     icon: context.streamIcons.exclamationCircleFill,
                     message: activeError == null && !state.offline
@@ -534,7 +535,9 @@ class AgentSessionView extends StatelessWidget {
         if (showReconnectingBanner)
           _SessionSelector<bool>(
             controller: controller,
-            select: (ctrl) => ctrl.isReconnecting.value,
+            // The error banner says that the device is offline.
+            select: (ctrl) =>
+                ctrl.isReconnecting.value && !(showErrorBanner && ctrl.isOffline.value),
             builder: (context, reconnecting, _) {
               if (!reconnecting) return const SizedBox.shrink();
               if (reconnectingBuilder case final buildReconnecting?) {

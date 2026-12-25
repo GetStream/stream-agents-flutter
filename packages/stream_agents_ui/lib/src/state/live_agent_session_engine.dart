@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'package:stream_agents_ui/src/chat/chat.dart';
@@ -29,6 +30,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     AgentSession? session,
   }) : _current = session {
     _state.update(session: session);
+    _device.listen(_onDevice, onCall: () => false);
   }
 
   /// Called with a question that goes back to the composer, `without` its unreadable photos.
@@ -49,6 +51,8 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   final _following = <StreamSubscription<Object?>>[];
   AgentsException? _sessionFailure;
   final _startedAt = <String, DateTime>{};
+  final DeviceSignals _device = deviceSignals();
+  var _isNetworkGone = false;
 
   // Counts the stops, so a question being sent can tell that it was stopped.
   var _stops = 0;
@@ -196,11 +200,27 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     }
   }
 
-  static SessionConnectionFailed _failed(AgentsException failure) => SessionConnectionFailed(
+  SessionConnectionFailed _failed(AgentsException failure) => SessionConnectionFailed(
     message: failure.message,
     cause: failure,
-    isOffline: isOfflineError(failure),
+    isOffline: _isOfflineAfter(failure),
   );
+
+  bool _isOfflineAfter(AgentsException? error) => _isNetworkGone || isOfflineError(error);
+
+  void _onDevice(DeviceSignal signal) {
+    switch (signal) {
+      // A first reading of no network names none. It isn't believed, as a router on this device can
+      // still be reached.
+      case NetworkLost(:final network) when network != null:
+        _isNetworkGone = true;
+      case NetworkAvailable():
+        _isNetworkGone = false;
+      default:
+        return;
+    }
+    _show();
+  }
 
   Future<AgentSession> _makeSession() async {
     // Reported, as the failure to connect on screen would hide a bug in the app's function.
@@ -551,6 +571,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   @override
   Future<void> close(Future<void> Function()? beforeRelease) async {
     _closed = true;
+    _device.cancel();
     final opened = _openedSession;
     _stopFollowing();
     _channel?.disconnect();
@@ -595,7 +616,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   void _showOpening() => _state.batch(() {
     final error = _error;
     final changed = _state.update(
-      isOffline: isOfflineError(error),
+      isOffline: _isOfflineAfter(error),
       isOpening: _isOpening,
       error: error,
     );
@@ -622,7 +643,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     var changed = _state.update(status: status, activity: _activity);
     changed |= _state.update(
       isReconnecting: reconnecting,
-      isOffline: isOfflineError(error),
+      isOffline: _isOfflineAfter(error),
       isOpening: _isOpening,
       isConnected: connected,
       error: error,

@@ -77,7 +77,7 @@ final class AgentSessionState extends ChangeNotifier {
   ValueListenable<bool> get isReconnecting => _isReconnecting;
   final _isReconnecting = ValueNotifier<bool>(false);
 
-  /// Whether what failed is due to having no network.
+  /// Whether the device lost its network, or what failed is due to having none.
   ValueListenable<bool> get isOffline => _isOffline;
   final _isOffline = ValueNotifier<bool>(false);
 

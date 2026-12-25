@@ -191,7 +191,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// A socket that stopped for good is in [AgentSession.failure] instead.
   ValueListenable<bool> get isReconnecting => _state.isReconnecting;
 
-  /// Whether what failed is due to having no network.
+  /// Whether the device lost its network, or what failed is due to having none.
   ValueListenable<bool> get isOffline => _state.isOffline;
 
   /// Pending client tool approval requests waiting on the session.

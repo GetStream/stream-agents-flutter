@@ -117,8 +117,8 @@ class OfflineBanner extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
   });
 
-  /// Called when the user taps the retry button.
-  final VoidCallback onRetry;
+  /// Called when the user taps the retry button. The banner shows no button when null.
+  final VoidCallback? onRetry;
 
   /// Primary heading shown in the banner. Defaults to [AITranslations.offlineTitle].
   final String? title;
@@ -190,14 +190,15 @@ class OfflineBanner extends StatelessWidget {
                     ],
                   ),
                 ),
-                StreamButton(
-                  onPressed: onRetry,
-                  style: StreamButtonStyle.destructive,
-                  type: StreamButtonType.outline,
-                  size: StreamButtonSize.small,
-                  iconLeft: Icon(context.streamIcons.refresh, size: 16),
-                  child: Text(retryLabel ?? translations.retry),
-                ),
+                if (onRetry != null)
+                  StreamButton(
+                    onPressed: onRetry,
+                    style: StreamButtonStyle.destructive,
+                    type: StreamButtonType.outline,
+                    size: StreamButtonSize.small,
+                    iconLeft: Icon(context.streamIcons.refresh, size: 16),
+                    child: Text(retryLabel ?? translations.retry),
+                  ),
               ],
             ),
           ),
