@@ -37,9 +37,8 @@ import 'suggestion_card_deck_morph.dart';
 /// ```
 ///
 /// Tapping an open card, or its button, picks it: the deck folds and hands the card to [onSelect],
-/// such as to put its prompt in a composer. A single card is picked from the stack, with no list
-/// to open. While [isComposing], as while the composer holds that prompt, the cards are hidden and
-/// only the header stays. They come back as the folded stack.
+/// such as to put its prompt in a composer. While [isComposing], as while the composer holds that
+/// prompt, the cards are hidden and only the header stays. They come back as the folded stack.
 ///
 /// [AgentSessionView] shows one before the first message when given
 /// [AgentSessionView.suggestionCards], and puts a picked card's prompt in its composer. Its colors
@@ -195,12 +194,11 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
   }
 
   void _select(SuggestionCard card) {
+    // Picked already, by a tap before this one that no frame has shown yet.
+    if (!_controller.isExpanded) return;
     _controller.collapse();
     widget.onSelect(card);
   }
-
-  void _onStackTap() =>
-      widget.cards.length > 1 ? _controller.expand() : _select(widget.cards.single);
 
   void _followFold() {
     final from = _foldFrom;
@@ -315,7 +313,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
     final expanded = _controller.isExpanded;
     final pullable = expanded && !widget.isComposing;
     final cards = widget.cards;
-    final liftable = !expanded && !widget.isComposing && cards.length > 1;
+    final liftable = !expanded && !widget.isComposing && cards.isNotEmpty;
     assert(
       cards.map((card) => card.id).toSet().length == cards.length,
       'SuggestionCard ids must be unique.',
@@ -422,12 +420,12 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
               ),
             ),
           ),
-        if (!expanded && !widget.isComposing && cards.isNotEmpty)
+        if (!expanded && !widget.isComposing && composing == 0 && cards.isNotEmpty)
           Semantics(
             button: true,
             label: '${cards.first.title}\n${cards.first.body}',
-            hint: cards.length > 1 ? AITranslations.of(context).showSuggestions : null,
-            onTap: _onStackTap,
+            hint: AITranslations.of(context).showSuggestions,
+            onTap: _controller.expand,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               excludeFromSemantics: true,
@@ -435,7 +433,7 @@ class _SuggestionCardDeckState extends State<SuggestionCardDeck> with TickerProv
               onTapCancel: () => setState(() => _pressed = false),
               onTap: () {
                 setState(() => _pressed = false);
-                _onStackTap();
+                _controller.expand();
               },
             ),
           ),
