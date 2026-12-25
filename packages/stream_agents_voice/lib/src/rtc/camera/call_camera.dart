@@ -212,6 +212,9 @@ final class CallCamera {
     'no-permission' => const CallFailedException('the camera is not allowed'),
     'no-camera' => const CallFailedException('this device has no camera to look through'),
     'in-use' => const CallFailedException('another app has the camera'),
+    'shared-screen' => const CallFailedException(
+      'the camera is not available while the app shares the screen with another one',
+    ),
     'disabled' => const CallFailedException('a policy of this device turned the camera off'),
     'disconnected' => const CallFailedException('the camera went away'),
     _ =>

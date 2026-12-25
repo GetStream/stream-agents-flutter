@@ -176,8 +176,11 @@ final class CallCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         observe(made, turn: start.turn)
         made.startRunning()
         guard made.isRunning else {
+            // Only an interruption says something else has the camera.
+            let isTaken = made.isInterrupted
             tearDown()
-            return .failed(code: "in-use", message: "the camera could not start")
+            return .failed(
+                code: isTaken ? "in-use" : "error", message: "the camera could not start")
         }
         DispatchQueue.main.async { [self] in show((made, device)) }
         return .on(facing: device.position == .front ? "front" : "back")
@@ -239,9 +242,10 @@ final class CallCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 switch reason {
                 case .videoDeviceNotAvailableInBackground:
                     self?.ended(turn, reason: "background")
-                case .videoDeviceInUseByAnotherClient,
-                    .videoDeviceNotAvailableWithMultipleForegroundApps:
+                case .videoDeviceInUseByAnotherClient:
                     self?.ended(turn, reason: "in-use")
+                case .videoDeviceNotAvailableWithMultipleForegroundApps:
+                    self?.ended(turn, reason: "shared-screen")
                 case .videoDeviceNotAvailableDueToSystemPressure:
                     self?.ended(turn, reason: "error")
                 default:

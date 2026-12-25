@@ -46,6 +46,7 @@ internal class CameraChannel(
 
     /** Goes on with the start, once the person has answered. */
     private var whenAnswered: (() -> Unit)? = null
+    private var asks = 0
 
     /** What the preview draws, while the camera is on. */
     private var shown: Shown? = null
@@ -125,6 +126,7 @@ internal class CameraChannel(
 
     private fun ask() {
         val asking = activity?.activity ?: return end("no-permission", null)
+        asks++
         asking.requestPermissions(arrayOf(CAMERA), REQUEST)
     }
 
@@ -137,7 +139,12 @@ internal class CameraChannel(
         val answered = whenAnswered ?: return true
         if (permissions.isEmpty()) {
             // Android asks one question at a time, and another one is on the screen.
-            main.postDelayed({ if (whenAnswered === answered) ask() }, ASK_AGAIN_AFTER_MS)
+            // For whichever start waits by then: a change of lens meanwhile takes this one's place.
+            val asked = asks
+            main.postDelayed(
+                { if (whenAnswered != null && asks == asked) ask() },
+                ASK_AGAIN_AFTER_MS,
+            )
             return true
         }
         whenAnswered = null
