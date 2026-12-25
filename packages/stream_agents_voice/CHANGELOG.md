@@ -67,6 +67,7 @@
 - A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
   showing the router's own text.
 - `VoiceController.failure` keeps the `type` and `docUrl` of a failure the agent reports.
+- Reduced animations also apply with iOS's Reduce Motion on, not only Android's "Remove animations".
 
 ## 0.9.0
 

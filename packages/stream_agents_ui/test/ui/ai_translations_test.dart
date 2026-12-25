@@ -518,6 +518,17 @@ void main() {
         sweep('$controller');
       }
 
+      await show(
+        const UserMessageItem(
+          text: '',
+          attachments: [MessageAttachment.image(), MessageAttachment.image()],
+        ),
+      );
+      sweep('sent images');
+      await tester.drag(find.byType(UserMessageItem), const Offset(-200, 0));
+      await tester.pump();
+      sweep('sent images swiped');
+
       // Dictating, transcribing, then the composer's attach menu.
       installFakeSpeech();
       await show(
@@ -565,6 +576,9 @@ void main() {
         'toolFailed',
         'showReasoning',
         'attachedPhoto',
+        'imageCount',
+        'imagePosition',
+        'imageLabel',
         'offlineTitle',
         'composerPlaceholder',
         'photosNotRead',

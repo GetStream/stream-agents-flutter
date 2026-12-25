@@ -9,6 +9,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart' show MarkdownS
 import 'ai_markdown_body.dart';
 import 'ai_markdown_image_loading.dart';
 import 'code_block_view.dart';
+import 'reduce_motion.dart';
 
 bool get _isDesktopDeviceOrWeb =>
     kIsWeb ||
@@ -145,7 +146,7 @@ class TypewriterController extends ValueNotifier<TypewriterValue> {
 /// Renders an AI message with smooth typewriter reveal while [expectMoreText] is `true`, and
 /// full markdown, code blocks, and LaTeX math via [AIMarkdownBody].
 ///
-/// Respects [MediaQueryData.disableAnimations] (reduced motion) by revealing text immediately, and
+/// Respects the device's reduced motion setting by revealing text immediately, and
 /// skips allocating timers or controllers for already-finished messages.
 class StreamingMessageView extends StatefulWidget {
   /// Creates a [StreamingMessageView].
@@ -280,7 +281,7 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
     }
   }
 
-  bool get _reduceMotion => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  bool get _reduceMotion => isMotionReduced(context);
 
   @override
   void didChangeDependencies() {

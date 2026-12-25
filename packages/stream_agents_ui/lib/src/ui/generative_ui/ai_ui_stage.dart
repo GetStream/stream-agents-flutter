@@ -12,6 +12,8 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../reduce_motion.dart';
+
 /// Staggers the parts of one reply's UI that start animating at the same time, so they animate one
 /// after another rather than all at once.
 @internal
@@ -121,7 +123,7 @@ class _AIUIEnteringState extends State<AIUIEntering> with SingleTickerProviderSt
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _reduceMotion = isMotionReduced(context);
     if (_started) return;
     _started = true;
 

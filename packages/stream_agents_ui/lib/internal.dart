@@ -9,5 +9,6 @@ export 'src/chat/ai_message_parts.dart' show uiPartFromTurnUI;
 export 'src/state/agent_session_controller.dart' show AgentSessionControllerInternal;
 export 'src/ui/contrast.dart' show contrastingForeground;
 export 'src/ui/generative_ui/openable_link.dart' show isOpenableLink;
+export 'src/ui/reduce_motion.dart' show isMotionReduced;
 export 'src/ui/session_error_state.dart' show AIStatusBanner;
 export 'src/ui/translations_for_locale.dart' show translationsForLocale;
