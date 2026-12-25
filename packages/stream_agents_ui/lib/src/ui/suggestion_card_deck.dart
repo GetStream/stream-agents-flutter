@@ -576,9 +576,16 @@ class _PullToFoldPhysics extends ScrollPhysics {
       position.pixels < position.minScrollExtent ||
       (position.pixels <= position.minScrollExtent && offset > 0);
 
+  // A sliver pulled down by the whole viewport is off screen, and isn't painted.
+  double _lowest(ScrollMetrics position) => math.min(0, 1 - position.viewportDimension);
+
   @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) =>
-      _pastTop(position, offset) ? offset : super.applyPhysicsToUserOffset(position, offset);
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    final applied = _pastTop(position, offset)
+        ? offset
+        : super.applyPhysicsToUserOffset(position, offset);
+    return math.min(applied, math.max(0, position.pixels - _lowest(position)));
+  }
 
   @override
   double applyBoundaryConditions(ScrollMetrics position, double value) =>
@@ -593,7 +600,7 @@ class _PullToFoldPhysics extends ScrollPhysics {
     required bool isScrolling,
     required double velocity,
   }) => newPosition.pixels < newPosition.minScrollExtent
-      ? newPosition.pixels
+      ? math.max(newPosition.pixels, _lowest(newPosition))
       : super.adjustPositionForNewDimensions(
           oldPosition: oldPosition,
           newPosition: newPosition,
@@ -604,8 +611,35 @@ class _PullToFoldPhysics extends ScrollPhysics {
   @override
   Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
     onRelease(position.pixels, velocity);
-    return super.createBallisticSimulation(position, velocity);
+    // Only the deck takes the finger's speed down: once it closes, the list can't go further past
+    // its top, and would stop there rather than spring back.
+    final pulled = position.pixels < position.minScrollExtent;
+    final simulation = super.createBallisticSimulation(
+      position,
+      pulled ? math.max(0, velocity) : velocity,
+    );
+    // It counts on the boundary conditions to stop it at the top, which let a pull go past it.
+    return simulation is ClampingScrollSimulation && velocity < 0
+        ? _StopAtTopSimulation(simulation, position.minScrollExtent)
+        : simulation;
   }
+}
+
+// A fling towards the top of the list, which ends once it gets there.
+class _StopAtTopSimulation extends Simulation {
+  _StopAtTopSimulation(this._fling, this._top);
+
+  final Simulation _fling;
+  final double _top;
+
+  @override
+  double x(double time) => math.max(_top, _fling.x(time));
+
+  @override
+  double dx(double time) => _fling.dx(time);
+
+  @override
+  bool isDone(double time) => _fling.x(time) <= _top || _fling.isDone(time);
 }
 
 // The cards blurring and fading away as the person starts writing.
