@@ -18,6 +18,7 @@ if [ "$from" = "$to" ]; then
 fi
 
 # Lines only in the old or only in the new version of a file, after a filter has read both.
+breaking=
 changed() {
   local title="$1" file="$2" filter="$3" out
   # A filter that reads nothing would report no change, so it is an error.
@@ -30,6 +31,7 @@ changed() {
   echo
   echo "$title:"
   echo "${out:-  none}"
+  if grep -q '^  removed' <<< "$out"; then breaking=1; fi
 }
 
 # Without `tool_call.`, which the router completes with a phase.
@@ -39,19 +41,31 @@ commands() {
   awk '/^func \(s \*Server\) applyCommand\(/ {on = 1} on && /^}/ {on = 0} on' |
     grep -E '^[[:space:]]*case "' | grep -oE '"[a-z_]+"' | tr -d '"'
 }
+# As `operationId METHOD path`, so one that moved shows too.
 operations() {
   awk '
-    function flush() { if (id != "" && open) print id; id = ""; open = 0 }
-    /^    (get|put|post|patch|delete|head|options):/ || /^  [^ ]/ { flush() }
+    function flush() { if (id != "" && open) print id, method, path; id = ""; open = 0 }
+    /^  [^ ]/ { flush(); path = $1; sub(/:$/, "", path) }
+    /^    (get|put|post|patch|delete|head|options):/ { flush(); method = toupper($1); sub(/:$/, "", method) }
     /^      operationId:/ { id = $2 }
     /^      x-client-accessible: true/ { open = 1 }
     END { flush() }'
 }
 
+# Every field name in the file, so one dropped from a single frame shows only in its diff.
+keys() { grep -oE '"[a-z_]+":' | tr -d '":'; }
+# As `Type.field Type?`, so a field that is no longer optional, or has another type, shows too.
+fields() {
+  awk '/^final class / { type = $3 } /^  final [^=]*;$/ { sub(/;$/, ""); name = $NF; $1 = ""; $NF = ""; print type "." name $0 }'
+}
+
 changed "Frames the router sends" spec/router/sessionws.go frames
+changed "Field names in those frames" spec/router/sessionws.go keys
 changed "Tool call phases" spec/router/tool_call_state.go phases
 changed "Commands the router takes on the socket" spec/router/sessionws.go commands
 changed "Operations a device may call" spec/openapi.yaml operations
+changed "Fields the SDK sends and reads (? is optional)" \
+  packages/stream_agents_core/lib/src/generated/api.dart fields
 
 echo
 echo "Copies and generated client:"
@@ -79,3 +93,9 @@ fi
 echo
 echo "Notes for the SDKs added or changed in Agents (read with git -C <clone> show $to:<path>):"
 git -C "$agents" diff --name-only --diff-filter=AMR "$from" "$to" -- "$notes" | sed 's/^/  /'
+
+if [ -n "$breaking" ]; then
+  echo
+  echo "SOMETHING WAS REMOVED, RENAMED OR CHANGED ABOVE. It may break an app: raise it with the user before"
+  echo "adapting to it (step 5 of the skill)."
+fi

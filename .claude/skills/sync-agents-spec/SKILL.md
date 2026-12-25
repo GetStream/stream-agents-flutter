@@ -72,14 +72,16 @@ Never edit a copy by hand: `melos run check:spec` fails on one that isn't the bl
 ## 4. Analyse what drifted
 
 `drift_report.sh` compares with `HEAD`, or with the ref given after the clone, such as `origin/main` once the sync
-is committed. It lists the frames, commands and operations that came or went, the Agents commits behind them, and
-the notes Agents keeps for its SDKs.
+is committed. It lists the frames, commands, operations and fields that came or went, the Agents commits behind
+them, and the notes Agents keeps for its SDKs. It ends with a warning when something was removed, other than an
+enum value, which `router_names_test.dart` reports.
 
 Then read, in this order, with `<base>` the ref the report compared with:
 
 1. **The notes for the SDKs.** Each says which SDKs a change concerns and what they must do. Look for Flutter,
    Dart, or "device SDKs".
-2. **`git diff <base> -- spec/router`**, whole. It is short.
+2. **`git diff <base> -- spec/router`**, whole. It is short, and only it shows a field dropped from one frame while
+   another still has it.
 3. **`git diff <base> -- spec/openapi.yaml`**. Most of it is server-side. Read what a device can see: the operations
    marked `x-client-accessible: true`, the types they use, and `watchSession`, whose description documents the socket.
    The SDK calls only those in `packages/stream_agents_core/tool/generate.dart`, so a change to another one is at most
@@ -94,10 +96,38 @@ The checks don't see everything, so look for these yourself:
   `error`, a new status in a plain string, a new policy that refuses a request. Grep the SDK's docs and code for
   the field and check that what they say is still true.
 
-Sort each change into one of: nothing to do (server-side or reworded), needed for the sync, or a feature of its
-own. Tell the user which is which, with the Agents PR for each.
+Sort each change into one of: nothing to do (server-side or reworded), needed for the sync, a feature of its own,
+or one that may break an app. Tell the user which is which, with the Agents PR for each.
 
-## 5. Adapt the SDK
+## 5. Stop for what may break an app
+
+A sync only adds. **When something the SDK exposes is removed, renamed or made stricter, raise it with the user and
+wait for their decision** before adapting to it, however small it looks and even when every check passes. A rename is
+a removal and an addition.
+
+| Drift | What it does to an app | Do the checks see it? |
+| --- | --- | --- |
+| A frame, or a field of one, is no longer sent | what the app shows or does for it stops | **no** |
+| A command is no longer taken | the SDK's method for it does nothing | **no** |
+| A field of an answer was optional and is now required | the regenerated client throws on the answer of an older router that leaves it out | only as a lint, whose fix hides it |
+| A meaning, a default, an error `code` or a policy changed | the app reads it wrongly, or is refused | **no** |
+| An enum value is gone | what the app does for that value stops | `router_names_test.dart` |
+| A field is gone, is now optional or has another type | a public type or method can't keep its promise | the SDK doesn't compile |
+| A request needs a new field | a public method can't be called as before | the SDK doesn't compile |
+| An operation is gone, moved to another path or closed to devices | the SDK's method for it fails, a moved one against older routers | `generate.dart` or `posture_test.dart` |
+
+For each, find what is public: the constant, type, method, stream or callback that carries it, in every package that
+exposes it (`grep -rn <name> packages/*/lib examples/*/lib`). `lib/src/generated/` isn't public. Then ask, with:
+
+- what changed, with the Agents PR, and whether older routers still have the old behaviour
+- which public API it reaches, and what an app that uses it would see
+- the options, such as keeping it as it is, supporting both, deprecating it, or removing it in a breaking release, and
+  the one you would pick
+
+Until the user decides, leave the public API as it is, and go on with what doesn't depend on it. If the SDK doesn't
+compile without a decision, stop there and ask.
+
+## 6. Adapt the SDK
 
 Do what the sync needs, and nothing more.
 
@@ -105,22 +135,24 @@ Do what the sync needs, and nothing more.
 | --- | --- |
 | New frame | a constant on `AgentEventKind`, with its fields in the doc, and its entry in the list in `router_names_test.dart` |
 | New enum value | a constant on its open type, and its entry in `router_names_test.dart` |
-| Frame or value no longer sent | keep the constant: older routers still send it |
+| Frame no longer sent | raise it (step 5). Keep the constant and its entry in the list: older routers still send it |
+| Enum value no longer in the spec | raise it (step 5). Keep the constant, as older routers still send it, and take its entry out of `cases` in `router_names_test.dart`, which lists what the spec has now |
 | Field added to a type the SDK reads | nothing, unless a public type should carry it |
-| Field removed, or always empty | keep decoding what older routers send. Deprecating public API is the user's call |
-| `generate.dart`: "is not in the spec" or "is server-side only" | stop and ask: public API stops working |
+| Field that is now always empty | raise it (step 5), and keep decoding what older routers send |
+| Any other row of step 5 | raise it, and wait for the decision |
 | `generate.dart`: "no Dart type for" | teach the generator the new schema shape |
-| `UIComponents.json` | run the sample's tests, and check that the renderers draw the new components |
+| `UIComponents.json` | run the sample's tests, and check that the renderers draw the new components. Raise a component or property that is gone |
 
 - **`lib/src/generated/api.dart` is only ever regenerated.** It isn't exported, so a change in it alone needs no
   CHANGELOG entry.
 - **Never make a test pass by loosening it**, such as by filtering a name out of what the router sends.
+- **Never remove or rename public API, or change its type, as part of a sync** without the user's decision.
 - **A new capability is not part of the sync.** A name for a frame is. Sending a new command, or a new public
   method, is a feature: propose it separately, with the note and the Agents PR.
 - **Changed behaviour gets a test**, and a public change an entry under `## Upcoming` in the CHANGELOG of each
   package whose own API or behaviour changed.
 
-## 6. Check
+## 7. Check
 
 First what the workflow checks, after making sure Agents' `main` hasn't moved past the `agents_commit` just synced:
 
@@ -135,14 +167,17 @@ flutter test test/posture_test.dart test/router_names_test.dart
 If `main` moved, sync again only when the copied files changed. Then the repo's own checks, `melos run lint:all`
 and `melos run test:all`, and the sample's tests if `UIComponents.json` changed.
 
-## 7. Hand over
+## 8. Hand over
 
-Report what drifted and since when, what changed in the SDK, what was left out and why, and the results of the
-checks. Commit, push or open a PR only when the user says so.
+Start with what may break an app (step 5): what the user decided, and what still waits for them. If there is nothing,
+say so. Then report what drifted and since when, what changed in the SDK, what was left out and why, and the results
+of the checks. Commit, push or open a PR only when the user says so.
 
 - With only copies and the generated client changed: `chore(repo): sync the spec with GetStream/Agents main`.
 - With public changes: `feat` or `fix` with the packages as scope, such as `fix(core,voice): …`. CI requires a
   CHANGELOG change in each package the scope names.
+- With a breaking change the user decided on: the same with `!`, such as `fix(core)!: …`, and an entry that says what
+  an app has to change.
 
 If an `Agents drift` issue is open, the PR closes it. After the merge, `gh workflow run agents-drift.yml` proves
 the fix without waiting for the next morning.
