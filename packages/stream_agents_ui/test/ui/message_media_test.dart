@@ -52,6 +52,18 @@ Offset _front(WidgetTester tester) =>
     ) +
     const Offset(100, 134);
 
+// The images that show, and where the card of each is: the topmost, where it has several.
+Map<String?, Offset> _shown(WidgetTester tester) => {
+  for (final card in tester.widgetList<ImageCard>(find.byType(ImageCard)))
+    if (tester
+            .widget<Opacity>(
+              find.ancestor(of: find.byWidget(card), matching: find.byType(Opacity)).first,
+            )
+            .opacity >
+        0.5)
+      card.image.name: tester.getCenter(find.byWidget(card)),
+};
+
 Future<void> _swipe(WidgetTester tester, double by) async {
   await tester.dragFrom(_front(tester), Offset(by, 0));
   await tester.pumpAndSettle();
@@ -195,12 +207,18 @@ void main() {
           (widget) => widget is ImageCard && widget.image.name == 'photo-0.jpg',
         );
         final rest = tester.getCenter(front);
+        final atRest = _shown(tester);
+        expect(atRest, hasLength(3));
 
         final gesture = await tester.startGesture(rest);
         await gesture.moveBy(const Offset(-30, 0));
-        await gesture.moveBy(const Offset(-80, 0));
+        await gesture.moveBy(const Offset(-2, 0));
         await tester.pump();
+        final touched = _shown(tester);
+        expect({for (final image in atRest.keys) image: touched[image]}, atRest);
 
+        await gesture.moveBy(const Offset(-78, 0));
+        await tester.pump();
         expect(tester.getCenter(front), rest);
         final opacity = tester
             .widget<Opacity>(find.ancestor(of: front, matching: find.byType(Opacity)).first)
@@ -208,6 +226,7 @@ void main() {
         expect(opacity, inExclusiveRange(0, 1));
         await gesture.up();
         await tester.pumpAndSettle();
+        expect(_shown(tester).keys, unorderedEquals(['photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg']));
       });
     }
 

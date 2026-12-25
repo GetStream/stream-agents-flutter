@@ -104,9 +104,9 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
     final behind = math.min(_count, maxCards) - 1;
     // A card still on its way when the next swipe starts stays until the stack is there.
     final first = math.max(0, math.min(_index, _position.value.floor()) - 1);
-    final last = math.min(
-      _count - 1 + behind,
-      math.max(_index, _position.value.ceil()) + behind + (_touched ? 1 : 0),
+    final lastFront = math.min(
+      _count - 1,
+      math.max(_index, _position.value.ceil()) + (_touched ? 1 : 0),
     );
 
     return Column(
@@ -130,13 +130,22 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  for (var card = last; card >= first; card--)
-                    PositionedDirectional(
-                      key: ValueKey(card),
-                      start: front.dx,
-                      top: front.dy,
-                      child: _movingCard(card, slots),
-                    ),
+                  if (isMotionReduced(context))
+                    for (var index = lastFront; index >= first; index--)
+                      PositionedDirectional(
+                        key: ValueKey(index),
+                        start: front.dx,
+                        top: front.dy,
+                        child: _fadingStack(index, slots),
+                      )
+                  else
+                    for (var card = lastFront + behind; card >= first; card--)
+                      PositionedDirectional(
+                        key: ValueKey(card),
+                        start: front.dx,
+                        top: front.dy,
+                        child: _movingCard(card, slots),
+                      ),
                   PositionedDirectional(
                     start: front.dx,
                     top: front.dy,
@@ -154,8 +163,27 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
     );
   }
 
+  // The stack at rest with the card at [index] in front. It fades out over the next one, so nothing
+  // moves. The next one fades in much sooner, but not at once, as two shadows are darker than one.
+  Widget _fadingStack(int index, List<CardSlot> slots) {
+    return AnimatedBuilder(
+      animation: _position,
+      builder: (context, child) {
+        final past = _position.value.clamp(0.0, _count - 1.0) - index;
+        final opacity = past > 0 ? 1 - past : 4 * (1 + past);
+        return Opacity(opacity: opacity.clamp(0.0, 1.0), child: child);
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (var depth = math.min(_count, maxCards) - 1; depth >= 0; depth--)
+            _placed(placeOf(depth.toDouble(), slots), _direction, child: _card(index + depth)),
+        ],
+      ),
+    );
+  }
+
   Widget _movingCard(int card, List<CardSlot> slots) {
-    final reduceMotion = isMotionReduced(context);
     return AnimatedBuilder(
       animation: _position,
       builder: (context, child) {
@@ -165,27 +193,35 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
         final from = card == 0 ? position : math.max<double>(0, position);
         final depth = card - from;
         final before = card == 0 && depth > 0;
-        final place = placeOf(before ? -depth : depth, slots, reduceMotion: reduceMotion);
+        final place = placeOf(before ? -depth : depth, slots);
         final side = before ? -_direction : _direction;
         return Opacity(
           // A card past the last image holds the one just swiped away, so it only shows as that
           // one fades out.
           opacity: card < _count ? place.opacity : math.max(0, 2 * place.opacity - 1),
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.translationValues(side * place.x, place.y, 0)
-              ..rotateZ(side * place.turn * math.pi / 180),
-            child: child,
-          ),
+          child: _placed(place, side, child: child!),
         );
       },
-      child: ExcludeSemantics(
-        child: RepaintBoundary(
-          child: ImageCard(
-            image: widget.images[imageAt(card, _count)],
-            size: cardSize,
-            isPending: widget.isPending,
-          ),
+      child: _card(card),
+    );
+  }
+
+  Widget _placed(CardPlace place, double side, {required Widget child}) {
+    return Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.translationValues(side * place.x, place.y, 0)
+        ..rotateZ(side * place.turn * math.pi / 180),
+      child: child,
+    );
+  }
+
+  Widget _card(int card) {
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: ImageCard(
+          image: widget.images[imageAt(card, _count)],
+          size: cardSize,
+          isPending: widget.isPending,
         ),
       ),
     );

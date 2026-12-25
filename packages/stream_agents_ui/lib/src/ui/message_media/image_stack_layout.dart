@@ -51,12 +51,9 @@ final _outLift = TweenSequence([
 ]);
 
 /// Where a card is, [depth] cards behind the front of the stack; below 0, on its way out.
-///
-/// With [reduceMotion], cards only fade.
-CardPlace placeOf(double depth, List<CardSlot> slots, {required bool reduceMotion}) {
+CardPlace placeOf(double depth, List<CardSlot> slots) {
   if (depth <= 0) {
     final out = math.min(-depth, 1).toDouble();
-    if (reduceMotion) return (x: 0, y: 0, turn: 0, opacity: 1 - out);
     return (
       x: depth * cardSize.width,
       y: -_outLift.transform(out),
@@ -70,11 +67,6 @@ CardPlace placeOf(double depth, List<CardSlot> slots, {required bool reduceMotio
   final way = depth - ahead;
   final to = slots[math.min(ahead, last)];
   final from = slots[math.min(ahead + 1, last)];
-  if (reduceMotion) {
-    final settled = way == 1 && ahead < last;
-    final slot = settled ? from : to;
-    return (x: slot.x, y: 0, turn: slot.turn, opacity: settled || ahead == 0 ? 1 : 1 - way);
-  }
   return (
     x: lerpDouble(to.x, from.x, way)!,
     y: 0,
