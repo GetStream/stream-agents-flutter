@@ -7,6 +7,7 @@ import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import 'agent_chat.dart';
+import 'assistant.dart';
 import 'brand_theme.dart';
 import 'smooth_size.dart';
 import 'voice_screen.dart';
@@ -15,13 +16,16 @@ import 'voice_screen.dart';
 ///
 /// Backed by [AgentChat], whose `controller.voice` carries the conversation into [VoiceScreen].
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key, required this.sessionId, required this.onStarted});
+  const ChatScreen({super.key, required this.sessionId, required this.onStarted, this.agents});
 
   /// The conversation to carry on, or null for a new one.
   final String? sessionId;
 
   /// Called with the session a new conversation became, once it is first written or talked to.
   final ValueChanged<String> onStarted;
+
+  /// Where the conversation is held: [Assistant.agents] unless given.
+  final StreamAgents? agents;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -87,6 +91,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   late final _chat = AgentChat(
     widget.sessionId,
+    agents: widget.agents,
     composer: _composer,
     onSessionStarted: widget.sessionId == null ? widget.onStarted : null,
   );
