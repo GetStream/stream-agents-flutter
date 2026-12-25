@@ -71,6 +71,11 @@ sources=()
 while read -r _ path _; do sources+=("$path"); done < <(grep -E '^[0-9a-f]{40} ' spec/SOURCE)
 git -C "$agents" log --format='  %h %s' "$from..$to" -- "${sources[@]}"
 
+notes=.claude/skills/sdk/notes
+if ! git -C "$agents" cat-file -e "$to:$notes" 2>/dev/null; then
+  echo "Agents has no $notes at $to. Find where its notes for the SDKs are now, and fix the path in $0." >&2
+  exit 1
+fi
 echo
 echo "Notes for the SDKs added or changed in Agents (read with git -C <clone> show $to:<path>):"
-git -C "$agents" diff --name-only --diff-filter=AM "$from" "$to" -- .claude/skills/sdk/notes | sed 's/^/  /'
+git -C "$agents" diff --name-only --diff-filter=AMR "$from" "$to" -- "$notes" | sed 's/^/  /'
