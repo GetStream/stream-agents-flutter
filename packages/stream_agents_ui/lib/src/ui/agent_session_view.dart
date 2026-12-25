@@ -44,9 +44,10 @@ import 'tool_calls_panel.dart';
 /// The composer, with the suggestions and the error banner above it, floats over the end of the
 /// conversation, which scrolls on beneath it, as in a [FloatingComposer].
 ///
-/// A conversation whose session opens at once shows the connecting view until it is open, above the
-/// composer, which can already be written in and sent from. If it fails to open, the failure and its
-/// Retry fill the screen, unless there is an [errorBuilder] and no [connectionFailedBuilder].
+/// A conversation whose session opens at once shows the connecting view until it is open, above
+/// the composer, which can already be written in and sent from. If it fails to open, the failure
+/// and its Retry fill the screen with [showErrorBanner] on, unless there is an [errorBuilder] and
+/// no [connectionFailedBuilder].
 ///
 /// Once on screen, the conversation and what is written in the composer stay there, also while an
 /// empty one opens or fails to, such as when the app calls [AgentSessionController.open] as the
@@ -162,6 +163,8 @@ class AgentSessionView extends StatelessWidget {
   ///
   /// `retry` is [AgentSessionController.retry]. Leave Retry out when
   /// [ThinkingStatusError.canRetry] is `false`, as it then only dismisses the error.
+  ///
+  /// While the device is offline and nothing failed, an [OfflineBanner] shows instead.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
