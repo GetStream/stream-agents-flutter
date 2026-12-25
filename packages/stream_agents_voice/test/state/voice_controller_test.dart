@@ -1,3 +1,6 @@
+// Sibling Flutter package bridging internal hooks in stream_agents_core.
+// ignore_for_file: invalid_use_of_internal_member
+
 import 'dart:async';
 import 'dart:io';
 
@@ -6,7 +9,9 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
+import '../support/fake_call_server.dart';
 import '../support/fake_router.dart';
+import '../support/fake_webrtc.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -124,6 +129,32 @@ void main() {
         expect(router.voiceStartedIds, ['s1']);
       },
     );
+
+    test('a chat can go on its call again after the call ended', () async {
+      FakeWebRtcEngine.register();
+      final server = await FakeCallServer.start();
+      addTearDown(server.close);
+      final keyed = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
+        ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+      addTearDown(keyed.close);
+      keyed.backend
+        ..videoUrl = server.url
+        ..videoHintUrl = server.url.replace(path: '/hint');
+      final chat = await keyed.chat();
+      final controller = VoiceController.attached(openSession: () async => chat);
+      addTearDown(controller.dispose);
+      await controller.start();
+      await waitUntil(() => controller.isJoined.value);
+
+      server.endCall();
+      await waitUntil(() => !controller.isJoined.value);
+      await controller.start();
+
+      await waitUntil(() => controller.isJoined.value);
+      expect(controller.failure.value, isNull);
+      await controller.leave();
+      await chat.detach();
+    });
 
     test('leaving after voice stopped on another device does not stop voice again', () async {
       final chat = await agents.chat();

@@ -19,3 +19,4 @@ export 'src/recovery.dart'
         NetworkLost,
         Settled,
         Watching;
+export 'src/version.dart' show packageVersion;

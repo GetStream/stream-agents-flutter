@@ -1,11 +1,21 @@
+// Sibling Flutter package bridging internal hooks in stream_agents_core.
+// ignore_for_file: invalid_use_of_internal_member
+
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_voice/src/rtc/camera/call_camera.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
-import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
+import 'package:stream_webrtc_interface/stream_webrtc_interface.dart' show WebRtcEngine;
 
+import '../support/fake_call_server.dart';
+import '../support/fake_camera.dart';
 import '../support/fake_router.dart';
+import '../support/fake_webrtc.dart';
 
 Map<String, Object?> _voiceSessionJson({String callId = 'call-1'}) => {
   'id': 'voice-1',
@@ -38,6 +48,31 @@ Future<void> _withEnv(
     await router.close();
   }
 }
+
+/// As [_withEnv], with a call server the session's call is joined on, and an engine for it.
+Future<void> _withCall(
+  Future<void> Function(VoiceSession voice, FakeCallServer server, StreamAgents agents) body,
+) => _withCallAndRouter((_, voice, server, agents) => body(voice, server, agents));
+
+Future<void> _withCallAndRouter(
+  Future<void> Function(
+    VoiceTestRouter router,
+    VoiceSession voice,
+    FakeCallServer server,
+    StreamAgents agents,
+  )
+  body,
+) => _withEnv((router, agents) async {
+  final server = await FakeCallServer.start();
+  agents.backend
+    ..videoUrl = server.url
+    ..videoHintUrl = server.url.replace(path: '/hint');
+  try {
+    await body(router, await VoiceSession.attach(agents, 'voice-1'), server, agents);
+  } finally {
+    await server.close();
+  }
+}, apiKey: 'stream-key');
 
 void main() {
   // The widget binding answers every HTTP request 400; these talk to a router on loopback.
@@ -150,7 +185,6 @@ void main() {
 
         expect(router.commands, isEmpty);
         expect(router.arrived, isNot(contains('POST /v1/agents/sessions/voice-1/stop')));
-        // ignore: invalid_use_of_internal_member
         expect((voice.session.hasStopped, voice.session.failure.value), (true, null));
 
         await voice.end();
@@ -252,7 +286,6 @@ void main() {
           expect(voice.cameraFacing.value, CameraFacing.back);
           await voice.setCameraEnabled(true);
           expect(voice.isCameraEnabled.value, isFalse);
-          // ignore: invalid_use_of_internal_member
           expect(voice.session.camera, isNull);
           await voice.switchCamera();
           await voice.setSpeakerEnabled(false);
@@ -291,88 +324,34 @@ void main() {
       },
     );
 
-    test(
-      'join rejects missing apiKey, missing user, and mismatched or signed-out video clients',
-      () async {
-        // Missing API key (customerId alone is insufficient).
-        await _withEnv((router, agents) async {
+    test('join rejects a missing apiKey and a missing user', () async {
+      // Missing API key (customerId alone is insufficient).
+      await _withEnv((router, agents) async {
+        final voice = await VoiceSession.attach(agents, 'voice-1');
+        await voice.join();
+
+        expect(voice.failure.value, isA<ConfigurationException>());
+        expect(voice.call.value, isNull);
+        await voice.end();
+      });
+
+      // Missing user.
+      await _withEnv(
+        (router, agents) async {
           final voice = await VoiceSession.attach(agents, 'voice-1');
-          await voice.join();
-
-          expect(voice.failure.value, isA<ConfigurationException>());
-          expect(voice.call.value, isNull);
-          await voice.end();
-        });
-
-        // Missing user.
-        await _withEnv(
-          (router, agents) async {
-            final voice = await VoiceSession.attach(agents, 'voice-1');
-            await voice.join();
-
-            expect(
-              voice.failure.value,
-              isA<ConfigurationException>().having(
-                (e) => e.message,
-                'message',
-                contains('setUser'),
-              ),
-            );
-            expect(voice.call.value, isNull);
-            await voice.end();
-          },
-          apiKey: 'stream-key',
-          withUser: false,
-        );
-
-        // Video client connected as a different user.
-        await _withEnv((router, agents) async {
-          final bobs = video.StreamVideo.create(
-            'stream-key',
-            user: video.User.regular(userId: 'bob'),
-            userToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiYm9iIn0.c2ln',
-            options: video.StreamVideoOptions(autoConnect: false),
-          );
-          agents.useVideo(bobs);
-          final voice = await VoiceSession.attach(agents, 'voice-1');
-
-          await voice.join();
-
-          expect(voice.failure.value, isA<ConfigurationException>());
-          expect(voice.call.value, isNull);
-          await voice.end();
-          await bobs.dispose();
-        }, apiKey: 'stream-key');
-
-        // Video client still connected after clearUser().
-        await _withEnv((router, agents) async {
-          final adas = video.StreamVideo.create(
-            'stream-key',
-            user: video.User.regular(userId: 'ada'),
-            userToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiYWRhIn0.c2ln',
-            options: video.StreamVideoOptions(autoConnect: false),
-          );
-          agents
-            ..useVideo(adas)
-            ..clearUser();
-          final voice = await VoiceSession.attach(agents, 'voice-1');
-
           await voice.join();
 
           expect(
             voice.failure.value,
-            isA<ConfigurationException>().having(
-              (e) => e.message,
-              'message',
-              contains('connected as ada but no user is set'),
-            ),
+            isA<ConfigurationException>().having((e) => e.message, 'message', contains('setUser')),
           );
           expect(voice.call.value, isNull);
           await voice.end();
-          await adas.dispose();
-        }, apiKey: 'stream-key');
-      },
-    );
+        },
+        apiKey: 'stream-key',
+        withUser: false,
+      );
+    });
 
     test('join reports token fetch failures and allows retrying after failure', () async {
       var attempt = 0;
@@ -561,5 +540,364 @@ void main() {
         );
       },
     );
+  });
+
+  group('VoiceSession on a call', () {
+    late FakeWebRtcEngine webRtc;
+
+    setUp(() => webRtc = FakeWebRtcEngine.register());
+
+    test('is on the call of its session once joined, and off it once left', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        expect(voice.failure.value, isNull);
+        expect(voice.call.value?.cid, 'default:call-1');
+        expect(server.joins.single.path, '/video/call/default/call-1/join');
+
+        await voice.leave();
+
+        expect(voice.call.value, isNull);
+        expect(webRtc.microphone.isStopped, isTrue);
+      });
+    });
+
+    test('mutes the microphone', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        await voice.setMuted(true);
+
+        expect(voice.isMuted.value, isTrue);
+        expect(webRtc.microphone.enabled, isFalse);
+        await voice.leave();
+      });
+    });
+
+    test('is muted or not as it was told last, however long the microphone takes', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.setMuted(true);
+        await voice.join();
+
+        webRtc.microphoneGate = Completer();
+        final unmuting = voice.setMuted(false);
+        await waitUntil(() => webRtc.isMicrophoneAsked);
+        final muting = voice.setMuted(true);
+        webRtc.microphoneGate!.complete();
+        await Future.wait([unmuting, muting]);
+
+        expect(voice.isMuted.value, isTrue);
+        await voice.leave();
+      });
+    });
+
+    test('is left when the clients of the user are disconnected', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        await agents.disconnect();
+
+        expect(voice.call.value, isNull);
+        expect(voice.failure.value, isNull);
+        expect(webRtc.microphone.isStopped, isTrue);
+      });
+    });
+
+    test('leaves the call and turns the microphone off when the user signs out', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        agents.clearUser();
+
+        await waitUntil(() => webRtc.isFactoryDisposed);
+        expect(webRtc.microphone.isStopped, isTrue);
+        expect(server.sfu.hasLeft, isTrue);
+        await voice.leave();
+      });
+    });
+
+    test('leaves when the call ends for everybody', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        server.endCall();
+
+        await waitUntil(() => voice.call.value == null);
+        expect(voice.failure.value, isNull);
+        expect(voice.agentState.value, VoiceAgentState.idle);
+      });
+    });
+
+    test('is left for a call with another agent, and says so', () async {
+      await _withCallAndRouter((router, voice, server, agents) async {
+        await voice.join();
+        router.sessionOverride = _voiceSessionJson(callId: 'call-2');
+        final other = await VoiceSession.attach(agents, 'voice-2');
+
+        await other.join();
+
+        expect(server.sfuJoins, hasLength(2));
+        expect(server.sfuJoins.first.hasLeft, isTrue);
+        expect(voice.call.value, isNull);
+        expect(voice.failure.value, isA<CallFailedException>());
+        expect(other.call.value?.callId, 'call-2');
+        expect(other.failure.value, isNull);
+        await other.leave();
+      });
+    });
+
+    test('goes on when this device joins the same call again', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        final same = await VoiceSession.attach(agents, 'voice-1');
+
+        await same.join();
+
+        expect(same.call.value, isNull);
+        expect(same.failure.value, isA<CallFailedException>());
+        expect(voice.call.value, isNotNull);
+        expect(server.sfuJoins, hasLength(1));
+        await same.leave();
+        await voice.leave();
+      });
+    });
+
+    test('needs a WebRTC plugin in the app', () async {
+      WebRtcEngine.debugUnregister();
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        expect(
+          voice.failure.value,
+          isA<ConfigurationException>().having(
+            (e) => e.message,
+            'message',
+            contains('stream_webrtc_flutter_audio_only'),
+          ),
+        );
+        await voice.end();
+      });
+    });
+
+    test('needs Stream Video 2 in a desktop app', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      WebRtcEngine.debugUnregister();
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+
+        expect(voice.failure.value?.message, contains('Stream Video 2'));
+        expect(voice.failure.value?.message, isNot(contains('audio_only')));
+        await voice.end();
+      });
+    });
+  });
+
+  group('The camera of a call', () {
+    late FakeCamera camera;
+    final asked = DateTime(2026, 12, 23, 12);
+
+    setUp(() {
+      FakeWebRtcEngine.register();
+      camera = FakeCamera(CallCamera.channel);
+    });
+
+    /// The pictures the agent gets for a question at [asked], by id.
+    Future<List<int>?> look(VoiceSession voice, int limit) async {
+      final pictures = await voice.session.camera?.call(asked, limit);
+      return pictures?.map((it) => it.jpeg.single).toList();
+    }
+
+    test('is on once the call is joined with it, and off once the call is left', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join(camera: true);
+        await waitUntil(() => voice.isCameraEnabled.value);
+        expect(camera.starts, ['back']);
+        expect(voice.failure.value, isNull);
+
+        await voice.leave();
+
+        expect(camera.isOn, isFalse);
+        expect(voice.session.camera, isNull);
+      });
+    });
+
+    test('goes off when the call ends for everybody', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        await voice.setCameraEnabled(true);
+        expect(camera.isOn, isTrue);
+
+        server.endCall();
+        await waitUntil(() => voice.call.value == null);
+
+        expect(camera.isOn, isFalse);
+        expect(voice.isCameraEnabled.value, isFalse);
+      });
+    });
+
+    test('shows the agent what it saw when the question was asked', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        expect(await look(voice, 2), isNull);
+        await voice.setCameraEnabled(true);
+        expect(await look(voice, 2), isEmpty);
+        for (var i = 0; i < 10; i++) {
+          // From 3 s before the question to 6 s after it, a second apart.
+          await camera.show(i, asked.add(Duration(seconds: i - 3)));
+        }
+
+        // The clocks may be 2 s apart, so 5 is the last from then. The first two are forgotten.
+        expect(await look(voice, 2), [4, 5]);
+        expect(await look(voice, 8), [2, 3, 4, 5]);
+
+        await voice.setCameraEnabled(false);
+        await voice.setCameraEnabled(true);
+        expect(await look(voice, 8), isEmpty, reason: 'what a camera turned off showed is gone');
+        await camera.show(20, asked.subtract(const Duration(seconds: 6)));
+        expect(await look(voice, 8), isEmpty, reason: 'it is too old');
+        await voice.leave();
+      });
+    });
+
+    test('changes lens, also while it is off', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        await voice.switchCamera();
+        expect(voice.cameraFacing.value, CameraFacing.front);
+        expect(camera.starts, isEmpty);
+
+        await voice.setCameraEnabled(true);
+        await voice.switchCamera();
+
+        expect(camera.starts, ['front', 'back']);
+        expect(voice.cameraFacing.value, CameraFacing.back);
+        expect(voice.isCameraEnabled.value, isTrue);
+        await voice.leave();
+      });
+    });
+
+    test('stays off when it is turned off while it is coming on', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        camera.gate = Completer();
+        final starting = voice.setCameraEnabled(true);
+        final again = voice.setCameraEnabled(true);
+        await voice.setCameraEnabled(false);
+        camera.gate!.complete();
+        await Future.wait([starting, again]);
+
+        expect(camera.starts, hasLength(1));
+        expect(camera.isOn, isFalse);
+        expect(voice.isCameraEnabled.value, isFalse);
+        await voice.leave();
+      });
+    });
+
+    test('that cannot be had says why, and the call goes on', () async {
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        camera.refusal = 'no-permission';
+        await voice.setCameraEnabled(true);
+        expect(voice.isCameraEnabled.value, isFalse);
+        expect(voice.cameraFailure.value, isA<CallFailedException>());
+
+        camera.refusal = 'undeclared';
+        await voice.setCameraEnabled(true);
+        expect(voice.cameraFailure.value, isA<ConfigurationException>());
+
+        camera.refusal = null;
+        await voice.setCameraEnabled(true);
+        expect(voice.isCameraEnabled.value, isTrue);
+        expect(voice.cameraFailure.value, isNull);
+        await camera.end('in-use');
+        expect(voice.isCameraEnabled.value, isFalse);
+        expect(voice.session.camera, isNull);
+        expect(voice.cameraFailure.value, isA<CallFailedException>());
+        expect(voice.call.value, isNotNull);
+        expect(voice.failure.value, isNull, reason: 'nothing is wrong with the call');
+
+        await voice.leave();
+        expect(voice.cameraFailure.value, isNull);
+      });
+    });
+
+    test('goes off with the app, which is no failure', () async {
+      await _withCall((voice, server, agents) async {
+        Future<void> move(List<AppLifecycleState> states) {
+          states.forEach(TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged);
+          return pumpEventQueue();
+        }
+
+        await voice.join();
+        await voice.setCameraEnabled(true);
+
+        await move(const [.inactive, .hidden, .paused]);
+        expect(camera.isOn, isFalse);
+        expect(voice.isCameraEnabled.value, isFalse);
+        expect(voice.failure.value, isNull);
+
+        await voice.setCameraEnabled(true);
+        expect(camera.starts, hasLength(1), reason: 'the app is in the background');
+
+        await move(const [.hidden, .inactive, .resumed]);
+        expect(voice.isCameraEnabled.value, isFalse);
+        await voice.leave();
+      });
+    });
+
+    testWidgets('is drawn by a preview made from its session, while it is on', (tester) async {
+      await tester.runAsync(
+        () => _withCall((voice, server, agents) async {
+          await voice.join();
+          await tester.pumpWidget(
+            MaterialApp(
+              home: VoiceCameraPreview.fromSession(voice, placeholder: const Text('Camera off')),
+            ),
+          );
+          expect(find.text('Camera off'), findsOneWidget);
+
+          await voice.setCameraEnabled(true);
+          await tester.pump(Duration.zero);
+          await tester.pump();
+          expect(find.byType(Texture), findsOneWidget);
+          expect(find.text('Camera off'), findsNothing);
+
+          await voice.setCameraEnabled(false);
+          await tester.pump(Duration.zero);
+          await tester.pump();
+          expect(find.byType(Texture), findsNothing);
+          expect(find.text('Camera off'), findsOneWidget);
+        }),
+      );
+    });
+
+    testWidgets('changes lens from the button of a preview made from its session', (tester) async {
+      await tester.runAsync(
+        () => _withCall((voice, server, agents) async {
+          await voice.join();
+          await voice.setCameraEnabled(true);
+          await tester.pumpWidget(MaterialApp(home: VoiceCameraPreview.fromSession(voice)));
+
+          await tester.tap(find.byTooltip('Switch camera'));
+          await waitUntil(() => camera.starts.length == 2);
+
+          expect(camera.starts, ['back', 'front']);
+        }),
+      );
+    });
+
+    test('is not there on other platforms, which it says', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await _withCall((voice, server, agents) async {
+        await voice.join();
+        await voice.setCameraEnabled(true);
+
+        expect(voice.cameraFailure.value, isA<ConfigurationException>());
+        expect(camera.starts, isEmpty);
+        await voice.leave();
+      });
+    });
   });
 }

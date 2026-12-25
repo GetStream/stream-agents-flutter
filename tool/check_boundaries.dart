@@ -81,7 +81,14 @@ void main() {
         'ui': ['rtc', 'state'],
       },
       owned: const {
-        'rtc': ['image'],
+        'rtc': [
+          'fixnum',
+          'http',
+          'protobuf',
+          'stream_dart_webrtc',
+          'stream_webrtc_interface',
+          'web_socket',
+        ],
         'ui': ['theme_extensions_builder_annotation'],
       },
       expectedTopLevelExports: const {
@@ -97,7 +104,17 @@ void main() {
         'package:stream_agents_core/src/',
       ],
       forbiddenDirectLibPackages: const {'stream_core', 'connectivity_plus'},
-      forbiddenPackages: const {'stream_chat', 'stream_chat_flutter_ai', 'stream_core_flutter'},
+      // The app picks the WebRTC plugin, so an app with Stream Video in it has only one.
+      forbiddenPackages: const {
+        'flutter_webrtc',
+        'stream_chat',
+        'stream_chat_flutter_ai',
+        'stream_core_flutter',
+        'stream_video',
+        'stream_video_flutter',
+        'stream_webrtc_flutter',
+        'stream_webrtc_flutter_audio_only',
+      },
     ),
     ..._checkRenderer(
       root: workspaceRoot.resolve('packages/stream_agents_a2ui/'),

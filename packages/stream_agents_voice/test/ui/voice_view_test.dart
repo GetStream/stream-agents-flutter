@@ -263,6 +263,38 @@ void main() {
       },
     );
 
+    testWidgets('says why the camera is off, with a retry that turns it on, or a dismiss', (
+      tester,
+    ) async {
+      Future<VoiceController> show() async {
+        final voice = VoiceController.preview(
+          isJoined: true,
+          cameraFailure: const CallFailedException('the camera is not allowed'),
+        );
+        addTearDown(voice.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: VoiceView(voice: voice)),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('the camera is not allowed'), findsOneWidget);
+        return voice;
+      }
+
+      final retried = await show();
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(retried.isCameraEnabled.value, isTrue);
+      expect(find.text('the camera is not allowed'), findsNothing);
+
+      final dismissed = await show();
+      await tester.tap(find.text('Dismiss'));
+      await tester.pump();
+      expect(dismissed.isCameraEnabled.value, isFalse);
+      expect(find.text('the camera is not allowed'), findsNothing);
+    });
+
     testWidgets("shows the answer's tool calls, through toolCallsBuilder when given, even with "
         "the chat's tool calls hidden", (tester) async {
       final voice = VoiceController.preview(
@@ -646,7 +678,6 @@ void main() {
         isCameraEnabled: false,
         cameraFacing: CameraFacing.back,
         call: null,
-        localParticipant: null,
         liveUITurn: null,
         pendingApproval: null,
         approvalState: const AIToolApprovalIdle(),

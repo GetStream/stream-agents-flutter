@@ -18,7 +18,7 @@ flutter run -d macos
 ## Static Web Build
 
 ```shell
-# CanvasKit JS bundle (do NOT pass --wasm while stream_video exports dart:io)
+# CanvasKit JS bundle
 flutter build web --release
 ```
 
