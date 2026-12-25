@@ -59,14 +59,15 @@ operations() {
 }
 
 # Every field name in the file, so one dropped from a single frame shows only in its diff.
-keys() { grep -oE '"[a-z_]+":' | tr -d '":'; }
+# Go writes them as `"name": value`, `frame["name"] = value` or a `json:"name"` tag.
+keys() { grep -oE '"[a-z_]+":|\["[a-z_]+"\]|json:"[a-z_]+' | sed -E 's/^json://; s/[^a-z_]//g'; }
 # As `Type.field Type?`, so a field that is no longer optional, or has another type, shows too.
 fields() {
   awk '/^final class / { type = $3 } /^  final [^=]*;$/ { sub(/;$/, ""); name = $NF; $1 = ""; $NF = ""; print type "." name $0 }'
 }
 
 changed "Frames the router sends" spec/router/sessionws.go frames
-changed "Field names in those frames" spec/router/sessionws.go keys
+changed "Field names on the socket" spec/router/sessionws.go keys
 changed "Tool call phases" spec/router/tool_call_state.go phases
 changed "Commands the router takes on the socket" spec/router/sessionws.go commands
 changed "Operations a device may call" spec/openapi.yaml operations
