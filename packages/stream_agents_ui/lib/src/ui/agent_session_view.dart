@@ -529,7 +529,7 @@ class AgentSessionView extends StatelessWidget {
             controller: controller,
             // The error banner says that the device is offline.
             select: (ctrl) =>
-                ctrl.isReconnecting.value && !(showErrorBanner && ctrl.isOffline.value),
+                ctrl.isReconnecting.value && !(showErrorBanner && errorBannerOf(ctrl).offline),
             builder: (context, reconnecting, _) {
               if (!reconnecting) return const SizedBox.shrink();
               if (reconnectingBuilder case final buildReconnecting?) {
