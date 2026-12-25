@@ -420,17 +420,19 @@ class AgentSessionView extends StatelessWidget {
               );
             }
             final conversation = state.deck ? suggestionDeck : conversationChild!;
-            if (!state.reopening) return conversation;
+            // Always a stack, as the conversation would start over at its end in another place.
             return Stack(
+              fit: StackFit.expand,
               children: [
                 conversation,
-                // Centred in the room above the floating composer.
-                Positioned.fill(
-                  child: Padding(
-                    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-                    child: Center(child: connectingView(context)),
+                if (state.reopening)
+                  // Centred in the room above the floating composer.
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                      child: Center(child: connectingView(context)),
+                    ),
                   ),
-                ),
               ],
             );
           },

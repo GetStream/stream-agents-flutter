@@ -53,6 +53,36 @@ void main() {
     expect(find.text('Connecting…'), findsNothing);
   });
 
+  testWidgets('a conversation scrolled while its socket opens stays where it is', (tester) async {
+    final (:router, :agents) = await startRouterFor(tester);
+    await keepConversationFor(tester, router, agents);
+    router
+      ..page = [for (var i = 0; i < 40; i++) 'm$i']
+      ..socketGate = Completer<void>();
+    final controller = await openingController(
+      tester,
+      () => agents.sessions.attach('s9', start: false),
+    );
+    await show(tester, AgentSessionView(controller: controller));
+    await pumpUntil(tester, () => controller.messages.value.isNotEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.drag(find.byType(MessageList), const Offset(0, 800), warnIfMissed: false);
+    await tester.pump(const Duration(seconds: 1));
+    double scrolled() => tester
+        .state<ScrollableState>(
+          find.descendant(of: find.byType(MessageList), matching: find.byType(Scrollable)).first,
+        )
+        .position
+        .pixels;
+    final before = scrolled();
+
+    router.socketGate!.complete();
+    await pumpUntilReady(tester, controller);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(scrolled(), before);
+  });
+
   testWidgets('a session that opens again shows as connecting over the conversation', (
     tester,
   ) async {
