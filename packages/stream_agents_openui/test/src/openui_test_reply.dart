@@ -160,18 +160,19 @@ Future<Object?> sentValue(WidgetTester tester, TestReply reply, String name, {St
   return ((values?['f'] as Map?)?[name] as Map?)?['value'];
 }
 
-// The style the text [text] is drawn with, inside rich text.
+// The style the text [text] is drawn with, inside rich text. Fails when no single span holds it.
 TextStyle styleOf(WidgetTester tester, String text) {
   final paragraph = tester.widget<RichText>(
     find.byWidgetPredicate((widget) => widget is RichText && widget.text.toPlainText().contains(text)).first,
   );
-  TextStyle? found;
+  TextSpan? found;
   paragraph.text.visitChildren((span) {
     if (span is TextSpan && span.text != null && span.text!.contains(text)) {
-      found = span.style;
+      found = span;
       return false;
     }
     return true;
   });
-  return paragraph.text.style!.merge(found);
+  if (found == null) fail('No single span holds "$text".');
+  return paragraph.text.style!.merge(found!.style);
 }
