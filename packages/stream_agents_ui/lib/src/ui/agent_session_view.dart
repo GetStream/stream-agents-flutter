@@ -31,31 +31,24 @@ import 'suggestion_card_deck.dart';
 import 'suggestions_view.dart';
 import 'tool_calls_panel.dart';
 
-/// Drop-in full chat screen powered by [AgentSessionController], [MessageList], and
-/// [MessageComposer].
+/// A complete chat screen for an [AgentSessionController]: the conversation, the composer, and what
+/// shows while the session opens, fails or is offline.
 ///
-/// Handles initial connection loading, full-screen connection failure and offline banners,
-/// reconnecting status banners, quick-reply suggestion chips or a [SuggestionCardDeck], live
-/// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [ui],
-/// custom code fences via [fenceBuilder], the composer's attach menu and dictation, and a slot for
-/// the app's own widget in the composer's field — working out of the box inside any plain
-/// [MaterialApp].
+/// ```dart
+/// AgentSessionView(
+///   controller: controller,
+///   suggestions: const ['Where is my order?'],
+/// )
+/// ```
 ///
-/// The composer, with the suggestions and the error banner above it, floats over the end of the
-/// conversation, which scrolls on beneath it, as in a [FloatingComposer].
+/// It works in any [MaterialApp], and builders replace its parts. The composer floats over the
+/// conversation, as in a [FloatingComposer], with the suggestions and the error banner above it.
 ///
-/// A conversation whose session opens at once shows the connecting view until it is open, above
-/// the composer, which can already be written in and sent from. If it fails to open, the failure
-/// and its Retry fill the screen with [showErrorBanner] on, unless there is an [errorBuilder] and
-/// no [connectionFailedBuilder].
+/// A session that opens at once shows as connecting until it is open, and a failure to open fills
+/// the screen. Once the conversation has been on screen it stays there, with what is written in the
+/// composer, and failures show in the error banner instead.
 ///
-/// Once on screen, the conversation and what is written in the composer stay there, also while an
-/// empty one opens or fails to, such as when the app calls [AgentSessionController.open] as the
-/// first message is written. Failures then show in the error banner above the composer, and the
-/// connecting view shows over the messages, if there are any.
-///
-/// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
-/// tokens never rebuild banners, suggestions, or [MessageComposer].
+/// A reply being written doesn't rebuild the banners, the suggestions or the composer.
 class AgentSessionView extends StatelessWidget {
   /// Creates an [AgentSessionView] driven by [controller].
   const AgentSessionView({
@@ -106,18 +99,15 @@ class AgentSessionView extends StatelessWidget {
   /// empty.
   final List<String>? suggestions;
 
-  /// Suggestions shown as a [SuggestionCardDeck] in the conversation's place before its first
-  /// message, once the session is not opening. While there are any, [suggestions] don't show.
+  /// Suggestions shown as a [SuggestionCardDeck] under the empty state, before the first message.
+  /// They replace [suggestions].
   ///
-  /// The deck's header is the empty state, from [emptyBuilder]. Picking a card puts its
-  /// [SuggestionCard.prompt] in [AgentSessionController.composer], to send as it is or change
-  /// first, and focuses the default [MessageComposer]: one from [messageComposerBuilder] gets the
-  /// prompt without the focus.
+  /// Picking a card puts its [SuggestionCard.prompt] in the composer, to send or change first. The
+  /// cards hide while the person writes, and come back folded once the composer is empty and the
+  /// keyboard is closed.
   ///
-  /// The cards blur away, leaving the empty state, while the composer holds text or photos, and
-  /// while the default [MessageComposer] has focus with a keyboard on screen: one from
-  /// [messageComposerBuilder] hides them only once it holds something. They come back as the folded
-  /// stack.
+  /// A composer from [messageComposerBuilder] is not focused when a card is picked, and the cards
+  /// hide only once it holds something.
   final List<SuggestionCard> suggestionCards;
 
   /// Optional builder replacing the default [SuggestionsView] strip for [suggestions].
@@ -145,53 +135,50 @@ class AgentSessionView extends StatelessWidget {
   /// Optional footer widget placed beneath the latest turn inside [MessageList].
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
-  /// Optional builder displayed while the session opens.
+  /// Builds what shows while the session opens, in place of the conversation or over its messages.
   ///
-  /// It shows above the composer, over the messages or in place of a conversation that was not on
-  /// screen yet. It doesn't show over an empty conversation, nor while the first question of a new
-  /// one waits.
+  /// Not used while an empty conversation already on screen opens, nor while its first question
+  /// waits.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional builder displayed when a conversation that was not on screen yet fails to open.
+  /// Builds what fills the screen when the session fails to open and the conversation was not on
+  /// screen yet.
   ///
-  /// It fills the screen below the top bar and header, in place of the composer. `retry` opens the
-  /// session again.
+  /// It replaces the composer too, below the top bar and header. `retry` opens the session again.
   final Widget Function(BuildContext context, SessionConnectionFailed failed, VoidCallback retry)?
   connectionFailedBuilder;
 
-  /// Optional error banner builder, shown above the composer.
+  /// Builds the error banner above the composer.
   ///
-  /// `retry` is [AgentSessionController.retry]. Leave Retry out when
-  /// [ThinkingStatusError.canRetry] is `false`, as it then only dismisses the error.
+  /// `retry` is [AgentSessionController.retry]. Don't offer it when [ThinkingStatusError.canRetry]
+  /// is `false`: it would only dismiss the error.
   ///
-  /// While the device is offline and nothing failed, an [OfflineBanner] shows instead.
+  /// Without a [connectionFailedBuilder], it also shows the failures that would fill the screen.
+  /// Being offline with nothing failed shows an [OfflineBanner] instead.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
-  /// Optional custom message list replacing the default [MessageList].
+  /// Builds the message list, in place of the default [MessageList].
   ///
-  /// It fills the conversation's area, under the floating composer, and keeps clear of it with
-  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself. With [ui], it passes
-  /// the conversation's messages to [AIUIHost.receive] each time they change, as [MessageList]
-  /// does.
+  /// The composer floats over it, so add `MediaQuery.paddingOf(context).bottom` to its bottom
+  /// padding. With [ui], also pass the messages to [AIUIHost.receive] each time they change.
+  /// [MessageList] does both by itself.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? messageListBuilder;
 
-  /// Optional custom composer replacing the default [MessageComposer].
+  /// Builds the composer, in place of the default [MessageComposer].
   ///
-  /// It floats over the conversation, which scrolls on beneath it. Only a [MessageComposer] fades
-  /// the conversation out behind it: a composer of your own paints its own background.
+  /// It floats over the conversation. Give it a background of its own: only a [MessageComposer]
+  /// fades out the messages behind it.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)?
   messageComposerBuilder;
 
   /// Optional custom reconnecting banner builder.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
-  /// Builds a widget in the default [MessageComposer]'s field, in the send button's place
-  /// whenever neither the send nor the stop button shows, such as the app's own button into
-  /// voice. Forwarded to [MessageComposer.trailingBuilder].
+  /// Builds a button in the composer's field, such as one that starts voice. It shows in the send
+  /// button's place while there is nothing to send or stop.
   ///
-  /// Built again as the composer's text, photos and state change. Ignored when
-  /// [messageComposerBuilder] is set.
+  /// Passed to [MessageComposer.trailingBuilder], so it is ignored with a [messageComposerBuilder].
   final MessageComposerSlotBuilder<MessageComposerTrailingProps>? composerTrailingBuilder;
 
   /// Whether the composer shows its `+` button and attach menu, forwarded to [MessageComposer].
@@ -238,11 +225,13 @@ class AgentSessionView extends StatelessWidget {
   /// Optional share callback forwarded to [MessageList].
   final ValueChanged<AIMessage>? onShare;
 
-  /// Whether to show a reconnecting status banner when the socket drops, unless the error banner
-  /// says that the device is offline. Defaults to `true`.
+  /// Whether a banner shows while a dropped socket reconnects. Defaults to `true`.
+  ///
+  /// It gives way to the error banner while the device is offline.
   final bool showReconnectingBanner;
 
-  /// Whether to display error and offline feedback. Defaults to `true`.
+  /// Whether errors and being offline show, in the banner and over the full screen. Defaults to
+  /// `true`.
   final bool showErrorBanner;
 
   /// Whether to display tool-call panels and inline non-approval tool calls. Defaults to `true`.
