@@ -5,7 +5,7 @@ import 'package:stream_agents_openui/stream_agents_openui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
-import 'openui_test_app.dart';
+import 'openui_test_reply.dart';
 
 // A host whose sends, links, tools and saved state the test reads.
 final class _Host extends AIUIHosting {
@@ -194,21 +194,6 @@ void main() {
   });
 
   group('view', () {
-    for (final chart in [
-      'LineChart(["Jan", "Feb"], [s])',
-      'AreaChart(["Jan", "Feb"], [s])',
-      'ScatterChart([ScatterSeries("A", [Point(1, 2), Point(3, 4)])])',
-    ]) {
-      testWidgets('draws ${chart.split('(').first} in a table cell', (tester) async {
-        final engine = OpenUIRenderer(library: OpenUILibrary.standard).makeEngine(_Host());
-        addTearDown(engine.dispose);
-
-        await _pump(tester, engine, _doc('s = Series("S", [1, 2])\nroot = Table([Col("Chart", [$chart])])'));
-
-        expect(tester.takeException(), isNull);
-      });
-    }
-
     testWidgets('shows nothing while the program has no root, then draws it', (tester) async {
       final engine = OpenUIRenderer().makeEngine(_Host());
       addTearDown(engine.dispose);
@@ -218,7 +203,7 @@ void main() {
       expect(find.text('Title'), findsOneWidget);
     });
 
-    testWidgets('shows nothing for a reply that ends without a root, nor for content that is no text', (tester) async {
+    testWidgets('shows nothing for a reply that ends without a root, nor for content that is JSON', (tester) async {
       final errors = <OpenUIErrorCode>[];
       final engine = OpenUIRenderer(onError: (error, _) => errors.add(error.code)).makeEngine(_Host());
       addTearDown(engine.dispose);
@@ -307,33 +292,6 @@ void main() {
 
       expect(await _pump(tester, engine, _doc(program)), isTrue);
       expect(find.text('After'), findsOneWidget);
-    });
-
-    group('theme', () {
-      const brand = Color(0xFF8E24AA);
-      const program = 'root = Card([Buttons([Button("Send", @ToAssistant("Send"))])])';
-      Color buttonColor(WidgetTester tester) =>
-          StreamTheme.of(tester.element(find.byType(StreamButton))).colorScheme.accentPrimary;
-
-      final branded = StreamTheme(colorScheme: StreamColorScheme.light(accentPrimary: brand));
-      Future<void> pumpUnder(WidgetTester tester, OpenUIRenderer renderer) async {
-        final engine = renderer.makeEngine(_Host());
-        addTearDown(engine.dispose);
-        await tester.pumpWidget(testApp(engine.view(_doc(program), 'r1')!, stream: branded));
-      }
-
-      testWidgets("draws with the app's Stream theme without a theme of its own", (tester) async {
-        await pumpUnder(tester, OpenUIRenderer());
-
-        expect(buttonColor(tester), brand);
-      });
-
-      testWidgets("draws with its own theme over the app's Stream theme", (tester) async {
-        const red = Color(0xFFFF0000);
-        await pumpUnder(tester, OpenUIRenderer(theme: const OpenUIThemeData(accent: red)));
-
-        expect(buttonColor(tester), red);
-      });
     });
   });
 

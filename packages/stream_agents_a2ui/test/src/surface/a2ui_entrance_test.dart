@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
 
@@ -11,10 +8,10 @@ import '../a2ui_test_app.dart';
 // is still writing comes in on its own.
 void main() {
   testWidgets('a component that shows after the surface starts clear', (tester) async {
-    final processor = await _pumpReply(tester, isStreaming: true);
+    final surface = await _pumpReply(tester, isStreaming: true);
     await tester.pumpAndSettle();
 
-    processor.apply([_addSecond()]);
+    await surface.apply([_addSecond()]);
     await tester.pump();
     await tester.pump();
 
@@ -22,20 +19,20 @@ void main() {
   });
 
   testWidgets('a component that shows after the surface comes in', (tester) async {
-    final processor = await _pumpReply(tester, isStreaming: true);
+    final surface = await _pumpReply(tester, isStreaming: true);
     await tester.pumpAndSettle();
 
-    processor.apply([_addSecond()]);
+    await surface.apply([_addSecond()]);
     await tester.pumpAndSettle();
 
     expect(_opacityOf(tester, 'Second'), 1);
   });
 
   testWidgets('a component that shows after the surface rises into its place', (tester) async {
-    final processor = await _pumpReply(tester, isStreaming: true);
+    final surface = await _pumpReply(tester, isStreaming: true);
     await tester.pumpAndSettle();
 
-    processor.apply([_addSecond()]);
+    await surface.apply([_addSecond()]);
     await tester.pump();
     await tester.pump(_partWayIn);
     final coming = tester.getTopLeft(find.text('Second')).dy;
@@ -45,21 +42,21 @@ void main() {
   });
 
   testWidgets('what showed with the surface does not move when a component comes in', (tester) async {
-    final processor = await _pumpReply(tester, isStreaming: true);
+    final surface = await _pumpReply(tester, isStreaming: true);
     await tester.pumpAndSettle();
     final first = tester.getTopLeft(find.text('First'));
 
-    processor.apply([_addSecond()]);
+    await surface.apply([_addSecond()]);
     await tester.pump();
 
     expect(tester.getTopLeft(find.text('First')), first);
   });
 
   testWidgets('a component that shows with a new one around it comes in with it', (tester) async {
-    final processor = await _pumpReply(tester, isStreaming: true);
+    final surface = await _pumpReply(tester, isStreaming: true);
     await tester.pumpAndSettle();
 
-    processor.apply([
+    await surface.apply([
       updateComponents([
         {
           'id': 'root',
@@ -83,9 +80,9 @@ void main() {
   });
 
   testWidgets('with animations off, a component that shows later only fades in', (tester) async {
-    final processor = await _pumpReply(tester, isStreaming: true, disableAnimations: true);
+    final surface = await _pumpReply(tester, isStreaming: true, disableAnimations: true);
     await tester.pumpAndSettle();
-    processor.apply([_addSecond()]);
+    await surface.apply([_addSecond()]);
     await tester.pump();
     await tester.pump(_partWayIn);
     final coming = tester.getTopLeft(find.text('Second')).dy;
@@ -112,43 +109,27 @@ String _addSecond() => updateComponents([
 
 // Shows a reply whose UI is a surface with a column holding the text First,
 // through a host's view, as a conversation shows it.
-Future<A2UIProcessor> _pumpReply(
+Future<TestSurface> _pumpReply(
   WidgetTester tester, {
   required bool isStreaming,
   bool disableAnimations = false,
-}) async {
-  final processor = A2UIProcessor(catalogs: A2UICatalogs());
-  addTearDown(processor.dispose);
-  processor.apply([
-    createSurface([
+}) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+    disableAnimations: disableAnimations,
+  );
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  return pumpSurface(
+    tester,
+    components: [
       {
         'id': 'root',
         'component': 'Column',
         'children': ['first'],
       },
       {'id': 'first', 'component': 'Text', 'text': 'First'},
-    ]),
-  ]);
-  final host = AIUIHost(renderers: [_SurfaceRenderer(processor.surface('s')!)], send: (action) async {});
-  addTearDown(host.dispose);
-  final document = AIUIPart(format: AIUIFormat.a2ui, isStreaming: isStreaming, content: 'reply');
-  await tester.pumpWidget(
-    MaterialApp(
-      home: MediaQuery(
-        data: MediaQueryData(disableAnimations: disableAnimations),
-        child: Material(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: 400,
-              child: AIUIView(host: host, document: document, messageId: 'm1'),
-            ),
-          ),
-        ),
-      ),
-    ),
+    ],
+    isStreaming: isStreaming,
   );
-  return processor;
 }
 
 // How opaque [text] shows: the product of the opacities around it.
@@ -161,26 +142,4 @@ double _opacityOf(WidgetTester tester, String text) {
 // How opaque the entrance of [text]'s own component makes it.
 double _ownOpacityOf(WidgetTester tester, String text) {
   return tester.widget<Opacity>(find.ancestor(of: find.text(text), matching: find.byType(Opacity)).first).opacity;
-}
-
-// Shows one surface as a reply's UI.
-class _SurfaceRenderer extends AIUIRenderer {
-  _SurfaceRenderer(this.surface);
-
-  final A2UISurface surface;
-
-  @override
-  AIUIFormat get format => AIUIFormat.a2ui;
-
-  @override
-  AIUIEngine makeEngine(AIUIHosting host) => _SurfaceEngine(surface);
-}
-
-class _SurfaceEngine extends AIUIEngine {
-  _SurfaceEngine(this.surface);
-
-  final A2UISurface surface;
-
-  @override
-  Widget? view(AIUIPart document, String messageId) => A2UISurfaceView(surface: surface);
 }

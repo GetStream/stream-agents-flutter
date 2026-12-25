@@ -1,9 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/library/openui_component_scope.dart';
-import 'package:stream_agents_openui/src/library/openui_library.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 
-import '../openui_test_app.dart';
+import '../openui_test_reply.dart';
 
 void main() {
   // A library that draws a `Table`'s columns, each `Col` with [buildCol].
@@ -21,15 +20,7 @@ void main() {
       captured = scope;
       return const SizedBox();
     });
-    final runtime = testRuntime(library: library);
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(
-      tester,
-      runtime,
-      library: library,
-      program: 'root = Card([Table([Col("L", $data)])])',
-      isStreaming: isStreaming,
-    );
+    await pumpReply(tester, 'root = Card([Table([Col("L", $data)])])', library: library, isStreaming: isStreaming);
     return captured!;
   }
 
@@ -41,25 +32,21 @@ void main() {
     expect((await scopeOf(tester, '"a"')).isStreaming, isFalse);
   });
 
-  testWidgets('the scope follows the same runtime from streaming to done', (tester) async {
+  testWidgets('the scope follows the same reply from streaming to done', (tester) async {
     final isStreaming = <bool>[];
     final library = columns((context, scope) {
       isStreaming.add(scope.isStreaming);
       return const SizedBox();
     });
-    final runtime = testRuntime(library: library);
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(
+    final reply = await pumpReply(
       tester,
-      runtime,
+      'root = Card([Table([Col("L", "a")])])',
       library: library,
-      program: 'root = Card([Table([Col("L", "a")])])',
       isStreaming: true,
     );
     expect(isStreaming.last, isTrue);
 
-    runtime.update('root = Card([Table([Col("L", "a")])])', isStreaming: false);
-    await tester.pump();
+    await reply.update('root = Card([Table([Col("L", "a")])])', isStreaming: false);
 
     expect(isStreaming.last, isFalse);
   });
@@ -124,13 +111,10 @@ void main() {
       captured = scope;
       return Column(children: [scope.buildProp('data'), scope.buildProp('label'), scope.buildProp('type')]);
     });
-    final runtime = testRuntime(library: library);
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(
+    await pumpReply(
       tester,
-      runtime,
+      'root = Card([Table([Col("plain", [CardHeader("Head"), 7, null, "", Unknown()])])])',
       library: library,
-      program: 'root = Card([Table([Col("plain", [CardHeader("Head"), 7, null, "", Unknown()])])])',
     );
 
     expect(captured.type, 'Col');
@@ -145,9 +129,7 @@ void main() {
 
   testWidgets('buildDefault draws what this package draws for a replaced component', (tester) async {
     final library = OpenUILibrary.chat.replacing('TextContent', (context, scope) => scope.buildDefault());
-    final runtime = testRuntime(library: library);
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, library: library, program: 'root = Card([TextContent("hi")])');
+    await pumpReply(tester, 'root = Card([TextContent("hi")])', library: library);
 
     expect(find.text('hi', findRichText: true), findsOneWidget);
   });
@@ -155,20 +137,17 @@ void main() {
   testWidgets('buildDefault draws nothing for a type this package does not draw', (tester) async {
     Widget? built;
     final library = columns((context, scope) => built = scope.buildDefault());
-    final runtime = testRuntime(library: library);
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, library: library, program: 'root = Card([Table([Col("L", 1)])])');
+    await pumpReply(tester, 'root = Card([Table([Col("L", 1)])])', library: library);
 
     expect(built, isA<SizedBox>().having((box) => (box.width, box.height), 'size', (0.0, 0.0)));
   });
 
   testWidgets('a builder that throws draws nothing and reports the error', (tester) async {
     final library = OpenUILibrary.chat.replacing('CardHeader', (context, scope) => throw StateError('boom'));
-    final runtime = testRuntime(library: library);
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, library: library, program: 'root = Card([CardHeader("t"), TextContent("ok")])');
+    final reply = await pumpReply(tester, 'root = Card([CardHeader("t"), TextContent("ok")])', library: library);
 
     expect(tester.takeException(), isA<StateError>());
     expect(find.text('ok', findRichText: true), findsOneWidget);
+    expect(reply.errors.single.code, OpenUIErrorCode.renderError);
   });
 }

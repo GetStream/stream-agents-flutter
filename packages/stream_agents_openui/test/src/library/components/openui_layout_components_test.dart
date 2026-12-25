@@ -3,46 +3,21 @@ import 'dart:ui' show SemanticsRole, Tristate;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_action_event.dart';
-import 'package:stream_agents_openui/src/core/openui_node.dart';
-import 'package:stream_agents_openui/src/core/openui_runtime.dart';
-import 'package:stream_agents_openui/src/library/openui_library.dart';
-import 'package:stream_agents_openui/src/library/openui_theme.dart';
-import 'package:stream_agents_openui/src/view/openui_view.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 import 'package:stream_core_flutter/core.dart';
 
-import '../../openui_test_app.dart';
+import '../../openui_test_reply.dart';
 
 final _standard = OpenUILibrary.standard;
-final _theme = openUIStreamDefaults(StreamTheme.light());
+final _light = StreamTheme.light();
 
-Future<(OpenUIRuntime, List<OpenUIActionEvent>)> _pump(
-  WidgetTester tester,
-  String program, {
-  bool isStreaming = false,
-  OpenUILibrary? library,
-}) async {
-  final lib = library ?? _standard;
-  final runtime = testRuntime(library: lib);
-  addTearDown(runtime.dispose);
-  final events = <OpenUIActionEvent>[];
-  runtime.actions.listen(events.add);
-  await pumpOpenUI(tester, runtime, program: program, isStreaming: isStreaming, library: lib);
-  await tester.pump();
-  return (runtime, events);
-}
+Future<TestReply> _pump(WidgetTester tester, String program, {bool isStreaming = false, OpenUILibrary? library}) =>
+    pumpReply(tester, program, isStreaming: isStreaming, library: library ?? _standard);
 
-// Rebuilds the view after [runtime] reads [program].
-Future<void> _update(
-  WidgetTester tester,
-  OpenUIRuntime runtime,
-  String program, {
-  bool isStreaming = false,
-  OpenUILibrary? library,
-}) async {
-  runtime.update(program, isStreaming: isStreaming);
-  await pumpOpenUI(tester, runtime, library: library ?? _standard);
-  await tester.pump();
+// Shows [reply] again in a tree built anew, as when it scrolls back into view.
+Future<void> _showAgain(WidgetTester tester, TestReply reply) async {
+  await tester.pumpWidget(const SizedBox());
+  await reply.showIn(testApp);
 }
 
 class _Counted extends SingleChildRenderObjectWidget {
@@ -69,7 +44,7 @@ void main() {
 
       final a = tester.getRect(find.text('A'));
       final b = tester.getRect(find.text('B'));
-      expect(b.top - a.bottom, greaterThanOrEqualTo(_theme.lSpacing!));
+      expect(b.top - a.bottom, greaterThanOrEqualTo(_light.spacing.md));
       final column = tester.widget<Column>(find.ancestor(of: find.text('A'), matching: find.byType(Column)).last);
       expect(column.crossAxisAlignment, CrossAxisAlignment.stretch);
     });
@@ -86,16 +61,14 @@ void main() {
     });
 
     testWidgets('a row is laid out from the right in a right-to-left app', (tester) async {
-      final runtime = testRuntime(library: _standard);
-      addTearDown(runtime.dispose);
-      runtime.update('root = Stack([Tag("A"), Tag("B")], "row")', isStreaming: false);
-      await tester.pumpWidget(
-        Directionality(
+      final reply = await _pump(tester, 'root = Stack([Tag("A"), Tag("B")], "row")');
+      await reply.showIn(
+        (view) => Directionality(
           textDirection: TextDirection.rtl,
           child: testApp(
             Directionality(
               textDirection: TextDirection.rtl,
-              child: OpenUIView(runtime: runtime, library: _standard),
+              child: view,
             ),
           ),
         ),
@@ -153,9 +126,9 @@ void main() {
           .whereType<BoxDecoration>()
           .where((decoration) => decoration.color != null)
           .firstOrNull;
-      expect(surface('A')!.color, _theme.surface);
-      expect(surface('A')!.borderRadius, BorderRadius.circular(_theme.cornerRadius!));
-      expect(surface('B')!.color, _theme.sunkenSurface);
+      expect(surface('A')!.color, _light.colorScheme.backgroundSurfaceCard);
+      expect(surface('A')!.borderRadius, BorderRadius.circular(_light.radius.xl.x));
+      expect(surface('B')!.color, _light.colorScheme.backgroundSurface);
       expect(surface('C'), isNull);
     });
   });
@@ -192,11 +165,8 @@ void main() {
 
     for (final (name, stream) in [('light', StreamTheme.light()), ('dark', StreamTheme.dark())]) {
       testWidgets("draws the bar in the theme's subtle fill, outlined, in $name mode", (tester) async {
-        final theme = openUIStreamDefaults(stream);
-        final runtime = testRuntime(library: _standard);
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(tester, runtime, program: program, library: _standard, stream: stream);
-        await tester.pump();
+        final colors = stream.colorScheme;
+        await pumpReply(tester, program, library: _standard, stream: stream);
 
         BoxDecoration decorationOf(String label, int index) =>
             tester
@@ -209,29 +179,27 @@ void main() {
         // The pill of the selected tab, then the bar around all the tabs.
         final pill = decorationOf('One', 0);
         final bar = decorationOf('One', 1);
-        expect(bar.color, theme.subtleFill);
-        expect(bar.border, Border.all(color: theme.border!));
-        expect(pill.color, theme.surface);
-        expect(pill.border, Border.all(color: theme.border!));
+        expect(bar.color, colors.backgroundSurfaceSubtle);
+        expect(bar.border, Border.all(color: colors.borderDefault));
+        expect(pill.color, colors.backgroundSurfaceCard);
+        expect(pill.border, Border.all(color: colors.borderDefault));
         expect(decorationOf('Two', 0).color, isNull);
-        expect(bar.color, isNot(theme.sunkenSurface));
+        expect(bar.color, isNot(colors.backgroundSurface));
       });
     }
 
     testWidgets('follows the tab that grows while streaming, until one is tapped', (tester) async {
-      final (runtime, _) = await _pump(
+      final reply = await _pump(
         tester,
         'root = Stack([Tabs([TabItem("a", "One", [TextContent("First")])])])',
         isStreaming: true,
       );
-      await _update(tester, runtime, program, isStreaming: true);
+      await reply.update(program, isStreaming: true);
       expect(find.text('Second'), findsOneWidget);
 
       await tester.tap(find.text('One'));
       await tester.pump();
-      await _update(
-        tester,
-        runtime,
+      await reply.update(
         'root = Stack([Tabs([TabItem("a", "One", [TextContent("First")]), TabItem("b", "Two", [TextContent("Second more")])])])',
         isStreaming: true,
       );
@@ -273,7 +241,7 @@ void main() {
     });
 
     testWidgets('leaves a header tapped shut as it was when more items arrive', (tester) async {
-      final (runtime, _) = await _pump(
+      final reply = await _pump(
         tester,
         'root = Stack([Accordion([AccordionItem("a", "One", [TextContent("First")])])])',
       );
@@ -281,9 +249,7 @@ void main() {
       await tester.pump();
       expect(find.text('First'), findsNothing);
 
-      await _update(
-        tester,
-        runtime,
+      await reply.update(
         'root = Stack([Accordion([AccordionItem("a", "One", [TextContent("First")]), AccordionItem("b", "Two", [TextContent("Second")])])])',
       );
 
@@ -292,16 +258,14 @@ void main() {
     });
 
     testWidgets('opens each item that arrives while streaming', (tester) async {
-      final (runtime, _) = await _pump(
+      final reply = await _pump(
         tester,
         'root = Stack([Accordion([AccordionItem("a", "One", [TextContent("First")])])])',
         isStreaming: true,
       );
       expect(find.text('First'), findsOneWidget);
 
-      await _update(
-        tester,
-        runtime,
+      await reply.update(
         'root = Stack([Accordion([AccordionItem("a", "One", [TextContent("First")]), AccordionItem("b", "Two", [TextContent("Second")])])])',
         isStreaming: true,
       );
@@ -315,17 +279,17 @@ void main() {
         'root = Card([SectionBlock([SectionItem("a", "One", [TextContent("First")]), SectionItem("b", "Two", [TextContent("Second")])])])';
 
     testWidgets('opens arriving sections while streaming and only the first once it ends', (tester) async {
-      final (runtime, _) = await _pump(
+      final reply = await _pump(
         tester,
         'root = Card([SectionBlock([SectionItem("a", "One", [TextContent("First")])])])',
         isStreaming: true,
         library: OpenUILibrary.chat,
       );
-      await _update(tester, runtime, two, isStreaming: true, library: OpenUILibrary.chat);
+      await reply.update(two, isStreaming: true);
       expect(find.text('First'), findsOneWidget);
       expect(find.text('Second'), findsOneWidget);
 
-      await _update(tester, runtime, two, library: OpenUILibrary.chat);
+      await reply.update(two, isStreaming: false);
       expect(find.text('First'), findsOneWidget);
       expect(find.text('Second'), findsNothing);
     });
@@ -366,11 +330,11 @@ void main() {
   group('Modal', () {
     const program = r'''
 $open = false
-root = Stack([Button("Show", @Set($open, true)), Modal("Details", $open, [TextContent("Inside")])])
+root = Stack([Button("Show", @Set($open, true)), Modal("Details", $open, [TextContent("Inside")]), TextContent($open ? "Opened" : "Closed")])
 ''';
 
     testWidgets('opens when its variable turns true and writes false when dismissed', (tester) async {
-      final (runtime, _) = await _pump(tester, program);
+      await _pump(tester, program);
       expect(find.text('Inside'), findsNothing);
 
       await tester.tap(find.text('Show'));
@@ -381,13 +345,13 @@ root = Stack([Button("Show", @Set($open, true)), Modal("Details", $open, [TextCo
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       expect(find.text('Inside'), findsNothing);
-      expect(runtime.state.value[r'$open'], const OpenUIBool(false));
+      expect(find.text('Closed'), findsOneWidget);
     });
 
     testWidgets('closes when its variable turns false', (tester) async {
-      final (runtime, _) = await _pump(tester, r'''
+      await _pump(tester, r'''
 $open = true
-root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
+root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))]), TextContent($open ? "Opened" : "Closed")])
 ''');
       await tester.pumpAndSettle();
       expect(find.text('Hide'), findsOneWidget);
@@ -396,33 +360,34 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
       await tester.pumpAndSettle();
 
       expect(find.text('Hide'), findsNothing);
-      expect(runtime.state.value[r'$open'], const OpenUIBool(false));
+      expect(find.text('Closed'), findsOneWidget);
     });
 
     testWidgets('without a binding opens when open is true and stays closed once dismissed', (tester) async {
-      final (runtime, _) = await _pump(tester, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
+      final reply = await _pump(tester, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
       await tester.pumpAndSettle();
       expect(find.text('Hi'), findsOneWidget);
 
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
-      await _update(tester, runtime, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
+      await reply.update('root = Stack([Modal("Note", true, [TextContent("Hi")])])');
       await tester.pumpAndSettle();
 
       expect(find.text('Hi'), findsNothing);
-      expect(runtime.state.value.keys, isNot(contains('open')));
     });
 
-    testWidgets('without a binding stays closed when the modal is built again', (tester) async {
-      final (runtime, _) = await _pump(tester, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
+    testWidgets('without a binding stays closed when built again, and the closed state stays out of the state', (
+      tester,
+    ) async {
+      final reply = await _pump(tester, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
       await tester.pumpAndSettle();
       expect(find.text('Hi'), findsOneWidget);
 
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
+      expect(reply.host.state(TestReply.messageId), isNull);
       // The reply scrolls out of view and back: its widgets are built anew.
-      await tester.pumpWidget(const SizedBox());
-      await pumpOpenUI(tester, runtime, library: _standard);
+      await _showAgain(tester, reply);
       await tester.pumpAndSettle();
 
       expect(find.text('Hi'), findsNothing);
@@ -432,7 +397,7 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
       tester,
     ) async {
       const program = 'root = Stack([Modal("One", true, [TextContent("A")]), Modal("Two", true, [TextContent("B")])])';
-      final (runtime, _) = await _pump(tester, program);
+      final reply = await _pump(tester, program);
       await tester.pumpAndSettle();
       expect(find.text('B'), findsOneWidget);
 
@@ -441,23 +406,22 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
       await tester.pumpAndSettle();
       expect(find.text('B'), findsNothing);
       expect(find.text('A'), findsOneWidget);
-      expect(runtime.state.value, isEmpty);
+      expect(reply.host.state(TestReply.messageId), isNull);
 
-      await tester.pumpWidget(const SizedBox());
-      await pumpOpenUI(tester, runtime, library: _standard);
+      await _showAgain(tester, reply);
       await tester.pumpAndSettle();
       expect(find.text('A'), findsOneWidget);
       expect(find.text('B'), findsNothing);
     });
 
     testWidgets('a modal the reply rewrites is not kept closed', (tester) async {
-      final (runtime, _) = await _pump(tester, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
+      final reply = await _pump(tester, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       expect(find.text('Hi'), findsNothing);
 
-      await _update(tester, runtime, 'root = Stack([Modal("Note", true, [TextContent("Changed")])])');
+      await reply.update('root = Stack([Modal("Note", true, [TextContent("Changed")])])');
       await tester.pumpAndSettle();
 
       expect(find.text('Changed'), findsOneWidget);
@@ -532,14 +496,14 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
     });
 
     testWidgets('closes when it leaves the reply, and its content updates while open', (tester) async {
-      final (runtime, _) = await _pump(tester, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
+      final reply = await _pump(tester, 'root = Stack([Modal("Note", true, [TextContent("Hi")])])');
       await tester.pumpAndSettle();
 
-      await _update(tester, runtime, 'root = Stack([Modal("Note", true, [TextContent("Hello")])])');
+      await reply.update('root = Stack([Modal("Note", true, [TextContent("Hello")])])');
       await tester.pumpAndSettle();
       expect(find.text('Hello'), findsOneWidget);
 
-      await _update(tester, runtime, 'root = Stack([TextContent("Gone")])');
+      await reply.update('root = Stack([TextContent("Gone")])');
       await tester.pumpAndSettle();
       expect(find.text('Hello'), findsNothing);
     });
@@ -570,7 +534,7 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
   });
 
   testWidgets('an EditableTable counts edits and saves them under its name', (tester) async {
-    final (runtime, events) = await _pump(
+    final reply = await _pump(
       tester,
       'root = Stack([EditableTable("items", [{type: "text", key: "name", header: "Name"}], [{id: "1", values: ["Pen"]}])])',
     );
@@ -582,22 +546,20 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
     await tester.tap(find.text('Save Changes'));
     await tester.pump();
 
-    expect(events.single.label, 'Save Changes');
-    expect(events.single.formName, 'items');
-    expect(
-      runtime.fieldValue('items', 'items'),
-      OpenUIValue.fromJson(const [
-        {
-          'id': '1',
-          'values': ['Ink'],
-        },
-      ]),
-    );
+    expect(reply.actions.single.label, 'Save Changes');
+    expect(reply.actions.single.payload['form'], 'items');
+    final values = reply.actions.single.payload['values']! as Map;
+    expect(((values['items']! as Map)['items']! as Map)['value'], const [
+      {
+        'id': '1',
+        'values': ['Ink'],
+      },
+    ]);
     expect(find.text('1 change'), findsNothing);
   });
 
   testWidgets('an EditableTable puts its rows back when its edits are reset', (tester) async {
-    final (runtime, events) = await _pump(
+    final reply = await _pump(
       tester,
       'root = Stack([EditableTable("items", [{type: "text", key: "name", header: "Name"}], [{id: "1", values: ["Pen"]}])])',
     );
@@ -611,18 +573,10 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
 
     expect(find.text('1 change'), findsNothing);
     expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, 'Pen');
-    expect(events, isEmpty);
-    expect(
-      runtime.fieldValue('items', 'items'),
-      isNot(
-        OpenUIValue.fromJson(const [
-          {
-            'id': '1',
-            'values': ['Ink'],
-          },
-        ]),
-      ),
-    );
+    expect(reply.actions, isEmpty);
+
+    await _showAgain(tester, reply);
+    expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, 'Pen');
   });
 
   testWidgets('EditableTable columns without a key keep their own cells', (tester) async {
@@ -639,7 +593,7 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
 
   group('actions', () {
     testWidgets('a list item with an action runs it labelled with its title', (tester) async {
-      final (_, events) = await _pump(
+      final reply = await _pump(
         tester,
         'root = Stack([ListBlock([ListItem("Paris", "France", null, "Go", @ToAssistant("Tell me about Paris")), ListItem("Rome")])])',
       );
@@ -649,13 +603,13 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
       await tester.tap(find.text('Rome'));
       await tester.pump();
 
-      expect(events.single.label, 'Paris');
-      expect(events.single.message, 'Tell me about Paris');
+      expect(reply.actions.single.label, 'Paris');
+      expect(reply.actions.single.payload['message'], 'Tell me about Paris');
       expect(find.text('Go'), findsOneWidget);
     });
 
     testWidgets('a follow-up sends its text', (tester) async {
-      final (_, events) = await _pump(
+      final reply = await _pump(
         tester,
         'root = Card([FollowUpBlock([FollowUpItem("And Rome?")])])',
         library: OpenUILibrary.chat,
@@ -664,11 +618,12 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
       await tester.tap(find.text('And Rome?'));
       await tester.pump();
 
-      expect(events.single.message, 'And Rome?');
+      expect(reply.actions.single.label, 'And Rome?');
+      expect(reply.actions.single.payload.containsKey('message'), isFalse);
     });
 
     testWidgets('nothing runs while the reply streams', (tester) async {
-      final (_, events) = await _pump(
+      final reply = await _pump(
         tester,
         'root = Card([FollowUpBlock([FollowUpItem("And Rome?")]), ListBlock([ListItem("Paris", null, null, null, @ToAssistant("x"))]), SnippetCardBlock([SnippetCardItem("s", IconText(Icon("star"), "soft", "s", "Tip"))], null, null, {type: "pick"})])',
         isStreaming: true,
@@ -680,11 +635,11 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
       await tester.tap(find.text('Tip'));
       await tester.pump();
 
-      expect(events, isEmpty);
+      expect(reply.actions, isEmpty);
     });
 
     testWidgets('a card item runs its block action with what the item shows', (tester) async {
-      final (_, events) = await _pump(
+      final reply = await _pump(
         tester,
         'root = Card([SnippetCardBlock([SnippetCardItem("s1", IconText(Icon("star"), "soft", "s", "Tip", "Daily"), Text("text", "42"))], null, null, {type: "pick", params: {from: "card"}})])',
         library: OpenUILibrary.chat,
@@ -693,21 +648,21 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
       await tester.tap(find.text('Tip'));
       await tester.pump();
 
-      final event = events.single;
-      expect(event.type, 'pick');
-      expect(event.label, 'Tip');
-      expect(event.params, {
-        'from': const OpenUIString('card'),
-        'itemIndex': const OpenUINumber(0),
-        'itemId': const OpenUIString('s1'),
-        'itemTitle': const OpenUIString('Tip'),
-        'itemSubtitle': const OpenUIString('Daily'),
-        'itemValue': const OpenUIString('42'),
+      final action = reply.actions.single;
+      expect(action.name, 'pick');
+      expect(action.label, 'Tip');
+      expect(action.payload['params'], {
+        'from': 'card',
+        'itemIndex': 0,
+        'itemId': 's1',
+        'itemTitle': 'Tip',
+        'itemSubtitle': 'Daily',
+        'itemValue': '42',
       });
     });
 
     testWidgets('a composite card footer button runs its own action', (tester) async {
-      final (_, events) = await _pump(
+      final reply = await _pump(
         tester,
         'root = Card([CompositeCardBlock([CompositeCardItem("a", null, [], {button: Button("Buy", @ToAssistant("Buy it"))})])])',
         library: OpenUILibrary.chat,
@@ -716,7 +671,7 @@ root = Stack([Modal("Details", $open, [Button("Hide", @Set($open, false))])])
       await tester.tap(find.text('Buy'));
       await tester.pump();
 
-      expect(events.single.message, 'Buy it');
+      expect(reply.actions.single.payload['message'], 'Buy it');
     });
   });
 }

@@ -1,21 +1,17 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_action_event.dart';
-import 'package:stream_agents_openui/src/core/openui_node.dart';
-import 'package:stream_agents_openui/src/core/openui_runtime.dart';
-import 'package:stream_agents_openui/src/library/openui_component_scope.dart';
-import 'package:stream_agents_openui/src/library/openui_library.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 
-import '../openui_test_app.dart';
+import '../openui_test_reply.dart';
 
 void main() {
   testWidgets('stateField writes the variable its binding prop is bound to', (tester) async {
-    final runtime = await _pump(tester, r'root = Stack([Input("a", "", "text", null, $q)])');
+    await _pump(tester, r'root = Stack([Input("a", "", "text", null, $q), TextContent($q)])');
 
     await tester.tap(find.text('a: null bound'));
     await tester.pump();
 
-    expect(runtime.state.value[r'$q'], const OpenUIString('typed'));
+    expect(find.text('typed', findRichText: true), findsOneWidget);
   });
 
   testWidgets('a field bound to a variable shows what another field bound to it writes', (tester) async {
@@ -56,34 +52,39 @@ void main() {
   });
 
   testWidgets('stateField of an unbound field in a form keeps it in the form', (tester) async {
-    final runtime = await _pump(tester, 'root = Stack([Form("f", Buttons([Button("Go")]), [Input("n")])])');
-
-    await tester.tap(find.text('n: null unbound'));
-    await tester.pump();
-
-    expect(runtime.fieldValue('f', 'n'), const OpenUIString('typed'));
-  });
-
-  testWidgets("stateField of an unbound field outside a form keeps it in the reply's state", (tester) async {
-    final runtime = await _pump(tester, 'root = Stack([Input("n")])');
-
-    await tester.tap(find.text('n: null unbound'));
-    await tester.pump();
-
-    expect(runtime.fieldValue(null, 'n'), const OpenUIString('typed'));
-  });
-
-  testWidgets('stateField of a field in a form sends its value and component type with an action', (tester) async {
-    final events = <OpenUIActionEvent>[];
-    final runtime = await _pump(tester, 'root = Stack([Form("f", Buttons([Button("Go")]), [Input("n")])])');
-    runtime.actions.listen(events.add);
+    final reply = await _pump(tester, 'root = Stack([Form("f", Buttons([Button("Go")]), [Input("n")])])');
 
     await tester.tap(find.text('n: null unbound'));
     await tester.pump();
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(plainJson(OpenUIObject(events.single.formState)), {
+    expect(reply.actions.single.payload['values'], {
+      'f': {
+        'n': {'value': 'typed', 'componentType': 'Input'},
+      },
+    });
+  });
+
+  testWidgets("stateField of an unbound field outside a form keeps it in the reply's state", (tester) async {
+    await _pump(tester, 'root = Stack([Input("n"), Input("n")])');
+
+    await tester.tap(find.text('n: null unbound').first);
+    await tester.pump();
+
+    expect(find.text('n: typed unbound'), findsNWidgets(2));
+  });
+
+  testWidgets('stateField of a field in a form sends its value and component type with an action', (tester) async {
+    final reply = await _pump(tester, 'root = Stack([Form("f", Buttons([Button("Go")]), [Input("n")])])');
+
+    await tester.tap(find.text('n: null unbound'));
+    await tester.pump();
+    await tester.tap(find.text('Go'));
+    await tester.pump();
+
+    expect(reply.actions.single.payload['form'], 'f');
+    expect(reply.actions.single.payload['values'], {
       'f': {
         'n': {'value': 'typed', 'componentType': 'Input'},
       },
@@ -96,7 +97,7 @@ void main() {
       captured = scope;
       return const SizedBox();
     });
-    final runtime = await _pump(
+    final reply = await _pump(
       tester,
       'root = Stack([Form("f", Buttons([Button("Go")]), [Input("n")])])',
       library: library,
@@ -104,24 +105,29 @@ void main() {
     await tester.pumpWidget(const SizedBox());
 
     captured.stateField('n').set('later');
+    await reply.showIn(testApp);
+    await tester.tap(find.text('Go'));
+    await tester.pump();
 
-    expect(runtime.fieldValue('f', 'n'), const OpenUIString('later'));
+    expect(reply.actions.single.payload['values'], {
+      'f': {
+        'n': {'value': 'later', 'componentType': 'Input'},
+      },
+    });
   });
 
   testWidgets('stateField of a password Input is left out of the form state an action sends', (tester) async {
-    final events = <OpenUIActionEvent>[];
-    final runtime = await _pump(
+    final reply = await _pump(
       tester,
       'root = Stack([Form("f", Buttons([Button("Go")]), [Input("pw", "", "password")])])',
     );
-    runtime.actions.listen(events.add);
 
     await tester.tap(find.text('pw: null unbound'));
     await tester.pump();
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(plainJson(OpenUIObject(events.single.formState)), {'f': <String, Object?>{}});
+    expect(reply.actions.single.payload['values'], {'f': <String, Object?>{}});
   });
 
   testWidgets('stateField of a password Input is never bound to a variable', (tester) async {
@@ -148,24 +154,34 @@ void main() {
     expect(scope.stringList('value'), isEmpty);
   });
 
-  testWidgets('OpenUIStateField.set writes JSON', (tester) async {
-    late OpenUIStateField field;
+  testWidgets('OpenUIStateField.set writes JSON, which the form sends', (tester) async {
+    late OpenUIComponentScope input;
     final library = OpenUILibrary.standard.replacing('Input', (context, scope) {
-      field = scope.stateField('n');
+      input = scope;
       return const SizedBox();
     });
-    final runtime = await _pump(tester, 'root = Stack([Input("n")])', library: library);
+    final reply = await _pump(
+      tester,
+      'root = Stack([Form("f", Buttons([Button("Go")]), [Input("n")])])',
+      library: library,
+    );
 
-    field.set({
+    input.stateField('n').set({
       'a': [1, true, null],
     });
+    await tester.tap(find.text('Go'));
+    await tester.pump();
 
-    expect(
-      runtime.fieldValue(null, 'n'),
-      OpenUIObject({
-        'a': OpenUIValue.fromJson(const [1, true, null]),
-      }),
-    );
+    expect(reply.actions.single.payload['values'], {
+      'f': {
+        'n': {
+          'value': {
+            'a': [1, true, null],
+          },
+          'componentType': 'Input',
+        },
+      },
+    });
   });
 
   testWidgets("OpenUIStateField's toString leaves out the value", (tester) async {
@@ -204,13 +220,8 @@ final _library = OpenUILibrary.standard.replacing('Input', (context, scope) {
   });
 });
 
-// Pumps [program] drawn with [library], [_library] by default.
-Future<OpenUIRuntime> _pump(WidgetTester tester, String program, {OpenUILibrary? library}) async {
-  final drawn = library ?? _library;
-  final runtime = testRuntime(library: drawn);
-  addTearDown(runtime.dispose);
-  await pumpOpenUI(tester, runtime, library: drawn, program: program);
-  return runtime;
+Future<TestReply> _pump(WidgetTester tester, String program, {OpenUILibrary? library}) {
+  return pumpReply(tester, program, library: library ?? _library);
 }
 
 // The scope of an `Input` whose `value` is bound to `$q`, which holds `hi`.

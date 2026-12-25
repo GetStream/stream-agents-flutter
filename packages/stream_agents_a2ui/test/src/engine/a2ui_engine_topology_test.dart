@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
@@ -68,10 +69,10 @@ void main() {
   });
 
   testWidgets('a finished reply shown again is not checked again', (tester) async {
-    final reply = TestReply(
+    final reply = HarnessReply(
       'm1',
       a2uiDocument([
-        surfaceMessage([
+        createSurface([
           _column(['missing']),
         ]),
       ]),
@@ -84,17 +85,17 @@ void main() {
   });
 
   testWidgets('a finished reply is checked again when it grows', (tester) async {
-    final first = surfaceMessage([_textComponent('root')]);
+    final first = createSurface([_textComponent('root')]);
     final harness = await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([first])),
+      HarnessReply('m1', a2uiDocument([first])),
     ]);
 
     await showReplies(tester, harness, [
-      TestReply(
+      HarnessReply(
         'm1',
         a2uiDocument([
           first,
-          componentsMessage([
+          updateComponents([
             _column(['missing']),
           ]),
         ]),
@@ -113,24 +114,24 @@ void main() {
   });
 
   testWidgets('a reply is checked once it finishes', (tester) async {
-    final message = surfaceMessage([
+    final message = createSurface([
       _column(['missing']),
     ]);
     final harness = await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([message], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([message], isStreaming: true)),
     ]);
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([message])),
+      HarnessReply('m1', a2uiDocument([message])),
     ]);
 
     expect(harness.errors, hasLength(1));
   });
 
   testWidgets('a finished reply that ends in the middle of a message is reported', (tester) async {
-    final message = surfaceMessage([_textComponent('root')]);
+    final message = createSurface([_textComponent('root')]);
     final harness = await pumpReplies(tester, [
-      TestReply('m1', a2uiDocument([message, message.substring(0, 20)])),
+      HarnessReply('m1', a2uiDocument([message, message.substring(0, 20)])),
     ]);
 
     expect(harness.errors.single.$1.message, 'The reply ends in the middle of a message, which is left out.');
@@ -138,10 +139,10 @@ void main() {
 
   testWidgets('a finished reply without a root component shows its text', (tester) async {
     await pumpReplies(tester, [
-      TestReply(
+      HarnessReply(
         'm1',
         a2uiDocument([
-          surfaceMessage([_textComponent('intro')]),
+          createSurface([_textComponent('intro')]),
         ]),
       ),
     ]);
@@ -162,7 +163,7 @@ Future<List<A2UIError>> _problemsOf(
   bool isStreaming = false,
 }) async {
   final harness = await pumpReplies(tester, [
-    TestReply('m1', a2uiDocument([surfaceMessage(components)], isStreaming: isStreaming)),
+    HarnessReply('m1', a2uiDocument([createSurface(components)], isStreaming: isStreaming)),
   ]);
   return [for (final (error, _) in harness.errors) error];
 }

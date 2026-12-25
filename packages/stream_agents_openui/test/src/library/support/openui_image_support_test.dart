@@ -1,52 +1,58 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/library/support/openui_support.dart';
+import 'package:stream_core_flutter/core.dart';
+
+import '../../openui_test_reply.dart';
 
 void main() {
-  group('openUIDecodeWidth', () {
-    Future<int> decode(WidgetTester tester, {double? extent, BoxFit fit = BoxFit.cover, double ratio = 2}) async {
-      late int width;
-      await tester.pumpWidget(
-        MediaQuery(
-          data: MediaQueryData(size: const Size(400, 800), devicePixelRatio: ratio),
-          child: Builder(
-            builder: (context) {
-              width = openUIDecodeWidth(context, extent: extent, fit: fit);
-              return const SizedBox();
-            },
-          ),
-        ),
-      );
-      return width;
+  group('the width an image is decoded at', () {
+    // Shows [program] on a screen 400 wide of [ratio] device pixels to each
+    // logical one.
+    Future<void> pump(WidgetTester tester, String program, {double ratio = 2}) async {
+      tester.view
+        ..devicePixelRatio = ratio
+        ..physicalSize = Size(400 * ratio, 800 * ratio);
+      addTearDown(tester.view.reset);
+      await pumpReply(tester, program);
     }
 
-    testWidgets('decodes at the box width in device pixels when the box is fit whole', (tester) async {
-      expect(await decode(tester, extent: 100, fit: BoxFit.contain), 200);
+    // The width each image with [fit] is decoded at.
+    List<int?> widths(WidgetTester tester, BoxFit fit) => [
+      for (final image in tester.widgetList<StreamNetworkImage>(find.byType(StreamNetworkImage)))
+        if (image.props.fit == fit) image.props.cacheWidth,
+    ];
+
+    testWidgets('is the box width in device pixels, doubled when the image covers it', (tester) async {
+      await pump(tester, 'root = Card([ImageGallery([{src: "https://a.dev/1.png", alt: "One"}])])');
+
+      expect(widths(tester, BoxFit.cover), [400]);
     });
 
-    testWidgets('doubles it when the image covers, fills or fits the height', (tester) async {
-      expect(await decode(tester, extent: 100, fit: BoxFit.cover), 400);
-      expect(await decode(tester, extent: 100, fit: BoxFit.fill), 400);
-      expect(await decode(tester, extent: 100, fit: BoxFit.fitHeight), 400);
+    testWidgets('is the size of a small picture in device pixels, doubled when it covers its box', (tester) async {
+      await pump(tester, 'root = Card([ImageText("https://a.dev/1.png", "One", "Title", null, 40)])');
+
+      expect(widths(tester, BoxFit.cover), [160]);
     });
 
-    testWidgets('uses the screen width without an extent', (tester) async {
-      expect(await decode(tester, fit: BoxFit.contain), 800);
+    testWidgets('uses the screen width without a box, once for an image fit whole', (tester) async {
+      await pump(tester, 'root = Card([ImageGallery([{src: "https://a.dev/1.png", alt: "One"}])])');
+
+      await tester.tap(find.byType(StreamNetworkImage));
+      await tester.pumpAndSettle();
+
+      expect(widths(tester, BoxFit.contain), [800]);
+    });
+
+    testWidgets('uses twice the screen width without a box for an image that covers it', (tester) async {
+      await pump(tester, 'root = Card([Image("One", "https://a.dev/1.png")])');
+
+      expect(widths(tester, BoxFit.cover), [1600]);
     });
 
     testWidgets('caps at 2048 pixels', (tester) async {
-      expect(await decode(tester, extent: 900, fit: BoxFit.cover), 2048);
-    });
-  });
+      await pump(tester, 'root = Card([Image("One", "https://a.dev/1.png")])', ratio: 3);
 
-  group('openUIJsonText', () {
-    test('prints a whole number in full without a decimal point', () {
-      expect(openUIJsonText(42.0), '42');
-      expect(openUIJsonText(1e20), '100000000000000000000');
-    });
-
-    test('does not clamp a number beyond the integer range', () {
-      expect(openUIJsonText(1e300), isNot('9223372036854775807'));
+      expect(widths(tester, BoxFit.cover), [2048]);
     });
   });
 }

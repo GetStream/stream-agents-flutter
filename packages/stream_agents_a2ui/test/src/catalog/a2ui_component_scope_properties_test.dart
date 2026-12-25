@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
 import '../a2ui_test_app.dart';
+import 'a2ui_scope_test_support.dart';
 
 // What a builder reads of its component's properties, through a `Text` drawn
 // by a probe.
@@ -51,7 +51,7 @@ void main() {
 
   testWidgets('a builder builds again with the new value when the data model changes', (tester) async {
     final reads = <Object?>[];
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: [
         {
@@ -61,11 +61,10 @@ void main() {
         },
       ],
       data: {'city': 'Ohrid'},
-      catalog: _probe((scope) => reads.add(scope.value('text'))),
+      catalog: recording('Text', (scope) => reads.add(scope.value('text'))),
     );
 
-    processor.apply([updateData('/city', 'Struga')]);
-    await tester.pump();
+    await surface.apply([updateData('/city', 'Struga')]);
 
     expect(reads.last, 'Struga');
   });
@@ -108,7 +107,7 @@ void main() {
   });
 
   testWidgets('string writes a component nested in a property as its id', (tester) async {
-    final text = await _readComponent(tester, 'Tabs', [
+    final text = await readComponent(tester, 'Tabs', [
       {
         'id': 'root',
         'component': 'Tabs',
@@ -124,7 +123,8 @@ void main() {
 
   testWidgets('string writes the numbers nested in a map that are not finite as null', (tester) async {
     final reads = <String?>[];
-    final processor = await pumpSurface(
+    late A2UIComponentScope latest;
+    await pumpSurface(
       tester,
       components: [
         {
@@ -134,12 +134,12 @@ void main() {
         },
       ],
       data: {'value': 'x'},
-      catalog: _probe((scope) => reads.add(scope.string('text'))),
+      catalog: recording('Text', (scope) => reads.add((latest = scope).string('text'))),
     );
 
     // The data model takes values JSON can't hold only from the app, such as
     // from a component writing what the user picked.
-    processor.surface('s')!.root!.write('text', {
+    latest.write('text', {
       'values': [double.nan, double.infinity, 1.0],
     });
     await tester.pump();
@@ -255,7 +255,7 @@ void main() {
     ('Divider', 'axis'),
   ]) {
     testWidgets("hint is null for a $type's $property bound to the data model", (tester) async {
-      final hint = await _readComponent(
+      final hint = await readComponent(
         tester,
         type,
         [
@@ -339,15 +339,6 @@ void main() {
   });
 }
 
-// A catalog whose `Text` builder calls [read] with its scope and draws
-// nothing.
-A2UICatalog _probe(void Function(A2UIComponentScope scope) read) {
-  return A2UICatalog.basic.replacing('Text', (context, scope) {
-    read(scope);
-    return const SizedBox();
-  });
-}
-
 // What [read] reads of a root `Text` with [properties], on a surface with
 // [data]. Its text is `x` unless [properties] say otherwise.
 Future<T> _read<T>(
@@ -355,17 +346,16 @@ Future<T> _read<T>(
   Map<String, Object?> properties,
   T Function(A2UIComponentScope scope) read, {
   Map<String, Object?> data = const {},
-}) async {
-  late T result;
-  await pumpSurface(
+}) {
+  return readComponent(
     tester,
-    components: [
+    'Text',
+    [
       {'id': 'root', 'component': 'Text', 'text': 'x', ...properties},
     ],
+    read,
     data: data,
-    catalog: _probe((scope) => result = read(scope)),
   );
-  return result;
 }
 
 // What [read] reads of a root `Text` whose text is bound to [value] in the
@@ -379,25 +369,4 @@ Future<T> _readBound<T>(WidgetTester tester, Object? value, T Function(A2UICompo
     read,
     data: {'value': value},
   );
-}
-
-// What [read] reads of the root component of [type] among [components].
-Future<T> _readComponent<T>(
-  WidgetTester tester,
-  String type,
-  List<Map<String, Object?>> components,
-  T Function(A2UIComponentScope scope) read, {
-  Map<String, Object?> data = const {},
-}) async {
-  late T result;
-  await pumpSurface(
-    tester,
-    components: components,
-    data: data,
-    catalog: A2UICatalog.basic.replacing(type, (context, scope) {
-      result = read(scope);
-      return const SizedBox();
-    }),
-  );
-  return result;
 }

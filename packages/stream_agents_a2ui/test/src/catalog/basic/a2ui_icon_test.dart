@@ -4,26 +4,29 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_icon.dart';
 
 import '../../a2ui_test_app.dart';
 
 void main() {
-  test("the icons are the basic catalog's 59 names", () {
-    expect(a2uiIcons.keys.toSet(), _catalogIconNames());
+  testWidgets("each of the basic catalog's 59 names shows an icon of its own", (tester) async {
+    final names = _catalogIconNames();
+
+    await _pumpIcons(tester, names);
+
+    final icons = {for (final name in names) name: _iconOf(tester, name)};
+    expect((count: names.length, distinct: icons.values.toSet().length), (count: 59, distinct: 59));
   });
 
-  test('no catalog name shows the help icon of an unknown name, except help itself', () {
+  testWidgets('no catalog name shows the help icon of an unknown name, except help itself', (tester) async {
+    final names = _catalogIconNames();
+
+    await _pumpIcons(tester, names);
+
     final helpless = [
-      for (final MapEntry(:key, :value) in a2uiIcons.entries)
-        if (value == Icons.help_rounded && key != 'help') key,
+      for (final name in names)
+        if (_iconOf(tester, name) == Icons.help_rounded && name != 'help') name,
     ];
-
     expect(helpless, isEmpty);
-  });
-
-  test('each catalog name has its own icon', () {
-    expect(a2uiIcons.values.toSet(), hasLength(a2uiIcons.length));
   });
 
   testWidgets('an icon shows the icon of its name', (tester) async {
@@ -47,7 +50,7 @@ void main() {
   testWidgets('an icon is in the text color', (tester) async {
     await _pumpIcon(tester, 'star');
 
-    expect(_iconColor(tester), lightTheme().text);
+    expect(_iconColor(tester), lightColors.textPrimary);
   });
 
   testWidgets("an icon's name is its label", (tester) async {
@@ -101,20 +104,26 @@ void main() {
 
     expect(
       tester.widget<SvgPicture>(find.byType(SvgPicture)).colorFilter,
-      ColorFilter.mode(lightTheme().text, BlendMode.srcIn),
+      ColorFilter.mode(lightColors.textPrimary, BlendMode.srcIn),
     );
   });
 
-  test('a quote in a path stays inside the path', () {
-    expect(a2uiSvgOf('M6 6h12" fill="red'), contains('d="M6 6h12&quot; fill=&quot;red"'));
+  testWidgets('a quote in a path stays inside the path', (tester) async {
+    await _pumpPath(tester, 'M6 6h12" fill="red');
+
+    expect(_svgOf(tester), contains('d="M6 6h12&quot; fill=&quot;red"'));
   });
 
-  test('angle brackets in a path add no element to the picture', () {
-    expect(a2uiSvgOf('M6 6"/><circle r="9'), isNot(contains('<circle')));
+  testWidgets('angle brackets in a path add no element to the picture', (tester) async {
+    await _pumpPath(tester, 'M6 6"/><circle r="9');
+
+    expect(_svgOf(tester), isNot(contains('<circle')));
   });
 
-  test('an ampersand in a path stays a character', () {
-    expect(a2uiSvgOf('M6&6'), contains('M6&amp;6'));
+  testWidgets('an ampersand in a path stays a character', (tester) async {
+    await _pumpPath(tester, 'M6&6');
+
+    expect(_svgOf(tester), contains('M6&amp;6'));
   });
 
   testWidgets('a path that cannot be drawn shows the help icon', (tester) async {
@@ -125,13 +134,9 @@ void main() {
   });
 }
 
+// Shows an icon of [name] in a row, where it keeps its own width.
 Future<void> _pumpIcon(WidgetTester tester, String name) async {
-  await pumpSurface(
-    tester,
-    components: [
-      {'id': 'root', 'component': 'Icon', 'name': name},
-    ],
-  );
+  await pumpSurface(tester, components: _inRow({'id': 'icon', 'component': 'Icon', 'name': name}));
 }
 
 // Shows an icon whose name is bound to `/icon` in [data].
@@ -149,18 +154,44 @@ Future<void> _pumpBoundIcon(WidgetTester tester, {required Map<String, Object?> 
   );
 }
 
+// Shows an icon drawn from [path] in a row, where it keeps its own width.
 Future<void> _pumpPath(WidgetTester tester, String path) async {
   await pumpSurface(
     tester,
-    components: [
-      {
-        'id': 'root',
-        'component': 'Icon',
-        'name': {'svgPath': path},
-      },
-    ],
+    components: _inRow({
+      'id': 'icon',
+      'component': 'Icon',
+      'name': {'svgPath': path},
+    }),
   );
 }
+
+List<Map<String, Object?>> _inRow(Map<String, Object?> child) => [
+  {
+    'id': 'root',
+    'component': 'Row',
+    'children': [child['id']],
+  },
+  child,
+];
+
+// Shows a column of an icon of each of [names].
+Future<void> _pumpIcons(WidgetTester tester, Iterable<String> names) async {
+  await pumpSurface(
+    tester,
+    components: inColumn([
+      for (final name in names) {'id': name, 'component': 'Icon', 'name': name},
+    ]),
+  );
+}
+
+// The icon the icon labeled [name] shows.
+IconData? _iconOf(WidgetTester tester, String name) =>
+    tester.widget<Icon>(find.byWidgetPredicate((widget) => widget is Icon && widget.semanticLabel == name)).icon;
+
+// The SVG document the picture of a path is drawn from.
+String _svgOf(WidgetTester tester) =>
+    (tester.widget<SvgPicture>(find.byType(SvgPicture)).bytesLoader as SvgStringLoader).provideSvg(null);
 
 Color? _iconColor(WidgetTester tester) {
   final element = tester.element(find.byType(Icon));

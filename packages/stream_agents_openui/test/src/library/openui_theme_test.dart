@@ -1,38 +1,73 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/library/openui_resolved_theme.dart';
-import 'package:stream_agents_openui/src/library/openui_theme.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
-import '../openui_test_app.dart';
+import '../openui_test_reply.dart';
 
-// The theme the components draw with under [stream], with [data] in an
-// OpenUITheme around when given.
-Future<OpenUIResolvedTheme> _resolve(
+// The design system's theme the components of a reply draw with, under the
+// app's [stream] theme with [registered] on it, the renderer's [theme], and
+// [around] in an OpenUITheme around the reply when given.
+Future<StreamTheme> _inside(
   WidgetTester tester, {
   StreamTheme? stream,
   OpenUIThemeData? registered,
-  OpenUIThemeData? data,
+  OpenUIThemeData? theme,
+  OpenUIThemeData? around,
 }) async {
-  late OpenUIResolvedTheme resolved;
-  Widget child = Builder(
-    builder: (context) {
-      resolved = OpenUIResolvedTheme.resolve(context);
-      _resolvedText = StreamTheme.of(context).textTheme;
-      return const SizedBox();
-    },
+  late StreamTheme inside;
+  final library = OpenUILibrary.chat.replacing('CardHeader', (context, scope) {
+    inside = StreamTheme.of(context);
+    return const SizedBox();
+  });
+  final reply = await pumpReply(
+    tester,
+    'root = Card([CardHeader("t")])',
+    library: library,
+    theme: theme,
+    stream: stream,
+    appTheme: registered,
   );
-  if (data != null) child = OpenUITheme(data: data, child: child);
-  await tester.pumpWidget(testApp(child, stream: stream, openUI: registered));
+  if (around != null) await _pumpAround(reply, around, stream: stream, registered: registered);
   // A change of the app's theme animates in.
   await tester.pumpAndSettle();
-  return resolved;
+  return inside;
 }
 
-// The text theme of the Stream theme the last [_resolve] read, which takes the
-// app's Material font when it sets none.
-late StreamTextTheme _resolvedText;
+// Pumps [reply]'s view again, in an OpenUITheme of [data].
+Future<void> _pumpAround(
+  TestReply reply,
+  OpenUIThemeData data, {
+  StreamTheme? stream,
+  OpenUIThemeData? registered,
+}) {
+  return reply.showIn(
+    (view) => testApp(
+      OpenUITheme(data: data, child: view),
+      stream: stream,
+      openUI: registered,
+    ),
+  );
+}
+
+// The style [text] is drawn in, merged from the spans around it.
+TextStyle _styleOf(WidgetTester tester, String text) {
+  final paragraph = tester.widget<RichText>(find.text(text, findRichText: true));
+  TextStyle? found;
+  void visit(InlineSpan span, TextStyle? parent) {
+    final style = parent?.merge(span.style) ?? span.style;
+    if (span is TextSpan && span.text == text) found = style;
+    if (span is TextSpan) span.children?.forEach((child) => visit(child, style));
+  }
+
+  visit(paragraph.text, null);
+  return found!;
+}
+
+// The design system's theme of the app around the reply.
+StreamTheme _outside(WidgetTester tester) => StreamTheme.of(tester.element(find.byType(AIUIView)));
 
 const _red = Color(0xFFFF0000);
 const _blue = Color(0xFF0000FF);
@@ -158,44 +193,6 @@ Object? _read(OpenUIThemeData d, String name) => switch (name) {
   _ => throw ArgumentError(name),
 };
 
-// The value of the field [name] of the resolved theme [d].
-Object? _readResolved(OpenUIResolvedTheme d, String name) => switch (name) {
-  'accent' => d.accent,
-  'onAccent' => d.onAccent,
-  'text' => d.text,
-  'secondaryText' => d.secondaryText,
-  'tertiaryText' => d.tertiaryText,
-  'surface' => d.surface,
-  'sunkenSurface' => d.sunkenSurface,
-  'subtleFill' => d.subtleFill,
-  'border' => d.border,
-  'success' => d.success,
-  'warning' => d.warning,
-  'error' => d.error,
-  'info' => d.info,
-  'neutral' => d.neutral,
-  'chartPalette' => d.chartPalette,
-  'xsSpacing' => d.xsSpacing,
-  'sSpacing' => d.sSpacing,
-  'mSpacing' => d.mSpacing,
-  'lSpacing' => d.lSpacing,
-  'xlSpacing' => d.xlSpacing,
-  'xxlSpacing' => d.xxlSpacing,
-  'smallCornerRadius' => d.smallCornerRadius,
-  'mediumCornerRadius' => d.mediumCornerRadius,
-  'cornerRadius' => d.cornerRadius,
-  'pillCornerRadius' => d.pillCornerRadius,
-  'title' => d.title,
-  'heading' => d.heading,
-  'body' => d.body,
-  'bodyLarge' => d.bodyLarge,
-  'bodySmall' => d.bodySmall,
-  'caption' => d.caption,
-  'code' => d.code,
-  'metric' => d.metric,
-  _ => throw ArgumentError(name),
-};
-
 const _colorNames = [
   'accent', 'onAccent', 'text', 'secondaryText', 'tertiaryText', 'surface', 'sunkenSurface', 'subtleFill', 'border',
   'success', 'warning', 'error', 'info', 'neutral', //
@@ -219,63 +216,108 @@ final _allNames = [..._colorNames, 'chartPalette', ..._sizeNames, ..._styleNames
 void main() {
   for (final (name, stream) in [('light', StreamTheme.light()), ('dark', StreamTheme.dark())]) {
     group('defaults ($name)', () {
-      final colors = stream.colorScheme;
-
       testWidgets('the colors come from the color scheme', (tester) async {
-        final c = await _resolve(tester, stream: stream);
-        expect(c.accent, colors.accentPrimary);
-        expect(c.onAccent, colors.textOnAccent);
-        expect(c.text, colors.textPrimary);
-        expect(c.secondaryText, colors.textSecondary);
-        expect(c.tertiaryText, colors.textTertiary);
-        expect(c.surface, colors.backgroundSurfaceCard);
-        expect(c.sunkenSurface, colors.backgroundSurface);
-        expect(c.subtleFill, colors.backgroundSurfaceSubtle);
-        expect(c.border, colors.borderDefault);
-        expect(c.success, colors.accentSuccess);
-        expect(c.warning, colors.accentWarning);
-        expect(c.error, colors.accentError);
-        expect(c.info, colors.accentPrimary);
-        expect(c.neutral, colors.accentNeutral);
+        final c = (await _inside(tester, stream: stream)).colorScheme;
+        final colors = _outside(tester).colorScheme;
+        expect(c.accentPrimary, colors.accentPrimary);
+        expect(c.textOnAccent, colors.textOnAccent);
+        expect(c.textPrimary, colors.textPrimary);
+        expect(c.textSecondary, colors.textSecondary);
+        expect(c.textTertiary, colors.textTertiary);
+        expect(c.backgroundSurfaceCard, colors.backgroundSurfaceCard);
+        expect(c.backgroundSurface, colors.backgroundSurface);
+        expect(c.backgroundSurfaceSubtle, colors.backgroundSurfaceSubtle);
+        expect(c.borderDefault, colors.borderDefault);
+        expect(c.accentSuccess, colors.accentSuccess);
+        expect(c.accentWarning, colors.accentWarning);
+        expect(c.accentError, colors.accentError);
+        expect(c.accentNeutral, colors.accentNeutral);
       });
 
-      testWidgets('the text styles come from the text theme, without colors', (tester) async {
-        final s = await _resolve(tester, stream: stream);
-        final text = _resolvedText;
-        void same(TextStyle actual, TextStyle token, {FontWeight? weight}) {
+      testWidgets('info takes the accent', (tester) async {
+        await pumpReply(tester, 'root = Card([TextCallout("info", "T", "D")])', stream: stream);
+        await tester.pumpAndSettle();
+
+        final accent = _outside(tester).colorScheme.accentPrimary;
+        final boxes = tester.widgetList<DecoratedBox>(find.byType(DecoratedBox)).map((box) => box.decoration);
+        expect(boxes, contains(isA<BoxDecoration>().having((d) => d.color, 'color', accent.withValues(alpha: 0.08))));
+      });
+
+      testWidgets('the text styles come from the text theme, keeping its colors', (tester) async {
+        final s = (await _inside(tester, stream: stream)).textTheme;
+        final text = _outside(tester).textTheme;
+        void same(TextStyle actual, TextStyle token) {
           expect(actual.fontSize, token.fontSize);
-          expect(actual.fontWeight, weight ?? token.fontWeight);
+          expect(actual.fontWeight, token.fontWeight);
           expect(actual.height, token.height);
           expect(actual.fontFamily, token.fontFamily);
-          expect(actual.color, isNull);
-          expect(actual.foreground, isNull);
-          expect(actual.backgroundColor, isNull);
-          expect(actual.decorationColor, isNull);
+          expect(actual.color, token.color);
         }
 
-        same(s.title, text.headingMd);
-        same(s.heading, text.headingSm);
-        same(s.body, text.bodyDefault);
-        same(s.bodyLarge, text.headingMd, weight: text.bodyDefault.fontWeight);
-        same(s.bodySmall, text.captionDefault);
-        same(s.caption, text.metadataDefault);
-        expect(s.code.fontFamily, 'monospace');
-        expect(s.code.fontSize, 13);
-        expect((s.metric.fontSize, s.metric.fontWeight), (22, FontWeight.w600));
+        same(s.headingMd, text.headingMd);
+        same(s.headingSm, text.headingSm);
+        same(s.bodyDefault, text.bodyDefault);
+        same(s.captionDefault, text.captionDefault);
+        same(s.metadataDefault, text.metadataDefault);
+      });
+
+      testWidgets('large text is the medium heading at the body weight', (tester) async {
+        await pumpReply(tester, 'root = Card([TextContent("Large", "large")])', stream: stream);
+        await tester.pumpAndSettle();
+
+        final text = _outside(tester).textTheme;
+        final style = _styleOf(tester, 'Large');
+        expect(style.fontSize, text.headingMd.fontSize);
+        expect(style.fontWeight, text.bodyDefault.fontWeight);
+      });
+
+      testWidgets('a metric is 22 point semibold', (tester) async {
+        await pumpReply(tester, 'root = Card([MetricIndicatorInline("42")])', stream: stream);
+        await tester.pumpAndSettle();
+
+        final style = tester.widget<Text>(find.text('42')).style!;
+        expect((style.fontSize, style.fontWeight), (22, FontWeight.w600));
       });
     });
   }
 
-  testWidgets('every value but the chart palette is set', (tester) async {
-    final theme = await _resolve(tester);
+  testWidgets("each text role draws in its Stream token's size, line height and font, in the component's own color", (
+    tester,
+  ) async {
+    final light = StreamTheme.light();
+    TextStyle red(TextStyle token) => token.copyWith(color: _red, fontFamily: 'Tokens');
+    final tokens = StreamTextTheme(
+      headingMd: red(light.textTheme.headingMd),
+      headingSm: red(light.textTheme.headingSm),
+      bodyDefault: red(light.textTheme.bodyDefault),
+      captionDefault: red(light.textTheme.captionDefault),
+      metadataDefault: red(light.textTheme.metadataDefault),
+    );
+    final stream = StreamTheme(textTheme: tokens);
+    await pumpReply(
+      tester,
+      'root = Card([BoldText("text", "Title", "", "text", "lg"), BoldText("text", "Heading", "", "text", "md"), '
+      'Text("text", "Large", "", "text", "lg"), Text("text", "Body", "", "text", "md"), '
+      'Text("text", "Small", "", "text", "sm"), Text("text", "Caption", "", "text", "xs")])',
+      stream: stream,
+    );
 
-    for (final name in _allNames.where((name) => name != 'chartPalette')) {
-      expect(_readResolved(theme, name), isNotNull, reason: name);
+    for (final (text, token) in [
+      ('Title', tokens.headingMd),
+      ('Heading', tokens.headingSm),
+      ('Large', tokens.headingMd),
+      ('Body', tokens.bodyDefault),
+      ('Small', tokens.captionDefault),
+      ('Caption', tokens.metadataDefault),
+    ]) {
+      final style = styleOf(tester, text);
+      expect(
+        (style.fontSize, style.height, style.fontFamily),
+        (token.fontSize, token.height, token.fontFamily),
+        reason: text,
+      );
+      expect(style.color, light.colorScheme.textPrimary, reason: text);
     }
-  });
-
-  testWidgets('the chart palette is left to the chart unless the app sets one', (tester) async {
-    expect((await _resolve(tester)).chartPalette, isNull);
   });
 
   testWidgets('spacing and radii come from the Stream tokens', (tester) async {
@@ -290,34 +332,79 @@ void main() {
               ),
             )
             as StreamTheme;
-    final t = await _resolve(tester, stream: stream);
+    final t = await _inside(tester, stream: stream);
 
-    expect([t.xsSpacing, t.sSpacing, t.mSpacing, t.lSpacing, t.xlSpacing, t.xxlSpacing], [1, 2, 3, 4, 5, 6]);
-    expect([t.smallCornerRadius, t.mediumCornerRadius, t.cornerRadius, t.pillCornerRadius], [7, 8, 9, 10]);
+    final spacing = t.spacing;
+    expect([spacing.xxs, spacing.xs, spacing.sm, spacing.md, spacing.xl, spacing.xxl], [1, 2, 3, 4, 5, 6]);
+    expect(
+      [t.radius.md, t.radius.lg, t.radius.xl, t.radius.max],
+      [
+        for (final r in [7.0, 8.0, 9.0, 10.0]) Radius.circular(r),
+      ],
+    );
   });
 
-  testWidgets('code and metric are the same for every Stream theme', (tester) async {
-    final light = await _resolve(tester, stream: StreamTheme.light());
-    final dark = await _resolve(tester, stream: StreamTheme.dark());
-
-    expect(dark.code, light.code);
-    expect(dark.metric, light.metric);
-  });
-
-  testWidgets('resolving fills only what the nearest OpenUITheme leaves null', (tester) async {
-    final defaults = await _resolve(tester);
-    final theme = await _resolve(
+  testWidgets('the renderer theme replaces only what it sets', (tester) async {
+    final defaults = await _inside(tester);
+    final theme = await _inside(
       tester,
-      data: const OpenUIThemeData(accent: _red, mSpacing: 99, body: TextStyle(fontSize: 31)),
+      theme: const OpenUIThemeData(accent: _red, mSpacing: 99, body: TextStyle(fontSize: 31)),
     );
 
-    expect(theme.accent, _red);
-    expect(theme.surface, defaults.surface);
-    expect(theme.mSpacing, 99);
-    expect(theme.lSpacing, defaults.lSpacing);
-    expect(theme.cornerRadius, defaults.cornerRadius);
-    expect(theme.body, const TextStyle(fontSize: 31));
-    expect(theme.title, defaults.title);
+    expect(theme.colorScheme.accentPrimary, _red);
+    expect(theme.colorScheme.backgroundSurfaceCard, defaults.colorScheme.backgroundSurfaceCard);
+    expect(theme.spacing.sm, 99);
+    expect(theme.spacing.md, defaults.spacing.md);
+    expect(theme.radius.xl, defaults.radius.xl);
+    expect(theme.textTheme.bodyDefault.fontSize, 31);
+    expect(theme.textTheme.headingMd, defaults.textTheme.headingMd);
+  });
+
+  testWidgets('the OpenUITheme around a reply applies, under the renderer theme', (tester) async {
+    final defaults = await _inside(tester);
+    final theme = await _inside(
+      tester,
+      around: const OpenUIThemeData(accent: _red, border: _red),
+      theme: const OpenUIThemeData(accent: _blue),
+    );
+
+    final colors = theme.colorScheme;
+    expect((colors.accentPrimary, colors.borderDefault), (_blue, _red));
+    expect(colors.backgroundSurfaceCard, defaults.colorScheme.backgroundSurfaceCard);
+  });
+
+  testWidgets("an OpenUIThemeData registered on the app's theme applies, under the nearest OpenUITheme", (
+    tester,
+  ) async {
+    const registered = OpenUIThemeData(accent: _red, border: _red);
+    final defaults = await _inside(tester);
+
+    final alone = (await _inside(tester, registered: registered)).colorScheme;
+    expect(
+      (alone.accentPrimary, alone.borderDefault, alone.backgroundSurfaceCard),
+      (_red, _red, defaults.colorScheme.backgroundSurfaceCard),
+    );
+
+    final under = (await _inside(
+      tester,
+      registered: registered,
+      around: const OpenUIThemeData(accent: _blue),
+    )).colorScheme;
+    expect((under.accentPrimary, under.borderDefault), (_blue, _red));
+  });
+
+  testWidgets('a change of the OpenUITheme around a reply redraws it', (tester) async {
+    late StreamTheme inside;
+    final library = OpenUILibrary.chat.replacing('CardHeader', (context, scope) {
+      inside = StreamTheme.of(context);
+      return const SizedBox();
+    });
+    final reply = await pumpReply(tester, 'root = Card([CardHeader("t")])', library: library);
+
+    await _pumpAround(reply, const OpenUIThemeData(accent: _red));
+    expect(inside.colorScheme.accentPrimary, _red);
+    await _pumpAround(reply, const OpenUIThemeData(accent: _blue));
+    expect(inside.colorScheme.accentPrimary, _blue);
   });
 
   testWidgets('of gives the nearest OpenUITheme data, and empty data without one', (tester) async {
@@ -346,28 +433,6 @@ void main() {
     expect(outside, const OpenUIThemeData());
     expect(inside, data);
     expect(inside.surface, isNull);
-  });
-
-  testWidgets("an OpenUIThemeData registered on the app's theme applies, under the nearest OpenUITheme", (
-    tester,
-  ) async {
-    const registered = OpenUIThemeData(accent: _red, border: _red);
-    final defaults = await _resolve(tester);
-
-    final alone = await _resolve(tester, registered: registered);
-    expect((alone.accent, alone.border, alone.surface), (_red, _red, defaults.surface));
-
-    final under = await _resolve(
-      tester,
-      registered: registered,
-      data: const OpenUIThemeData(accent: _blue),
-    );
-    expect((under.accent, under.border), (_blue, _red));
-  });
-
-  testWidgets('a change of the OpenUITheme rebuilds what reads it', (tester) async {
-    expect((await _resolve(tester, data: const OpenUIThemeData(accent: _red))).accent, _red);
-    expect((await _resolve(tester, data: const OpenUIThemeData(accent: _blue))).accent, _blue);
   });
 
   testWidgets('wrap carries the theme to another route', (tester) async {

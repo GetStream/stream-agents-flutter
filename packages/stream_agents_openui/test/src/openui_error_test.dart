@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/openui_error.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 
 void main() {
   test('an error prints its type, source, code and message', () {

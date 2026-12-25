@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_catalog.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
 import '../../a2ui_test_app.dart';
 

@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_catalog.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_action_event.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
@@ -26,18 +22,11 @@ void main() {
   });
 
   testWidgets("the app's component builders draw the components in a modal's sheet", (tester) async {
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([createSurface(_modal(contentIsButton: true))]);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(extensions: [StreamTheme.light()]),
-        home: StreamComponentFactory(
-          builders: StreamComponentBuilders(
-            button: (context, props) => GestureDetector(onTap: props.onPressed, child: props.child),
-          ),
-          child: Material(child: A2UISurfaceView(surface: processor.surface('s')!)),
-        ),
+    await pumpSurface(
+      tester,
+      components: _modal(contentIsButton: true),
+      builders: StreamComponentBuilders(
+        button: (context, props) => GestureDetector(onTap: props.onPressed, child: props.child),
       ),
     );
 
@@ -49,23 +38,18 @@ void main() {
   });
 
   testWidgets("a modal's button still sends its event", (tester) async {
-    final events = <A2UIActionEvent>[];
-    await pumpSurface(tester, components: _modal(), events: events);
+    final surface = await pumpSurface(tester, components: _modal());
 
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
 
-    expect(events.single.name, 'open_details');
+    expect(surface.actions.single.name, 'open_details');
   });
 
   testWidgets("a modal's button sends its event, and reports the sheet, with no Navigator to open it on", (
     tester,
   ) async {
-    final events = <A2UIActionEvent>[];
-    final errors = <A2UIError>[];
-    final processor = A2UIProcessor(catalogs: A2UICatalogs(), onAction: events.add, onError: errors.add);
-    addTearDown(processor.dispose);
-    processor.apply([createSurface(_modal())]);
+    final surface = await pumpSurface(tester, components: _modal());
     await tester.pumpWidget(
       MediaQuery(
         data: const MediaQueryData(),
@@ -73,7 +57,7 @@ void main() {
           textDirection: TextDirection.ltr,
           child: Theme(
             data: ThemeData(extensions: [StreamTheme(brightness: Brightness.light)]),
-            child: Material(child: A2UISurfaceView(surface: processor.surface('s')!)),
+            child: Material(child: surface.view()),
           ),
         ),
       ),
@@ -82,8 +66,8 @@ void main() {
     await tester.tap(find.text('Details'));
     await tester.pump();
 
-    expect(events.single.name, 'open_details');
-    expect(errors.single.code, A2UIErrorCode.validationFailed);
+    expect(surface.actions.single.name, 'open_details');
+    expect(surface.errors.single.code, A2UIErrorCode.validationFailed);
   });
 
   testWidgets("a modal's disabled button doesn't open it", (tester) async {
@@ -175,7 +159,7 @@ void main() {
   });
 
   testWidgets("the sheet's content follows the data model while it is open", (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: _modal(content: {'@path': '/hours'}),
       data: _hours,
@@ -183,8 +167,7 @@ void main() {
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
 
-    processor.surface('s')!.write('/hours', 'Closed today.');
-    await tester.pump();
+    await surface.apply([updateData('/hours', 'Closed today.')]);
 
     expect(find.text('Closed today.'), findsOneWidget);
   });
@@ -241,11 +224,11 @@ void main() {
   });
 
   testWidgets('the sheet closes when the modal leaves the surface', (tester) async {
-    final processor = await pumpSurface(tester, components: _modal());
+    final surface = await pumpSurface(tester, components: _modal());
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
 
-    processor.apply([
+    await surface.apply([
       updateComponents([
         {'id': 'root', 'component': 'Text', 'text': 'Gone'},
       ]),
@@ -256,27 +239,24 @@ void main() {
   });
 
   testWidgets('the open sheet shows the content the agent changes the modal to', (tester) async {
-    final processor = await pumpSurface(tester, components: _modal());
+    final surface = await pumpSurface(tester, components: _modal());
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
 
-    processor.apply([
+    await surface.apply([
       updateComponents([
         {'id': 'root', 'component': 'Modal', 'trigger': 'trigger', 'content': 'other'},
         {'id': 'other', 'component': 'Text', 'text': 'Closed today.'},
       ]),
     ]);
     await tester.pump();
-    await tester.pump();
 
     expect(find.text('Closed today.'), findsOneWidget);
   });
 
   testWidgets('a button inside a trigger that is not a button opens the sheet', (tester) async {
-    final events = <A2UIActionEvent>[];
     await pumpSurface(
       tester,
-      events: events,
       components: [
         {'id': 'root', 'component': 'Modal', 'trigger': 'card', 'content': 'content'},
         {'id': 'card', 'component': 'Card', 'child': 'open'},
@@ -332,22 +312,19 @@ void main() {
   });
 
   testWidgets('a button in the sheet sends its event', (tester) async {
-    final events = <A2UIActionEvent>[];
-    await pumpSurface(tester, components: _modal(contentIsButton: true), events: events);
+    final surface = await pumpSurface(tester, components: _modal(contentIsButton: true));
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Book'));
     await tester.pumpAndSettle();
 
-    expect(events.last.name, 'book');
+    expect(surface.actions.last.name, 'book');
   });
 
   testWidgets('a button in the sheet opens its link', (tester) async {
-    final opened = <Uri>[];
-    await pumpSurface(
+    final surface = await pumpSurface(
       tester,
-      onOpenLink: opened.add,
       components: [
         {'id': 'root', 'component': 'Modal', 'trigger': 'trigger', 'content': 'menu'},
         {'id': 'trigger', 'component': 'Text', 'text': 'Details'},
@@ -371,7 +348,7 @@ void main() {
     await tester.tap(find.text('Menu'));
     await tester.pumpAndSettle();
 
-    expect(opened, [Uri.parse('https://example.com/menu')]);
+    expect(surface.links, [Uri.parse('https://example.com/menu')]);
   });
 
   testWidgets("a trigger that isn't a button is read with the modal's description", (tester) async {
@@ -402,9 +379,7 @@ const _hours = {'hours': 'Open daily, 9 to 5.'};
 // The modal's surface at the top of a list long enough to scroll it out of
 // view, with the list's controller.
 Future<ScrollController> _pumpInList(WidgetTester tester) async {
-  final processor = A2UIProcessor(catalogs: A2UICatalogs());
-  addTearDown(processor.dispose);
-  processor.apply([createSurface(_modal())]);
+  final surface = await pumpSurface(tester, components: _modal());
   final controller = ScrollController();
   addTearDown(controller.dispose);
   await tester.pumpWidget(
@@ -414,7 +389,7 @@ Future<ScrollController> _pumpInList(WidgetTester tester) async {
         body: ListView(
           controller: controller,
           children: [
-            A2UISurfaceView(surface: processor.surface('s')!),
+            surface.view(),
             const SizedBox(height: 3000),
           ],
         ),

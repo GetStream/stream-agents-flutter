@@ -1,29 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_theme.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_action_event.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
 
 void main() {
   testWidgets('typing writes the text to the data model', (tester) async {
-    final processor = await pumpSurface(tester, components: [_field()]);
+    final surface = await pumpWithSend(tester, [_field(id: 'name')]);
 
     await tester.enterText(find.byType(TextField), 'Ada');
 
-    expect(_surface(processor).read('/name'), 'Ada');
+    expect(await sentDataModel(tester, surface), {'name': 'Ada'});
   });
 
   testWidgets('a field keeps a leading space the person types', (tester) async {
-    final processor = await pumpSurface(tester, components: [_field()]);
+    final surface = await pumpWithSend(tester, [_field(id: 'name')]);
 
     await tester.enterText(find.byType(TextField), ' Ada');
 
-    expect(_surface(processor).read('/name'), ' Ada');
+    expect(await sentDataModel(tester, surface), {'name': ' Ada'});
   });
 
   testWidgets("a field doesn't capitalize what the person types", (tester) async {
@@ -39,16 +35,12 @@ void main() {
   });
 
   testWidgets('a field shows in a surface with no Material around it', (tester) async {
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      createSurface([_field()]),
-    ]);
+    final surface = await pumpSurface(tester, components: [_field()]);
 
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(extensions: [StreamTheme.light()]),
-        home: A2UISurfaceView(surface: processor.surface('s')!),
+        home: surface.view(),
       ),
     );
 
@@ -82,16 +74,11 @@ void main() {
   });
 
   testWidgets('a field whose value is written as text shows it read-only, and is reported', (tester) async {
-    final errors = <A2UIError>[];
-    await pumpSurface(
-      tester,
-      components: [_field(value: 'Fixed')],
-      errors: errors,
-    );
+    final surface = await pumpSurface(tester, components: [_field(value: 'Fixed')]);
 
     expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
     expect(find.text('Fixed'), findsOneWidget);
-    expect(errors.single.code, A2UIErrorCode.validationFailed);
+    expect(surface.errors.single.code, A2UIErrorCode.validationFailed);
   });
 
   testWidgets('a field bound to the data model can be typed in', (tester) async {
@@ -101,37 +88,34 @@ void main() {
   });
 
   testWidgets("a field whose value is written as text doesn't write to the data model", (tester) async {
-    final processor = await pumpSurface(tester, components: [_field(value: 'Fixed')]);
+    final surface = await pumpWithSend(tester, [_field(id: 'name', value: 'Fixed')]);
 
     await tester.enterText(find.byType(TextField), 'Changed');
 
-    expect(_surface(processor).read('/'), isEmpty);
+    expect(await sentDataModel(tester, surface), isEmpty);
   });
 
   testWidgets('a change from elsewhere shows in a field nobody is typing in', (tester) async {
-    final processor = await pumpSurface(tester, components: [_field()], data: {'name': 'Ada'});
+    final surface = await pumpSurface(tester, components: [_field()], data: {'name': 'Ada'});
 
-    _surface(processor).write('/name', 'Grace');
-    await tester.pump();
+    await surface.apply([updateData('/name', 'Grace')]);
 
     expect(find.text('Grace'), findsOneWidget);
   });
 
   testWidgets("a change from elsewhere doesn't replace what the person is typing", (tester) async {
-    final processor = await pumpSurface(tester, components: [_field()]);
+    final surface = await pumpSurface(tester, components: [_field()]);
     await tester.enterText(find.byType(TextField), 'Ad');
 
-    _surface(processor).write('/name', 'Grace');
-    await tester.pump();
+    await surface.apply([updateData('/name', 'Grace')]);
 
     expect(find.text('Ad'), findsOneWidget);
   });
 
   testWidgets('a change from elsewhere shows once the person stops typing', (tester) async {
-    final processor = await pumpSurface(tester, components: [_field()]);
+    final surface = await pumpSurface(tester, components: [_field()]);
     await tester.enterText(find.byType(TextField), 'Ad');
-    _surface(processor).write('/name', 'Grace');
-    await tester.pump();
+    await surface.apply([updateData('/name', 'Grace')]);
 
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
@@ -308,18 +292,17 @@ void main() {
 
     final border = tester.widget<TextField>(find.byType(TextField)).decoration!.enabledBorder! as OutlineInputBorder;
 
-    expect(border.borderSide.color, lightTheme().error);
+    expect(border.borderSide.color, lightColors.accentError);
   });
 
   testWidgets("what a person types into an obscured field is in the form's event, as the agent asked", (tester) async {
-    final events = <A2UIActionEvent>[];
-    await pumpSurface(tester, components: _loginForm, events: events);
+    final surface = await pumpSurface(tester, components: _loginForm);
 
     await tester.enterText(find.byType(TextField).last, 'hunter2');
     await tester.tap(find.text('Log in'));
     await tester.pump();
 
-    expect(events.single.context['password'], 'hunter2');
+    expect((surface.actions.single.payload['context']! as Map<String, Object?>)['password'], 'hunter2');
   });
 
   testWidgets('a field is read by its label, with its placeholder as a hint', (tester) async {
@@ -352,9 +335,9 @@ void main() {
   });
 
   testWidgets("typing into the app's text input through its props' controller writes the value", (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpWithSend(
       tester,
-      components: [_field()],
+      [_field(id: 'name')],
       builders: StreamComponentBuilders(
         textInput: (context, props) => Material(
           child: TextField(controller: props.controller, onChanged: props.onChanged),
@@ -364,14 +347,14 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Ada');
 
-    expect(_surface(processor).read('/name'), 'Ada');
+    expect(await sentDataModel(tester, surface), {'name': 'Ada'});
   });
 
   testWidgets("the app's text input writes the value through its props' onChanged", (tester) async {
     late StreamTextInputProps props;
-    final processor = await pumpSurface(
+    final surface = await pumpWithSend(
       tester,
-      components: [_field()],
+      [_field(id: 'name')],
       builders: StreamComponentBuilders(
         textInput: (context, value) {
           props = value;
@@ -382,7 +365,7 @@ void main() {
 
     props.onChanged!('Ada');
 
-    expect(_surface(processor).read('/name'), 'Ada');
+    expect(await sentDataModel(tester, surface), {'name': 'Ada'});
   });
 
   testWidgets("the app's text input is read-only when the field's value isn't bound", (tester) async {
@@ -526,5 +509,3 @@ Map<String, Object?> _field({
     'accessibility': ?accessibility,
   };
 }
-
-A2UISurface _surface(A2UIProcessor processor) => processor.surface('s')!;

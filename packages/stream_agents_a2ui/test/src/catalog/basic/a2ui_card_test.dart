@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_fill.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
+import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
 import 'a2ui_layout_test_support.dart';
@@ -21,7 +22,7 @@ void main() {
   testWidgets('a card shows the surface color', (tester) async {
     await _pumpCard(tester);
 
-    expect((tester.widget<DecoratedBox>(_card()).decoration as BoxDecoration).color, lightTheme().surface);
+    expect((tester.widget<DecoratedBox>(_card()).decoration as BoxDecoration).color, lightColors.backgroundSurfaceCard);
   });
 
   testWidgets("a card's corners have the corner radius", (tester) async {
@@ -29,7 +30,7 @@ void main() {
 
     expect(
       (tester.widget<DecoratedBox>(_card()).decoration as BoxDecoration).borderRadius,
-      BorderRadius.circular(lightTheme().cornerRadius),
+      BorderRadius.circular(StreamTheme.light().radius.xl.x),
     );
   });
 
@@ -60,8 +61,13 @@ void main() {
   });
 }
 
-// The box a card draws.
-Finder _card() => find.descendant(of: find.byType(A2UIFill), matching: find.byType(DecoratedBox));
+// The box a card draws, on the surface color.
+Finder _card() => find.byWidgetPredicate(
+  (widget) =>
+      widget is DecoratedBox &&
+      widget.decoration is BoxDecoration &&
+      (widget.decoration as BoxDecoration).color == lightColors.backgroundSurfaceCard,
+);
 
 // Shows a root card 300 wide around an icon image `a`.
 Future<void> _pumpCard(WidgetTester tester) async {

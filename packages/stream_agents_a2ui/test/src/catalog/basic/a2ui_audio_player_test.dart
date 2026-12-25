@@ -4,15 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_resolved_theme.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_theme.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_media.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
-import 'package:stream_agents_a2ui/src/localization/a2ui_translations.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
-import 'package:stream_core_flutter/core.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../../a2ui_test_app.dart';
 import 'a2ui_media_fakes.dart';
@@ -25,10 +18,11 @@ void main() {
 
     await _pumpAudio(tester, audio: {'url': _song, 'description': 'Episode 12'});
 
-    // The Stream theme as the surface reads it, with the app's font.
-    final stream = StreamTheme.of(tester.element(find.byType(A2UISurfaceView)));
-    final theme = A2UIResolvedTheme.fromData(const A2UIThemeData(), stream);
-    expect(tester.widget<Text>(find.text('Episode 12')).style, theme.caption.copyWith(color: theme.text));
+    // The app's caption style, with its font.
+    final caption = StreamTheme.of(tester.element(find.byType(AIUIView))).textTheme.metadataDefault;
+    final style = tester.widget<Text>(find.text('Episode 12')).style!;
+    expect(style.color, lightColors.textPrimary);
+    expect(style.copyWith(color: lightColors.textPrimary), caption.copyWith(color: lightColors.textPrimary));
   });
 
   testWidgets('an AudioPlayer keeps its caption to one line', (tester) async {
@@ -112,7 +106,7 @@ void main() {
     await _pumpAudio(tester, audio: {'url': _song});
     await _tapPlay(tester);
 
-    expect(find.byType(A2UISpinner), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
   testWidgets('an AudioPlayer loads its audio from the URL the media function gives', (tester) async {
@@ -133,7 +127,7 @@ void main() {
 
     await _pumpAudio(tester, audio: {'url': 'file:///song.mp3'});
 
-    expect(find.byType(A2UIPlayButton), findsNothing);
+    expect(find.bySemanticsLabel('Play'), findsNothing);
   });
 
   testWidgets('an AudioPlayer whose URL the media function refuses shows a speaker', (tester) async {
@@ -141,17 +135,16 @@ void main() {
 
     await _pumpAudio(tester, audio: {'url': 'file:///song.mp3'});
 
-    expect(tester.widget<A2UIMediaUnavailable>(find.byType(A2UIMediaUnavailable)).icon, Icons.volume_up_rounded);
+    expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
   });
 
   testWidgets('an AudioPlayer reports a URL the media function refuses', (tester) async {
     installFakeAudioPlatform(tester);
-    final errors = <A2UIError>[];
 
-    await _pumpAudio(tester, audio: {'url': 'file:///song.mp3'}, errors: errors);
+    final surface = await _pumpAudio(tester, audio: {'url': 'file:///song.mp3'});
 
     expect(
-      errors.single.message,
+      surface.errors.single.message,
       contains("The Audio URL 'file:///song.mp3' is not loaded: the surface's media URL function refused it."),
     );
   });
@@ -161,7 +154,7 @@ void main() {
 
     await _pumpAudio(tester, audio: {'url': 'song.mp3'});
 
-    expect(find.byType(A2UIMediaUnavailable), findsOneWidget);
+    expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
   });
 
   testWidgets('an AudioPlayer whose URL has no scheme does not call the media function', (tester) async {
@@ -193,7 +186,7 @@ void main() {
 
   testWidgets('an AudioPlayer lets its player go when its URL changes', (tester) async {
     final platform = installFakeAudioPlatform(tester);
-    final processor = await _pumpAudio(
+    final surface = await _pumpAudio(
       tester,
       audio: {
         'url': {'@path': '/song'},
@@ -202,8 +195,7 @@ void main() {
     );
     await _playAndLoad(tester, platform);
 
-    processor.apply([updateData('/song', 'https://example.com/other.mp3')]);
-    await tester.pump();
+    await surface.apply([updateData('/song', 'https://example.com/other.mp3')]);
     await _settle(tester);
 
     expect(platform.disposed, [platform.players.single.id]);
@@ -360,7 +352,7 @@ void main() {
 
     await _pumpAudio(tester, audio: {'url': _song});
 
-    expect(tester.getSize(find.byType(A2UIMediaBox)).height, 80.0);
+    expect(tester.getSize(_box).height, 80.0);
   });
 
   testWidgets('an AudioPlayer is as wide as it is given', (tester) async {
@@ -368,7 +360,7 @@ void main() {
 
     await _pumpAudio(tester, audio: {'url': _song}, width: 300);
 
-    expect(tester.getSize(find.byType(A2UIMediaBox)).width, 300.0);
+    expect(tester.getSize(_box).width, 300.0);
   });
 
   testWidgets('an AudioPlayer in a row that does not limit its width is 240 wide', (tester) async {
@@ -387,7 +379,7 @@ void main() {
       ],
     );
 
-    expect(tester.getSize(find.byType(A2UIMediaBox)).width, 240.0);
+    expect(tester.getSize(_box).width, 240.0);
   });
 
   testWidgets('an AudioPlayer puts its caption in the bottom right corner in right-to-left text', (tester) async {
@@ -395,7 +387,7 @@ void main() {
 
     await _pumpAudio(tester, audio: {'url': _song, 'description': 'Episode 12'}, direction: TextDirection.rtl);
 
-    final box = tester.getRect(find.byType(A2UIMediaBox));
+    final box = tester.getRect(_box);
     final caption = tester.getRect(find.text('Episode 12'));
     expect((right: box.right - caption.right, bottom: box.bottom - caption.bottom), (right: 6.0, bottom: 6.0));
   });
@@ -432,18 +424,18 @@ void main() {
     final platform = installFakeAudioPlatform(tester);
     final shown = ValueNotifier(true);
     addTearDown(shown.dispose);
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      createSurface([
+    final surface = await pumpSurface(
+      tester,
+      components: [
         {'id': 'root', 'component': 'AudioPlayer', 'url': _song},
-      ]),
-    ]);
+      ],
+    );
+
     await tester.pumpWidget(
       ValueListenableBuilder(
         valueListenable: shown,
         builder: (context, isShown, child) => TickerMode(enabled: isShown, child: child!),
-        child: surfaceApp(processor.surface('s')!),
+        child: surfaceApp(surface.view()),
       ),
     );
     await _playAndLoad(tester, platform);
@@ -508,7 +500,7 @@ void main() {
 
     unawaited(
       showModalBottomSheet<void>(
-        context: tester.element(find.byType(A2UIMediaBox)),
+        context: tester.element(_box),
         builder: (context) => const SizedBox(height: 100),
       ),
     );
@@ -520,7 +512,7 @@ void main() {
 
   testWidgets('an AudioPlayer does not play audio that loads after its URL changed', (tester) async {
     final platform = installFakeAudioPlatform(tester);
-    final processor = await _pumpAudio(
+    final surface = await _pumpAudio(
       tester,
       audio: {
         'url': {'@path': '/song'},
@@ -530,8 +522,7 @@ void main() {
     await _tapPlay(tester);
     final player = platform.players.single;
 
-    processor.apply([updateData('/song', 'https://example.com/other.mp3')]);
-    await tester.pump();
+    await surface.apply([updateData('/song', 'https://example.com/other.mp3')]);
     player.finishLoading();
     await _settle(tester);
 
@@ -543,7 +534,7 @@ void main() {
 
   testWidgets('an AudioPlayer does not report a load it interrupted by letting its player go', (tester) async {
     final platform = installFakeAudioPlatform(tester);
-    final processor = await _pumpAudio(
+    final surface = await _pumpAudio(
       tester,
       audio: {
         'url': {'@path': '/song'},
@@ -552,8 +543,7 @@ void main() {
     );
     await _tapPlay(tester);
 
-    processor.apply([updateData('/song', 'https://example.com/other.mp3')]);
-    await tester.pump();
+    await surface.apply([updateData('/song', 'https://example.com/other.mp3')]);
     await _until(tester, () => platform.disposed.isNotEmpty);
     await _settle(tester);
 
@@ -562,7 +552,7 @@ void main() {
 
   testWidgets('an AudioPlayer keeps playing when its surface rebuilds with the same URL', (tester) async {
     final platform = installFakeAudioPlatform(tester);
-    final processor = await _pumpAudio(
+    final surface = await _pumpAudio(
       tester,
       audio: {
         'url': {'@path': '/song'},
@@ -571,8 +561,7 @@ void main() {
     );
     await _playAndLoad(tester, platform);
 
-    processor.apply([updateData('/song', _song)]);
-    await tester.pump();
+    await surface.apply([updateData('/song', _song)]);
     await _settle(tester);
 
     expect(
@@ -583,15 +572,17 @@ void main() {
 }
 
 // The navigator the surface shows in.
-NavigatorState _navigator(WidgetTester tester) => Navigator.of(tester.element(find.byType(A2UIMediaBox)));
+NavigatorState _navigator(WidgetTester tester) => Navigator.of(tester.element(_box));
+
+// The box an AudioPlayer shows in, on the subtle surface.
+final _box = find.byWidgetPredicate((widget) => widget is ColoredBox && widget.color == lightColors.backgroundSurface);
 
 // Shows a surface whose root is an AudioPlayer with the properties [audio].
-Future<A2UIProcessor> _pumpAudio(
+Future<TestSurface> _pumpAudio(
   WidgetTester tester, {
   required Map<String, Object?> audio,
   Map<String, Object?> data = const {},
-  A2UIMediaUrl mediaUrl = a2uiWebMediaUrl,
-  List<A2UIError>? errors,
+  A2UIMediaUrl mediaUrl = A2UIRenderer.webUrl,
   TextDirection direction = TextDirection.ltr,
   double width = 400,
 }) {
@@ -602,7 +593,6 @@ Future<A2UIProcessor> _pumpAudio(
     ],
     data: data,
     mediaUrl: mediaUrl,
-    errors: errors,
     direction: direction,
     width: width,
   );
@@ -610,15 +600,12 @@ Future<A2UIProcessor> _pumpAudio(
 
 // Pumps an AudioPlayer of [_song] under a scope of Dutch translations.
 Future<void> _pumpDutchAudio(WidgetTester tester) async {
-  final processor = A2UIProcessor(catalogs: A2UICatalogs());
-  addTearDown(processor.dispose);
-  processor.apply([
-    createSurface([
+  await pumpSurface(
+    tester,
+    components: [
       {'id': 'root', 'component': 'AudioPlayer', 'url': _song},
-    ]),
-  ]);
-  await tester.pumpWidget(
-    A2UITranslationsScope(translations: const _DutchTranslations(), child: surfaceApp(processor.surface('s')!)),
+    ],
+    translations: const _DutchTranslations(),
   );
 }
 
@@ -647,8 +634,12 @@ Future<void> _playAndLoad(WidgetTester tester, FakeJustAudioPlatform platform) a
   await _until(tester, () => platform.players.last.plays > 0);
 }
 
-// The share of the audio the progress line shows as played.
-double _played(WidgetTester tester) => tester.widget<A2UIMediaProgress>(find.byType(A2UIMediaProgress)).played;
+// The share of the audio the progress line shows as played, in the accent
+// color.
+double _played(WidgetTester tester) {
+  final played = find.byWidgetPredicate((widget) => widget is ColoredBox && widget.color == lightColors.accentPrimary);
+  return tester.getSize(played).width / tester.getSize(_box).width;
+}
 
 // Lets the audio plugin finish what it was asked: part of it runs on the
 // test's clock and part outside it, so both are run in turn.

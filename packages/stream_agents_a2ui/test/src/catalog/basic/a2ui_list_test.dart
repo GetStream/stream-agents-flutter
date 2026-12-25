@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_fill.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_flex.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../../a2ui_test_app.dart';
 import 'a2ui_layout_test_support.dart';
@@ -11,25 +9,25 @@ void main() {
   testWidgets('a vertical list places its children one below the other, 8 apart', (tester) async {
     await _pumpList(tester);
 
-    expect(imageOffset(tester, 'i1', find.byType(A2UIFlex)).dy, 32);
+    expect(imageOffset(tester, 'i1', find.byType(AIUIView)).dy, 32);
   });
 
   testWidgets('a vertical list does not scroll', (tester) async {
     await _pumpList(tester);
 
-    expect(find.descendant(of: find.byType(A2UIFlex), matching: find.byType(Scrollable)), findsNothing);
+    expect(find.descendant(of: find.byType(AIUIView), matching: find.byType(Scrollable)), findsNothing);
   });
 
   testWidgets('a list is vertical without a direction', (tester) async {
     await _pumpList(tester);
 
-    expect(imageOffset(tester, 'i1', find.byType(A2UIFlex)).dx, 0);
+    expect(imageOffset(tester, 'i1', find.byType(AIUIView)).dx, 0);
   });
 
   testWidgets('a horizontal list places its children side by side, 8 apart', (tester) async {
     await _pumpList(tester, direction: 'horizontal');
 
-    expect(imageOffset(tester, 'i1', find.byType(A2UIFlex)).dx, 32);
+    expect(imageOffset(tester, 'i1', find.byType(AIUIView)).dx, 32);
   });
 
   testWidgets('a horizontal list scrolls', (tester) async {
@@ -38,7 +36,7 @@ void main() {
     expect(
       tester
           .widget<SingleChildScrollView>(
-            find.descendant(of: find.byType(A2UISurfaceView), matching: find.byType(SingleChildScrollView)),
+            find.descendant(of: find.byType(AIUIView), matching: find.byType(SingleChildScrollView)),
           )
           .scrollDirection,
       Axis.horizontal,
@@ -68,7 +66,12 @@ void main() {
     );
 
     // The card's padding on both sides, and the image.
-    final card = find.descendant(of: find.byType(A2UIFill), matching: find.byType(DecoratedBox));
+    final card = find.byWidgetPredicate(
+      (widget) =>
+          widget is DecoratedBox &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration as BoxDecoration).color == lightColors.backgroundSurfaceCard,
+    );
     expect(tester.getSize(card).width, 12 + 24 + 12);
   });
 
@@ -119,11 +122,32 @@ void main() {
     });
   }
 
-  testWidgets('align center places a child of a vertical list in the middle', (tester) async {
-    await _pumpList(tester, align: 'center', variants: const ['icon', 'avatar']);
+  testWidgets('align center places a child in the middle of a vertical list as wide as its widest child', (
+    tester,
+  ) async {
+    await pumpSurface(
+      tester,
+      components: [
+        {
+          'id': 'root',
+          'component': 'Column',
+          'children': ['list'],
+          'align': 'start',
+        },
+        {
+          'id': 'list',
+          'component': 'List',
+          'children': ['i0', 'i1'],
+          'align': 'center',
+        },
+        iconImage('i0'),
+        iconImage('i1', variant: 'avatar'),
+      ],
+      width: 300,
+      mediaUrl: (url) => null,
+    );
 
-    // The list is as wide as its widest child, the avatar.
-    expect(imageOffset(tester, 'i0', find.byType(A2UIFlex)).dx, (48 - 24) / 2);
+    expect(imageOffset(tester, 'i0', find.byType(AIUIView)).dx, (48 - 24) / 2);
   });
 
   testWidgets('a vertical divider in a centered horizontal list is as tall as the list', (tester) async {
@@ -183,7 +207,6 @@ Finder _verticalLine() => find.byWidgetPredicate((widget) => widget is SizedBox 
 Future<void> _pumpList(
   WidgetTester tester, {
   String? direction,
-  String? align,
   List<String> variants = const ['icon', 'icon'],
 }) async {
   final images = [
@@ -197,7 +220,6 @@ Future<void> _pumpList(
         'component': 'List',
         'children': [for (final image in images) image['id']],
         'direction': ?direction,
-        'align': ?align,
       },
       ...images,
     ],

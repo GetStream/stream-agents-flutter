@@ -1,10 +1,24 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/library/support/openui_citations.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
+
+import '../../openui_test_reply.dart';
 
 void main() {
-  const sources = {1: 'https://a.dev', 2: 'https://b.dev/x y', 3: 'no-scheme'};
+  const sources =
+      '[{url: "https://a.dev", title: "A", sourceName: "a"}, '
+      '{url: "https://b.dev/x y", title: "B", sourceName: "b"}, '
+      '{url: "no-scheme", title: "C", sourceName: "c"}]';
 
-  group('linkCitations', () {
+  // The Markdown a chat `Card` of [sources] draws for a `TextContent` of
+  // [text].
+  Future<String> markdownOf(WidgetTester tester, String text, {String sources = sources}) async {
+    await pumpReply(tester, 'root = Card([TextContent(${jsonEncode(text)})], $sources)');
+    return tester.widget<AIMarkdownBody>(find.byType(AIMarkdownBody)).data;
+  }
+
+  group('citations in a TextContent', () {
     for (final (name, text, expected) in [
       ('links a [n] that names a source', 'Fact [1].', 'Fact [[1]](https://a.dev).'),
       ('links every [n] in a line', 'A [1] B [1]', 'A [[1]](https://a.dev) B [[1]](https://a.dev)'),
@@ -37,12 +51,12 @@ void main() {
         '```x``` t [[1]](https://a.dev)\n[[1]](https://a.dev)',
       ),
     ]) {
-      test(name, () => expect(linkCitations(text, sources), expected));
+      testWidgets(name, (tester) async => expect(await markdownOf(tester, text), expected));
     }
 
-    test('returns the text as it is without sources or brackets', () {
-      expect(linkCitations('A [1]', const {}), 'A [1]');
-      expect(linkCitations('A', sources), 'A');
+    testWidgets('leaves the text as it is without sources or brackets', (tester) async {
+      expect(await markdownOf(tester, 'A [1]', sources: '[]'), 'A [1]');
+      expect(await markdownOf(tester, 'A'), 'A');
     });
   });
 }

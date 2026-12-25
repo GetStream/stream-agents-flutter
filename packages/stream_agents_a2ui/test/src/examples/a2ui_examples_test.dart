@@ -2,9 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_catalog.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import '../a2ui_test_app.dart';
@@ -25,43 +23,26 @@ void main() {
 
   for (final file in examples) {
     final name = file.uri.pathSegments.last;
-    test('$name builds a root for each of its surfaces', () {
-      final processor = A2UIProcessor(catalogs: A2UICatalogs());
-      addTearDown(processor.dispose);
+    testWidgets('$name shows a root for its surface', (tester) async {
+      await pumpSurface(tester, messages: _encoded(file));
 
-      processor.apply([for (final message in _messages(file)) jsonEncode(message)]);
-
-      expect(processor.surfaceIds, isNotEmpty);
-      expect([
-        for (final surfaceId in processor.surfaceIds) processor.surface(surfaceId)!.root,
-      ], everyElement(isNotNull));
+      expect(find.byType(AIUIEntrance), findsWidgets);
     });
 
     testWidgets('$name shows its surfaces without reporting anything', (tester) async {
-      final errors = <A2UIError>[];
-      final processor = A2UIProcessor(catalogs: A2UICatalogs(), onError: errors.add);
-      addTearDown(processor.dispose);
-
-      processor.apply([for (final message in _messages(file)) jsonEncode(message)]);
-      for (final surfaceId in processor.surfaceIds) {
-        await tester.pumpWidget(surfaceApp(processor.surface(surfaceId)!));
-      }
+      final surface = await pumpSurface(tester, messages: _encoded(file));
       await tester.pump();
 
-      expect(errors, isEmpty);
+      expect(surface.errors, isEmpty);
     });
   }
 
   for (final file in examples.where(_drawsWhole)) {
     final name = file.uri.pathSegments.last;
     testWidgets('$name draws every component', (tester) async {
-      final processor = A2UIProcessor(catalogs: A2UICatalogs());
-      addTearDown(processor.dispose);
+      await pumpSurface(tester, messages: _encoded(file));
 
-      processor.apply([for (final message in _messages(file)) jsonEncode(message)]);
-      await tester.pumpWidget(surfaceApp(processor.surface(processor.surfaceIds.single)!));
-
-      expect(find.byType(AIUIEntrance), findsNWidgets(_shownComponents(processor)));
+      expect(find.byType(AIUIEntrance), findsNWidgets(_shownComponents(file)));
     });
   }
 }
@@ -84,22 +65,85 @@ Set<String> _types(File file) {
 
 bool _drawsWhole(File file) => A2UICatalog.basic.types.toSet().containsAll(_types(file));
 
-// How many components the single surface of [processor] shows: one for each
-// node from its root down.
-int _shownComponents(A2UIProcessor processor) {
-  final root = processor.surface(processor.surfaceIds.single)!.root;
-  if (root == null) return 0;
+List<String> _encoded(File file) => [for (final message in _messages(file)) jsonEncode(message)];
+
+// How many components the single surface of [file] shows: one for each place
+// a component shows from its root down, a template's once for each item of
+// its list.
+int _shownComponents(File file) {
+  final components = <String, Map<String, Object?>>{};
+  Object? data = <String, Object?>{};
+  for (final message in _messages(file).cast<Map<String, Object?>>()) {
+    if (message['createSurface'] case final Map<String, Object?> create) {
+      data = create['dataModel'] ?? <String, Object?>{};
+      for (final component in (create['components'] as List<Object?>? ?? const [])) {
+        components[(component! as Map<String, Object?>)['id']! as String] = component as Map<String, Object?>;
+      }
+    }
+    if (message['updateComponents'] case {'components': final List<Object?> updated}) {
+      for (final component in updated.cast<Map<String, Object?>>()) {
+        components[component['id']! as String] = component;
+      }
+    }
+    if (message['updateDataModel'] case final Map<String, Object?> update) {
+      data = _written(data, _segments(update['path'] as String? ?? '/'), update['value']);
+    }
+  }
+
   var count = 0;
-  void walk(A2UINode node) {
+  void walk(String id) {
+    final component = components[id];
+    if (component == null) return;
     count += 1;
     // A modal's content shows in its sheet, once it is opened.
     for (final name in ['child', 'children', 'trigger']) {
-      node.children(name).forEach(walk);
+      switch (component[name]) {
+        case final String child:
+          walk(child);
+        case final List<Object?> children:
+          children.cast<String>().forEach(walk);
+        case {'componentId': final String template, 'path': final String path}:
+          final items = _read(data, _segments(path));
+          final length = switch (items) {
+            final List<Object?> list => list.length,
+            final Map<String, Object?> map => map.length,
+            _ => 0,
+          };
+          for (var item = 0; item < length; item += 1) {
+            walk(template);
+          }
+      }
     }
     // Only the selected tab, the first, shows its child.
-    if (node.property('tabs') case [{'child': final A2UINode child}, ...]) walk(child);
+    if (component['tabs'] case [{'child': final String child}, ...]) walk(child);
   }
 
-  walk(root);
+  walk('root');
   return count;
+}
+
+List<String> _segments(String path) => path.split('/').where((segment) => segment.isNotEmpty).toList();
+
+Object? _read(Object? model, List<String> segments) {
+  var data = model;
+  for (final segment in segments) {
+    data = switch (data) {
+      final Map<String, Object?> map => map[segment],
+      final List<Object?> list => list.elementAtOrNull(int.tryParse(segment) ?? -1),
+      _ => null,
+    };
+  }
+  return data;
+}
+
+Object? _written(Object? data, List<String> segments, Object? value) {
+  if (segments.isEmpty) return value;
+  final [segment, ...rest] = segments;
+  if (data case final List<Object?> list) {
+    final index = int.parse(segment);
+    return [...list.take(index), _written(list.elementAtOrNull(index), rest, value), ...list.skip(index + 1)];
+  }
+  final map = {...?(data as Map<String, Object?>?)};
+  map[segment] = _written(map[segment], rest, value);
+  return map;
 }

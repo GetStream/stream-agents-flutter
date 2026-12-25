@@ -1,49 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
 
 void main() {
   testWidgets('tapping an option of a single choice picks it', (tester) async {
-    final processor = await pumpSurface(tester, components: [_picker()], data: _relaxed);
+    final surface = await pumpWithSend(tester, [_picker(id: 'pace')], data: _relaxed);
 
     await tester.tap(find.text('Packed'));
     await tester.pump();
 
-    expect(_picked(processor), ['packed']);
+    expect(await _picked(tester, surface), ['packed']);
   });
 
   testWidgets('tapping the picked option of a single choice keeps it picked', (tester) async {
-    final processor = await pumpSurface(tester, components: [_picker()], data: _relaxed);
+    final surface = await pumpWithSend(tester, [_picker(id: 'pace')], data: _relaxed);
 
     await tester.tap(find.text('Relaxed'));
     await tester.pump();
 
-    expect(_picked(processor), ['relaxed']);
+    expect(await _picked(tester, surface), ['relaxed']);
   });
 
   testWidgets('tapping an option of a multiple choice adds it', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpWithSend(
       tester,
-      components: [_picker(variant: 'multipleSelection')],
+      [_picker(id: 'pace', variant: 'multipleSelection')],
       data: _relaxed,
     );
 
     await tester.tap(find.text('Packed'));
     await tester.pump();
 
-    expect(_picked(processor), ['relaxed', 'packed']);
+    expect(await _picked(tester, surface), ['relaxed', 'packed']);
   });
 
   testWidgets("tapping an option of a multiple choice leaves out a pick that isn't among the options", (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpWithSend(
       tester,
-      components: [_picker(variant: 'multipleSelection')],
+      [_picker(id: 'pace', variant: 'multipleSelection')],
       data: {
         'pace': ['relaxed', 'gone'],
       },
@@ -52,40 +50,35 @@ void main() {
     await tester.tap(find.text('Packed'));
     await tester.pump();
 
-    expect(_picked(processor), ['relaxed', 'packed']);
+    expect(await _picked(tester, surface), ['relaxed', 'packed']);
   });
 
   testWidgets('a picker whose value is written as a list picks nothing, and is reported', (tester) async {
-    final errors = <A2UIError>[];
-    final processor = await pumpSurface(
-      tester,
-      components: [
-        {
-          ..._picker(),
-          'value': ['relaxed'],
-        },
-      ],
-      errors: errors,
-    );
+    final surface = await pumpWithSend(tester, [
+      {
+        ..._picker(id: 'pace'),
+        'value': ['relaxed'],
+      },
+    ]);
 
     await tester.tap(find.text('Packed'));
     await tester.pump();
 
-    expect(processor.surface('s')!.read('/'), isEmpty);
-    expect(errors.single.code, A2UIErrorCode.validationFailed);
+    expect(await sentDataModel(tester, surface), isEmpty);
+    expect(surface.errors.single.code, A2UIErrorCode.validationFailed);
   });
 
   testWidgets('tapping a picked option of a multiple choice removes it', (tester) async {
-    final processor = await pumpSurface(
+    final surface = await pumpWithSend(
       tester,
-      components: [_picker(variant: 'multipleSelection')],
+      [_picker(id: 'pace', variant: 'multipleSelection')],
       data: _relaxed,
     );
 
     await tester.tap(find.text('Relaxed'));
     await tester.pump();
 
-    expect(_picked(processor), isEmpty);
+    expect(await _picked(tester, surface), isEmpty);
   });
 
   testWidgets('a single choice shows its options with radio buttons', (tester) async {
@@ -121,16 +114,16 @@ void main() {
   testWidgets('a multiple choice draws its boxes under Material 3 in a Material 2 app with no Material', (
     tester,
   ) async {
-    final processor = A2UIProcessor(catalogs: A2UICatalogs());
-    addTearDown(processor.dispose);
-    processor.apply([
-      createSurface([_picker(variant: 'multipleSelection')], data: _relaxed),
-    ]);
+    final surface = await pumpSurface(
+      tester,
+      components: [_picker(variant: 'multipleSelection')],
+      data: _relaxed,
+    );
 
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(useMaterial3: false, extensions: [StreamTheme.light()]),
-        home: A2UISurfaceView(surface: processor.surface('s')!),
+        home: surface.view(),
       ),
     );
 
@@ -193,7 +186,7 @@ void main() {
       data: _relaxed,
     );
 
-    expect(tester.widget<Text>(find.text('Relaxed')).style?.color, lightTheme().accent);
+    expect(tester.widget<Text>(find.text('Relaxed')).style?.color, lightColors.accentPrimary);
   });
 
   testWidgets('a picker shows its label', (tester) async {
@@ -403,4 +396,6 @@ Map<String, Object?> _picker({
   };
 }
 
-Object? _picked(A2UIProcessor processor) => processor.surface('s')!.read('/pace');
+// The options the surface sends as picked.
+Future<Object?> _picked(WidgetTester tester, TestSurface surface) async =>
+    (await sentDataModel(tester, surface))['pace'];

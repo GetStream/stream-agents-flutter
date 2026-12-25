@@ -1,53 +1,52 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
-import 'a2ui_test_surfaces.dart';
+import '../a2ui_test_app.dart';
 
-// A number field writes the text the person typed, so the functions that read
-// a number read a string holding one as that number.
+// The functions that read a number. A number field writes the text the person
+// typed, so they read a string holding one as that number.
 void main() {
-  test('numeric passes a string holding a number in range', () {
-    final field = _guests('5');
+  testWidgets('numeric passes a string holding a number in range', (tester) async {
+    await _pumpGuests(tester, '5');
 
-    expect(field.failingChecks, isEmpty);
+    expect(find.text(_message), findsNothing);
   });
 
-  test('numeric fails a string holding a number out of range', () {
-    final field = _guests('50');
+  testWidgets('numeric fails a string holding a number out of range', (tester) async {
+    await _pumpGuests(tester, '50');
 
-    expect(field.failingChecks.single.message, 'Between 1 and 10 guests.');
+    expect(find.text(_message), findsOneWidget);
   });
 
-  test("numeric fails a string that isn't a number with the check's message", () {
-    final field = _guests('many');
+  testWidgets("numeric fails a string that isn't a number with the check's message", (tester) async {
+    await _pumpGuests(tester, 'many');
 
-    expect(field.failingChecks.single.message, 'Between 1 and 10 guests.');
+    expect(find.text(_message), findsOneWidget);
   });
 
-  test("numeric reports no problem for a string that isn't a number", () async {
-    final errors = <A2UIError>[];
-    _guests('many', errors: errors);
-    await pumpEventQueue();
+  testWidgets("numeric reports no problem for a string that isn't a number", (tester) async {
+    final surface = await _pumpGuests(tester, 'many');
 
-    expect(errors, isEmpty);
+    expect(surface.errors, isEmpty);
   });
 
-  test('numeric fails an empty string, though 0 is in range', () {
-    final field = _guests('', min: 0);
+  testWidgets('numeric fails an empty string, though 0 is in range', (tester) async {
+    await _pumpGuests(tester, '', min: 0);
 
-    expect(field.failingChecks.single.message, 'Between 1 and 10 guests.');
+    expect(find.text(_message), findsOneWidget);
   });
 
-  test("numeric fails a string holding a number that isn't finite", () {
-    final field = _guests('Infinity', max: null);
+  testWidgets("numeric fails a string holding a number that isn't finite", (tester) async {
+    await _pumpGuests(tester, 'Infinity', max: null);
 
-    expect(field.failingChecks.single.message, 'Between 1 and 10 guests.');
+    expect(find.text(_message), findsOneWidget);
   });
 
-  test("formatNumber reports a string that isn't a number", () async {
-    final errors = <A2UIError>[];
-    final text = _text(
+  testWidgets("formatNumber reports a string that isn't a number, and shows nothing for it", (tester) async {
+    final surface = await _pumpText(
+      tester,
       {
         '@call': 'formatNumber',
         'args': {
@@ -55,16 +54,15 @@ void main() {
         },
       },
       data: {'amount': 'many'},
-      errors: errors,
     );
-    await pumpEventQueue();
 
-    expect(text.property('text'), isNull);
-    expect(errors.single.code, A2UIErrorCode.expressionError);
+    expect(find.text('many'), findsNothing);
+    expect(surface.errors.single.code, A2UIErrorCode.expressionError);
   });
 
-  test('formatNumber formats a string holding a number', () {
-    final text = _text(
+  testWidgets('formatNumber formats a string holding a number', (tester) async {
+    await _pumpText(
+      tester,
       {
         '@call': 'formatNumber',
         'args': {
@@ -75,11 +73,27 @@ void main() {
       data: {'amount': '1234.5'},
     );
 
-    expect(text.property('text'), '1,234.5');
+    expect(find.text('1,234.5'), findsOneWidget);
   });
 
-  test('formatCurrency formats a string holding a number', () {
-    final text = _text(
+  testWidgets("formatNumber uses the app's locale", (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('de', 'DE');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+
+    await _pumpText(tester, _price, data: {'price': 1234.5});
+
+    expect(find.text('1.234,5'), findsOneWidget);
+  });
+
+  testWidgets('formatNumber uses en-US by default', (tester) async {
+    await _pumpText(tester, _price, data: {'price': 1234.5});
+
+    expect(find.text('1,234.5'), findsOneWidget);
+  });
+
+  testWidgets('formatCurrency formats a string holding a number', (tester) async {
+    await _pumpText(
+      tester,
       {
         '@call': 'formatCurrency',
         'args': {
@@ -90,21 +104,33 @@ void main() {
       data: {'amount': '12'},
     );
 
-    expect(text.property('text'), '€12.00');
+    expect(find.text('€12.00'), findsOneWidget);
   });
 }
 
-A2UINode _guests(String guests, {List<A2UIError>? errors, int min = 1, int? max = 10}) {
-  return planSurface(
-    errors: errors,
+const _price = {
+  '@call': 'formatNumber',
+  'args': {
+    'value': {'@path': '/price'},
+    'decimals': 1,
+  },
+};
+
+const _message = 'Between 1 and 10 guests.';
+
+// A `Book` button whose check reads [guests] as a number from [min] to [max].
+Future<TestSurface> _pumpGuests(WidgetTester tester, String guests, {int min = 1, int? max = 10}) {
+  return pumpSurface(
+    tester,
     data: {'guests': guests},
     components: [
       {
         'id': 'root',
-        'component': 'TextField',
-        'label': 'Guests',
-        'variant': 'number',
-        'value': {'@path': '/guests'},
+        'component': 'Button',
+        'child': 'label',
+        'action': {
+          'event': {'name': 'book'},
+        },
         'checks': [
           {
             'condition': {
@@ -115,20 +141,22 @@ A2UINode _guests(String guests, {List<A2UIError>? errors, int min = 1, int? max 
                 'max': ?max,
               },
             },
-            'message': 'Between 1 and 10 guests.',
+            'message': _message,
           },
         ],
       },
+      {'id': 'label', 'component': 'Text', 'text': 'Book'},
     ],
-  ).root!;
+  );
 }
 
-A2UINode _text(Map<String, Object?> text, {required Map<String, Object?> data, List<A2UIError>? errors}) {
-  return planSurface(
-    errors: errors,
+Future<TestSurface> _pumpText(WidgetTester tester, Map<String, Object?> text, {required Map<String, Object?> data}) {
+  return pumpSurface(
+    tester,
     data: data,
-    components: [
-      {'id': 'root', 'component': 'Text', 'text': text},
-    ],
-  ).root!;
+    components: inColumn([
+      {'id': 'amount', 'component': 'Text', 'text': text},
+      {'id': 'after', 'component': 'Text', 'text': 'After'},
+    ]),
+  );
 }
