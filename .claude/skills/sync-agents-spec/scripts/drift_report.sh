@@ -20,13 +20,19 @@ fi
 # Lines only in the old or only in the new version of a file, after a filter has read both.
 breaking=
 changed() {
-  local title="$1" file="$2" filter="$3" out
-  # A filter that reads nothing would report no change, so it is an error.
-  if [ -z "$("$filter" < "$file" || true)" ]; then
+  local title="$1" file="$2" filter="$3" old new out
+  old="$(git show "$base:$file" | "$filter" | sort -u || true)"
+  new="$("$filter" < "$file" | sort -u || true)"
+  # A filter that reads nothing on one side would hide what was removed, so it is an error.
+  if [ -z "$new" ]; then
     echo "$title: found none in $file, whose layout must have changed. Fix '$filter' in $0." >&2
     exit 1
   fi
-  out="$(diff <(git show "$base:$file" | "$filter" | sort -u) <("$filter" < "$file" | sort -u) |
+  if [ -z "$old" ]; then
+    echo "$title: found none in $file at $base, whose layout must have been another. Make '$filter' in $0 read both." >&2
+    exit 1
+  fi
+  out="$(diff <(echo "$old") <(echo "$new") |
     sed -n 's/^</  removed/p; s/^>/  added  /p' || true)"
   echo
   echo "$title:"

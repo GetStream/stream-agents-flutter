@@ -74,7 +74,8 @@ Never edit a copy by hand: `melos run check:spec` fails on one that isn't the bl
 `drift_report.sh` compares with `HEAD`, or with the ref given after the clone, such as `origin/main` once the sync
 is committed. It lists the frames, commands, operations and fields that came or went, the Agents commits behind
 them, and the notes Agents keeps for its SDKs. It ends with a warning when something was removed, other than an
-enum value, which `router_names_test.dart` reports.
+enum value, which `router_names_test.dart` reports, or a query parameter of `watchSession`, which only the
+`spec/openapi.yaml` diff below shows.
 
 Then read, in this order, with `<base>` the ref the report compared with:
 
@@ -134,7 +135,7 @@ Do what the sync needs, and nothing more.
 | Drift | Change |
 | --- | --- |
 | New frame | a constant on `AgentEventKind`, with its fields in the doc, and its entry in the list in `router_names_test.dart` |
-| New enum value | a constant on its open type, and its entry in `router_names_test.dart` |
+| New enum value | a constant on its open type, or a value of its enum, and its entry in `router_names_test.dart` |
 | Frame no longer sent | raise it (step 5). Keep the constant and its entry in the list: older routers still send it |
 | Enum value no longer in the spec | raise it (step 5). Keep the constant, as older routers still send it, and take its entry out of `cases` in `router_names_test.dart`, which lists what the spec has now |
 | Field added to a type the SDK reads | nothing, unless a public type should carry it |
