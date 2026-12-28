@@ -72,9 +72,6 @@ abstract class VoiceTranslations {
   /// What starts a call.
   String get talk;
 
-  /// What closes the voice view.
-  String get close;
-
   /// What mutes the microphone.
   String get mute;
 
@@ -192,9 +189,6 @@ class DefaultVoiceTranslations extends VoiceTranslations {
 
   @override
   String get talk => 'Talk';
-
-  @override
-  String get close => 'Close';
 
   @override
   String get mute => 'Mute';

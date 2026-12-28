@@ -139,7 +139,7 @@ class VoiceControls extends StatelessWidget {
           if (onClose case final closeCallback?)
             VoiceControlButton(
               icon: icons.xmark,
-              tooltip: translations.close,
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
               backgroundColor: defaultBg,
               foregroundColor: defaultFg,
               onPressed: closeCallback,
