@@ -192,10 +192,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   the renderers of `stream_agents_a2ui` and `stream_agents_openui`, and send what the person does
   in it back with `AgentSessionController.createResponse(action.label, uiAction: action.json)`.
   `AgentSessionView`, `MessageList` and `AssistantMessageItem` take one as `ui:`.
-- `AIToolCallPart.timeout`: how long the router waits for a call of the app's own tool before it
-  fails it, when the app set it, on `AgentSessionController.activeToolCalls`.
-- `AIToolCallPart.isAskedAloud`: whether the agent asked a tool's question out loud on a voice
-  call.
+- `AIToolCallPart.timeout`: how long the router waits for a call of the app's own tool, when the app
+  set a limit.
+- `AIToolCallPart.isAskedAloud`: whether the agent asked a tool's question out loud on a voice call.
 - `AIUIAction.customData`: the action under `ai_ui_action`, for a chat that carries it on the
   person's message.
 - `AIUIComponent` and `AIUIComponentDefinition`: the app's own components the agent places, with
@@ -260,12 +259,12 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
-- `ToolCallsPanel` and `AIToolCallView` say when a tool call waits for the person, "Waiting for you"
-  or "Waiting for you to sign in", rather than show a time that counts up. For a tool of the app's
-  own with an `AgentTool.timeout` or a `SessionOptions.toolTimeout`, the chat counts down the seconds
-  left.
-- A reply shows a waiting tool call's row over the card that asks the person, unless
-  `showToolCalls` is `false`, rather than the card alone.
+- `ToolCallsPanel` and `AIToolCallView` show "Waiting for you" on a tool call that needs the person's
+  answer, or "Waiting for you to sign in", rather than a running timer.
+- `ToolCallsPanel` and `AIToolCallView` count down the seconds left to answer when the app set an
+  `AgentTool.timeout` or a `SessionOptions.toolTimeout`.
+- A reply shows a tool call's row above its approval or sign-in card, rather than the card alone.
+  `showToolCalls: false` hides the row.
 - `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded.
