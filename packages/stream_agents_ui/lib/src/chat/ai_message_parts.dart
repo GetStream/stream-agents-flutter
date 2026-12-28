@@ -620,19 +620,23 @@ final class AIToolAuthorization {
 /// When the router stops waiting for a tool call, for a countdown such as "25s left".
 @immutable
 final class AIToolCallDeadline {
-  /// Creates an [AIToolCallDeadline] at [date].
-  const AIToolCallDeadline(this.date);
+  /// Creates the deadline of a call that began at [startedAt] and may take [timeout].
+  AIToolCallDeadline({required DateTime startedAt, required Duration timeout})
+    : date = startedAt.add(timeout);
 
   /// When the router fails the call unless it was answered.
   final DateTime date;
 
   /// The whole seconds left at [now], rounded up so that the last one is 1, or `null` once none are
-  /// left.
+  /// left. Also `null` while more is left than the longest timeout the router can be sent, which is
+  /// no time to count down.
   int? secondsLeftAt(DateTime now) {
     final left = date.difference(now);
-    if (left <= Duration.zero) return null;
+    if (left <= Duration.zero || left > _longest) return null;
     return (left.inMicroseconds / Duration.microsecondsPerSecond).ceil();
   }
+
+  static const _longest = Duration(milliseconds: 0x7FFFFFFF);
 
   @override
   bool operator ==(Object other) =>
@@ -788,12 +792,9 @@ final class AIToolCallPart {
   AIToolCallDeadline? get deadline {
     final (startedAt, timeout) = (this.startedAt, this.timeout);
     if (!status.requiresUserAction || startedAt == null || timeout == null) return null;
-    if (timeout <= Duration.zero || timeout > _longestTimeout) return null;
-    return AIToolCallDeadline(startedAt.add(timeout));
+    if (timeout <= Duration.zero) return null;
+    return AIToolCallDeadline(startedAt: startedAt, timeout: timeout);
   }
-
-  // The longest timeout the router can be sent: a longer one has no time to count down.
-  static const _longestTimeout = Duration(milliseconds: 0x7FFFFFFF);
 
   /// Whether the user declined the call or its authorization.
   bool get isDeclined =>

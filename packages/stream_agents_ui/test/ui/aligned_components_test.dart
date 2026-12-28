@@ -103,6 +103,8 @@ void main() {
       await pump(location.copyWith(timeout: timeout));
       expect(find.text('Waiting for approval'), findsOneWidget, reason: '$timeout');
     }
+    final long = location.copyWith(timeout: const Duration(days: 30)).deadline;
+    expect(long?.date, start.add(const Duration(days: 30)));
 
     final signIn = AIToolCallPart(
       id: '2',
