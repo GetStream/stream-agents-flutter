@@ -368,6 +368,43 @@ void main() {
       },
     );
 
+    test("a tool's question the agent asks on the call is asked aloud until it is answered, and a "
+        "connector's is not", () async {
+      final chat = await agents.chat(
+        tools: [
+          AgentTool(
+            name: 'add_reminder',
+            description: 'Add a reminder',
+            approval: const ToolApproval('Add this reminder?'),
+            run: (_) => 'added',
+          ),
+        ],
+      );
+      addTearDown(chat.close);
+      final controller = VoiceController.attached(openSession: () async => chat);
+      addTearDown(controller.dispose);
+      await controller.start();
+
+      Map<String, Object?> call(String id, String tool, String type, String status) => {
+        'type': 'tool_call.$type',
+        'turn_id': 't1',
+        'tool_call_id': id,
+        'tool': tool,
+        'status': status,
+        'progress': status == 'waiting' ? 'Add this reminder?' : '',
+      };
+      router.latestSocket
+        ..send({'type': 'responding', 'turn_id': 't1'})
+        ..send(call('c1', 'add_reminder', 'started', 'waiting'))
+        ..send(call('c2', 'create_issue', 'started', 'waiting'));
+      await waitUntil(() => controller.toolCalls.value.length == 2);
+      expect(controller.toolCalls.value.map((call) => call.isAskedAloud), [true, false]);
+
+      router.latestSocket.send(call('c1', 'add_reminder', 'progress', 'in_progress'));
+      await waitUntil(() => controller.toolCalls.value.first.status == AIToolCallStatus.running);
+      expect(controller.toolCalls.value.first.isAskedAloud, isFalse);
+    });
+
     test(
       'VoiceController.preview updates state and approvals interactively with zero network I/O',
       () async {

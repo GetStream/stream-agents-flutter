@@ -192,6 +192,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   the renderers of `stream_agents_a2ui` and `stream_agents_openui`, and send what the person does
   in it back with `AgentSessionController.createResponse(action.label, uiAction: action.json)`.
   `AgentSessionView`, `MessageList` and `AssistantMessageItem` take one as `ui:`.
+- `AIToolCallPart.isAskedAloud`: whether the agent asked a tool's question out loud on a voice
+  call.
 - `AIUIAction.customData`: the action under `ai_ui_action`, for a chat that carries it on the
   person's message.
 - `AIUIComponent` and `AIUIComponentDefinition`: the app's own components the agent places, with

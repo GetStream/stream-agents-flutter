@@ -136,6 +136,18 @@ void main() {
           approval: const ToolApproval('Where is it?'),
         ),
       );
+      final askingAloud = VoiceController.preview(
+        isJoined: true,
+        toolCalls: const [
+          AIToolCallPart(
+            id: 'c1',
+            name: 'get_location',
+            displayTitle: 'Where is it?',
+            status: AIToolCallStatus.awaitingApproval,
+            isAskedAloud: true,
+          ),
+        ],
+      );
       final ready = VoiceController.preview(
         isJoined: true,
         callStartedAt: DateTime.now(),
@@ -170,6 +182,7 @@ void main() {
         working,
         muted,
         asking,
+        askingAloud,
         ready,
         thinking,
         quiet,
@@ -271,6 +284,7 @@ void main() {
         'turnCameraOff',
         'openChat',
         'dontAllow',
+        'sayYesOrNo',
         'hangUp',
         'voiceSynthesisFailed',
         'connecting',

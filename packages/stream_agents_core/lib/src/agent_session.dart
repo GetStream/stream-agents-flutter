@@ -245,6 +245,10 @@ final class AgentSession {
   /// first.
   LiveValue<List<ToolApprovalRequest>> get approvals => _approvals;
 
+  /// Whether this session has a tool [name] that asks first.
+  @internal
+  bool asksFirst(String name) => _tools[name]?.approval != null;
+
   /// The conversation as [TurnMessage]s, updated whenever [conversation], [approvals] or
   /// [isConnected] changes.
   LiveValue<List<TurnMessage>> get turnMessagesLive {

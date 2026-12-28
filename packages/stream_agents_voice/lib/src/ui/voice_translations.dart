@@ -126,6 +126,9 @@ abstract class VoiceTranslations {
   /// What does not let a tool run, when its question doesn't say it in its own words.
   String get dontAllow;
 
+  /// What shows under a tool's question that the agent asked aloud, for the person to answer.
+  String get sayYesOrNo;
+
   /// What the camera's own preview reads as.
   String get cameraPreview;
 
@@ -245,6 +248,9 @@ class DefaultVoiceTranslations extends VoiceTranslations {
 
   @override
   String get dontAllow => "Don't Allow";
+
+  @override
+  String get sayYesOrNo => 'Say yes or no';
 
   @override
   String get cameraPreview => 'Camera preview';

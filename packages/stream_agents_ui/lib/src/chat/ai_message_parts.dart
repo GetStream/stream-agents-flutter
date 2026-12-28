@@ -631,6 +631,7 @@ final class AIToolCallPart {
     this.approval,
     this.authorization,
     this.hasPayloadId = true,
+    this.isAskedAloud = false,
   }) : assert(durationMs == null || durationMs >= 0, 'durationMs must not be negative');
 
   /// Reads an `ai_tool_call` payload leniently without throwing on missing or wrong-typed fields.
@@ -697,6 +698,10 @@ final class AIToolCallPart {
   /// Authorization details when the call requires connector sign-in.
   final AIToolAuthorization? authorization;
 
+  /// Whether the agent asked the call's question out loud, on a voice call, and the person answers
+  /// it by voice: no card or button does.
+  final bool isAskedAloud;
+
   /// [durationMs] as a [Duration].
   Duration? get duration => durationMs == null ? null : Duration(milliseconds: durationMs!);
 
@@ -718,8 +723,8 @@ final class AIToolCallPart {
     return progress == null || progress.isEmpty ? null : progress;
   }
 
-  /// Whether the call is still under way, so its timer goes on: running, waiting for the person,
-  /// or in a status this SDK does not know.
+  /// Whether the call is still under way: running, waiting for the person, or in a status this SDK
+  /// does not know.
   bool get isRunning => !_finished.contains(status);
 
   /// Computes the elapsed duration at [now].
@@ -890,6 +895,7 @@ final class AIToolCallPart {
     AIToolApproval? approval,
     AIToolAuthorization? authorization,
     bool? hasPayloadId,
+    bool? isAskedAloud,
   }) => AIToolCallPart(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -903,6 +909,7 @@ final class AIToolCallPart {
     approval: approval ?? this.approval,
     authorization: authorization ?? this.authorization,
     hasPayloadId: hasPayloadId ?? this.hasPayloadId,
+    isAskedAloud: isAskedAloud ?? this.isAskedAloud,
   );
 
   @override
@@ -920,7 +927,8 @@ final class AIToolCallPart {
           other.durationMs == durationMs &&
           other.startedAt == startedAt &&
           other.approval == approval &&
-          other.authorization == authorization;
+          other.authorization == authorization &&
+          other.isAskedAloud == isAskedAloud;
 
   @override
   int get hashCode => Object.hash(
@@ -936,6 +944,7 @@ final class AIToolCallPart {
     startedAt,
     approval,
     authorization,
+    isAskedAloud,
   );
 
   @override

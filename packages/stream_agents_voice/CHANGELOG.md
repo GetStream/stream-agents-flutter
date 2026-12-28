@@ -69,7 +69,8 @@
 - Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
   `SessionOptions.tools`.
 - `VoiceView(ui:)`: an `AIUIHost` draws the interactive UI of the agent's latest turn on a call.
-- `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call.
+- `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call. A tool's question
+  that the agent asks aloud says "Say yes or no" (`AIToolCallPart.isAskedAloud`).
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.
 - `VoicePresence.isOver`: whether the call is over for this device.

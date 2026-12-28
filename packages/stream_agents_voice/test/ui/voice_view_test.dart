@@ -261,6 +261,35 @@ void main() {
       },
     );
 
+    testWidgets('a question asked aloud says to answer it, with no timer', (tester) async {
+      final voice = VoiceController.preview(
+        isJoined: true,
+        toolCalls: [
+          AIToolCallPart(
+            id: 'c1',
+            name: 'add_reminder',
+            displayTitle: 'Adding a reminder',
+            progress: 'Add this reminder?',
+            status: AIToolCallStatus.awaitingApproval,
+            startedAt: DateTime.now(),
+            isAskedAloud: true,
+          ),
+        ],
+      );
+      addTearDown(voice.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: VoiceView(voice: voice)),
+        ),
+      );
+
+      final texts = tester.widgetList<Text>(
+        find.descendant(of: find.byType(VoiceToolCalls), matching: find.byType(Text)),
+      );
+      expect(texts.map((text) => text.data), ['Add this reminder?', 'Say yes or no']);
+    });
+
     testWidgets("shows the answer's tool calls, through toolCallsBuilder when given, even with "
         "the chat's tool calls hidden", (tester) async {
       final voice = VoiceController.preview(
