@@ -418,6 +418,16 @@ void main() {
       final working = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
         status: AIConversationStatus.submitted,
+        activeToolCalls: [
+          AIToolCallPart(
+            id: 't5',
+            name: 'get_location',
+            displayTitle: 'Send money',
+            status: AIToolCallStatus.awaitingApproval,
+            startedAt: DateTime.now(),
+            timeout: const Duration(minutes: 5),
+          ),
+        ],
         activity: const AIAgentActivity(
           state: AIAgentActivityState.checkingExternalSources,
           skills: ['web_search'],
@@ -557,6 +567,7 @@ void main() {
         'thoughtFor',
         'toolCallDuration',
         'toolWaitingForYou',
+        'toolSecondsLeft',
         'toolAwaitingSignIn',
         'allow',
         'signInExpired',

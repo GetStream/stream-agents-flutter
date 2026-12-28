@@ -695,6 +695,9 @@ final class AIToolCallPart {
 
   /// How long the router waits for the call, from [startedAt], before it fails it, when the app
   /// set it: the tool's [AgentTool.timeout] or the session's [SessionOptions.toolTimeout].
+  ///
+  /// Null in a call of `AIMessage.parts`, for a tool this device does not answer, such as a
+  /// connector's, and on a voice call, where the time starts once the person said yes.
   final Duration? timeout;
 
   /// Approval details when the call asks the user first.
@@ -704,7 +707,7 @@ final class AIToolCallPart {
   final AIToolAuthorization? authorization;
 
   /// Whether the agent asked the call's question out loud, on a voice call, and the person answers
-  /// it by voice: no card or button does.
+  /// it by voice: no card or button does. Set on the calls of `VoiceController.toolCalls`.
   final bool isAskedAloud;
 
   /// [durationMs] as a [Duration].

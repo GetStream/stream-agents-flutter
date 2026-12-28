@@ -192,8 +192,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   the renderers of `stream_agents_a2ui` and `stream_agents_openui`, and send what the person does
   in it back with `AgentSessionController.createResponse(action.label, uiAction: action.json)`.
   `AgentSessionView`, `MessageList` and `AssistantMessageItem` take one as `ui:`.
-- `AIToolCallPart.timeout`: how long the router waits for a tool call before it fails it, when the
-  app set it.
+- `AIToolCallPart.timeout`: how long the router waits for a call of the app's own tool before it
+  fails it, when the app set it, on `AgentSessionController.activeToolCalls`.
 - `AIToolCallPart.isAskedAloud`: whether the agent asked a tool's question out loud on a voice
   call.
 - `AIUIAction.customData`: the action under `ai_ui_action`, for a chat that carries it on the
@@ -261,8 +261,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 🔄 Changed
 
 - `ToolCallsPanel` and `AIToolCallView` say when a tool call waits for the person, "Waiting for you"
-  or "Waiting for you to sign in", rather than show a time that counts up. With an
-  `AgentTool.timeout` or a `SessionOptions.toolTimeout`, they count down the seconds left.
+  or "Waiting for you to sign in", rather than show a time that counts up. For a tool of the app's
+  own with an `AgentTool.timeout` or a `SessionOptions.toolTimeout`, the chat counts down the seconds
+  left.
 - A reply shows a waiting tool call's row over the card that asks the person, unless
   `showToolCalls` is `false`, rather than the card alone.
 - `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component

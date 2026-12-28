@@ -9,8 +9,8 @@ import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'ai_tool_call_view.dart';
 import 'ai_translations.dart';
 
-/// Inherited scope controlling whether descendant [ToolCallsPanel] and non-approval
-/// [AIToolCallView] widgets are visible.
+/// Inherited scope controlling whether descendant [ToolCallsPanel] and [AIToolCallView] widgets
+/// are visible. The cards that ask the person show either way.
 ///
 /// Defaults to `true` when no [ShowToolCalls] ancestor is present.
 class ShowToolCalls extends InheritedWidget {

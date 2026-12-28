@@ -241,7 +241,8 @@ void main() {
       expect(find.text('Connect Linear for mallory'), findsNothing);
       expect(find.text('Allow'), findsOneWidget);
 
-      // A row over each card says that the call waits, unless the rows are hidden.
+      // A row says that each call waits, over its card, and also with no card to answer it. The rows
+      // can be hidden, the cards not.
       expect(find.text('Waiting for you'), findsNWidgets(2));
       expect(find.text('Waiting for you to sign in'), findsNWidgets(2));
       expect(
@@ -258,6 +259,58 @@ void main() {
       expect(find.text('Send money for agent?'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets("a reply's call that asks counts down to its tool's limit", (tester) async {
+      late FakeTestRouter router;
+      late StreamAgents agents;
+      late AgentSessionController controller;
+      await tester.runAsync(() async {
+        router = await FakeTestRouter.start();
+        agents = StreamAgents(url: router.url, customerId: 'acme')
+          ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+        controller = AgentSessionController(
+          agents: agents,
+          tools: [
+            AgentTool(
+              name: 'add_reminder',
+              description: 'Add a reminder',
+              approval: const ToolApproval('Add this reminder?'),
+              timeout: const Duration(minutes: 5),
+              run: (_) => 'added',
+            ),
+          ],
+        );
+        await controller.open();
+        router.latestSocket
+          ..send({'type': 'responding', 'turn_id': 't1'})
+          ..send({
+            'type': 'tool_call.started',
+            'turn_id': 't1',
+            'tool_call_id': 'c1',
+            'tool': 'add_reminder',
+            'status': 'in_progress',
+          })
+          ..send({'type': 'tool_call', 'id': 'c1', 'name': 'add_reminder', 'arguments': '{}'});
+      });
+      await pumpUntil(tester, () => controller.pendingApprovals.value.isNotEmpty);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AgentSessionView(controller: controller)),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Add this reminder?'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^Waiting for you · (300|29\d)s left$')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await controller.close();
+        controller.dispose();
+        agents.close();
+        await router.close();
+      });
     });
 
     testWidgets("drops a reply's finished tool calls once its text begins, keeping failures", (

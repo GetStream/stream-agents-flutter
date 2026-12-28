@@ -93,8 +93,7 @@ class AIMessagePartsView extends StatelessWidget {
         continue;
       }
 
-      if (part.toolCall case final original?) {
-        final call = controller?.withTimeLimit(original) ?? original;
+      if (part.toolCall case final call?) {
         // The call's row says that it waits, and for how long, over the card that answers it.
         Widget asking(Widget card) => Column(
           key: partKey,
@@ -102,7 +101,7 @@ class AIMessagePartsView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: context.streamSpacing.xs,
           children: [
-            if (effectiveShowToolCalls) AIToolCallView(call: call),
+            if (effectiveShowToolCalls) _WaitingToolCallView(call: call, controller: controller),
             card,
           ],
         );
@@ -187,6 +186,10 @@ class AIMessagePartsView extends StatelessWidget {
             call.canRetryAuthorization(userId: userId) &&
             (onAuthorizeTool != null || (controller?.hasSignInHandler ?? false));
         if (effectiveShowToolCalls || canRetryAuth) {
+          if (call.requiresUserAction) {
+            children.add(_WaitingToolCallView(key: partKey, call: call, controller: controller));
+            continue;
+          }
           children.add(
             AIToolCallView(
               key: partKey,
@@ -212,6 +215,26 @@ class AIMessagePartsView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: context.streamSpacing.md,
       children: children,
+    );
+  }
+}
+
+/// The row of a [call] that waits for the person, with the time they have left to answer.
+///
+/// It follows [controller], since a reply can show before the session that knows the limit is open.
+class _WaitingToolCallView extends StatelessWidget {
+  const _WaitingToolCallView({super.key, required this.call, required this.controller});
+
+  final AIToolCallPart call;
+  final AgentSessionController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = this.controller;
+    if (controller == null) return AIToolCallView(call: call);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => AIToolCallView(call: controller.withTimeLimit(call)),
     );
   }
 }

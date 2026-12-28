@@ -1265,10 +1265,7 @@ final class AgentSessionController extends ChangeNotifier {
   @internal
   AIToolCallPart withTimeLimit(AIToolCallPart call) => call.copyWith(
     startedAt: _startTimesByCallId[call.id],
-    timeout: _session?.toolTimeout(
-      call.name,
-      onCall: _session?.conversation.value.isOnCall ?? false,
-    ),
+    timeout: _session?.toolTimeout(call.name, onCall: _session?.isOnCall ?? false),
   );
 
   /// Takes a call of [messages] first seen here, while it is under way, to have begun as long ago
