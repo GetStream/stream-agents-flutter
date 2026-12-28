@@ -82,7 +82,7 @@ final class VoiceController extends ChangeNotifier {
   /// session with [VoiceSession.leave], so how it was made says what happens to its session, and
   /// [end] ends it with [VoiceSession.end].
   VoiceController.create(Future<VoiceSession> Function() createVoiceSession)
-    : this._live(createVoiceSession: () => _reportingBugs(createVoiceSession));
+    : this._live(createVoiceSession: () => _newVoiceSession(createVoiceSession));
 
   /// Creates a standalone voice controller that opens its own voice session via [agents].
   @Deprecated('Use VoiceController.create(() => VoiceSession.start(agents, ...)) instead.')
@@ -178,7 +178,7 @@ final class VoiceController extends ChangeNotifier {
   }
 
   // A bug in the app's own function, which the failure to start on screen would hide.
-  static Future<VoiceSession> _reportingBugs(
+  static Future<VoiceSession> _newVoiceSession(
     Future<VoiceSession> Function() createVoiceSession,
   ) async {
     try {
