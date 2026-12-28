@@ -166,6 +166,10 @@ class VoiceView extends StatefulWidget {
 class _VoiceViewState extends State<VoiceView> {
   var _permissionDenied = false;
 
+  // Whose call waits for the answer to [VoiceView.onRequestPermission], so that starting it again
+  // meanwhile does not ask twice.
+  VoiceController? _asking;
+
   @override
   void initState() {
     super.initState();
@@ -254,7 +258,14 @@ class _VoiceViewState extends State<VoiceView> {
 
     final requestPermission = widget.onRequestPermission;
     if (requestPermission != null) {
-      final granted = await requestPermission();
+      if (identical(_asking, voice)) return;
+      _asking = voice;
+      final bool granted;
+      try {
+        granted = await requestPermission();
+      } finally {
+        if (identical(_asking, voice)) _asking = null;
+      }
       if (!mounted) return;
       if (!granted) {
         if (!_permissionDenied) {

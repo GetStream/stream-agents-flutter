@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 // ignore: deprecated_member_use
@@ -340,6 +341,39 @@ void main() {
       expect(find.text('Get weather'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('asks for the microphone once however often Talk is tapped meanwhile', (
+      tester,
+    ) async {
+      final voice = VoiceController.preview();
+      addTearDown(voice.dispose);
+      final answers = <Completer<bool>>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VoiceView(
+              voice: voice,
+              onRequestPermission: () {
+                answers.add(Completer());
+                return answers.last.future;
+              },
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Talk'));
+      await tester.tap(find.text('Talk'));
+      expect(answers, hasLength(1));
+
+      answers.last.complete(false);
+      await tester.pump();
+      await tester.tap(find.text('Talk'));
+      expect(answers, hasLength(2));
+      answers.last.complete(true);
+      await tester.pump();
+      expect(voice.isJoined.value, isTrue);
     });
 
     testWidgets('supports preview autoStart, onRequestPermission, topBarBuilder, and standalone '
