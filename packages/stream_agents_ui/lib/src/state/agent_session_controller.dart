@@ -202,6 +202,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   final _sessionSubscriptions = <StreamSubscription<Object?>>[];
   final _startTimesByCallId = <String, DateTime>{};
+  var _toolCallsOnCall = false;
   final _previewMessages = <AIMessage>[];
 
   var _previewConnected = false;
@@ -1249,8 +1250,12 @@ final class AgentSessionController extends ChangeNotifier {
         ),
     ]);
 
+    // A call has no time limit on a voice call ([withTimeLimit]).
+    final onCallChanged = _toolCallsOnCall != conversation.isOnCall;
+    _toolCallsOnCall = conversation.isOnCall;
+
     _batchUpdate(() {
-      var changed = false;
+      var changed = onCallChanged;
       if (_setList(_activeToolCalls, nextCalls)) changed = true;
       if (startTimesAdded &&
           _setMap(_toolCallStartTimes, Map<String, DateTime>.unmodifiable(_startTimesByCallId))) {
