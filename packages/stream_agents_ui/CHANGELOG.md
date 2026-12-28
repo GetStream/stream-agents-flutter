@@ -263,6 +263,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `ToolCallsPanel` and `AIToolCallView` say when a tool call waits for the person, "Waiting for you"
   or "Waiting for you to sign in", rather than show a time that counts up. With an
   `AgentTool.timeout` or a `SessionOptions.toolTimeout`, they count down the seconds left.
+- A reply shows a waiting tool call's row over the card that asks the person, unless
+  `showToolCalls` is `false`, rather than the card alone.
 - `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded.

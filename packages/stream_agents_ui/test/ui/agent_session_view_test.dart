@@ -241,6 +241,22 @@ void main() {
       expect(find.text('Connect Linear for mallory'), findsNothing);
       expect(find.text('Allow'), findsOneWidget);
 
+      // A row over each card says that the call waits, unless the rows are hidden.
+      expect(find.text('Waiting for you'), findsNWidgets(2));
+      expect(find.text('Waiting for you to sign in'), findsNWidgets(2));
+      expect(
+        tester.getBottomLeft(find.text('Waiting for you').first).dy,
+        lessThan(tester.getTopLeft(find.text('Send money for agent?')).dy),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AgentSessionView(controller: preview, showToolCalls: false)),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Waiting for you'), findsNothing);
+      expect(find.text('Send money for agent?'), findsOneWidget);
+
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

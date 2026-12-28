@@ -46,8 +46,8 @@ class AIMessagePartsView extends StatelessWidget {
   /// Optional resolver returning the full live reasoning text for a reasoning step.
   final String? Function(AIReasoningPart step)? reasoningText;
 
-  /// Optional override controlling whether non-approval tool calls are shown. Defaults to
-  /// [ShowToolCalls.of].
+  /// Optional override controlling whether the tool calls' rows are shown. The cards that ask the
+  /// person show either way. Defaults to [ShowToolCalls.of].
   final bool? showToolCalls;
 
   /// Optional link handler for links inside reasoning traces.
@@ -93,7 +93,20 @@ class AIMessagePartsView extends StatelessWidget {
         continue;
       }
 
-      if (part.toolCall case final call?) {
+      if (part.toolCall case final original?) {
+        final call = controller?.withTimeLimit(original) ?? original;
+        // The call's row says that it waits, and for how long, over the card that answers it.
+        Widget asking(Widget card) => Column(
+          key: partKey,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: context.streamSpacing.xs,
+          children: [
+            if (effectiveShowToolCalls) AIToolCallView(call: call),
+            card,
+          ],
+        );
+
         if (canAsk && call.isAwaitingApproval(userId: userId)) {
           Widget buildApproval(AIToolApprovalState state) => ToolApprovalCard(
             approval: call.approval ?? const AIToolApproval(),
@@ -116,14 +129,15 @@ class AIMessagePartsView extends StatelessWidget {
           );
 
           children.add(
-            controller != null
-                ? ValueListenableBuilder<Map<String, AIToolApprovalState>>(
-                    key: partKey,
-                    valueListenable: controller!.toolApprovalStates,
-                    builder: (_, states, _) =>
-                        buildApproval(states[call.id] ?? const AIToolApprovalIdle()),
-                  )
-                : KeyedSubtree(key: partKey, child: buildApproval(const AIToolApprovalIdle())),
+            asking(
+              controller != null
+                  ? ValueListenableBuilder<Map<String, AIToolApprovalState>>(
+                      valueListenable: controller!.toolApprovalStates,
+                      builder: (_, states, _) =>
+                          buildApproval(states[call.id] ?? const AIToolApprovalIdle()),
+                    )
+                  : buildApproval(const AIToolApprovalIdle()),
+            ),
           );
           continue;
         }
@@ -155,17 +169,15 @@ class AIMessagePartsView extends StatelessWidget {
           );
 
           children.add(
-            controller != null
-                ? ValueListenableBuilder<Map<String, AIToolAuthorizationState>>(
-                    key: partKey,
-                    valueListenable: controller!.toolAuthorizationStates,
-                    builder: (_, states, _) =>
-                        buildAuthorization(states[call.id] ?? const AIToolAuthorizationIdle()),
-                  )
-                : KeyedSubtree(
-                    key: partKey,
-                    child: buildAuthorization(const AIToolAuthorizationIdle()),
-                  ),
+            asking(
+              controller != null
+                  ? ValueListenableBuilder<Map<String, AIToolAuthorizationState>>(
+                      valueListenable: controller!.toolAuthorizationStates,
+                      builder: (_, states, _) =>
+                          buildAuthorization(states[call.id] ?? const AIToolAuthorizationIdle()),
+                    )
+                  : buildAuthorization(const AIToolAuthorizationIdle()),
+            ),
           );
           continue;
         }

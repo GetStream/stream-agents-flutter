@@ -238,8 +238,10 @@ void main() {
       );
 
       await pumpApproval(const _Dutch());
-      expect(find.byType(ToolApprovalCard), findsOneWidget);
-      expect(find.text('Weer ophalen'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(ToolApprovalCard), matching: find.text('Weer ophalen')),
+        findsOneWidget,
+      );
 
       // A translation that names no tool shows the generic request.
       await pumpApproval(const _Nameless());
@@ -554,6 +556,8 @@ void main() {
         'copyCode',
         'thoughtFor',
         'toolCallDuration',
+        'toolWaitingForYou',
+        'toolAwaitingSignIn',
         'allow',
         'signInExpired',
         'connectTo',
