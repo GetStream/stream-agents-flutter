@@ -192,6 +192,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   the renderers of `stream_agents_a2ui` and `stream_agents_openui`, and send what the person does
   in it back with `AgentSessionController.createResponse(action.label, uiAction: action.json)`.
   `AgentSessionView`, `MessageList` and `AssistantMessageItem` take one as `ui:`.
+- `AIToolCallPart.timeout`: how long the router waits for a tool call before it fails it, when the
+  app set it.
 - `AIToolCallPart.isAskedAloud`: whether the agent asked a tool's question out loud on a voice
   call.
 - `AIUIAction.customData`: the action under `ai_ui_action`, for a chat that carries it on the
@@ -258,8 +260,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
-- `ToolCallsPanel` and `AIToolCallView` show no time while a tool call waits for the person to allow
-  it or to sign in, rather than one that counts up.
+- `ToolCallsPanel` and `AIToolCallView` say when a tool call waits for the person, "Waiting for you"
+  or "Waiting for you to sign in", rather than show a time that counts up. With an
+  `AgentTool.timeout` or a `SessionOptions.toolTimeout`, they count down the seconds left.
 - `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded.

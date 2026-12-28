@@ -261,7 +261,8 @@ void main() {
       },
     );
 
-    testWidgets('a question asked aloud says to answer it, with no timer', (tester) async {
+    testWidgets('a call that waits says to answer it when asked aloud, or what it waits for, with '
+        'no time', (tester) async {
       final voice = VoiceController.preview(
         isJoined: true,
         toolCalls: [
@@ -273,6 +274,13 @@ void main() {
             status: AIToolCallStatus.awaitingApproval,
             startedAt: DateTime.now(),
             isAskedAloud: true,
+          ),
+          AIToolCallPart(
+            id: 'c2',
+            name: 'create_issue',
+            status: AIToolCallStatus.awaitingApproval,
+            startedAt: DateTime.now(),
+            timeout: const Duration(seconds: 30),
           ),
         ],
       );
@@ -287,7 +295,12 @@ void main() {
       final texts = tester.widgetList<Text>(
         find.descendant(of: find.byType(VoiceToolCalls), matching: find.byType(Text)),
       );
-      expect(texts.map((text) => text.data), ['Add this reminder?', 'Say yes or no']);
+      expect(texts.map((text) => text.data), [
+        'Add this reminder?',
+        'Say yes or no',
+        'Create issue',
+        'Waiting for approval',
+      ]);
     });
 
     testWidgets("shows the answer's tool calls, through toolCallsBuilder when given, even with "

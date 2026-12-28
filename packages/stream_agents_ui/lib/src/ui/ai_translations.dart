@@ -181,11 +181,19 @@ abstract class AITranslations {
   /// What a failed tool call's status reads as.
   String get toolFailed;
 
-  /// What the status of a tool call waiting for the person's approval reads as.
+  /// What shows under a tool call in the chat that waits for the person to allow it.
+  String get toolWaitingForYou;
+
+  /// What shows under a tool call on a voice call that waits for approval, when the agent did not
+  /// ask for it aloud and the call says nothing about itself.
   String get toolAwaitingApproval;
 
-  /// What the status of a tool call waiting for the person to sign in reads as.
+  /// What shows under a tool call that waits for the person to sign in, when it says nothing about
+  /// itself.
   String get toolAwaitingSignIn;
+
+  /// What a tool call waits for, [waiting], such as [toolWaitingForYou], with the [seconds] left.
+  String toolSecondsLeft(String waiting, int seconds);
 
   /// How long a tool call took, or with [running] has been running for, [duration].
   String toolCallDuration(Duration duration, {required bool running});
@@ -395,10 +403,16 @@ class DefaultAITranslations extends AITranslations {
   String get toolFailed => "Didn't complete";
 
   @override
+  String get toolWaitingForYou => 'Waiting for you';
+
+  @override
   String get toolAwaitingApproval => 'Waiting for approval';
 
   @override
   String get toolAwaitingSignIn => 'Waiting for you to sign in';
+
+  @override
+  String toolSecondsLeft(String waiting, int seconds) => '$waiting · ${seconds}s left';
 
   @override
   String toolCallDuration(Duration duration, {required bool running}) =>

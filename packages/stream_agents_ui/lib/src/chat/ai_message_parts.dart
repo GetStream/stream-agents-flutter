@@ -628,6 +628,7 @@ final class AIToolCallPart {
     this.progress,
     this.durationMs,
     this.startedAt,
+    this.timeout,
     this.approval,
     this.authorization,
     this.hasPayloadId = true,
@@ -692,6 +693,10 @@ final class AIToolCallPart {
   /// Timestamp when the tool call was first observed starting, if known.
   final DateTime? startedAt;
 
+  /// How long the router waits for the call, from [startedAt], before it fails it, when the app
+  /// set it: the tool's [AgentTool.timeout] or the session's [SessionOptions.toolTimeout].
+  final Duration? timeout;
+
   /// Approval details when the call asks the user first.
   final AIToolApproval? approval;
 
@@ -741,6 +746,29 @@ final class AIToolCallPart {
     final live = now.difference(started);
     return live > floor ? live : floor;
   }
+
+  /// Whether the call waits for the person to allow it or to sign in.
+  @internal
+  bool get requiresUserAction =>
+      status == AIToolCallStatus.awaitingApproval ||
+      status == AIToolCallStatus.awaitingAuthorization;
+
+  /// The whole seconds left at [now] for the person to answer a call that waits for them, rounded
+  /// up so that the last one is 1, or null once none are left or without a [timeout].
+  @internal
+  int? secondsLeftAt(DateTime now) {
+    final (startedAt, timeout) = (this.startedAt, this.timeout);
+    if (!requiresUserAction || startedAt == null || timeout == null || timeout <= Duration.zero) {
+      return null;
+    }
+    final left = timeout - now.difference(startedAt);
+    return left > Duration.zero && left <= _longestTimeout
+        ? (left.inMicroseconds / Duration.microsecondsPerSecond).ceil()
+        : null;
+  }
+
+  // The longest timeout the router can be sent: a longer one has no time to count down.
+  static const _longestTimeout = Duration(milliseconds: 0x7FFFFFFF);
 
   /// Whether the user declined the call or its authorization.
   bool get isDeclined =>
@@ -892,6 +920,7 @@ final class AIToolCallPart {
     String? progress,
     int? durationMs,
     DateTime? startedAt,
+    Duration? timeout,
     AIToolApproval? approval,
     AIToolAuthorization? authorization,
     bool? hasPayloadId,
@@ -906,6 +935,7 @@ final class AIToolCallPart {
     progress: progress ?? this.progress,
     durationMs: durationMs ?? this.durationMs,
     startedAt: startedAt ?? this.startedAt,
+    timeout: timeout ?? this.timeout,
     approval: approval ?? this.approval,
     authorization: authorization ?? this.authorization,
     hasPayloadId: hasPayloadId ?? this.hasPayloadId,
@@ -926,6 +956,7 @@ final class AIToolCallPart {
           other.progress == progress &&
           other.durationMs == durationMs &&
           other.startedAt == startedAt &&
+          other.timeout == timeout &&
           other.approval == approval &&
           other.authorization == authorization &&
           other.isAskedAloud == isAskedAloud;
@@ -942,6 +973,7 @@ final class AIToolCallPart {
     progress,
     durationMs,
     startedAt,
+    timeout,
     approval,
     authorization,
     isAskedAloud,

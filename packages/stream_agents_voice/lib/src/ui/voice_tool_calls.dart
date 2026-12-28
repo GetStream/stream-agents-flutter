@@ -1,3 +1,6 @@
+// Sibling Flutter package bridging internal hooks in stream_agents_ui.
+// ignore_for_file: invalid_use_of_internal_member
+
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
@@ -19,17 +22,12 @@ class VoiceToolCalls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (toolCalls.isEmpty) return const SizedBox.shrink();
-    final sayYesOrNo = VoiceTranslations.of(context).sayYesOrNo;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 132),
       child: SingleChildScrollView(
-        child: ToolCallsPanel(
-          toolCalls: [
-            for (final call in toolCalls)
-              if (call.isAskedAloud) call.copyWith(summary: sayYesOrNo) else call,
-          ],
-          showToolCalls: true,
-          padding: EdgeInsets.zero,
+        child: ToolCallsPanel.onCall(
+          toolCalls: toolCalls,
+          askedAloudText: VoiceTranslations.of(context).sayYesOrNo,
         ),
       ),
     );

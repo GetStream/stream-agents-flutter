@@ -1129,8 +1129,13 @@ final class AgentSessionController extends ChangeNotifier {
       }
     }
 
+    final startTimesAdded = _noteCallsBegun(nextMessages);
     _batchUpdate(() {
       var changed = false;
+      if (startTimesAdded &&
+          _setMap(_toolCallStartTimes, Map<String, DateTime>.unmodifiable(_startTimesByCallId))) {
+        changed = true;
+      }
       if (_setList(_messages, nextMessages)) changed = true;
       if (_set(_hasOlderMessages, hasOlder)) changed = true;
       if (_set(_pendingMessage, nextPending)) changed = true;
@@ -1234,15 +1239,15 @@ final class AgentSessionController extends ChangeNotifier {
 
     final activeApprovals = approvals ?? _session?.approvals.value ?? _pendingApprovals.value;
     final waiting = {for (final request in activeApprovals) request.id};
-    final nextCalls = waiting.isEmpty
-        ? answer
-        : List<AIToolCallPart>.unmodifiable([
-            for (final call in answer)
-              if (waiting.contains(call.id) && call.isRunning)
-                call.copyWith(status: AIToolCallStatus.awaitingApproval)
-              else
-                call,
-          ]);
+    final nextCalls = List<AIToolCallPart>.unmodifiable([
+      for (final call in answer)
+        call.copyWith(
+          status: waiting.contains(call.id) && call.isRunning
+              ? AIToolCallStatus.awaitingApproval
+              : null,
+          timeout: _session?.toolTimeout(call.name, onCall: conversation.isOnCall),
+        ),
+    ]);
 
     _batchUpdate(() {
       var changed = false;
@@ -1253,6 +1258,34 @@ final class AgentSessionController extends ChangeNotifier {
       }
       return changed;
     });
+  }
+
+  /// A [call] of a reply with when it began and how long the router waits for it, as far as this
+  /// device knows, so that it can say how long the person has left to answer.
+  @internal
+  AIToolCallPart withTimeLimit(AIToolCallPart call) => call.copyWith(
+    startedAt: _startTimesByCallId[call.id],
+    timeout: _session?.toolTimeout(
+      call.name,
+      onCall: _session?.conversation.value.isOnCall ?? false,
+    ),
+  );
+
+  /// Takes a call of [messages] first seen here, while it is under way, to have begun as long ago
+  /// as it has run. Returns whether there was one.
+  bool _noteCallsBegun(List<AIMessage> messages) {
+    final known = _startTimesByCallId.length;
+    for (final message in messages) {
+      for (final part in message.parts) {
+        if (part.toolCall case final call? when call.isRunning && call.hasPayloadId) {
+          _startTimesByCallId.putIfAbsent(
+            call.id,
+            () => DateTime.now().subtract(call.duration ?? Duration.zero),
+          );
+        }
+      }
+    }
+    return _startTimesByCallId.length != known;
   }
 
   void _cancelSessionSubscriptions() {

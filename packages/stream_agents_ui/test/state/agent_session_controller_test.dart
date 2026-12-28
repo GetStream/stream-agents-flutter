@@ -59,6 +59,54 @@ void main() {
       await controller.close();
     });
 
+    test("a call carries the limit of its tool, or the session's, in writing only", () async {
+      AgentTool tool(String name, {Duration? timeout}) =>
+          AgentTool(name: name, description: name, timeout: timeout, run: (_) => 'ok');
+      final controller = AgentSessionController(
+        agents: agents,
+        options: SessionOptions(
+          toolTimeout: const Duration(seconds: 30),
+          tools: [
+            tool('get_location', timeout: const Duration(seconds: 45)),
+            tool('add_reminder'),
+          ],
+        ),
+      );
+      addTearDown(controller.dispose);
+      await controller.open();
+      router.latestSocket.send({'type': 'responding', 'turn_id': 't1'});
+      const names = ['get_location', 'add_reminder', 'web_search'];
+      for (final name in names) {
+        router.latestSocket.send({
+          'type': 'tool_call.started',
+          'turn_id': 't1',
+          'tool_call_id': name,
+          'tool': name,
+          'status': 'waiting',
+        });
+      }
+      await waitUntil(() => controller.activeToolCalls.value.length == 3);
+      const limits = [Duration(seconds: 45), Duration(seconds: 30), null];
+      expect(controller.activeToolCalls.value.map((call) => call.timeout), limits);
+
+      // The same goes for the calls of a reply.
+      List<Duration?> ofReply() => [
+        for (final name in names)
+          controller.withTimeLimit(AIToolCallPart(id: name, name: name)).timeout,
+      ];
+      expect(ofReply(), limits);
+      expect(
+        controller.withTimeLimit(const AIToolCallPart(id: 'get_location', name: '')).startedAt,
+        controller.toolCallStartTimes.value['get_location'],
+      );
+
+      // On a call the time starts only once the person said yes.
+      router.latestSocket.send({'type': 'joined', 'on_call': true});
+      await waitUntil(() => controller.activeToolCalls.value.every((call) => call.timeout == null));
+      expect(ofReply(), [null, null, null]);
+      await controller.close();
+    });
+
     test('Retry after a failed preview send shows the question once', () async {
       var attempts = 0;
       final controller = AgentSessionController.preview(
