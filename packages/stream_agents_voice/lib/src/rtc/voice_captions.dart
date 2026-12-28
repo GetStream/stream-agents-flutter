@@ -159,7 +159,7 @@ final class VoiceCaptionTracker {
   /// only, starting after the last sentence that has ended.
   @Deprecated(
     'Use VoiceController.caption instead: its text is everything said so far in the turn, not only '
-    'the latest sentence. Will be removed in 1.0.0.',
+    'the latest sentence.',
   )
   static String sentence(String text, int count) {
     final said = _wordsSaid(text, count);

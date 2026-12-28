@@ -60,7 +60,7 @@ class VoiceView extends StatefulWidget {
     this.errorBuilder,
     this.onOpenChat,
     this.onHangUp,
-    @Deprecated('Use onHangUp instead. Will be removed in 1.0.0.') this.onClose,
+    @Deprecated('Use onHangUp instead.') this.onClose,
   });
 
   /// Voice controller managing the call lifecycle, presence, captions, camera, and approvals.
@@ -156,7 +156,7 @@ class VoiceView extends StatefulWidget {
   final VoidCallback? onHangUp;
 
   /// What the button that ends the call does, unless there is an [onHangUp].
-  @Deprecated('Use onHangUp instead. Will be removed in 1.0.0.')
+  @Deprecated('Use onHangUp instead.')
   final VoidCallback? onClose;
 
   @override

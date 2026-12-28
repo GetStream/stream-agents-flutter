@@ -29,7 +29,7 @@ class VoiceControls extends StatelessWidget {
     this.onStart,
     this.onOpenChat,
     this.onHangUp,
-    @Deprecated('Use onHangUp instead. Will be removed in 1.0.0.') this.onClose,
+    @Deprecated('Use onHangUp instead.') this.onClose,
     this.showStartWhenIdle = false,
     this.showCamera = false,
     this.startLabel,
@@ -55,7 +55,7 @@ class VoiceControls extends StatelessWidget {
 
   /// What the button that ends the call does, unless there is an [onHangUp]. With it, a close
   /// button shows beside the idle start button too.
-  @Deprecated('Use onHangUp instead. Will be removed in 1.0.0.')
+  @Deprecated('Use onHangUp instead.')
   final VoidCallback? onClose;
 
   /// Whether to render a prominent start button when idle. Defaults to `false`.

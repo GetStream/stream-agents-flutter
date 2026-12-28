@@ -86,8 +86,7 @@ class VoiceCaptions extends StatelessWidget {
   /// Returns the trailing portion of [text] that fits within [maxLines] at [maxWidth] in [style],
   /// prefixed with an ellipsis (`…`) when earlier words are omitted.
   @Deprecated(
-    'Use VoiceCaptions instead: it scrolls to the newest words rather than cutting the older ones. '
-    'Will be removed in 1.0.0.',
+    'Use VoiceCaptions instead: it scrolls to the newest words rather than cutting the older ones.',
   )
   static String fitTail(
     String text, {
