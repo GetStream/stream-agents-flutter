@@ -49,10 +49,9 @@ const _speakingPresence = VoicePresence(agentState: VoiceAgentState.speaking);
 
 /// Unified Flutter state holder for a Stream Agents voice call.
 ///
-/// Make one with [VoiceController.create], which makes its [VoiceSession] when [start] is called,
-/// or take the `session.voice` of an [AgentSessionController] ([AgentSessionVoice]), which carries
-/// the chat's conversation on over the session's call and back without leaking sockets or
-/// overlapping hang-ups.
+/// Make one with [VoiceController.create], or use the `session.voice` of an
+/// [AgentSessionController] ([AgentSessionVoice]) to take a chat's conversation into voice and
+/// back.
 ///
 /// Every reactive property is exposed as a [ValueListenable] for granular rebuilds and also
 /// notifies [VoiceController] listeners on change.
@@ -75,10 +74,6 @@ final class VoiceController extends ChangeNotifier {
 
   /// Creates a voice controller whose [start] joins the call of the [VoiceSession] that
   /// [createVoiceSession] makes, such as with [VoiceSession.start] or [VoiceSession.attach].
-  ///
-  /// [start] calls [createVoiceSession] each time it starts a call. [hangUp] leaves the voice
-  /// session with [VoiceSession.leave], so how it was made says what happens to its session, and
-  /// [end] ends it with [VoiceSession.end].
   VoiceController.create(Future<VoiceSession> Function() createVoiceSession)
     : this._live(createVoiceSession: () => _newVoiceSession(createVoiceSession));
 
@@ -97,9 +92,8 @@ final class VoiceController extends ChangeNotifier {
   /// Creates a voice controller attached to an existing session provider (such as
   /// [AgentSessionController]).
   ///
-  /// [start] puts the agent on the session's call unless it is there, and joins it. [hangUp] leaves
-  /// the call and then calls [AgentSession.stopVoice] while the agent is on the call, keeping the
-  /// underlying chat session open.
+  /// [hangUp] leaves the call and calls [AgentSession.stopVoice] while keeping the underlying chat
+  /// session open.
   @visibleForTesting
   factory VoiceController.attached({required Future<AgentSession> Function() openSession}) {
     AgentSession? opened;
@@ -290,13 +284,10 @@ final class VoiceController extends ChangeNotifier {
   AIToolApprovalState approvalStateOf(String toolCallId) =>
       _approvalStates[toolCallId] ?? const AIToolApprovalIdle();
 
-  /// Starts and joins the voice call in a single step.
+  /// Starts and joins the voice call in a single step. A call being joined or on is left as it is.
   ///
-  /// Does nothing while a call is on, and returns the start under way while one is starting.
-  /// Waits for a [hangUp] or [end] still under way. After a call that failed, it leaves that call's
-  /// voice session first, makes another and joins that one, with the microphone on. A [hangUp] or
-  /// [end] that overtakes it starts no call. Errors from making the voice session or joining the
-  /// call are published to [failure] rather than thrown.
+  /// Errors from making the voice session or joining the call are published to [failure] rather
+  /// than thrown.
   Future<void> start({bool camera = false, CameraFacing facing = CameraFacing.back}) {
     if (_disposed) return Future<void>.value();
     if (_isPreview) {
@@ -428,31 +419,18 @@ final class VoiceController extends ChangeNotifier {
   /// Leaves the active voice call. The next one starts with the microphone on, unless it is muted
   /// again before.
   ///
-  /// What happens to the session is the voice session's [VoiceSession.leave]: one made with
-  /// [VoiceSession.start] is closed, and one made with [VoiceSession.attach] is let go of and runs
-  /// on. The `voice` of an [AgentSessionController] keeps the chat's session open, and takes the
-  /// agent back to writing with [AgentSession.stopVoice] (ignoring errors) while it is still on the
-  /// call ([AgentSession.isOnCall]).
-  ///
-  /// A tool approval that waits ([pendingApproval]) is not answered.
+  /// The `voice` of an [AgentSessionController] takes the agent back to writing and keeps the
+  /// chat's session open. A voice session made with [VoiceSession.start] is closed.
   Future<void> hangUp() => _stop(endSession: false);
 
   /// Leaves the active voice call.
   @Deprecated('Use hangUp instead.')
   Future<void> leave() => hangUp();
 
-  /// Leaves the active voice call and ends the underlying [AgentSession], with the voice session's
-  /// [VoiceSession.end].
-  ///
-  /// A call that is still starting is ended once its voice session is made. A start that makes
-  /// none, such as a chat's whose session was still opening, leaves the session as it is, and a
-  /// chat's agent is taken off the call if it is on it.
+  /// Leaves the active voice call and ends the underlying [AgentSession].
   Future<void> end() => _stop(endSession: true);
 
-  /// Leaves the call, as [hangUp] does, and completes once it is left.
-  ///
-  /// Another call can be started afterwards. On a preview this does nothing, since no call is
-  /// behind it.
+  /// Leaves the call, as [hangUp] does, and completes once it is left. Does nothing on a preview.
   Future<void> close() => _isPreview ? Future<void>.value() : hangUp();
 
   Future<void> _stop({required bool endSession}) {
@@ -624,10 +602,8 @@ final class VoiceController extends ChangeNotifier {
     await voice.setSpeakerEnabled(enabled);
   }
 
-  /// Allows or declines the tool call [toolCallId], which waits for the person ([pendingApproval]).
-  ///
-  /// Declined, the call's step shows [summary]. [approvalStateOf] says how the answer is getting
-  /// on, and is an [AIToolApprovalFailed] when it could not be sent.
+  /// Allows or declines the tool call [toolCallId], which waits for the person. A declined call's
+  /// step shows [summary].
   Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''}) async {
     if (_disposed) return;
     if (_isPreview) {
