@@ -2025,6 +2025,7 @@ final class Session {
     required this.modality,
     this.mode,
     this.modelOverwrites,
+    this.ownerUserId,
     this.pinnedAt,
     this.projectId,
     this.region,
@@ -2130,6 +2131,10 @@ final class Session {
         null => null,
         final Object value => ModelOverwrites.fromJson(value),
       },
+      ownerUserId: switch (json['owner_user_id']) {
+        null => null,
+        final Object value => _string(value, 'Session.owner_user_id'),
+      },
       pinnedAt: switch (json['pinned_at']) {
         null => null,
         final Object value => _date(value, 'Session.pinned_at'),
@@ -2224,6 +2229,7 @@ final class Session {
   final String modality;
   final String? mode;
   final ModelOverwrites? modelOverwrites;
+  final String? ownerUserId;
   final DateTime? pinnedAt;
   final String? projectId;
   final String? region;
@@ -2269,6 +2275,7 @@ final class Session {
     'modality': modality,
     'mode': ?mode,
     if (modelOverwrites case final value?) 'model_overwrites': value.toJson(),
+    'owner_user_id': ?ownerUserId,
     if (pinnedAt case final value?) 'pinned_at': value.toUtc().toIso8601String(),
     'project_id': ?projectId,
     'region': ?region,
