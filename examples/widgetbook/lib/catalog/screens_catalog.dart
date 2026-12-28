@@ -232,12 +232,16 @@ WidgetbookComponent _buildVoiceViewComponent() => WidgetbookComponent(
           initialOption: VoiceVisual.glow,
           labelBuilder: (value) => value.name,
         );
+        final isOnCall = context.knobs.boolean(label: 'On a Call', initialValue: true);
+        final hasCaption = context.knobs.boolean(label: 'Caption', initialValue: true);
         final isUserSpeaking = context.knobs.boolean(label: 'User Speaking');
+        final showCamera = context.knobs.boolean(label: 'Show Camera Button');
+        final showChat = context.knobs.boolean(label: 'Show Chat Button', initialValue: true);
         final isCameraEnabled = context.knobs.boolean(label: 'Mock Camera Enabled');
         final isMuted = context.knobs.boolean(label: 'Muted');
         final showApproval = context.knobs.boolean(label: 'Pending Tool Approval');
         final showLiveUI = context.knobs.boolean(label: 'Live Generative UI Card');
-        final hasFailure = context.knobs.boolean(label: 'Failure Banner');
+        final hasFailure = context.knobs.boolean(label: 'Failure');
         final audioLevel = context.knobs.doubleOrNull.slider(
           label: 'Audio Level',
           min: 0,
@@ -248,6 +252,8 @@ WidgetbookComponent _buildVoiceViewComponent() => WidgetbookComponent(
 
         final config = (
           agentState: agentState,
+          isOnCall: isOnCall,
+          hasCaption: hasCaption,
           isUserSpeaking: isUserSpeaking,
           isCameraEnabled: isCameraEnabled,
           isMuted: isMuted,
@@ -261,24 +267,26 @@ WidgetbookComponent _buildVoiceViewComponent() => WidgetbookComponent(
           body: PreviewControllerHost<VoiceController, Object>(
             config: config,
             create: (_) => VoiceController.preview(
-              isJoined:
-                  agentState != VoiceAgentState.idle && agentState != VoiceAgentState.connecting,
-              isStarting: agentState == VoiceAgentState.connecting,
+              isJoined: isOnCall && agentState != VoiceAgentState.connecting,
+              isStarting: isOnCall && agentState == VoiceAgentState.connecting,
+              callStartedAt: isOnCall ? DateTime.now() : null,
               isMuted: isMuted,
               isCameraEnabled: isCameraEnabled,
               presence: VoicePresence(
-                agentState: agentState,
+                agentState: isOnCall ? agentState : VoiceAgentState.idle,
                 speaker: audioLevel == null
                     ? null
                     : VoiceSpeaker(isUser: isUserSpeaking, level: audioLevel),
               ),
-              caption: VoiceCaption(
-                text: isUserSpeaking
-                    ? 'Could you check when order A-1042 will arrive at my doorstep?'
-                    : 'Your order A-1042 is on the courier van now and should arrive before '
-                          '5:00 PM today.',
-                isUser: isUserSpeaking,
-              ),
+              caption: isOnCall && hasCaption
+                  ? VoiceCaption(
+                      text: isUserSpeaking
+                          ? 'Could you check when order A-1042 will arrive at my doorstep?'
+                          : 'Your order A-1042 is on the courier van now and should arrive before '
+                                '5:00 PM today.',
+                      isUser: isUserSpeaking,
+                    )
+                  : null,
               pendingApproval: showApproval ? previewToolApprovalRequest : null,
               liveUITurn: showLiveUI ? previewVoiceLiveUITurn : null,
               failure: hasFailure
@@ -292,7 +300,8 @@ WidgetbookComponent _buildVoiceViewComponent() => WidgetbookComponent(
                 cameraPreviewBuilder: (ctx, snap) =>
                     MockCameraSurface(voice: voice, snapshot: snap),
                 ui: ui,
-                onClose: () => showPreviewAction(context, 'End voice call tapped'),
+                showCamera: showCamera,
+                onOpenChat: showChat ? () => showPreviewAction(context, 'Open chat tapped') : null,
               ),
             ),
           ),
@@ -300,17 +309,13 @@ WidgetbookComponent _buildVoiceViewComponent() => WidgetbookComponent(
       },
     ),
     WidgetbookUseCase(
-      name: 'Permission Denied Banner',
+      name: 'Permission Denied',
       builder: (context) => Scaffold(
         body: PreviewControllerHost<VoiceController, String>(
           config: 'voice-permission-denied',
           create: (_) => VoiceController.preview(),
-          builder: (context, voice) => VoiceView(
-            voice: voice,
-            autoStart: true,
-            onRequestPermission: () async => false,
-            onClose: () => showPreviewAction(context, 'Close tapped'),
-          ),
+          builder: (context, voice) =>
+              VoiceView(voice: voice, autoStart: true, onRequestPermission: () async => false),
         ),
       ),
     ),
