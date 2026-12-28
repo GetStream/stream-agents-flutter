@@ -6,8 +6,8 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 
 /// The texts the voice views draw or read out that the agent didn't write.
 ///
-/// Every such text resolves through an instance of this class: the tooltips of the call's
-/// controls, the status beneath the visualizer, the captions' speakers and the camera preview. One
+/// Every such text resolves through an instance of this class: the header, the tooltips of the
+/// call's controls, what the captions' band says while nobody talks and the camera preview. One
 /// is supplied per locale with a [VoiceTranslationsDelegate] on
 /// `MaterialApp.localizationsDelegates`, or pinned over a subtree with a [VoiceTranslationsScope].
 /// Without either, the views fall back to [DefaultVoiceTranslations], in English.
@@ -59,6 +59,15 @@ abstract class VoiceTranslations {
     }
     return const DefaultVoiceTranslations();
   }
+
+  /// Who the call is with, at the top of the voice view, when the app names nobody.
+  String get assistant;
+
+  /// What shows under who the call is with, while no call is on.
+  String get voiceChat;
+
+  /// What shows under who the call is with, once the call has lasted [time], such as `00:42`.
+  String voiceChatLasting(String time);
 
   /// What starts a call.
   String get talk;
@@ -140,12 +149,37 @@ abstract class VoiceTranslations {
 
   /// The status while the agent uses [skills], such as `web_search`, as the agent names them.
   String workingOn(List<String> skills);
+
+  /// What the header and the captions' band say while the call connects.
+  String get callConnecting;
+
+  /// What the captions' band says while the agent hears the person and nothing is captioned yet.
+  String get callListening;
+
+  /// What the captions' band says while the agent works on its answer.
+  String get callThinking;
+
+  /// What the captions' band says while the agent uses [skills], such as `web_search`, as the
+  /// agent names them.
+  String callWorkingOn(List<String> skills);
+
+  /// What the captions' band says while the microphone is off and nothing is captioned.
+  String get youAreMuted;
 }
 
 /// The English [VoiceTranslations], which the views use when no other is supplied.
 class DefaultVoiceTranslations extends VoiceTranslations {
   /// Creates the English [VoiceTranslations].
   const DefaultVoiceTranslations();
+
+  @override
+  String get assistant => 'Assistant';
+
+  @override
+  String get voiceChat => 'Voice chat';
+
+  @override
+  String voiceChatLasting(String time) => 'Voice chat · $time';
 
   @override
   String get talk => 'Talk';
@@ -230,6 +264,21 @@ class DefaultVoiceTranslations extends VoiceTranslations {
   @override
   String workingOn(List<String> skills) =>
       'Working on ${skills.map((skill) => skill.replaceAll('_', ' ')).join(' and ')}';
+
+  @override
+  String get callConnecting => 'Connecting...';
+
+  @override
+  String get callListening => 'Listening...';
+
+  @override
+  String get callThinking => 'Thinking...';
+
+  @override
+  String callWorkingOn(List<String> skills) => '${workingOn(skills)}...';
+
+  @override
+  String get youAreMuted => "You're muted";
 }
 
 /// What [failure] reads as on a call, in [translations].

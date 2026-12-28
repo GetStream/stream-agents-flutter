@@ -19,7 +19,8 @@ class VoiceControls extends StatelessWidget {
     required this.voice,
     this.snapshot,
     this.onStart,
-    this.onClose,
+    this.onHangUp,
+    @Deprecated('Use onHangUp instead. Will be removed in 1.0.0.') this.onClose,
     this.showStartWhenIdle = false,
     this.showCamera = true,
     this.startLabel,
@@ -34,7 +35,12 @@ class VoiceControls extends StatelessWidget {
   /// Optional callback invoked when the idle start button is tapped.
   final VoidCallback? onStart;
 
-  /// Optional callback invoked when the end call button is tapped.
+  /// What the button that ends the call does in place of leaving it with [VoiceController.leave].
+  final VoidCallback? onHangUp;
+
+  /// What the button that ends the call does, unless there is an [onHangUp]. With it, a close
+  /// button shows beside the idle start button too.
+  @Deprecated('Use onHangUp instead. Will be removed in 1.0.0.')
   final VoidCallback? onClose;
 
   /// Whether to render a prominent start button when idle. Defaults to `false`.
@@ -43,7 +49,8 @@ class VoiceControls extends StatelessWidget {
   /// Whether to include the camera toggle and lens-switch buttons. Defaults to `true`.
   final bool showCamera;
 
-  /// Label for the idle start button. Defaults to [VoiceTranslations.talk].
+  /// Label for the idle start button. Defaults to [VoiceTranslations.talk], or to
+  /// [VoiceTranslations.retry] after a call that failed.
   final String? startLabel;
 
   Widget _buildControls(
@@ -52,6 +59,7 @@ class VoiceControls extends StatelessWidget {
     required bool isStarting,
     required bool isMuted,
     required bool isCameraEnabled,
+    required bool hasFailed,
   }) {
     final theme = VoiceControlsTheme.of(context);
     final colors = context.streamColorScheme;
@@ -76,7 +84,10 @@ class VoiceControls extends StatelessWidget {
           null => colors.textOnAccent,
         };
 
+    final translations = VoiceTranslations.of(context);
+
     if (showStartWhenIdle && !isJoined && !isStarting) {
+      final label = startLabel ?? (hasFailed ? translations.retry : translations.talk);
       final handleStart = onStart ?? () => unawaited(voice.start());
       return Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -84,11 +95,11 @@ class VoiceControls extends StatelessWidget {
         children: [
           Semantics(
             button: true,
-            label: startLabel ?? VoiceTranslations.of(context).talk,
+            label: label,
             child: FilledButton.icon(
               onPressed: handleStart,
               icon: Icon(icons.voiceFill, size: 22),
-              label: Text(startLabel ?? VoiceTranslations.of(context).talk),
+              label: Text(label),
               style: FilledButton.styleFrom(
                 backgroundColor: activeBg,
                 foregroundColor: activeFg,
@@ -97,10 +108,11 @@ class VoiceControls extends StatelessWidget {
               ),
             ),
           ),
+          // ignore: deprecated_member_use_from_same_package
           if (onClose case final closeCallback?)
             VoiceControlButton(
               icon: icons.xmark,
-              tooltip: VoiceTranslations.of(context).close,
+              tooltip: translations.close,
               backgroundColor: defaultBg,
               foregroundColor: defaultFg,
               onPressed: closeCallback,
@@ -109,8 +121,8 @@ class VoiceControls extends StatelessWidget {
       );
     }
 
-    final handleClose = onClose ?? () => unawaited(voice.leave());
-    final translations = VoiceTranslations.of(context);
+    // ignore: deprecated_member_use_from_same_package
+    final handleHangUp = onHangUp ?? onClose ?? () => unawaited(voice.leave());
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: spacing,
@@ -145,7 +157,7 @@ class VoiceControls extends StatelessWidget {
           tooltip: translations.hangUp,
           backgroundColor: endBg,
           foregroundColor: endFg,
-          onPressed: handleClose,
+          onPressed: handleHangUp,
         ),
       ],
     );
@@ -160,6 +172,7 @@ class VoiceControls extends StatelessWidget {
         isStarting: current.isStarting,
         isMuted: current.isMuted,
         isCameraEnabled: current.isCameraEnabled,
+        hasFailed: current.failure != null,
       );
     }
     return ListenableBuilder(
@@ -168,6 +181,7 @@ class VoiceControls extends StatelessWidget {
         voice.isStarting,
         voice.isMuted,
         voice.isCameraEnabled,
+        voice.failure,
       ]),
       builder: (context, _) => _buildControls(
         context,
@@ -175,6 +189,7 @@ class VoiceControls extends StatelessWidget {
         isStarting: voice.isStarting.value,
         isMuted: voice.isMuted.value,
         isCameraEnabled: voice.isCameraEnabled.value,
+        hasFailed: voice.failure.value != null,
       ),
     );
   }

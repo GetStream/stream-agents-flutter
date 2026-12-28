@@ -7,6 +7,7 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 import 'package:stream_agents_voice/src/ui/ui.dart';
+import 'package:stream_agents_voice/src/ui/voice_top_bar.dart';
 
 import '../support/fake_router.dart';
 
@@ -106,6 +107,7 @@ void main() {
       'rebuilds',
       (tester) async {
         final voice = VoiceController.preview(
+          isJoined: true,
           liveUITurn: Turn(
             id: 'voice-ui-turn',
             speaker: Speaker.agent,
@@ -120,14 +122,11 @@ void main() {
           ),
         );
         addTearDown(voice.dispose);
-        var closed = false;
 
         // Orb style renders VoiceGlow.
         await tester.pumpWidget(
           MaterialApp(
-            home: Scaffold(
-              body: VoiceView(voice: voice, onClose: () => closed = true),
-            ),
+            home: Scaffold(body: VoiceView(voice: voice)),
           ),
         );
         await tester.pump();
@@ -145,7 +144,7 @@ void main() {
 
         await tester.tap(find.byTooltip('Hang up'));
         await tester.pump();
-        expect(closed, isTrue);
+        expect(voice.isJoined.value, isFalse);
 
         // Wave style renders VoiceWave; muting isolates caption slot from rebuilding.
         var captionBuilds = 0;
@@ -337,17 +336,17 @@ void main() {
       expect(permissionChecks, 1);
       expect(voice.isJoined.value, isFalse);
       expect(find.text('VoiceTop:false'), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Microphone permission is required to talk to the agent.'), findsOneWidget);
 
       allowPermission = true;
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Talk'));
       await tester.pump();
       await tester.pump();
 
       expect(permissionChecks, 2);
       expect(voice.isJoined.value, isTrue);
       expect(find.text('VoiceTop:true'), findsOneWidget);
-      expect(find.text('Retry'), findsNothing);
+      expect(find.text('Microphone permission is required to talk to the agent.'), findsNothing);
 
       // autoStart without onRequestPermission joins immediately on mount.
       await tester.pumpWidget(
@@ -494,143 +493,276 @@ void main() {
       },
     );
 
-    testWidgets('VoiceCaptions handles speaker/visibility/controller/fitTail rendering', (
-      tester,
-    ) async {
-      // Runtime (non-const) constructor + null and whitespace captions render SizedBox.shrink.
-      VoiceCaption? dynamicCaption;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(body: VoiceCaptions(caption: dynamicCaption)),
-        ),
-      );
-      expect(find.byType(AnimatedOpacity), findsNothing);
+    testWidgets('VoiceCaptions shows a caption, and who says it when asked to', (tester) async {
+      Future<void> pump(VoiceCaptions captions) =>
+          tester.pumpWidget(MaterialApp(home: Scaffold(body: captions)));
+
+      await pump(const VoiceCaptions(caption: null));
+      expect(find.byType(Text), findsNothing);
+      await pump(const VoiceCaptions(caption: VoiceCaption(text: '   ', isUser: false)));
       expect(find.byType(Text), findsNothing);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: VoiceCaptions(caption: VoiceCaption(text: '   ', isUser: false)),
-          ),
-        ),
-      );
-      expect(find.byType(AnimatedOpacity), findsNothing);
-
-      // Agent caption shows speaker label and full opacity.
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: VoiceCaptions(
-              caption: VoiceCaption(text: 'Order A-1042 arrives today.', isUser: false),
-            ),
-          ),
-        ),
-      );
-      expect(find.text('Agent'), findsOneWidget);
+      const said = VoiceCaption(text: 'Order A-1042 arrives today.', isUser: false);
+      await pump(const VoiceCaptions(caption: said));
       expect(find.text('Order A-1042 arrives today.'), findsOneWidget);
-      expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, 1.0);
+      expect(find.text('Agent'), findsNothing);
+      expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, 1);
 
-      // User caption renders italic text, custom speaker label, and fades out when hidden.
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: VoiceCaptions(
-              caption: VoiceCaption(text: 'Thanks a lot!', isUser: true, isVisible: false),
-              userLabel: 'Ada',
-            ),
-          ),
+      await pump(const VoiceCaptions(caption: said, showSpeaker: true));
+      expect(find.text('Agent'), findsOneWidget);
+
+      await pump(
+        const VoiceCaptions(
+          caption: VoiceCaption(text: 'Thanks a lot!', isUser: true, isVisible: false),
+          showSpeaker: true,
+          userLabel: 'Ada',
         ),
       );
       expect(find.text('Ada'), findsOneWidget);
-      expect(tester.widget<Text>(find.text('Thanks a lot!')).style?.fontStyle, FontStyle.italic);
-      expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, 0.0);
+      expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, 0);
+    });
 
-      // showSpeaker: false hides the speaker label.
-      await tester.pumpWidget(
-        const MaterialApp(
+    testWidgets('a caption grows to four lines, and then scrolls to its newest words', (
+      tester,
+    ) async {
+      double heightOf(Finder finder) => tester.getSize(finder).height;
+      Future<void> pump(int lines) => tester.pumpWidget(
+        MaterialApp(
           home: Scaffold(
-            body: VoiceCaptions(
-              caption: VoiceCaption(text: 'Hello there', isUser: false),
-              showSpeaker: false,
+            body: Center(
+              child: VoiceCaptions(
+                caption: VoiceCaption(
+                  text: [for (var i = 1; i <= lines; i++) 'line $i'].join('\n'),
+                  isUser: false,
+                ),
+              ),
             ),
           ),
         ),
       );
-      expect(find.text('Agent'), findsNothing);
-      expect(find.text('Hello there'), findsOneWidget);
 
-      // VoiceCaptions.controller binds to VoiceController.caption and clears on leave.
-      final voice = VoiceController.preview(
-        isJoined: true,
-        caption: const VoiceCaption(text: 'Live caption text', isUser: false),
+      await pump(1);
+      final one = heightOf(find.byType(VoiceCaptions));
+      final line = heightOf(find.byType(Text));
+      await pump(4);
+      expect(heightOf(find.byType(VoiceCaptions)), one + 3 * line);
+
+      await pump(9);
+      await tester.pump();
+      expect(heightOf(find.byType(VoiceCaptions)), one + 3 * line);
+      final band = tester.getRect(find.byType(VoiceCaptions));
+      final text = tester.getRect(find.byType(Text));
+      expect(text.bottom, lessThan(band.bottom));
+      expect(text.top, lessThan(band.top));
+    });
+
+    testWidgets('the captions of a call say its words, or else what it is doing', (tester) async {
+      Future<void> expectSaid(String? text, VoiceController voice) async {
+        addTearDown(voice.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: VoiceCaptions.controller(key: UniqueKey(), voice)),
+          ),
+        );
+        expect(find.byType(Text), text == null ? findsNothing : findsOneWidget);
+        if (text != null) expect(find.text(text), findsOneWidget);
+      }
+
+      VoicePresence doing(VoiceAgentState state, [List<String> skills = const []]) =>
+          VoicePresence(agentState: state, activeSkills: skills);
+      const said = VoiceCaption(text: 'Your order ships today.', isUser: false);
+      const silent = VoiceCaption(text: 'Your order ships today.', isUser: false, isVisible: false);
+
+      await expectSaid(null, VoiceController.preview());
+      await expectSaid('Connecting...', VoiceController.preview(isStarting: true, isMuted: true));
+      await expectSaid(
+        'Your order ships today.',
+        VoiceController.preview(isJoined: true, isMuted: true, caption: said),
+      );
+      await expectSaid(
+        "You're muted",
+        VoiceController.preview(isJoined: true, isMuted: true, caption: silent),
+      );
+      for (final (presence, text) in [
+        (doing(VoiceAgentState.idle), 'Ready'),
+        (doing(VoiceAgentState.listening), 'Listening...'),
+        (doing(VoiceAgentState.thinking), 'Thinking...'),
+        (doing(VoiceAgentState.thinking, ['web_search']), 'Working on web search...'),
+        (doing(VoiceAgentState.speaking), null),
+      ]) {
+        await expectSaid(
+          text,
+          VoiceController.preview(isJoined: true, presence: presence, caption: silent),
+        );
+      }
+    });
+
+    testWidgets('a long caption leaves the visualizer where it is', (tester) async {
+      Future<Offset> centerWith(VoiceCaption? caption) async {
+        final voice = VoiceController.preview(isJoined: true, caption: caption);
+        addTearDown(voice.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: VoiceView(voice: voice)),
+          ),
+        );
+        return tester.getCenter(find.byType(VoiceGlow));
+      }
+
+      final center = await centerWith(null);
+      expect(
+        await centerWith(VoiceCaption(text: 'Your order ships today. ' * 30, isUser: false)),
+        center,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('the header says who the call is with and how long it has lasted', (tester) async {
+      Future<VoiceController> pump({
+        String? title,
+        bool isStarting = false,
+        Duration? lasted,
+        Widget Function(BuildContext, VoiceSnapshot)? topBarBuilder,
+      }) async {
+        final voice = VoiceController.preview(
+          isStarting: isStarting,
+          isJoined: lasted != null,
+          callStartedAt: lasted == null ? null : DateTime.now().subtract(lasted),
+        );
+        addTearDown(voice.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VoiceView(
+                key: UniqueKey(),
+                voice: voice,
+                title: title,
+                topBarBuilder: topBarBuilder,
+              ),
+            ),
+          ),
+        );
+        return voice;
+      }
+
+      await pump();
+      expect(find.text('Assistant'), findsOneWidget);
+      expect(find.text('Voice chat'), findsOneWidget);
+
+      await pump(title: 'Juno', isStarting: true);
+      expect(find.text('Juno'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(VoiceTopBar), matching: find.text('Connecting...')),
+        findsOneWidget,
+      );
+
+      await pump(lasted: const Duration(hours: 1, seconds: 42, milliseconds: 300));
+      expect(find.text('Voice chat · 01:00:42'), findsOneWidget);
+
+      await pump(lasted: const Duration(seconds: 41, milliseconds: 900));
+      expect(find.text('Voice chat · 00:41'), findsOneWidget);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.text('Voice chat · 00:42'), findsOneWidget);
+
+      await pump(
+        title: 'Juno',
+        lasted: const Duration(seconds: 5),
+        topBarBuilder: (_, snapshot) =>
+            Text('Lasted ${DateTime.now().difference(snapshot.callStartedAt!).inSeconds}'),
+      );
+      expect(find.text('Lasted 5'), findsOneWidget);
+      expect(find.text('Juno'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('a call starts with Talk, or with Retry once it failed, which says why', (
+      tester,
+    ) async {
+      final voice = VoiceController.preview();
+      final failed = VoiceController.preview(
+        failure: ReportedException(message: 'upstream 503', context: 'tts'),
       );
       addTearDown(voice.dispose);
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: VoiceCaptions.controller(voice))));
-      expect(find.text('Live caption text'), findsOneWidget);
+      addTearDown(failed.dispose);
 
-      await voice.leave();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: VoiceView(voice: voice)),
+        ),
+      );
+      expect(find.byTooltip('Mute'), findsNothing);
+      await tester.tap(find.text('Talk'));
       await tester.pump();
-      expect(find.byType(Text), findsNothing);
+      expect(voice.isJoined.value, isTrue);
+      expect(find.byTooltip('Mute'), findsOneWidget);
+      expect(find.text('Talk'), findsNothing);
 
-      // Tail-fitting in canonical layout and direct fitTail helper.
-      const longCaption =
-          'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november';
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 200,
-                child: VoiceCaptions(
-                  caption: VoiceCaption(text: longCaption, isUser: false),
-                  showSpeaker: false,
-                  padding: EdgeInsets.zero,
-                  textStyle: TextStyle(fontSize: 16, color: Colors.white),
-                ),
-              ),
-            ),
-          ),
+        MaterialApp(
+          home: Scaffold(body: VoiceView(voice: failed)),
         ),
       );
-      final rendered = tester.widget<Text>(find.byType(Text)).data!;
-      expect(rendered, startsWith('…'));
-      expect(rendered, endsWith('november'));
-      expect(rendered.length, lessThan(longCaption.length));
-
-      const style = TextStyle(fontSize: 16);
-      expect(VoiceCaptions.fitTail('short text', style: style, maxWidth: 400), 'short text');
-      const longText =
-          'one two three four five six seven eight nine ten eleven twelve thirteen fourteen';
-      final fitted = VoiceCaptions.fitTail(longText, style: style, maxWidth: 160);
-      expect(fitted, startsWith('…'));
-      expect(fitted, endsWith('fourteen'));
-      expect(fitted.length, lessThan(longText.length));
-
-      // Custom maxLines and styling overrides work cleanly.
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 240,
-                child: VoiceCaptions(
-                  caption: VoiceCaption(text: longCaption, isUser: false),
-                  maxLines: 4,
-                  showSpeaker: false,
-                  backgroundColor: Colors.transparent,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      final customCaptions = tester.widget<VoiceCaptions>(find.byType(VoiceCaptions));
-      expect(customCaptions.maxLines, 4);
-      final customText = tester.widget<Text>(find.byType(Text));
-      expect(customText.textAlign, TextAlign.center);
-      expect(customText.maxLines, 4);
-
+      expect(find.text("Couldn't speak right now: voice synthesis isn't working."), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(failed.isJoined.value, isTrue);
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('onHangUp takes the place of leaving the call, and so does onClose without it', (
+      tester,
+    ) async {
+      final voice = VoiceController.preview(isJoined: true);
+      addTearDown(voice.dispose);
+      final calls = <String>[];
+
+      Future<void> hangUp({VoidCallback? onHangUp}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VoiceView(
+                voice: voice,
+                onHangUp: onHangUp,
+                // ignore: deprecated_member_use_from_same_package
+                onClose: () => calls.add('close'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.byTooltip('Hang up'));
+      }
+
+      await hangUp(onHangUp: () => calls.add('hang up'));
+      await hangUp();
+      expect(calls, ['hang up', 'close']);
+      expect(voice.isJoined.value, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('the microphone can be muted while the call connects', (tester) async {
+      final voice = VoiceController.preview(isStarting: true);
+      addTearDown(voice.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: VoiceView(voice: voice)),
+        ),
+      );
+      await tester.tap(find.byTooltip('Mute'));
+      await tester.pump();
+      expect(voice.isMuted.value, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    test('fitTail keeps the end of a text that is too long', () {
+      // ignore: deprecated_member_use_from_same_package
+      const fitTail = VoiceCaptions.fitTail;
+      const style = TextStyle(fontSize: 16);
+      const words = 'one two three four five six seven eight nine ten eleven twelve thirteen';
+      expect(fitTail('short text', style: style, maxWidth: 400), 'short text');
+      final fitted = fitTail(words, style: style, maxWidth: 160);
+      expect(fitted, startsWith('…'));
+      expect(fitted, endsWith('thirteen'));
     });
 
     testWidgets('VoiceBuilder swaps controllers cleanly', (tester) async {

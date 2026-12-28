@@ -96,7 +96,7 @@ Widget aiVoiceViewSpeakingPreview() => _PreviewHost<VoiceController>(
       isUser: false,
     ),
   ),
-  builder: (context, voice) => VoiceView(voice: voice, onClose: () {}),
+  builder: (context, voice) => VoiceView(voice: voice),
 );
 
 /// Widget preview of the voice visualizer in the idle state.

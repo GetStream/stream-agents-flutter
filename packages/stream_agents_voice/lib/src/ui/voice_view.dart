@@ -11,23 +11,25 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_builder.dart';
-import 'voice_camera_preview.dart';
+import 'voice_caption_line.dart';
 import 'voice_captions.dart';
 import 'voice_controls.dart';
 import 'voice_indicator.dart';
-import 'voice_tool_approval_card.dart';
-import 'voice_tool_calls.dart';
+import 'voice_stage.dart';
+import 'voice_top_bar.dart';
 import 'voice_translations.dart';
 
 /// Drop-in voice call view powered by an [VoiceController].
 ///
-/// Displays an optional top bar, local camera preview, an animated audio-reactive voice visualizer
-/// ([VoiceIndicator] in [VoiceVisual.glow] or [VoiceVisual.wave]) with live status label,
-/// closed captions ([VoiceCaptions]), the live generative UI card of the agent's latest reply
-/// ([ui]), the tool
-/// calls of the agent's answer ([VoiceToolCalls], or [toolCallsBuilder]), pending tool approval
-/// cards ([VoiceToolApprovalCard]), permission and error banners with retry, and a
-/// voice call control bar ([VoiceControls]).
+/// Displays, from top to bottom:
+///
+/// - who the call is with and how long it has lasted ([title], or [topBarBuilder]);
+/// - the local camera preview, an animated audio-reactive voice visualizer ([VoiceIndicator] in
+///   [VoiceVisual.glow] or [VoiceVisual.wave]), the live generative UI card of the agent's latest
+///   reply ([ui]), the tool calls of the agent's answer ([VoiceToolCalls], or [toolCallsBuilder]),
+///   pending tool approval cards ([VoiceToolApprovalCard]), and why the call failed;
+/// - what is being said, or else what the call is doing ([VoiceCaptions]);
+/// - the call's buttons ([VoiceControls]).
 ///
 /// Each slot subscribes narrowly to the [VoiceController] listenables it renders, so high-rate
 /// audio-level updates never rebuild controls, camera preview, captions, or approval cards.
@@ -41,11 +43,12 @@ class VoiceView extends StatefulWidget {
     this.onRequestPermission,
     this.backgroundColor,
     this.padding,
+    this.title,
     this.topBarBuilder,
     this.showCameraPreview = true,
     this.showCaptions = true,
     this.showApprovalBanner = true,
-    this.showStatusLabel = true,
+    this.showStatusLabel = false,
     this.visualizerBuilder,
     this.captionBuilder,
     this.ui,
@@ -54,7 +57,8 @@ class VoiceView extends StatefulWidget {
     this.toolCallsBuilder,
     this.approvalBuilder,
     this.errorBuilder,
-    this.onClose,
+    this.onHangUp,
+    @Deprecated('Use onHangUp instead. Will be removed in 1.0.0.') this.onClose,
   });
 
   /// Voice controller managing the call lifecycle, presence, captions, camera, and approvals.
@@ -72,22 +76,30 @@ class VoiceView extends StatefulWidget {
   /// Optional background color wrapping the voice view.
   final Color? backgroundColor;
 
-  /// Padding around the view's content. Defaults to `spacingMd`, 16.
+  /// Padding around the view's content. Defaults to `spacingMd`, 16, with none above the default
+  /// header, which has room of its own.
   final EdgeInsetsGeometry? padding;
 
-  /// Optional top bar widget placed above the camera preview and visualizer.
+  /// Who the call is with, in the default header. Defaults to [VoiceTranslations.assistant].
+  ///
+  /// Ignored when there is a [topBarBuilder].
+  final String? title;
+
+  /// Optional replacement for the default header, which shows [title] and how long the call has
+  /// lasted. Return an empty widget for no header at all.
   final Widget Function(BuildContext context, VoiceSnapshot snapshot)? topBarBuilder;
 
   /// Whether to display the local camera preview region.
   final bool showCameraPreview;
 
-  /// Whether to display closed captions.
+  /// Whether to display what is being said and what the call is doing.
   final bool showCaptions;
 
   /// Whether to display pending tool approval cards.
   final bool showApprovalBanner;
 
-  /// Whether to display the agent status label beneath the default visualizer.
+  /// Whether to display the agent status label beneath the default visualizer. Defaults to `false`,
+  /// since the captions say it.
   final bool showStatusLabel;
 
   /// Optional replacement for the default [VoiceIndicator].
@@ -123,11 +135,15 @@ class VoiceView extends StatefulWidget {
   )?
   approvalBuilder;
 
-  /// Optional replacement for the default error banner when [VoiceSnapshot.failure] is non-null.
+  /// Optional replacement for the default error text when [VoiceSnapshot.failure] is non-null.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
-  /// Callback invoked when the user taps the end/leave call button. Defaults to `voice.leave()`.
+  /// What the button that ends the call does in place of leaving it with [VoiceController.leave].
+  final VoidCallback? onHangUp;
+
+  /// What the button that ends the call does, unless there is an [onHangUp].
+  @Deprecated('Use onHangUp instead. Will be removed in 1.0.0.')
   final VoidCallback? onClose;
 
   @override
@@ -227,7 +243,7 @@ class _VoiceViewState extends State<VoiceView> {
     );
   }
 
-  void _retry() => unawaited(
+  void _start() => unawaited(
     _handleStart(
       camera: widget.voice.isCameraEnabled.value,
       facing: widget.voice.cameraFacing.value,
@@ -237,34 +253,9 @@ class _VoiceViewState extends State<VoiceView> {
   @override
   Widget build(BuildContext context) {
     final voice = widget.voice;
-    final colors = context.streamColorScheme;
-    final padding = widget.padding ?? EdgeInsets.all(context.streamSpacing.md);
-
-    final Widget? cameraWidget;
-    if (!widget.showCameraPreview) {
-      cameraWidget = null;
-    } else if (widget.cameraPreviewBuilder case final buildCamera?) {
-      cameraWidget = VoiceBuilder(
-        controller: voice,
-        builder: (context, snapshot, _) => buildCamera(context, snapshot),
-      );
-    } else {
-      cameraWidget = ListenableBuilder(
-        listenable: Listenable.merge([voice.isCameraEnabled, voice.call, voice.localParticipant]),
-        builder: (context, _) {
-          final active =
-              voice.isCameraEnabled.value &&
-              voice.call.value != null &&
-              voice.localParticipant.value != null;
-          if (!active) return const SizedBox.shrink();
-          return SizedBox(
-            height: 220,
-            width: double.infinity,
-            child: VoiceCameraPreview(voice: voice),
-          );
-        },
-      );
-    }
+    final md = context.streamSpacing.md;
+    final padding =
+        widget.padding ?? EdgeInsets.fromLTRB(md, widget.topBarBuilder == null ? 0 : md, md, md);
 
     final Widget visualizer = widget.visualizerBuilder != null
         ? VoiceBuilder(
@@ -289,86 +280,47 @@ class _VoiceViewState extends State<VoiceView> {
             },
           );
 
+    final hasDefaultCaptions = widget.showCaptions && widget.captionBuilder == null;
+
     final content = SafeArea(
       child: Padding(
         padding: padding,
         child: Column(
-          spacing: 16,
           children: [
             if (widget.topBarBuilder case final buildTopBar?)
               VoiceBuilder(
                 controller: voice,
                 builder: (context, snapshot, _) => buildTopBar(context, snapshot),
+              )
+            else
+              VoiceTopBar(voice: voice, title: widget.title),
+            Expanded(
+              child: VoiceStage(
+                voice: voice,
+                visualizer: visualizer,
+                onRetry: _start,
+                // The captions keep the room of two lines, and grow to four.
+                clearance: hasDefaultCaptions
+                    ? 2 * VoiceCaptionLine.heightOf(context, VoiceCaptionLine.styleOf(context))
+                    : 0,
+                ui: widget.ui,
+                showCameraPreview: widget.showCameraPreview,
+                showApproval: widget.showApprovalBanner,
+                isPermissionDenied: _permissionDenied,
+                cameraPreviewBuilder: widget.cameraPreviewBuilder,
+                toolCallsBuilder: widget.toolCallsBuilder,
+                approvalBuilder: widget.approvalBuilder,
+                errorBuilder: widget.errorBuilder,
               ),
-            ?cameraWidget,
-            Expanded(child: Center(child: visualizer)),
-            if (widget.showCaptions)
-              if (widget.captionBuilder case final buildCaption?)
-                ValueListenableBuilder<VoiceCaption?>(
-                  valueListenable: voice.caption,
-                  builder: (context, caption, _) => buildCaption(context, caption),
-                )
-              else
-                VoiceCaptions.controller(voice),
-            if (widget.ui case final host?)
-              ValueListenableBuilder<Turn?>(
-                valueListenable: voice.liveUITurn,
-                builder: (context, turn, _) {
-                  final turnUI = turn?.ui;
-                  if (turn == null || turnUI == null) return const SizedBox.shrink();
-                  final document = uiPartFromTurnUI(turnUI);
-                  if (document == null) return const SizedBox.shrink();
-                  final view = AIUIView(host: host, document: document, messageId: turn.id);
-                  if (!view.canShow) return const SizedBox.shrink();
-                  return ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 280),
-                    child: SingleChildScrollView(child: view),
-                  );
-                },
-              ),
-            ValueListenableBuilder<List<AIToolCallPart>>(
-              valueListenable: voice.toolCalls,
-              builder: (context, toolCalls, _) {
-                if (toolCalls.isEmpty) return const SizedBox.shrink();
-                return widget.toolCallsBuilder?.call(context, toolCalls) ??
-                    VoiceToolCalls(toolCalls: toolCalls);
-              },
             ),
-            if (widget.showApprovalBanner)
-              if (widget.approvalBuilder case final buildApproval?)
-                ListenableBuilder(
-                  listenable: Listenable.merge([voice.pendingApproval, voice.approvalState]),
-                  builder: (context, _) {
-                    final request = voice.pendingApproval.value;
-                    if (request == null) return const SizedBox.shrink();
-                    return buildApproval(context, request, voice.approvalState.value);
-                  },
-                )
-              else
-                VoiceToolApprovalCard(voice: voice),
-            if (_permissionDenied)
-              AIStatusBanner(
-                icon: context.streamIcons.voiceOffFill,
-                message: VoiceTranslations.of(context).microphonePermissionRequired,
-                actionLabel: VoiceTranslations.of(context).retry,
-                isError: false,
-                padding: EdgeInsets.zero,
-                onAction: _retry,
+            if (hasDefaultCaptions)
+              VoiceCaptions.controller(voice)
+            else if (widget.captionBuilder case final buildCaption? when widget.showCaptions)
+              ValueListenableBuilder<VoiceCaption?>(
+                valueListenable: voice.caption,
+                builder: (context, caption, _) => buildCaption(context, caption),
               ),
-            ValueListenableBuilder<AgentsException?>(
-              valueListenable: voice.failure,
-              builder: (context, failure, _) {
-                if (failure == null) return const SizedBox.shrink();
-                return widget.errorBuilder?.call(context, failure, _retry) ??
-                    AIStatusBanner(
-                      icon: context.streamIcons.exclamationCircle,
-                      message: voiceFailureMessage(failure, VoiceTranslations.of(context)),
-                      actionLabel: VoiceTranslations.of(context).retry,
-                      padding: EdgeInsets.zero,
-                      onAction: _retry,
-                    );
-              },
-            ),
+            SizedBox(height: md),
             if (widget.controlsBuilder case final buildControls?)
               VoiceBuilder(
                 controller: voice,
@@ -377,15 +329,17 @@ class _VoiceViewState extends State<VoiceView> {
             else
               VoiceControls(
                 voice: voice,
-                onStart: _retry,
-                onClose: widget.onClose ?? () => unawaited(voice.leave()),
+                showStartWhenIdle: true,
+                onStart: _start,
+                // ignore: deprecated_member_use_from_same_package
+                onHangUp: widget.onHangUp ?? widget.onClose,
               ),
           ],
         ),
       ),
     );
 
-    final effectiveBg = widget.backgroundColor ?? colors.backgroundApp;
+    final effectiveBg = widget.backgroundColor ?? context.streamColorScheme.backgroundApp;
     return ColoredBox(color: effectiveBg, child: content);
   }
 }

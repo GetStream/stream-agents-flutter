@@ -63,10 +63,15 @@ class VoiceIndicator extends StatelessWidget {
   /// Optional explicit color palette overriding [VoiceTheme].
   final List<Color>? colors;
 
-  /// Maximum width and height of the square visualizer canvas. Defaults to `320`.
+  /// Maximum width and height of the square canvas the visualizer is drawn on. Defaults to `320`.
+  ///
+  /// The visualizer leaves the canvas clear around it, so it is laid out in five eighths of it,
+  /// 200 of 320, and the rest runs under what is beside it.
   final double size;
 
   final VoiceSnapshot? _snapshot;
+
+  static const _canvasFactor = 320 / 200;
 
   @override
   Widget build(BuildContext context) {
@@ -111,30 +116,35 @@ class VoiceIndicator extends StatelessWidget {
             child: Text(
               label,
               key: ValueKey(label),
-              style: TextStyle(
+              style: context.streamTextTheme.captionEmphasis.copyWith(
                 color: context.streamColorScheme.textSecondary,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
               ),
             ),
           )
         : null;
+
+    final laidOutSize = size / _canvasFactor;
+    final overflowingCanvas = FractionallySizedBox(
+      widthFactor: _canvasFactor,
+      heightFactor: _canvasFactor,
+      child: indicatorCanvas,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final boundedVisual = constraints.hasBoundedHeight
             ? Flexible(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: size, maxHeight: size),
-                  child: AspectRatio(aspectRatio: 1, child: indicatorCanvas),
+                  constraints: BoxConstraints(maxWidth: laidOutSize, maxHeight: laidOutSize),
+                  child: AspectRatio(aspectRatio: 1, child: overflowingCanvas),
                 ),
               )
-            : SizedBox.square(dimension: size, child: indicatorCanvas);
+            : SizedBox.square(dimension: laidOutSize, child: overflowingCanvas);
 
         return Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 16,
+          spacing: context.streamSpacing.md,
           children: [boundedVisual, ?statusWidget],
         );
       },

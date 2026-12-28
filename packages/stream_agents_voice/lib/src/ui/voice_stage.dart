@@ -1,0 +1,210 @@
+import 'package:flutter/widgets.dart';
+import 'package:stream_agents_ui/internal.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
+import 'package:stream_agents_voice/src/state/state.dart';
+
+import 'voice_builder.dart';
+import 'voice_camera_preview.dart';
+import 'voice_tool_approval_card.dart';
+import 'voice_tool_calls.dart';
+import 'voice_translations.dart';
+
+/// The middle of [VoiceView]: what the camera shows, the [visualizer], and under it the agent's UI,
+/// its tools, a tool's question and what went wrong.
+///
+/// Centered while it fits. Taller, it scrolls and shows its end, where a question's buttons are.
+class VoiceStage extends StatelessWidget {
+  /// Creates the [VoiceStage] of [voice].
+  const VoiceStage({
+    super.key,
+    required this.voice,
+    required this.visualizer,
+    required this.onRetry,
+    this.clearance = 0,
+    this.ui,
+    this.showCameraPreview = true,
+    this.showApproval = true,
+    this.isPermissionDenied = false,
+    this.cameraPreviewBuilder,
+    this.toolCallsBuilder,
+    this.approvalBuilder,
+    this.errorBuilder,
+  });
+
+  /// The call.
+  final VoiceController voice;
+
+  /// What shows the agent, such as a `VoiceIndicator`.
+  final Widget visualizer;
+
+  /// Starts the call again, for [errorBuilder].
+  final VoidCallback onRetry;
+
+  /// Room kept free at the bottom, which a long caption grows into.
+  final double clearance;
+
+  /// Draws the UI of the agent's latest reply.
+  final AIUIHost? ui;
+
+  /// Whether what the camera shows is on the stage.
+  final bool showCameraPreview;
+
+  /// Whether a tool's question is on the stage.
+  final bool showApproval;
+
+  /// Whether the person refused the microphone, which shows until the call starts.
+  final bool isPermissionDenied;
+
+  /// Replaces the [VoiceCameraPreview].
+  final Widget Function(BuildContext context, VoiceSnapshot snapshot)? cameraPreviewBuilder;
+
+  /// Replaces the [VoiceToolCalls].
+  final Widget Function(BuildContext context, List<AIToolCallPart> toolCalls)? toolCallsBuilder;
+
+  /// Replaces the [VoiceToolApprovalCard].
+  final Widget Function(
+    BuildContext context,
+    ToolApprovalRequest request,
+    AIToolApprovalState state,
+  )?
+  approvalBuilder;
+
+  /// Replaces the text that says why the call failed.
+  final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
+  errorBuilder;
+
+  Widget _camera(BuildContext context) {
+    final gap = context.streamSpacing.xl;
+    if (cameraPreviewBuilder case final build?) {
+      return VoiceBuilder(
+        controller: voice,
+        builder: (context, snapshot, _) => Padding(
+          padding: EdgeInsets.only(bottom: snapshot.isCameraEnabled ? gap : 0),
+          child: build(context, snapshot),
+        ),
+      );
+    }
+    return ListenableBuilder(
+      listenable: Listenable.merge([voice.isCameraEnabled, voice.call, voice.localParticipant]),
+      builder: (context, _) {
+        final isShown =
+            voice.isCameraEnabled.value &&
+            voice.call.value != null &&
+            voice.localParticipant.value != null;
+        if (!isShown) return const SizedBox.shrink();
+        return Container(
+          height: 220,
+          width: double.infinity,
+          margin: EdgeInsets.only(bottom: gap),
+          child: VoiceCameraPreview(voice: voice),
+        );
+      },
+    );
+  }
+
+  Widget? _liveUI() {
+    final host = ui;
+    final turn = voice.liveUITurn.value;
+    final turnUI = turn?.ui;
+    if (host == null || turn == null || turnUI == null) return null;
+    final document = uiPartFromTurnUI(turnUI);
+    if (document == null) return null;
+    final view = AIUIView(host: host, document: document, messageId: turn.id);
+    if (!view.canShow) return null;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 280),
+      child: SingleChildScrollView(child: view),
+    );
+  }
+
+  Widget? _toolCalls(BuildContext context) {
+    final toolCalls = voice.toolCalls.value;
+    if (toolCalls.isEmpty) return null;
+    return toolCallsBuilder?.call(context, toolCalls) ?? VoiceToolCalls(toolCalls: toolCalls);
+  }
+
+  Widget? _approval(BuildContext context) {
+    final request = voice.pendingApproval.value;
+    if (!showApproval || request == null) return null;
+    return approvalBuilder?.call(context, request, voice.approvalState.value) ??
+        VoiceToolApprovalCard(voice: voice);
+  }
+
+  Widget? _error(BuildContext context) {
+    final translations = VoiceTranslations.of(context);
+    final String message;
+    if (isPermissionDenied && !voice.isJoined.value && !voice.isStarting.value) {
+      message = translations.microphonePermissionRequired;
+    } else if (voice.failure.value case final failure?) {
+      if (errorBuilder case final build?) return build(context, failure, onRetry);
+      message = voiceFailureMessage(failure, translations);
+    } else {
+      return null;
+    }
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: context.streamTextTheme.metadataDefault.copyWith(
+          color: context.streamColorScheme.accentError,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.streamSpacing;
+    final padding = EdgeInsets.symmetric(vertical: spacing.md + clearance);
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        reverse: true,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Padding(
+            padding: padding,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (showCameraPreview) _camera(context),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: constraints.maxHeight),
+                  child: visualizer,
+                ),
+                ListenableBuilder(
+                  listenable: Listenable.merge([
+                    voice.liveUITurn,
+                    voice.toolCalls,
+                    voice.pendingApproval,
+                    voice.approvalState,
+                    voice.failure,
+                    voice.isJoined,
+                    voice.isStarting,
+                  ]),
+                  builder: (context, _) {
+                    final details = [
+                      ?_liveUI(),
+                      ?_toolCalls(context),
+                      ?_approval(context),
+                      ?_error(context),
+                    ];
+                    if (details.isEmpty) return const SizedBox.shrink();
+                    return Padding(
+                      padding: EdgeInsets.only(top: spacing.xl),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: spacing.sm,
+                        children: details,
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

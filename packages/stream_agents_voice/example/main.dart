@@ -39,7 +39,7 @@ class _ExampleState extends State<Example> {
           .push<void>(
             MaterialPageRoute(
               builder: (route) => Scaffold(
-                body: VoiceView(voice: _session.voice, onClose: () => Navigator.pop(route)),
+                body: VoiceView(voice: _session.voice, onHangUp: () => Navigator.pop(route)),
               ),
             ),
           )

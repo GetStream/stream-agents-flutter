@@ -90,7 +90,6 @@ void main() {
 
     testWidgets('a failed call offers to retry in the voice translations', (tester) async {
       final voice = VoiceController.preview(
-        isJoined: true,
         failure: ReportedException(message: 'upstream 503 from the provider', context: 'tts'),
       );
       addTearDown(voice.dispose);
@@ -124,11 +123,24 @@ void main() {
       );
       final working = VoiceController.preview(
         isJoined: true,
-        isMuted: true,
         presence: const VoicePresence(
           agentState: VoiceAgentState.thinking,
           activeSkills: ['web_search'],
         ),
+      );
+      final muted = VoiceController.preview(isJoined: true, isMuted: true);
+      final ready = VoiceController.preview(
+        isJoined: true,
+        callStartedAt: DateTime.now(),
+        presence: const VoicePresence(agentState: VoiceAgentState.idle),
+      );
+      final thinking = VoiceController.preview(
+        isJoined: true,
+        presence: const VoicePresence(agentState: VoiceAgentState.thinking),
+      );
+      final quiet = VoiceController.preview(
+        isJoined: true,
+        presence: const VoicePresence(agentState: VoiceAgentState.listening),
       );
       final listening = VoiceController.preview(
         isJoined: true,
@@ -144,15 +156,23 @@ void main() {
       );
       final idle = VoiceController.preview();
       final failed = VoiceController.preview(
-        isJoined: true,
         failure: ReportedException(message: 'upstream 503 from the provider', context: 'tts'),
       );
-      addTearDown(speaking.dispose);
-      addTearDown(working.dispose);
-      addTearDown(listening.dispose);
-      addTearDown(connecting.dispose);
-      addTearDown(idle.dispose);
-      addTearDown(failed.dispose);
+      final voices = [
+        speaking,
+        working,
+        muted,
+        ready,
+        thinking,
+        quiet,
+        listening,
+        connecting,
+        idle,
+        failed,
+      ];
+      for (final voice in voices) {
+        addTearDown(voice.dispose);
+      }
 
       Iterable<String> texts() sync* {
         for (final widget in tester.allWidgets) {
@@ -186,7 +206,7 @@ void main() {
           text.runes.every((rune) => (rune >= 0xE000 && rune <= 0xF8FF) || rune >= 0xF0000);
 
       final seen = <String>{};
-      for (final voice in [speaking, working, listening, connecting, idle, failed]) {
+      for (final voice in voices) {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
@@ -194,7 +214,7 @@ void main() {
                 translations: const _MarkedChat(),
                 child: VoiceTranslationsScope(
                   translations: const _MarkedVoice(),
-                  child: VoiceView(voice: voice, onClose: () {}),
+                  child: VoiceView(voice: voice, showStatusLabel: true),
                 ),
               ),
             ),
@@ -211,9 +231,11 @@ void main() {
       }
       // So that the views above did show the call's controls, statuses and captions.
       for (final text in [
+        'assistant',
+        'voiceChat',
+        'voiceChatLasting',
         'speaking',
         'workingOn',
-        'agent',
         'voiceAgent',
         'mute',
         'unmute',
@@ -221,9 +243,16 @@ void main() {
         'switchCamera',
         'hangUp',
         'voiceSynthesisFailed',
-        'you',
         'connecting',
         'listening',
+        'callConnecting',
+        'callListening',
+        'callThinking',
+        'callWorkingOn',
+        'youAreMuted',
+        'ready',
+        'talk',
+        'retry',
       ]) {
         expect(seen.any((shown) => shown.contains('Symbol("$text")')), isTrue, reason: text);
       }
