@@ -242,8 +242,10 @@ class _ToolCallWithCard extends StatelessWidget {
   }
 }
 
-/// The row of a [call] that waits for the person, with the time they have left to answer, which only
-/// the router's own report of the call tells ([AgentSessionController.activeToolCalls]).
+/// The row of a [call] that waits for the person, with the time they have left to answer.
+///
+/// Only the router's own report of the call tells that time
+/// ([AgentSessionController.activeToolCalls]), not the conversation's history.
 class _WaitingToolCallView extends StatelessWidget {
   const _WaitingToolCallView({required this.call, required this.controller});
 

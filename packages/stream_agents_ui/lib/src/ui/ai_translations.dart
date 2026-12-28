@@ -188,7 +188,8 @@ abstract class AITranslations {
   /// nothing about itself.
   String get toolAwaitingSignIn;
 
-  /// What a tool call waits for, [waiting], such as [toolAwaitingApproval], with the [seconds] left.
+  /// What a tool call waits for, [waiting], such as [toolAwaitingApproval], with the [seconds]
+  /// left.
   String toolSecondsLeft(String waiting, int seconds);
 
   /// How long a tool call took, or with [running] has been running for, [duration].

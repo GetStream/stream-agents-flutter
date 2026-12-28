@@ -14,7 +14,8 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 ///
 /// What the agent wrote, such as a caption or a tool's title, is shown as it was written. The texts
 /// the voice views share with the chat, such as a tool approval's Allow button, come from
-/// `stream_agents_ui`'s `AITranslations`.
+/// `stream_agents_ui`'s `AITranslations`. The label of the close button that
+/// `VoiceControls.onClose` adds comes from Flutter's `MaterialLocalizations`.
 ///
 /// **Consider implementing this class**, rather than extending [DefaultVoiceTranslations]:
 ///

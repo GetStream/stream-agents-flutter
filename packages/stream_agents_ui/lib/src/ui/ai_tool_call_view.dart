@@ -85,7 +85,8 @@ class ToolCallRowContent extends StatelessWidget {
   /// Optional retry callback for failed or expired connector sign-ins.
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
 
-  /// What a call that waits for the person says under its [title], over its own [detail].
+  /// What a call that waits for the person says under its [title]. A sign-in's own [detail] says it
+  /// when there is one.
   String _waitingText(AITranslations translations, {required String title, String? detail}) =>
       call.status == AIToolCallStatus.awaitingApproval
       ? translations.toolAwaitingApproval
@@ -271,7 +272,8 @@ String _toolName(AITranslations translations, AIToolCallPart call) {
   return name.isEmpty ? translations.toolCall : name;
 }
 
-/// Defaults of the agent's tool calls, shared by [AIToolCallView] and `ToolCallsPanel`.
+/// Defaults of the agent's tool calls, shared by [AIToolCallView], `ToolCallsPanel` and the voice
+/// call's `VoiceToolCalls`.
 @internal
 class ToolCallDefaults extends ToolCallThemeData {
   ToolCallDefaults(this._context)

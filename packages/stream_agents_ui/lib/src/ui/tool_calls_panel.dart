@@ -8,8 +8,9 @@ import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'ai_tool_call_view.dart';
 import 'ai_translations.dart';
 
-/// Inherited scope controlling whether the widgets below it show the tools the agent calls. Defaults
-/// to `true` when no [ShowToolCalls] ancestor is present.
+/// Inherited scope controlling whether the widgets below it show the tools the agent calls.
+///
+/// Defaults to `true` when no [ShowToolCalls] ancestor is present.
 ///
 /// Approvals and sign-ins show even when this is `false`, since only the person can answer them.
 class ShowToolCalls extends InheritedWidget {

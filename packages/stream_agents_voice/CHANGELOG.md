@@ -36,8 +36,8 @@
 - `VoiceView` shows a "Talk" button before a call, and "Retry" after one that failed. A custom
   `controlsBuilder` needs its own button to start the call.
 - `VoiceView` shows errors as text under the visualizer, rather than as a banner with a retry button.
-- `VoiceView` shows the agent's UI, tool calls and approval card above the captions, rather than
-  below them.
+- `VoiceView` shows the agent's UI and the approval card above the captions, rather than below
+  them.
 - The camera button is off by default. Updated the default `VoiceControls.showCamera` from `true` to
   `false`; on `VoiceView`, pass `showCamera: true`.
 - `VoiceControls` no longer has a button that switches cameras. `VoiceCameraPreview` has one.
@@ -69,7 +69,7 @@
   default it leaves the call.
 - `VoiceView.showCamera`: shows a button that turns the camera on and off.
 - `VoiceController.callStartedAt` and `VoiceSnapshot.callStartedAt`: when this device joined the
-  call.
+  call. `VoiceController.preview` takes one.
 - Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
   `SessionOptions.tools`.
 - `VoiceView(ui:)`: an `AIUIHost` draws the interactive UI of the agent's latest turn on a call.

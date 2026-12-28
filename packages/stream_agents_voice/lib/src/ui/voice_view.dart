@@ -130,8 +130,7 @@ class VoiceView extends StatefulWidget {
   final Widget Function(BuildContext context, VoiceSnapshot snapshot)? cameraPreviewBuilder;
 
   /// Optional replacement for the default [VoiceToolCalls]: the tools the agent calls for its
-  /// latest answer on the call ([VoiceController.toolCalls]), as the chat's rows show them. Shown
-  /// only while there is one.
+  /// latest answer on the call ([VoiceController.toolCalls]). Shown only while there is one.
   final Widget Function(BuildContext context, List<AIToolCallPart> toolCalls)? toolCallsBuilder;
 
   /// Optional replacement for the default [VoiceToolApprovalCard].
