@@ -165,7 +165,7 @@ class VoiceStage extends StatelessWidget {
   /// How tall a `VoiceIndicator` is laid out.
   static const _visualizer = 200.0;
 
-  /// Room under which the [visualizer] is left out rather than drawn as a dot.
+  /// Room under which the [visualizer] is hidden rather than drawn as a dot.
   static const _leastVisualizer = 48.0;
 
   @override
@@ -210,14 +210,26 @@ class VoiceStage extends StatelessWidget {
                         children: [
                           Flexible(
                             child: LayoutBuilder(
-                              builder: (context, left) => left.maxHeight < _leastVisualizer
-                                  ? const SizedBox.shrink()
-                                  : Padding(
-                                      padding: EdgeInsets.only(
-                                        top: (left.maxHeight - _visualizer).clamp(0, padding - top),
+                              // Scaled down rather than laid out smaller, which an app's own
+                              // visualizer may not allow for.
+                              builder: (context, left) => Visibility.maintain(
+                                visible: left.maxHeight >= _leastVisualizer,
+                                child: Padding(
+                                  padding: EdgeInsets.only(
+                                    top: (left.maxHeight - _visualizer).clamp(0, padding - top),
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxWidth: room.maxWidth,
+                                        maxHeight: room.maxHeight - 2 * padding,
                                       ),
                                       child: visualizer,
                                     ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                           if (details.isNotEmpty)
