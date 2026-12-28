@@ -10,13 +10,6 @@
   - `contentPadding` is `VoiceView.padding`.
   - `VoiceTheme.maybeOf`, `defaultAgentColors`, `defaultDarkAgentColors`, `defaultUserColors` and `defaultDarkUserColors` are removed. `VoiceGlow` and `VoiceWave` take the `VoiceVisualizationTheme`'s `colors` when given none, and `VoiceVisualizationTheme.paletteOf` gives the palette for the agent listening (`listening: true`) to an app that draws its own.
   - `VoiceTheme.copyWith` and `VoiceTheme.lerp` are generated and return `ThemeExtension<VoiceTheme>`.
-- `AIToolCallPart`, which `VoiceController.toolCalls`, `VoiceBuilder.toolCalls` and
-  `VoiceView.toolCallsBuilder` give, has no `displayName`, and keeps what a running call is doing
-  in `progress` rather than in `displayTitle` and `summary`. See `stream_agents_ui`'s changelog to
-  migrate.
-- `VoiceToolApprovalCard` names a tool without a title through `AITranslations.toolName`, in the
-  app's language and in sentence case (`Web search`), as the chat's approval card does, rather
-  than as `web search`.
 - `VoiceIndicator.isUserSpeaking` is removed: the indicator takes `listeningColors` while its `state` is `VoiceAgentState.listening`.
 - `VoicePresence.statusLabel`, `VoiceSnapshot.statusLabel` and `describeAgentWork` are removed:
   `voiceStatusLabel(presence, VoiceTranslations.of(context), isJoined: ...)` says the status in
@@ -59,6 +52,11 @@
   large as before.
 - `VoicePresence.activeSkills` is empty while the agent or the person talks.
 - `VoicePresence.speaker` stays the agent, at level 0, during a pause in its speech.
+- The unnamed `AgentSessionController` constructor and `AIToolCallPart.displayName`, which this
+  package re-exports, are removed. See `stream_agents_ui`'s changelog to migrate.
+- `AgentTool`, `ToolApproval`, `StreamAgents.chat`, `StreamAgents.voice` and `Sessions.create`,
+  which this package re-exports, take other parameters. See `stream_agents_core`'s changelog to
+  migrate.
 
 ✅ Added
 
@@ -124,8 +122,8 @@
   session, or while it puts the agent on the call and that fails, from closing the chat's session
   to leaving it open, with the agent taken off the call.
 - The call's buttons take their icons from the `StreamTheme`'s icon set.
-- New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
-  visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
+- New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." Screen
+  readers read an idle visualizer as "Ready" rather than "Idle".
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 - Moving a chat onto its call starts voice only when the agent is not on the call already.
 
