@@ -1,11 +1,15 @@
+// The package's own hook in stream_agents_ui.
+// ignore_for_file: invalid_use_of_internal_member
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/internal.dart' show voiceActivity;
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
+import '../support/fake_call.dart';
 import '../support/fake_router.dart';
 
 void main() {
@@ -316,6 +320,71 @@ void main() {
 
       expect(controller.voiceSession, isNull);
       expect(router.voiceStoppedIds, ['s1']);
+    });
+
+    test(
+      'a call has the microphone while it connects, until it is left or fails to join',
+      () async {
+        final voice = VoiceController.create(() => VoiceSession.start(agents));
+        addTearDown(voice.dispose);
+        expect(voiceActivity.value, isFalse);
+
+        final starting = voice.start();
+        expect(voiceActivity.value, isTrue);
+        await Future.wait([voice.hangUp(), starting]);
+        expect(voiceActivity.value, isFalse);
+
+        final failing = voice.start();
+        expect(voiceActivity.value, isTrue);
+        await failing;
+        expect(voice.failure.value, isNotNull);
+        expect(voiceActivity.value, isFalse);
+      },
+    );
+
+    test('a call that is on keeps the microphone until it is hung up', () async {
+      joinFakeCalls(agents, userId: 'ada');
+      final voice = VoiceController.create(() => VoiceSession.start(agents));
+      addTearDown(voice.dispose);
+
+      await voice.start();
+      expect(voice.isJoined.value, isTrue);
+      expect(voiceActivity.value, isTrue);
+      await pumpEventQueue();
+      expect(voiceActivity.value, isTrue);
+
+      await voice.hangUp();
+      expect(voiceActivity.value, isFalse);
+    });
+
+    test('a call hung up by whoever is told that it joined is over', () async {
+      joinFakeCalls(agents, userId: 'ada');
+      final voice = VoiceController.create(() => VoiceSession.start(agents));
+      addTearDown(voice.dispose);
+      voice.isJoined.addListener(() {
+        if (voice.isJoined.value) unawaited(voice.hangUp());
+      });
+
+      await voice.start();
+      await pumpEventQueue();
+
+      expect(voice.isJoined.value, isFalse);
+      expect(voice.callStartedAt.value, isNull);
+      expect(voice.presence.value.agentState, VoiceAgentState.idle);
+    });
+
+    test('a call cancelled before it had the microphone leaves it to dictation at once', () async {
+      final socket = router.socketGate = Completer<void>();
+      final voice = VoiceController.create(() => VoiceSession.start(agents));
+      addTearDown(voice.dispose);
+
+      final starting = voice.start();
+      expect(voiceActivity.value, isTrue);
+      final leaving = voice.hangUp();
+      expect(voiceActivity.value, isFalse);
+
+      socket.complete();
+      await Future.wait([starting, leaving]);
     });
 
     test('muting a call that is left while it starts does not mute the next one', () async {

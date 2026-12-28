@@ -227,6 +227,10 @@ final class VoiceController extends ChangeNotifier {
   Future<VoiceSession?>? _creating;
   Future<void>? _starting;
   Future<void>? _stopping;
+
+  /// Whether [_stopping] leaves a call, which has the microphone until then, rather than one that
+  /// was hung up before there was a voice session to join it with.
+  var _isLeavingCall = false;
   var _disposed = false;
 
   /// Combined voice presence (glow/wave indicator state, speaker, active skills).
@@ -339,6 +343,7 @@ final class VoiceController extends ChangeNotifier {
       if (failed != null && _clearCallValues()) changed = true;
       return changed;
     });
+    _reportVoiceActivity();
 
     try {
       final creatingVoiceSession = _makeVoiceSession(
@@ -372,6 +377,9 @@ final class VoiceController extends ChangeNotifier {
       await voice.join(camera: camera, facing: facing);
       if (!_disposed && generation == _generation) {
         // The voice session's streams tell of the join a moment after this start completes.
+        _onCallChanged(voice.call.value);
+        // Hung up by whoever was just told of it.
+        if (_disposed || generation != _generation) return;
         final nextPresence = voice.presence.value;
         _voiceFailure = voice.failure.value;
         _batchUpdate(() {
@@ -399,6 +407,7 @@ final class VoiceController extends ChangeNotifier {
           if (_voice == null && _set(_presence, _idlePresence)) changed = true;
           return changed;
         });
+        _reportVoiceActivity();
       }
     }
   }
@@ -498,13 +507,17 @@ final class VoiceController extends ChangeNotifier {
         ).whenComplete(() {
           if (identical(_stopping, tracked)) {
             _stopping = null;
+            _isLeavingCall = false;
           }
+          _reportVoiceActivity();
           if (_disposed) {
             _detachFromSession?.call();
             _detachFromSession = null;
           }
         });
     _stopping = tracked;
+    if (voice != null) _isLeavingCall = true;
+    _reportVoiceActivity();
     return tracked;
   }
 
@@ -527,6 +540,14 @@ final class VoiceController extends ChangeNotifier {
     // With no voice session to end, an end still takes the agent off the call.
     await createdVoiceSession?.leave().then<void>((_) {}, onError: (Object _) {});
     await _onLeave?.call().then<void>((_) {}, onError: (Object _) {});
+  }
+
+  /// Tells dictation whether this call uses the microphone: from when it starts connecting until it
+  /// is left, or failed to join.
+  void _reportVoiceActivity() {
+    if (_isPreview) return;
+    final isOn = !_disposed && (_isStarting.value || _isJoined.value);
+    voiceActivity.setLive(this, isLive: isOn || _isLeavingCall);
   }
 
   /// Toggles microphone mute state.
@@ -739,11 +760,13 @@ final class VoiceController extends ChangeNotifier {
         _batchUpdate(() {
           var changed = false;
           if (_set(_call, next)) changed = true;
-          if (_set(_isJoined, true)) changed = true;
           if (_set(_callStartedAt, _callStartedAt.value ?? DateTime.now())) changed = true;
           if (_set(_localParticipant, initialLocal)) changed = true;
+          // Last, so that whoever is told of it finds the rest of the call.
+          if (_set(_isJoined, true)) changed = true;
           return changed;
         });
+        _reportVoiceActivity();
         return;
       }
     }
@@ -755,6 +778,7 @@ final class VoiceController extends ChangeNotifier {
       if (next == null && _set(_localParticipant, null)) changed = true;
       return changed;
     });
+    _reportVoiceActivity();
   }
 
   void _onConversationChanged(Conversation conversation) {
@@ -833,11 +857,12 @@ final class VoiceController extends ChangeNotifier {
   void _resetState() {
     _batchUpdate(() {
       var changed = false;
+      // First that the call is over, so that what goes on showing it keeps its last values.
       if (_set(_isStarting, false)) changed = true;
+      if (_clearCallValues()) changed = true;
       if (_set(_isMuted, false)) changed = true;
       if (_set(_presence, _idlePresence)) changed = true;
       if (_set(_failure, null)) changed = true;
-      if (_clearCallValues()) changed = true;
       return changed;
     });
   }
@@ -928,6 +953,7 @@ final class VoiceController extends ChangeNotifier {
       _detachFromSession = null;
     }
 
+    _reportVoiceActivity();
     super.dispose();
   }
 }
