@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/src/flutter/flutter.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 import 'package:stream_core_flutter/core.dart';
@@ -179,6 +180,32 @@ void main() {
       find.ancestor(of: find.byTooltip('Dictate'), matching: find.byType(StreamButton)),
     );
     expect(button.props.onPressed, isNull);
+  });
+
+  testWidgets('a voice call stops a dictation, keeps its text, and disables the button', (
+    tester,
+  ) async {
+    final call = Object();
+    addTearDown(() => voiceActivity.setLive(call, isLive: false));
+    await pumpComposer(tester);
+    await startDictating(tester);
+    speech.hear('call mum');
+
+    voiceActivity.setLive(call, isLive: true);
+    await tester.pump();
+    speech.hear('call mum', isFinal: true);
+    await tester.pump();
+
+    expect(speech.stops, 1);
+    expect(composer.text, 'call mum');
+    StreamButton button() => tester.widget<StreamButton>(
+      find.ancestor(of: find.byTooltip('Dictate'), matching: find.byType(StreamButton)),
+    );
+    expect(button().props.onPressed, isNull);
+
+    voiceActivity.setLive(call, isLive: false);
+    await tester.pump();
+    expect(button().props.onPressed, isNotNull);
   });
 
   testWidgets('enableVoiceDictation: false leaves the button out', (tester) async {

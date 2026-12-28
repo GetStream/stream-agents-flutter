@@ -332,6 +332,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
+- Dictation is disabled during a voice call, which uses the microphone. A call that starts stops a
+  running dictation and keeps its text.
 - `ToolCallsPanel` and `AIToolCallView` show "Waiting for approval" or "Waiting for sign-in" on a
   tool call that waits for an answer, rather than a running timer.
 - `ToolCallsPanel` and `AIToolCallView` count down the seconds left to answer a call of a tool with
