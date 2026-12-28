@@ -4,6 +4,7 @@ import 'package:stream_agents_voice/src/rtc/call_phase.dart';
 import 'package:stream_agents_voice/src/rtc/connect_options.dart';
 import 'package:stream_agents_voice/src/rtc/voice_agent_state.dart';
 import 'package:stream_agents_voice/src/rtc/voice_captions.dart';
+import 'package:stream_agents_voice/src/rtc/voice_phase_tracker.dart';
 import 'package:stream_agents_voice/src/rtc/voice_presence.dart';
 import 'package:stream_agents_voice/src/rtc/voice_speaker.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
@@ -81,70 +82,126 @@ void main() {
       }
     });
 
-    test(
-      'computeVoicePresence derives state, whether this device is on the call, and speakers',
-      () {
-        expect(
-          computeVoicePresence(over: true, joined: false, state: ConversationState.responding),
-          const VoicePresence(agentState: VoiceAgentState.idle, isOver: true),
-        );
-        expect(
-          computeVoicePresence(over: false, joined: false, state: ConversationState.idle),
-          const VoicePresence(agentState: VoiceAgentState.connecting),
-        );
+    test('computeVoicePresence says the phase of a joined call, and who is speaking in it', () {
+      const speaking = VoicePresence(agentState: VoiceAgentState.speaking);
+      const listening = VoicePresence(agentState: VoiceAgentState.listening);
+      const agent = VoiceSpeaker(isUser: false, level: 0.9);
+      const user = VoiceSpeaker(isUser: true, level: 0.45);
 
-        final agentSpeaking = computeVoicePresence(
-          over: false,
-          joined: true,
-          state: ConversationState.idle,
-          speaker: const VoiceSpeaker(isUser: false, level: 0.9),
-        );
-        expect(agentSpeaking.agentState, VoiceAgentState.speaking);
-        expect(agentSpeaking.audioLevel, 0.9);
-        expect(agentSpeaking.isUserSpeaking, isFalse);
+      expect(
+        computeVoicePresence(over: true, joined: false, phase: speaking),
+        const VoicePresence(agentState: VoiceAgentState.idle, isOver: true),
+      );
+      expect(
+        computeVoicePresence(over: false, joined: false, phase: VoicePhaseTracker.ready),
+        const VoicePresence(agentState: VoiceAgentState.connecting),
+      );
 
-        final userSpeaking = computeVoicePresence(
-          over: false,
-          joined: true,
-          state: const Working(['order_lookup']),
-          speaker: const VoiceSpeaker(isUser: true, level: 0.45),
-        );
-        expect(userSpeaking.agentState, VoiceAgentState.listening);
-        expect(userSpeaking.audioLevel, 0.45);
-        expect(userSpeaking.isUserSpeaking, isTrue);
-        expect(userSpeaking.activeSkills, ['order_lookup']);
-        expect(userSpeaking.toString(), contains('order_lookup'));
+      final agentSpeaking = computeVoicePresence(
+        over: false,
+        joined: true,
+        phase: speaking,
+        speaker: agent,
+      );
+      expect(agentSpeaking.audioLevel, 0.9);
+      expect(agentSpeaking.isUserSpeaking, isFalse);
+      expect(computeVoicePresence(over: false, joined: true, phase: speaking).audioLevel, 0);
 
+      final userSpeaking = computeVoicePresence(
+        over: false,
+        joined: true,
+        phase: listening,
+        speaker: user,
+      );
+      expect(userSpeaking.audioLevel, 0.45);
+      expect(userSpeaking.isUserSpeaking, isTrue);
+      expect(computeVoicePresence(over: false, joined: true, phase: listening), listening);
+
+      const working = VoicePresence(
+        agentState: VoiceAgentState.thinking,
+        activeSkills: ['order_lookup'],
+      );
+      expect(
+        computeVoicePresence(over: false, joined: true, phase: working, speaker: user),
+        working,
+      );
+      expect(working.toString(), contains('order_lookup'));
+    });
+
+    group('VoicePhaseTracker', () {
+      const thinking = VoicePresence(agentState: VoiceAgentState.thinking);
+      const speaking = VoicePresence(agentState: VoiceAgentState.speaking);
+      const listening = VoicePresence(agentState: VoiceAgentState.listening);
+
+      late VoicePhaseTracker tracker;
+      late Duration now;
+
+      setUp(() {
+        now = Duration.zero;
+        tracker = VoicePhaseTracker(now: now);
+      });
+
+      // Every phase shown while [time] passes, in the steps the call is metered in.
+      List<VoicePresence> pass(
+        Duration time, {
+        bool agent = false,
+        bool user = false,
+        ConversationState state = ConversationState.idle,
+        Turn? turn,
+      }) {
+        final shown = <VoicePresence>[];
+        final end = now + time;
+        while (now < end) {
+          now += const Duration(milliseconds: 25);
+          final phase = tracker.update(
+            agentIsAudible: agent,
+            userIsSpeaking: user,
+            state: state,
+            turn: turn,
+            now: now,
+          );
+          if (shown.lastOrNull != phase) shown.add(phase);
+        }
+        return shown;
+      }
+
+      test('thinks from the last word of the person until the voice of the agent is heard', () {
+        const second = Duration(seconds: 1);
+        final question = _userTurn('u1', 'Where is my order?');
+        final reply = _agentTurn('a1', 'It ships today.');
+
+        expect(pass(second, user: true).last, listening);
+        expect(pass(second, turn: question), [listening, thinking]);
+        expect(pass(second, turn: question, state: ConversationState.responding), [thinking]);
+        expect(pass(second, turn: reply), [thinking]);
+        expect(pass(second, turn: reply, agent: true), [thinking, speaking]);
+        expect(pass(second, turn: reply), [speaking, VoicePhaseTracker.ready]);
+      });
+
+      test('gives up on a reply nobody hears after ten seconds', () {
+        final reply = _agentTurn('a1', 'It ships today.');
+        expect(pass(const Duration(seconds: 10), turn: reply).last, thinking);
+        expect(pass(const Duration(seconds: 1), turn: reply).last, VoicePhaseTracker.ready);
+      });
+
+      test('names the skills the agent works on', () {
         expect(
-          computeVoicePresence(over: false, joined: true, state: ConversationState.listening),
-          const VoicePresence(agentState: VoiceAgentState.listening),
+          pass(const Duration(seconds: 1), state: const Working(['web_search'])).last,
+          const VoicePresence(agentState: VoiceAgentState.thinking, activeSkills: ['web_search']),
         );
-        expect(
-          computeVoicePresence(over: false, joined: true, state: ConversationState.responding),
-          const VoicePresence(agentState: VoiceAgentState.thinking),
-        );
-        expect(
-          computeVoicePresence(
-            over: false,
-            joined: true,
-            state: const Working(['refund_decision']),
-          ),
-          const VoicePresence(
-            agentState: VoiceAgentState.thinking,
-            activeSkills: ['refund_decision'],
-          ),
-        );
-        final ready = computeVoicePresence(
-          over: false,
-          joined: true,
-          state: ConversationState.idle,
-        );
-        expect(ready, const VoicePresence(agentState: VoiceAgentState.idle));
-        expect(ready.audioLevel, isNull);
-        expect(ready.isUserSpeaking, isFalse);
-        expect(ready.hashCode, const VoicePresence(agentState: VoiceAgentState.idle).hashCode);
-      },
-    );
+      });
+
+      test('does not flicker on a short noise or a pause between words', () {
+        final reply = _agentTurn('a1', 'It ships today.');
+        expect(pass(const Duration(seconds: 1)), [VoicePhaseTracker.ready]);
+        expect(pass(const Duration(milliseconds: 100), user: true), [VoicePhaseTracker.ready]);
+        expect(pass(const Duration(seconds: 1)), [VoicePhaseTracker.ready]);
+
+        expect(pass(const Duration(seconds: 1), agent: true, turn: reply).last, speaking);
+        expect(pass(const Duration(milliseconds: 700), turn: reply), [speaking]);
+        expect(pass(const Duration(seconds: 1), agent: true, turn: reply), [speaking]);
+      });
+    });
 
     test(
       'VoiceSpeakerTracker prioritizes agent, debounces user onset, and suppresses echo tail',
@@ -332,19 +389,30 @@ void main() {
     });
 
     test(
-      'VoiceCaptionTracker slices sentences, paces agent speech, flushes, lingers, and resets',
+      'VoiceCaptionTracker keeps the whole turn, paces agent speech, flushes, lingers, and resets',
       () {
-        // Word/sentence boundary slicing and bounds clamping.
-        expect(VoiceCaptionTracker.sentence('Hello world', 0), '');
-        expect(VoiceCaptionTracker.sentence('Hello world', 3), '');
-        expect(VoiceCaptionTracker.sentence('Hello world', 6), 'Hello');
-        expect(VoiceCaptionTracker.sentence('Hello world', 10), 'Hello');
-        expect(VoiceCaptionTracker.sentence('Hello world', 11), 'Hello world');
-        const text = 'First sentence. Second! Third?\nFourth line';
-        expect(VoiceCaptionTracker.sentence(text, text.length), 'Fourth line');
-        expect(VoiceCaptionTracker.sentence('First sentence. Second word', 23), 'Second');
-        expect(VoiceCaptionTracker.sentence('Hi', -5), '');
-        expect(VoiceCaptionTracker.sentence('Hi', 99), 'Hi');
+        // Everything said so far in the turn stays, across its sentences.
+        {
+          var now = Duration.zero;
+          final tracker = VoiceCaptionTracker(elapsed: () => now);
+          final turn = _agentTurn('t1', 'It ships today. You get it on Monday.');
+
+          now = const Duration(milliseconds: 1700);
+          expect(
+            tracker.update(turn: turn, agentIsAudible: true, agentIsAnswering: true)?.text,
+            'It ships today. You get',
+          );
+          expect(
+            tracker
+                .update(
+                  turn: _userTurn('u1', 'Great. Thank you!'),
+                  agentIsAudible: false,
+                  agentIsAnswering: false,
+                )
+                ?.text,
+            'Great. Thank you!',
+          );
+        }
 
         // Reveals agent words at 15 chars/sec while audible and pauses during silence.
         {
@@ -465,5 +533,20 @@ void main() {
         }
       },
     );
+
+    test('VoiceCaptionTracker.sentence gives the sentence being said, whole words only', () {
+      // ignore: deprecated_member_use_from_same_package
+      const sentence = VoiceCaptionTracker.sentence;
+      expect(sentence('Hello world', 0), '');
+      expect(sentence('Hello world', 3), '');
+      expect(sentence('Hello world', 6), 'Hello');
+      expect(sentence('Hello world', 10), 'Hello');
+      expect(sentence('Hello world', 11), 'Hello world');
+      const text = 'First sentence. Second! Third?\nFourth line';
+      expect(sentence(text, text.length), 'Fourth line');
+      expect(sentence('First sentence. Second word', 23), 'Second');
+      expect(sentence('Hi', -5), '');
+      expect(sentence('Hi', 99), 'Hi');
+    });
   });
 }

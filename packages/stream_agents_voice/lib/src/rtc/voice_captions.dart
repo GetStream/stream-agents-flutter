@@ -8,14 +8,14 @@ final class VoiceCaption {
   /// Creates a closed caption showing [text] for the user or agent.
   const VoiceCaption({required this.text, required this.isUser, this.isVisible = true});
 
-  /// The sentence currently being shown.
+  /// Everything said so far in the turn, whole words only.
   final String text;
 
   /// Whether the local user said this (`true`) or the agent did (`false`).
   final bool isUser;
 
   /// Whether the caption should currently be visible, becoming false after [VoiceCaptionTracker.linger]
-  /// of silence so a view can fade the last sentence out cleanly.
+  /// of silence so a view can fade the last words out cleanly.
   final bool isVisible;
 
   @override
@@ -38,8 +38,8 @@ Turn? liveCaptionTurn(List<Turn> turns, {required Set<String> excluding}) {
   return last == null || excluding.contains(last.id) ? null : last;
 }
 
-/// Closed captions for a spoken conversation: what is being said, a sentence at a time, fading out
-/// a moment after the talking stops.
+/// Closed captions for a spoken conversation: everything said so far in the turn, fading out a
+/// moment after the talking stops.
 ///
 /// The agent's reply is written before it is spoken, so its words are revealed at the pace of its
 /// voice, counting the time its audio is heard, rather than as they arrive. What the user said
@@ -113,13 +113,13 @@ final class VoiceCaptionTracker {
           (lastAudible == null || time - lastAudible > finished);
       final paced = (_spoken.inMicroseconds / Duration.microsecondsPerSecond * pace).floor();
       final count = isOver ? turn.text.length : paced.clamp(0, turn.text.length);
-      final said = sentence(turn.text, count);
+      final said = _wordsSaid(turn.text, count).trim();
       if (said.isNotEmpty) {
         nextText = said;
         nextIsUser = false;
       }
     } else if (turn != null) {
-      final said = sentence(turn.text, turn.text.length);
+      final said = turn.text.trim();
       if (said.isNotEmpty) {
         nextText = said;
         nextIsUser = true;
@@ -157,20 +157,27 @@ final class VoiceCaptionTracker {
 
   /// The sentence being said once the first [count] characters of [text] have been: whole words
   /// only, starting after the last sentence that has ended.
+  @Deprecated(
+    'Use VoiceController.caption instead: its text is everything said so far in the turn, not only '
+    'the latest sentence. Will be removed in 1.0.0.',
+  )
   static String sentence(String text, int count) {
-    final clamped = count.clamp(0, text.length);
-    var said = text.substring(0, clamped);
-    if (clamped < text.length) {
-      // Hold back a word until all of it has been said.
-      final space = said.lastIndexOf(_space);
-      said = space < 0 ? '' : said.substring(0, space);
-    }
+    final said = _wordsSaid(text, count);
     var start = 0;
     for (var i = 0; i < said.length - 1; i++) {
       final ends = '.!?'.contains(said[i]) || said[i] == '\n';
       if (ends && said[i + 1].trim().isEmpty) start = i + 1;
     }
     return said.substring(start).trim();
+  }
+
+  static String _wordsSaid(String text, int count) {
+    final clamped = count.clamp(0, text.length);
+    final said = text.substring(0, clamped);
+    if (clamped == text.length) return said;
+    // Hold back a word until all of it has been said.
+    final space = said.lastIndexOf(_space);
+    return space < 0 ? '' : said.substring(0, space);
   }
 
   static final _space = RegExp(r'\s');

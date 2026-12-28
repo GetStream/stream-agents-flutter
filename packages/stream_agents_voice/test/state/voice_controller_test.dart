@@ -65,6 +65,7 @@ void main() {
       await controller.leave();
       await waitUntil(() => router.commands.any((c) => c['type'] == 'close'));
 
+      expect(controller.isMuted.value, isFalse);
       expect(controller.voiceSession, isNull);
       expect(controller.failure.value, isNull);
       expect(controller.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
@@ -124,6 +125,25 @@ void main() {
         expect(router.voiceStartedIds, ['s1']);
       },
     );
+
+    test('muting a call that is left while it starts does not mute the next one', () async {
+      final chat = await agents.chat();
+      final controller = VoiceController.attached(openSession: () async => chat);
+      addTearDown(controller.dispose);
+
+      final gate = router.startVoiceGate = Completer<void>();
+      final starting = controller.start();
+      await waitUntil(() => router.arrived.contains('POST /v1/agents/sessions/s1/voice'));
+      await controller.setMuted(true);
+      final leaving = controller.leave();
+      gate.complete();
+      router.startVoiceGate = null;
+      await Future.wait([starting, leaving]);
+
+      await controller.start();
+      expect(controller.voiceSession, isNotNull);
+      expect(controller.isMuted.value, isFalse);
+    });
 
     test('leaving after voice stopped on another device does not stop voice again', () async {
       final chat = await agents.chat();
@@ -378,9 +398,14 @@ void main() {
 
         await initial.setSpeakerEnabled(false);
 
-        // leave() resets to idle and clears joined/camera/caption state.
+        expect(initial.isMuted.value, isTrue);
+        expect(initial.callStartedAt.value, isNotNull);
+
+        // leave() resets to idle and clears joined/muted/camera/caption state.
         await initial.leave();
         expect(initial.isJoined.value, isFalse);
+        expect(initial.callStartedAt.value, isNull);
+        expect(initial.isMuted.value, isFalse);
         expect(initial.isCameraEnabled.value, isFalse);
         expect(initial.caption.value, isNull);
         expect(initial.presence.value.agentState, VoiceAgentState.idle);

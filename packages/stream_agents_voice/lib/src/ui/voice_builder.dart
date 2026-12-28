@@ -24,6 +24,7 @@ final class VoiceSnapshot {
     required this.approvalState,
     required this.failure,
     this.toolCalls = const [],
+    this.callStartedAt,
   });
 
   /// Captures the current state of [controller].
@@ -42,6 +43,7 @@ final class VoiceSnapshot {
     approvalState: controller.approvalState.value,
     failure: controller.failure.value,
     toolCalls: controller.toolCalls.value,
+    callStartedAt: controller.callStartedAt.value,
   );
 
   /// Combined voice presence (visualizer state, status label, speaker, active skills).
@@ -86,6 +88,9 @@ final class VoiceSnapshot {
   /// The tool calls of the agent's answer on the call ([VoiceController.toolCalls]).
   final List<AIToolCallPart> toolCalls;
 
+  /// When this device joined the call, or `null` while it is on none.
+  final DateTime? callStartedAt;
+
   /// Convenience getter for [VoicePresence.agentState].
   VoiceAgentState get agentState => presence.agentState;
 
@@ -122,7 +127,8 @@ final class VoiceSnapshot {
           other.pendingApproval == pendingApproval &&
           other.approvalState == approvalState &&
           other.failure == failure &&
-          listEquals(other.toolCalls, toolCalls);
+          listEquals(other.toolCalls, toolCalls) &&
+          other.callStartedAt == callStartedAt;
 
   @override
   int get hashCode => Object.hash(
@@ -140,6 +146,7 @@ final class VoiceSnapshot {
     approvalState,
     failure,
     Object.hashAll(toolCalls),
+    callStartedAt,
   );
 }
 

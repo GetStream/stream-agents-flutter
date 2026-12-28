@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'voice_agent_state.dart';
 import 'voice_speaker.dart';
@@ -21,7 +20,8 @@ final class VoicePresence {
   /// The agent's state for Stream Chat's `VoiceGlow` or `VoiceWave`.
   final VoiceAgentState agentState;
 
-  /// Who is currently speaking and at what level, or null while nobody is.
+  /// Who is currently speaking and at what level, or null while nobody is. In a pause of the
+  /// agent's voice it is still the agent, at level 0.
   final VoiceSpeaker? speaker;
 
   /// Skills the agent is currently working on, or empty when none are active.
@@ -54,16 +54,16 @@ final class VoicePresence {
       'speaker: $speaker, activeSkills: $activeSkills, isOver: $isOver)';
 }
 
-/// Computes the combined [VoicePresence] from call lifecycle, conversation state, and smoothed
-/// speaker detection.
+/// Computes the combined [VoicePresence] from the call's lifecycle, what it shows the agent doing
+/// and the smoothed speaker.
 ///
 /// [over] is whether the call is over for this device (left, ended, or failed). [joined] is whether
-/// this device is on the call, [state] is the session's [ConversationState], and [speaker] is the
+/// this device is on the call, [phase] is what `VoicePhaseTracker` shows on it, and [speaker] is the
 /// smoothed speaker from [VoiceSpeakerTracker], or null while nobody is speaking.
 VoicePresence computeVoicePresence({
   required bool over,
   required bool joined,
-  required ConversationState state,
+  required VoicePresence phase,
   VoiceSpeaker? speaker,
 }) {
   if (over) {
@@ -72,23 +72,17 @@ VoicePresence computeVoicePresence({
   if (!joined) {
     return const VoicePresence(agentState: VoiceAgentState.connecting);
   }
-  final activeSkills = state is Working ? state.skills : const <String>[];
-  if (speaker != null) {
-    return VoicePresence(
-      agentState: speaker.isUser ? VoiceAgentState.listening : VoiceAgentState.speaking,
-      speaker: speaker,
-      activeSkills: activeSkills,
-    );
-  }
-  return switch (state) {
-    Listening() => const VoicePresence(agentState: VoiceAgentState.listening),
-    Responding() => const VoicePresence(agentState: VoiceAgentState.thinking),
-    Working(:final skills) => VoicePresence(
-      agentState: VoiceAgentState.thinking,
-      activeSkills: skills,
-    ),
-    _ => const VoicePresence(agentState: VoiceAgentState.idle),
-  };
+  return VoicePresence(
+    agentState: phase.agentState,
+    activeSkills: phase.activeSkills,
+    // The phase settles a moment after the voices change, so a speaker shows only in their own.
+    speaker: switch (phase.agentState) {
+      VoiceAgentState.speaking =>
+        speaker != null && !speaker.isUser ? speaker : const VoiceSpeaker(isUser: false, level: 0),
+      VoiceAgentState.listening => speaker != null && speaker.isUser ? speaker : null,
+      _ => null,
+    },
+  );
 }
 
 bool _sameStrings(List<String> a, List<String> b) {
