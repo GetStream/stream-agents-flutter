@@ -71,9 +71,7 @@ final class VoiceController extends ChangeNotifier {
   VoiceController._live({
     required Future<VoiceSession> Function() this._createVoiceSession,
     this._onLeave,
-  }) : _onStart = null,
-       _onHangUp = null,
-       _onDecideTool = null;
+  });
 
   /// Creates a voice controller whose [start] joins the call of the [VoiceSession] that
   /// [createVoiceSession] makes, such as with [VoiceSession.start] or [VoiceSession.attach].
@@ -133,10 +131,6 @@ final class VoiceController extends ChangeNotifier {
   /// Performs no router, Stream Video, or hardware I/O. Interactive controls ([start], [hangUp],
   /// [end], [toggleMute], [setMuted], [toggleCamera], [setCameraEnabled], [switchCamera],
   /// [setCameraFacing], and [decideTool]) update the exposed [ValueListenable]s directly in memory.
-  ///
-  /// [onStart] is called after a [start] that found no call on or starting, [onHangUp] after
-  /// [hangUp] or [end], and [onDecideTool] after [decideTool], with the id of the tool call and
-  /// whether it was allowed.
   VoiceController.preview({
     VoicePresence? presence,
     VoiceCaption? caption,
@@ -151,9 +145,6 @@ final class VoiceController extends ChangeNotifier {
     ToolApprovalRequest? pendingApproval,
     List<AIToolCallPart> toolCalls = const [],
     AIToolApprovalState approvalState = const AIToolApprovalIdle(),
-    this._onStart,
-    this._onHangUp,
-    this._onDecideTool,
   }) : _createVoiceSession = null,
        _onLeave = null {
     _presence.value =
@@ -202,10 +193,6 @@ final class VoiceController extends ChangeNotifier {
 
   /// What leaving a call also does, once its voice session is left.
   final Future<void> Function()? _onLeave;
-
-  final VoidCallback? _onStart;
-  final VoidCallback? _onHangUp;
-  final void Function(String toolCallId, bool allowed)? _onDecideTool;
 
   bool get _isPreview => _createVoiceSession == null;
 
@@ -313,7 +300,6 @@ final class VoiceController extends ChangeNotifier {
   Future<void> start({bool camera = false, CameraFacing facing = CameraFacing.back}) {
     if (_disposed) return Future<void>.value();
     if (_isPreview) {
-      final wasActive = _isStarting.value || _isJoined.value;
       _batchUpdate(() {
         var changed = false;
         if (_set(_isStarting, false)) changed = true;
@@ -325,7 +311,6 @@ final class VoiceController extends ChangeNotifier {
         if (_set(_cameraFacing, facing)) changed = true;
         return changed;
       });
-      if (!wasActive) _onStart?.call();
       return Future<void>.value();
     }
     if (_starting case final inFlight?) return inFlight;
@@ -475,7 +460,6 @@ final class VoiceController extends ChangeNotifier {
     if (_isPreview) {
       _approvalStates.clear();
       _resetState();
-      _onHangUp?.call();
       return Future<void>.value();
     }
     if (_voice == null && _creating == null) {
@@ -656,7 +640,6 @@ final class VoiceController extends ChangeNotifier {
           return changed;
         });
       }
-      _onDecideTool?.call(toolCallId, allowed);
       return;
     }
     final decision = allowed ? AIToolApprovalDecision.allowed : AIToolApprovalDecision.declined;

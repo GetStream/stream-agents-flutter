@@ -89,8 +89,6 @@
   runs on.
 - `VoiceController.hangUp`, `decideTool` and `close`. `close` hangs up and completes once the call
   is left; on a preview it does nothing.
-- `VoiceController.preview` takes `onStart`, `onHangUp` and `onDecideTool`, called after a `start`
-  that starts a call, after `hangUp` or `end`, and after `decideTool`.
 - `VoiceSession.resume`: the same as `VoiceSession.attach`.
 
 🔄 Changed

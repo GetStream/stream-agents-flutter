@@ -701,28 +701,6 @@ void main() {
       },
     );
 
-    test('a preview tells what was done with it', () async {
-      final done = <String>[];
-      final voice = VoiceController.preview(
-        pendingApproval: ToolApprovalRequest.preview(
-          call: const ToolCall(id: 'c1', name: 'send_email', arguments: '{}'),
-          approval: const ToolApproval('Send the email?'),
-        ),
-        onStart: () => done.add('start'),
-        onHangUp: () => done.add('hang up'),
-        onDecideTool: (toolCallId, allowed) => done.add('$toolCallId allowed: $allowed'),
-      );
-      addTearDown(voice.dispose);
-
-      await voice.start();
-      await voice.decideTool('c1', allowed: true);
-      expect(voice.pendingApproval.value, isNull);
-      await voice.hangUp();
-      await voice.end();
-
-      expect(done, ['start', 'c1 allowed: true', 'hang up', 'hang up']);
-    });
-
     test(
       'starting voice opens a session made with createSession that had not opened yet',
       () async {
