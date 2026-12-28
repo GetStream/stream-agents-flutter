@@ -387,6 +387,57 @@ void main() {
       await Future.wait([starting, leaving]);
     });
 
+    test('a chat records each of its calls once, by how it ended', () async {
+      final session = AgentSessionController.create(createSession: agents.chat);
+      addTearDown(() async {
+        await session.close();
+        session.dispose();
+      });
+      List<VoiceCallOutcome> outcomes() => [
+        for (final call in session.voiceCalls.value) call.outcome,
+      ];
+
+      // Hung up while it connects.
+      final starting = session.voice.start();
+      await Future.wait([session.voice.hangUp(), starting]);
+      expect(outcomes(), [VoiceCallOutcome.cancelled]);
+
+      // Each try is a call of its own, and leaving one that failed adds none.
+      await session.voice.start();
+      await session.voice.start();
+      await session.voice.hangUp();
+      expect(outcomes(), [
+        VoiceCallOutcome.cancelled,
+        VoiceCallOutcome.failed,
+        VoiceCallOutcome.failed,
+      ]);
+      expect(session.voiceCalls.value.map((call) => call.duration), everyElement(isNull));
+    });
+
+    test('a chat records how long a call that was joined lasted, however it ends', () async {
+      joinFakeCalls(agents, userId: 'ada');
+      final session = AgentSessionController.create(createSession: agents.chat);
+      addTearDown(() async {
+        await session.close();
+        session.dispose();
+      });
+
+      await session.voice.start();
+      await session.voice.hangUp();
+      expect(session.voiceCalls.value.single.outcome, VoiceCallOutcome.ended);
+      expect(session.voiceCalls.value.single.duration, isNotNull);
+
+      // The session ends, which takes the call with it.
+      await session.voice.start();
+      await session.session!.close();
+      await waitUntil(() => !session.voice.isJoined.value);
+      await session.voice.hangUp();
+      expect(session.voiceCalls.value.map((call) => call.outcome), [
+        VoiceCallOutcome.ended,
+        VoiceCallOutcome.ended,
+      ]);
+    });
+
     test('muting a call that is left while it starts does not mute the next one', () async {
       final chat = await agents.chat();
       final controller = VoiceController.attached(openSession: () async => chat);

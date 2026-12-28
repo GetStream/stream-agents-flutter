@@ -62,6 +62,8 @@
 
 - `VoiceCallBar`: the call over the chat, with how long it has lasted, mute and hang up, for
   `AgentSessionView.topBarBuilder`. A tap on it goes back to the call's screen.
+- A call of a chat's `voice` leaves a line in its conversation once it is over. See
+  `stream_agents_ui`'s changelog.
 - `VoiceView.title`: who the call is with, shown in the header. Defaults to "Assistant".
 - `VoiceView.onOpenChat` and `VoiceControls.onOpenChat`: show a button that opens the chat during a
   call.

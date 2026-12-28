@@ -59,7 +59,10 @@ final class VoiceController extends ChangeNotifier {
   factory VoiceController._forSession(AgentSessionController session) {
     final controller = session.isPreview
         ? VoiceController.preview()
-        : VoiceController.attached(openSession: session.openAndMarkUsed);
+        : VoiceController.attached(
+            openSession: session.openAndMarkUsed,
+            onOver: session.voiceCallOver,
+          );
     controller._detachFromSession = session.attachLifecycleHooks(
       onBeforeClose: controller._beforeSessionClose,
       onDispose: controller.dispose,
@@ -70,6 +73,7 @@ final class VoiceController extends ChangeNotifier {
   VoiceController._live({
     required Future<VoiceSession> Function() this._createVoiceSession,
     this._onLeave,
+    this._onOver,
   });
 
   /// Creates a voice controller whose [start] joins the call of the [VoiceSession] that
@@ -95,7 +99,10 @@ final class VoiceController extends ChangeNotifier {
   /// [hangUp] leaves the call and calls [AgentSession.stopVoice] while keeping the underlying chat
   /// session open.
   @visibleForTesting
-  factory VoiceController.attached({required Future<AgentSession> Function() openSession}) {
+  factory VoiceController.attached({
+    required Future<AgentSession> Function() openSession,
+    void Function(VoiceCallOutcome outcome, Duration? duration)? onOver,
+  }) {
     AgentSession? opened;
     late final VoiceController controller;
     return controller = VoiceController._live(
@@ -116,6 +123,7 @@ final class VoiceController extends ChangeNotifier {
         // again, which would end a call started since.
         if (opened case final session? when session.isOnCall) await session.stopVoice();
       },
+      onOver: onOver,
     );
   }
 
@@ -140,7 +148,8 @@ final class VoiceController extends ChangeNotifier {
     List<AIToolCallPart> toolCalls = const [],
     AIToolApprovalState approvalState = const AIToolApprovalIdle(),
   }) : _createVoiceSession = null,
-       _onLeave = null {
+       _onLeave = null,
+       _onOver = null {
     _presence.value =
         presence ??
         (isJoined
@@ -188,6 +197,9 @@ final class VoiceController extends ChangeNotifier {
   /// What leaving a call also does, once its voice session is left.
   final Future<void> Function()? _onLeave;
 
+  /// Told once of each call as it is over: how it ended, and how long it lasted once joined.
+  final void Function(VoiceCallOutcome outcome, Duration? duration)? _onOver;
+
   bool get _isPreview => _createVoiceSession == null;
 
   final _presence = ValueNotifier<VoicePresence>(_idlePresence);
@@ -219,6 +231,9 @@ final class VoiceController extends ChangeNotifier {
   AgentsException? _startFailure;
   AgentsException? _voiceFailure;
   AgentsException? _agentError;
+
+  /// Whether a call was started that [_onOver] was not told of yet.
+  var _isUnderWay = false;
 
   var _generation = 0;
 
@@ -323,6 +338,7 @@ final class VoiceController extends ChangeNotifier {
 
   Future<void> _runStart({required bool camera, required CameraFacing facing}) async {
     final generation = ++_generation;
+    _isUnderWay = true;
     // Kept from a call that failed, or that went without a hang-up.
     final failed = _voice;
     final isRetry = failed != null || _startFailure != null;
@@ -382,6 +398,7 @@ final class VoiceController extends ChangeNotifier {
         if (_disposed || generation != _generation) return;
         final nextPresence = voice.presence.value;
         _voiceFailure = voice.failure.value;
+        if (voice.call.value == null) _over(VoiceCallOutcome.failed);
         _batchUpdate(() {
           var changed = false;
           if (_set(_failure, _computeFailure())) changed = true;
@@ -391,6 +408,7 @@ final class VoiceController extends ChangeNotifier {
       }
     } on Object catch (error) {
       if (!_disposed && generation == _generation) {
+        _over(VoiceCallOutcome.failed);
         _startFailure = AgentsException.reporting(error);
         _batchUpdate(() {
           var changed = false;
@@ -473,6 +491,7 @@ final class VoiceController extends ChangeNotifier {
     // another start does not take the overtaken one for its own.
     _creating = null;
     _starting = null;
+    _over(VoiceCallOutcome.cancelled);
     _unbindVoice();
     _approvalStates.clear();
     _startFailure = null;
@@ -540,6 +559,20 @@ final class VoiceController extends ChangeNotifier {
     // With no voice session to end, an end still takes the agent off the call.
     await createdVoiceSession?.leave().then<void>((_) {}, onError: (Object _) {});
     await _onLeave?.call().then<void>((_) {}, onError: (Object _) {});
+  }
+
+  /// Tells [_onOver] of the call under way, once, before its values are cleared. One that was
+  /// joined ended, however it went after that; one that was not is over with [unjoined].
+  void _over(VoiceCallOutcome unjoined) {
+    if (!_isUnderWay) return;
+    _isUnderWay = false;
+    switch (_callStartedAt.value) {
+      case final startedAt?:
+        final lasted = DateTime.now().difference(startedAt);
+        _onOver?.call(VoiceCallOutcome.ended, lasted.isNegative ? Duration.zero : lasted);
+      case null:
+        _onOver?.call(unjoined, null);
+    }
   }
 
   /// Tells dictation whether this call uses the microphone: from when it starts connecting until it
@@ -770,6 +803,7 @@ final class VoiceController extends ChangeNotifier {
         return;
       }
     }
+    if (previous != null && next == null) _over(VoiceCallOutcome.failed);
     _batchUpdate(() {
       var changed = false;
       if (_set(_call, next)) changed = true;
