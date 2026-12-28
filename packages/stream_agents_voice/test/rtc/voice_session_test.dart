@@ -98,7 +98,6 @@ void main() {
         await voice.end();
       });
 
-      // VoiceSession.resume is the same as attach.
       await _withEnv((router, agents) async {
         final voice = await VoiceSession.resume(agents, 'voice-1');
 
