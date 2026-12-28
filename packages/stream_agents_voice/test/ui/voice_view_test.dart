@@ -279,9 +279,17 @@ void main() {
           AIToolCallPart(
             id: 'c2',
             name: 'create_issue',
+            progress: 'Allow Linear to create an issue?',
             status: AIToolCallStatus.awaitingApproval,
             startedAt: DateTime.now(),
             timeout: const Duration(seconds: 30),
+          ),
+          AIToolCallPart(
+            id: 'c3',
+            name: 'send_money',
+            status: AIToolCallStatus.awaitingApproval,
+            approval: const AIToolApproval(decision: AIToolApprovalDecision.declined),
+            startedAt: DateTime.now(),
           ),
         ],
       );
@@ -299,9 +307,65 @@ void main() {
       expect(texts.map((text) => text.data), [
         'Add this reminder?',
         'Say yes or no',
-        'Create issue',
+        'Allow Linear to create an issue?',
         'Waiting for approval',
+        'Send money',
+        'Cancelled',
       ]);
+    });
+
+    testWidgets("the call's tools say how they are going, and how long they took", (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: VoiceToolCalls(
+              toolCalls: [
+                AIToolCallPart(
+                  id: 'c1',
+                  name: 'web_search',
+                  progress: 'Searching the web',
+                  durationMs: 2500,
+                ),
+                AIToolCallPart(
+                  id: 'c2',
+                  name: 'get_weather',
+                  status: AIToolCallStatus.completed,
+                  durationMs: 1200,
+                ),
+                AIToolCallPart(
+                  id: 'c3',
+                  name: 'get_location',
+                  status: AIToolCallStatus.failed,
+                  summary: 'No signal',
+                  durationMs: 300,
+                ),
+                AIToolCallPart(
+                  id: 'c4',
+                  name: 'create_issue',
+                  status: AIToolCallStatus.awaitingAuthorization,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final texts = tester.widgetList<Text>(find.byType(Text)).map((text) => text.data);
+      expect(texts, [
+        'Searching the web',
+        'Web search',
+        '2.5s',
+        'Get weather',
+        '1.2s',
+        'Get location',
+        'No signal',
+        '0.3s',
+        'Create issue',
+        'Waiting for sign-in',
+      ]);
+      for (final status in ['Running', 'Completed', "Didn't complete"]) {
+        expect(find.bySemanticsLabel(status), findsOneWidget, reason: status);
+      }
     });
 
     testWidgets("shows the answer's tool calls, through toolCallsBuilder when given, even with "

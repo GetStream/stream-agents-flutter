@@ -26,26 +26,28 @@ class VoiceToolCallRow extends StatelessWidget {
     final detailStyle = defaults.detailStyle.merge(theme.detailStyle);
     final failure = theme.failureColor ?? defaults.failureColor;
 
+    final status = call.isDeclined ? AIToolCallStatus.cancelled : call.status;
     final toolName = translations.toolName(call.name).trim();
     final what = call.displayTitleText ?? (toolName.isEmpty ? translations.toolCall : toolName);
     // While it runs, titled by what it is doing, with what it is under it.
-    final title = (call.isRunning ? call.progressText : null) ?? what;
+    final title = (call.isRunning && !call.isDeclined ? call.progressText : null) ?? what;
     final own = call.summaryText ?? what;
     final detail = own == title ? null : own;
 
-    final text = switch (call.status) {
-      AIToolCallStatus.awaitingApproval when call.isAskedAloud => VoiceTranslations.of(
-        context,
-      ).sayYesOrNo,
-      AIToolCallStatus.awaitingApproval => detail ?? translations.toolAwaitingApproval,
+    final text = switch (status) {
+      AIToolCallStatus.awaitingApproval =>
+        call.isAskedAloud
+            ? VoiceTranslations.of(context).sayYesOrNo
+            : translations.toolAwaitingApproval,
       AIToolCallStatus.awaitingAuthorization => detail ?? translations.toolAwaitingSignIn,
+      AIToolCallStatus.cancelled when call.isDeclined => translations.cancelled,
       _ => detail,
     };
 
     return Row(
       spacing: 10,
       children: [
-        _indicator(context, theme, defaults),
+        _indicator(context, status, theme, defaults),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,7 +64,7 @@ class VoiceToolCallRow extends StatelessWidget {
                   text,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: call.status == AIToolCallStatus.failed
+                  style: status == AIToolCallStatus.failed
                       ? detailStyle.copyWith(color: failure)
                       : detailStyle,
                 ),
@@ -70,19 +72,26 @@ class VoiceToolCallRow extends StatelessWidget {
           ),
         ),
         // A call that waits for the person shows no time counting up, as if the agent worked.
-        if (!call.status.requiresUserAction && (call.isRunning || call.duration != null))
+        if (!status.requiresUserAction &&
+            !call.isDeclined &&
+            (call.isRunning || call.duration != null))
           _Elapsed(call: call),
       ],
     );
   }
 
-  Widget _indicator(BuildContext context, ToolCallThemeData theme, ToolCallDefaults defaults) {
+  Widget _indicator(
+    BuildContext context,
+    AIToolCallStatus status,
+    ToolCallThemeData theme,
+    ToolCallDefaults defaults,
+  ) {
     final translations = AITranslations.of(context);
     final icons = context.streamIcons;
     final accent = theme.accentColor ?? defaults.accentColor;
 
     // The text under the title says what a call waits for.
-    final (icon, color, label) = switch (call.status) {
+    final (icon, color, label) = switch (status) {
       AIToolCallStatus.completed => (
         icons.checkmark,
         theme.successColor ?? defaults.successColor,
