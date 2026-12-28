@@ -6,6 +6,7 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_captions.dart';
+import 'voice_indicator.dart';
 import 'voice_view.dart';
 import 'voice_visualization_theme.dart';
 import 'voice_visualizations.dart';
