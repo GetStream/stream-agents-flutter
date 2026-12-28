@@ -14,6 +14,7 @@ WidgetbookFolder buildVoiceFolder() => WidgetbookFolder(
     _buildVoiceWaveComponent(),
     _buildVoiceControlsComponent(),
     _buildVoiceCallBarComponent(),
+    _buildVoiceCallStatusComponent(),
     _buildCaptionViewComponent(),
     _buildVoiceApprovalBannerComponent(),
     _buildCameraPreviewComponent(),
@@ -271,6 +272,33 @@ WidgetbookComponent _buildVoiceCallBarComponent() => WidgetbookComponent(
               voice: voice,
               isVisible: isVisible,
               onOpenCall: () => showPreviewAction(context, 'Bar tapped'),
+            ),
+          ),
+        );
+      },
+    ),
+  ],
+);
+
+WidgetbookComponent _buildVoiceCallStatusComponent() => WidgetbookComponent(
+  name: 'VoiceCallStatusView',
+  useCases: [
+    WidgetbookUseCase(
+      name: 'A Finished Call',
+      builder: (context) {
+        final outcome = context.knobs.object.segmented<VoiceCallOutcome>(
+          label: 'Outcome',
+          options: VoiceCallOutcome.values,
+          initialOption: VoiceCallOutcome.ended,
+          labelBuilder: (value) => value.name,
+        );
+        return WidgetbookSurface(
+          child: VoiceCallStatusView(
+            call: VoiceCallRecord(
+              id: 'call',
+              outcome: outcome,
+              duration: const Duration(minutes: 4, seconds: 32),
+              endedAt: DateTime(2026),
             ),
           ),
         );
