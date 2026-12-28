@@ -237,6 +237,12 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 ✅ Added
 
+- A voice call leaves a line in the conversation once it is over: "Voice chat · 04:32", "Voice chat
+  cancelled" or "Voice chat failed". `voiceCallStatusBuilder`, on `MessageList` and
+  `AgentSessionView`, replaces the `VoiceCallStatusView` it is drawn with.
+- `AgentSessionController.voiceCalls`: the calls made from this device in the conversation, as
+  `VoiceCallRecord`s with a `VoiceCallOutcome` and the `VoiceCallAnchor` they show after. They are
+  kept in memory, so a conversation opened again has none.
 - `AgentSessionController.hasMessages`: whether the conversation shows anything, a message or a
   question waiting to be sent.
 - `AIUIHost` and `AIUIView`: draw the UI an agent writes in its replies (A2UI or OpenUI Lang) with

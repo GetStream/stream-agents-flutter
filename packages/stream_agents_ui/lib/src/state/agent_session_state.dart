@@ -6,6 +6,7 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'session_connection_state.dart';
 import 'thinking_status.dart';
 import 'thinking_status_notifier.dart';
+import 'voice_call_record.dart';
 
 /// The values an `AgentSessionController` publishes, each to listen to on its own.
 ///
@@ -106,6 +107,10 @@ final class AgentSessionState extends ChangeNotifier {
       _toolAuthorizationStates;
   final _toolAuthorizationStates = ValueNotifier<Map<String, AIToolAuthorizationState>>(const {});
 
+  /// The voice calls made from this device in the conversation, once they are over, oldest first.
+  ValueListenable<List<VoiceCallRecord>> get voiceCalls => _voiceCalls;
+  final _voiceCalls = ValueNotifier<List<VoiceCallRecord>>(const []);
+
   /// Whether [dispose] was called, after which nothing changes.
   bool get isDisposed => _isDisposed;
   var _isDisposed = false;
@@ -171,6 +176,7 @@ final class AgentSessionState extends ChangeNotifier {
     List<ToolApprovalRequest>? pendingApprovals,
     List<AIToolCallPart>? activeToolCalls,
     Map<String, DateTime>? toolCallStartTimes,
+    List<VoiceCallRecord>? voiceCalls,
     SessionConnectionState? connection,
     Object? activeSessionId = _keep,
     Object? activity = _keep,
@@ -206,6 +212,7 @@ final class AgentSessionState extends ChangeNotifier {
     if (pendingApprovals != null) changed |= _setList(_pendingApprovals, pendingApprovals);
     if (activeToolCalls != null) changed |= _setList(_activeToolCalls, activeToolCalls);
     if (toolCallStartTimes != null) changed |= _setMap(_toolCallStartTimes, toolCallStartTimes);
+    if (voiceCalls != null) changed |= _setList(_voiceCalls, voiceCalls);
     if (connection != null) changed |= _set(_connection, connection);
     return _tell(changed);
   }
@@ -244,6 +251,7 @@ final class AgentSessionState extends ChangeNotifier {
     _pendingApprovals.dispose();
     _activeToolCalls.dispose();
     _toolCallStartTimes.dispose();
+    _voiceCalls.dispose();
     _ratings.dispose();
     _toolApprovalStates.dispose();
     _toolAuthorizationStates.dispose();

@@ -30,6 +30,7 @@ import 'suggestion_card.dart';
 import 'suggestion_card_deck.dart';
 import 'suggestions_view.dart';
 import 'tool_calls_panel.dart';
+import 'voice_call_status_view.dart';
 
 /// A complete chat screen for an [AgentSessionController]: the conversation, the composer, and what
 /// shows while the session opens, fails or is offline.
@@ -81,6 +82,7 @@ class AgentSessionView extends StatelessWidget {
     this.userMessageBuilder,
     this.assistantMessageBuilder,
     this.replyActionsBuilder,
+    this.voiceCallStatusBuilder,
     this.onShare,
     this.showReconnectingBanner = true,
     this.showErrorBanner = true,
@@ -222,6 +224,10 @@ class AgentSessionView extends StatelessWidget {
   /// Optional custom reply actions builder forwarded to [MessageList].
   final Widget Function(BuildContext context, ReplyActionsOptions options)? replyActionsBuilder;
 
+  /// Builds the line a voice call leaves in the conversation once it is over, in place of the
+  /// default [VoiceCallStatusView]. Forwarded to [MessageList].
+  final VoiceCallStatusBuilder? voiceCallStatusBuilder;
+
   /// Optional share callback forwarded to [MessageList].
   final ValueChanged<AIMessage>? onShare;
 
@@ -304,6 +310,7 @@ class AgentSessionView extends StatelessWidget {
             userMessageBuilder: userMessageBuilder,
             assistantMessageBuilder: assistantMessageBuilder,
             replyActionsBuilder: replyActionsBuilder,
+            voiceCallStatusBuilder: voiceCallStatusBuilder,
             onShare: onShare,
             showToolCalls: showToolCalls,
             showReplyActions: showReplyActions,
@@ -422,7 +429,18 @@ class AgentSessionView extends StatelessWidget {
                     ),
               );
             }
-            final conversation = state.deck ? suggestionDeck : conversationChild!;
+            final conversation = state.deck
+                ? ValueListenableBuilder(
+                    valueListenable: controller.voiceCalls,
+                    builder: (context, calls, deck) => UnderEmptyVoiceCalls(
+                      calls: calls,
+                      builder: voiceCallStatusBuilder,
+                      padding: padding,
+                      child: deck!,
+                    ),
+                    child: suggestionDeck,
+                  )
+                : conversationChild!;
             // Always a stack, as the conversation would start over at its end in another place.
             return Stack(
               fit: StackFit.expand,
