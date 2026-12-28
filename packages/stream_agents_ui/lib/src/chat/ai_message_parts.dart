@@ -724,11 +724,13 @@ final class AIToolCallPart {
   /// Timestamp when the tool call was first observed starting, if known.
   final DateTime? startedAt;
 
-  /// How long the router waits for the call, from [startedAt], before it fails it, when the app
-  /// set it: the tool's [AgentTool.timeout] or the session's [SessionOptions.toolTimeout].
+  /// How long the router waits for the call, from [startedAt], before it fails it: the tool's own
+  /// [AgentTool.timeout].
   ///
-  /// Null in a call of `AIMessage.parts`, for a tool this device does not answer, such as a
-  /// connector's, and on a voice call, where the time starts once the person said yes.
+  /// Null for a tool that sets none, even when the session has a [SessionOptions.toolTimeout],
+  /// which the router does not report. Null too in a call of `AIMessage.parts`, for a tool this
+  /// device does not answer, such as a connector's, and on a voice call, where the time starts
+  /// once the person said yes.
   final Duration? timeout;
 
   /// Approval details when the call asks the user first.

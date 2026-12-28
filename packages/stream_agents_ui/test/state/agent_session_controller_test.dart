@@ -59,7 +59,7 @@ void main() {
       await controller.close();
     });
 
-    test("a call carries the limit of its tool, or the session's, in writing only", () async {
+    test('a call carries the limit its own tool sets, in writing only', () async {
       AgentTool tool(String name, {Duration? timeout}) =>
           AgentTool(name: name, description: name, timeout: timeout, run: (_) => 'ok');
       final controller = AgentSessionController(
@@ -86,7 +86,7 @@ void main() {
         });
       }
       await waitUntil(() => controller.activeToolCalls.value.length == 3);
-      const limits = [Duration(seconds: 45), Duration(seconds: 30), null];
+      const limits = [Duration(seconds: 45), null, null];
       expect(controller.activeToolCalls.value.map((call) => call.timeout), limits);
 
       // On a call the time starts only once the person said yes.

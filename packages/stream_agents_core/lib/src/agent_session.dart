@@ -85,7 +85,6 @@ final class AgentSession {
     required this._backend,
     required this._sessions,
     List<AgentTool> tools = const [],
-    this._toolTimeout,
     this._watch = true,
   }) : _session = session,
        _tools = {for (final tool in tools.reversed) tool.name: tool},
@@ -130,9 +129,6 @@ final class AgentSession {
 
   /// The tools whose calls are answered here, by name.
   final Map<String, AgentTool> _tools;
-
-  // The [SessionOptions.toolTimeout] this device opened the session with.
-  final Duration? _toolTimeout;
 
   /// The tools whose adding or removing got no answer that settles it, so the router may or
   /// may not offer them: none at all, one that cannot be read, or a failure other than a 4xx,
@@ -253,21 +249,9 @@ final class AgentSession {
   @internal
   bool asksFirst(String name) => _tools[name]?.approval != null;
 
-  /// How long the router waits for a call of the tool [name] before it fails it, when the app set
-  /// it: [AgentTool.timeout], or else [SessionOptions.toolTimeout].
-  ///
-  /// Null for a tool this session does not answer.
+  /// The [AgentTool.timeout] of the tool [name], or null for a tool this session does not answer.
   @internal
-  Duration? toolTimeout(String name) {
-    final tool = _tools[name];
-    if (tool == null) return null;
-    for (final timeout in [tool.timeout, _toolTimeout]) {
-      if (timeout != null && timeout > Duration.zero) {
-        return timeout;
-      }
-    }
-    return null;
-  }
+  Duration? toolTimeout(String name) => _tools[name]?.timeout;
 
   /// The conversation as [TurnMessage]s, updated whenever [conversation], [approvals] or
   /// [isConnected] changes.

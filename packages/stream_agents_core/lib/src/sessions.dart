@@ -198,7 +198,6 @@ final class Sessions {
       backend: _backend,
       sessions: this,
       tools: tools,
-      toolTimeout: options.toolTimeout,
       watch: watched,
     );
     if (!watched) {

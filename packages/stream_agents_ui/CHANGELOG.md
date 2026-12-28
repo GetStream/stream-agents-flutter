@@ -264,8 +264,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 - `ToolCallsPanel` and `AIToolCallView` show "Waiting for approval" or "Waiting for sign-in" on a
   tool call that waits for an answer, rather than a running timer.
-- `ToolCallsPanel` and `AIToolCallView` count down the seconds left to answer when the app set an
-  `AgentTool.timeout` or a `SessionOptions.toolTimeout`.
+- `ToolCallsPanel` and `AIToolCallView` count down the seconds left to answer a call of a tool with
+  its own `AgentTool.timeout`.
 - A reply shows a tool call's row above its approval or sign-in card, rather than the card alone.
   `showToolCalls: false` hides the row.
 - `CodeBlockView.codeTextStyle` is laid over the theme's and the default style, as the component
