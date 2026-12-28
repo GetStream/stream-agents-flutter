@@ -68,8 +68,10 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
   var _effectiveShow = true;
   var _tickerEnabled = true;
 
-  bool get _hasTickingCall =>
-      widget.toolCalls.any((call) => call.isRunning && call.startedAt != null);
+  bool get _hasTickingCall => widget.toolCalls.any(_isTicking);
+
+  static bool _isTicking(AIToolCallPart call) =>
+      call.isRunning && call.startedAt != null && !ToolCallRowContent.waitsForPerson(call);
 
   @override
   void didChangeDependencies() {
@@ -134,7 +136,7 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
                   key: ValueKey<String>(call.id),
                   call: call,
                   clock: clock,
-                  tick: call.isRunning && call.startedAt != null ? _tick : null,
+                  tick: _isTicking(call) ? _tick : null,
                   onRetryAuthorization: widget.onRetryAuthorization,
                 ),
             ],

@@ -63,6 +63,38 @@ void main() {
     expect(viewRetries, 2);
   });
 
+  testWidgets('a tool call shows no time while it waits for the person', (tester) async {
+    final startedAt = DateTime(2026, 1, 1, 12);
+    for (final (status, time) in [
+      (AIToolCallStatus.running, findsNWidgets(2)),
+      (AIToolCallStatus.awaitingApproval, findsNothing),
+      (AIToolCallStatus.awaitingAuthorization, findsNothing),
+      (AIToolCallStatus.completed, findsNWidgets(2)),
+    ]) {
+      final call = AIToolCallPart(
+        id: '1',
+        name: 'add_reminder',
+        status: status,
+        startedAt: startedAt,
+        durationMs: 3000,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                ToolCallsPanel(toolCalls: [call], clock: () => startedAt),
+                AIToolCallView(call: call),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Add reminder'), findsNWidgets(2));
+      expect(find.text('3.0s'), time, reason: '$status');
+    }
+  });
+
   testWidgets('ToolCallsPanel renders statuses, ticks while running, and respects ShowToolCalls', (
     tester,
   ) async {

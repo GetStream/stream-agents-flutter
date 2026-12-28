@@ -72,11 +72,17 @@ class ToolCallRowContent extends StatelessWidget {
   /// Horizontal spacing between elements in the row.
   final double spacing;
 
-  /// Optional trailing duration widget.
+  /// Optional trailing duration widget, left out while the call [waitsForPerson].
   final Widget? durationWidget;
 
   /// Optional retry callback for failed or expired connector sign-ins.
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
+
+  /// Whether [call] waits for the person to allow it or to sign in. It shows no time counting up,
+  /// as if the agent worked.
+  static bool waitsForPerson(AIToolCallPart call) =>
+      call.status == AIToolCallStatus.awaitingApproval ||
+      call.status == AIToolCallStatus.awaitingAuthorization;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +177,7 @@ class ToolCallRowContent extends StatelessWidget {
             onPressed: () => onRetryAuthorization!(call),
             child: Text(AITranslations.of(context).tryAgain),
           ),
-        ?durationWidget,
+        if (!waitsForPerson(call)) ?durationWidget,
       ],
     );
   }
