@@ -16,9 +16,9 @@ import 'voice_translations.dart';
 /// its tools, a tool's question and what went wrong.
 ///
 /// What the camera shows stays at the top, smaller on a low stage while there is something under
-/// the [visualizer]. The rest is centered in the room under it: the [visualizer] shrinks to that
-/// room, and with more under it than fits, it scrolls and shows its end, where a question's buttons
-/// are.
+/// the [visualizer]. The rest is centered in the room under it: the [visualizer] shrinks to what
+/// the rest leaves, and with more than fits, the rest scrolls and shows its end, where a question's
+/// buttons are.
 class VoiceStage extends StatelessWidget {
   /// Creates the [VoiceStage] of [voice].
   const VoiceStage({
@@ -162,6 +162,12 @@ class VoiceStage extends StatelessWidget {
   /// Room what the camera shows leaves for the details, enough for a question's buttons.
   static const _detailsRoom = 232.0;
 
+  /// How tall a `VoiceIndicator` is laid out.
+  static const _visualizer = 200.0;
+
+  /// Room under which the [visualizer] is left out rather than drawn as a dot.
+  static const _leastVisualizer = 48.0;
+
   @override
   Widget build(BuildContext context) {
     final spacing = context.streamSpacing;
@@ -192,32 +198,40 @@ class VoiceStage extends StatelessWidget {
                   builder: (context, room) {
                     // Of a low room, most is for what is in it.
                     final padding = math.min(spacing.md + clearance, room.maxHeight / 5);
-                    return SingleChildScrollView(
-                      reverse: true,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: room.hasBoundedWidth ? room.maxWidth : 0,
-                          minHeight: room.maxHeight,
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(vertical: padding),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxHeight: room.maxHeight - 2 * padding,
-                                ),
-                                child: visualizer,
-                              ),
-                              if (details.isNotEmpty)
-                                Padding(
-                                  padding: EdgeInsets.only(top: spacing.xl),
-                                  child: Column(spacing: spacing.sm, children: details),
-                                ),
-                            ],
+                    // The rest only centers the visualizer, which takes it when short of room.
+                    final top = math.min(spacing.md, padding);
+                    return Container(
+                      constraints: BoxConstraints(
+                        minWidth: room.hasBoundedWidth ? room.maxWidth : 0,
+                      ),
+                      padding: EdgeInsets.only(top: top, bottom: padding),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: LayoutBuilder(
+                              builder: (context, left) => left.maxHeight < _leastVisualizer
+                                  ? const SizedBox.shrink()
+                                  : Padding(
+                                      padding: EdgeInsets.only(
+                                        top: (left.maxHeight - _visualizer).clamp(0, padding - top),
+                                      ),
+                                      child: visualizer,
+                                    ),
+                            ),
                           ),
-                        ),
+                          if (details.isNotEmpty)
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: room.maxHeight - top - padding,
+                              ),
+                              child: SingleChildScrollView(
+                                reverse: true,
+                                padding: EdgeInsets.only(top: spacing.xl),
+                                child: Column(spacing: spacing.sm, children: details),
+                              ),
+                            ),
+                        ],
                       ),
                     );
                   },
