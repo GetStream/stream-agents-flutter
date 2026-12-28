@@ -341,15 +341,19 @@ final class VoiceController extends ChangeNotifier {
     });
 
     try {
-      final making = _makeVoiceSession(generation, failed: failed, hangingUp: _stopping);
-      final creating = making.then<VoiceSession?>(
+      final creatingVoiceSession = _makeVoiceSession(
+        generation,
+        failed: failed,
+        hangingUp: _stopping,
+      );
+      final creating = creatingVoiceSession.then<VoiceSession?>(
         (created) => created,
         onError: (Object _) => null,
       );
       _creating = creating;
       final VoiceSession? voice;
       try {
-        voice = await making;
+        voice = await creatingVoiceSession;
       } finally {
         if (identical(_creating, creating)) {
           _creating = null;
