@@ -163,8 +163,9 @@ final class VoiceSession {
   /// Combined smoothed voice presence: indicator state, who is speaking (with echo-tail
   /// suppression and user onset debounce), and active skills.
   ///
-  /// On the call each state holds for a moment, so that a pause between words doesn't flicker, and
-  /// the agent thinks from the end of what the person said until its voice is heard.
+  /// On the call each state holds for a moment, so that it doesn't flicker, and the agent thinks
+  /// from the end of what the person said until its voice is heard, or for ten seconds when it is
+  /// not.
   ///
   /// Lazily initialized on first read. Starts a lightweight periodic update timer only while a
   /// call is actively joined, and stops it immediately when the call leaves or [dispose] is

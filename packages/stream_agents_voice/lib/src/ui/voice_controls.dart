@@ -3,15 +3,23 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/internal.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
+import 'package:stream_agents_ui/stream_agents_ui.dart'
+    show
+        AIToolApprovalFailed,
+        AIToolApprovalIdle,
+        AIToolApprovalSending,
+        AIToolApprovalSent,
+        StreamThemeExtension;
 import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_builder.dart';
+import 'voice_camera_preview.dart';
 import 'voice_control_button.dart';
 import 'voice_controls_theme.dart';
 import 'voice_translations.dart';
 
-/// Standalone circular voice call controls bar bound to an [VoiceController].
+/// Standalone circular voice call controls bar bound to an [VoiceController]: mute, the camera with
+/// [showCamera], the chat with [onOpenChat], and hang up.
 class VoiceControls extends StatelessWidget {
   /// Creates an [VoiceControls] bar bound to [voice].
   const VoiceControls({
@@ -19,10 +27,11 @@ class VoiceControls extends StatelessWidget {
     required this.voice,
     this.snapshot,
     this.onStart,
+    this.onOpenChat,
     this.onHangUp,
     @Deprecated('Use onHangUp instead. Will be removed in 1.0.0.') this.onClose,
     this.showStartWhenIdle = false,
-    this.showCamera = true,
+    this.showCamera = false,
     this.startLabel,
   });
 
@@ -35,7 +44,13 @@ class VoiceControls extends StatelessWidget {
   /// Optional callback invoked when the idle start button is tapped.
   final VoidCallback? onStart;
 
+  /// Opens the chat, while the call goes on. The chat button shows only when this is given, and
+  /// does nothing until the call is joined.
+  final VoidCallback? onOpenChat;
+
   /// What the button that ends the call does in place of leaving it with [VoiceController.leave].
+  ///
+  /// The button declines a tool's pending question first, with or without it.
   final VoidCallback? onHangUp;
 
   /// What the button that ends the call does, unless there is an [onHangUp]. With it, a close
@@ -46,7 +61,10 @@ class VoiceControls extends StatelessWidget {
   /// Whether to render a prominent start button when idle. Defaults to `false`.
   final bool showStartWhenIdle;
 
-  /// Whether to include the camera toggle and lens-switch buttons. Defaults to `true`.
+  /// Whether to include the camera button, which does nothing until the call is joined. Defaults to
+  /// `false`.
+  ///
+  /// The button that switches lenses is on the [VoiceCameraPreview].
   final bool showCamera;
 
   /// Label for the idle start button. Defaults to [VoiceTranslations.talk], or to
@@ -67,14 +85,6 @@ class VoiceControls extends StatelessWidget {
     final spacing = theme.spacing ?? context.streamSpacing.xl;
     final defaultBg = theme.backgroundColor ?? colors.backgroundSurface;
     final defaultFg = theme.foregroundColor ?? colors.textPrimary;
-    final activeBg = theme.activeBackgroundColor ?? colors.accentPrimary;
-    final activeFg =
-        theme.activeForegroundColor ??
-        switch (theme.activeBackgroundColor) {
-          // ignore: invalid_use_of_internal_member
-          final background? => contrastingForeground(background),
-          null => colors.textOnAccent,
-        };
     final endBg = theme.endCallBackgroundColor ?? colors.accentError;
     final endFg =
         theme.endCallForegroundColor ??
@@ -86,6 +96,15 @@ class VoiceControls extends StatelessWidget {
 
     final translations = VoiceTranslations.of(context);
 
+    // The app's own color for what is on, which pairs with a color that reads on it.
+    Color activeForeground(Color fallback) =>
+        theme.activeForegroundColor ??
+        switch (theme.activeBackgroundColor) {
+          // ignore: invalid_use_of_internal_member
+          final background? => contrastingForeground(background),
+          null => fallback,
+        };
+
     if (showStartWhenIdle && !isJoined && !isStarting) {
       final label = startLabel ?? (hasFailed ? translations.retry : translations.talk);
       final handleStart = onStart ?? () => unawaited(voice.start());
@@ -93,18 +112,26 @@ class VoiceControls extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: spacing,
         children: [
-          Semantics(
-            button: true,
-            label: label,
-            child: FilledButton.icon(
-              onPressed: handleStart,
-              icon: Icon(icons.voiceFill, size: 22),
-              label: Text(label),
-              style: FilledButton.styleFrom(
-                backgroundColor: activeBg,
-                foregroundColor: activeFg,
-                shape: const StadiumBorder(),
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+          // As tall as the call's buttons, which take its place.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: VoiceControlButton.size),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: FilledButton.icon(
+                onPressed: handleStart,
+                icon: Icon(icons.voiceFill, size: 20),
+                label: Text(label),
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.activeBackgroundColor ?? colors.accentPrimary,
+                  foregroundColor: activeForeground(colors.textOnAccent),
+                  textStyle: context.streamTextTheme.bodyEmphasis,
+                  shape: const StadiumBorder(),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.streamSpacing.xxl,
+                    vertical: context.streamSpacing.md,
+                  ),
+                ),
               ),
             ),
           ),
@@ -121,46 +148,72 @@ class VoiceControls extends StatelessWidget {
       );
     }
 
-    // ignore: deprecated_member_use_from_same_package
-    final handleHangUp = onHangUp ?? onClose ?? () => unawaited(voice.leave());
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: spacing,
-      children: [
-        VoiceControlButton(
-          icon: isMuted ? icons.voiceOffFill : icons.voiceFill,
-          tooltip: isMuted ? translations.unmute : translations.mute,
-          backgroundColor: isMuted ? endBg : defaultBg,
-          foregroundColor: isMuted ? endFg : defaultFg,
-          isSelected: isMuted,
-          onPressed: () => unawaited(voice.toggleMute()),
+    // Four buttons are wider than the narrowest phones.
+    return Center(
+      heightFactor: 1,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: spacing,
+          children: [
+            VoiceControlButton(
+              icon: isMuted ? icons.voiceOffFill : icons.voiceFill,
+              tooltip: isMuted ? translations.unmute : translations.mute,
+              backgroundColor: isMuted ? colors.backgroundInverse : defaultBg,
+              foregroundColor: isMuted ? colors.textOnInverse : defaultFg,
+              isSelected: isMuted,
+              onPressed: () => unawaited(voice.toggleMute()),
+            ),
+            if (showCamera)
+              VoiceControlButton(
+                icon: isCameraEnabled ? icons.videoFill : icons.videoOffFill,
+                tooltip: isCameraEnabled ? translations.turnCameraOff : translations.turnCameraOn,
+                backgroundColor: isCameraEnabled
+                    ? theme.activeBackgroundColor ?? colors.backgroundInverse
+                    : defaultBg,
+                foregroundColor: isCameraEnabled
+                    ? activeForeground(colors.textOnInverse)
+                    : defaultFg,
+                isSelected: isCameraEnabled,
+                onPressed: isJoined ? () => unawaited(voice.toggleCamera()) : null,
+              ),
+            if (onOpenChat case final openChat?)
+              VoiceControlButton(
+                icon: icons.messageBubbleFill,
+                tooltip: translations.openChat,
+                backgroundColor: defaultBg,
+                foregroundColor: defaultFg,
+                onPressed: isJoined ? openChat : null,
+              ),
+            VoiceControlButton(
+              icon: icons.phoneDownFill,
+              tooltip: translations.hangUp,
+              backgroundColor: endBg,
+              foregroundColor: endFg,
+              onPressed: _hangUp,
+            ),
+          ],
         ),
-        if (showCamera)
-          VoiceControlButton(
-            icon: isCameraEnabled ? icons.videoFill : icons.videoOffFill,
-            tooltip: isCameraEnabled ? translations.turnCameraOff : translations.turnCameraOn,
-            backgroundColor: isCameraEnabled ? activeBg : defaultBg,
-            foregroundColor: isCameraEnabled ? activeFg : defaultFg,
-            isSelected: isCameraEnabled,
-            onPressed: () => unawaited(voice.toggleCamera()),
-          ),
-        if (showCamera && isCameraEnabled)
-          VoiceControlButton(
-            icon: icons.cameraFlipFill,
-            tooltip: translations.switchCamera,
-            backgroundColor: defaultBg,
-            foregroundColor: defaultFg,
-            onPressed: () => unawaited(voice.switchCamera()),
-          ),
-        VoiceControlButton(
-          icon: icons.phoneDownFill,
-          tooltip: translations.hangUp,
-          backgroundColor: endBg,
-          foregroundColor: endFg,
-          onPressed: handleHangUp,
-        ),
-      ],
+      ),
     );
+  }
+
+  void _hangUp() {
+    // Declined, so that nothing runs that nobody allowed.
+    final isUnanswered = switch (voice.approvalState.value) {
+      AIToolApprovalIdle() || AIToolApprovalFailed() => true,
+      AIToolApprovalSending() || AIToolApprovalSent() => false,
+    };
+    if (voice.pendingApproval.value case final request? when isUnanswered) {
+      unawaited(voice.decline(request));
+    }
+    // ignore: deprecated_member_use_from_same_package
+    if (onHangUp ?? onClose case final hangUp?) {
+      hangUp();
+    } else {
+      unawaited(voice.leave());
+    }
   }
 
   @override

@@ -24,14 +24,14 @@ final class VoicePresence {
   /// agent's voice it is still the agent, at level 0.
   final VoiceSpeaker? speaker;
 
-  /// Skills the agent is currently working on, or empty when none are active.
+  /// Skills the agent is working on while it is [VoiceAgentState.thinking], or empty.
   final List<String> activeSkills;
 
   /// Whether the call is over for this device: leaving, ended, or failed. The agent is then
   /// [VoiceAgentState.idle], though not ready.
   final bool isOver;
 
-  /// The active speaker's audio level, or null when nobody is speaking.
+  /// The [speaker]'s audio level, or null while there is none.
   double? get audioLevel => speaker?.level;
 
   /// Whether the local user is currently speaking.
@@ -58,8 +58,8 @@ final class VoicePresence {
 /// and the smoothed speaker.
 ///
 /// [over] is whether the call is over for this device (left, ended, or failed). [joined] is whether
-/// this device is on the call, [phase] is what `VoicePhaseTracker` shows on it, and [speaker] is the
-/// smoothed speaker from [VoiceSpeakerTracker], or null while nobody is speaking.
+/// this device is on the call, [phase] is what `VoicePhaseTracker` shows on it, and [speaker] is
+/// the smoothed speaker from [VoiceSpeakerTracker], or null while nobody is speaking.
 VoicePresence computeVoicePresence({
   required bool over,
   required bool joined,

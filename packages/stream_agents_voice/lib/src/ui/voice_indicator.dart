@@ -4,6 +4,7 @@ import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtensio
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 
 import 'voice_builder.dart';
+import 'voice_text_style.dart';
 import 'voice_translations.dart';
 import 'voice_visualization_theme.dart';
 import 'voice_visualizations.dart';
@@ -65,8 +66,8 @@ class VoiceIndicator extends StatelessWidget {
 
   /// Maximum width and height of the square canvas the visualizer is drawn on. Defaults to `320`.
   ///
-  /// The visualizer leaves the canvas clear around it, so it is laid out in five eighths of it,
-  /// 200 of 320, and the rest runs under what is beside it.
+  /// It is laid out in five eighths of that, 200 of 320, since the glow leaves the canvas clear
+  /// around it. The ends of the wave run past that.
   final double size;
 
   final VoiceSnapshot? _snapshot;
@@ -116,8 +117,8 @@ class VoiceIndicator extends StatelessWidget {
             child: Text(
               label,
               key: ValueKey(label),
-              style: context.streamTextTheme.captionEmphasis.copyWith(
-                color: context.streamColorScheme.textSecondary,
+              style: context.streamTextTheme.captionEmphasis.inColor(
+                context.streamColorScheme.textSecondary,
               ),
             ),
           )

@@ -8,7 +8,7 @@ import 'package:stream_core_flutter/core.dart'
 
 import 'ai_translations.dart';
 
-/// Shared compact inline status/error banner used by `AgentSessionView` and `VoiceView`.
+/// Compact inline status/error banner used by `AgentSessionView`.
 @internal
 class AIStatusBanner extends StatelessWidget {
   /// Creates an [AIStatusBanner].
@@ -17,11 +17,8 @@ class AIStatusBanner extends StatelessWidget {
     required this.icon,
     required this.message,
     this.onAction,
-    this.actionLabel,
     this.onDismiss,
     this.dismissLabel,
-    this.isError = true,
-    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
   });
 
   /// Leading status icon.
@@ -33,44 +30,32 @@ class AIStatusBanner extends StatelessWidget {
   /// Action button callback (typically retry). The banner shows no action button when null.
   final VoidCallback? onAction;
 
-  /// Action button label. Defaults to [AITranslations.retry].
-  final String? actionLabel;
-
   /// Called when the user dismisses the banner. The banner shows no dismiss button when null.
   final VoidCallback? onDismiss;
 
   /// Dismiss button label. Defaults to [AITranslations.dismiss].
   final String? dismissLabel;
 
-  /// When `true`, tints the banner and its icon with the error color.
-  final bool isError;
-
-  /// Outer padding around the banner.
-  final EdgeInsetsGeometry padding;
-
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final iconColor = isError ? colors.accentError : colors.textSecondary;
 
     return Semantics(
       liveRegion: true,
       child: Padding(
-        padding: padding,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: isError ? colors.backgroundErrorSubtle : colors.backgroundSurfaceSubtle,
+            color: colors.backgroundErrorSubtle,
             borderRadius: BorderRadius.all(context.streamRadius.lg),
-            border: Border.all(
-              color: isError ? colors.accentError.withValues(alpha: 0.25) : colors.borderSubtle,
-            ),
+            border: Border.all(color: colors.accentError.withValues(alpha: 0.25)),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               spacing: 8,
               children: [
-                Icon(icon, size: 16, color: iconColor),
+                Icon(icon, size: 16, color: colors.accentError),
                 Expanded(
                   child: Text(
                     message,
@@ -84,7 +69,7 @@ class AIStatusBanner extends StatelessWidget {
                     onPressed: action,
                     type: StreamButtonType.ghost,
                     size: StreamButtonSize.small,
-                    child: Text(actionLabel ?? AITranslations.of(context).retry),
+                    child: Text(AITranslations.of(context).retry),
                   ),
                 if (onDismiss case final dismiss?)
                   StreamButton(

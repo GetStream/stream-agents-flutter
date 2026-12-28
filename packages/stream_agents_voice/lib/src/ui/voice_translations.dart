@@ -13,7 +13,7 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 /// Without either, the views fall back to [DefaultVoiceTranslations], in English.
 ///
 /// What the agent wrote, such as a caption or a tool's title, is shown as it was written. The texts
-/// the voice views share with the chat, such as a tool approval's buttons, come from
+/// the voice views share with the chat, such as a tool approval's Allow button, come from
 /// `stream_agents_ui`'s `AITranslations`.
 ///
 /// **Consider implementing this class**, rather than extending [DefaultVoiceTranslations]:
@@ -90,6 +90,9 @@ abstract class VoiceTranslations {
   /// What switches between the front and back camera.
   String get switchCamera;
 
+  /// What opens the chat, while the call goes on.
+  String get openChat;
+
   /// What ends the call.
   String get hangUp;
 
@@ -119,6 +122,9 @@ abstract class VoiceTranslations {
 
   /// What shows when the agent got too many requests and asks to wait.
   String get tooManyRequests;
+
+  /// What does not let a tool run, when its question doesn't say it in its own words.
+  String get dontAllow;
 
   /// What the camera's own preview reads as.
   String get cameraPreview;
@@ -203,6 +209,9 @@ class DefaultVoiceTranslations extends VoiceTranslations {
   String get switchCamera => 'Switch camera';
 
   @override
+  String get openChat => 'Open chat';
+
+  @override
   String get hangUp => 'Hang up';
 
   @override
@@ -213,7 +222,7 @@ class DefaultVoiceTranslations extends VoiceTranslations {
       'Microphone permission is required to talk to the agent.';
 
   @override
-  String get offline => "You're offline. Check your internet connection and tap to retry.";
+  String get offline => "You're offline. Check your internet connection and try again.";
 
   @override
   String get speechRecognitionFailed =>
@@ -233,6 +242,9 @@ class DefaultVoiceTranslations extends VoiceTranslations {
 
   @override
   String get tooManyRequests => 'Too many requests. Try again in a moment.';
+
+  @override
+  String get dontAllow => "Don't Allow";
 
   @override
   String get cameraPreview => 'Camera preview';

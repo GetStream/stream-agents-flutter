@@ -117,11 +117,7 @@ class ToolApprovalCard extends StatelessWidget {
     final defaults = ToolApprovalDefaults(context);
 
     final translations = AITranslations.of(context);
-    final title = (data.title != null && data.title!.trim().isNotEmpty)
-        ? data.title!.trim()
-        : (name != null && name.isNotEmpty)
-        ? name
-        : translations.approveAction;
+    final title = defaults.titleFor(data.title, toolName: name);
     final allowLabel = (data.allowTitle != null && data.allowTitle!.trim().isNotEmpty)
         ? data.allowTitle!.trim()
         : translations.allow;
@@ -232,7 +228,7 @@ class ToolApprovalCard extends StatelessWidget {
 }
 
 /// Defaults of the cards that ask to allow a tool call or to sign in, shared by
-/// [ToolApprovalCard] and `ToolAuthorizationCard`.
+/// [ToolApprovalCard], `ToolAuthorizationCard` and the voice call's `VoiceToolApprovalCard`.
 @internal
 class ToolApprovalDefaults extends ToolApprovalThemeData {
   ToolApprovalDefaults(this._context)
@@ -242,6 +238,14 @@ class ToolApprovalDefaults extends ToolApprovalThemeData {
   final BuildContext _context;
   final StreamColorScheme _colors;
   final StreamTextTheme _textTheme;
+
+  /// The question: [title], or else [toolName], or else [AITranslations.approveAction].
+  String titleFor(String? title, {String? toolName}) =>
+      [
+        title?.trim(),
+        toolName?.trim(),
+      ].firstWhere((text) => text != null && text.isNotEmpty, orElse: () => null) ??
+      AITranslations.of(_context).approveAction;
 
   /// The raised card, with the [theme]'s fill and edge.
   BoxDecoration decorationFor(ToolApprovalThemeData theme) => BoxDecoration(

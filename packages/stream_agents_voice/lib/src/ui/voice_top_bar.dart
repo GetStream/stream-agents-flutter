@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_call_time.dart';
+import 'voice_text_style.dart';
 import 'voice_translations.dart';
 
 /// The top of [VoiceView]: who the call is with, and under it how long the call has lasted, or that
@@ -23,10 +25,9 @@ class VoiceTopBar extends StatelessWidget {
     final text = context.streamTextTheme;
     final spacing = context.streamSpacing;
     final translations = VoiceTranslations.of(context);
-    final subtitleStyle = text.captionDefault.copyWith(
-      color: colors.textSecondary,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+    final subtitleStyle = text.captionDefault
+        .inColor(colors.textSecondary)
+        .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
     Widget line(String value, TextStyle style) => Text(
       value,
@@ -36,17 +37,21 @@ class VoiceTopBar extends StatelessWidget {
       style: style,
     );
 
+    // The design sets the two lines closer on Android, in a header as tall.
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: spacing.sm + spacing.xxxs),
+      padding: EdgeInsets.symmetric(
+        vertical: spacing.sm + (isAndroid ? spacing.xxs : spacing.xxxs),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        spacing: spacing.xxs,
+        spacing: isAndroid ? spacing.none : spacing.xxs,
         children: [
           Semantics(
             header: true,
             child: line(
               title ?? translations.assistant,
-              text.headingSm.copyWith(color: colors.textPrimary),
+              text.headingSm.inColor(colors.textPrimary),
             ),
           ),
           ListenableBuilder(

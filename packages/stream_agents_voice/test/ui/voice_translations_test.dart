@@ -129,6 +129,13 @@ void main() {
         ),
       );
       final muted = VoiceController.preview(isJoined: true, isMuted: true);
+      final asking = VoiceController.preview(
+        isJoined: true,
+        pendingApproval: ToolApprovalRequest.preview(
+          call: const ToolCall(id: 'c1', name: 'get_location', arguments: '{}'),
+          approval: const ToolApproval('Where is it?'),
+        ),
+      );
       final ready = VoiceController.preview(
         isJoined: true,
         callStartedAt: DateTime.now(),
@@ -162,6 +169,7 @@ void main() {
         speaking,
         working,
         muted,
+        asking,
         ready,
         thinking,
         quiet,
@@ -214,7 +222,12 @@ void main() {
                 translations: const _MarkedChat(),
                 child: VoiceTranslationsScope(
                   translations: const _MarkedVoice(),
-                  child: VoiceView(voice: voice, showStatusLabel: true),
+                  child: VoiceView(
+                    voice: voice,
+                    showStatusLabel: true,
+                    showCamera: true,
+                    onOpenChat: () {},
+                  ),
                 ),
               ),
             ),
@@ -229,6 +242,20 @@ void main() {
         expect(untranslated, isEmpty, reason: 'for $voice');
         seen.addAll(texts().where((text) => text.contains('«')));
       }
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: VoiceTranslationsScope(
+            translations: _MarkedVoice(),
+            child: Column(
+              children: [
+                VoiceCaptions(caption: VoiceCaption(text: 'Hi', isUser: true), showSpeaker: true),
+                VoiceCaptions(caption: VoiceCaption(text: 'Hi', isUser: false), showSpeaker: true),
+              ],
+            ),
+          ),
+        ),
+      );
+      seen.addAll(texts().where((text) => text.contains('«')));
       // So that the views above did show the call's controls, statuses and captions.
       for (final text in [
         'assistant',
@@ -237,10 +264,13 @@ void main() {
         'speaking',
         'workingOn',
         'voiceAgent',
+        'agent',
+        'you',
         'mute',
         'unmute',
         'turnCameraOff',
-        'switchCamera',
+        'openChat',
+        'dontAllow',
         'hangUp',
         'voiceSynthesisFailed',
         'connecting',
@@ -353,7 +383,7 @@ void main() {
     test('says the device is offline', () {
       expect(
         voiceFailureMessage(const TransportException('failed host lookup'), english),
-        "You're offline. Check your internet connection and tap to retry.",
+        "You're offline. Check your internet connection and try again.",
       );
     });
 

@@ -145,6 +145,21 @@ void main() {
       expect(controller.isMuted.value, isFalse);
     });
 
+    test('leaving a call that did not open forgets its failure and its mute', () async {
+      router.failCreate = true;
+      final controller = VoiceController.standalone(agents: agents);
+      addTearDown(controller.dispose);
+      await controller.start();
+      await controller.setMuted(true);
+      await controller.leave();
+      expect(controller.failure.value, isNull);
+
+      router.failCreate = false;
+      await controller.start();
+      expect(controller.voiceSession, isNotNull);
+      expect(controller.isMuted.value, isFalse);
+    });
+
     test('leaving after voice stopped on another device does not stop voice again', () async {
       final chat = await agents.chat();
       final controller = VoiceController.attached(openSession: () async => chat);

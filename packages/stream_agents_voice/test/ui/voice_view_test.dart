@@ -134,7 +134,6 @@ void main() {
         expect(find.byType(VoiceGlow), findsOneWidget);
         expect(find.byType(VoiceWave), findsNothing);
         expect(find.byTooltip('Mute'), findsOneWidget);
-        expect(find.byTooltip('Turn camera on'), findsOneWidget);
         expect(find.byTooltip('Hang up'), findsOneWidget);
 
         await tester.tap(find.byTooltip('Mute'));
@@ -424,7 +423,7 @@ void main() {
             home: Scaffold(body: VoiceToolApprovalCard(voice: voice)),
           ),
         );
-        expect(find.byType(ToolApprovalCard), findsNothing);
+        expect(find.text('Book flight to Ohrid?'), findsNothing);
 
         await tester.runAsync(() async {
           router.latestSocket.send({
@@ -454,7 +453,7 @@ void main() {
           ),
         );
         await tester.pump();
-        expect(find.byType(ToolApprovalCard), findsNothing);
+        expect(find.text('Book flight to Ohrid?'), findsNothing);
 
         await tester.runAsync(() async {
           router.latestSocket.send({
@@ -480,7 +479,7 @@ void main() {
           ),
         );
         await tester.pump();
-        expect(find.byType(ToolApprovalCard), findsNothing);
+        expect(find.text('Book flight to Ohrid?'), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.runAsync(() async {
@@ -506,6 +505,7 @@ void main() {
       await pump(const VoiceCaptions(caption: said));
       expect(find.text('Order A-1042 arrives today.'), findsOneWidget);
       expect(find.text('Agent'), findsNothing);
+      expect(tester.widget<Text>(find.byType(Text)).style?.fontStyle, isNot(FontStyle.italic));
       expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, 1);
 
       await pump(const VoiceCaptions(caption: said, showSpeaker: true));
@@ -522,39 +522,46 @@ void main() {
       expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, 0);
     });
 
-    testWidgets('a caption grows to four lines, and then scrolls to its newest words', (
-      tester,
-    ) async {
-      double heightOf(Finder finder) => tester.getSize(finder).height;
-      Future<void> pump(int lines) => tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: VoiceCaptions(
-                caption: VoiceCaption(
-                  text: [for (var i = 1; i <= lines; i++) 'line $i'].join('\n'),
-                  isUser: false,
-                ),
+    testWidgets(
+      'a caption grows to maxLines, four by default, and then scrolls to its newest words',
+      (tester) async {
+        double heightOf(Finder finder) => tester.getSize(finder).height;
+        Future<void> pump(int lines, {int? maxLines}) => tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: switch ([for (var i = 1; i <= lines; i++) 'line $i'].join('\n')) {
+                  final text when maxLines == null => VoiceCaptions(
+                    caption: VoiceCaption(text: text, isUser: false),
+                  ),
+                  final text => VoiceCaptions(
+                    caption: VoiceCaption(text: text, isUser: false),
+                    maxLines: maxLines,
+                  ),
+                },
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await pump(1);
-      final one = heightOf(find.byType(VoiceCaptions));
-      final line = heightOf(find.byType(Text));
-      await pump(4);
-      expect(heightOf(find.byType(VoiceCaptions)), one + 3 * line);
+        await pump(1);
+        final one = heightOf(find.byType(VoiceCaptions));
+        final line = heightOf(find.byType(Text));
+        await pump(4);
+        expect(heightOf(find.byType(VoiceCaptions)), one + 3 * line);
 
-      await pump(9);
-      await tester.pump();
-      expect(heightOf(find.byType(VoiceCaptions)), one + 3 * line);
-      final band = tester.getRect(find.byType(VoiceCaptions));
-      final text = tester.getRect(find.byType(Text));
-      expect(text.bottom, lessThan(band.bottom));
-      expect(text.top, lessThan(band.top));
-    });
+        await pump(9);
+        await tester.pump();
+        expect(heightOf(find.byType(VoiceCaptions)), one + 3 * line);
+        final band = tester.getRect(find.byType(VoiceCaptions));
+        final text = tester.getRect(find.byType(Text));
+        expect(text.bottom, lessThan(band.bottom));
+        expect(text.top, lessThan(band.top));
+
+        await pump(9, maxLines: 2);
+        expect(heightOf(find.byType(VoiceCaptions)), one + line);
+      },
+    );
 
     testWidgets('the captions of a call say its words, or else what it is doing', (tester) async {
       Future<void> expectSaid(String? text, VoiceController voice) async {
@@ -736,6 +743,21 @@ void main() {
       await hangUp(onHangUp: () => calls.add('hang up'));
       await hangUp();
       expect(calls, ['hang up', 'close']);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VoiceControls(
+              voice: voice,
+              onHangUp: () => calls.add('controls hang up'),
+              // ignore: deprecated_member_use_from_same_package
+              onClose: () => calls.add('controls close'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Hang up'));
+      expect(calls.last, 'controls hang up');
       expect(voice.isJoined.value, isTrue);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -751,6 +773,165 @@ void main() {
       await tester.tap(find.byTooltip('Mute'));
       await tester.pump();
       expect(voice.isMuted.value, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('the chat button shows with onOpenChat, and opens it once the call is joined', (
+      tester,
+    ) async {
+      final voice = VoiceController.preview(isStarting: true);
+      addTearDown(voice.dispose);
+      var opened = 0;
+      Future<void> pump(VoidCallback? onOpenChat) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VoiceView(voice: voice, onOpenChat: onOpenChat),
+          ),
+        ),
+      );
+
+      await pump(null);
+      expect(find.byTooltip('Open chat'), findsNothing);
+      expect(find.text('Connecting'), findsNothing, reason: 'the captions say it');
+
+      await pump(() => opened++);
+      await tester.tap(find.byTooltip('Open chat'));
+      expect(opened, 0);
+
+      await voice.start();
+      await tester.pump();
+      await tester.tap(find.byTooltip('Open chat'));
+      expect(opened, 1);
+      expect(voice.isJoined.value, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('the camera button shows with showCamera, after mute, and works once joined', (
+      tester,
+    ) async {
+      final voice = VoiceController.preview(isStarting: true);
+      addTearDown(voice.dispose);
+      Future<void> pump({bool? showCamera}) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: showCamera == null
+                ? VoiceView(voice: voice)
+                : VoiceView(voice: voice, showCamera: showCamera),
+          ),
+        ),
+      );
+
+      await pump();
+      expect(find.byTooltip('Turn camera on'), findsNothing);
+
+      await pump(showCamera: true);
+      expect(
+        tester.getCenter(find.byTooltip('Turn camera on')).dx,
+        greaterThan(tester.getCenter(find.byTooltip('Mute')).dx),
+      );
+      await tester.tap(find.byTooltip('Turn camera on'));
+      expect(voice.isCameraEnabled.value, isFalse);
+
+      await voice.start();
+      await tester.pump();
+      await tester.tap(find.byTooltip('Turn camera on'));
+      await tester.pump();
+      expect(voice.isCameraEnabled.value, isTrue);
+      expect(find.byTooltip('Turn camera off'), findsOneWidget);
+      expect(find.byTooltip('Switch camera'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets("hanging up declines a tool's pending question", (tester) async {
+      final voice = VoiceController.preview(
+        isJoined: true,
+        pendingApproval: ToolApprovalRequest.preview(
+          call: const ToolCall(id: 'c1', name: 'send_email', arguments: '{}'),
+          approval: const ToolApproval('Send the email?'),
+        ),
+      );
+      addTearDown(voice.dispose);
+      var pendingOnHangUp = voice.pendingApproval.value;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VoiceView(
+              voice: voice,
+              onHangUp: () => pendingOnHangUp = voice.pendingApproval.value,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Hang up'));
+      expect(pendingOnHangUp, isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets("a tool's question gives the agent's reason, and is answered once", (tester) async {
+      Future<void> pump(AIToolApprovalState state, {String reason = 'to check the forecast'}) {
+        final voice = VoiceController.preview(
+          isJoined: true,
+          approvalState: state,
+          pendingApproval: ToolApprovalRequest.preview(
+            call: ToolCall(id: 'c1', name: 'get_location', arguments: '{"why":"$reason"}'),
+            approval: const ToolApproval('Allow Weather?', reasonArgument: 'why'),
+          ),
+        );
+        addTearDown(voice.dispose);
+        return tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: VoiceToolApprovalCard(voice: voice)),
+          ),
+        );
+      }
+
+      bool canAnswer() => tester
+          .widgetList<ElevatedButton>(find.byType(ElevatedButton))
+          .every((button) => button.enabled);
+
+      await pump(const AIToolApprovalIdle());
+      expect(find.text('To check the forecast.'), findsOneWidget);
+      expect(canAnswer(), isTrue);
+
+      await pump(const AIToolApprovalIdle(), reason: '天気を調べるため。');
+      expect(find.text('天気を調べるため。'), findsOneWidget);
+
+      await pump(const AIToolApprovalSending(AIToolApprovalDecision.allowed));
+      expect(canAnswer(), isFalse);
+
+      await pump(AIToolApprovalFailed(AIToolApprovalDecision.allowed, StateError('offline')));
+      expect(find.text(const DefaultAITranslations().approvalNotSent), findsOneWidget);
+      expect(canAnswer(), isTrue);
+    });
+
+    testWidgets("a tool's question can be answered on a small phone", (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 568)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final voice = VoiceController.preview(
+        isJoined: true,
+        pendingApproval: ToolApprovalRequest.preview(
+          call: const ToolCall(id: 'c1', name: 'get_location', arguments: '{}'),
+          approval: const ToolApproval(
+            'Allow Weather to use your location?',
+            message: 'The agent needs your location to check the forecast.',
+          ),
+        ),
+        caption: VoiceCaption(text: 'Can I use your location? ' * 20, isUser: false),
+      );
+      addTearDown(voice.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VoiceView(voice: voice, showCamera: true, onOpenChat: () {}),
+          ),
+        ),
+      );
+      final decline = tester.getSize(find.widgetWithText(ElevatedButton, "Don't Allow"));
+      expect(tester.getSize(find.widgetWithText(ElevatedButton, 'Allow')), decline);
+      await tester.tap(find.text('Allow'));
+      expect(voice.pendingApproval.value, isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

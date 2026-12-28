@@ -9,10 +9,7 @@ import 'voice_presence.dart';
 /// A phase is a [VoicePresence] without a speaker: its state, and the skills the agent works on.
 final class VoicePhaseTracker {
   /// Creates a tracker for a call joined at [now].
-  VoicePhaseTracker({required Duration now})
-    : _since = now,
-      _targetSince = now,
-      _replyWrittenAt = now;
+  VoicePhaseTracker({required Duration now}) : _since = now, _targetSince = now, _turnSince = now;
 
   /// How long a phase shows at least.
   static const least = Duration(milliseconds: 400);
@@ -23,7 +20,8 @@ final class VoicePhaseTracker {
   /// How long [ready] has to hold, so that a pause between words is not the agent done.
   static const settleOnReady = Duration(milliseconds: 800);
 
-  /// How long a reply written and not heard yet counts as the agent thinking.
+  /// How long a turn counts as the agent thinking while nothing comes of it: a question it does not
+  /// answer, or a reply that is not heard.
   static const awaitingVoice = Duration(seconds: 10);
 
   /// Nobody talks, and the agent has nothing to do.
@@ -38,8 +36,8 @@ final class VoicePhaseTracker {
   Duration _since;
   Duration _targetSince;
   String? _spokenTurn;
-  String? _writtenTurn;
-  Duration _replyWrittenAt;
+  String? _turn;
+  Duration _turnSince;
 
   /// The phase that shows now.
   VoicePresence get phase => _phase;
@@ -54,20 +52,17 @@ final class VoicePhaseTracker {
     required Turn? turn,
     required Duration now,
   }) {
-    final reply = turn != null && turn.speaker.isAgent ? turn : null;
-    if (reply != null && reply.id != _writtenTurn) {
-      _writtenTurn = reply.id;
-      _replyWrittenAt = now;
+    if (turn != null && turn.id != _turn) {
+      _turn = turn.id;
+      _turnSince = now;
     }
-    if (agentIsAudible && reply != null) _spokenTurn = reply.id;
+    if (agentIsAudible && turn != null && turn.speaker.isAgent) _spokenTurn = turn.id;
 
     final next = _targetFor(
       agentIsAudible: agentIsAudible,
       userIsSpeaking: userIsSpeaking,
       state: state,
-      isAnswerDue:
-          turn != null &&
-          (reply == null || (reply.id != _spokenTurn && now - _replyWrittenAt < awaitingVoice)),
+      isAnswerDue: turn != null && turn.id != _spokenTurn && now - _turnSince < awaitingVoice,
     );
     if (next != _target) {
       _target = next;

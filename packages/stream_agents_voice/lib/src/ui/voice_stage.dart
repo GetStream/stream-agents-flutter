@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/internal.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
@@ -5,6 +7,7 @@ import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_builder.dart';
 import 'voice_camera_preview.dart';
+import 'voice_text_style.dart';
 import 'voice_tool_approval_card.dart';
 import 'voice_tool_calls.dart';
 import 'voice_translations.dart';
@@ -12,7 +15,10 @@ import 'voice_translations.dart';
 /// The middle of [VoiceView]: what the camera shows, the [visualizer], and under it the agent's UI,
 /// its tools, a tool's question and what went wrong.
 ///
-/// Centered while it fits. Taller, it scrolls and shows its end, where a question's buttons are.
+/// What the camera shows stays at the top, smaller on a low stage while there is something under
+/// the [visualizer]. The rest is centered in the room under it: the [visualizer] shrinks to that
+/// room, and with more under it than fits, it scrolls and shows its end, where a question's buttons
+/// are.
 class VoiceStage extends StatelessWidget {
   /// Creates the [VoiceStage] of [voice].
   const VoiceStage({
@@ -52,7 +58,7 @@ class VoiceStage extends StatelessWidget {
   /// Whether a tool's question is on the stage.
   final bool showApproval;
 
-  /// Whether the person refused the microphone, which shows until the call starts.
+  /// Whether the person refused the microphone.
   final bool isPermissionDenied;
 
   /// Replaces the [VoiceCameraPreview].
@@ -133,7 +139,7 @@ class VoiceStage extends StatelessWidget {
   Widget? _error(BuildContext context) {
     final translations = VoiceTranslations.of(context);
     final String message;
-    if (isPermissionDenied && !voice.isJoined.value && !voice.isStarting.value) {
+    if (isPermissionDenied) {
       message = translations.microphonePermissionRequired;
     } else if (voice.failure.value case final failure?) {
       if (errorBuilder case final build?) return build(context, failure, onRetry);
@@ -146,64 +152,80 @@ class VoiceStage extends StatelessWidget {
       child: Text(
         message,
         textAlign: TextAlign.center,
-        style: context.streamTextTheme.metadataDefault.copyWith(
-          color: context.streamColorScheme.accentError,
+        style: context.streamTextTheme.metadataDefault.inColor(
+          context.streamColorScheme.accentError,
         ),
       ),
     );
   }
 
+  /// Room what the camera shows leaves for the details, enough for a question's buttons.
+  static const _detailsRoom = 232.0;
+
   @override
   Widget build(BuildContext context) {
     final spacing = context.streamSpacing;
-    final padding = EdgeInsets.symmetric(vertical: spacing.md + clearance);
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        reverse: true,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Padding(
-            padding: padding,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (showCameraPreview) _camera(context),
+      builder: (context, stage) => ListenableBuilder(
+        listenable: Listenable.merge([
+          voice.liveUITurn,
+          voice.toolCalls,
+          voice.pendingApproval,
+          voice.approvalState,
+          voice.failure,
+        ]),
+        builder: (context, _) {
+          final details = [?_liveUI(), ?_toolCalls(context), ?_approval(context), ?_error(context)];
+          return Column(
+            children: [
+              if (showCameraPreview)
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: constraints.maxHeight),
-                  child: visualizer,
+                  constraints: BoxConstraints(
+                    maxHeight: details.isEmpty
+                        ? stage.maxHeight
+                        : math.max(0, stage.maxHeight - _detailsRoom),
+                  ),
+                  child: _camera(context),
                 ),
-                ListenableBuilder(
-                  listenable: Listenable.merge([
-                    voice.liveUITurn,
-                    voice.toolCalls,
-                    voice.pendingApproval,
-                    voice.approvalState,
-                    voice.failure,
-                    voice.isJoined,
-                    voice.isStarting,
-                  ]),
-                  builder: (context, _) {
-                    final details = [
-                      ?_liveUI(),
-                      ?_toolCalls(context),
-                      ?_approval(context),
-                      ?_error(context),
-                    ];
-                    if (details.isEmpty) return const SizedBox.shrink();
-                    return Padding(
-                      padding: EdgeInsets.only(top: spacing.xl),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: spacing.sm,
-                        children: details,
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, room) {
+                    // Of a low room, most is for what is in it.
+                    final padding = math.min(spacing.md + clearance, room.maxHeight / 5);
+                    return SingleChildScrollView(
+                      reverse: true,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: room.hasBoundedWidth ? room.maxWidth : 0,
+                          minHeight: room.maxHeight,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: padding),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: room.maxHeight - 2 * padding,
+                                ),
+                                child: visualizer,
+                              ),
+                              if (details.isNotEmpty)
+                                Padding(
+                                  padding: EdgeInsets.only(top: spacing.xl),
+                                  child: Column(spacing: spacing.sm, children: details),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },
                 ),
-              ],
-            ),
-          ),
-        ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

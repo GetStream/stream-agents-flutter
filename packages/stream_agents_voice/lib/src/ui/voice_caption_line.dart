@@ -4,6 +4,7 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_captions_theme.dart';
+import 'voice_text_style.dart';
 import 'voice_translations.dart';
 
 /// What the captions' band of a call says.
@@ -50,11 +51,21 @@ class VoiceCaptionLine {
   /// Whether [text] is shown dimmed.
   final bool isSecondary;
 
+  @override
+  bool operator ==(Object other) =>
+      other is VoiceCaptionLine &&
+      other.text == text &&
+      other.isUser == isUser &&
+      other.isSecondary == isSecondary;
+
+  @override
+  int get hashCode => Object.hash(text, isUser, isSecondary);
+
   /// Style of the captions: the app's own ([override], then the theme's) over the default.
   static TextStyle styleOf(BuildContext context, {TextStyle? override, bool isSecondary = false}) {
     final colors = context.streamColorScheme;
     return context.streamTextTheme.bodyDefault
-        .copyWith(color: isSecondary ? colors.textSecondary : colors.textPrimary)
+        .inColor(isSecondary ? colors.textSecondary : colors.textPrimary)
         .merge(VoiceCaptionsTheme.of(context).textStyle)
         .merge(override);
   }

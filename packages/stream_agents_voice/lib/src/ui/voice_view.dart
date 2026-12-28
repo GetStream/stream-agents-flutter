@@ -45,6 +45,7 @@ class VoiceView extends StatefulWidget {
     this.padding,
     this.title,
     this.topBarBuilder,
+    this.showCamera = false,
     this.showCameraPreview = true,
     this.showCaptions = true,
     this.showApprovalBanner = true,
@@ -57,6 +58,7 @@ class VoiceView extends StatefulWidget {
     this.toolCallsBuilder,
     this.approvalBuilder,
     this.errorBuilder,
+    this.onOpenChat,
     this.onHangUp,
     @Deprecated('Use onHangUp instead. Will be removed in 1.0.0.') this.onClose,
   });
@@ -89,6 +91,9 @@ class VoiceView extends StatefulWidget {
   /// lasted. Return an empty widget for no header at all.
   final Widget Function(BuildContext context, VoiceSnapshot snapshot)? topBarBuilder;
 
+  /// Whether the call's buttons include one that turns the camera on and off. Defaults to `false`.
+  final bool showCamera;
+
   /// Whether to display the local camera preview region.
   final bool showCameraPreview;
 
@@ -116,10 +121,12 @@ class VoiceView extends StatefulWidget {
   /// reply: give the call a host of its own, not the chat's, and dispose it with the call's screen.
   final AIUIHost? ui;
 
-  /// Optional replacement for the default [VoiceControls].
+  /// Optional replacement for the default [VoiceControls]. It starts the call too, and again after
+  /// one that failed.
   final Widget Function(BuildContext context, VoiceSnapshot snapshot)? controlsBuilder;
 
-  /// Optional replacement for the default [VoiceCameraPreview].
+  /// Optional replacement for the default [VoiceCameraPreview]. It is built while the camera is off
+  /// too, and shows nothing then by returning an empty widget.
   final Widget Function(BuildContext context, VoiceSnapshot snapshot)? cameraPreviewBuilder;
 
   /// Optional replacement for the default [VoiceToolCalls]: the tools the agent calls for its
@@ -127,7 +134,7 @@ class VoiceView extends StatefulWidget {
   /// only while there is one.
   final Widget Function(BuildContext context, List<AIToolCallPart> toolCalls)? toolCallsBuilder;
 
-  /// Optional replacement for the default [ToolApprovalCard].
+  /// Optional replacement for the default [VoiceToolApprovalCard].
   final Widget Function(
     BuildContext context,
     ToolApprovalRequest request,
@@ -139,7 +146,13 @@ class VoiceView extends StatefulWidget {
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
+  /// Opens the chat, while the call goes on. The call's buttons include the chat's only when this
+  /// is given.
+  final VoidCallback? onOpenChat;
+
   /// What the button that ends the call does in place of leaving it with [VoiceController.leave].
+  ///
+  /// The button declines a tool's pending question first, with or without it.
   final VoidCallback? onHangUp;
 
   /// What the button that ends the call does, unless there is an [onHangUp].
@@ -156,7 +169,7 @@ class _VoiceViewState extends State<VoiceView> {
   @override
   void initState() {
     super.initState();
-    widget.voice.liveUITurn.addListener(_passTurnToUI);
+    _follow(widget.voice);
     _passTurnToUI();
     if (widget.autoStart) {
       _scheduleAutoStart();
@@ -168,8 +181,8 @@ class _VoiceViewState extends State<VoiceView> {
     super.didUpdateWidget(oldWidget);
     final controllerChanged = !identical(oldWidget.voice, widget.voice);
     if (controllerChanged) {
-      oldWidget.voice.liveUITurn.removeListener(_passTurnToUI);
-      widget.voice.liveUITurn.addListener(_passTurnToUI);
+      _unfollow(oldWidget.voice);
+      _follow(widget.voice);
     }
     if (controllerChanged || !identical(oldWidget.ui, widget.ui)) _passTurnToUI();
     if (controllerChanged && _permissionDenied) {
@@ -182,8 +195,26 @@ class _VoiceViewState extends State<VoiceView> {
 
   @override
   void dispose() {
-    widget.voice.liveUITurn.removeListener(_passTurnToUI);
+    _unfollow(widget.voice);
     super.dispose();
+  }
+
+  void _follow(VoiceController voice) {
+    voice.liveUITurn.addListener(_passTurnToUI);
+    voice.isStarting.addListener(_forgetRefusal);
+    voice.isJoined.addListener(_forgetRefusal);
+  }
+
+  void _unfollow(VoiceController voice) {
+    voice.liveUITurn.removeListener(_passTurnToUI);
+    voice.isStarting.removeListener(_forgetRefusal);
+    voice.isJoined.removeListener(_forgetRefusal);
+  }
+
+  // The app can start the call itself, such as once it is back from the system's settings.
+  void _forgetRefusal() {
+    final isActive = widget.voice.isStarting.value || widget.voice.isJoined.value;
+    if (isActive && _permissionDenied) setState(() => _permissionDenied = false);
   }
 
   void _passTurnToUI() {
@@ -330,7 +361,9 @@ class _VoiceViewState extends State<VoiceView> {
               VoiceControls(
                 voice: voice,
                 showStartWhenIdle: true,
+                showCamera: widget.showCamera,
                 onStart: _start,
+                onOpenChat: widget.onOpenChat,
                 // ignore: deprecated_member_use_from_same_package
                 onHangUp: widget.onHangUp ?? widget.onClose,
               ),

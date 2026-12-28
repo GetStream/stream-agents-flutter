@@ -184,7 +184,7 @@ final class VoiceController extends ChangeNotifier {
   Future<void>? _stopping;
   var _disposed = false;
 
-  /// Combined voice presence (glow/wave indicator state, status label, speaker, active skills).
+  /// Combined voice presence (glow/wave indicator state, speaker, active skills).
   ValueListenable<VoicePresence> get presence => _presence;
 
   /// Live closed caption for the current spoken turn, or null before anything is captioned.
@@ -303,6 +303,7 @@ final class VoiceController extends ChangeNotifier {
         _unbindVoice();
         voice.dispose();
         voice = null;
+        _batchUpdate(() => _set(_isMuted, false));
       }
       // A session kept from a join that failed: what was said before this try is not the call's.
       if (voice != null) _turnsBeforeVoice = {for (final turn in voice.session.turns) turn.id};
@@ -408,7 +409,8 @@ final class VoiceController extends ChangeNotifier {
     return VoiceSession.of(session);
   }
 
-  /// Leaves the active voice call. The next one starts with the microphone on.
+  /// Leaves the active voice call. The next one starts with the microphone on, unless it is muted
+  /// again before.
   ///
   /// When attached to a chat session ([_ownsSession] is false), also calls
   /// [AgentSession.stopVoice] concurrently (ignoring already-stopped errors) while the agent is
@@ -427,6 +429,12 @@ final class VoiceController extends ChangeNotifier {
       return Future<void>.value();
     }
     if (_voice == null && _creating == null && _session == null) {
+      // What a call that did not open left behind.
+      if (!_isStarting.value) {
+        _startFailure = null;
+        _pendingMuted = null;
+        _resetState();
+      }
       if (_stopping case final stopping?) return stopping;
       return Future<void>.value();
     }

@@ -72,7 +72,7 @@ Widget _voiceStatePreview({
                 VoiceVisual.wave => VoiceWave(state: state, colors: colors),
               },
             ),
-            Text(statusLabel, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+            Text(statusLabel, style: context.streamTextTheme.captionEmphasis),
           ],
         );
       },

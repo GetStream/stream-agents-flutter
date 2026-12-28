@@ -46,7 +46,7 @@ final class VoiceSnapshot {
     callStartedAt: controller.callStartedAt.value,
   );
 
-  /// Combined voice presence (visualizer state, status label, speaker, active skills).
+  /// Combined voice presence (visualizer state, speaker, active skills).
   final VoicePresence presence;
 
   /// Live closed caption for the current spoken turn, or `null`.
@@ -94,10 +94,10 @@ final class VoiceSnapshot {
   /// Convenience getter for [VoicePresence.agentState].
   VoiceAgentState get agentState => presence.agentState;
 
-  /// Active speaker and level, or `null` while nobody is speaking.
+  /// Active speaker and level, or `null` while there is none ([VoicePresence.speaker]).
   VoiceSpeaker? get speaker => presence.speaker;
 
-  /// Skills the agent is currently running, or empty when none are active.
+  /// Skills the agent is working on while it is thinking, or empty.
   List<String> get activeSkills => presence.activeSkills;
 
   /// Normalized audio level in `[0.0, 1.0]` derived from [presence].

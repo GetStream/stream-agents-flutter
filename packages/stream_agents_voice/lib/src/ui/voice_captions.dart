@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
@@ -7,6 +8,7 @@ import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_caption_line.dart';
 import 'voice_captions_theme.dart';
+import 'voice_text_style.dart';
 import 'voice_translations.dart';
 
 /// The band above the call's buttons that shows what is being said.
@@ -31,8 +33,8 @@ class VoiceCaptions extends StatelessWidget {
   /// Creates a [VoiceCaptions] for [voice]'s call: the words being said, or while there are none,
   /// what the call is doing, such as connecting or thinking, or that the microphone is off.
   ///
-  /// It takes the room of two lines whatever it shows, so what is around it stays in place. A
-  /// longer caption grows up over what is above it.
+  /// It takes the room of two lines, or of [maxLines] if that is fewer, whatever it shows, so what
+  /// is around it stays in place. A longer caption grows up over what is above it.
   const VoiceCaptions.controller(
     VoiceController this.voice, {
     super.key,
@@ -174,7 +176,7 @@ class VoiceCaptions extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: context.streamTextTheme.metadataEmphasis
-                      .copyWith(color: colors.textSecondary)
+                      .inColor(colors.textSecondary)
                       .merge(theme.speakerStyle)
                       .merge(speakerStyle),
                 ),
@@ -223,21 +225,17 @@ class VoiceCaptions extends StatelessWidget {
     return SizedBox(
       height: math.min(2, maxLines) * lineHeight + _paddingOf(context).vertical,
       child: OverflowBox(
+        fit: OverflowBoxFit.deferToChild,
         alignment: Alignment.bottomCenter,
         minHeight: 0,
         maxHeight: double.infinity,
-        child: ListenableBuilder(
-          listenable: Listenable.merge([
-            voice.caption,
-            voice.presence,
-            voice.isJoined,
-            voice.isMuted,
-          ]),
-          builder: (context, _) => AnimatedSwitcher(
+        child: _CallLineBuilder(
+          voice: voice,
+          builder: (context, line) => AnimatedSwitcher(
             duration: _fadeOf(context),
             layoutBuilder: (current, previous) =>
                 Stack(alignment: Alignment.bottomCenter, children: [...previous, ?current]),
-            child: switch (VoiceCaptionLine.of(voice, VoiceTranslations.of(context))) {
+            child: switch (line) {
               final line? => KeyedSubtree(key: const ValueKey('band'), child: _band(context, line)),
               null => const SizedBox.shrink(),
             },
@@ -245,6 +243,60 @@ class VoiceCaptions extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Builds with what a call says now, and again only once it says something else: the presence it
+/// comes from also changes with every audio level.
+class _CallLineBuilder extends StatefulWidget {
+  const _CallLineBuilder({required this.voice, required this.builder});
+
+  final VoiceController voice;
+  final Widget Function(BuildContext context, VoiceCaptionLine? line) builder;
+
+  @override
+  State<_CallLineBuilder> createState() => _CallLineBuilderState();
+}
+
+class _CallLineBuilderState extends State<_CallLineBuilder> {
+  late Listenable _changes;
+  late VoiceTranslations _translations;
+  VoiceCaptionLine? _line;
+
+  @override
+  void initState() {
+    super.initState();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(_CallLineBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.voice, widget.voice)) return;
+    _changes.removeListener(_onChanged);
+    _follow();
+  }
+
+  @override
+  void dispose() {
+    _changes.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _follow() {
+    final voice = widget.voice;
+    _changes = Listenable.merge([voice.caption, voice.presence, voice.isJoined, voice.isMuted])
+      ..addListener(_onChanged);
+  }
+
+  void _onChanged() {
+    if (VoiceCaptionLine.of(widget.voice, _translations) != _line) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _translations = VoiceTranslations.of(context);
+    return widget.builder(context, _line = VoiceCaptionLine.of(widget.voice, _translations));
   }
 }
 

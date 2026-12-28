@@ -31,9 +31,41 @@
   `agents.useChat(client)` and `AIMessage.message` are removed, `SessionChat` and
   `LiveReasoning` are no longer exported, and `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`.
   See `stream_agents_ui`'s changelog to migrate.
+- `VoiceView` shows a header: who the call is with, and how long it has lasted. `topBarBuilder`
+  replaces it.
+- `VoiceView` shows "Talk" before a call and "Retry" after one that failed, in place of mute and
+  hang up. A `controlsBuilder` of the app's own needs a button that starts the call.
+- `VoiceView` shows why a call failed, or that the microphone was refused, as text under the
+  visualizer, rather than as a banner with a retry button. The agent's UI, its tool calls and a
+  tool's question are there too, above the captions rather than under them.
+- Updated the default `showCamera` of `VoiceControls` from `true` to `false`: the camera button is
+  opt-in, on `VoiceView` too. The buttons no longer include one that switches lenses, which is on
+  `VoiceCameraPreview`, and the camera's is `backgroundInverse` while it is on, not the accent.
+- `VoiceControlsThemeData.endCallBackgroundColor` no longer colors the muted microphone, which is
+  `textOnInverse` on `backgroundInverse`.
+- The hang-up button of `VoiceView` and `VoiceControls` declines a tool's pending question first.
+- `VoiceCaption.text` is everything said so far in the turn, rather than the latest sentence.
+- `VoiceCaptions` grows to `maxLines` and then scrolls to the newest words, rather than cutting the
+  older ones. Updated its default `maxLines` from `2` to `4`, and its default `showSpeaker` from
+  `true` to `false`. It fills the width it has, and what the person says is no longer in italics.
+- `VoiceCaptions.controller` says what the call is doing while nobody talks, such as
+  "Connecting...", "Thinking..." or "You're muted", and keeps the room of up to two lines.
+- Updated the default `showStatusLabel` of `VoiceView` from `true` to `false`.
+- `VoiceIndicator` is laid out in 200 of the 320 its canvas takes, without the clear space around
+  the glow.
+- `VoicePresence.activeSkills` is empty while the agent or the person talks, and
+  `VoicePresence.speaker` stays the agent, at level 0, in a pause of its voice.
 
 ✅ Added
 
+- `VoiceView(title:)`: who the call is with, in the header. Defaults to "Assistant".
+- `VoiceView(onOpenChat:)` and `VoiceControls(onOpenChat:)`: a button that opens the chat while the
+  call goes on.
+- `VoiceView(onHangUp:)` and `VoiceControls(onHangUp:)`: what the hang-up button does in place of
+  leaving the call.
+- `VoiceView(showCamera:)`: a button that turns the camera on and off.
+- `VoiceController.callStartedAt` and `VoiceSnapshot.callStartedAt`: when this device joined the
+  call. `VoiceController.preview` takes one.
 - Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
   `SessionOptions.tools`.
 - `VoiceView(ui:)`: an `AIUIHost` draws the interactive UI of the agent's latest turn on a call.
@@ -49,8 +81,21 @@
 
 🔄 Changed
 
-- The voice palette follows the Agent SDK design: `accentPrimary` while the agent idles, listens, thinks or speaks, and `accentError` with `accentWarning` while the person speaks, rather than Stream's blue gradients and navy.
-- Captions sit on `backgroundOverlayDarkStrong`, with `captionDefault` text.
+- Deprecated `VoiceView.onClose` and `VoiceControls.onClose`, `VoiceCaptionTracker.sentence` and
+  `VoiceCaptions.fitTail`, removed in 1.0.0. Use `onHangUp`, `VoiceController.caption` and
+  `VoiceCaptions`.
+- The visualizer is `accentPrimary` whoever talks, rather than Stream's blue gradients and navy.
+  `VoiceVisualizationThemeData.listeningColors` defaults to `colors`.
+- Captions are `bodyDefault` on `backgroundSurfaceSubtle`, rather than white on a dark overlay.
+- The call's buttons are 64 wide, up from 54. One that does nothing until the call is joined is
+  grayed out.
+- `VoiceToolApprovalCard` has a layout of its own, with two buttons as wide as each other, says
+  "Don't Allow" by default, and writes the agent's reason as a sentence above the message.
+- `VoiceController.presence` holds each state for a moment rather than flickering, and stays
+  `thinking` from the end of what the person said until the agent's voice is heard, for up to ten
+  seconds.
+- `VoiceController.leave` and `end` reset `isMuted`, so the next call starts with the microphone
+  on.
 - The call's buttons take their icons from the `StreamTheme`'s icon set.
 - New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
   visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
