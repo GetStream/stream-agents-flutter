@@ -49,6 +49,11 @@ gh pr list --search "spec in:title,body" --json number,title,headRefName
 
 If the working branch is behind `origin/main`, update it first, so the sync isn't done against an old copy.
 
+If a PR already syncs the spec and is still open, `main` keeps failing until it merges, and Agents may have moved
+past it. Ask the user whether to continue on its branch, unless they said so. There, the report against `HEAD`
+shows what is new since that PR, and against `origin/main` what the whole PR brings. Update its title and description
+to cover both.
+
 ## 3. Sync
 
 It needs a clone of GetStream/Agents. The script only fetches in it and reads with `git show`, so a clone with
@@ -71,11 +76,12 @@ Never edit a copy by hand: `melos run check:spec` fails on one that isn't the bl
 
 ## 4. Analyse what drifted
 
-`drift_report.sh` compares with `HEAD`, or with the ref given after the clone, such as `origin/main` once the sync
-is committed. It lists the frames, commands, operations and fields that came or went, the Agents commits behind
-them, and the notes Agents keeps for its SDKs. It ends with a warning when something was removed, other than an
-enum value, which `router_names_test.dart` reports, or a query parameter of `watchSession`, which only the
-`spec/openapi.yaml` diff below shows.
+`drift_report.sh` compares with `HEAD`, or with the ref given after the clone, such as `origin/main` once the sync is
+committed. It lists the frames, commands, operations and fields that came or went, the Agents commits behind them, and
+the notes Agents keeps for its SDKs. It also prints the old and new description of each field of the types the SDK
+uses: a field can change its meaning and keep its name and type. It ends with a warning when something was removed,
+other than an enum value, which `router_names_test.dart` reports, or a query parameter of `watchSession`, which only
+the `spec/openapi.yaml` diff below shows.
 
 Then read, in this order, with `<base>` the ref the report compared with:
 
@@ -94,8 +100,9 @@ The checks don't see everything, so look for these yourself:
 
 - **A new command or operation** a device may use. Nothing fails when the SDK lacks it.
 - **A changed meaning** under the same name: a field that is now always empty, a new `context` or `code` of an
-  `error`, a new status in a plain string, a new policy that refuses a request. Grep the SDK's docs and code for
-  the field and check that what they say is still true.
+  `error`, a new status in a plain string, a new policy that refuses a request. The report shows it for the fields of
+  a type, not for those of a frame. Grep the SDK's docs and code for the field and check that what they say is
+  still true. Correct a doc comment that no longer is, and raise the change itself (step 5).
 
 Sort each change into one of: nothing to do (server-side or reworded), needed for the sync, a feature of its own,
 or one that may break an app. Tell the user which is which, with the Agents PR for each.
@@ -138,7 +145,7 @@ Do what the sync needs, and nothing more.
 | New enum value | a constant on its open type, or a value of its enum, and its entry in `router_names_test.dart` |
 | Frame no longer sent | raise it (step 5). Keep the constant and its entry in the list: older routers still send it |
 | Enum value no longer in the spec | raise it (step 5). Keep the constant, as older routers still send it, and take its entry out of `cases` in `router_names_test.dart`, which lists what the spec has now |
-| Field added to a type the SDK reads | nothing, unless a public type should carry it |
+| Field added to a type the SDK reads, or to a frame | nothing: `AgentEvent.fields` has a frame's. Propose it separately if a public type should carry it |
 | Field that is now always empty | raise it (step 5), and keep decoding what older routers send |
 | Any other row of step 5 | raise it, and wait for the decision |
 | `generate.dart`: "no Dart type for" | teach the generator the new schema shape |

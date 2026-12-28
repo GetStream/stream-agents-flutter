@@ -74,6 +74,32 @@ changed "Operations a device may call" spec/openapi.yaml operations
 changed "Fields the SDK sends and reads (? is optional)" \
   packages/stream_agents_core/lib/src/generated/api.dart fields
 
+# As `Type.field<tab>description`, for the types the generated client has, without YAML's quotes: a field
+# can change its meaning and keep its name and type.
+types="$(sed -n 's/^final class \([A-Za-z0-9_]*\).*/\1/p' packages/stream_agents_core/lib/src/generated/api.dart | tr '\n' ' ')"
+meanings() {
+  awk -v types="$types" '
+    BEGIN { count = split(types, names, " "); for (i = 1; i <= count; i++) used[names[i]] = 1 }
+    /^  [^ ]/ { schemas = ($1 == "schemas:"); type = "" }
+    schemas && /^    [^ ]/ { type = $1; sub(/:$/, "", type); properties = 0 }
+    /^      [^ ]/ { properties = ($1 == "properties:") }
+    type in used && properties && /^        [^ ]/ { field = $1; sub(/:$/, "", field) }
+    type in used && properties && /^          description: / {
+      sub(/^          description: /, ""); gsub(/^\047|\047$/, ""); print type "." field "\t" $0
+    }'
+}
+old="$(git show "$base:spec/openapi.yaml" | meanings | LC_ALL=C sort)"
+new="$(meanings < spec/openapi.yaml | LC_ALL=C sort)"
+if [ -z "$old" ] || [ -z "$new" ]; then
+  echo "Descriptions: found none in spec/openapi.yaml, whose layout must have changed. Fix 'meanings' in $0." >&2
+  exit 1
+fi
+echo
+echo "Fields the SDK sends and reads, with another description (its meaning may have changed):"
+reworded="$(LC_ALL=C join -t "$(printf '\t')" <(echo "$old") <(echo "$new") |
+  awk -F '\t' '$2 != $3 { print "  " $1; print "    was " $2; print "    now " $3 }')"
+echo "${reworded:-  none}"
+
 echo
 echo "Copies and generated client:"
 git diff --stat "$base" -- spec packages/stream_agents_core/lib/src/generated \
