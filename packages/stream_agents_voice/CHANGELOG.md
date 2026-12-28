@@ -87,6 +87,7 @@
 🔄 Changed
 
 - Deprecated `VoiceView.onClose` and `VoiceControls.onClose`. Use `onHangUp`.
+- Deprecated `VoiceControls.snapshot`. The buttons follow `voice` without it.
 - Deprecated `VoiceCaptionTracker.sentence` and `VoiceCaptions.fitTail`. Use
   `VoiceController.caption` and `VoiceCaptions`.
 - Updated the default color of the visualizer from Stream's blue gradients to `accentPrimary`,

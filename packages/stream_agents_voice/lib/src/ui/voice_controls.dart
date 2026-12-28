@@ -25,7 +25,7 @@ class VoiceControls extends StatelessWidget {
   const VoiceControls({
     super.key,
     required this.voice,
-    this.snapshot,
+    @Deprecated('Not needed: the buttons follow voice.') this.snapshot,
     this.onStart,
     this.onOpenChat,
     this.onHangUp,
@@ -39,6 +39,7 @@ class VoiceControls extends StatelessWidget {
   final VoiceController voice;
 
   /// Optional pre-captured [VoiceSnapshot].
+  @Deprecated('Not needed: the buttons follow voice.')
   final VoiceSnapshot? snapshot;
 
   /// Optional callback invoked when the idle start button is tapped.
@@ -218,6 +219,7 @@ class VoiceControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // ignore: deprecated_member_use_from_same_package
     if (snapshot case final current?) {
       return _buildControls(
         context,
