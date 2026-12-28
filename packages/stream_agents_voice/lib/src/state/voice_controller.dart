@@ -342,7 +342,10 @@ final class VoiceController extends ChangeNotifier {
 
     try {
       final making = _makeVoiceSession(generation, failed: failed, hangingUp: _stopping);
-      final creating = making.then<VoiceSession?>((made) => made, onError: (Object _) => null);
+      final creating = making.then<VoiceSession?>(
+        (created) => created,
+        onError: (Object _) => null,
+      );
       _creating = creating;
       final VoiceSession? voice;
       try {
@@ -512,13 +515,13 @@ final class VoiceController extends ChangeNotifier {
     }
     // A call still being joined is left once its voice session is made. One never made can still
     // have put the agent on the call.
-    final made = voice ?? await creating;
-    if (endSession && made != null) {
-      await made.end().then<void>((_) {}, onError: (Object _) {});
+    final createdVoiceSession = voice ?? await creating;
+    if (endSession && createdVoiceSession != null) {
+      await createdVoiceSession.end().then<void>((_) {}, onError: (Object _) {});
       return;
     }
     // With no voice session to end, an end still takes the agent off the call.
-    await made?.leave().then<void>((_) {}, onError: (Object _) {});
+    await createdVoiceSession?.leave().then<void>((_) {}, onError: (Object _) {});
     await _onLeave?.call().then<void>((_) {}, onError: (Object _) {});
   }
 
