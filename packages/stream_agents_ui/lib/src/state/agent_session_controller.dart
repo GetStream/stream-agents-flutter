@@ -1130,13 +1130,8 @@ final class AgentSessionController extends ChangeNotifier {
       }
     }
 
-    final startTimesAdded = _noteCallsBegun(nextMessages);
     _batchUpdate(() {
       var changed = false;
-      if (startTimesAdded &&
-          _setMap(_toolCallStartTimes, Map<String, DateTime>.unmodifiable(_startTimesByCallId))) {
-        changed = true;
-      }
       if (_setList(_messages, nextMessages)) changed = true;
       if (_set(_hasOlderMessages, hasOlder)) changed = true;
       if (_set(_pendingMessage, nextPending)) changed = true;
@@ -1265,29 +1260,19 @@ final class AgentSessionController extends ChangeNotifier {
     });
   }
 
-  /// A [call] of a reply with when it began and how long the router waits for it, as far as this
-  /// device knows, so that it can say how long the person has left to answer.
+  /// A [call] of a reply with when it began and how long the router waits for it, so that it can
+  /// say how long the person has left to answer.
+  ///
+  /// Only for a call the router reported here, which says how long the call had run by then. One
+  /// known from the conversation's history alone may have waited for any time.
   @internal
-  AIToolCallPart withTimeLimit(AIToolCallPart call) => call.copyWith(
-    startedAt: _startTimesByCallId[call.id],
-    timeout: _session?.toolTimeout(call.name, onCall: _session?.isOnCall ?? false),
-  );
-
-  /// Takes a call of [messages] first seen here, while it is under way, to have begun as long ago
-  /// as it has run. Returns whether there was one.
-  bool _noteCallsBegun(List<AIMessage> messages) {
-    final known = _startTimesByCallId.length;
-    for (final message in messages) {
-      for (final part in message.parts) {
-        if (part.toolCall case final call? when call.isRunning && call.hasPayloadId) {
-          _startTimesByCallId.putIfAbsent(
-            call.id,
-            () => DateTime.now().subtract(call.duration ?? Duration.zero),
-          );
-        }
-      }
-    }
-    return _startTimesByCallId.length != known;
+  AIToolCallPart withTimeLimit(AIToolCallPart call) {
+    final startedAt = _startTimesByCallId[call.id];
+    if (startedAt == null) return call;
+    return call.copyWith(
+      startedAt: startedAt,
+      timeout: _session?.toolTimeout(call.name, onCall: _session?.isOnCall ?? false),
+    );
   }
 
   void _cancelSessionSubscriptions() {
