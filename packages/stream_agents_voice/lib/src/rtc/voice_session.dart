@@ -164,8 +164,8 @@ final class VoiceSession {
   /// suppression and user onset debounce), and active skills.
   ///
   /// On the call each state holds for a moment, so that it doesn't flicker, and the agent thinks
-  /// from the end of what the person said until its voice is heard, or for ten seconds when it is
-  /// not.
+  /// from the end of what the person said until its voice is heard. A reply that is written and not
+  /// heard counts as thinking for ten seconds.
   ///
   /// Lazily initialized on first read. Starts a lightweight periodic update timer only while a
   /// call is actively joined, and stops it immediately when the call leaves or [dispose] is

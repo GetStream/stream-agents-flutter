@@ -178,11 +178,15 @@ void main() {
         expect(pass(second, turn: reply), [speaking, VoicePhaseTracker.ready]);
       });
 
-      test('stops thinking after ten seconds of a question or a reply nothing comes of', () {
-        for (final turn in [_userTurn('u1', 'Hm.'), _agentTurn('a1', 'It ships today.')]) {
-          expect(pass(const Duration(seconds: 10), turn: turn).last, thinking);
-          expect(pass(const Duration(seconds: 1), turn: turn).last, VoicePhaseTracker.ready);
-        }
+      test('thinks for as long as what the person said is the last thing said', () {
+        final question = _userTurn('u1', 'Where is my order?');
+        expect(pass(const Duration(seconds: 30), turn: question).last, thinking);
+      });
+
+      test('stops thinking after ten seconds of a reply nobody hears', () {
+        final reply = _agentTurn('a1', 'It ships today.');
+        expect(pass(const Duration(seconds: 10), turn: reply).last, thinking);
+        expect(pass(const Duration(seconds: 1), turn: reply).last, VoicePhaseTracker.ready);
       });
 
       test('names the skills the agent works on', () {

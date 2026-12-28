@@ -99,8 +99,8 @@
 - `VoiceToolApprovalCard` has its own layout, with two buttons of the same width.
 - Updated the default decline label of `VoiceToolApprovalCard` from "Decline" to "Don't Allow".
 - `VoiceController.presence` holds each state for a moment, rather than flickering between them.
-- `VoiceController.presence` stays `thinking` until the agent's voice is heard, for up to ten
-  seconds.
+- `VoiceController.presence` stays `thinking` from the end of what the person said until the
+  agent's voice is heard. A reply that is written and not heard counts as thinking for ten seconds.
 - `VoiceController.leave` and `end` turn the microphone back on for the next call.
 - The call's buttons take their icons from the `StreamTheme`'s icon set.
 - New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
