@@ -49,9 +49,10 @@ const _speakingPresence = VoicePresence(agentState: VoiceAgentState.speaking);
 
 /// Unified Flutter state holder for a Stream Agents voice call.
 ///
-/// Works both standalone ([VoiceController.standalone]) and attached to an [AgentSessionController]
-/// via `session.voice` ([AgentSessionVoice]) so text conversations can transition seamlessly into
-/// voice and back without leaking sockets or overlapping hang-ups.
+/// Make one with [VoiceController.create], which makes its [VoiceSession] when [start] is called,
+/// or take the `session.voice` of an [AgentSessionController] ([AgentSessionVoice]), which carries
+/// the chat's conversation on over the session's call and back without leaking sockets or
+/// overlapping hang-ups.
 ///
 /// Every reactive property is exposed as a [ValueListenable] for granular rebuilds and also
 /// notifies [VoiceController] listeners on change.
@@ -67,37 +68,75 @@ final class VoiceController extends ChangeNotifier {
     return controller;
   }
 
+  VoiceController._live({
+    required Future<VoiceSession> Function() this._createVoiceSession,
+    this._onLeave,
+  }) : _onStart = null,
+       _onHangUp = null,
+       _onDecideTool = null;
+
+  /// Creates a voice controller whose [start] joins the call of the [VoiceSession] that
+  /// [createVoiceSession] makes, such as with [VoiceSession.start] or [VoiceSession.attach].
+  ///
+  /// [start] calls [createVoiceSession] each time it starts a call. [hangUp] leaves the voice
+  /// session with [VoiceSession.leave], so how it was made says what happens to its session, and
+  /// [end] ends it with [VoiceSession.end].
+  VoiceController.create(Future<VoiceSession> Function() createVoiceSession)
+    : this._live(createVoiceSession: () => _reportingBugs(createVoiceSession));
+
   /// Creates a standalone voice controller that opens its own voice session via [agents].
+  @Deprecated('Use VoiceController.create(() => VoiceSession.start(agents, ...)) instead.')
   VoiceController.standalone({
-    required StreamAgents this._agents,
-    this._agent,
+    required StreamAgents agents,
+    String? agent,
     List<AgentTool> tools = const [],
     SessionOptions options = const SessionOptions(),
-  }) : _options = options.withTools(tools),
-       _openSession = null,
-       _ownsSession = true,
-       _isPreview = false;
+  }) : this._live(
+         createVoiceSession: () =>
+             VoiceSession.start(agents, agent: agent, tools: tools, options: options),
+       );
 
   /// Creates a voice controller attached to an existing session provider (such as
   /// [AgentSessionController]).
   ///
-  /// [leave] leaves the call and calls [AgentSession.stopVoice] while keeping the underlying chat
-  /// session open.
+  /// [start] puts the agent on the session's call unless it is there, and joins it. [hangUp] leaves
+  /// the call and then calls [AgentSession.stopVoice] while the agent is on the call, keeping the
+  /// underlying chat session open.
   @visibleForTesting
-  VoiceController.attached({required Future<AgentSession> Function() this._openSession})
-    : _agents = null,
-      _agent = null,
-      _options = const SessionOptions(),
-      _ownsSession = false,
-      _isPreview = false;
+  factory VoiceController.attached({required Future<AgentSession> Function() openSession}) {
+    AgentSession? opened;
+    late final VoiceController controller;
+    return controller = VoiceController._live(
+      createVoiceSession: () async {
+        final generation = controller._generation;
+        final session = opened = await openSession();
+        // Hung up while the session opened: the agent is not put on the call.
+        if (controller._disposed || controller._generation != generation) {
+          throw const _StartOvertaken();
+        }
+        // isOnCall can be true from another device's `joined` before this
+        // device has a callId, so it isn't enough on its own.
+        if (session.session.callId.isEmpty || !session.isOnCall) await session.startVoice();
+        return VoiceSession.of(session);
+      },
+      onLeave: () async {
+        // An agent that already left, as when voice stopped on another device, is not taken off
+        // again, which would end a call started since.
+        if (opened case final session? when session.isOnCall) await session.stopVoice();
+      },
+    );
+  }
 
   /// Creates a zero-network voice controller pre-populated with preview state for widget
   /// previews, demos, and tests.
   ///
-  /// Performs no router, Stream Video, or hardware I/O. Interactive controls ([start], [leave],
+  /// Performs no router, Stream Video, or hardware I/O. Interactive controls ([start], [hangUp],
   /// [end], [toggleMute], [setMuted], [toggleCamera], [setCameraEnabled], [switchCamera],
-  /// [setCameraFacing], [setSpeakerEnabled], [approve], and [decline]) update the exposed
-  /// [ValueListenable]s directly in memory.
+  /// [setCameraFacing], and [decideTool]) update the exposed [ValueListenable]s directly in memory.
+  ///
+  /// [onStart] is called after a [start] that found no call on or starting, [onHangUp] after
+  /// [hangUp] or [end], and [onDecideTool] after [decideTool], with the id of the tool call and
+  /// whether it was allowed.
   VoiceController.preview({
     VoicePresence? presence,
     VoiceCaption? caption,
@@ -112,12 +151,11 @@ final class VoiceController extends ChangeNotifier {
     ToolApprovalRequest? pendingApproval,
     List<AIToolCallPart> toolCalls = const [],
     AIToolApprovalState approvalState = const AIToolApprovalIdle(),
-  }) : _agents = null,
-       _agent = null,
-       _options = const SessionOptions(),
-       _openSession = null,
-       _ownsSession = false,
-       _isPreview = true {
+    this._onStart,
+    this._onHangUp,
+    this._onDecideTool,
+  }) : _createVoiceSession = null,
+       _onLeave = null {
     _presence.value =
         presence ??
         (isJoined
@@ -139,12 +177,37 @@ final class VoiceController extends ChangeNotifier {
     _approvalState.value = approvalState;
   }
 
-  final StreamAgents? _agents;
-  final String? _agent;
-  final SessionOptions _options;
-  final Future<AgentSession> Function()? _openSession;
-  final bool _ownsSession;
-  final bool _isPreview;
+  // A bug in the app's own function, which the failure to start on screen would hide.
+  static Future<VoiceSession> _reportingBugs(
+    Future<VoiceSession> Function() createVoiceSession,
+  ) async {
+    try {
+      return await createVoiceSession();
+      // ignore: avoid_catching_errors
+    } on Error catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'stream_agents_voice',
+          context: ErrorDescription('while createVoiceSession made the voice session'),
+        ),
+      );
+      rethrow;
+    }
+  }
+
+  /// Makes the voice session of a call. Null for a preview.
+  final Future<VoiceSession> Function()? _createVoiceSession;
+
+  /// What leaving a call also does, once its voice session is left.
+  final Future<void> Function()? _onLeave;
+
+  final VoidCallback? _onStart;
+  final VoidCallback? _onHangUp;
+  final void Function(String toolCallId, bool allowed)? _onDecideTool;
+
+  bool get _isPreview => _createVoiceSession == null;
 
   final _presence = ValueNotifier<VoicePresence>(_idlePresence);
   final _caption = ValueNotifier<VoiceCaption?>(null);
@@ -168,7 +231,6 @@ final class VoiceController extends ChangeNotifier {
   VoidCallback? _detachFromSession;
 
   VoiceSession? _voice;
-  AgentSession? _session;
   Set<String> _turnsBeforeVoice = const {};
   final _toolCallStarts = <String, DateTime>{};
   bool? _pendingMuted;
@@ -178,8 +240,10 @@ final class VoiceController extends ChangeNotifier {
   AgentsException? _agentError;
 
   var _generation = 0;
-  var _endRequested = false;
-  Future<void>? _creating;
+
+  /// The voice session a start has in hand: the one it makes or, once a hang-up overtook it before
+  /// it made one, the failed one it left. Null when it has none, or making it failed.
+  Future<VoiceSession?>? _creating;
   Future<void>? _starting;
   Future<void>? _stopping;
   var _disposed = false;
@@ -235,17 +299,21 @@ final class VoiceController extends ChangeNotifier {
   /// Escape hatch exposing the active [VoiceSession], or null when not started.
   VoiceSession? get voiceSession => _voice;
 
-  /// Current submission state for a specific tool approval request [requestId].
-  AIToolApprovalState approvalStateOf(String requestId) =>
-      _approvalStates[requestId] ?? const AIToolApprovalIdle();
+  /// Current submission state of the answer to the tool call [toolCallId].
+  AIToolApprovalState approvalStateOf(String toolCallId) =>
+      _approvalStates[toolCallId] ?? const AIToolApprovalIdle();
 
   /// Starts and joins the voice call in a single step.
   ///
-  /// Serializes against any in-flight [leave] or [end] transition. Errors from opening the
-  /// session, starting voice, or joining the call are published to [failure] rather than thrown.
+  /// Does nothing while a call is on, and returns the start under way while one is starting.
+  /// Waits for a [hangUp] or [end] still under way. After a call that failed, it leaves that call's
+  /// voice session first, makes another and joins that one, with the microphone on. A [hangUp] or
+  /// [end] that overtakes it starts no call. Errors from making the voice session or joining the
+  /// call are published to [failure] rather than thrown.
   Future<void> start({bool camera = false, CameraFacing facing = CameraFacing.back}) {
     if (_disposed) return Future<void>.value();
     if (_isPreview) {
+      final wasActive = _isStarting.value || _isJoined.value;
       _batchUpdate(() {
         var changed = false;
         if (_set(_isStarting, false)) changed = true;
@@ -257,6 +325,7 @@ final class VoiceController extends ChangeNotifier {
         if (_set(_cameraFacing, facing)) changed = true;
         return changed;
       });
+      if (!wasActive) _onStart?.call();
       return Future<void>.value();
     }
     if (_starting case final inFlight?) return inFlight;
@@ -274,10 +343,15 @@ final class VoiceController extends ChangeNotifier {
 
   Future<void> _runStart({required bool camera, required CameraFacing facing}) async {
     final generation = ++_generation;
-    _endRequested = false;
+    // Kept from a call that failed, or that went without a hang-up.
+    final failed = _voice;
+    final isRetry = failed != null || _startFailure != null;
+    if (failed != null) _unbindVoice();
+    if (isRetry) _pendingMuted = null;
     _startFailure = null;
     _voiceFailure = null;
     _agentError = null;
+    _approvalStates.clear();
     _toolCallStarts.clear();
     _batchUpdate(() {
       var changed = false;
@@ -285,46 +359,26 @@ final class VoiceController extends ChangeNotifier {
       if (_toolCalls.value.isNotEmpty && _set(_toolCalls, const <AIToolCallPart>[])) changed = true;
       if (_set(_presence, _connectingPresence)) changed = true;
       if (_set(_failure, null)) changed = true;
+      if (isRetry && _set(_isMuted, false)) changed = true;
+      if (failed != null && _clearCallValues()) changed = true;
       return changed;
     });
 
-    // Wait for any previous leave/end to complete before starting a new call.
-    if (_stopping case final stopping?) {
-      await stopping.then<void>((_) {}, onError: (Object _) {});
-    }
-    if (_disposed || generation != _generation) {
-      return;
-    }
-
     try {
-      var voice = _voice;
-      // Reuse a voice session whose previous join failed only if its session is still alive.
-      if (voice != null && voice.session.hasStopped) {
-        _unbindVoice();
-        voice.dispose();
-        voice = null;
-        _batchUpdate(() => _set(_isMuted, false));
-      }
-      // A session kept from a join that failed: what was said before this try is not the call's.
-      if (voice != null) _turnsBeforeVoice = {for (final turn in voice.session.turns) turn.id};
-
-      if (voice == null) {
-        final creating = _createVoiceSession(generation);
-        _creating = creating;
-        try {
-          voice = await creating;
-        } finally {
-          if (identical(_creating, creating)) {
-            _creating = null;
-          }
+      final making = _makeVoiceSession(generation, failed: failed, hangingUp: _stopping);
+      final creating = making.then<VoiceSession?>((made) => made, onError: (Object _) => null);
+      _creating = creating;
+      final VoiceSession? voice;
+      try {
+        voice = await making;
+      } finally {
+        if (identical(_creating, creating)) {
+          _creating = null;
         }
-        if (voice == null) return;
-        if (_disposed || generation != _generation) {
-          voice.dispose();
-          return;
-        }
-        _bindVoice(voice);
       }
+      // Hung up meanwhile: the hang-up leaves what was made.
+      if (voice == null || _disposed || generation != _generation) return;
+      _bindVoice(voice);
 
       if (_pendingMuted case final muted?) {
         _pendingMuted = null;
@@ -334,7 +388,7 @@ final class VoiceController extends ChangeNotifier {
 
       await voice.join(camera: camera, facing: facing);
       if (!_disposed && generation == _generation) {
-        // Re-sync in case a retried join failed with an equal AgentsException instance.
+        // The voice session's streams tell of the join a moment after this start completes.
         final nextPresence = voice.presence.value;
         _voiceFailure = voice.failure.value;
         _batchUpdate(() {
@@ -366,89 +420,82 @@ final class VoiceController extends ChangeNotifier {
     }
   }
 
-  Future<VoiceSession?> _createVoiceSession(int generation) async {
-    final openSession = _openSession;
-    if (openSession == null) {
-      final voice = await VoiceSession.start(_agents!, agent: _agent, options: _options);
-      if (_disposed || generation != _generation) {
-        await voice.end().then<void>((_) {}, onError: (Object _) {});
-        return null;
-      }
-      _session = voice.session;
-      _turnsBeforeVoice = {for (final turn in voice.session.turns) turn.id};
-      return voice;
+  /// Makes the voice session of the start [generation].
+  ///
+  /// [failed] is left first and [hangingUp] waited for, so that a chat's agent is put on the call
+  /// after it was taken off, not before. Once a hang-up overtook the start, it makes none and
+  /// returns [failed], so that an [end] still ends its session.
+  Future<VoiceSession?> _makeVoiceSession(
+    int generation, {
+    required VoiceSession? failed,
+    required Future<void>? hangingUp,
+  }) async {
+    if (failed != null) {
+      await failed.leave().then<void>((_) {}, onError: (Object _) {});
     }
-
-    final session = await openSession();
-    if (_disposed || generation != _generation) {
-      if (_endRequested) {
-        await session.close().then<void>((_) {}, onError: (Object _) {});
-      }
-      return null;
+    if (hangingUp != null) {
+      await hangingUp.then<void>((_) {}, onError: (Object _) {});
     }
-    try {
-      // isOnCall can be true from another device's `joined` before this
-      // device has a callId, so it isn't enough on its own.
-      if (session.session.callId.isEmpty || !session.isOnCall) await session.startVoice();
-    } on Object {
-      if ((_disposed || generation != _generation) && _endRequested) {
-        await session.close().then<void>((_) {}, onError: (Object _) {});
-      }
-      rethrow;
-    }
-    if (_disposed || generation != _generation) {
-      if (_endRequested) {
-        await session.close().then<void>((_) {}, onError: (Object _) {});
-      } else {
-        await session.stopVoice().then<void>((_) {}, onError: (Object _) {});
-      }
-      return null;
-    }
-    _session = session;
-    _turnsBeforeVoice = {for (final turn in session.turns) turn.id};
-    return VoiceSession.of(session);
+    if (_disposed || generation != _generation) return failed;
+    return _createVoiceSession!();
   }
 
   /// Leaves the active voice call. The next one starts with the microphone on, unless it is muted
   /// again before.
   ///
-  /// When attached to a chat session ([_ownsSession] is false), also calls
-  /// [AgentSession.stopVoice] concurrently (ignoring already-stopped errors) while the agent is
-  /// still on the call ([AgentSession.isOnCall]), keeping the chat session open. When standalone,
-  /// closes the owned voice session.
-  Future<void> leave() => _stop(endSession: _ownsSession);
+  /// What happens to the session is the voice session's [VoiceSession.leave]: one made with
+  /// [VoiceSession.start] is closed, and one made with [VoiceSession.attach] is let go of and runs
+  /// on. The `voice` of an [AgentSessionController] keeps the chat's session open, and takes the
+  /// agent back to writing with [AgentSession.stopVoice] (ignoring errors) while it is still on the
+  /// call ([AgentSession.isOnCall]).
+  ///
+  /// A tool approval that waits ([pendingApproval]) is not answered.
+  Future<void> hangUp() => _stop(endSession: false);
 
-  /// Leaves the active voice call and ends the underlying [AgentSession].
+  /// Leaves the active voice call.
+  @Deprecated('Use hangUp instead.')
+  Future<void> leave() => hangUp();
+
+  /// Leaves the active voice call and ends the underlying [AgentSession], with the voice session's
+  /// [VoiceSession.end].
+  ///
+  /// A call that is still starting is ended once its voice session is made. A start that makes
+  /// none, such as a chat's whose session was still opening, leaves the session as it is, and a
+  /// chat's agent is taken off the call if it is on it.
   Future<void> end() => _stop(endSession: true);
+
+  /// Leaves the call, as [hangUp] does, and completes once it is left.
+  ///
+  /// Another call can be started afterwards. On a preview this does nothing, since no call is
+  /// behind it.
+  Future<void> close() => _isPreview ? Future<void>.value() : hangUp();
 
   Future<void> _stop({required bool endSession}) {
     if (_disposed) return Future<void>.value();
     if (_isPreview) {
       _approvalStates.clear();
       _resetState();
+      _onHangUp?.call();
       return Future<void>.value();
     }
-    if (_voice == null && _creating == null && _session == null) {
+    if (_voice == null && _creating == null) {
       // What a call that did not open left behind.
-      if (!_isStarting.value) {
-        _startFailure = null;
-        _pendingMuted = null;
-        _resetState();
-      }
-      if (_stopping case final stopping?) return stopping;
-      return Future<void>.value();
+      _startFailure = null;
+      _pendingMuted = null;
+      _resetState();
+      return _stopping ?? Future<void>.value();
     }
 
     ++_generation;
-    if (endSession) _endRequested = true;
     final previousStop = _stopping;
     final creating = _voice == null ? _creating : null;
     final voice = _voice;
-    final session = _session;
 
+    // This hang-up leaves what the start has in hand: another one finds nothing to leave, and
+    // another start does not take the overtaken one for its own.
+    _creating = null;
+    _starting = null;
     _unbindVoice();
-    _session = null;
-    _turnsBeforeVoice = const {};
     _approvalStates.clear();
     _startFailure = null;
     _voiceFailure = null;
@@ -463,16 +510,14 @@ final class VoiceController extends ChangeNotifier {
       previousStop: previousStop,
       creating: creating,
       voice: voice,
-      session: session,
     );
   }
 
   Future<void> _scheduleStop({
     required bool endSession,
     required Future<void>? previousStop,
-    required Future<void>? creating,
+    required Future<VoiceSession?>? creating,
     required VoiceSession? voice,
-    required AgentSession? session,
   }) {
     late final Future<void> tracked;
     tracked =
@@ -481,7 +526,6 @@ final class VoiceController extends ChangeNotifier {
           previousStop: previousStop,
           creating: creating,
           voice: voice,
-          session: session,
         ).whenComplete(() {
           if (identical(_stopping, tracked)) {
             _stopping = null;
@@ -498,43 +542,22 @@ final class VoiceController extends ChangeNotifier {
   Future<void> _performStop({
     required bool endSession,
     required Future<void>? previousStop,
-    required Future<void>? creating,
+    required Future<VoiceSession?>? creating,
     required VoiceSession? voice,
-    required AgentSession? session,
   }) async {
     if (previousStop != null) {
       await previousStop.then<void>((_) {}, onError: (Object _) {});
     }
-    if (creating != null) {
-      await creating.then<void>((_) {}, onError: (Object _) {});
-    }
-
-    final activeVoice = voice;
-    final activeSession = session ?? activeVoice?.session;
-
-    if (endSession) {
-      if (activeVoice != null) {
-        await activeVoice.end().then<void>((_) {}, onError: (Object _) {});
-      } else if (activeSession != null) {
-        await activeSession.close().then<void>((_) {}, onError: (Object _) {});
-      }
+    // A call still being joined is left once its voice session is made. One never made can still
+    // have put the agent on the call.
+    final made = voice ?? await creating;
+    if (endSession && made != null) {
+      await made.end().then<void>((_) {}, onError: (Object _) {});
       return;
     }
-
-    if (_openSession != null) {
-      await Future.wait([
-        if (activeVoice != null) activeVoice.leave().then<void>((_) {}, onError: (Object _) {}),
-        // An agent that already left, as when voice stopped on another device, is not taken off
-        // again, which would end a call started since.
-        if (activeSession != null && activeSession.isOnCall)
-          activeSession.stopVoice().then<void>((_) {}, onError: (Object _) {}),
-      ]);
-      return;
-    }
-
-    if (activeVoice != null) {
-      await activeVoice.leave().then<void>((_) {}, onError: (Object _) {});
-    }
+    // With no voice session to end, an end still takes the agent off the call.
+    await made?.leave().then<void>((_) {}, onError: (Object _) {});
+    await _onLeave?.call().then<void>((_) {}, onError: (Object _) {});
   }
 
   /// Toggles microphone mute state.
@@ -617,22 +640,15 @@ final class VoiceController extends ChangeNotifier {
     await voice.setSpeakerEnabled(enabled);
   }
 
-  /// Approves a pending tool call [request] on the active voice session.
-  Future<void> approve(ToolApprovalRequest request) => _decideApproval(request, allowed: true);
-
-  /// Declines a pending tool call [request] on the active voice session.
-  Future<void> decline(ToolApprovalRequest request, {String summary = ''}) =>
-      _decideApproval(request, allowed: false, summary: summary);
-
-  Future<void> _decideApproval(
-    ToolApprovalRequest request, {
-    required bool allowed,
-    String summary = '',
-  }) async {
+  /// Allows or declines the tool call [toolCallId], which waits for the person ([pendingApproval]).
+  ///
+  /// Declined, the call's step shows [summary]. [approvalStateOf] says how the answer is getting
+  /// on, and is an [AIToolApprovalFailed] when it could not be sent.
+  Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''}) async {
     if (_disposed) return;
     if (_isPreview) {
-      _approvalStates.remove(request.id);
-      if (_pendingApproval.value?.id == request.id) {
+      _approvalStates.remove(toolCallId);
+      if (_pendingApproval.value?.id == toolCallId) {
         _batchUpdate(() {
           var changed = false;
           if (_set(_pendingApproval, null)) changed = true;
@@ -640,33 +656,43 @@ final class VoiceController extends ChangeNotifier {
           return changed;
         });
       }
+      _onDecideTool?.call(toolCallId, allowed);
       return;
     }
     final decision = allowed ? AIToolApprovalDecision.allowed : AIToolApprovalDecision.declined;
-    final session = _voice?.session ?? _session;
+    final session = _voice?.session;
     if (session == null) {
       _setApprovalState(
-        request.id,
+        toolCallId,
         AIToolApprovalFailed(decision, StateError('No active voice session')),
       );
       return;
     }
 
-    _setApprovalState(request.id, AIToolApprovalSending(decision));
+    _setApprovalState(toolCallId, AIToolApprovalSending(decision));
     try {
-      session.decide(request.id, allowed: allowed, summary: summary);
+      session.decide(toolCallId, allowed: allowed, summary: summary);
       if (_disposed) return;
-      _approvalStates[request.id] = AIToolApprovalSent(decision);
+      _approvalStates[toolCallId] = AIToolApprovalSent(decision);
       _syncApprovals(session.approvals.value);
     } on Object catch (error) {
       if (_disposed) return;
-      _setApprovalState(request.id, AIToolApprovalFailed(decision, error));
+      _setApprovalState(toolCallId, AIToolApprovalFailed(decision, error));
     }
   }
 
-  void _setApprovalState(String requestId, AIToolApprovalState state) {
-    _approvalStates[requestId] = state;
-    if (_pendingApproval.value?.id == requestId) {
+  /// Approves a pending tool call [request] on the active voice session.
+  @Deprecated('Use decideTool(request.id, allowed: true) instead.')
+  Future<void> approve(ToolApprovalRequest request) => decideTool(request.id, allowed: true);
+
+  /// Declines a pending tool call [request] on the active voice session.
+  @Deprecated('Use decideTool(request.id, allowed: false) instead.')
+  Future<void> decline(ToolApprovalRequest request, {String summary = ''}) =>
+      decideTool(request.id, allowed: false, summary: summary);
+
+  void _setApprovalState(String toolCallId, AIToolApprovalState state) {
+    _approvalStates[toolCallId] = state;
+    if (_pendingApproval.value?.id == toolCallId) {
       _batchUpdate(() => _set(_approvalState, state));
     }
   }
@@ -674,6 +700,7 @@ final class VoiceController extends ChangeNotifier {
   void _bindVoice(VoiceSession voice) {
     _voice = voice;
     final session = voice.session;
+    _turnsBeforeVoice = {for (final turn in session.turns) turn.id};
 
     _subscriptions
       ..add(voice.presence.stream.listen((next) => _batchUpdate(() => _set(_presence, next))))
@@ -841,20 +868,27 @@ final class VoiceController extends ChangeNotifier {
     _batchUpdate(() {
       var changed = false;
       if (_set(_isStarting, false)) changed = true;
-      if (_set(_isJoined, false)) changed = true;
-      if (_set(_callStartedAt, null)) changed = true;
       if (_set(_isMuted, false)) changed = true;
       if (_set(_presence, _idlePresence)) changed = true;
-      if (_set(_caption, null)) changed = true;
-      if (_set(_isCameraEnabled, false)) changed = true;
       if (_set(_failure, null)) changed = true;
-      if (_set(_call, null)) changed = true;
-      if (_set(_localParticipant, null)) changed = true;
-      if (_set(_liveUITurn, null)) changed = true;
-      if (_set(_pendingApproval, null)) changed = true;
-      if (_set(_approvalState, const AIToolApprovalIdle())) changed = true;
+      if (_clearCallValues()) changed = true;
       return changed;
     });
+  }
+
+  /// Clears what follows a voice session and its call. Inside a [_batchUpdate].
+  bool _clearCallValues() {
+    var changed = false;
+    if (_set(_isJoined, false)) changed = true;
+    if (_set(_callStartedAt, null)) changed = true;
+    if (_set(_caption, null)) changed = true;
+    if (_set(_isCameraEnabled, false)) changed = true;
+    if (_set(_call, null)) changed = true;
+    if (_set(_localParticipant, null)) changed = true;
+    if (_set(_liveUITurn, null)) changed = true;
+    if (_set(_pendingApproval, null)) changed = true;
+    if (_set(_approvalState, const AIToolApprovalIdle())) changed = true;
+    return changed;
   }
 
   bool _set<T>(ValueNotifier<T> notifier, T next) {
@@ -876,12 +910,12 @@ final class VoiceController extends ChangeNotifier {
     }
     if (_isPreview) {
       if (_isJoined.value || _isStarting.value) {
-        return leave();
+        return hangUp();
       }
       return Future<void>.value();
     }
-    if (_voice != null || _creating != null || _session != null || _stopping != null) {
-      return leave();
+    if (_voice != null || _creating != null || _stopping != null) {
+      return hangUp();
     }
     return Future<void>.value();
   }
@@ -890,15 +924,12 @@ final class VoiceController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     ++_generation;
-    if (_ownsSession) _endRequested = true;
     final previousStop = _stopping;
     final creating = _voice == null ? _creating : null;
     final voice = _voice;
-    final session = _session;
 
     _disposed = true;
     _unbindVoice();
-    _session = null;
     _approvalStates.clear();
 
     _presence.dispose();
@@ -917,14 +948,13 @@ final class VoiceController extends ChangeNotifier {
     _pendingApproval.dispose();
     _approvalState.dispose();
 
-    if (voice != null || creating != null || session != null) {
+    if (voice != null || creating != null) {
       unawaited(
         _scheduleStop(
-          endSession: _ownsSession,
+          endSession: false,
           previousStop: previousStop,
           creating: creating,
           voice: voice,
-          session: session,
         ),
       );
     } else if (_stopping == null) {
@@ -952,4 +982,9 @@ class _LoggedFailure extends ValueNotifier<AgentsException?> {
     }
     super.value = next;
   }
+}
+
+/// Thrown by a chat's start that a hang-up overtook while its session opened.
+final class _StartOvertaken implements Exception {
+  const _StartOvertaken();
 }

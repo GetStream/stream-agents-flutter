@@ -27,10 +27,11 @@ void main() {
       await router.close();
     });
 
-    test('standalone start/leave lifecycle and open/start error capture into failure', () async {
+    test('a voice session of its own starts, hangs up and captures open/start errors into '
+        'failure', () async {
       // Open/start router errors are captured into unified failure without throwing.
       router.failCreate = true;
-      final failing = VoiceController.standalone(agents: agents);
+      final failing = VoiceController.create(() => VoiceSession.start(agents));
       addTearDown(failing.dispose);
 
       await failing.start();
@@ -41,8 +42,10 @@ void main() {
 
       router.failCreate = false;
 
-      // Standalone start preserves pre-start mute, captures join config failure, and leave closes.
-      final controller = VoiceController.standalone(agents: agents, agent: 'voice-agent');
+      // A start preserves pre-start mute, captures join config failure, and a hang-up closes.
+      final controller = VoiceController.create(
+        () => VoiceSession.start(agents, agent: 'voice-agent'),
+      );
       addTearDown(controller.dispose);
 
       expect(controller.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
@@ -61,8 +64,8 @@ void main() {
       expect(controller.isMuted.value, isTrue);
       expect(controller.failure.value, isA<ConfigurationException>());
 
-      // Leaving standalone controller closes its owned session and resets state.
-      await controller.leave();
+      // Hanging up closes the session the voice session started, and resets state.
+      await controller.hangUp();
       await waitUntil(() => router.commands.any((c) => c['type'] == 'close'));
 
       expect(controller.isMuted.value, isFalse);
@@ -70,15 +73,15 @@ void main() {
       expect(controller.failure.value, isNull);
       expect(controller.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
 
-      // Disposing an active standalone controller tears down its session automatically.
-      final active = VoiceController.standalone(agents: agents);
+      // Disposing an active controller tears down its session automatically.
+      final active = VoiceController.create(() => VoiceSession.start(agents));
       await active.start();
       active.dispose();
       await waitUntil(() => router.commands.where((c) => c['type'] == 'close').length >= 2);
     });
 
     test(
-      'attached session serializes leave before subsequent start and end() closes chat',
+      'attached session serializes hang-up before subsequent start and end() closes chat',
       () async {
         final chat = await agents.chat();
         final controller = VoiceController.attached(openSession: () async => chat);
@@ -87,13 +90,13 @@ void main() {
         await controller.start();
         expect(router.voiceStartedIds, ['s1']);
 
-        // Hold stopVoice behind a gate, trigger leave, and immediately call start again.
+        // Hold stopVoice behind a gate, hang up, and immediately call start again.
         final gate = router.stopVoiceGate = Completer<void>();
-        final leaving = controller.leave();
+        final leaving = controller.hangUp();
         final restarting = controller.start();
         await pumpEventQueue();
 
-        // Second startVoice must NOT fire until the in-flight leave completes.
+        // Second startVoice must NOT fire until the in-flight hang-up completes.
         expect(router.voiceStartedIds, hasLength(1));
 
         gate.complete();
@@ -112,6 +115,46 @@ void main() {
       },
     );
 
+    test("ending a chat's call while its session opens puts no agent on the call, and keeps the "
+        'session', () async {
+      final chat = await agents.chat();
+      addTearDown(chat.close);
+      final opening = Completer<void>();
+      final controller = VoiceController.attached(
+        openSession: () async {
+          await opening.future;
+          return chat;
+        },
+      );
+      addTearDown(controller.dispose);
+
+      final starting = controller.start();
+      final ending = controller.end();
+      opening.complete();
+      await Future.wait([starting, ending]);
+
+      expect(router.voiceStartedIds, isEmpty);
+      expect(chat.isConnected.value, isTrue);
+      expect(controller.failure.value, isNull);
+    });
+
+    test('hanging up a start that waits for an earlier hang-up starts no call', () async {
+      final chat = await agents.chat();
+      addTearDown(chat.close);
+      final controller = VoiceController.attached(openSession: () async => chat);
+      addTearDown(controller.dispose);
+      await controller.start();
+
+      final hangingUp = controller.hangUp();
+      final restarting = controller.start();
+      final hangingUpAgain = controller.hangUp();
+      await Future.wait([hangingUp, restarting, hangingUpAgain]);
+
+      expect(controller.voiceSession, isNull);
+      expect(router.voiceStartedIds, ['s1']);
+      expect(chat.isOnCall, isFalse);
+    });
+
     test(
       'starting on a chat whose agent is already on the call does not start voice again',
       () async {
@@ -126,6 +169,155 @@ void main() {
       },
     );
 
+    test('create makes a voice session each time a call starts', () async {
+      var made = 0;
+      final controller = VoiceController.create(() {
+        made += 1;
+        return VoiceSession.start(agents);
+      });
+      addTearDown(controller.dispose);
+
+      await Future.wait([controller.start(), controller.start()]);
+      expect(made, 1);
+      expect(controller.voiceSession, isNotNull);
+
+      await controller.hangUp();
+      await controller.start();
+      expect(made, 2);
+    });
+
+    test('hanging up while the voice session is made leaves it once it is', () async {
+      final gate = Completer<void>();
+      final controller = VoiceController.create(() async {
+        await gate.future;
+        return VoiceSession.start(agents);
+      });
+      addTearDown(controller.dispose);
+
+      final starting = controller.start();
+      final hangingUp = controller.hangUp();
+      gate.complete();
+      await Future.wait([starting, hangingUp]);
+
+      expect(controller.voiceSession, isNull);
+      expect(controller.isStarting.value, isFalse);
+      await waitUntil(() => router.commands.any((c) => c['type'] == 'close'));
+    });
+
+    test('a start after hanging up one still under way starts a call', () async {
+      final sessions = <Completer<VoiceSession>>[];
+      final controller = VoiceController.create(() {
+        sessions.add(Completer<VoiceSession>());
+        return sessions.last.future;
+      });
+      addTearDown(controller.dispose);
+
+      final overtaken = controller.start();
+      final hangingUp = controller.hangUp();
+      final starting = controller.start();
+      sessions.single.complete(await VoiceSession.start(agents));
+      await waitUntil(() => sessions.length == 2);
+      final second = await VoiceSession.start(agents);
+      sessions.last.complete(second);
+      await Future.wait([overtaken, hangingUp, starting]);
+
+      expect(controller.voiceSession, same(second));
+    });
+
+    test('hanging up lets go of a voice session made with VoiceSession.attach, and end closes its '
+        'session', () async {
+      final controller = VoiceController.create(() => VoiceSession.attach(agents, 'voice-1'));
+      addTearDown(controller.dispose);
+
+      await controller.start();
+      await controller.hangUp();
+      await waitUntil(() => router.sockets.single.closeCode != null);
+      expect(router.commands, isEmpty);
+
+      await controller.start();
+      await controller.end();
+      await waitUntil(() => router.commands.any((c) => c['type'] == 'close'));
+    });
+
+    test('a start after a call that failed leaves its voice session, then makes another', () async {
+      final closedWhenMade = <int>[];
+      final controller = VoiceController.create(() {
+        closedWhenMade.add(router.commands.where((c) => c['type'] == 'close').length);
+        return VoiceSession.start(agents);
+      });
+      addTearDown(controller.dispose);
+
+      // With no Stream key the call cannot be joined.
+      await controller.start();
+      expect(controller.failure.value, isA<ConfigurationException>());
+      final failed = controller.voiceSession;
+
+      await controller.start();
+
+      expect(closedWhenMade, [0, 1]);
+      expect(controller.voiceSession, isNot(same(failed)));
+    });
+
+    test('a start after a call that failed on a chat does not start voice again', () async {
+      final chat = await agents.chat();
+      addTearDown(chat.close);
+      final controller = VoiceController.attached(openSession: () async => chat);
+      addTearDown(controller.dispose);
+
+      await controller.start();
+      expect(controller.failure.value, isA<ConfigurationException>());
+      final failed = controller.voiceSession;
+
+      await controller.start();
+
+      expect(controller.voiceSession, isNot(same(failed)));
+      expect(router.voiceStartedIds, ['s1']);
+      expect(router.voiceStoppedIds, isEmpty);
+      expect(chat.isConnected.value, isTrue);
+    });
+
+    test('a start after a call that failed starts with the microphone on', () async {
+      final controller = VoiceController.create(() => VoiceSession.start(agents));
+      addTearDown(controller.dispose);
+
+      await controller.setMuted(true);
+      await controller.start();
+      expect(controller.failure.value, isA<ConfigurationException>());
+      expect(controller.isMuted.value, isTrue);
+
+      await controller.start();
+
+      expect(controller.isMuted.value, isFalse);
+      expect(controller.voiceSession!.isMuted.value, isFalse);
+    });
+
+    test('a start after one that made no voice session starts with the microphone on', () async {
+      router.failCreate = true;
+      final controller = VoiceController.create(() => VoiceSession.start(agents));
+      addTearDown(controller.dispose);
+      await controller.start();
+      await controller.setMuted(true);
+
+      router.failCreate = false;
+      await controller.start();
+
+      expect(controller.isMuted.value, isFalse);
+      expect(controller.voiceSession!.isMuted.value, isFalse);
+    });
+
+    test('close hangs up, and completes once the call is left', () async {
+      final chat = await agents.chat();
+      addTearDown(chat.close);
+      final controller = VoiceController.attached(openSession: () async => chat);
+      addTearDown(controller.dispose);
+      await controller.start();
+
+      await controller.close();
+
+      expect(controller.voiceSession, isNull);
+      expect(router.voiceStoppedIds, ['s1']);
+    });
+
     test('muting a call that is left while it starts does not mute the next one', () async {
       final chat = await agents.chat();
       final controller = VoiceController.attached(openSession: () async => chat);
@@ -135,7 +327,7 @@ void main() {
       final starting = controller.start();
       await waitUntil(() => router.arrived.contains('POST /v1/agents/sessions/s1/voice'));
       await controller.setMuted(true);
-      final leaving = controller.leave();
+      final leaving = controller.hangUp();
       gate.complete();
       router.startVoiceGate = null;
       await Future.wait([starting, leaving]);
@@ -147,11 +339,11 @@ void main() {
 
     test('leaving a call that did not open forgets its failure and its mute', () async {
       router.failCreate = true;
-      final controller = VoiceController.standalone(agents: agents);
+      final controller = VoiceController.create(() => VoiceSession.start(agents));
       addTearDown(controller.dispose);
       await controller.start();
       await controller.setMuted(true);
-      await controller.leave();
+      await controller.hangUp();
       expect(controller.failure.value, isNull);
 
       router.failCreate = false;
@@ -170,7 +362,7 @@ void main() {
       // Stopping it again would end a call started since on that device.
       router.latestSocket.send({'type': 'joined', 'at': '2026-12-04T10:00:00Z', 'on_call': false});
       await waitUntil(() => !chat.isOnCall);
-      await controller.leave();
+      await controller.hangUp();
 
       expect(router.voiceStoppedIds, isEmpty);
       expect(chat.isConnected.value, isTrue);
@@ -229,14 +421,14 @@ void main() {
         router.latestSocket.send({'type': 'spoke', 'turn_id': 't-clear'});
         await waitUntil(() => controller.failure.value == null);
 
-        await controller.leave();
+        await controller.hangUp();
         videoTokenGate.completeError(const HttpException('cancelled'));
         await starting;
       },
     );
 
     test(
-      'tracks post-voice liveUITurn and handles tool approvals (approve, decline, failed)',
+      'tracks post-voice liveUITurn and handles tool approvals (allowed, declined, failed)',
       () async {
         final tool = AgentTool(
           name: 'book_flight',
@@ -305,10 +497,13 @@ void main() {
         await waitUntil(() => controller.pendingApproval.value?.id == 'call-approve');
         expect(controller.approvalState.value, const AIToolApprovalIdle());
 
-        await controller.approve(controller.pendingApproval.value!);
+        await controller.decideTool('call-approve', allowed: true);
         await waitUntil(
           () => router.commands.any(
-            (c) => c['type'] == 'tool_approval' && c['tool_call_id'] == 'call-approve',
+            (c) =>
+                c['type'] == 'tool_approval' &&
+                c['tool_call_id'] == 'call-approve' &&
+                c['allowed'] == true,
           ),
         );
         expect(controller.pendingApproval.value, isNull);
@@ -324,7 +519,7 @@ void main() {
         });
         await waitUntil(() => controller.pendingApproval.value?.id == 'call-decline');
 
-        await controller.decline(controller.pendingApproval.value!, summary: 'Too expensive');
+        await controller.decideTool('call-decline', allowed: false, summary: 'Too expensive');
         await waitUntil(
           () => router.commands.any(
             (c) =>
@@ -350,19 +545,18 @@ void main() {
         await router.latestSocket.drop();
         await waitUntil(() => !chat.isConnected.value);
 
-        await controller.approve(controller.pendingApproval.value!);
-        expect(
-          controller.approvalState.value,
-          isA<AIToolApprovalFailed>().having(
-            (s) => s.decision,
-            'decision',
-            AIToolApprovalDecision.allowed,
-          ),
+        await controller.decideTool('call-fail', allowed: true);
+        final failed = isA<AIToolApprovalFailed>().having(
+          (s) => s.decision,
+          'decision',
+          AIToolApprovalDecision.allowed,
         );
+        expect(controller.approvalStateOf('call-fail'), failed);
+        expect(controller.approvalState.value, failed);
 
         router.socketGate!.complete();
         expect(controller.toolCalls.value, isNotEmpty);
-        await controller.leave();
+        await controller.hangUp();
         expect(controller.liveUITurn.value, isNull);
         expect(controller.toolCalls.value, isEmpty);
       },
@@ -453,8 +647,8 @@ void main() {
         expect(initial.isMuted.value, isTrue);
         expect(initial.callStartedAt.value, isNotNull);
 
-        // leave() resets to idle and clears joined/muted/camera/caption state.
-        await initial.leave();
+        // hangUp() resets to idle and clears joined/muted/camera/caption state.
+        await initial.hangUp();
         expect(initial.isJoined.value, isFalse);
         expect(initial.callStartedAt.value, isNull);
         expect(initial.isMuted.value, isFalse);
@@ -469,7 +663,7 @@ void main() {
         expect(initial.isJoined.value, isFalse);
         expect(initial.presence.value.agentState, VoiceAgentState.idle);
 
-        // Preview approve/decline clears pendingApproval with zero router commands.
+        // A preview's decideTool clears pendingApproval with zero router commands.
         final approvalTool = AgentTool(
           name: 'send_email',
           description: 'Send email',
@@ -492,13 +686,13 @@ void main() {
         final voicePreviewApprove = VoiceController.preview(pendingApproval: request);
         addTearDown(voicePreviewApprove.dispose);
         expect(voicePreviewApprove.pendingApproval.value, same(request));
-        await voicePreviewApprove.approve(request);
+        await voicePreviewApprove.decideTool(request.id, allowed: true);
         expect(voicePreviewApprove.pendingApproval.value, isNull);
         expect(voicePreviewApprove.approvalState.value, const AIToolApprovalIdle());
 
         final voicePreviewDecline = VoiceController.preview(pendingApproval: request);
         addTearDown(voicePreviewDecline.dispose);
-        await voicePreviewDecline.decline(request, summary: 'Not now');
+        await voicePreviewDecline.decideTool(request.id, allowed: false, summary: 'Not now');
         expect(voicePreviewDecline.pendingApproval.value, isNull);
         expect(router.commands.length, commandsBefore);
 
@@ -506,6 +700,28 @@ void main() {
         live.dispose();
       },
     );
+
+    test('a preview tells what was done with it', () async {
+      final done = <String>[];
+      final voice = VoiceController.preview(
+        pendingApproval: ToolApprovalRequest.preview(
+          call: const ToolCall(id: 'c1', name: 'send_email', arguments: '{}'),
+          approval: const ToolApproval('Send the email?'),
+        ),
+        onStart: () => done.add('start'),
+        onHangUp: () => done.add('hang up'),
+        onDecideTool: (toolCallId, allowed) => done.add('$toolCallId allowed: $allowed'),
+      );
+      addTearDown(voice.dispose);
+
+      await voice.start();
+      await voice.decideTool('c1', allowed: true);
+      expect(voice.pendingApproval.value, isNull);
+      await voice.hangUp();
+      await voice.end();
+
+      expect(done, ['start', 'c1 allowed: true', 'hang up', 'hang up']);
+    });
 
     test(
       'starting voice opens a session made with createSession that had not opened yet',
@@ -531,7 +747,7 @@ void main() {
     );
 
     test(
-      'AgentSessionVoice lazily attaches session.voice, awaits voice.leave before close, and disposes '
+      'AgentSessionVoice lazily attaches session.voice, awaits voice.hangUp before close, and disposes '
       'safely during active or starting calls',
       () async {
         // 1. Lazy creation, identity caching, openAndMarkUsed, and chat-to-voice handoff.
@@ -545,12 +761,12 @@ void main() {
         expect(router.voiceStartedIds, ['s1']);
         expect(handoff.isConnected.value, isTrue);
 
-        // Leaving voice calls stopVoice while keeping the chat session open and connected.
-        await voice.leave();
+        // Hanging up calls stopVoice while keeping the chat session open and connected.
+        await voice.hangUp();
         expect(router.voiceStoppedIds, ['s1']);
         expect(handoff.isConnected.value, isTrue);
 
-        // 2. Calling session.close() while voice is active awaits voice.leave() BEFORE closing
+        // 2. Calling session.close() while voice is active awaits voice.hangUp() BEFORE closing
         //    the AgentSession.
         await voice.start();
         expect(router.voiceStartedIds, ['s1', 's1']);
@@ -652,37 +868,6 @@ void main() {
         expect(idleSession.voice.isJoined.value, isFalse);
         await idleSession.close();
         idleSession.dispose();
-      },
-    );
-
-    test(
-      'standalone direct tools parameter registers tools and merges with SessionOptions',
-      () async {
-        final saveReminder = AgentTool(
-          name: 'save_reminder',
-          description: 'Save a reminder.',
-          parameters: const {'title': ToolParam.string('Reminder title')},
-          run: (args) => 'Saved ${args.string('title')}',
-        );
-        final fromOptions = AgentTool(name: 'ping', description: 'Ping.', run: (_) => 'pong');
-
-        final controller = VoiceController.standalone(
-          agents: agents,
-          agent: 'voice-agent',
-          tools: [saveReminder],
-          options: SessionOptions(incognito: true, tools: [fromOptions]),
-        );
-        addTearDown(controller.dispose);
-
-        await controller.start();
-
-        final created = router.createdBodies.single;
-        expect(created['incognito'], isTrue);
-        final declaredTools = created['tools']! as List<Object?>;
-        expect(declaredTools.map((tool) => (tool! as Map<String, Object?>)['name']), [
-          'ping',
-          'save_reminder',
-        ]);
       },
     );
   });

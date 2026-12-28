@@ -43,7 +43,7 @@ class _ExampleState extends State<Example> {
               ),
             ),
           )
-          .whenComplete(_session.voice.leave),
+          .whenComplete(_session.voice.hangUp),
     );
   }
 

@@ -83,10 +83,23 @@
   `prompt_injection`, wait when rate limited), and `VoiceView` shows it. `VoiceController` logs
   each such report whole with `dart:developer`.
 - `VoiceVisualizationTheme`, `VoiceCaptionsTheme` and `VoiceControlsTheme` override the voice components' themes for the widgets below them.
+- `VoiceController.create`: a voice controller whose `start` joins the call of the `VoiceSession`
+  a function makes, such as with `VoiceSession.start` or `VoiceSession.attach`. `hangUp` leaves
+  that voice session and `end` ends it, so one made with `VoiceSession.attach` is let go of and
+  runs on.
+- `VoiceController.hangUp`, `decideTool` and `close`. `close` hangs up and completes once the call
+  is left; on a preview it does nothing.
+- `VoiceController.preview` takes `onStart`, `onHangUp` and `onDecideTool`, called after a `start`
+  that starts a call, after `hangUp` or `end`, and after `decideTool`.
+- `VoiceSession.resume`: the same as `VoiceSession.attach`.
 
 🔄 Changed
 
 - Deprecated `VoiceView.onClose` and `VoiceControls.onClose`. Use `onHangUp`.
+- Deprecated `VoiceController.standalone`. Use
+  `VoiceController.create(() => VoiceSession.start(agents, ...))`.
+- Deprecated `VoiceController.leave`. Use `hangUp`.
+- Deprecated `VoiceController.approve` and `decline`. Use `decideTool(request.id, allowed: ...)`.
 - Deprecated `VoiceControls.snapshot`. The buttons follow `voice` without it.
 - Deprecated `VoiceCaptionTracker.sentence` and `VoiceCaptions.fitTail`. Use
   `VoiceController.caption` and `VoiceCaptions`.
@@ -102,6 +115,16 @@
 - `VoiceController.presence` stays `thinking` from the end of what the person said until the
   agent's voice is heard. A reply that is written and not heard counts as thinking for ten seconds.
 - `VoiceController.leave` and `end` turn the microphone back on for the next call.
+- Updated `VoiceController.start` after a call that failed from joining the same voice session
+  again to leaving it and joining a new one, with the microphone on: a mute set before that start
+  is not kept. A voice session of its own starts a new session; a chat's `voice` keeps the chat's
+  session, and does not start voice again while the agent is still on the call.
+- Updated hanging up a chat's `voice` from stopping voice while the call is left to stopping it
+  once the call is left. A hang-up that overtakes a `start` while the chat's session opens stops
+  voice too, when the agent is on the call.
+- Updated `VoiceController.end` on a chat's `voice`, called while `start` still opens the chat's
+  session, or while it puts the agent on the call and that fails, from closing the chat's session
+  to leaving it open, with the agent taken off the call.
 - The call's buttons take their icons from the `StreamTheme`'s icon set.
 - New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
   visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
@@ -111,6 +134,9 @@
 🐞 Fixed
 
 - `VoiceSession.caption` no longer captions the chat's last turn, written before the call.
+- Hanging up or ending while `VoiceController.start` waits for an earlier hang-up starts no call.
+- `VoiceController.start` after a hang-up that overtook an earlier start starts a call, rather than
+  doing nothing until that start is over.
 - The voice palette follows the `StreamTheme`'s brightness rather than the Material theme's.
 
 🐞 Fixed

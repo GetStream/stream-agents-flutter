@@ -107,7 +107,7 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
     final leaving = _onCall;
     _onCall = null;
     await leaving?.cancel();
-    await _voice.leave();
+    await _voice.hangUp();
     if (mounted) setState(() => _attempt++);
   }
 
@@ -118,7 +118,7 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
     _voice.failure.removeListener(_onFailure);
     unawaited(_onCall?.cancel());
     _ui.dispose();
-    unawaited(_voice.leave());
+    unawaited(_voice.hangUp());
     super.dispose();
   }
 

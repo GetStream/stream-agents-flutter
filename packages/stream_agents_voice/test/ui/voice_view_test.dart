@@ -211,7 +211,7 @@ void main() {
             ..failCreate = true;
           agents = StreamAgents(url: router.url, customerId: 'acme')
             ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
-          voice = VoiceController.standalone(agents: agents);
+          voice = VoiceController.create(() => VoiceSession.start(agents));
           await voice.start();
         });
 
@@ -254,7 +254,7 @@ void main() {
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.runAsync(() async {
-          await voice.leave();
+          await voice.hangUp();
           voice.dispose();
           agents.close();
           await router.close();
@@ -623,7 +623,7 @@ void main() {
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.runAsync(() async {
-          await voice.leave();
+          await voice.hangUp();
           voice.dispose();
           await session.close();
           agents.close();
