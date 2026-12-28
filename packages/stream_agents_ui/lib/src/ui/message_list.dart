@@ -125,8 +125,9 @@ class MessageList extends StatefulWidget {
   /// Optional markdown link tap handler.
   final MarkdownTapLinkCallback? onTapLink;
 
-  /// Whether to render the tool calls' rows. The cards that ask the person show either way.
-  /// Defaults to `true`.
+  /// Whether to show a row for each tool call in the replies. Defaults to `true`.
+  ///
+  /// Approvals and sign-ins show even when this is `false`, since only the person can answer them.
   final bool showToolCalls;
 
   /// Whether to display reply action bars under finished assistant messages. Defaults to `true`.

@@ -175,7 +175,7 @@ class ToolCallRowContent extends StatelessWidget {
       children: [
         Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
         if (asksPerson)
-          _WaitingLine(
+          _WaitingText(
             text: _waitingText(translations, title: title, detail: summary),
             secondsLeft: () => askedAloudText == null ? call.secondsLeftAt(clock()) : null,
             style: detailStyle,
@@ -227,18 +227,18 @@ class ToolCallRowContent extends StatelessWidget {
 }
 
 /// What a tool call waits for the person to do, and the seconds left for it, counting down.
-class _WaitingLine extends StatefulWidget {
-  const _WaitingLine({required this.text, required this.secondsLeft, required this.style});
+class _WaitingText extends StatefulWidget {
+  const _WaitingText({required this.text, required this.secondsLeft, required this.style});
 
   final String text;
   final int? Function() secondsLeft;
   final TextStyle style;
 
   @override
-  State<_WaitingLine> createState() => _WaitingLineState();
+  State<_WaitingText> createState() => _WaitingTextState();
 }
 
-class _WaitingLineState extends State<_WaitingLine> {
+class _WaitingTextState extends State<_WaitingText> {
   Timer? _ticker;
 
   @override
@@ -248,7 +248,7 @@ class _WaitingLineState extends State<_WaitingLine> {
   }
 
   @override
-  void didUpdateWidget(_WaitingLine oldWidget) {
+  void didUpdateWidget(_WaitingText oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncTicker();
   }

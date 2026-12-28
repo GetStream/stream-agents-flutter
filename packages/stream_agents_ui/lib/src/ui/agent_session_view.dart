@@ -246,8 +246,10 @@ class AgentSessionView extends StatelessWidget {
   /// Whether to display error and offline feedback. Defaults to `true`.
   final bool showErrorBanner;
 
-  /// Whether to display tool-call panels and the tool calls' rows. The cards that ask the person
-  /// show either way. Defaults to `true`.
+  /// Whether to show the tools the agent calls, while it works and in its replies. Defaults to
+  /// `true`.
+  ///
+  /// Approvals and sign-ins show even when this is `false`, since only the person can answer them.
   final bool showToolCalls;
 
   /// Whether to display reply action bars under finished assistant replies. Defaults to `true`.

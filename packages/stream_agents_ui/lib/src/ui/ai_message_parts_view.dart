@@ -46,8 +46,9 @@ class AIMessagePartsView extends StatelessWidget {
   /// Optional resolver returning the full live reasoning text for a reasoning step.
   final String? Function(AIReasoningPart step)? reasoningText;
 
-  /// Optional override controlling whether the tool calls' rows are shown. The cards that ask the
-  /// person show either way. Defaults to [ShowToolCalls.of].
+  /// Whether to show a row for each tool call. Defaults to [ShowToolCalls.of].
+  ///
+  /// Approvals and sign-ins show even when this is `false`, since only the person can answer them.
   final bool? showToolCalls;
 
   /// Optional link handler for links inside reasoning traces.
@@ -94,18 +95,6 @@ class AIMessagePartsView extends StatelessWidget {
       }
 
       if (part.toolCall case final call?) {
-        // The call's row says that it waits, and for how long, over the card that answers it.
-        Widget asking(Widget card) => Column(
-          key: partKey,
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: context.streamSpacing.xs,
-          children: [
-            if (effectiveShowToolCalls) _WaitingToolCallView(call: call, controller: controller),
-            card,
-          ],
-        );
-
         if (canAsk && call.isAwaitingApproval(userId: userId)) {
           Widget buildApproval(AIToolApprovalState state) => ToolApprovalCard(
             approval: call.approval ?? const AIToolApproval(),
@@ -128,8 +117,12 @@ class AIMessagePartsView extends StatelessWidget {
           );
 
           children.add(
-            asking(
-              controller != null
+            _ToolCallWithCard(
+              key: partKey,
+              call: call,
+              controller: controller,
+              showRow: effectiveShowToolCalls,
+              card: controller != null
                   ? ValueListenableBuilder<Map<String, AIToolApprovalState>>(
                       valueListenable: controller!.toolApprovalStates,
                       builder: (_, states, _) =>
@@ -168,8 +161,12 @@ class AIMessagePartsView extends StatelessWidget {
           );
 
           children.add(
-            asking(
-              controller != null
+            _ToolCallWithCard(
+              key: partKey,
+              call: call,
+              controller: controller,
+              showRow: effectiveShowToolCalls,
+              card: controller != null
                   ? ValueListenableBuilder<Map<String, AIToolAuthorizationState>>(
                       valueListenable: controller!.toolAuthorizationStates,
                       builder: (_, states, _) =>
@@ -215,6 +212,36 @@ class AIMessagePartsView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: context.streamSpacing.md,
       children: children,
+    );
+  }
+}
+
+/// A [call] that waits for the person: its row, unless [showRow] is `false`, above the approval or
+/// sign-in [card] that answers it.
+class _ToolCallWithCard extends StatelessWidget {
+  const _ToolCallWithCard({
+    super.key,
+    required this.call,
+    required this.controller,
+    required this.showRow,
+    required this.card,
+  });
+
+  final AIToolCallPart call;
+  final AgentSessionController? controller;
+  final bool showRow;
+  final Widget card;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: context.streamSpacing.xs,
+      children: [
+        if (showRow) _WaitingToolCallView(call: call, controller: controller),
+        card,
+      ],
     );
   }
 }
