@@ -54,6 +54,7 @@ void main() {
           'package:stream_core_flutter/core.dart',
           'src/chat/ai_message_parts.dart',
           'src/state/agent_session_controller.dart',
+          'src/ui/ai_tool_call_view.dart',
           'src/ui/contrast.dart',
           'src/ui/generative_ui/openable_link.dart',
           'src/ui/tool_approval_card.dart',

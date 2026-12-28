@@ -776,20 +776,17 @@ final class VoiceController extends ChangeNotifier {
       }
     }
     final session = _voice?.session;
-    final calls = [
-      for (final call in AIToolCallPart.latestAnswer(
-        conversation,
-        excluding: _turnsBeforeVoice,
-        startedAt: _toolCallStarts,
-      ))
-        // On a call the router says the question of a tool of this session that asks first, and
-        // waits for a spoken yes. A connector's call that waits is not asked aloud.
-        if (call.status == AIToolCallStatus.awaitingApproval &&
-            (session?.asksFirst(call.name) ?? false))
-          call.copyWith(isAskedAloud: true)
-        else
-          call,
-    ];
+    // On a call the router says the question of a tool of this session that asks first, and waits
+    // for a spoken yes. A connector's call that waits is not asked aloud.
+    bool isAskedAloud(AIToolCallPart call) =>
+        call.status == AIToolCallStatus.awaitingApproval &&
+        (session?.asksFirst(call.name) ?? false);
+    final answer = AIToolCallPart.latestAnswer(
+      conversation,
+      excluding: _turnsBeforeVoice,
+      startedAt: _toolCallStarts,
+    );
+    final calls = [for (final call in answer) call.copyWith(isAskedAloud: isAskedAloud(call))];
     _batchUpdate(() {
       var changed = false;
       if (_set(_liveUITurn, latest)) changed = true;

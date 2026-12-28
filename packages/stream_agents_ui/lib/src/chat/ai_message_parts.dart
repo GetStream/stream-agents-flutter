@@ -233,6 +233,9 @@ extension type const AIToolCallStatus(String _) implements String {
 
   /// The call was stopped or declined before finishing.
   static const cancelled = AIToolCallStatus('cancelled');
+
+  /// Whether the call waits for the person to allow it or to sign in.
+  bool get requiresUserAction => this == awaitingApproval || this == awaitingAuthorization;
 }
 
 /// How a person answered a tool approval request (`allowed` or `declined`).
