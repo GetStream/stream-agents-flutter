@@ -187,7 +187,7 @@ class AIMessagePartsView extends StatelessWidget {
             (onAuthorizeTool != null || (controller?.hasSignInHandler ?? false));
         if (effectiveShowToolCalls || canRetryAuth) {
           if (call.requiresUserAction) {
-            children.add(_WaitingToolCallView(key: partKey, call: call, controller: controller));
+            children.add(AIToolCallView.unanswerable(key: partKey, call: call));
             continue;
           }
           children.add(
@@ -223,7 +223,7 @@ class AIMessagePartsView extends StatelessWidget {
 ///
 /// It follows [controller], since a reply can show before the session that knows the limit is open.
 class _WaitingToolCallView extends StatelessWidget {
-  const _WaitingToolCallView({super.key, required this.call, required this.controller});
+  const _WaitingToolCallView({required this.call, required this.controller});
 
   final AIToolCallPart call;
   final AgentSessionController? controller;

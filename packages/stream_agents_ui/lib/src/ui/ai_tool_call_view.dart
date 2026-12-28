@@ -13,7 +13,15 @@ import 'tool_call_theme.dart';
 /// Compact inline row displaying a single [AIToolCallPart] step inside an assistant message.
 class AIToolCallView extends StatelessWidget {
   /// Creates an [AIToolCallView] for [call].
-  const AIToolCallView({super.key, required this.call, this.onRetryAuthorization});
+  const AIToolCallView({super.key, required this.call, this.onRetryAuthorization})
+    : _canAnswer = true;
+
+  /// Creates the [AIToolCallView] of a [call] that waits for an answer this person can't give, such
+  /// as somebody else's.
+  @internal
+  const AIToolCallView.unanswerable({super.key, required this.call})
+    : onRetryAuthorization = null,
+      _canAnswer = false;
 
   /// The tool call step to display.
   final AIToolCallPart call;
@@ -21,6 +29,8 @@ class AIToolCallView extends StatelessWidget {
   /// Optional callback invoked when the user taps "Try again" on an expired or failed connector
   /// sign-in.
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
+
+  final bool _canAnswer;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +48,7 @@ class AIToolCallView extends StatelessWidget {
           expandTitle: false,
           iconSize: 15,
           spacing: spacing.xs,
+          canAnswer: _canAnswer,
           durationWidget: durationText == null
               ? null
               : Text(durationText, style: ToolCallDefaults.durationStyleOf(context)),
@@ -61,6 +72,7 @@ class ToolCallRowContent extends StatelessWidget {
     this.durationWidget,
     this.clock = DateTime.now,
     this.askedAloudText,
+    this.canAnswer = true,
     this.onRetryAuthorization,
   });
 
@@ -86,6 +98,9 @@ class ToolCallRowContent extends StatelessWidget {
   /// What a call says that the agent asked about aloud, for the rows of a voice call, or null for
   /// the chat's.
   final String? askedAloudText;
+
+  /// Whether this person can answer a call that waits. When not, the row doesn't ask them to.
+  final bool canAnswer;
 
   /// Optional retry callback for failed or expired connector sign-ins.
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
@@ -124,6 +139,7 @@ class ToolCallRowContent extends StatelessWidget {
         : call.summaryText ?? (progress != null && progress != what ? what : null);
 
     final isWaiting = call.requiresUserAction && !call.isDeclined;
+    final asksPerson = isWaiting && canAnswer;
 
     final Widget indicator;
     // Null when the text under the title says it.
@@ -138,7 +154,11 @@ class ToolCallRowContent extends StatelessWidget {
       status = translations.toolFailed;
       indicator = Icon(icons.exclamationCircle, size: iconSize, color: failure);
     } else if (isWaiting) {
-      status = null;
+      status = asksPerson
+          ? null
+          : call.status == AIToolCallStatus.awaitingApproval
+          ? translations.toolAwaitingApproval
+          : translations.toolAwaitingSignIn;
       indicator = Icon(icons.clock, size: iconSize, color: accent);
     } else {
       status = translations.toolRunning;
@@ -154,7 +174,7 @@ class ToolCallRowContent extends StatelessWidget {
       spacing: expandTitle ? 2 : 1,
       children: [
         Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
-        if (isWaiting)
+        if (asksPerson)
           _WaitingLine(
             text: _waitingText(translations, title: title, detail: summary),
             secondsLeft: () => askedAloudText == null ? call.secondsLeftAt(clock()) : null,

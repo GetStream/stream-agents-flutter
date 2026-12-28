@@ -241,12 +241,13 @@ void main() {
       expect(find.text('Connect Linear for mallory'), findsNothing);
       expect(find.text('Allow'), findsOneWidget);
 
-      // A row says that each call waits, over its card, and also with no card to answer it. The rows
-      // can be hidden, the cards not.
-      expect(find.text('Waiting for you'), findsNWidgets(2));
-      expect(find.text('Waiting for you to sign in'), findsNWidgets(2));
+      // A row over each card says that the call waits for them, and none that they can't answer
+      // does. The rows can be hidden, the cards not.
+      expect(find.byType(AIToolCallView), findsNWidgets(4));
+      expect(find.text('Waiting for you'), findsOneWidget);
+      expect(find.text('Waiting for you to sign in'), findsOneWidget);
       expect(
-        tester.getBottomLeft(find.text('Waiting for you').first).dy,
+        tester.getBottomLeft(find.text('Waiting for you')).dy,
         lessThan(tester.getTopLeft(find.text('Send money for agent?')).dy),
       );
       await tester.pumpWidget(

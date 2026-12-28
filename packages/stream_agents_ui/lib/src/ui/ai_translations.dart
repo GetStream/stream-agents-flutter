@@ -184,8 +184,8 @@ abstract class AITranslations {
   /// What shows under a tool call in the chat that waits for the person to allow it.
   String get toolWaitingForYou;
 
-  /// What shows under a tool call on a voice call that waits for approval, when the agent did not
-  /// ask for it aloud and the call says nothing about itself.
+  /// What a tool call reads as that waits for somebody else's approval, and what shows under one on
+  /// a voice call that the agent did not ask about aloud and that says nothing about itself.
   String get toolAwaitingApproval;
 
   /// What shows under a tool call that waits for the person to sign in, when it says nothing about
