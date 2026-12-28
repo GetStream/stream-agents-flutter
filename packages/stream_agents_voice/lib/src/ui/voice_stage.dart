@@ -199,7 +199,7 @@ class VoiceStage extends StatelessWidget {
                     // Of a low room, most is for what is in it.
                     final padding = math.min(spacing.md + clearance, room.maxHeight / 5);
                     // The rest only centers the visualizer, which takes it when short of room.
-                    final top = math.min(spacing.md, padding);
+                    final top = details.isEmpty ? padding : math.min(spacing.md, padding);
                     return Container(
                       constraints: BoxConstraints(
                         minWidth: room.hasBoundedWidth ? room.maxWidth : 0,
@@ -212,8 +212,11 @@ class VoiceStage extends StatelessWidget {
                             child: LayoutBuilder(
                               // Scaled down rather than laid out smaller, which an app's own
                               // visualizer may not allow for.
-                              builder: (context, left) => Visibility.maintain(
-                                visible: left.maxHeight >= _leastVisualizer,
+                              builder: (context, left) => Visibility(
+                                visible: details.isEmpty || left.maxHeight >= _leastVisualizer,
+                                maintainState: true,
+                                maintainAnimation: true,
+                                maintainSize: true,
                                 child: Padding(
                                   padding: EdgeInsets.only(
                                     top: (left.maxHeight - _visualizer).clamp(0, padding - top),
