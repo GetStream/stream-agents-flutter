@@ -116,7 +116,12 @@ void main() {
     await pump(signIn.copyWith(summary: 'GitHub needs you'));
     expect(find.text('GitHub needs you · 30s left'), findsOneWidget);
 
-    await pump(location.copyWith(status: AIToolCallStatus.running));
+    final running = location.copyWith(
+      status: AIToolCallStatus.running,
+      timeout: const Duration(seconds: 30),
+    );
+    expect(running.deadline, isNull);
+    await pump(running);
     expect(find.text('Checking where you are'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
