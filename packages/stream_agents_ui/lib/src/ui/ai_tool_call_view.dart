@@ -13,15 +13,7 @@ import 'tool_call_theme.dart';
 /// Compact inline row displaying a single [AIToolCallPart] step inside an assistant message.
 class AIToolCallView extends StatelessWidget {
   /// Creates an [AIToolCallView] for [call].
-  const AIToolCallView({super.key, required this.call, this.onRetryAuthorization})
-    : _canAnswer = true;
-
-  /// Creates the [AIToolCallView] of a [call] that waits for an answer this person can't give, such
-  /// as somebody else's.
-  @internal
-  const AIToolCallView.unanswerable({super.key, required this.call})
-    : onRetryAuthorization = null,
-      _canAnswer = false;
+  const AIToolCallView({super.key, required this.call, this.onRetryAuthorization});
 
   /// The tool call step to display.
   final AIToolCallPart call;
@@ -29,8 +21,6 @@ class AIToolCallView extends StatelessWidget {
   /// Optional callback invoked when the user taps "Try again" on an expired or failed connector
   /// sign-in.
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
-
-  final bool _canAnswer;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +38,6 @@ class AIToolCallView extends StatelessWidget {
           expandTitle: false,
           iconSize: 15,
           spacing: spacing.xs,
-          canAnswer: _canAnswer,
           durationWidget: durationText == null
               ? null
               : Text(durationText, style: ToolCallDefaults.durationStyleOf(context)),
@@ -71,8 +60,6 @@ class ToolCallRowContent extends StatelessWidget {
     this.spacing = 10,
     this.durationWidget,
     this.clock = DateTime.now,
-    this.askedAloudText,
-    this.canAnswer = true,
     this.onRetryAuthorization,
   });
 
@@ -95,26 +82,16 @@ class ToolCallRowContent extends StatelessWidget {
   /// The current time, for how long a call still waits for the person.
   final DateTime Function() clock;
 
-  /// What a call says that the agent asked about aloud, for the rows of a voice call, or null for
-  /// the chat's.
-  final String? askedAloudText;
-
-  /// Whether this person can answer a call that waits. When not, the row doesn't ask them to.
-  final bool canAnswer;
-
   /// Optional retry callback for failed or expired connector sign-ins.
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
 
   /// What a call that waits for the person says under its [title], over its own [detail].
-  String _waitingText(AITranslations translations, {required String title, String? detail}) {
-    final own = detail == title ? null : detail;
-    if (call.status == AIToolCallStatus.awaitingAuthorization) {
-      return own ?? translations.toolAwaitingSignIn;
-    }
-    final askedAloudText = this.askedAloudText;
-    if (askedAloudText == null) return translations.toolWaitingForYou;
-    return call.isAskedAloud ? askedAloudText : own ?? translations.toolAwaitingApproval;
-  }
+  String _waitingText(AITranslations translations, {required String title, String? detail}) =>
+      call.status == AIToolCallStatus.awaitingApproval
+      ? translations.toolAwaitingApproval
+      : detail == null || detail == title
+      ? translations.toolAwaitingSignIn
+      : detail;
 
   @override
   Widget build(BuildContext context) {
@@ -138,8 +115,7 @@ class ToolCallRowContent extends StatelessWidget {
         ? translations.cancelled
         : call.summaryText ?? (progress != null && progress != what ? what : null);
 
-    final isWaiting = call.requiresUserAction && !call.isDeclined;
-    final asksPerson = isWaiting && canAnswer;
+    final isWaiting = call.status.requiresUserAction && !call.isDeclined;
 
     final Widget indicator;
     // Null when the text under the title says it.
@@ -154,11 +130,7 @@ class ToolCallRowContent extends StatelessWidget {
       status = translations.toolFailed;
       indicator = Icon(icons.exclamationCircle, size: iconSize, color: failure);
     } else if (isWaiting) {
-      status = asksPerson
-          ? null
-          : call.status == AIToolCallStatus.awaitingApproval
-          ? translations.toolAwaitingApproval
-          : translations.toolAwaitingSignIn;
+      status = null;
       indicator = Icon(icons.clock, size: iconSize, color: accent);
     } else {
       status = translations.toolRunning;
@@ -174,10 +146,11 @@ class ToolCallRowContent extends StatelessWidget {
       spacing: expandTitle ? 2 : 1,
       children: [
         Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
-        if (asksPerson)
+        if (isWaiting)
           _WaitingText(
             text: _waitingText(translations, title: title, detail: summary),
-            secondsLeft: () => askedAloudText == null ? call.secondsLeftAt(clock()) : null,
+            deadline: call.deadline,
+            clock: clock,
             style: detailStyle,
           )
         else if (summary != null)
@@ -228,10 +201,16 @@ class ToolCallRowContent extends StatelessWidget {
 
 /// What a tool call waits for the person to do, and the seconds left for it, counting down.
 class _WaitingText extends StatefulWidget {
-  const _WaitingText({required this.text, required this.secondsLeft, required this.style});
+  const _WaitingText({
+    required this.text,
+    required this.deadline,
+    required this.clock,
+    required this.style,
+  });
 
   final String text;
-  final int? Function() secondsLeft;
+  final AIToolCallDeadline? deadline;
+  final DateTime Function() clock;
   final TextStyle style;
 
   @override
@@ -240,6 +219,8 @@ class _WaitingText extends StatefulWidget {
 
 class _WaitingTextState extends State<_WaitingText> {
   Timer? _ticker;
+
+  int? get _secondsLeft => widget.deadline?.secondsLeftAt(widget.clock());
 
   @override
   void didChangeDependencies() {
@@ -260,7 +241,7 @@ class _WaitingTextState extends State<_WaitingText> {
   }
 
   void _syncTicker() {
-    if (TickerMode.valuesOf(context).enabled && widget.secondsLeft() != null) {
+    if (TickerMode.valuesOf(context).enabled && _secondsLeft != null) {
       _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
         setState(_syncTicker);
       });
@@ -272,7 +253,7 @@ class _WaitingTextState extends State<_WaitingText> {
 
   @override
   Widget build(BuildContext context) {
-    final seconds = widget.secondsLeft();
+    final seconds = _secondsLeft;
     return Text(
       seconds == null
           ? widget.text

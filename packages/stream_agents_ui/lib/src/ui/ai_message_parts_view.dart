@@ -183,10 +183,6 @@ class AIMessagePartsView extends StatelessWidget {
             call.canRetryAuthorization(userId: userId) &&
             (onAuthorizeTool != null || (controller?.hasSignInHandler ?? false));
         if (effectiveShowToolCalls || canRetryAuth) {
-          if (call.requiresUserAction) {
-            children.add(AIToolCallView.unanswerable(key: partKey, call: call));
-            continue;
-          }
           children.add(
             AIToolCallView(
               key: partKey,
@@ -246,9 +242,8 @@ class _ToolCallWithCard extends StatelessWidget {
   }
 }
 
-/// The row of a [call] that waits for the person, with the time they have left to answer.
-///
-/// It follows [controller], since a reply can show before the session that knows the limit is open.
+/// The row of a [call] that waits for the person, with the time they have left to answer, which only
+/// the router's own report of the call tells ([AgentSessionController.activeToolCalls]).
 class _WaitingToolCallView extends StatelessWidget {
   const _WaitingToolCallView({required this.call, required this.controller});
 
@@ -259,9 +254,14 @@ class _WaitingToolCallView extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = this.controller;
     if (controller == null) return AIToolCallView(call: call);
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) => AIToolCallView(call: controller.withTimeLimit(call)),
+    return ValueListenableBuilder<List<AIToolCallPart>>(
+      valueListenable: controller.activeToolCalls,
+      builder: (context, activeToolCalls, _) {
+        final active = activeToolCalls.where((active) => active.id == call.id).firstOrNull;
+        return AIToolCallView(
+          call: call.copyWith(startedAt: active?.startedAt, timeout: active?.timeout),
+        );
+      },
     );
   }
 }

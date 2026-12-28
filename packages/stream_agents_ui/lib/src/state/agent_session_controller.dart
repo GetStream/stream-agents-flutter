@@ -202,7 +202,6 @@ final class AgentSessionController extends ChangeNotifier {
 
   final _sessionSubscriptions = <StreamSubscription<Object?>>[];
   final _startTimesByCallId = <String, DateTime>{};
-  var _toolCallsOnCall = false;
   final _previewMessages = <AIMessage>[];
 
   var _previewConnected = false;
@@ -1241,16 +1240,13 @@ final class AgentSessionController extends ChangeNotifier {
           status: waiting.contains(call.id) && call.isRunning
               ? AIToolCallStatus.awaitingApproval
               : null,
-          timeout: _session?.toolTimeout(call.name, onCall: conversation.isOnCall),
+          // On a voice call the tool's time starts only once the person said yes.
+          timeout: conversation.isOnCall ? null : _session?.toolTimeout(call.name),
         ),
     ]);
 
-    // A call has no time limit on a voice call ([withTimeLimit]).
-    final onCallChanged = _toolCallsOnCall != conversation.isOnCall;
-    _toolCallsOnCall = conversation.isOnCall;
-
     _batchUpdate(() {
-      var changed = onCallChanged;
+      var changed = false;
       if (_setList(_activeToolCalls, nextCalls)) changed = true;
       if (startTimesAdded &&
           _setMap(_toolCallStartTimes, Map<String, DateTime>.unmodifiable(_startTimesByCallId))) {
@@ -1258,21 +1254,6 @@ final class AgentSessionController extends ChangeNotifier {
       }
       return changed;
     });
-  }
-
-  /// A [call] of a reply with when it began and how long the router waits for it, so that it can
-  /// say how long the person has left to answer.
-  ///
-  /// Only for a call the router reported here, which says how long the call had run by then. One
-  /// known from the conversation's history alone may have waited for any time.
-  @internal
-  AIToolCallPart withTimeLimit(AIToolCallPart call) {
-    final startedAt = _startTimesByCallId[call.id];
-    if (startedAt == null) return call;
-    return call.copyWith(
-      startedAt: startedAt,
-      timeout: _session?.toolTimeout(call.name, onCall: _session?.isOnCall ?? false),
-    );
   }
 
   void _cancelSessionSubscriptions() {

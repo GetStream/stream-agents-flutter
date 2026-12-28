@@ -2,7 +2,6 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:meta/meta.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
@@ -41,19 +40,7 @@ class ToolCallsPanel extends StatefulWidget {
     this.clock,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
     this.onRetryAuthorization,
-  }) : _askedAloudText = null;
-
-  /// Creates the [ToolCallsPanel] of a voice call, where a call the agent asked about aloud says
-  /// [askedAloudText].
-  @internal
-  const ToolCallsPanel.onCall({
-    super.key,
-    required this.toolCalls,
-    required String this._askedAloudText,
-    this.padding = EdgeInsets.zero,
-  }) : showToolCalls = true,
-       clock = null,
-       onRetryAuthorization = null;
+  });
 
   /// Tool calls to display in order.
   final List<AIToolCallPart> toolCalls;
@@ -71,8 +58,6 @@ class ToolCallsPanel extends StatefulWidget {
   /// sign-in.
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
 
-  final String? _askedAloudText;
-
   @override
   State<ToolCallsPanel> createState() => _ToolCallsPanelState();
 }
@@ -86,7 +71,7 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
   bool get _hasTickingCall => widget.toolCalls.any(_isTicking);
 
   static bool _isTicking(AIToolCallPart call) =>
-      call.isRunning && call.startedAt != null && !call.requiresUserAction;
+      call.isRunning && call.startedAt != null && !call.status.requiresUserAction;
 
   @override
   void didChangeDependencies() {
@@ -152,7 +137,6 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
                   call: call,
                   clock: clock,
                   tick: _isTicking(call) ? _tick : null,
-                  askedAloudText: widget._askedAloudText,
                   onRetryAuthorization: widget.onRetryAuthorization,
                 ),
             ],
@@ -169,14 +153,12 @@ class _ToolCallRow extends StatelessWidget {
     required this.call,
     required this.clock,
     required this.tick,
-    required this.askedAloudText,
     required this.onRetryAuthorization,
   });
 
   final AIToolCallPart call;
   final DateTime Function() clock;
   final ValueNotifier<int>? tick;
-  final String? askedAloudText;
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
 
   @override
@@ -193,7 +175,6 @@ class _ToolCallRow extends StatelessWidget {
       call: call,
       expandTitle: true,
       clock: clock,
-      askedAloudText: askedAloudText,
       durationWidget: !showDuration
           ? null
           : tick != null

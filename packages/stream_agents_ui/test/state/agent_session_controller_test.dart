@@ -89,43 +89,9 @@ void main() {
       const limits = [Duration(seconds: 45), Duration(seconds: 30), null];
       expect(controller.activeToolCalls.value.map((call) => call.timeout), limits);
 
-      // The same goes for the calls of a reply.
-      List<Duration?> ofReply() => [
-        for (final name in names)
-          controller.withTimeLimit(AIToolCallPart(id: name, name: name)).timeout,
-      ];
-      expect(ofReply(), limits);
-      expect(
-        controller.withTimeLimit(const AIToolCallPart(id: 'get_location', name: '')).startedAt,
-        controller.toolCallStartTimes.value['get_location'],
-      );
-
-      // A call known from the conversation's history alone may have waited for any time, until the
-      // router says for how long.
-      const reopened = AIToolCallPart(
-        id: 'c-reopened',
-        name: 'get_location',
-        status: AIToolCallStatus.awaitingApproval,
-      );
-      expect(controller.withTimeLimit(reopened).secondsLeftAt(DateTime.now()), isNull);
-      router.latestSocket.send({
-        'type': 'tool_call.progress',
-        'turn_id': 't1',
-        'tool_call_id': 'c-reopened',
-        'tool': 'get_location',
-        'status': 'waiting',
-        'duration_ms': 20000,
-      });
-      await waitUntil(() => controller.activeToolCalls.value.length == 4);
-      expect(
-        controller.withTimeLimit(reopened).secondsLeftAt(DateTime.now()),
-        inInclusiveRange(20, 25),
-      );
-
       // On a call the time starts only once the person said yes.
       router.latestSocket.send({'type': 'joined', 'on_call': true});
       await waitUntil(() => controller.activeToolCalls.value.every((call) => call.timeout == null));
-      expect(ofReply(), [null, null, null]);
       await controller.close();
     });
 

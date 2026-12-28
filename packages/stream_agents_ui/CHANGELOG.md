@@ -194,6 +194,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   `AgentSessionView`, `MessageList` and `AssistantMessageItem` take one as `ui:`.
 - `AIToolCallPart.timeout`: how long the router waits for a call of the app's own tool, when the app
   set a limit.
+- `AIToolCallPart.deadline`, an `AIToolCallDeadline`: when the router stops waiting for the person's
+  answer, with the seconds left.
+- `AIToolCallStatus.requiresUserAction`: whether a call waits for an approval or a sign-in.
 - `AIToolCallPart.isAskedAloud`: whether the agent asked a tool's question out loud on a voice call.
 - `AIUIAction.customData`: the action under `ai_ui_action`, for a chat that carries it on the
   person's message.
@@ -259,8 +262,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
-- `ToolCallsPanel` and `AIToolCallView` show "Waiting for you" on a tool call that needs the person's
-  answer, or "Waiting for you to sign in", rather than a running timer.
+- `ToolCallsPanel` and `AIToolCallView` show "Waiting for approval" or "Waiting for sign-in" on a
+  tool call that waits for an answer, rather than a running timer.
 - `ToolCallsPanel` and `AIToolCallView` count down the seconds left to answer when the app set an
   `AgentTool.timeout` or a `SessionOptions.toolTimeout`.
 - A reply shows a tool call's row above its approval or sign-in card, rather than the card alone.

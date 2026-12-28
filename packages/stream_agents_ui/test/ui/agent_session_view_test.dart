@@ -241,13 +241,13 @@ void main() {
       expect(find.text('Connect Linear for mallory'), findsNothing);
       expect(find.text('Allow'), findsOneWidget);
 
-      // A row over each card says that the call waits for them, and none that they can't answer
-      // does. The rows can be hidden, the cards not.
+      // Every call says that it waits, whoever is to answer, and the card is under its row. The rows
+      // can be hidden, the cards not.
       expect(find.byType(AIToolCallView), findsNWidgets(4));
-      expect(find.text('Waiting for you'), findsOneWidget);
-      expect(find.text('Waiting for you to sign in'), findsOneWidget);
+      expect(find.text('Waiting for approval'), findsNWidgets(2));
+      expect(find.text('Waiting for sign-in'), findsNWidgets(2));
       expect(
-        tester.getBottomLeft(find.text('Waiting for you')).dy,
+        tester.getBottomLeft(find.text('Waiting for approval').first).dy,
         lessThan(tester.getTopLeft(find.text('Send money for agent?')).dy),
       );
       await tester.pumpWidget(
@@ -256,9 +256,64 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Waiting for you'), findsNothing);
+      expect(find.text('Waiting for approval'), findsNothing);
       expect(find.text('Send money for agent?'), findsOneWidget);
 
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets("a reply's waiting call counts down only once the router reported it", (
+      tester,
+    ) async {
+      const waiting = AIToolCallPart(
+        id: 'c1',
+        name: 'add_reminder',
+        status: AIToolCallStatus.awaitingApproval,
+      );
+      Future<void> pump({List<AIToolCallPart> reported = const []}) async {
+        final controller = AgentSessionController.preview(
+          messages: [
+            AIMessage(
+              id: 'a1',
+              role: MessageRole.assistant,
+              text: '',
+              isGenerating: true,
+              parts: [
+                MessagePart(
+                  id: 'c1',
+                  kind: MessagePartKind.toolCall,
+                  payload: const {
+                    'id': 'c1',
+                    'name': 'add_reminder',
+                    'status': 'awaiting_approval',
+                  },
+                ),
+              ],
+            ),
+          ],
+          activeToolCalls: reported,
+        );
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: AgentSessionView(controller: controller)),
+          ),
+        );
+        await tester.pump();
+      }
+
+      await pump();
+      expect(find.text('Waiting for approval'), findsOneWidget);
+
+      await pump(
+        reported: [
+          waiting.copyWith(startedAt: DateTime.now(), timeout: const Duration(minutes: 5)),
+        ],
+      );
+      expect(
+        find.textContaining(RegExp(r'^Waiting for approval · (300|29\d)s left$')),
+        findsOneWidget,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -303,7 +358,10 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Add this reminder?'), findsOneWidget);
-      expect(find.textContaining(RegExp(r'^Waiting for you · (300|29\d)s left$')), findsOneWidget);
+      expect(
+        find.textContaining(RegExp(r'^Waiting for approval · (300|29\d)s left$')),
+        findsOneWidget,
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(() async {

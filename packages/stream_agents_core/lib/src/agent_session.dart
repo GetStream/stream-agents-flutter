@@ -256,14 +256,11 @@ final class AgentSession {
   /// How long the router waits for a call of the tool [name] before it fails it, when the app set
   /// it: [AgentTool.timeout], or else [SessionOptions.toolTimeout].
   ///
-  /// Null for a tool this session does not answer, and [onCall], where the router asks out loud
-  /// first and the time starts only once the person said yes.
+  /// Null for a tool this session does not answer.
   @internal
-  Duration? toolTimeout(String name, {required bool onCall}) {
+  Duration? toolTimeout(String name) {
     final tool = _tools[name];
-    if (onCall || tool == null) {
-      return null;
-    }
+    if (tool == null) return null;
     for (final timeout in [tool.timeout, _toolTimeout]) {
       if (timeout != null && timeout > Duration.zero) {
         return timeout;

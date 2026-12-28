@@ -83,25 +83,25 @@ void main() {
     );
 
     await pump(location);
-    expect(find.text('Waiting for you'), findsOneWidget);
+    expect(find.text('Waiting for approval'), findsOneWidget);
     expect(find.text('Checking where you are'), findsNothing);
 
     // Rounded up, so that the last second shows as one, and gone once none are left.
     now = start.add(const Duration(milliseconds: 4200));
     await pump(location.copyWith(timeout: const Duration(seconds: 30)));
-    expect(find.text('Waiting for you · 26s left'), findsOneWidget);
+    expect(find.text('Waiting for approval · 26s left'), findsOneWidget);
     now = start.add(const Duration(milliseconds: 29900));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Waiting for you · 1s left'), findsOneWidget);
+    expect(find.text('Waiting for approval · 1s left'), findsOneWidget);
     now = start.add(const Duration(seconds: 30));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Waiting for you'), findsOneWidget);
+    expect(find.text('Waiting for approval'), findsOneWidget);
 
     // No countdown without a limit the router can be sent.
     now = start;
     for (final timeout in [Duration.zero, const Duration(days: 30)]) {
       await pump(location.copyWith(timeout: timeout));
-      expect(find.text('Waiting for you'), findsOneWidget, reason: '$timeout');
+      expect(find.text('Waiting for approval'), findsOneWidget, reason: '$timeout');
     }
 
     final signIn = AIToolCallPart(
@@ -112,7 +112,7 @@ void main() {
       timeout: const Duration(seconds: 30),
     );
     await pump(signIn);
-    expect(find.text('Waiting for you to sign in · 30s left'), findsOneWidget);
+    expect(find.text('Waiting for sign-in · 30s left'), findsOneWidget);
     await pump(signIn.copyWith(summary: 'GitHub needs you'));
     expect(find.text('GitHub needs you · 30s left'), findsOneWidget);
 

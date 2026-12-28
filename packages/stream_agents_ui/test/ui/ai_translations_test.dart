@@ -566,7 +566,7 @@ void main() {
         'copyCode',
         'thoughtFor',
         'toolCallDuration',
-        'toolWaitingForYou',
+        'toolAwaitingApproval',
         'toolSecondsLeft',
         'toolAwaitingSignIn',
         'allow',

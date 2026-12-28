@@ -617,6 +617,34 @@ final class AIToolAuthorization {
   String toString() => 'AIToolAuthorization(provider: $provider, title: $title, status: $status)';
 }
 
+/// When the router stops waiting for a tool call, for a countdown such as "25s left".
+@immutable
+final class AIToolCallDeadline {
+  /// Creates an [AIToolCallDeadline] at [date].
+  const AIToolCallDeadline(this.date);
+
+  /// When the router fails the call unless it was answered.
+  final DateTime date;
+
+  /// The whole seconds left at [now], rounded up so that the last one is 1, or `null` once none are
+  /// left.
+  int? secondsLeftAt(DateTime now) {
+    final left = date.difference(now);
+    if (left <= Duration.zero) return null;
+    return (left.inMicroseconds / Duration.microsecondsPerSecond).ceil();
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is AIToolCallDeadline && other.date == date;
+
+  @override
+  int get hashCode => date.hashCode;
+
+  @override
+  String toString() => 'AIToolCallDeadline(date: $date)';
+}
+
 /// A tool the agent called — the typed view of an `ai_tool_call` step.
 @immutable
 final class AIToolCallPart {
@@ -753,24 +781,13 @@ final class AIToolCallPart {
     return live > floor ? live : floor;
   }
 
-  /// Whether the call waits for the person to allow it or to sign in.
-  @internal
-  bool get requiresUserAction =>
-      status == AIToolCallStatus.awaitingApproval ||
-      status == AIToolCallStatus.awaitingAuthorization;
-
-  /// The whole seconds left at [now] for the person to answer a call that waits for them, rounded
-  /// up so that the last one is 1, or null once none are left or without a [timeout].
-  @internal
-  int? secondsLeftAt(DateTime now) {
+  /// When the router stops waiting for the person's answer, for a call that waits for one and whose
+  /// [startedAt] and [timeout] are known.
+  AIToolCallDeadline? get deadline {
     final (startedAt, timeout) = (this.startedAt, this.timeout);
-    if (!requiresUserAction || startedAt == null || timeout == null || timeout <= Duration.zero) {
-      return null;
-    }
-    final left = timeout - now.difference(startedAt);
-    return left > Duration.zero && left <= _longestTimeout
-        ? (left.inMicroseconds / Duration.microsecondsPerSecond).ceil()
-        : null;
+    if (!status.requiresUserAction || startedAt == null || timeout == null) return null;
+    if (timeout <= Duration.zero || timeout > _longestTimeout) return null;
+    return AIToolCallDeadline(startedAt.add(timeout));
   }
 
   // The longest timeout the router can be sent: a longer one has no time to count down.
