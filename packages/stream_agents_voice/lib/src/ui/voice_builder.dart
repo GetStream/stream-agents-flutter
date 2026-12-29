@@ -25,6 +25,7 @@ final class VoiceSnapshot {
     required this.failure,
     this.toolCalls = const [],
     this.callStartedAt,
+    this.hasWaitingInChat = false,
   });
 
   /// Captures the current state of [controller].
@@ -44,6 +45,7 @@ final class VoiceSnapshot {
     failure: controller.failure.value,
     toolCalls: controller.toolCalls.value,
     callStartedAt: controller.callStartedAt.value,
+    hasWaitingInChat: controller.hasWaitingInChat.value,
   );
 
   /// Combined voice presence (visualizer state, speaker, active skills).
@@ -91,6 +93,9 @@ final class VoiceSnapshot {
   /// When this device joined the call, or `null` while it is on none.
   final DateTime? callStartedAt;
 
+  /// Whether something waits for the person in the chat ([VoiceController.hasWaitingInChat]).
+  final bool hasWaitingInChat;
+
   /// Convenience getter for [VoicePresence.agentState].
   VoiceAgentState get agentState => presence.agentState;
 
@@ -128,7 +133,8 @@ final class VoiceSnapshot {
           other.approvalState == approvalState &&
           other.failure == failure &&
           listEquals(other.toolCalls, toolCalls) &&
-          other.callStartedAt == callStartedAt;
+          other.callStartedAt == callStartedAt &&
+          other.hasWaitingInChat == hasWaitingInChat;
 
   @override
   int get hashCode => Object.hash(
@@ -147,6 +153,7 @@ final class VoiceSnapshot {
     failure,
     Object.hashAll(toolCalls),
     callStartedAt,
+    hasWaitingInChat,
   );
 }
 
