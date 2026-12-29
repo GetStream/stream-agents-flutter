@@ -4,42 +4,21 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_core_flutter/core.dart';
 
-import 'agent_chat.dart';
-import 'brand_theme.dart';
 import 'permissions.dart';
 import 'voice_mode.dart';
 
 /// The screen of the call of a [VoiceMode], over the conversation that was open: the SDK's
 /// [VoiceView].
-class VoiceScreen extends StatefulWidget {
+class VoiceScreen extends StatelessWidget {
   const VoiceScreen({super.key, required this.mode});
 
   /// The call, which goes on once this screen is closed for the chat.
   final VoiceMode mode;
 
-  @override
-  State<VoiceScreen> createState() => _VoiceScreenState();
-}
-
-class _VoiceScreenState extends State<VoiceScreen> {
-  VoiceMode get _mode => widget.mode;
-
-  /// Shows the UI of what Juno says on the call, for as long as this screen is open.
-  ///
-  /// A host of its own: the call passes it the live turn alone, which would clear the UI of the
-  /// chat's other replies from the chat's host.
-  late final AIUIHost _ui = _mode.chat.makeUI();
-
-  @override
-  void dispose() {
-    _ui.dispose();
-    super.dispose();
-  }
-
   Widget _error(BuildContext context, AgentsException error) {
-    final isCamera = identical(error, _mode.cameraFailure);
+    final isCamera = identical(error, mode.cameraFailure);
     // The camera was allowed since.
-    if (isCamera && _mode.refused != Permission.camera) return const SizedBox.shrink();
+    if (isCamera && mode.refused != Permission.camera) return const SizedBox.shrink();
     return Column(
       children: [
         Text(
@@ -67,37 +46,31 @@ class _VoiceScreenState extends State<VoiceScreen> {
     return Scaffold(
       body: VoiceTranslationsScope(
         translations: const _JunoVoiceTranslations(),
-        child: AgentChatScope(
-          chat: _mode.chat,
-          child: BrandThemeScope(
-            child: Stack(
-              children: [
-                ListenableBuilder(
-                  listenable: _mode,
-                  builder: (context, _) => VoiceView(
-                    key: ValueKey(_mode.attempt),
-                    voice: _mode.voice,
-                    autoStart: true,
-                    showCamera: true,
-                    ui: _ui,
-                    onRequestPermission: _mode.requestMicrophone,
-                    onOpenChat: _mode.closeScreen,
-                    onHangUp: _mode.hangUp,
-                    errorBuilder: (context, error, _) => _error(context, error),
-                    controlsBuilder: switch (_mode) {
-                      VoiceMode(isLeavingScreen: true) => (_, _) => const SizedBox(height: 64),
-                      VoiceMode(refused: Permission.microphone) => (_, _) => StreamButton(
-                        onPressed: Permissions.openSettings,
-                        child: const Text('Open settings'),
-                      ),
-                      _ => null,
-                    },
+        child: Stack(
+          children: [
+            ListenableBuilder(
+              listenable: mode,
+              builder: (context, _) => VoiceView(
+                key: ValueKey(mode.attempt),
+                voice: mode.voice,
+                autoStart: true,
+                showCamera: true,
+                onRequestPermission: mode.requestMicrophone,
+                onOpenChat: mode.closeScreen,
+                onHangUp: mode.hangUp,
+                errorBuilder: (context, error, _) => _error(context, error),
+                controlsBuilder: switch (mode) {
+                  VoiceMode(isLeavingScreen: true) => (_, _) => const SizedBox(height: 64),
+                  VoiceMode(refused: Permission.microphone) => (_, _) => StreamButton(
+                    onPressed: Permissions.openSettings,
+                    child: const Text('Open settings'),
                   ),
-                ),
-                _BackToChat(mode: _mode),
-              ],
+                  _ => null,
+                },
+              ),
             ),
-          ),
+            _BackToChat(mode: mode),
+          ],
         ),
       ),
     );

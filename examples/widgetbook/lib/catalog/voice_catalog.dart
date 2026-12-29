@@ -16,6 +16,7 @@ WidgetbookFolder buildVoiceFolder() => WidgetbookFolder(
     _buildVoiceCallBarComponent(),
     _buildVoiceCallStatusComponent(),
     _buildCaptionViewComponent(),
+    _buildVoiceWaitingCaptionComponent(),
     _buildVoiceApprovalBannerComponent(),
     _buildCameraPreviewComponent(),
   ],
@@ -209,7 +210,13 @@ WidgetbookComponent _buildVoiceControlsComponent() => WidgetbookComponent(
         final showCamera = context.knobs.boolean(label: 'Show Camera Button');
         final showChat = context.knobs.boolean(label: 'Show Chat Button', initialValue: true);
         final isJoined = context.knobs.boolean(label: 'Joined', initialValue: true);
-        final config = (isMuted: isMuted, isCameraEnabled: isCameraEnabled, isJoined: isJoined);
+        final hasWaitingInChat = context.knobs.boolean(label: 'Waiting in Chat');
+        final config = (
+          isMuted: isMuted,
+          isCameraEnabled: isCameraEnabled,
+          isJoined: isJoined,
+          hasWaitingInChat: hasWaitingInChat,
+        );
 
         return WidgetbookSurface(
           child: PreviewControllerHost<VoiceController, Object>(
@@ -219,6 +226,7 @@ WidgetbookComponent _buildVoiceControlsComponent() => WidgetbookComponent(
               isStarting: !isJoined,
               isMuted: isMuted,
               isCameraEnabled: isCameraEnabled,
+              hasWaitingInChat: hasWaitingInChat,
             ),
             builder: (context, voice) => VoiceControls(
               voice: voice,
@@ -339,6 +347,19 @@ WidgetbookComponent _buildCaptionViewComponent() => WidgetbookComponent(
           ),
         );
       },
+    ),
+  ],
+);
+
+WidgetbookComponent _buildVoiceWaitingCaptionComponent() => WidgetbookComponent(
+  name: 'VoiceWaitingCaption',
+  useCases: [
+    WidgetbookUseCase(
+      name: 'Something in the Chat',
+      builder: (context) => WidgetbookSurface(
+        maxWidth: 360,
+        child: VoiceWaitingCaption(onTap: () => showPreviewAction(context, 'Line tapped')),
+      ),
     ),
   ],
 );
