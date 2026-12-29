@@ -154,6 +154,24 @@ void main() {
       expect(find.text('2 of 2'), findsOneWidget);
     });
 
+    testWidgets('a hard flick does not carry the next past its place', (tester) async {
+      await _pump(tester, _images(5));
+      final next = find.byWidgetPredicate(
+        (widget) => widget is ImageCard && widget.image.name == 'photo-1.jpg',
+      );
+      final place = _front(tester).dx;
+
+      await tester.flingFrom(_front(tester), const Offset(-140, 0), 5000);
+      var furthest = 0.0;
+      while (tester.binding.hasScheduledFrame) {
+        await tester.pump(const Duration(milliseconds: 16));
+        furthest = math.max(furthest, place - tester.getCenter(next).dx);
+      }
+
+      expect(furthest, lessThan(1));
+      expect(find.text('2 of 5'), findsOneWidget);
+    });
+
     testWidgets('a hard flick past the last only nudges it', (tester) async {
       await _pump(tester, _images(2));
       await _swipe(tester, -300);

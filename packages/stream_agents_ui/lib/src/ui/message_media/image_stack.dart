@@ -44,6 +44,10 @@ const _flickSeconds = 0.15;
 
 const _spring = SpringDescription(mass: 1, stiffness: 195, damping: 26.5);
 
+// The most speed a flick gives the spring, for each card left to go. With more, the spring carries
+// a card past its place.
+const _maxSpeed = 13.0;
+
 class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateMixin {
   // Which card is in front, in cards: between two whole numbers while one replaces the other.
   late final _position = AnimationController.unbounded(vsync: this);
@@ -93,8 +97,16 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
       _swiping = false;
       _touched = true;
     });
+    final from = _position.value;
+    final maxSpeed = _maxSpeed * (index - from).abs();
     _position.animateWith(
-      SpringSimulation(_spring, _position.value, index.toDouble(), speed, snapToEnd: true),
+      SpringSimulation(
+        _spring,
+        from,
+        index.toDouble(),
+        speed.clamp(-maxSpeed, maxSpeed),
+        snapToEnd: true,
+      ),
     );
   }
 
