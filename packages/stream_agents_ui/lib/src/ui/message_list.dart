@@ -172,9 +172,7 @@ class _MessageListState extends State<MessageList> {
   final _turnKeys = <String, GlobalKey>{};
   final _endInView = ValueNotifier<bool>(true);
   // Kept, so it doesn't rebuild with every chunk of a reply.
-  late final _scrollToEndButton = Center(
-    child: _ScrollToEndButton(onPressed: _scrollToBottomAnimated),
-  );
+  late final _scrollToEndButton = Center(child: _ScrollToEndButton(onPressed: _scrollToEnd));
 
   /// Cached built widgets for completed turns and unchanged messages so streaming tokens only
   /// rebuild the actively generating message.
@@ -199,7 +197,7 @@ class _MessageListState extends State<MessageList> {
     ctrl.messages,
     ctrl.pendingMessage,
     ctrl.status,
-    ctrl.isOpening,
+    ctrl.connection,
     ctrl.isLoadingOlderMessages,
   ]);
 
@@ -332,27 +330,30 @@ class _MessageListState extends State<MessageList> {
       ..ensureVisualUpdate();
   }
 
+  // The list estimates where it ends from the turns it has built, until the last one is among them.
+  bool get _isEndKnown => _turnKeys[_lastTurnId]?.currentContext != null;
+
   void _jumpToEnd([int attempts = 3]) {
     final generation = _scrollGeneration;
     _afterFrame(() {
       if (!_scrollController.hasClients || generation != _scrollGeneration) return;
       final position = _scrollController.position;
-      if (position.pixels != position.maxScrollExtent) {
-        position.jumpTo(position.maxScrollExtent);
-      }
-      if (attempts > 1) _jumpToEnd(attempts - 1);
+      final atEnd = position.pixels == position.maxScrollExtent;
+      if (!atEnd) position.jumpTo(position.maxScrollExtent);
+      // A jump to an estimated end can miss the real one, so it isn't counted.
+      final left = atEnd || _isEndKnown ? attempts - 1 : attempts;
+      if (left > 0) _jumpToEnd(left);
     });
   }
 
-  void _scrollToBottomAnimated() {
+  void _scrollToEnd() {
     if (!_scrollController.hasClients) return;
-    final target = _scrollController.position.maxScrollExtent;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (reduceMotion) {
-      _scrollController.jumpTo(target);
+    if (reduceMotion || !_isEndKnown) {
+      _jumpToEnd(1);
     } else {
       _scrollController.animateTo(
-        target,
+        _scrollController.position.maxScrollExtent,
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
       );
@@ -726,7 +727,7 @@ class _MessageListState extends State<MessageList> {
 
     final latestTurn = turns.last;
     final latestHasVisibleAssistant = latestTurn.replies.any((r) => replyShows(r, widget.ui));
-    final showThinking = status.isAnswering && !latestHasVisibleAssistant && widget.footer == null;
+    final showThinking = status.isBusy && !latestHasVisibleAssistant && widget.footer == null;
 
     final anchorIndex = turns.indexWhere((t) => t.id == _anchorTurnId);
     final split = anchorIndex < 0 ? 0 : anchorIndex;
@@ -811,7 +812,7 @@ class _MessageListState extends State<MessageList> {
                         isLatest: isLatest,
                         minLatestHeight: minLatestHeight,
                         showThinkingIndicator: showThinking,
-                        isAnswering: status.isAnswering,
+                        isAnswering: status.isBusy,
                         footer: isLatest ? widget.footer : null,
                       );
                     },

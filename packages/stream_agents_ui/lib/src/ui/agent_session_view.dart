@@ -271,7 +271,7 @@ class AgentSessionView extends StatelessWidget {
   // Whether the session is opening with nothing in it and nothing sent yet, so the connecting view
   // shows in the conversation's place. A question stopped while it waited keeps the composer.
   bool _isConnecting(AgentSessionController ctrl) =>
-      ctrl.isStartingSession &&
+      ctrl.connection.value is SessionConnectionConnecting &&
       ctrl.messages.value.isEmpty &&
       ctrl.pendingMessage.value == null &&
       !ctrl.hasSent &&
@@ -282,19 +282,18 @@ class AgentSessionView extends StatelessWidget {
     final canShowConnectionFailed =
         showErrorBanner &&
         !ctrl.opensWhileWriting &&
-        ctrl.failedToOpen &&
+        ctrl.connection.value is SessionConnectionFailed &&
         activeError != null &&
         ctrl.messages.value.isEmpty &&
         ctrl.pendingMessage.value == null &&
-        !ctrl.hasSent &&
-        !ctrl.isOpening.value;
+        !ctrl.hasSent;
     return canShowConnectionFailed &&
         (connectionFailedBuilder != null ||
             (errorBuilder == null &&
                 (!ctrl.canSend ||
                     !ctrl.isConnected.value ||
                     ctrl.isOffline.value ||
-                    ctrl.status.value != AIConversationStatus.error)));
+                    ctrl.status.value is! ThinkingStatusError)));
   }
 
   @override
@@ -362,7 +361,7 @@ class AgentSessionView extends StatelessWidget {
                   // to retry.
                   _SessionSelector<bool>(
                     controller: controller,
-                    select: (ctrl) => ctrl.status.value != AIConversationStatus.ready,
+                    select: (ctrl) => ctrl.status.value is! ThinkingStatusIdle,
                     builder: (context, busy, _) =>
                         busy ? conversationFooter : const SizedBox.shrink(),
                   ),
@@ -460,8 +459,8 @@ class AgentSessionView extends StatelessWidget {
               select: (ctrl) =>
                   ctrl.messages.value.isEmpty &&
                   ctrl.pendingMessage.value == null &&
-                  !ctrl.isOpening.value &&
-                  !ctrl.failedToOpen &&
+                  ctrl.connection.value is! SessionConnectionConnecting &&
+                  ctrl.connection.value is! SessionConnectionFailed &&
                   ctrl.canSend,
               builder: (context, show, _) {
                 if (!show) return const SizedBox.shrink();
@@ -680,7 +679,8 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
   // composer stays.
   void _foldOnceStarted() {
     final session = widget.controller;
-    final openFailed = session.error.value != null && !session.isOpening.value;
+    final openFailed =
+        session.error.value != null && session.connection.value is! SessionConnectionConnecting;
     if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
       _deck.collapse();
     } else if ((!session.canSend || openFailed) && _deck.isExpanded) {
@@ -726,27 +726,33 @@ class _DefaultConversationFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SessionSelector<
-      ({List<AIToolCallPart> calls, AIAgentActivity? activity, bool thinking})
+      ({List<AIToolCallPart> calls, ThinkingStatusThinking? workingStatus, bool thinking})
     >(
       controller: controller,
       equals: (a, b) =>
-          a.activity == b.activity && a.thinking == b.thinking && listEquals(a.calls, b.calls),
+          a.workingStatus == b.workingStatus &&
+          a.thinking == b.thinking &&
+          listEquals(a.calls, b.calls),
       select: (ctrl) {
         final calls = _pendingFooterToolCalls(ctrl);
-        final answering = ctrl.status.value.isAnswering;
-        final activity = answering ? ctrl.activity.value : null;
-        final shown =
-            activity?.text != null ||
-            (activity?.skills.isNotEmpty ?? false) ||
-            activity?.state == AIAgentActivityState.checkingExternalSources;
+        final status = ctrl.status.value;
+        final workingStatus = switch (status) {
+          ThinkingStatusThinking(:final label, :final skills, :final isWorking)
+              when label != null || skills.isNotEmpty || isWorking =>
+            status,
+          _ => null,
+        };
         final thinking =
-            answering && !shown && calls.isEmpty && !_latestTurnHasVisibleAssistant(ctrl);
-        return (calls: calls, activity: shown ? activity : null, thinking: thinking);
+            status.isBusy &&
+            workingStatus == null &&
+            calls.isEmpty &&
+            !_latestTurnHasVisibleAssistant(ctrl);
+        return (calls: calls, workingStatus: workingStatus, thinking: thinking);
       },
       builder: (context, state, _) {
         final hasCalls = state.calls.isNotEmpty;
         final typingText = _typingText(
-          state.activity,
+          state.workingStatus,
           thinking: state.thinking,
           translations: AITranslations.of(context),
         );
@@ -774,13 +780,13 @@ class _DefaultConversationFooter extends StatelessWidget {
   // What the typing indicator says: the agent's own words, the skills it uses, that it checks
   // sources, or that it thinks; null when it shows nothing.
   String? _typingText(
-    AIAgentActivity? activity, {
+    ThinkingStatusThinking? workingStatus, {
     required bool thinking,
     required AITranslations translations,
-  }) => switch (activity) {
-    AIAgentActivity(:final text?) => text,
-    AIAgentActivity(:final skills) when skills.isNotEmpty => translations.workingOn(skills),
-    AIAgentActivity() => translations.checkingSources,
+  }) => switch (workingStatus) {
+    ThinkingStatusThinking(:final label?) => label,
+    ThinkingStatusThinking(:final skills) when skills.isNotEmpty => translations.workingOn(skills),
+    ThinkingStatusThinking() => translations.checkingSources,
     null => thinking ? translations.thinking : null,
   };
 
