@@ -369,6 +369,38 @@ void main() {
       expect(webRtc.microphones.where((it) => !it.isStopped), hasLength(1));
     });
 
+    test('is heard again when unmuted before the SFU has answered the mute', () async {
+      await call.join(muted: false);
+      await waitUntil(() => server.muteStates.isNotEmpty);
+      final unanswered = server.signalGate = Completer();
+      addTearDown(unanswered.complete);
+      await call.setMuted(true);
+      await waitUntil(() => server.muteStates.last.muteStates.single.muted);
+
+      await call.setMuted(false);
+
+      await waitUntil(() => identical(webRtc.publisher.sent, webRtc.microphone));
+    });
+
+    test('is sent on a new session while the last one has not answered a mute', () async {
+      await call.join(muted: false);
+      await waitUntil(() => server.muteStates.isNotEmpty);
+      final unanswered = server.signalGate = Completer();
+      addTearDown(unanswered.complete);
+      await call.setMuted(true);
+      await waitUntil(() => server.muteStates.last.muteStates.single.muted);
+      server
+        ..signalGate = null
+        ..keepsSessions = false;
+      await server.sfu.drop();
+      await waitUntil(() => server.sfuJoins.length > 1);
+      final published = server.publishes.length;
+
+      await call.setMuted(false);
+
+      await waitUntil(() => server.publishes.length > published);
+    });
+
     test('is offered once at a time', () async {
       await call.join(muted: false);
       server.signalGate = Completer();

@@ -121,7 +121,10 @@ final class SfuSession {
   String? _trackId;
   String? _mid;
   sfu_models.PublishOption? _publishOption;
+
+  /// Whether the SFU was last told the microphone is muted, or null before it was told.
   bool? _announcedMuted;
+
   final _playing = <MediaStreamTrack>[];
   Timer? _publisherCheck;
   Future<void>? _makingPeers;
@@ -133,6 +136,7 @@ final class SfuSession {
   SessionLost? _lostWhileOpening;
   final _migrated = Completer<bool>();
   Future<void> _mediaWork = Future.value();
+  Future<void> _sendingMuteState = Future.value();
   var _closed = false;
 
   static const _joinResponseTimeout = Duration(seconds: 5);
@@ -151,9 +155,6 @@ final class SfuSession {
 
   /// Whether the microphone is published, muted or not.
   bool get isPublishing => _sender != null;
-
-  /// Whether the SFU was last told the microphone is muted, or null before it was told.
-  bool? get announcedMuted => _announcedMuted;
 
   /// Whether media got through at least once.
   bool get hasConnected => [?_publisher, ?_subscriber].any((peer) => peer.hasConnected);
@@ -546,18 +547,30 @@ final class SfuSession {
     return null;
   }
 
-  /// Tells the SFU, which tells everybody else, whether the microphone is muted. It matters both
-  /// ways: an SFU that takes it for muted forwards it to nobody.
-  Future<void> sendMuteState({required bool muted}) async {
-    await _signal.updateMuteStates(
-      sfu.UpdateMuteStatesRequest(
-        sessionId: sessionId,
-        muteStates: [
-          sfu.TrackMuteState(trackType: sfu_models.TrackType.TRACK_TYPE_AUDIO, muted: muted),
-        ],
-      ),
-    );
-    _announcedMuted = muted;
+  /// Tells the SFU, which tells everybody else, whether the microphone is muted, once it is
+  /// published. It matters both ways: an SFU that takes it for muted forwards it to nobody.
+  ///
+  /// One request at a time, always with what [isMuted] says by then. With [again], also when the SFU
+  /// was told the same before.
+  Future<void> sendMuteState(bool Function() isMuted, {bool again = false}) {
+    final sending = _sendingMuteState.then((_) async {
+      final muted = isMuted();
+      if (_closed || !isPublishing || (!again && _announcedMuted == muted)) {
+        return;
+      }
+      await _signal.updateMuteStates(
+        sfu.UpdateMuteStatesRequest(
+          sessionId: sessionId,
+          muteStates: [
+            sfu.TrackMuteState(trackType: sfu_models.TrackType.TRACK_TYPE_AUDIO, muted: muted),
+          ],
+        ),
+      );
+      _announcedMuted = muted;
+    });
+    // The next one is sent also after one that failed, which the caller hears of.
+    _sendingMuteState = sending.onError<Object>((_, _) {});
+    return sending;
   }
 
   // Subscribing.

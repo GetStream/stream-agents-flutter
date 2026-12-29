@@ -439,11 +439,12 @@ final class SfuCall implements VoiceCall {
           );
           return;
         }
-        if (session.isPublishing && (again || session.announcedMuted != _muted)) {
-          await session
-              .sendMuteState(muted: _muted)
-              .onError<Object>(_log('the SFU was not told of the mute'));
-        }
+        // Not awaited, so the microphone never waits for the SFU's answer.
+        unawaited(
+          session
+              .sendMuteState(() => _muted, again: again)
+              .onError<Object>(_log('the SFU was not told of the mute')),
+        );
       });
 
   /// Sends the microphone on [session], unless it is muted: it is off then.
