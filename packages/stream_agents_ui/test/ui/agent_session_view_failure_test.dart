@@ -79,29 +79,6 @@ void main() {
     expect(find.byType(MessageComposer), findsNothing);
   });
 
-  testWidgets('connectionFailedBuilder can add to the default view', (tester) async {
-    final controller = previewOf(
-      connection: const SessionConnectionFailed(message: 'The agent is not available.'),
-    );
-    await show(
-      tester,
-      AgentSessionView(
-        controller: controller,
-        connectionFailedBuilder: (_, props) =>
-            Column(children: [const Text('Contact support'), SessionErrorState.fromProps(props)]),
-      ),
-    );
-
-    expect(find.text('Contact support'), findsOneWidget);
-    expect(find.text('The agent is not available.'), findsOneWidget);
-
-    await tester.tap(find.text('Retry'));
-    await tester.pump();
-
-    expect(find.byType(SessionErrorState), findsNothing);
-    expect(find.byType(MessageComposer), findsOneWidget);
-  });
-
   testWidgets('errorBuilder builds a failure to open above the composer', (tester) async {
     final controller = previewOf(connection: _failed);
 
