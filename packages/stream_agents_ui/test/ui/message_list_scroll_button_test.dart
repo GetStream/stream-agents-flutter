@@ -32,7 +32,7 @@ void main() {
       router = await FakeTestRouter.start();
       agents = StreamAgents(url: router.url, customerId: 'acme')
         ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
-      controller = AgentSessionController(agents: agents);
+      controller = AgentSessionController.create(createSession: agents.chat);
       await controller.open();
 
       await controller.createResponse('Hello');
