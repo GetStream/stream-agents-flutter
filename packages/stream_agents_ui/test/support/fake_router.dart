@@ -19,20 +19,40 @@ final class FakeTestRouter {
   final arrived = <String>[];
   final createdBodies = <Map<String, Object?>>[];
   final asked = <Map<String, Object?>>[];
+
+  /// The body of each query of the conversation's channel.
   final queried = <Map<String, Object?>>[];
-  final deletedIds = <String>[];
+
   final sockets = <FakeTestSocket>[];
   final commands = <Map<String, Object?>>[];
   final _firstSocket = Completer<FakeTestSocket>();
 
   var _nextSessionNumber = 1;
   bool failGet = false;
-  List<String> page = const [];
 
   /// The Stream Chat channel each session's conversation is kept in, or empty for none.
   String conversationId = '';
+
+  /// The ids of the messages each query of that channel answers with (`FakeChat`).
+  List<String> page = const [];
+
+  /// Whether the agent wrote the messages of [page].
+  bool pageFromAgent = false;
+
+  /// Whether queries of the channel fail.
+  bool failQuery = false;
   Completer<void>? socketGate;
   bool refuseSockets = false;
+
+  /// The status `POST …/responses` fails with, as the router refuses a question, or `null`.
+  int? failResponses;
+
+  /// Holds each channel query's answer, after its request arrives, until it completes.
+  Completer<void>? queryGate;
+
+  /// Holds each `POST …/responses` answer, after the question is recorded in [asked], until it
+  /// completes. Completing it with an error refuses the question.
+  Completer<void>? responseGate;
 
   Uri get url => Uri.parse('http://127.0.0.1:${_server.port}');
 
@@ -90,28 +110,6 @@ final class FakeTestRouter {
     }
 
     final segments = request.uri.pathSegments;
-    if (path.endsWith('/query') && segments.length >= 3) {
-      if (body != null) queried.add(body);
-      final type = segments[segments.length - 3];
-      final id = segments[segments.length - 2];
-      await _writeJson(request, {
-        'channel': {'id': id, 'type': type, 'cid': '$type:$id'},
-        'messages': [
-          for (final message in page)
-            {
-              'id': message,
-              'text': message,
-              'type': 'regular',
-              'user': {'id': 'a1'},
-              'created_at': '2026-09-24T15:54:56Z',
-            },
-        ],
-        'members': <Object?>[],
-        'duration': '1ms',
-      });
-      return;
-    }
-
     if (segments.length >= 4 &&
         segments[0] == 'v1' &&
         segments[1] == 'agents' &&
@@ -128,14 +126,25 @@ final class FakeTestRouter {
       }
 
       if (segments.length == 4 && method == 'DELETE') {
-        deletedIds.add(id);
         request.response.statusCode = 204;
         await request.response.close();
         return;
       }
 
       if (segments.length == 5 && segments[4] == 'responses' && method == 'POST') {
+        if (failResponses case final status?) {
+          await _writeError(request, status, 'the agent could not take the question');
+          return;
+        }
         if (body != null) asked.add(body);
+        if (responseGate case final gate?) {
+          try {
+            await gate.future;
+          } on Object {
+            await _writeError(request, 500, 'the agent could not take the question');
+            return;
+          }
+        }
         await _writeJson(request, {
           'id': 'r-${asked.length}',
           'session_id': id,

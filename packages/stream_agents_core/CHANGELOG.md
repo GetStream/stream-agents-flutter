@@ -5,6 +5,9 @@
 - `AgentTool` parameters now use typed `ToolParam` maps (`ToolParam.string`, `.integer`, `.number`,
   `.boolean`, `.list`, `.object`, and `.raw`), replacing `AgentTool.strings(...)` and raw schema
   maps; `ToolParam` marks parameters required by default.
+- `ToolHandler` takes `ToolArguments`, which is a `Map<String, Object?>`, and returns a
+  `FutureOr<String>`.
+- `AgentTool.withPictures` is no longer `const`.
 - `ToolApproval` now takes `title` as a positional parameter (`const ToolApproval('...')`).
 - `StreamAgents.chat`, `StreamAgents.voice`, `Agent.chat`, `Agent.voice`, and `Sessions.create`
   now take named `{List<AgentTool> tools, SessionOptions options}` parameters instead of a single
@@ -18,7 +21,8 @@
   opened in the device's zone, once `StreamAgentsFlutter.ensureInitialized()` has run. Pass
   `timezone: ''` to send none.
 - A reply whose tools are still running stays `Responding` until the agent continues it.
-- A model failure (`error` in `llm`) or voice stopping ends the open reply.
+- A model failure (`error` in `llm`) ends the open reply, and voice stopping ends one that waits for
+  the agent to continue it.
 - `Conversation.failure` clears only on a new question or reply.
 - `AgentSession.isOnCall` follows voice started or stopped on another device.
 
