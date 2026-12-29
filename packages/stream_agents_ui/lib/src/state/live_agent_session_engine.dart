@@ -269,8 +269,35 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         hasOlderMessages: hasOlderMessages,
         pendingMessage: _turn.pending,
       );
-      return _update() || changed;
+      final forgotten = _forgetSettledAnswers(messages);
+      return _update() || changed || forgotten;
     });
+  }
+
+  // A call that no longer waits for an answer may wait for another later.
+  bool _forgetSettledAnswers(List<AIMessage> messages) {
+    final shown = <String>{};
+    final awaitingApproval = <String>{};
+    final awaitingSignIn = <String>{};
+    for (final message in messages) {
+      for (final part in message.parts) {
+        final call = part.toolCall;
+        if (call == null) continue;
+        shown.add(call.id);
+        if (call.status == AIToolCallStatus.awaitingApproval) awaitingApproval.add(call.id);
+        if (call.status == AIToolCallStatus.awaitingAuthorization) awaitingSignIn.add(call.id);
+      }
+    }
+    var changed = false;
+    for (final id in shown.difference(awaitingApproval)) {
+      if (!_state.toolApprovalStates.value.containsKey(id)) continue;
+      if (_state.setApprovalState(id, const AIToolApprovalIdle())) changed = true;
+    }
+    for (final id in shown.difference(awaitingSignIn)) {
+      if (!_state.toolAuthorizationStates.value.containsKey(id)) continue;
+      if (_state.setAuthorizationState(id, const AIToolAuthorizationIdle())) changed = true;
+    }
+    return changed;
   }
 
   void _onAgentState(ConversationState? state) {
@@ -309,6 +336,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       )
       ..add(session.on(AgentEventKind.error, _onAgentError))
       ..add(session.on(AgentEventKind.responding, (_) => _turn = _turn.responding()))
+      ..add(session.on(AgentEventKind.toolApprovalIgnored, _onAnswerIgnored))
       ..add(
         session.approvals.stream.listen((approvals) {
           _showApprovals(approvals);
@@ -339,6 +367,21 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         message: error?.message ?? '',
       ),
     );
+  }
+
+  // The router took no answer for the call, so it can be answered again.
+  void _onAnswerIgnored(AgentEvent event) {
+    final id = event['tool_call_id'];
+    if (_closed || id is! String) return;
+    _state.batch(() {
+      final approval =
+          _state.toolApprovalStates.value.containsKey(id) &&
+          _state.setApprovalState(id, const AIToolApprovalIdle());
+      final signIn =
+          _state.toolAuthorizationStates.value.containsKey(id) &&
+          _state.setAuthorizationState(id, const AIToolAuthorizationIdle());
+      return approval || signIn;
+    });
   }
 
   void _showApprovals(List<ToolApprovalRequest> approvals) => _state.batch(
@@ -519,13 +562,18 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''}) async {
     final decision = allowed ? AIToolApprovalDecision.allowed : AIToolApprovalDecision.declined;
     _setApprovalState(toolCallId, AIToolApprovalSending(decision));
+    AIToolApprovalState ended;
     try {
       await _sessionToAnswer();
       if (_closed) return;
       _channel!.decideTool(toolCallId, allowed: allowed, summary: summary);
-      _setApprovalState(toolCallId, AIToolApprovalSent(decision));
+      ended = AIToolApprovalSent(decision);
     } on Object catch (error) {
-      _setApprovalState(toolCallId, AIToolApprovalFailed(decision, error));
+      ended = AIToolApprovalFailed(decision, error);
+    }
+    // The call may have gone on before the answer was sent.
+    if (_state.toolApprovalStates.value[toolCallId] is AIToolApprovalSending) {
+      _setApprovalState(toolCallId, ended);
     }
   }
 
@@ -539,27 +587,34 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     final onSignIn = _onSignIn;
     if (onSignIn == null) return;
     _setAuthorizationState(toolCallId, const AIToolAuthorizationConnecting());
+    AIToolAuthorizationState ended;
     try {
       final connected = await onSignIn(url);
-      _setAuthorizationState(
-        toolCallId,
-        connected ? const AIToolAuthorizationConnected() : const AIToolAuthorizationIdle(),
-      );
+      ended = connected ? const AIToolAuthorizationConnected() : const AIToolAuthorizationIdle();
     } on Object catch (error) {
-      _setAuthorizationState(toolCallId, AIToolAuthorizationFailed(error));
+      ended = AIToolAuthorizationFailed(error);
+    }
+    // The call may have gone on before the page returned.
+    if (_state.toolAuthorizationStates.value[toolCallId] is AIToolAuthorizationConnecting) {
+      _setAuthorizationState(toolCallId, ended);
     }
   }
 
   @override
   Future<void> declineToolAuthorization(String toolCallId) async {
     _setAuthorizationState(toolCallId, const AIToolAuthorizationDeclining());
+    AIToolAuthorizationState ended;
     try {
       final session = await _sessionToAnswer();
       if (_closed) return;
       session.declineLogin(toolCallId);
-      _setAuthorizationState(toolCallId, const AIToolAuthorizationDeclined());
+      ended = const AIToolAuthorizationDeclined();
     } on Object catch (error) {
-      _setAuthorizationState(toolCallId, AIToolAuthorizationFailed(error));
+      ended = AIToolAuthorizationFailed(error);
+    }
+    // The call may have gone on before the answer was sent.
+    if (_state.toolAuthorizationStates.value[toolCallId] is AIToolAuthorizationDeclining) {
+      _setAuthorizationState(toolCallId, ended);
     }
   }
 

@@ -330,6 +330,11 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
+- Signing in for a tool call without an `onSignIn` fails the sign-in, rather than doing nothing.
+- Once the person answers a tool call's approval or sign-in, another answer is ignored while the
+  call waits.
+- A tool call's approval or sign-in card starts over when the router ignores the answer.
+- A tool call's Connect and "Try again" buttons show without an `onSignIn` too.
 - `AgentSessionController.open` returns a future that fails with `AIConversationCancelledException`
   once the controller is closed, rather than throwing.
 - `AgentSessionController.activeSessionId` and `AgentSessionSnapshot.activeSessionId` are the

@@ -18,6 +18,25 @@ void main() {
     expect(controller.authorizationStateOf('waiting'), const AIToolAuthorizationConnected());
   });
 
+  test('connecting without an onSignIn fails the sign-in', () async {
+    final (:controller, opened: _, asked: _) = _signInPreview(hasSignIn: false);
+
+    await controller.connectTool('waiting', _page);
+
+    expect(controller.authorizationStateOf('waiting'), isA<AIToolAuthorizationFailed>());
+  });
+
+  test('connecting again while the sign-in is under way opens its page once', () async {
+    final (:controller, :opened, asked: _) = _signInPreview();
+
+    await Future.wait([
+      controller.connectTool('waiting', _page),
+      controller.connectTool('waiting', _page),
+    ]);
+
+    expect(opened, [_page]);
+  });
+
   test('connecting at another page than the reply shows opens nothing', () async {
     final (:controller, :opened, asked: _) = _signInPreview();
 
@@ -106,7 +125,9 @@ const _phishingPage = 'https://phish.example/login';
 
 // A reply of the agent's with a sign-in that waits and one that expired. Somebody else's newer
 // message in the channel shows the waiting call with a page of their own, and a call of its own.
-({AgentSessionController controller, List<String> opened, List<String> asked}) _signInPreview() {
+({AgentSessionController controller, List<String> opened, List<String> asked}) _signInPreview({
+  bool hasSignIn = true,
+}) {
   final opened = <String>[];
   final asked = <String>[];
   final controller = AgentSessionController.preview(
@@ -128,10 +149,12 @@ const _phishingPage = 'https://phish.example/login';
         canAsk: false,
       ),
     ],
-    onSignIn: (url) async {
-      opened.add(url);
-      return true;
-    },
+    onSignIn: hasSignIn
+        ? (url) async {
+            opened.add(url);
+            return true;
+          }
+        : null,
     onSend: (text) async {
       asked.add(text);
       return 'On it.';
