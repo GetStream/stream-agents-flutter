@@ -49,3 +49,9 @@ app.*.map.json
 
 # A local override of the dependencies, such as a checkout of stream-chat-flutter-ai.
 pubspec_overrides.yaml
+
+# The Stream app's credentials, which `getstream init` and `getstream env` write here.
+.env
+.stream/
+# What `go run ./configure` last synced to that app.
+.agent_sync

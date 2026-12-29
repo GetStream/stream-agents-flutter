@@ -73,17 +73,33 @@ The five published packages (`stream_agents_core`, `stream_agents_ui`, `stream_a
 `stream_agents_openui` and `stream_agents_voice`) release together, at one version. The two
 conformance packages are tests only and never published.
 
-A package that isn't on pub.dev yet is published by hand first, at the release's version, and gets
-automated publishing turned on, before the release is tagged: `release_publish` publishes through
-OIDC, which pub.dev allows only for a package set up for it, and skips a version already published.
-
 1. Open a pull request titled `chore(repo): release vX.Y.Z` that raises `version` in all five
-   `pubspec.yaml` files (and the constraints in the root `pubspec.yaml`'s `melos` section), and
-   moves each package's `## Upcoming` changelog entries under a `## X.Y.Z` heading.
-2. Once it is merged, `release_tag` tags the merge commit `vX.Y.Z`.
-3. The tag starts `release_publish`, which checks that every package is at that version, waits for
-   approval in the `pub.dev` environment, publishes the packages to pub.dev in dependency order
-   and creates the GitHub release.
+   `pubspec.yaml` files, raises every `^` constraint on the packages to `^X.Y.Z` (in the root
+   `pubspec.yaml`'s `melos` section, the packages and the A2UI and OpenUI galleries), runs
+   `melos bootstrap`, which writes the version into `stream_agents_core`'s
+   `lib/src/version.dart`, updates the examples' `pubspec.lock`, and moves each package's
+   `## Upcoming` changelog entries under a `## X.Y.Z` heading. The `/release-pr X.Y.Z` skill in
+   `.claude/skills` does all of this and opens the pull request. Squash-merge it: `release_tag`
+   reads the version from the commit at the tip of `main`.
+2. Once it is merged, `release_tag` tags the squashed commit `vX.Y.Z`.
+3. The tag starts `release_publish`, which waits for approval in the `pub.dev` environment, checks
+   that every package is at that version, publishes the packages to pub.dev in dependency
+   order, skipping a version already there, and creates the GitHub release, with each package's
+   CycloneDX SBOM attached when writing them succeeds.
+
+`release_publish` publishes through OIDC, which pub.dev allows only for a package that is already
+on pub.dev and has automated publishing turned on, from `GetStream/stream-agents-flutter` with the
+tag pattern `v{{version}}`, the `pub.dev` environment required, and publishing from
+`workflow_dispatch` events turned on, for the run started by hand below. A package's first release
+therefore fails in that run, while the other packages still publish. Publish each such package by
+hand from the tag with `flutter pub publish`, move it to the `getstream.io` publisher, turn on
+automated publishing, and re-run the failed job to create the release. Past GitHub's re-run window,
+start `release_publish` by hand on the tag (`gh workflow run release_publish.yml --ref vX.Y.Z`):
+the `pub.dev` environment deploys only `v*` tags.
+
+A package that fails to publish doesn't stop the packages after it, not even the ones that depend on
+it. If `stream_agents_core` or `stream_agents_ui` fails, fix it and re-run at once: the packages
+that depend on it are already live, needing a version that isn't.
 
 ### Files from GetStream/Agents
 

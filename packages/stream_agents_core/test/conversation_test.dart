@@ -139,7 +139,8 @@ void main() {
       final codedFail = const Conversation().apply(
         frame(
           '{"type":"error","context":"llm","code":"invalid_image",'
-          '"error_type":"invalid_request","doc_url":"",'
+          '"error_type":"invalid_request",'
+          '"doc_url":"https://getstream.io/agents/docs/api/errors/#invalid_image",'
           '"error":"unreadable"}',
         ),
       );
@@ -148,6 +149,7 @@ void main() {
         ReportedException(
           code: 'invalid_image',
           type: 'invalid_request',
+          docUrl: 'https://getstream.io/agents/docs/api/errors/#invalid_image',
           context: 'llm',
           message: 'unreadable',
         ),
@@ -196,6 +198,14 @@ void main() {
             .failure,
         ReportedException(context: 'tts', message: 'the voice is unknown'),
       );
+    });
+
+    test('failures that name different docs pages are not equal', () {
+      const page = 'https://getstream.io/agents/docs/api/errors/#invalid_image';
+      const code = 'invalid_image';
+
+      expect(const AgentError(code: code, docUrl: page), isNot(const AgentError(code: code)));
+      expect(ReportedException(code: code, docUrl: page), isNot(ReportedException(code: code)));
     });
 
     test('handles turn completion, pending work, interruption, and prompt-injection refusals', () {

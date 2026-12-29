@@ -165,12 +165,16 @@ void main() {
         router.latestSocket.send({
           'type': 'error',
           'code': 'rate_limited',
+          'error_type': 'rate_limited',
+          'doc_url': 'https://getstream.io/agents/docs/api/errors/#rate_limited',
           'context': 'llm',
           'error': 'model overloaded',
         });
         await waitUntil(() => controller.failure.value is ReportedException);
         final reported = controller.failure.value! as ReportedException;
         expect(reported.code, 'rate_limited');
+        expect(reported.type, 'rate_limited');
+        expect(reported.docUrl, 'https://getstream.io/agents/docs/api/errors/#rate_limited');
         expect(reported.context, 'llm');
         expect(reported.message, 'model overloaded');
 

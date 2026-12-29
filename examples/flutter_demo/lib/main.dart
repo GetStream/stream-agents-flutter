@@ -122,7 +122,7 @@ class _HomePageState extends State<HomePage> {
             icon: Icons.lock_outline_rounded,
             title: 'No Stream key yet',
             message:
-                "Run with --dart-define=STREAM_API_KEY=<the router's STREAM_API_KEY>.",
+                "Run with --dart-define=STREAM_API_KEY=<your Stream app's API key>.",
           ),
         ),
       );
