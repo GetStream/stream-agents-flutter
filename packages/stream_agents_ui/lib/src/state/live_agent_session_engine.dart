@@ -96,6 +96,13 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     _connect().ignore();
   }
 
+  // Leaves replacing a session that stopped to [retry], as another may be a new conversation.
+  Future<AgentSession> _sessionToAsk() => switch ((_connection, _openedSession)) {
+    (SessionConnectionFailed(:final cause), final session?) when _isOver(session) =>
+      throw (session.failure.value ?? cause)!,
+    _ => open(),
+  };
+
   // Never makes a session, as another one didn't ask for the answer.
   Future<AgentSession> _sessionToAnswer() {
     final session = _current;
@@ -373,7 +380,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
     final stops = _stops;
     try {
-      final session = _usableSession ?? await open();
+      final session = _usableSession ?? await _sessionToAsk();
       _checkNotStopped(stops, question);
 
       final encoded = await Photos.trySources(question.attachments);
@@ -458,8 +465,9 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     final unsent = _turn.unsent;
     final stopped = _connection is SessionConnectionReady && _current?.failure.value != null;
     if (_connection is SessionConnectionFailed || stopped) {
-      // Sending the question that waited opens the session by itself.
-      if (stopped || unsent == null) {
+      final opened = _openedSession;
+      // Sending the question that waited opens the session by itself, but replaces none.
+      if (unsent == null || (opened != null && _isOver(opened))) {
         try {
           await _connect();
         } on Object {
