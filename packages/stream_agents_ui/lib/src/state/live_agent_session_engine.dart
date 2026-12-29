@@ -139,7 +139,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       }
       // Followed until the new channel opens, so the tool calls it shows can still be answered.
       final earlier = _channel;
-      if (!identical(earlier?.session, session)) earlier?.disconnect();
+      if (!identical(earlier?.session, session)) {
+        earlier?.disconnect();
+        _setChannel(null);
+      }
       _showOpening();
 
       if (_closed) throw const AIConversationCancelledException();
@@ -164,7 +167,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         throw const AIConversationCancelledException();
       }
 
-      _channel = channel;
+      _setChannel(channel);
 
       if (watching != null) await watching;
 
@@ -196,6 +199,12 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       _show();
       rethrow;
     }
+  }
+
+  // Older messages the earlier channel still loads are not this one's.
+  void _setChannel(AIChannelSync? channel) {
+    _channel = channel;
+    _state.update(isLoadingOlderMessages: false);
   }
 
   static SessionConnectionFailed _failed(AgentsException failure) => SessionConnectionFailed(
@@ -488,14 +497,16 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     final channel = _channel;
     if (channel == null) return;
     _state.batch(() => _state.update(isLoadingOlderMessages: true));
+    AgentsException? failure;
     try {
       await channel.loadOlderMessages();
-      _turn = _turn.loadOlderSucceeded();
     } on Object catch (error) {
-      if (!_closed) _turn = _turn.loadOlderFailed(reportingFailure(error));
-    } finally {
-      _state.batch(() => _state.update(isLoadingOlderMessages: false));
+      failure = reportingFailure(error);
     }
+    // Closed, or another channel replaced this one meanwhile.
+    if (!identical(channel, _channel)) return;
+    _turn = failure == null ? _turn.loadOlderSucceeded() : _turn.loadOlderFailed(failure);
+    _state.update(isLoadingOlderMessages: false);
   }
 
   @override
@@ -560,7 +571,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     _channel = null;
     _turnValue = _turn.closed();
     _state.batch(() {
-      _state.update(session: null, pendingMessage: _turn.pending);
+      _state.update(session: null, pendingMessage: _turn.pending, isLoadingOlderMessages: false);
       _update();
       return true;
     });
