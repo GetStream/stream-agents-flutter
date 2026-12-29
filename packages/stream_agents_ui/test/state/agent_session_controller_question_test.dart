@@ -146,7 +146,7 @@ void main() {
   });
 }
 
-const _thinkHarder = ChatOption(id: 'think_harder', text: 'Think harder', reasoningEffort: 'high');
+const _thinkHarder = ChatOption(id: 'think_harder', title: 'Think harder', reasoningEffort: 'high');
 
 const _pickSeat = AIUIAction(
   messageId: 'm1',

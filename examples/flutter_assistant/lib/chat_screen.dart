@@ -75,7 +75,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   static final _thinkHarder = ChatOption(
     id: 'think_harder',
-    text: 'Think harder',
+    title: 'Think harder',
     description: 'More time to reason before answering',
     // Core has no thinking glyph; its bolt reads as "more effort".
     icon: StreamIcons().bolt,

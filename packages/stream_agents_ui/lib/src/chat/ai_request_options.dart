@@ -116,17 +116,28 @@ final class ChatOption {
   /// Creates a [ChatOption].
   const ChatOption({
     required this.id,
-    required this.text,
+    String? title,
+    String? shortTitle,
     this.description,
     this.icon,
     this.reasoningEffort,
-  });
+    @Deprecated('Use title instead.') String? text,
+  }) : assert(title != null || text != null, 'title is required'),
+       title = title ?? text ?? '',
+       shortTitle = shortTitle ?? title ?? text ?? '';
 
   /// Stable option identifier inspected by request builders (e.g. `'think_harder'`).
   final String id;
 
-  /// Short label shown on the chip and picker row.
-  final String text;
+  /// The name shown in the attach menu.
+  final String title;
+
+  /// The name shown on the chip of the selected option. Defaults to [title].
+  final String shortTitle;
+
+  /// The name shown in the attach menu.
+  @Deprecated('Use title instead.')
+  String get text => title;
 
   /// Optional subtitle explaining what the option does.
   final String? description;
@@ -142,16 +153,17 @@ final class ChatOption {
       identical(this, other) ||
       other is ChatOption &&
           other.id == id &&
-          other.text == text &&
+          other.title == title &&
+          other.shortTitle == shortTitle &&
           other.description == description &&
           other.icon == icon &&
           other.reasoningEffort == reasoningEffort;
 
   @override
-  int get hashCode => Object.hash(id, text, description, icon, reasoningEffort);
+  int get hashCode => Object.hash(id, title, shortTitle, description, icon, reasoningEffort);
 
   @override
-  String toString() => 'ChatOption(id: $id, text: $text)';
+  String toString() => 'ChatOption(id: $id, title: $title)';
 }
 
 /// Context passed to `AgentSessionController`'s `requestBuilder` when sending a prompt.

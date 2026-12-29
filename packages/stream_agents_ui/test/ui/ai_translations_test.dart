@@ -441,7 +441,7 @@ void main() {
       final withOptions = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
         composer: MessageComposerController(
-          chatOptions: const [ChatOption(id: 'think_harder', text: 'Think harder')],
+          chatOptions: const [ChatOption(id: 'think_harder', title: 'Think harder')],
         ),
       );
       addTearDown(withOptions.dispose);

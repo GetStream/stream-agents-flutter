@@ -188,7 +188,7 @@ void main() {
 
       // MessageComposer supports chatOptions, onPickAttachments, dictation, and attachment chips.
       final composer = MessageComposerController(
-        chatOptions: const [ChatOption(id: 'think', text: 'Think harder')],
+        chatOptions: const [ChatOption(id: 'think', title: 'Think harder')],
       );
       final session = AgentSessionController.preview(
         composer: composer,
