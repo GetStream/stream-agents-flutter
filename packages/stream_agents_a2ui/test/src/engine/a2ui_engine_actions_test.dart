@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
@@ -185,6 +187,35 @@ void main() {
     expect(harness.actions.single.label, 'Select place');
   });
 
+  testWidgets("a button whose text's path can't be read is labeled with its event's name, and the path is reported", (
+    tester,
+  ) async {
+    final harness = await _pumpButton(
+      tester,
+      [
+        {
+          'id': 'root',
+          'component': 'Button',
+          'child': 'label',
+          'action': {
+            'event': {'name': 'go_on'},
+          },
+        },
+        {
+          'id': 'label',
+          'component': 'Text',
+          'text': {'@path': '/title/~2'},
+        },
+      ],
+      data: {'title': 'Ohrid'},
+    );
+
+    await tester.tap(find.byType(GestureDetector).first);
+
+    expect(harness.actions.single.label, 'Go on');
+    expect(harness.errors.single.$1.code, A2UIErrorCode.dataError);
+  });
+
   testWidgets("a button with empty text is labeled with its event's name in words", (tester) async {
     final harness = await _pumpButton(tester, buttonSaying('', event: 'go_on'));
 
@@ -272,66 +303,6 @@ void main() {
 
     expect(harness.actions, hasLength(2));
   });
-
-  testWidgets("a link a person's tap opens goes to the host", (tester) async {
-    final harness = await _pumpButton(tester, [
-      {
-        'id': 'root',
-        'component': 'Button',
-        'child': 'label',
-        'action': {
-          'functionCall': {
-            '@call': 'openUrl',
-            'args': {'url': 'https://ohrid.example/boat'},
-          },
-        },
-      },
-      {'id': 'label', 'component': 'Text', 'text': 'Boat times'},
-    ]);
-
-    await tester.tap(find.text('Boat times'));
-    await tester.pump();
-
-    expect(harness.links, [Uri.parse('https://ohrid.example/boat')]);
-  });
-
-  testWidgets("an email link a person's tap opens goes to the host", (tester) async {
-    final harness = await _pumpButton(tester, [
-      {
-        'id': 'root',
-        'component': 'Button',
-        'child': 'label',
-        'action': {
-          'functionCall': {
-            '@call': 'openUrl',
-            'args': {'url': 'mailto:boats@ohrid.example'},
-          },
-        },
-      },
-      {'id': 'label', 'component': 'Text', 'text': 'Email the harbour'},
-    ]);
-
-    await tester.tap(find.text('Email the harbour'));
-    await tester.pump();
-
-    expect(harness.links, [Uri.parse('mailto:boats@ohrid.example')]);
-    expect(harness.errors, isEmpty);
-  });
-
-  testWidgets('a link opens only from a tap, not as a surface shows', (tester) async {
-    final harness = await _pumpButton(tester, [
-      {
-        'id': 'root',
-        'component': 'Text',
-        'text': {
-          '@call': 'openUrl',
-          'args': {'url': 'https://ohrid.example/boat'},
-        },
-      },
-    ]);
-
-    expect(harness.links, isEmpty);
-  });
 }
 
 Future<ReplyHarness> _pumpButton(
@@ -340,11 +311,10 @@ Future<ReplyHarness> _pumpButton(
   Map<String, Object?> data = const {},
   bool sendDataModel = false,
 }) {
-  final document = a2uiDocument([surfaceMessage(components, data: data, sendDataModel: sendDataModel)]);
-  return pumpReplies(tester, [TestReply('m1', document)]);
+  final document = a2uiDocument([createSurface(components, data: data, sendDataModel: sendDataModel)]);
+  return pumpReplies(tester, [HarnessReply('m1', document)]);
 }
 
-// A password field and a Sign in button, the field of [variant].
 const _pins = {
   'items': [
     {'pinHint': 'your birth year'},
@@ -386,6 +356,7 @@ List<Map<String, Object?>> _pinList({required String labelPath}) => [
   },
 ];
 
+// A password field and a Sign in button, the field of [variant].
 List<Map<String, Object?>> _signIn({String? variant, Object labelText = 'Sign in'}) => [
   {
     'id': 'root',

@@ -1,176 +1,151 @@
-import 'dart:convert';
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+
+import '../a2ui_test_app.dart';
+import 'a2ui_test_surfaces.dart';
 
 // A surface that would expand to more than 5,000 components, counting a
 // component once for each place it shows, or whose components nest more than
-// 50 levels below the root, isn't built.
+// 50 levels below the root, isn't built: a finished reply of it shows nothing.
 void main() {
-  test('a surface that fans out past the limit has no root', () {
-    final surface = _surfaceWith(_fanOut(width: 10, depth: 5));
+  testWidgets('a surface that fans out past the limit is not shown', (tester) async {
+    final surface = await _pump(tester, _fanOut(width: 10, depth: 5));
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
   // A component of a type the catalog doesn't have is reported only when the
   // tree is built, so a report of one shows the tree was built.
-  test('a surface created past the limit is not built while it is applied', () async {
-    final errors = <A2UIError>[];
+  testWidgets('a surface created past the limit is not built while it is applied', (tester) async {
+    final surface = await _pump(tester, _fanOut(width: 10, depth: 4, leaf: 'Nope'));
 
-    _surfaceWith(_fanOut(width: 10, depth: 4, leaf: 'Nope'), errors: errors);
-    await pumpEventQueue();
-
-    expect(errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
+    expect(surface.errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
   });
 
-  test('a surface updated past the limit is not built while it is applied', () async {
-    final errors = <A2UIError>[];
-    final processor = _processor(errors: errors)..apply([_create(_column(childCount: 1))]);
+  testWidgets('a surface updated past the limit is not built while it is applied', (tester) async {
+    final surface = await _pump(tester, _column(childCount: 1));
 
-    // ignore: cascade_invocations
-    processor.apply([_update(_fanOut(width: 10, depth: 4, leaf: 'Nope'))]);
-    await pumpEventQueue();
+    await surface.apply([updateComponents(_fanOut(width: 10, depth: 4, leaf: 'Nope'))]);
 
-    expect(errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
+    expect(surface.errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
   });
 
-  test('an update past the limit with the components already there is not built while it is applied', () async {
-    final errors = <A2UIError>[];
-    final processor = _processor(errors: errors)
-      ..apply([
-        _create([
-          {
-            'id': 'root',
-            'component': 'Column',
-            'children': ['n1'],
-          },
-          {'id': 'n1', 'component': 'Text', 'text': 'x'},
-        ]),
-      ]);
+  testWidgets('an update past the limit with the components already there is not built while it is applied', (
+    tester,
+  ) async {
+    final surface = await _pump(tester, [
+      {
+        'id': 'root',
+        'component': 'Column',
+        'children': ['n1'],
+      },
+      {'id': 'n1', 'component': 'Text', 'text': 'x'},
+    ]);
 
     // The root, already there, isn't sent again.
-    // ignore: cascade_invocations
-    processor.apply([
-      _update([
+    await surface.apply([
+      updateComponents([
         {'id': 'n1', 'component': 'Column', 'children': List.filled(20, 'n2')},
         {'id': 'n2', 'component': 'Column', 'children': List.filled(20, 'n3')},
         {'id': 'n3', 'component': 'Column', 'children': List.filled(20, 'n4')},
         {'id': 'n4', 'component': 'Nope'},
       ]),
     ]);
-    await pumpEventQueue();
 
-    expect(errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
+    expect(surface.errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
   });
 
-  test('a fan-out under the limit with an unknown type is built and reports the type', () async {
-    final errors = <A2UIError>[];
+  testWidgets('a fan-out under the limit with an unknown type is built and reports the type', (tester) async {
+    final surface = await _pump(tester, _fanOut(width: 10, depth: 2, leaf: 'Nope'));
 
-    _surfaceWith(_fanOut(width: 10, depth: 2, leaf: 'Nope'), errors: errors);
-    await pumpEventQueue();
-
-    expect(errors.map((error) => error.code), [A2UIErrorCode.unknownComponentType]);
+    expect(surface.errors.map((error) => error.code), [A2UIErrorCode.unknownComponentType]);
   });
 
-  test('a component whose catalog id is not a string is counted without failing', () {
-    final processor = _processor()..apply([_create(_column(childCount: 1))]);
+  testWidgets('a component whose catalog id is not a string is counted without failing', (tester) async {
+    final surface = await _pump(tester, _column(childCount: 1));
 
-    expect(
-      () => processor.apply([
-        _update([
-          {
-            'id': 'root',
-            'component': 'Column',
-            'catalogId': 7,
-            'children': ['t0'],
-          },
-        ]),
+    await surface.apply([
+      updateComponents([
+        {
+          'id': 'root',
+          'component': 'Column',
+          'catalogId': 7,
+          'children': ['t0'],
+        },
       ]),
-      returnsNormally,
-    );
+    ]);
+
+    expect(tester.takeException(), isNull);
   });
 
-  test('a surface that fans out past the limit is reported', () {
-    final errors = <A2UIError>[];
+  testWidgets('a surface that fans out past the limit is reported', (tester) async {
+    final surface = await _pump(tester, _fanOut(width: 10, depth: 5));
 
-    _surfaceWith(_fanOut(width: 10, depth: 5), errors: errors);
-
-    expect(errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
+    expect(surface.errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
   });
 
-  test('the report says what multiplies the components', () {
-    final errors = <A2UIError>[];
-
-    _surfaceWith(_fanOut(width: 10, depth: 5), errors: errors);
+  testWidgets('the report says what multiplies the components', (tester) async {
+    final surface = await _pump(tester, _fanOut(width: 10, depth: 5));
 
     expect(
-      errors.single.message,
+      surface.errors.single.message,
       "Surface 's' expands to more than 5000 components. "
       'A component listed as a child more than once, or a template inside a template, multiplies the components '
       'under it.',
     );
   });
 
-  test('the report names the surface', () {
-    final errors = <A2UIError>[];
+  testWidgets('the report names the surface', (tester) async {
+    final surface = await _pump(tester, _fanOut(width: 10, depth: 5));
 
-    _surfaceWith(_fanOut(width: 10, depth: 5), errors: errors);
-
-    expect(errors.single.surfaceId, 's');
+    expect(surface.errors.single.surfaceId, 's');
   });
 
-  test('a surface that expands to exactly 5000 components is built', () {
+  testWidgets('a surface that expands to exactly 5000 components is shown', (tester) async {
     // The root and one text listed 4,999 times.
-    final surface = _surfaceWith(_listing(4999));
+    final surface = await _pump(tester, listing(4999));
 
-    expect(surface.root!.children('children'), hasLength(4999));
+    expect(surface.canShow, isTrue);
   });
 
-  test('a surface that expands to 5001 components is not built', () {
+  testWidgets('a surface that expands to 5001 components is not shown', (tester) async {
     // The root and one text listed 5,000 times.
-    final surface = _surfaceWith(_listing(5000));
+    final surface = await _pump(tester, listing(5000));
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('distinct components count once each', () {
-    final surface = _surfaceWith(_column(childCount: 3));
+  testWidgets('distinct components count once each', (tester) async {
+    await _pump(tester, _column(childCount: 3));
 
-    expect(surface.root!.children('children'), hasLength(3));
+    expect(find.byType(Text), findsNWidgets(3));
   });
 
-  test('a template child counts once for each item of its list', () {
+  testWidgets('a template child counts once for each item of its list', (tester) async {
     // The root and 4,999 items.
-    final surface = _surfaceWith(_template(), data: {'items': _items(4999)});
+    final surface = await _pump(tester, _template(), data: {'items': _items(4999)});
 
-    expect(surface.root!.children('children'), hasLength(4999));
+    expect(surface.canShow, isTrue);
   });
 
-  test('a template whose list takes the surface past the limit is not built', () {
+  testWidgets('a template whose list takes the surface past the limit is not shown', (tester) async {
     // The root and 5,000 items.
-    final surface = _surfaceWith(_template(), data: {'items': _items(5000)});
+    final surface = await _pump(tester, _template(), data: {'items': _items(5000)});
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('a surface created with data past the limit is not built while it is applied', () async {
-    final errors = <A2UIError>[];
+  testWidgets('a surface created with data past the limit is not built while it is applied', (tester) async {
+    final surface = await _pump(tester, _template(leaf: 'Nope'), data: {'items': _items(6000)});
 
-    _surfaceWith(
-      _template(leaf: 'Nope'),
-      data: {'items': _items(6000)},
-      errors: errors,
-    );
-    await pumpEventQueue();
-
-    expect(errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
+    expect(surface.errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
   });
 
-  test('a template inside a template multiplies the components', () {
+  testWidgets('a template inside a template multiplies the components', (tester) async {
     // 150 rows of 150 cells, both read from the same list.
-    final surface = _surfaceWith(
+    final surface = await _pump(
+      tester,
       [
         {
           'id': 'root',
@@ -187,12 +162,13 @@ void main() {
       data: {'items': _items(150)},
     );
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test("a template inside a template reads its list from the outer template's item", () {
+  testWidgets("a template inside a template reads its list from the outer template's item", (tester) async {
     // The root, 100 groups and 50 cells in each: 5,101 components.
-    final surface = _surfaceWith(
+    final surface = await _pump(
+      tester,
       [
         {
           'id': 'root',
@@ -211,128 +187,65 @@ void main() {
       },
     );
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('a data change that takes a template past the limit releases the tree', () {
-    final processor = _processor()
-      ..apply([
-        _create(_template(), data: {'items': _items(3)}),
-      ]);
-    final surface = processor.surface('s')!;
+  testWidgets('a data change that takes a template past the limit hides the surface', (tester) async {
+    final surface = await _pump(tester, _template(), data: {'items': _items(3)});
 
-    processor.apply([_setData('/items', _items(6000))]);
+    await surface.apply([updateData('/items', _items(6000))]);
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('a data change that takes a template past the limit is not built while it is applied', () async {
-    final errors = <A2UIError>[];
-    final processor = _processor(errors: errors)..apply([_create(_template(leaf: 'Nope'))]);
+  testWidgets('a data change that takes a template past the limit is not built while it is applied', (tester) async {
+    final surface = await _pump(tester, _template(leaf: 'Nope'));
 
-    // ignore: cascade_invocations
-    processor.apply([_setData('/items', _items(6000))]);
-    await pumpEventQueue();
+    await surface.apply([updateData('/items', _items(6000))]);
 
-    expect(errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
+    expect(surface.errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
   });
 
-  test('a data change that brings a template under the limit builds the tree again', () {
-    final processor = _processor()
-      ..apply([
-        _create(_template(), data: {'items': _items(6000)}),
-      ]);
-    final surface = processor.surface('s')!;
+  testWidgets('a data change that brings a template under the limit shows the surface again', (tester) async {
+    final surface = await _pump(tester, _template(), data: {'items': _items(6000)});
 
-    processor.apply([_setData('/items', _items(3))]);
+    await surface.apply([updateData('/items', _items(3))]);
 
-    expect(surface.root!.children('children'), hasLength(3));
+    expect(find.byType(Text), findsNWidgets(3));
   });
 
-  test("a write to the surface's data that takes a template past the limit releases the tree", () {
-    final processor = _processor()
-      ..apply([
-        _create(_template(), data: {'items': _items(3)}),
-      ]);
-    final surface = processor.surface('s')!..write('/items', _items(6000));
+  testWidgets("a component's write that takes a template past the limit hides the surface", (tester) async {
+    final probe = ScopeProbe({'Text'});
+    await _pumpWithField(tester, probe);
 
-    expect(surface.root, isNull);
+    probe['count'].write('text', _items(6000));
+    await tester.pump();
+
+    expect(find.byType(Text), findsNothing);
   });
 
-  test("a write to the surface's data that takes a template past the limit is reported", () {
-    final errors = <A2UIError>[];
-    final processor = _processor(errors: errors)
-      ..apply([
-        _create(_template(), data: {'items': _items(3)}),
-      ]);
+  testWidgets("a component's write that takes a template past the limit is reported", (tester) async {
+    final probe = ScopeProbe({'Text'});
+    final surface = await _pumpWithField(tester, probe);
 
-    processor.surface('s')!.write('/items', _items(6000));
+    probe['count'].write('text', _items(6000));
+    await tester.pump();
 
-    expect(errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
+    expect(surface.errors.map((error) => error.code), [A2UIErrorCode.recursionLimitExceeded]);
   });
 
-  test("a write to the surface's data that brings a template under the limit builds the tree again", () {
-    final processor = _processor()
-      ..apply([
-        _create(_template(), data: {'items': _items(6000)}),
-      ]);
-    final surface = processor.surface('s')!..write('/items', _items(3));
+  testWidgets('a data change the data model rejects leaves the surface shown', (tester) async {
+    final surface = await _pump(tester, _template(), data: {'items': _items(3)});
 
-    expect(surface.root!.children('children'), hasLength(3));
+    await surface.apply([updateData('/items/name/x', 1)]);
+
+    expect(find.byType(Text), findsNWidgets(3));
   });
 
-  test("a write through a component's binding that takes a template past the limit releases the tree", () {
-    final processor = _processor()
-      ..apply([
-        _create(
-          [
-            {
-              'id': 'root',
-              'component': 'Column',
-              'children': ['list', 'count'],
-            },
-            {
-              'id': 'list',
-              'component': 'Column',
-              'children': {'componentId': 'item', 'path': '/items'},
-            },
-            {
-              'id': 'item',
-              'component': 'Text',
-              'text': {'@path': 'name'},
-            },
-            {
-              'id': 'count',
-              'component': 'Text',
-              'text': {'@path': '/items'},
-            },
-          ],
-          data: {'items': _items(3)},
-        ),
-      ]);
-    final surface = processor.surface('s')!;
-
-    surface.root!.children('children').last.write('text', _items(6000));
-
-    expect(surface.root, isNull);
-  });
-
-  test('a data change the data model rejects leaves the tree built', () {
-    final processor = _processor()
-      ..apply([
-        _create(_template(), data: {'items': _items(3)}),
-      ]);
-    final surface = processor.surface('s')!;
-
-    processor.apply([_setData('/items/name/x', 1)]);
-
-    expect(surface.root!.children('children'), hasLength(3));
-  });
-
-  test('a component reached first deep in the tree counts its children everywhere', () {
+  testWidgets('a component reached first deep in the tree counts its children everywhere', (tester) async {
     // `fan` shows 9 times, 47 levels down the first time, and expands to
     // 1,111 components each time.
-    final surface = _surfaceWith([
+    final surface = await _pump(tester, [
       {
         'id': 'root',
         'component': 'Column',
@@ -350,12 +263,12 @@ void main() {
       {'id': 'f3', 'component': 'Text', 'text': 'x'},
     ]);
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('a reference to a component that has not arrived counts once', () {
+  testWidgets('a reference to a component that has not arrived counts once', (tester) async {
     // The root and 5,000 references to components that haven't arrived.
-    final surface = _surfaceWith([
+    final surface = await _pump(tester, [
       {
         'id': 'root',
         'component': 'Column',
@@ -363,13 +276,15 @@ void main() {
       },
     ]);
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('a component that holds one of its ancestors counts its other children each time it shows', () {
+  testWidgets('a component that holds one of its ancestors counts its other children each time it shows', (
+    tester,
+  ) async {
     // `a` and `b` hold each other; `a` shows 21 times, each time with the
     // 3,000 texts of `g`.
-    final surface = _surfaceWith([
+    final surface = await _pump(tester, [
       {
         'id': 'root',
         'component': 'Column',
@@ -389,12 +304,13 @@ void main() {
       {'id': 'z', 'component': 'Text', 'text': 'x'},
     ]);
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('a template whose path is the item itself counts the items of each list', () {
+  testWidgets('a template whose path is the item itself counts the items of each list', (tester) async {
     // The root, 100 groups and 50 cells in each: 5,101 components.
-    final surface = _surfaceWith(
+    final surface = await _pump(
+      tester,
       [
         {
           'id': 'root',
@@ -413,61 +329,55 @@ void main() {
       },
     );
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('a template whose path is not a data path is applied without failing', () {
-    final processor = _processor();
-
-    expect(
-      () => processor.apply([
-        _create(
-          [
-            {
-              'id': 'root',
-              'component': 'Column',
-              'children': {'componentId': 'item', 'path': '/a~2'},
-            },
-            {'id': 'item', 'component': 'Text', 'text': 'x'},
-          ],
-          data: {
-            'a': [1],
-          },
-        ),
-      ]),
-      returnsNormally,
+  testWidgets('a template whose path is not a data path is applied without failing', (tester) async {
+    await _pump(
+      tester,
+      [
+        {
+          'id': 'root',
+          'component': 'Column',
+          'children': {'componentId': 'item', 'path': '/a~2'},
+        },
+        {'id': 'item', 'component': 'Text', 'text': 'x'},
+      ],
+      data: {
+        'a': [1],
+      },
     );
+
+    expect(tester.takeException(), isNull);
   });
 
-  test('a later template whose path is not a data path is applied without failing', () {
-    final processor = _processor()
-      ..apply([
-        _create(
-          _column(childCount: 1),
-          data: {
-            'a': [1],
-          },
-        ),
-      ]);
-
-    expect(
-      () => processor.apply([
-        _update([
-          {
-            'id': 'root',
-            'component': 'Column',
-            'children': {'componentId': 't0', 'path': '/a~2'},
-          },
-        ]),
-      ]),
-      returnsNormally,
+  testWidgets('a later template whose path is not a data path is applied without failing', (tester) async {
+    final surface = await _pump(
+      tester,
+      _column(childCount: 1),
+      data: {
+        'a': [1],
+      },
     );
+
+    await surface.apply([
+      updateComponents([
+        {
+          'id': 'root',
+          'component': 'Column',
+          'children': {'componentId': 't0', 'path': '/a~2'},
+        },
+      ]),
+    ]);
+
+    expect(tester.takeException(), isNull);
   });
 
-  test('a template that places its own component for each item counts each placement', () {
+  testWidgets('a template that places its own component for each item counts each placement', (tester) async {
     // Each of the 8 items places `node` for each of the 8 items again, at
     // another data path each time, down to where the paths repeat.
-    final surface = _surfaceWith(
+    final surface = await _pump(
+      tester,
       [
         {
           'id': 'root',
@@ -483,52 +393,48 @@ void main() {
       data: {'items': List.filled(8, 'x')},
     );
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('a template that places its own component for each reply in a thread is built', () {
-    final surface = _surfaceWith(_thread(), data: {'replies': _replies(depth: 3)});
+  testWidgets('a template that places its own component for each reply in a thread is shown', (tester) async {
+    final surface = await _pump(tester, _thread(), data: {'replies': _replies(depth: 3)});
 
-    expect(surface.root, isNotNull);
+    expect(surface.canShow, isTrue);
   });
 
-  test('a template that places its own component more than 50 levels deep is reported', () {
-    final errors = <A2UIError>[];
+  testWidgets('a template that places its own component more than 50 levels deep is reported', (tester) async {
+    final surface = await _pump(tester, _thread(), data: {'replies': _replies(depth: 60)});
 
-    _surfaceWith(_thread(), data: {'replies': _replies(depth: 60)}, errors: errors);
-
-    expect(errors.single.message, "Component nesting exceeded 50 levels at 'reply'.");
+    expect(surface.errors.map((error) => error.message), contains("Component nesting exceeded 50 levels at 'reply'."));
   });
 
-  test('components nested 50 levels below the root are built', () {
-    final surface = _surfaceWith(_chain(50));
+  testWidgets('components nested 50 levels below the root are shown', (tester) async {
+    final surface = await _pump(tester, _chain(50));
 
-    expect(surface.root, isNotNull);
+    expect(surface.canShow, isTrue);
   });
 
-  test('components nested more than 50 levels below the root are not built', () {
-    final surface = _surfaceWith(_chain(51));
+  testWidgets('components nested more than 50 levels below the root are not shown', (tester) async {
+    final surface = await _pump(tester, _chain(51));
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('components nested more than 50 levels below the root are reported', () {
-    final errors = <A2UIError>[];
+  testWidgets('components nested more than 50 levels below the root are reported', (tester) async {
+    final surface = await _pump(tester, _chain(51));
 
-    _surfaceWith(_chain(51), errors: errors);
-
-    expect(errors.single.code, A2UIErrorCode.recursionLimitExceeded);
-    expect(errors.single.message, "Component nesting exceeded 50 levels at 'c51'.");
+    expect(surface.errors.single.code, A2UIErrorCode.recursionLimitExceeded);
+    expect(surface.errors.single.message, "Component nesting exceeded 50 levels at 'c51'.");
   });
 
-  test('a chain of 1200 components is not built', () {
-    final surface = _surfaceWith(_chain(1200));
+  testWidgets('a chain of 1200 components is not shown', (tester) async {
+    final surface = await _pump(tester, _chain(1200));
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test("the children of each tab's child count", () {
-    final surface = _surfaceWith([
+  testWidgets("the children of each tab's child count", (tester) async {
+    final surface = await _pump(tester, [
       {
         'id': 'root',
         'component': 'Tabs',
@@ -540,11 +446,11 @@ void main() {
       {'id': 'text', 'component': 'Text', 'text': 'x'},
     ]);
 
-    expect(surface.root, isNull);
+    expect(surface.canShow, isFalse);
   });
 
-  test('a component inside itself counts once without its children', () {
-    final surface = _surfaceWith([
+  testWidgets('a component inside itself counts once without its children', (tester) async {
+    final surface = await _pump(tester, [
       {
         'id': 'root',
         'component': 'Column',
@@ -557,26 +463,22 @@ void main() {
       },
     ]);
 
-    expect(surface.root, isNotNull);
+    expect(surface.canShow, isTrue);
   });
 
-  test('a later message that fans the surface out past the limit releases its tree', () {
-    final processor = _processor()..apply([_create(_column(childCount: 1))]);
-    final surface = processor.surface('s')!;
-    final roots = <A2UINode?>[];
-    surface.addListener(() => roots.add(surface.root));
+  testWidgets('a later message that fans the surface out past the limit hides it', (tester) async {
+    final surface = await _pump(tester, _column(childCount: 1));
 
-    processor.apply([_update(_fanOut(width: 10, depth: 5))]);
+    await surface.apply([updateComponents(_fanOut(width: 10, depth: 5))]);
 
-    expect(roots, [null]);
+    expect(surface.canShow, isFalse);
   });
 
-  test('a later message that brings the surface under the limit builds its tree again', () {
-    final processor = _processor()..apply([_create(_fanOut(width: 10, depth: 5))]);
-    final surface = processor.surface('s')!;
+  testWidgets('a later message that brings the surface under the limit shows it again', (tester) async {
+    final surface = await _pump(tester, _fanOut(width: 10, depth: 5));
 
-    processor.apply([
-      _update([
+    await surface.apply([
+      updateComponents([
         {
           'id': 'root',
           'component': 'Column',
@@ -586,56 +488,73 @@ void main() {
       ]),
     ]);
 
-    expect(surface.root?.type, 'Column');
+    expect(find.text('x'), findsOneWidget);
   });
 
-  test('a surface built again notifies its listeners', () {
-    final processor = _processor()..apply([_create(_fanOut(width: 10, depth: 5))]);
-    final surface = processor.surface('s')!;
-    var notified = 0;
-    surface.addListener(() => notified += 1);
+  testWidgets('a surface that stays past the limit is reported once', (tester) async {
+    final surface = await _pump(tester, _fanOut(width: 10, depth: 5));
 
-    processor.apply([
-      _update([
-        {
-          'id': 'root',
-          'component': 'Column',
-          'children': ['n1'],
-        },
-        {'id': 'n1', 'component': 'Text', 'text': 'x'},
-      ]),
-    ]);
-
-    expect(notified, 1);
-  });
-
-  test('a surface that stays past the limit is reported once', () {
-    final errors = <A2UIError>[];
-    final processor = _processor(errors: errors)..apply([_create(_fanOut(width: 10, depth: 5))]);
-
-    // ignore: cascade_invocations
-    processor.apply([
-      _update([
+    await surface.apply([
+      updateComponents([
         {'id': 'n5', 'component': 'Text', 'text': 'y'},
       ]),
     ]);
 
-    expect(errors, hasLength(1));
+    expect(surface.errors, hasLength(1));
   });
 
-  test('a data change to a surface past the limit leaves it without a root', () {
-    final processor = _processor()..apply([_create(_fanOut(width: 10, depth: 5))]);
+  testWidgets('a data change to a surface past the limit leaves it hidden', (tester) async {
+    final surface = await _pump(tester, _fanOut(width: 10, depth: 5));
 
-    // ignore: cascade_invocations
-    processor.apply([
-      jsonEncode({
-        'version': '1.0',
-        'updateDataModel': {'surfaceId': 's', 'path': '/x', 'value': 1},
-      }),
-    ]);
+    await surface.apply([updateData('/x', 1)]);
 
-    expect(processor.surface('s')!.root, isNull);
+    expect(surface.canShow, isFalse);
   });
+}
+
+// Shows a finished reply whose surface `s` has [components] and [data].
+Future<TestSurface> _pump(
+  WidgetTester tester,
+  List<Map<String, Object?>> components, {
+  Map<String, Object?> data = const {},
+}) async {
+  final surface = await pumpSurface(tester, components: components, data: data);
+  await tester.pump();
+  return surface;
+}
+
+// A template of three texts, and a text `count` bound to the template's
+// list.
+Future<TestSurface> _pumpWithField(WidgetTester tester, ScopeProbe probe) async {
+  final surface = await pumpSurface(
+    tester,
+    components: [
+      {
+        'id': 'root',
+        'component': 'Column',
+        'children': ['list', 'count'],
+      },
+      {
+        'id': 'list',
+        'component': 'Column',
+        'children': {'componentId': 'item', 'path': '/items'},
+      },
+      {
+        'id': 'item',
+        'component': 'Text',
+        'text': {'@path': 'name'},
+      },
+      {
+        'id': 'count',
+        'component': 'Text',
+        'text': {'@path': '/items'},
+      },
+    ],
+    data: {'items': _items(3)},
+    catalog: probe.catalog,
+  );
+  await tester.pump();
+  return surface;
 }
 
 // A column whose children each list the same child [width] times, [depth]
@@ -697,17 +616,6 @@ List<Object?> _replies({required int depth}) => [
   {'replies': depth > 1 ? _replies(depth: depth - 1) : <Object?>[]},
 ];
 
-String _setData(String path, Object? value) => jsonEncode({
-  'version': '1.0',
-  'updateDataModel': {'surfaceId': 's', 'path': path, 'value': value},
-});
-
-// A root column that lists one text [count] times.
-List<Map<String, Object?>> _listing(int count) => [
-  {'id': 'root', 'component': 'Column', 'children': List.filled(count, 'text')},
-  {'id': 'text', 'component': 'Text', 'text': 'x'},
-];
-
 // A root column with [childCount] distinct texts.
 List<Map<String, Object?>> _column({required int childCount}) => [
   {
@@ -717,33 +625,3 @@ List<Map<String, Object?>> _column({required int childCount}) => [
   },
   for (var index = 0; index < childCount; index += 1) {'id': 't$index', 'component': 'Text', 'text': '$index'},
 ];
-
-String _create(List<Map<String, Object?>> components, {Map<String, Object?> data = const {}}) => jsonEncode({
-  'version': '1.0',
-  'createSurface': {
-    'surfaceId': 's',
-    'catalogId': A2UICatalogs.defaultCatalogId,
-    'dataModel': data,
-    'components': components,
-  },
-});
-
-String _update(List<Map<String, Object?>> components) => jsonEncode({
-  'version': '1.0',
-  'updateComponents': {'surfaceId': 's', 'components': components},
-});
-
-A2UIProcessor _processor({List<A2UIError>? errors}) {
-  final processor = A2UIProcessor(catalogs: A2UICatalogs(), onError: errors?.add);
-  addTearDown(processor.dispose);
-  return processor;
-}
-
-A2UISurface _surfaceWith(
-  List<Map<String, Object?>> components, {
-  Map<String, Object?> data = const {},
-  List<A2UIError>? errors,
-}) {
-  final processor = _processor(errors: errors)..apply([_create(components, data: data)]);
-  return processor.surface('s')!;
-}

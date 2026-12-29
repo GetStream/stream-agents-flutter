@@ -41,9 +41,12 @@ void main() {
     for (final hidden in [
       AgentSessionController.preview(
         messages: _conversation(),
-        status: AIConversationStatus.streaming,
+        status: const ThinkingStatusStreaming(),
       ),
-      AgentSessionController.preview(messages: _conversation(), isOpening: true),
+      AgentSessionController.preview(
+        messages: _conversation(),
+        connection: const SessionConnectionConnecting(),
+      ),
       AgentSessionController.preview(messages: _conversation(second: '  ')),
       AgentSessionController.preview(
         messages: _conversation(

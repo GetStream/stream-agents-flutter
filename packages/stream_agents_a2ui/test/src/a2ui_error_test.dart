@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
 void main() {
   test('two errors with the same fields are equal', () {

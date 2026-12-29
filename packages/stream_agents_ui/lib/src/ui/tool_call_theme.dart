@@ -45,6 +45,8 @@ class ToolCallThemeData with _$ToolCallThemeData {
     this.accentColor,
     this.successColor,
     this.failureColor,
+    this.elevation,
+    this.shadowColor,
   });
 
   /// What a call is doing, such as "Checking your location". Laid over `captionDefault` in
@@ -62,6 +64,14 @@ class ToolCallThemeData with _$ToolCallThemeData {
 
   /// The mark and outcome of a call that failed. Defaults to `accentError`.
   final Color? failureColor;
+
+  /// How far the calls' surface is raised over the conversation. Defaults to
+  /// `StreamElevation.level1`.
+  final double? elevation;
+
+  /// The color of the shadow the calls' surface casts at [elevation]. Defaults to
+  /// `StreamColorScheme.shadowColor`.
+  final Color? shadowColor;
 
   /// Linearly interpolates between two tool call themes.
   static ToolCallThemeData? lerp(ToolCallThemeData? a, ToolCallThemeData? b, double t) =>

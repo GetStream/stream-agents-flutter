@@ -2,6 +2,12 @@
 
 💥 Breaking
 
+- `AgentSessionController.status` and `AgentSessionSnapshot.status` are a `ThinkingStatus`, and
+  `AgentSessionController.preview` takes one as `status`, rather than an `AIConversationStatus`:
+  `ready` is `ThinkingStatusIdle`, `submitted` is `ThinkingStatusThinking`, `streaming` is
+  `ThinkingStatusStreaming`, `error` is `ThinkingStatusError`, and `isAnswering` is `isBusy`.
+  Older messages that failed to load are a `ThinkingStatusError` until the next question, where
+  the status stayed `ready` before.
 - `stream_agents_ui` no longer depends on `stream_chat`; it reads the conversation's channel
   itself. An app that also uses Stream Chat adds `stream_chat` on its own.
 - `agents.useChat(client)` is removed. `session.chat()` and `session.shownToolCall(...)` are
@@ -101,6 +107,7 @@ Row(
   ]);
   ```
 - `MessageComposer`'s `padding` is 16 on every side, after the Agent SDK design. It was `EdgeInsets.fromLTRB(12, 8, 12, 12)`: pass that to keep the old spacing.
+- Updated the default `padding` of `MessageList` and `AgentSessionView` from `EdgeInsets.fromLTRB(16, 12, 16, 16)` to `EdgeInsets.all(16)`.
 - `AITypingIndicatorView.text`, `OfflineBanner.retryLabel` and `SessionErrorState.retryLabel` are
   nullable and default to the translations.
 - `AIAgentActivity.text` is no longer set to "Working on …": `AIAgentActivity.skills` names the
@@ -247,11 +254,15 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `SuggestionCardDeck`, suggestions for a new conversation as `SuggestionCard`s: a folded stack under a header, centred in the room above the composer, which a tap or a finger opens into a scrolling list of full cards, each with the words of its body named by `highlight` underlined with dots, and a button. Tapping an open card or its button picks it and hands it to `onSelect` at once; the card moves to the top without its button, and the header and the other cards fade, until the deck closes. Pulling the open list down past its top folds it back. An optional `ExpansibleController` opens and closes it from outside, and `isComposing` blurs the cards other than a picked one away while the person writes. `AITranslations.showSuggestions` labels the folded stack for screen readers.
 - `AgentSessionView.suggestionCards`: before the first message, a `SuggestionCardDeck` in the conversation's place, under the empty state, in place of the `suggestions` chips. It shows while a message can be sent. Picking a card puts its prompt in the session's composer, to send as it is or change first, and focuses the default composer; closing the deck takes the prompt and the focus back unless the prompt was changed. The cards hide while the composer holds something, or while the default composer has focus with a keyboard on screen. An optional `suggestionCardsController` opens and closes the deck from outside, such as from a close button in the top bar.
 - `FloatingComposer`, which floats a composer over a screen of your own built around `MessageList`, as `AgentSessionView` does. A `MessageComposer` in it fades what scrolls beneath it into the page under its field: `backgroundApp`, or the color of a `ComposerFadeColor` above it for a page of another color. Anything else that floats with it paints its own background.
-- Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`), `messageAttachmentsTheme` (`MessageAttachmentsTheme`) and `attachMenuTheme` (`AttachMenuTheme`), the menu the composer's `+` button opens, whose items' icons, titles and descriptions resolve by state, such as disabled, along with their highlight while pressed or hovered and the chosen chat option's check. Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, icons and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
+- Component themes on `AITheme`, each with a widget that overrides it for the widgets below it: `composerTheme` (`ComposerTheme`), `conversationTheme` (`ConversationTheme`), `codeBlockTheme` (`CodeBlockTheme`), `reasoningTheme` (`ReasoningTheme`), `suggestionsTheme` (`SuggestionsTheme`), `toolCallTheme` (`ToolCallTheme`), `toolApprovalTheme` (`ToolApprovalTheme`), `messageAttachmentsTheme` (`MessageAttachmentsTheme`) and `attachMenuTheme` (`AttachMenuTheme`), the menu the composer's `+` button opens, whose items' icons, titles and descriptions resolve by state, such as disabled, along with their highlight while pressed or hovered and the chosen chat option's check. Besides the fields that moved from `AITheme`, they set the composer's text, placeholder, icons and chat-option chip; the agent's links, tables, reply actions, spinners and scroll-to-end button; the reasoning's title, text and footnote; the tool calls' and approval cards' text and colors; the elevation and shadow color of the composer, its menu, the tool calls and the approval cards; and the photos and files in a sent message. An accent or send color of the app's own gets a black or white foreground, whichever reads on it.
 - `AgentSessionController.create`, which opens the session a `createSession` function makes, and calls it again on retry after it threw or returned a session that has stopped, which fails the open. With `startsImmediately: false` the session opens once the person writes, asks something or starts voice.
 - `AgentSessionController.fromSession`, which follows a session that is already open, failing to open if it has stopped, and detaches it on `close` and `dispose` unless `closeOnDispose` is `true`.
+- `AgentSessionController.connection`, a `SessionConnectionState`: `SessionConnectionIdle` until a session that opens on demand is needed, `SessionConnectionConnecting` while it opens, `SessionConnectionReady` once its conversation shows and its socket is open, and `SessionConnectionFailed`, with the failure's `message`, `cause` and `isOffline`, when it could not open. A socket that drops or stops after that leaves it ready: `isReconnecting` and `error` say so. A failure to open that `clearError` dismisses (`canClearError`) goes back to idle. `AgentSessionSnapshot.connection` and the `connection` parameter of `AgentSessionController.preview` carry it too.
 - `AgentSessionController.createResponse`, `interrupt` and `connectTool(toolCallId, url)`, the names for asking the agent, stopping its reply and signing in for a connector's tool call. `createResponse` takes what `send` took, `uiAction` included. `connectTool` opens the page only while the call waits for the sign-in.
 - `AgentSessionController.retryToolAuthorization`, which opens a connector's sign-in page again while its call still waits for it, and once the sign-in expired or failed asks the agent to start a new one, with a question sent as the person's, such as "Please try connecting Gmail again." It asks nothing while an earlier one is on its way or the agent answers, so a second tap doesn't ask twice.
+- `ThinkingStatus`, what the agent is doing about the latest question: `ThinkingStatusIdle`,
+  `ThinkingStatusThinking` (with `label`, `skills`, `isWorking`), `ThinkingStatusStreaming` or
+  `ThinkingStatusError` (with `message`, `cause`, `canRetry`).
 
 🔄 Changed
 
@@ -280,6 +291,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - The person's messages follow the Agent SDK design: the brand's tint (`brand.shade100`, with text in `shade900`), 20 corners with a square bottom-end one, and `bodyDefault` text. The agent's replies are `bodyDefault`, with links in `textLink`.
 - The agent's reply follows the Agent SDK design. Its headings come in three sizes, where they used to run from 22 down to 13: the first level is `headingMd`, the second `headingSm`, the size of the reply's text, and the others `headingXs`, a step smaller than the text. Its paragraphs, headings, lists, code and tables are 12 apart (`spacing.sm`), with no space between the items of a list, and its bullets are `•`, `◦` and then `⁃` by depth, the item's text 24 in. The parts of a reply, such as its reasoning, tool calls and answer, are 16 apart (`spacing.md`), and the buttons under it 8.
 - `AIReplyActionsView` follows the Agent SDK design: small, secondary, ghost `StreamButton`s, 32 circles with 20 icons, 8 apart in a 48 row with 4 above and below. Their icons are the foreground of a secondary ghost button, `textPrimary` unless the app's `StreamButtonTheme` sets it, rather than `textTertiary`; `ConversationThemeData.messageActionColor` overrides it. The row starts 6 before its leading edge, the button's inset around its icon, so the first icon lines up with the reply's text.
+- Updated the spacing between turns from 20 to 24, and between the messages of a turn from 12 to 16.
+- `MessageList` keeps its top padding above a new question taller than the list, and above the oldest message once older ones load.
+- `MessageList` leaves no space for a `footer` that shows nothing.
 - The spinners are `textSecondary`.
 - The button that scrolls to the end of the conversation is a bordered circle centred on the composer's top edge, rather than a Material floating action button at the right.
 - The photos and files in a sent message take 16 corners, and files sit on a `backgroundElevation1` card with a `borderDefault` edge and a `captionEmphasis` name.
@@ -312,6 +326,12 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AIReplyActionsView` shows regenerate before the thumbs, and "Copied" for 1.5 seconds.
 - `StreamAgentsFlutter.ensureInitialized()` registers the device's IANA zone, read with
   `flutter_timezone`, so sessions are opened in it unless the app names another.
+- Deprecated `AgentSessionController.isOpening`, `AgentSessionSnapshot.isOpening` and the `isOpening` parameter of `AgentSessionController.preview`. Use `connection`.
+- An `onSessionStarted` that throws is reported to `FlutterError.onError`, and the session still opens and the question is still sent, where it used to fail them.
+- Deprecated `AgentSessionController.activity`, `AgentSessionSnapshot.activity`, the `activity`
+  parameter of `AgentSessionController.preview`, and `AIConversationStatus`. Use `status`.
+- `AgentSessionView`'s typing indicator names the skills the agent uses, or that it checks
+  sources, while it works on an answer and not once the answer is being written.
 - Deprecated `AgentSessionController.send`, `stop` and `authorizeTool`. Use `createResponse`, `interrupt`, and `connectTool` or `retryToolAuthorization`. `authorizeTool` still opens the sign-in page again for a sign-in that can be tried again, by the rule below.
 - "Try again" shows on a connector's tool call only once the call itself failed or was cancelled, and its sign-in failed or expired or, having no status, the call's summary says the sign-in expired or did not go through. `AIToolCallPart.canRetryAuthorization` says which, and a reply keeps such a call among its tool calls by the same rule. A call that still waits for a sign-in that failed or expired keeps its sign-in card, which says so, and `AIToolCallPart.isAwaitingAuthorization` is true for it.
 - "Try again" on a connector sign-in that expired or failed calls `AgentSessionController.retryToolAuthorization` rather than opening the same page again, and shows on the reply once the agent is done rather than under the answer while it is written. An `onAuthorizeTool` of the app's own is still called instead.
