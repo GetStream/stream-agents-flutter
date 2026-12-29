@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_image.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_media.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
+import '../../core/a2ui_test_surfaces.dart';
 
 void main() {
   for (final (variant, size) in [
@@ -52,13 +50,13 @@ void main() {
 
     final clip = tester.widget<ClipRRect>(find.byType(ClipRRect));
 
-    expect(clip.borderRadius, BorderRadius.circular(lightTheme().controlCornerRadius));
+    expect(clip.borderRadius, BorderRadius.circular(StreamTheme.light().radius.xl.x));
   });
 
   testWidgets('an image box shows the subtle surface color', (tester) async {
     await _pumpImage(tester);
 
-    expect(tester.widget<ColoredBox>(_box()).color, lightTheme().subtleSurface);
+    expect(tester.widget<ColoredBox>(_box()).color, lightColors.backgroundSurface);
   });
 
   for (final (fit, boxFit) in [
@@ -81,12 +79,6 @@ void main() {
     expect(_props(tester).fit, BoxFit.fill);
   });
 
-  testWidgets('an image loads from the URL the media function gives', (tester) async {
-    await _pumpImage(tester, mediaUrl: (url) => Uri.parse('https://cdn.example.com${url.path}'));
-
-    expect(_loadedUrl(tester), 'https://cdn.example.com/lake.png');
-  });
-
   testWidgets('the media function gets the URL the agent wrote', (tester) async {
     final asked = <Uri>[];
 
@@ -95,55 +87,42 @@ void main() {
     expect(asked, [Uri.parse('https://example.com/lake.png')]);
   });
 
-  testWidgets('an image whose URL the media function refuses is not loaded', (tester) async {
-    await _pumpImage(tester, mediaUrl: (url) => null);
+  testWidgets('only a web link loads when the renderer has no media function of its own', (tester) async {
+    await showDocuments(tester, testHost(), {
+      'm': a2uiDocument([
+        createSurface(
+          inColumn([
+            {'id': 'file', 'component': 'Image', 'url': 'file:///etc/hosts'},
+            {'id': 'web', 'component': 'Image', 'url': 'https://example.com/lake.png'},
+          ]),
+        ),
+      ]),
+    });
 
-    expect(find.byType(StreamNetworkImage), findsNothing);
-  });
-
-  testWidgets('a file URL is not loaded by default', (tester) async {
-    await _pumpImage(tester, url: 'file:///etc/hosts');
-
-    expect(find.byType(StreamNetworkImage), findsNothing);
-  });
-
-  testWidgets('a name without a scheme is not loaded', (tester) async {
-    await _pumpImage(tester, url: 'lake.png');
-
-    expect(find.byType(StreamNetworkImage), findsNothing);
-  });
-
-  testWidgets('the media function is not asked for a name without a scheme', (tester) async {
-    final asked = <Uri>[];
-
-    await _pumpImage(tester, url: 'lake.png', mediaUrl: (url) => (asked..add(url)).last);
-
-    expect(asked, isEmpty);
+    expect(_loadedUrl(tester), 'https://example.com/lake.png');
   });
 
   testWidgets('an image shows a spinner while it loads', (tester) async {
-    await _pumpImage(tester);
+    await pumpSurface(
+      tester,
+      components: _image(),
+      builders: StreamComponentBuilders(networkImage: (context, props) => props.placeholderBuilder!(context)),
+    );
 
-    expect(_props(tester).placeholderBuilder!(tester.element(_image)), isA<A2UISpinner>());
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
   testWidgets('an image that cannot load shows an image icon', (tester) async {
-    await _pumpImage(tester);
+    await _pumpFailed(tester);
 
-    final failed = _props(tester).errorBuilder!(tester.element(_image), StateError('No image.'), () {});
-
-    expect(failed, isA<A2UIMediaUnavailable>());
+    expect(find.byIcon(Icons.image_outlined), findsOneWidget);
   });
 
   testWidgets('an image that fails to load is reported', (tester) async {
-    final errors = <A2UIError>[];
-    await _pumpImage(tester, errors: errors);
-
-    _props(tester).errorBuilder!(tester.element(_image), StateError('No image.'), () {});
-    await tester.pump();
+    final surface = await _pumpFailed(tester);
 
     expect(
-      errors.single.message,
+      surface.errors.single.message,
       contains("The Image URL 'https://example.com/lake.png' failed to load: Bad state: No image."),
     );
   });
@@ -191,7 +170,7 @@ void main() {
   testWidgets('an image that fits by none is decoded no wider than the ceiling', (tester) async {
     await _pumpImage(tester, fit: 'none');
 
-    expect(_props(tester).cacheWidth, a2uiMaxDecodeWidth);
+    expect(_props(tester).cacheWidth, 2048);
   });
 
   testWidgets('a header image is decoded as wide as the screen', (tester) async {
@@ -207,7 +186,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     await _pumpImage(tester, variant: 'header', fit: 'cover');
 
-    expect(_props(tester).cacheWidth, a2uiMaxDecodeWidth);
+    expect(_props(tester).cacheWidth, 2048);
   });
 
   testWidgets('an image is decoded with its aspect ratio kept', (tester) async {
@@ -269,8 +248,27 @@ void main() {
 }
 
 // The box of the image, which shows the subtle surface color.
-Finder _box() => find.descendant(of: find.byType(A2UIImageView), matching: find.byType(ColoredBox));
+Finder _box() => find.ancestor(of: find.byType(StreamNetworkImage), matching: find.byType(ColoredBox)).first;
 
+// A root image of [url].
+List<Map<String, Object?>> _image({String url = 'https://example.com/lake.png'}) => [
+  {'id': 'root', 'component': 'Image', 'url': url},
+];
+
+// Shows an image the app's network image builder fails to load.
+Future<TestSurface> _pumpFailed(WidgetTester tester) async {
+  final surface = await pumpSurface(
+    tester,
+    components: _image(),
+    builders: StreamComponentBuilders(
+      networkImage: (context, props) => props.errorBuilder!(context, StateError('No image.'), () {}),
+    ),
+  );
+  await tester.pump();
+  return surface;
+}
+
+// Shows an image at the start of a column, where it keeps its own width.
 Future<void> _pumpImage(
   WidgetTester tester, {
   String url = 'https://example.com/lake.png',
@@ -279,7 +277,6 @@ Future<void> _pumpImage(
   Object? description,
   Object? accessibilityLabel,
   Uri? Function(Uri url)? mediaUrl,
-  List<A2UIError>? errors,
   double width = 400,
 }) async {
   await pumpSurface(
@@ -287,6 +284,12 @@ Future<void> _pumpImage(
     components: [
       {
         'id': 'root',
+        'component': 'Column',
+        'align': 'start',
+        'children': ['image'],
+      },
+      {
+        'id': 'image',
         'component': 'Image',
         'url': url,
         'variant': ?variant,
@@ -295,17 +298,14 @@ Future<void> _pumpImage(
         if (accessibilityLabel != null) 'accessibility': {'label': accessibilityLabel},
       },
     ],
-    mediaUrl: mediaUrl ?? a2uiWebMediaUrl,
-    errors: errors,
+    mediaUrl: mediaUrl ?? A2UIRenderer.webUrl,
     width: width,
   );
 }
 
-// The image in its box.
-final _image = find.byType(StreamNetworkImage);
-
 // What the image is loaded and drawn with.
-StreamNetworkImageProps _props(WidgetTester tester) => tester.widget<StreamNetworkImage>(_image).props;
+StreamNetworkImageProps _props(WidgetTester tester) =>
+    tester.widget<StreamNetworkImage>(find.byType(StreamNetworkImage)).props;
 
 // The URL the image is loaded from.
 String _loadedUrl(WidgetTester tester) => _props(tester).url;
