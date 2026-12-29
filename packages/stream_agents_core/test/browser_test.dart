@@ -2,6 +2,7 @@
 library;
 
 import 'package:stream_agents_core/src/backend.dart';
+import 'package:stream_agents_core/src/version.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -11,6 +12,6 @@ void main() {
     final headers = await backend.headers();
 
     expect(headers.keys.map((name) => name.toLowerCase()), isNot(contains('user-agent')));
-    expect(headers['X-Stream-Client'], 'stream-agents-dart-v$sdkVersion');
+    expect(headers['X-Stream-Client'], 'stream-agents-dart-v$packageVersion');
   });
 }

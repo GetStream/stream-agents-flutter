@@ -15,33 +15,73 @@ import 'trip_components.dart';
 /// Juno's conversation state: wraps [AgentSessionController] with Juno's [TripComponents] UI host,
 /// `Think harder` reasoning option, connector sign-in, and dynamic `reserve_table` seat-selector
 /// tool lifecycle.
+///
+/// A conversation from the list is carried on by its id, and shows from its channel while its
+/// socket opens. A new one has no session until it is first written or talked to, which opens
+/// one; closing it before anything was asked deletes that session, so it is not left in the list.
 class AgentChat {
-  /// Creates Juno's conversation wrapper for [sessionId], or a lazy new conversation when null.
+  /// Creates Juno's conversation wrapper for [sessionId], or a new conversation when null, which
+  /// tells [onSessionStarted] its session's id once something is asked in it.
+  ///
+  /// A conversation from the list opens at once unless [autoOpen] is false, and then once it is
+  /// written or talked to, or opened. A new one opens once it is written or talked to, whatever
+  /// [autoOpen] says.
   AgentChat(
     String? sessionId, {
     StreamAgents? agents,
-    String? agent = Assistant.agentName,
+    this._agent = Assistant.agentName,
     SessionOptions? options,
     MessageComposerController? composer,
     Future<bool> Function(String url)? onSignIn,
-    ValueChanged<String>? onSessionStarted,
+    this._onSessionStarted,
     bool? autoOpen,
-  }) {
-    controller = AgentSessionController(
-      agents: agents ?? Assistant.agents,
-      agent: agent,
-      sessionId: sessionId,
-      tools: options == null ? Assistant.tools : const [],
-      options: options ?? const SessionOptions(returnUrl: Assistant.returnUrl),
-      lazy: sessionId == null,
-      autoOpen: autoOpen,
+  }) : _sessionId = sessionId,
+       _agents = agents ?? Assistant.agents,
+       _options =
+           options ?? SessionOptions(returnUrl: Assistant.returnUrl, tools: Assistant.tools) {
+    controller = AgentSessionController.create(
+      createSession: _openSession,
+      startsImmediately: sessionId != null && (autoOpen ?? true),
       composer: composer,
       onSignIn: onSignIn ?? _signIn,
       requestBuilder: requestOptionsFor,
-      onSessionStarted: onSessionStarted,
     );
     controller.addListener(_onControllerChanged);
+    controller.activeSessionId.addListener(_onSessionUsed);
     _boundSession = controller.session;
+  }
+
+  final String? _sessionId;
+  final StreamAgents _agents;
+  final String? _agent;
+  final SessionOptions _options;
+  final ValueChanged<String>? _onSessionStarted;
+
+  // The session a new conversation opened, which it carries on if it has to be opened again,
+  // so no second one is made and left behind.
+  String? _openedId;
+  var _used = false;
+
+  // Carries on the conversation's session, which shows from its channel while its socket opens,
+  // or starts one for a new conversation.
+  Future<AgentSession> _openSession() async {
+    if (_sessionId ?? _openedId case final id?) {
+      return _agents.sessions.attach(id, tools: _options.tools, start: false);
+    }
+    final session = await switch (_agent) {
+      final agent? => _agents.agent(agent).chat(options: _options),
+      null => _agents.chat(options: _options),
+    };
+    _openedId = session.id;
+    return session;
+  }
+
+  // A new conversation's session is in use once something was asked in it or said on its call.
+  void _onSessionUsed() {
+    final id = controller.activeSessionId.value;
+    if (id == null || _used) return;
+    _used = true;
+    if (_sessionId == null) _onSessionStarted?.call(id);
   }
 
   /// The composer option that asks for more reasoning.
@@ -110,7 +150,7 @@ class AgentChat {
   Future<void> sendUIAction(AIUIAction action) async {
     await _tools;
     if (_closed) return;
-    await controller.send(action.label, uiAction: action.json);
+    await controller.createResponse(action.label, uiAction: action.json);
   }
 
   /// Offers [tables] from the seat selector of reply [offer], or its newer version, which the
@@ -196,16 +236,28 @@ class AgentChat {
     return [for (var i = 0; i < 6; i++) '0123456789ABCDEF'[random.nextInt(16)]].join();
   }
 
-  /// Closes the underlying [AgentSessionController] (deleting an unused lazy session if needed).
+  /// Closes the session. A new conversation's that was opened while its first message was
+  /// written, and never used, is deleted, so it is not left in the list.
   Future<void> close() async {
     _closed = true;
+    // Waits for a session still being opened, so that one is deleted too.
     await controller.close();
+    final unused = _used ? null : _openedId;
+    if (unused == null) return;
+    _openedId = null;
+    try {
+      await _agents.sessions.delete(unused);
+    } on Object catch (error, stack) {
+      // Left in the list, untitled, which the person can delete there.
+      debugPrint('Could not delete the unused session $unused: $error\n$stack');
+    }
   }
 
-  /// Releases all resources held by this conversation wrapper.
+  /// Releases all resources held by this conversation wrapper, and closes it.
   void dispose() {
-    _closed = true;
+    unawaited(close());
     controller.removeListener(_onControllerChanged);
+    controller.activeSessionId.removeListener(_onSessionUsed);
     controller.dispose();
     _ui?.dispose();
     _reservations.dispose();

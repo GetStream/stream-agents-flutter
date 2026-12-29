@@ -12,7 +12,7 @@
 /// ```dart
 /// final ui = AIUIHost(
 ///   renderers: [A2UIRenderer()],
-///   send: (action) => controller.send(action.label, uiAction: action.json),
+///   send: (action) => controller.createResponse(action.label, uiAction: action.json),
 /// );
 /// AgentSessionView(controller: controller, ui: ui);
 /// ```

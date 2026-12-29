@@ -27,8 +27,18 @@ class AIToolCallView extends StatelessWidget {
         ? AITranslations.of(context).toolCallDuration(call.duration!, running: false)
         : null;
 
-    return DecoratedBox(
-      decoration: ToolCallDefaults(context).containerDecoration,
+    final colors = context.streamColorScheme;
+    final theme = ToolCallTheme.of(context);
+    final defaults = ToolCallDefaults(context);
+
+    return Material(
+      color: colors.backgroundElevation1,
+      elevation: theme.elevation ?? defaults.elevation,
+      shadowColor: theme.shadowColor ?? defaults.shadowColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(context.streamRadius.lg),
+        side: BorderSide(color: colors.borderSubtle),
+      ),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
         child: ToolCallRowContent(
@@ -143,7 +153,7 @@ class ToolCallRowContent extends StatelessWidget {
       ],
     );
 
-    final canRetry = (call.authorization?.canRetry ?? false) && onRetryAuthorization != null;
+    final canRetry = call.canRetryAuthorization() && onRetryAuthorization != null;
 
     return Row(
       mainAxisSize: expandTitle ? MainAxisSize.max : MainAxisSize.min,
@@ -199,13 +209,11 @@ class ToolCallDefaults extends ToolCallThemeData {
       .merge(ToolCallTheme.of(context).detailStyle)
       .copyWith(fontFamily: 'monospace', fontFeatures: const [FontFeature.tabularFigures()]);
 
-  /// The raised surface the calls sit on.
-  BoxDecoration get containerDecoration => BoxDecoration(
-    color: _colors.backgroundElevation1,
-    borderRadius: BorderRadius.all(_context.streamRadius.lg),
-    border: Border.all(color: _colors.borderSubtle),
-    boxShadow: _context.streamBoxShadow.elevation1,
-  );
+  @override
+  double get elevation => _context.streamElevation.level1;
+
+  @override
+  Color get shadowColor => _colors.shadowColor;
 
   @override
   TextStyle get titleStyle => _textTheme.captionDefault.copyWith(color: _colors.textPrimary);

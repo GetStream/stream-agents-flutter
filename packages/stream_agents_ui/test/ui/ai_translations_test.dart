@@ -411,20 +411,15 @@ void main() {
       );
       final answering = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
-        status: AIConversationStatus.submitted,
+        status: const ThinkingStatusThinking(),
       );
       final working = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
-        status: AIConversationStatus.submitted,
-        activity: const AIAgentActivity(
-          state: AIAgentActivityState.checkingExternalSources,
-          skills: ['web_search'],
-        ),
+        status: const ThinkingStatusThinking(skills: ['web_search'], isWorking: true),
       );
       final checking = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
-        status: AIConversationStatus.submitted,
-        activity: const AIAgentActivity(state: AIAgentActivityState.checkingExternalSources),
+        status: const ThinkingStatusThinking(isWorking: true),
       );
       final offline = AgentSessionController.preview(
         isConnected: false,
@@ -540,6 +535,13 @@ void main() {
       await show(AgentSessionView(controller: empty));
       sweep('no messages yet');
 
+      final connecting = AgentSessionController.preview(
+        connection: const SessionConnectionConnecting(),
+      );
+      addTearDown(connecting.dispose);
+      await show(AgentSessionView(controller: connecting));
+      sweep('connecting');
+
       // An error the SDK did not raise, which says nothing a person can read.
       await show(SessionErrorState(error: StateError('internal'), onRetry: () {}));
       sweep('an error of the app');
@@ -553,6 +555,7 @@ void main() {
         'signInExpired',
         'connectTo',
         'reconnecting',
+        'connecting',
         'thinking',
         'workingOn',
         'checkingSources',

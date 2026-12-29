@@ -26,9 +26,8 @@ host opens only what `canOpen` allows).
 - `lib/stream_agents_a2ui.dart`, `lib/src/a2ui_renderer.dart`, `lib/src/engine/a2ui_engine.dart`,
   `lib/src/engine/a2ui_app_components.dart`, `lib/src/engine/a2ui_instructions.dart`, `lib/src/core/a2ui_adapter.dart`,
   `lib/src/core/a2ui_catalogs.dart`, `lib/src/catalog/a2ui_component_scope.dart`.
-- Tests: `test/src/engine/a2ui_reply_test_support.dart` shows replies through `TestHost`, a small host implementing
-  `AIUIHosting` as `AIUIHost` behaves; `test/src/engine/a2ui_engine_host_test.dart` runs them through the real
-  `AIUIHost`. The other engine tests and `test/src/a2ui_renderer_test.dart` follow.
+- Tests go through the public API only, which `tool/check_boundaries.dart` enforces: `test/src/a2ui_test_app.dart` and
+  `test/src/engine/a2ui_reply_test_support.dart` show replies through an `AIUIHost` and its `AIUIView`.
 
 ### Matching the other Agent SDKs
 
@@ -86,7 +85,6 @@ The public API and the prompt match the Agent SDKs on the other platforms:
 - Golden tests removed: `test/src/a2ui_components_golden_test.dart`, `a2ui_inputs_golden_test.dart`,
   `a2ui_media_golden_test.dart`, `test/src/goldens/`, `test/flutter_test_config.dart` and `dart_test.yaml` (its only tag
   was `golden`). No package of this SDK has golden tests yet.
-- Lint fixes only: the remaining test files.
 
 ## Stream's design system
 

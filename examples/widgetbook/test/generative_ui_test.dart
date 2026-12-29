@@ -53,7 +53,7 @@ void main() {
         theme: ThemeData(extensions: [StreamTheme.light()]),
         home: Scaffold(
           body: PreviewUIHost(
-            send: (action) => controller.send(action.label, uiAction: action.json),
+            send: (action) => controller.createResponse(action.label, uiAction: action.json),
             builder: (context, ui) => AgentSessionView(controller: controller, ui: ui),
           ),
         ),

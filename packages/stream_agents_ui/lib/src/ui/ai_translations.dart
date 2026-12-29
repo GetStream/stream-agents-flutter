@@ -158,6 +158,9 @@ abstract class AITranslations {
   /// What shows while the conversation reconnects.
   String get reconnecting;
 
+  /// What shows under the spinner while a session opens with nothing in it yet.
+  String get connecting;
+
   /// What a tool call without a name is called.
   String get toolCall;
 
@@ -361,6 +364,9 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get reconnecting => 'Reconnecting…';
+
+  @override
+  String get connecting => 'Connecting…';
 
   @override
   String get toolCall => 'Tool call';
