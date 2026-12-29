@@ -369,6 +369,28 @@ root = Card([Callout("info", "T", "D", $show), Button("Again", Action([@Set($sho
       expect(find.byType(StreamNetworkImage), findsOneWidget);
     });
 
+    testWidgets('a web address in a list a tool gives loads', (tester) async {
+      await pumpReply(
+        tester,
+        'p = Query("pics", {}, {items: []})\nroot = Card([@Each(p.items, "i", ImageBlock(i.src, "X"))])',
+        tools: [
+          TestTool(
+            'pics',
+            output: const {
+              'items': [
+                {'src': 'https://a.dev/q.png'},
+              ],
+            },
+          ),
+        ],
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(StreamNetworkImage), findsOneWidget);
+    });
+
     const gallery =
         'root = Card([ImageGallery([{src: "https://a.dev/1.png", alt: "One", details: "First"}, {src: "https://a.dev/2.png", alt: "Two"}, {src: "https://a.dev/3.png"}])])';
 

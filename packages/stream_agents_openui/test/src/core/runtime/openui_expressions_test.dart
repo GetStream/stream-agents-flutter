@@ -230,6 +230,15 @@ void main() {
   });
 
   group('@Filter', () {
+    testWidgets('reads a list position in the field path', (tester) async {
+      final value = await evaluate(
+        tester,
+        '@Count(@Filter([{l: [1, 2]}, {l: [3, 4]}], "l.1", "==", 4))',
+      );
+
+      expect(value, 1);
+    });
+
     for (final (behavior, args, expected) in const [
       ('keeps the items equal to the value with ==', '"n", "==", "2"', [2]),
       ('keeps the items different from the value with !=', '"n", "!=", 2', [1, 3]),
