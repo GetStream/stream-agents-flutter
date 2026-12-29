@@ -79,9 +79,13 @@ Never edit a copy by hand: `melos run check:spec` fails on one that isn't the bl
 `drift_report.sh` compares with `HEAD`, or with the ref given after the clone, such as `origin/main` once the sync is
 committed. It lists the frames, commands, operations and fields that came or went, the Agents commits behind them, and
 the notes Agents keeps for its SDKs. It also prints the old and new description of each field of the types the SDK
-uses: a field can change its meaning and keep its name and type. It ends with a warning when something was removed,
-other than an enum value, which `router_names_test.dart` reports, or a query parameter of `watchSession`, which only
-the `spec/openapi.yaml` diff below shows.
+uses, and of an error's body: a field can change its meaning and keep its name and type. A description that was added
+or removed shows with `(none)` for the missing side. Read an added one like a reworded one, since it can say that a
+device is now refused the field.
+
+It ends with a warning when something was removed, other than an enum value, which `router_names_test.dart` reports, a
+field of an error's body, whose description only shows as gone, or a query parameter of `watchSession`, which only the
+`spec/openapi.yaml` diff below shows.
 
 Then read, in this order, with `<base>` the ref the report compared with:
 
@@ -100,9 +104,10 @@ The checks don't see everything, so look for these yourself:
 
 - **A new command or operation** a device may use. Nothing fails when the SDK lacks it.
 - **A changed meaning** under the same name: a field that is now always empty, a new `context` or `code` of an
-  `error`, a new status in a plain string, a new policy that refuses a request. The report shows it for the fields of
-  a type, not for those of a frame. Grep the SDK's docs and code for the field and check that what they say is
-  still true. Correct a doc comment that no longer is, and raise the change itself (step 5).
+  `error`, a new status in a plain string, a new policy that refuses a request. The report shows it only where a
+  description says so, for the fields of a type and of an error's body, not for those of a frame. Grep the SDK's docs
+  and code for the field and check that what they say is still true. Correct a doc comment that no longer is, and
+  raise the change itself (step 5).
 
 Sort each change into one of: nothing to do (server-side or reworded), needed for the sync, a feature of its own,
 or one that may break an app. Tell the user which is which, with the Agents PR for each.

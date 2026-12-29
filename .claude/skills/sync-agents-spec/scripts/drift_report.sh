@@ -42,10 +42,10 @@ changed() {
 
 # Without `tool_call.`, which the router completes with a phase.
 frames() { grep -oE '"type":[[:space:]]*"[A-Za-z0-9_.]+"' | sed -E 's/.*"([^"]+)"$/\1/; /^tool_call\.$/d'; }
-phases() { grep -oE 'ToolCallPhase = "[a-z_]+"' | sed -E 's/.*"([^"]+)"$/tool_call.\1/'; }
+phases() { grep -oE 'ToolCallPhase = "[A-Za-z0-9_]+"' | sed -E 's/.*"([^"]+)"$/tool_call.\1/'; }
 commands() {
   awk '/^func \(s \*Server\) applyCommand\(/ {on = 1} on && /^}/ {on = 0} on' |
-    grep -E '^[[:space:]]*case "' | grep -oE '"[a-z_]+"' | tr -d '"'
+    grep -E '^[[:space:]]*case "' | grep -oE '"[A-Za-z0-9_]+"' | tr -d '"'
 }
 # As `operationId METHOD path`, so one that moved shows too.
 operations() {
@@ -59,8 +59,10 @@ operations() {
 }
 
 # Every field name in the file, so one dropped from a single frame shows only in its diff.
-# Go writes them as `"name": value`, `frame["name"] = value` or a `json:"name"` tag.
-keys() { grep -oE '"[a-z_]+":|\["[a-z_]+"\]|json:"[a-z_]+' | sed -E 's/^json://; s/[^a-z_]//g'; }
+# Go writes them as `"name": value`, `frame["name"] = value` or a `json:"name,omitempty"` tag.
+keys() {
+  grep -oE '"[A-Za-z0-9_]+":|\["[A-Za-z0-9_]+"\]|json:"[A-Za-z0-9_]+' | sed -E 's/^json://; s/[^A-Za-z0-9_]//g'
+}
 # As `Type.field Type?`, so a field that is no longer optional, or has another type, shows too.
 fields() {
   awk '/^final class / { type = $3 } /^  final [^=]*;$/ { sub(/;$/, ""); name = $NF; $1 = ""; $NF = ""; print type "." name $0 }'
@@ -74,9 +76,11 @@ changed "Operations a device may call" spec/openapi.yaml operations
 changed "Fields the SDK sends and reads (? is optional)" \
   packages/stream_agents_core/lib/src/generated/api.dart fields
 
-# As `Type.field<tab>description`, for the types the generated client has, without YAML's quotes: a field
-# can change its meaning and keep its name and type.
+# As `Type.field<tab>description`, without YAML's quotes: a field can change its meaning and keep its name
+# and type. For the types the generated client has, and those of an error's body, which wire.dart decodes by
+# hand.
 types="$(sed -n 's/^final class \([A-Za-z0-9_]*\).*/\1/p' packages/stream_agents_core/lib/src/generated/api.dart | tr '\n' ' ')"
+types="$types ErrorDetail ErrorContext"
 meanings() {
   awk -v types="$types" '
     BEGIN { count = split(types, names, " "); for (i = 1; i <= count; i++) used[names[i]] = 1 }
@@ -95,8 +99,9 @@ if [ -z "$old" ] || [ -z "$new" ]; then
   exit 1
 fi
 echo
-echo "Fields the SDK sends and reads, with another description (its meaning may have changed):"
-reworded="$(LC_ALL=C join -t "$(printf '\t')" <(echo "$old") <(echo "$new") |
+echo "Descriptions that changed (the meaning may have too), of what the SDK sends and reads, and of an error's body:"
+# With the one-sided ones: a first description can be the only sign that devices are now refused a field.
+reworded="$(LC_ALL=C join -a 1 -a 2 -e '(none)' -o 0,1.2,2.2 -t "$(printf '\t')" <(echo "$old") <(echo "$new") |
   awk -F '\t' '$2 != $3 { print "  " $1; print "    was " $2; print "    now " $3 }')"
 echo "${reworded:-  none}"
 
