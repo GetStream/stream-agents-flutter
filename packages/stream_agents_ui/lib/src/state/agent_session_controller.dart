@@ -761,10 +761,7 @@ final class AgentSessionController extends ChangeNotifier {
     return stripped.isEmpty ? title : stripped;
   }
 
-  /// Declines the connector sign-in that [toolCallId] waits for.
-  ///
-  /// Fails it instead unless the newest message that may ask this user ([AIMessage.canAsk]) shows
-  /// [toolCallId] waiting for a sign-in.
+  /// Declines the sign-in requested by the tool call with the given [toolCallId].
   Future<void> declineToolAuthorization(String toolCallId) async {
     if (_closed || _disposed) return;
     if (_shownAuthorizationCall(toolCallId, retry: false) == null) {
