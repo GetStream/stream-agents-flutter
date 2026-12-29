@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
@@ -59,6 +60,8 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
   // The cards that come in from either side are only there once the stack is touched.
   bool _touched = false;
 
+  bool _showsFocus = false;
+
   int get _count => widget.images.length;
 
   // 1 where the text reads left to right, and cards leave to the left.
@@ -90,6 +93,8 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
     final landing = (_position.value + speed * _flickSeconds).round();
     _moveTo(landing.clamp(math.max(0, _index - 1), math.min(_count - 1, _index + 1)), speed: speed);
   }
+
+  void _moveBy(int cards) => _moveTo((_index + cards).clamp(0, _count - 1));
 
   void _moveTo(int index, {double speed = 0}) {
     setState(() {
@@ -249,21 +254,43 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
       final onImageTap? => () => onImageTap(widget.images[_index]),
       null => null,
     };
-    final control = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: onTap,
+    final toRight = _direction.toInt();
+    final control = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _moveBy(-toRight),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _moveBy(toRight),
+      },
+      child: FocusableActionDetector(
+        actions: {
+          if (onTap != null) ...{
+            ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onTap()),
+            // What Enter sends on the web.
+            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(onInvoke: (_) => onTap()),
+          },
+        },
+        onShowFocusHighlight: (shows) => setState(() => _showsFocus = shows),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: onTap,
+          child: _showsFocus ? _focusRing(context) : null,
+        ),
+      ),
     );
 
     // VoiceOver moves through an adjustable element, and reads its value after each move. TalkBack
-    // is given actions by name, and is told what they moved to.
+    // is given actions by name, and is told what they moved to. Flutter has no such actions on the
+    // web.
     switch (defaultTargetPlatform) {
+      case _ when kIsWeb:
       case TargetPlatform.iOS || TargetPlatform.macOS:
         return Semantics(
           container: true,
           image: true,
           onTap: onTap,
-          value: label,
+          // On the web, Flutter can lose the value once the list has scrolled.
+          label: kIsWeb ? translations.imageCount(_count) : null,
+          value: kIsWeb ? labelOf(_index) : label,
           increasedValue: next == null ? null : labelOf(next),
           decreasedValue: previous == null ? null : labelOf(previous),
           onIncrease: next == null ? null : () => _moveTo(next),
@@ -295,6 +322,15 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
           child: control,
         );
     }
+  }
+
+  Widget _focusRing(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.all(context.streamRadius.xxl),
+        border: Border.all(color: context.streamColorScheme.borderFocus, width: 2),
+      ),
+    );
   }
 
   Widget _label(BuildContext context) {

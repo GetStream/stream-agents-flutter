@@ -259,8 +259,7 @@ abstract class AITranslations {
   /// What an attachment without a name is called.
   String get attachment;
 
-  /// How many images a message has, under the stack that shows them. A screen reader reads it too,
-  /// until the stack is first touched or moved.
+  /// How many images a message has, under the stack that shows them. A screen reader reads it too.
   String imageCount(int count);
 
   /// Which of a message's [count] images is in front of their stack, under it. [index] starts at 1.

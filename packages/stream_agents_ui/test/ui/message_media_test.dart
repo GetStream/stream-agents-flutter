@@ -1,10 +1,10 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/ui/message_media/image_card.dart';
@@ -257,6 +257,28 @@ void main() {
         expect(_shown(tester).keys, unorderedEquals(['photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg']));
       });
     }
+
+    testWidgets('the arrow keys move through them, and Enter taps the one in front', (
+      tester,
+    ) async {
+      final tapped = <String?>[];
+      await _pump(tester, _images(3), onTap: (image) => tapped.add(image.name));
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      await press(LogicalKeyboardKey.tab);
+      await press(LogicalKeyboardKey.arrowRight);
+      await press(LogicalKeyboardKey.arrowRight);
+      await press(LogicalKeyboardKey.arrowRight);
+      expect(find.text('3 of 3'), findsOneWidget);
+      await press(LogicalKeyboardKey.enter);
+      await press(LogicalKeyboardKey.arrowLeft);
+      await press(LogicalKeyboardKey.enter);
+
+      expect(tapped, ['photo-2.jpg', 'photo-1.jpg']);
+    });
 
     testWidgets('a screen reader moves through them on Android', (tester) async {
       await _pump(tester, _images(3));
