@@ -9,6 +9,8 @@
   removed. Its replacements: `AgentSessionController.decideTool` answers a tool call approval,
   and an `AIMessage` carries what its `stream_chat` `Message` was read for: `role`, `text`, `parts`,
   `attachments`, `customData` and `canAsk`.
+- `AgentSessionController.declineToolAuthorization` accepts `String toolCallId` instead of
+  `AIToolCallPart call`.
 - `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`, each message's id and custom data
   (`messages.map((m) => (id: m.id, custom: m.extraData)).toList()` for `stream_chat`'s `Message`s),
   rather than a `List<Message>`. A message's overlay is kept by the identity of its custom map.

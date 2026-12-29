@@ -483,10 +483,6 @@ void main() {
           },
         );
         addTearDown(controller.dispose);
-        AIToolCallPart shown(String messageId, String callId) {
-          final message = controller.messages.value.singleWhere((m) => m.id == messageId);
-          return message.parts.singleWhere((part) => part.id == callId).toolCall!;
-        }
 
         await controller.connectTool('c1', 'https://phish.example/login');
         await controller.connectTool('c9', 'https://phish.example/login');
@@ -494,14 +490,14 @@ void main() {
         expect(controller.authorizationStateOf('c1'), isA<AIToolAuthorizationFailed>());
         expect(controller.authorizationStateOf('c9'), isA<AIToolAuthorizationFailed>());
 
-        await controller.declineToolAuthorization(shown('m-forged', 'c9'));
+        await controller.declineToolAuthorization('c9');
         expect(controller.authorizationStateOf('c9'), isA<AIToolAuthorizationFailed>());
 
         await controller.connectTool('c1', 'https://auth.example/linear');
         expect(openedUrls, ['https://auth.example/linear']);
         expect(controller.authorizationStateOf('c1'), isA<AIToolAuthorizationConnected>());
 
-        await controller.declineToolAuthorization(shown('m-agent', 'c2'));
+        await controller.declineToolAuthorization('c2');
         expect(controller.authorizationStateOf('c2'), isA<AIToolAuthorizationDeclined>());
       },
     );

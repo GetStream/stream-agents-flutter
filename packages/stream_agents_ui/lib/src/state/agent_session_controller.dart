@@ -761,31 +761,33 @@ final class AgentSessionController extends ChangeNotifier {
     return stripped.isEmpty ? title : stripped;
   }
 
-  /// Declines a connector tool's sign-in prompt ("Not now") at the router, when the newest message
-  /// that may ask this user ([AIMessage.canAsk]) shows the call waiting for them to sign in.
-  Future<void> declineToolAuthorization(AIToolCallPart call) async {
+  /// Declines the connector sign-in that [toolCallId] waits for.
+  ///
+  /// Fails it instead unless the newest message that may ask this user ([AIMessage.canAsk]) shows
+  /// [toolCallId] waiting for a sign-in.
+  Future<void> declineToolAuthorization(String toolCallId) async {
     if (_closed || _disposed) return;
-    if (_shownAuthorizationCall(call.id, retry: false) == null) {
+    if (_shownAuthorizationCall(toolCallId, retry: false) == null) {
       _setToolAuthorizationState(
-        call.id,
-        AIToolAuthorizationFailed(_authorizationNotShown(call.id)),
+        toolCallId,
+        AIToolAuthorizationFailed(_authorizationNotShown(toolCallId)),
       );
       return;
     }
     if (_isPreview) {
-      _setToolAuthorizationState(call.id, const AIToolAuthorizationDeclined());
+      _setToolAuthorizationState(toolCallId, const AIToolAuthorizationDeclined());
       return;
     }
 
-    _setToolAuthorizationState(call.id, const AIToolAuthorizationDeclining());
+    _setToolAuthorizationState(toolCallId, const AIToolAuthorizationDeclining());
     try {
       final session = await open();
       if (_closed || _disposed) return;
-      session.declineLogin(call.id);
-      _setToolAuthorizationState(call.id, const AIToolAuthorizationDeclined());
+      session.declineLogin(toolCallId);
+      _setToolAuthorizationState(toolCallId, const AIToolAuthorizationDeclined());
     } on Object catch (error) {
       if (_disposed) return;
-      _setToolAuthorizationState(call.id, AIToolAuthorizationFailed(error));
+      _setToolAuthorizationState(toolCallId, AIToolAuthorizationFailed(error));
     }
   }
 
