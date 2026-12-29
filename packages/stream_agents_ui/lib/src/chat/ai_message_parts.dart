@@ -234,6 +234,13 @@ extension type const AIToolCallStatus(String _) implements String {
   /// The call was stopped or declined before finishing.
   static const cancelled = AIToolCallStatus('cancelled');
 
+  /// Whether the call is still under way: running, waiting for the person, or in a status this SDK
+  /// does not know.
+  bool get isRunning => !isFinished;
+
+  /// Whether the call is over: completed, failed or cancelled.
+  bool get isFinished => this == completed || this == failed || this == cancelled;
+
   /// Whether the call waits for the person to allow it or to sign in.
   bool get requiresUserAction => this == awaitingApproval || this == awaitingAuthorization;
 }
@@ -770,7 +777,7 @@ final class AIToolCallPart {
 
   /// Whether the call is still under way: running, waiting for the person, or in a status this SDK
   /// does not know.
-  bool get isRunning => !_finished.contains(status);
+  bool get isRunning => status.isRunning;
 
   /// Computes the elapsed duration at [now].
   Duration elapsedAt(DateTime now) {
@@ -897,12 +904,6 @@ final class AIToolCallPart {
           call,
     ];
   }
-
-  static const _finished = {
-    AIToolCallStatus.completed,
-    AIToolCallStatus.failed,
-    AIToolCallStatus.cancelled,
-  };
 
   /// A call as the session's socket last reported it, while the agent works on an answer.
   static AIToolCallPart _live(ToolCallState call, {required DateTime? startedAt}) {

@@ -634,6 +634,25 @@ void main() {
       );
     });
 
+    test('AIToolCallStatus says whether a call is under way or over', () {
+      for (final status in [
+        AIToolCallStatus.running,
+        AIToolCallStatus.awaitingApproval,
+        AIToolCallStatus.awaitingAuthorization,
+        AIToolCallStatus.awaitingClient,
+        const AIToolCallStatus('a_later_status'),
+      ]) {
+        expect((status.isRunning, status.isFinished), (true, false), reason: status);
+      }
+      for (final status in [
+        AIToolCallStatus.completed,
+        AIToolCallStatus.failed,
+        AIToolCallStatus.cancelled,
+      ]) {
+        expect((status.isRunning, status.isFinished), (false, true), reason: status);
+      }
+    });
+
     test('supports preview mode, live tool call tracking, offline error classification, and '
         'tool-call formatting', () async {
       // Offline classification.
