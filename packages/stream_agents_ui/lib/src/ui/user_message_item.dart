@@ -14,6 +14,9 @@ import 'token_text_selection.dart';
 ///
 /// One image shows in its own shape. Several show as a stack of cards to swipe through, over a
 /// label that counts them.
+///
+/// A message with one image can't go in a parent that asks for intrinsic sizes, such as
+/// [IntrinsicWidth].
 class UserMessageItem extends StatelessWidget {
   /// Creates an [UserMessageItem].
   const UserMessageItem({
