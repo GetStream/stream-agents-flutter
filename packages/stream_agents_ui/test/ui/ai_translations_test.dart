@@ -540,7 +540,9 @@ void main() {
       await show(AgentSessionView(controller: empty));
       sweep('no messages yet');
 
-      final connecting = AgentSessionController.preview(isOpening: true);
+      final connecting = AgentSessionController.preview(
+        connection: const SessionConnectionConnecting(),
+      );
       addTearDown(connecting.dispose);
       await show(AgentSessionView(controller: connecting));
       sweep('connecting');

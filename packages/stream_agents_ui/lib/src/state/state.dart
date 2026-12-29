@@ -5,3 +5,4 @@ export 'agent_session_controller.dart' hide AgentSessionControllerInternal;
 export 'ai_conversation_list_controller.dart';
 export 'dictation_controller.dart';
 export 'message_composer_controller.dart';
+export 'session_connection_state.dart';

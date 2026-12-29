@@ -202,7 +202,7 @@ void main() {
         expect(session.id, 's1');
         expect(controller.session, same(session));
         expect(controller.activeSessionId.value, 's1');
-        expect(controller.isOpening.value, isFalse);
+        expect(controller.connection.value, const SessionConnectionReady());
         expect(controller.isConnected.value, isTrue);
         expect(controller.isReconnecting.value, isFalse);
         expect(startedIds, ['s1']);
@@ -269,7 +269,7 @@ void main() {
         await pumpEventQueue();
         expect(router.createdBodies, isEmpty);
         expect(unused.activeSessionId.value, isNull);
-        expect(unused.isOpening.value, isFalse);
+        expect(unused.connection.value, const SessionConnectionIdle());
 
         // Typing into the composer warms up the session in the background.
         unused.composer.textEditingController.text = 'Draft message';
@@ -314,8 +314,12 @@ void main() {
         expect(controller.activeSessionId.value, 'existing-42');
         expect(controller.canSend, isFalse);
 
-        await waitUntil(() => !controller.isOpening.value);
+        await waitUntil(() => controller.connection.value is SessionConnectionFailed);
         expect(controller.error.value, isA<RouterException>());
+        expect(
+          (controller.connection.value as SessionConnectionFailed).cause,
+          same(controller.error.value),
+        );
         expect(controller.canSend, isFalse);
 
         // Retrying once the router recovers succeeds and enables sending.
@@ -361,7 +365,7 @@ void main() {
         'but not a UI action', () async {
       router.failGet = true;
       final controller = AgentSessionController(agents: agents, sessionId: 'existing-42');
-      await waitUntil(() => !controller.isOpening.value);
+      await waitUntil(() => controller.connection.value is SessionConnectionFailed);
       expect(controller.error.value, isA<RouterException>());
 
       router.failGet = false;
@@ -427,6 +431,7 @@ void main() {
         await router.latestSocket.drop();
         await waitUntil(() => !controller.isConnected.value);
         expect(controller.isReconnecting.value, isTrue);
+        expect(controller.connection.value, const SessionConnectionReady());
 
         // Reconnecting clears isReconnecting.
         router.socketGate!.complete();
@@ -1013,7 +1018,7 @@ void main() {
       addTearDown(controller.dispose);
       await pumpEventQueue();
       expect(made, 0);
-      expect(controller.isOpening.value, isFalse);
+      expect(controller.connection.value, const SessionConnectionIdle());
       expect(controller.canSend, isTrue);
 
       controller.composer.textEditingController.text = 'Draft message';
@@ -1050,7 +1055,9 @@ void main() {
         addTearDown(controller.dispose);
 
         // Its channel is in, so the conversation shows, while its socket still opens.
+        // ignore: deprecated_member_use_from_same_package, the one read of the history being in.
         await waitUntil(() => !controller.isOpening.value);
+        expect(controller.connection.value, const SessionConnectionConnecting());
         expect(controller.error.value, isNull);
         expect(controller.session, isNull);
 
@@ -1102,6 +1109,31 @@ void main() {
       },
     );
 
+    test(
+      'an onSessionStarted that throws is reported, and a question asked while the session opens '
+      'is sent',
+      () async {
+        final reported = <Object>[];
+        final onError = FlutterError.onError;
+        FlutterError.onError = (details) => reported.add(details.exception);
+        addTearDown(() => FlutterError.onError = onError);
+
+        final controller = AgentSessionController(
+          agents: agents,
+          onSessionStarted: (_) => throw StateError('app bug'),
+        );
+        addTearDown(controller.dispose);
+        await controller.createResponse('Where is my order?');
+
+        expect(reported.single, isA<StateError>());
+        expect(router.asked.single['text'], 'Where is my order?');
+        expect(controller.connection.value, const SessionConnectionReady());
+        expect(controller.error.value, isNull);
+
+        await controller.close();
+      },
+    );
+
     test('Retry opens again, as it is, a session whose socket could not open', () async {
       router.refuseSockets = true;
       var calls = 0;
@@ -1113,6 +1145,7 @@ void main() {
       );
       addTearDown(controller.dispose);
       await waitUntil(() => controller.error.value != null);
+      expect(controller.connection.value, isA<SessionConnectionFailed>());
 
       router.refuseSockets = false;
       await controller.retry();
@@ -1120,6 +1153,7 @@ void main() {
 
       expect(calls, 1);
       expect(controller.error.value, isNull);
+      expect(controller.connection.value, const SessionConnectionReady());
 
       await controller.close();
     });
@@ -1170,11 +1204,13 @@ void main() {
 
         controller.clearError();
         expect(controller.error.value, isNull);
+        expect(controller.connection.value, const SessionConnectionIdle());
 
         router.failGet = false;
         await controller.createResponse('Hello Juno');
 
         expect(calls, 2);
+        expect(controller.connection.value, const SessionConnectionReady());
         expect(router.asked.single['text'], 'Hello Juno');
 
         await controller.close();

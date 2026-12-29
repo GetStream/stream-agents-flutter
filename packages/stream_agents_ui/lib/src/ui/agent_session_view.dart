@@ -271,7 +271,7 @@ class AgentSessionView extends StatelessWidget {
   // Whether the session is opening with nothing in it and nothing sent yet, so the connecting view
   // shows in the conversation's place. A question stopped while it waited keeps the composer.
   bool _isConnecting(AgentSessionController ctrl) =>
-      ctrl.isStartingSession &&
+      ctrl.connection.value is SessionConnectionConnecting &&
       ctrl.messages.value.isEmpty &&
       ctrl.pendingMessage.value == null &&
       !ctrl.hasSent &&
@@ -282,12 +282,11 @@ class AgentSessionView extends StatelessWidget {
     final canShowConnectionFailed =
         showErrorBanner &&
         !ctrl.opensWhileWriting &&
-        ctrl.failedToOpen &&
+        ctrl.connection.value is SessionConnectionFailed &&
         activeError != null &&
         ctrl.messages.value.isEmpty &&
         ctrl.pendingMessage.value == null &&
-        !ctrl.hasSent &&
-        !ctrl.isOpening.value;
+        !ctrl.hasSent;
     return canShowConnectionFailed &&
         (connectionFailedBuilder != null ||
             (errorBuilder == null &&
@@ -460,8 +459,8 @@ class AgentSessionView extends StatelessWidget {
               select: (ctrl) =>
                   ctrl.messages.value.isEmpty &&
                   ctrl.pendingMessage.value == null &&
-                  !ctrl.isOpening.value &&
-                  !ctrl.failedToOpen &&
+                  ctrl.connection.value is! SessionConnectionConnecting &&
+                  ctrl.connection.value is! SessionConnectionFailed &&
                   ctrl.canSend,
               builder: (context, show, _) {
                 if (!show) return const SizedBox.shrink();
@@ -680,7 +679,8 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
   // composer stays.
   void _foldOnceStarted() {
     final session = widget.controller;
-    final openFailed = session.error.value != null && !session.isOpening.value;
+    final openFailed =
+        session.error.value != null && session.connection.value is! SessionConnectionConnecting;
     if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
       _deck.collapse();
     } else if ((!session.canSend || openFailed) && _deck.isExpanded) {

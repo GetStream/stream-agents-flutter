@@ -43,7 +43,10 @@ void main() {
         messages: _conversation(),
         status: AIConversationStatus.streaming,
       ),
-      AgentSessionController.preview(messages: _conversation(), isOpening: true),
+      AgentSessionController.preview(
+        messages: _conversation(),
+        connection: const SessionConnectionConnecting(),
+      ),
       AgentSessionController.preview(messages: _conversation(second: '  ')),
       AgentSessionController.preview(
         messages: _conversation(
