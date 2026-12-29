@@ -139,8 +139,14 @@ class ToolApprovalCard extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      child: DecoratedBox(
-        decoration: defaults.decorationFor(theme),
+      child: Material(
+        color: theme.backgroundColor ?? defaults.backgroundColor,
+        elevation: theme.elevation ?? defaults.elevation,
+        shadowColor: theme.shadowColor ?? defaults.shadowColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(context.streamRadius.lg),
+          side: BorderSide(color: theme.borderColor ?? defaults.borderColor),
+        ),
         child: Padding(
           padding: EdgeInsets.all(context.streamSpacing.sm),
           child: Column(
@@ -243,13 +249,11 @@ class ToolApprovalDefaults extends ToolApprovalThemeData {
   final StreamColorScheme _colors;
   final StreamTextTheme _textTheme;
 
-  /// The raised card, with the [theme]'s fill and edge.
-  BoxDecoration decorationFor(ToolApprovalThemeData theme) => BoxDecoration(
-    color: theme.backgroundColor ?? backgroundColor,
-    borderRadius: BorderRadius.all(_context.streamRadius.lg),
-    border: Border.all(color: theme.borderColor ?? borderColor),
-    boxShadow: _context.streamBoxShadow.elevation1,
-  );
+  @override
+  double get elevation => _context.streamElevation.level1;
+
+  @override
+  Color get shadowColor => _colors.shadowColor;
 
   /// The label on the accent: `textOnAccent` on the default one, black or white on an app's own.
   Color labelColorOnAccent(ToolApprovalThemeData theme) => switch (theme.accentColor) {
