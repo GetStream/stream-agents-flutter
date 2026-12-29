@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_assistant/agent_chat.dart';
 import 'package:flutter_assistant/device_tools.dart';
@@ -119,7 +120,11 @@ void main() {
       },
     );
 
-    test('a new conversation closed while its question is posted is kept', () async {
+    /// Asks in a new conversation, and closes it before the chat shows the question.
+    Future<void> closeWhileAsking(
+      String text, {
+      List<ComposerAttachment> attachments = const [],
+    }) async {
       // Kept in a channel, which doesn't show the question yet.
       final streamChat = await FakeStreamChat.start(answers: [ChatAnswer.connect]);
       addTearDown(streamChat.close);
@@ -139,7 +144,7 @@ void main() {
       await chat.controller.open();
       final posted = Completer<void>();
       sessions.holdRoute('POST /v1/agents/sessions/s1/responses', posted.future);
-      final asking = chat.controller.createResponse('Plan a weekend in Ohrid');
+      final asking = chat.controller.createResponse(text, attachments: attachments);
       await until(() => sessions.asked == 1);
 
       await chat.close();
@@ -147,9 +152,42 @@ void main() {
       await chat.close();
       chat.dispose();
 
-      expect(sessions.deleted, isEmpty);
       posted.complete();
       await asking;
+    }
+
+    test('a new conversation closed while its question is posted is kept', () async {
+      await closeWhileAsking('Plan a weekend in Ohrid');
+
+      expect(sessions.deleted, isEmpty);
+    });
+
+    test('a new conversation closed while its photo is still read is deleted', () async {
+      final photo = Completer<Uint8List>();
+      final chat = AgentChat(null, agents: sessions.agents);
+      await chat.controller.open();
+      final asking = chat.controller.createResponse(
+        '',
+        attachments: [
+          ComposerAttachment.fromLoader(name: 'ohrid.jpg', readBytes: () => photo.future),
+        ],
+      );
+
+      await chat.close();
+      chat.dispose();
+      photo.complete(base64Decode(_pixel));
+      await asking;
+
+      expect(sessions.asked, 0);
+      expect(sessions.deleted, ['s1']);
+    });
+
+    test('a new conversation closed while a photo with no text is posted is kept', () async {
+      final photo = ComposerAttachment.fromBytes(name: 'ohrid.jpg', bytes: base64Decode(_pixel));
+
+      await closeWhileAsking('', attachments: [photo]);
+
+      expect(sessions.deleted, isEmpty);
     });
 
     group('a seat selector', () {
@@ -450,3 +488,7 @@ void main() {
     });
   });
 }
+
+// A photo of one pixel.
+const _pixel =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
