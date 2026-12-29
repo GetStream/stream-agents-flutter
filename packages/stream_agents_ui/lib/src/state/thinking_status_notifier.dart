@@ -14,8 +14,6 @@ final class ThinkingStatusNotifier extends ChangeNotifier
   @override
   ThinkingStatus get value => _value;
 
-  set value(ThinkingStatus next) => update(next);
-
   /// Sets [value] to [next], and returns whether it changed and listeners were told.
   bool update(ThinkingStatus next) {
     final current = _value;

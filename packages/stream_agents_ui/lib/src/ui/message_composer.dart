@@ -68,7 +68,7 @@ typedef AIComposerSendCallback =
 /// Row(
 ///   crossAxisAlignment: CrossAxisAlignment.end,
 ///   children: [
-///     MessageComposerAttachButton(controller: session.composer, enabled: session.canSend),
+///     MessageComposerAttachButton(controller: session.composer),
 ///     Expanded(child: MessageComposer(session: session, enableAttachments: false)),
 ///   ],
 /// )
@@ -201,7 +201,7 @@ class MessageComposer extends StatefulWidget {
   /// Keyboard action type. Defaults to [TextInputAction.newline].
   final TextInputAction textInputAction;
 
-  /// Optional explicit enabled override. Defaults to `session.canSend` or `true`.
+  /// Whether the person can write and send. Defaults to `true`.
   final bool? enabled;
 
   /// Whether to wrap the composer in a bottom [SafeArea]. Defaults to `true`.
@@ -225,7 +225,7 @@ class MessageComposer extends StatefulWidget {
 class _MessageComposerState extends State<MessageComposer> {
   MessageComposerController get _composer => widget.session?.composer ?? widget.controller!;
 
-  bool get _isEnabled => widget.enabled ?? widget.session?.canSend ?? true;
+  bool get _isEnabled => widget.enabled ?? true;
 
   late final ValueNotifier<bool> _enabledNotifier;
   late final ValueNotifier<bool> _expandedNotifier;
@@ -314,8 +314,9 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _syncSessionState() {
     _enabledNotifier.value = _isEnabled;
-    // A disabled composer takes no taps, so nothing could stop it.
-    if (!_isEnabled) unawaited(_dictation.stop());
+    // A disabled composer takes no taps, so nothing could stop it. A closed conversation takes no
+    // question.
+    if (!_isEnabled || (widget.session?.isClosed ?? false)) unawaited(_dictation.stop());
   }
 
   @override
