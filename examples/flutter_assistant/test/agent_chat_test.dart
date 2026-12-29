@@ -190,6 +190,19 @@ void main() {
       expect(sessions.deleted, isEmpty);
     });
 
+    test('a new conversation whose photo the router failed on is kept', () async {
+      sessions.answer('POST /v1/agents/sessions/s1/responses', 500);
+      final photo = ComposerAttachment.fromBytes(name: 'ohrid.jpg', bytes: base64Decode(_pixel));
+      final chat = AgentChat(null, agents: sessions.agents);
+      await chat.controller.createResponse('', attachments: [photo]);
+
+      await chat.close();
+      chat.dispose();
+
+      // The router may have taken it before it failed.
+      expect(sessions.deleted, isEmpty);
+    });
+
     group('a seat selector', () {
       const tables = <DiningTableItem>[
         (id: 'T1', zone: 'Cliff Terrace', seats: 2, available: false),

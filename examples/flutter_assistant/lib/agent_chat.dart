@@ -253,9 +253,8 @@ class AgentChat {
   /// written, and never used, is deleted, so it is not left in the list.
   Future<void> close() async {
     _closed = true;
-    // A question of only photos has no turn. One that failed to send leaves the session unused.
-    final asked = _posted && controller.status.value is! ThinkingStatusError;
-    final used = _used || asked || (controller.session?.turns.isNotEmpty ?? false);
+    // Voice has turns, but no question that was posted.
+    final used = _used || _posted || (controller.session?.turns.isNotEmpty ?? false);
     // Waits for a session still being opened, so that one is deleted too.
     await controller.close();
     final unused = used ? null : _openedId;
