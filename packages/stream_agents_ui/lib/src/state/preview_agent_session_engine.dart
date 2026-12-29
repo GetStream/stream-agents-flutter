@@ -194,14 +194,15 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
     _working = null;
     if (beforeRelease != null) await beforeRelease();
     _state.batch(() {
-      final changed = _state.update(isOpening: false, isConnected: false, isReconnecting: false);
-      return _state.update(
-            pendingMessage: null,
-            status: const ThinkingStatusIdle(),
-            pendingApprovals: const [],
-            activeToolCalls: const [],
-          ) ||
-          changed;
+      _state
+        ..update(isOpening: false, isConnected: false, isReconnecting: false)
+        ..update(
+          pendingMessage: null,
+          status: const ThinkingStatusIdle(),
+          pendingApprovals: const [],
+          activeToolCalls: const [],
+        );
+      return true;
     });
   }
 
