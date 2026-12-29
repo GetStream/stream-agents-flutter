@@ -1,46 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_theme.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_action_event.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_view.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
 
 void main() {
   testWidgets("tapping a button sends its action's event", (tester) async {
-    final events = <A2UIActionEvent>[];
-    await pumpSurface(tester, components: _button(), events: events);
+    final surface = await pumpSurface(tester, components: _button());
 
     await tester.tap(find.text('Book'));
     await tester.pump();
 
-    expect(events.single.name, 'book');
+    expect(surface.actions.single.name, 'book');
   });
 
   testWidgets('a primary button is drawn in the accent color', (tester) async {
     await pumpSurface(tester, components: _button(variant: 'primary'));
 
-    expect(_background(tester), lightTheme().accent);
+    expect(_background(tester), lightColors.accentPrimary);
   });
 
   testWidgets("a primary button's text is drawn in the color on the accent", (tester) async {
     await pumpSurface(tester, components: _button(variant: 'primary'));
 
-    expect(_textColor(tester), lightTheme().onAccent);
+    expect(_textColor(tester), lightColors.textOnAccent);
   });
 
   testWidgets('a default button is drawn on the subtle surface', (tester) async {
     await pumpSurface(tester, components: _button(variant: 'default'));
 
-    expect(_background(tester), lightTheme().subtleSurface);
+    expect(_background(tester), lightColors.backgroundSurface);
   });
 
   testWidgets("a default button's text is drawn in the text color", (tester) async {
     await pumpSurface(tester, components: _button(variant: 'default'));
 
-    expect(_textColor(tester), lightTheme().text);
+    expect(_textColor(tester), lightColors.textPrimary);
   });
 
   testWidgets('a borderless button has no background', (tester) async {
@@ -58,13 +56,13 @@ void main() {
   testWidgets("a borderless button's text is drawn in the accent color", (tester) async {
     await pumpSurface(tester, components: _button(variant: 'borderless'));
 
-    expect(_textColor(tester), lightTheme().accent);
+    expect(_textColor(tester), lightColors.accentPrimary);
   });
 
   testWidgets('a button of a variant A2UI has no name for is drawn as a default one', (tester) async {
     await pumpSurface(tester, components: _button(variant: 'outlined'));
 
-    expect(_background(tester), lightTheme().subtleSurface);
+    expect(_background(tester), lightColors.backgroundSurface);
   });
 
   testWidgets("the app's button builder draws a button", (tester) async {
@@ -78,11 +76,9 @@ void main() {
   });
 
   testWidgets("the app's button builder is given the button's action", (tester) async {
-    final events = <A2UIActionEvent>[];
-    await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: _button(),
-      events: events,
       builders: StreamComponentBuilders(
         button: (context, props) => GestureDetector(onTap: props.onPressed, child: const Text('App button')),
       ),
@@ -91,7 +87,7 @@ void main() {
     await tester.tap(find.text('App button'));
     await tester.pump();
 
-    expect(events.single.name, 'book');
+    expect(surface.actions.single.name, 'book');
   });
 
   testWidgets('a button of text is as tall as a medium button', (tester) async {
@@ -139,22 +135,20 @@ void main() {
 
     final shape = _material(tester).shape! as RoundedSuperellipseBorder;
 
-    expect(shape.borderRadius, BorderRadius.all(Radius.circular(lightTheme().buttonCornerRadius)));
+    expect(shape.borderRadius, BorderRadius.all(Radius.circular(StreamTheme.light().radius.max.x)));
   });
 
   testWidgets('a button sends nothing while one of its checks fails', (tester) async {
-    final events = <A2UIActionEvent>[];
-    await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: _button(checks: [_acceptedCheck]),
       data: _notAccepted,
-      events: events,
     );
 
     await tester.tap(find.text('Book'), warnIfMissed: false);
     await tester.pump();
 
-    expect(events, isEmpty);
+    expect(surface.actions, isEmpty);
   });
 
   testWidgets('a button whose check fails is drawn disabled', (tester) async {
@@ -184,39 +178,34 @@ void main() {
       data: _notAccepted,
     );
 
-    expect(tester.widget<Text>(find.text('Accept the terms first.')).style?.color, lightTheme().error);
+    expect(tester.widget<Text>(find.text('Accept the terms first.')).style?.color, lightColors.accentError);
   });
 
   testWidgets('a button is enabled again once its check passes', (tester) async {
-    final events = <A2UIActionEvent>[];
-    final processor = await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: _button(checks: [_acceptedCheck]),
       data: _notAccepted,
-      events: events,
     );
 
-    processor.surface('s')!.write('/accepted', true);
-    await tester.pump();
+    await surface.apply([updateData('/accepted', true)]);
     await tester.tap(find.text('Book'));
     await tester.pump();
 
-    expect(events.single.name, 'book');
+    expect(surface.actions.single.name, 'book');
   });
 
   testWidgets("a check that only warns doesn't disable its button", (tester) async {
-    final events = <A2UIActionEvent>[];
-    await pumpSurface(
+    final surface = await pumpSurface(
       tester,
       components: _button(checks: [_warning]),
       data: _warningData,
-      events: events,
     );
 
     await tester.tap(find.text('Book'));
     await tester.pump();
 
-    expect(events.single.name, 'book');
+    expect(surface.actions.single.name, 'book');
   });
 
   testWidgets("a warning's message is drawn in the warning color", (tester) async {
@@ -226,7 +215,7 @@ void main() {
       data: _warningData,
     );
 
-    expect(tester.widget<Text>(find.text('Seats are almost gone.')).style?.color, lightTheme().warning);
+    expect(tester.widget<Text>(find.text('Seats are almost gone.')).style?.color, lightColors.accentWarning);
   });
 
   testWidgets("an information check's message is drawn in the secondary text color", (tester) async {
@@ -244,7 +233,7 @@ void main() {
       },
     );
 
-    expect(tester.widget<Text>(find.text('Tables free up at 9.')).style?.color, lightTheme().secondaryText);
+    expect(tester.widget<Text>(find.text('Tables free up at 9.')).style?.color, lightColors.textSecondary);
   });
 
   testWidgets("a primary button is drawn in a custom theme's accent", (tester) async {
@@ -289,11 +278,9 @@ void main() {
     const icon = {'component': 'Icon', 'name': 'favorite'};
 
     testWidgets("is the design system's icon button, read by the agent's label as its tooltip", (tester) async {
-      final events = <A2UIActionEvent>[];
-      await pumpSurface(
+      final surface = await pumpSurface(
         tester,
         components: _button(child: icon, accessibility: {'label': 'Save the place'}),
-        events: events,
       );
 
       expect(tester.widget<StreamButton>(find.byType(StreamButton)).props.child, isNull);
@@ -310,7 +297,7 @@ void main() {
 
       await tester.tap(find.byType(StreamButton));
       await tester.pump();
-      expect(events.single.name, 'book');
+      expect(surface.actions.single.name, 'book');
     });
 
     testWidgets('without a label has no tooltip', (tester) async {
@@ -321,12 +308,10 @@ void main() {
     });
 
     testWidgets('is disabled while one of its checks fails', (tester) async {
-      final events = <A2UIActionEvent>[];
-      await pumpSurface(
+      final surface = await pumpSurface(
         tester,
         components: _button(child: icon, accessibility: {'label': 'Save the place'}, checks: [_acceptedCheck]),
         data: _notAccepted,
-        events: events,
       );
 
       expect(
@@ -335,7 +320,7 @@ void main() {
       );
       await tester.tap(find.byType(StreamButton), warnIfMissed: false);
       await tester.pump();
-      expect(events, isEmpty);
+      expect(surface.actions, isEmpty);
     });
   });
 
@@ -394,7 +379,7 @@ void main() {
       direction: TextDirection.rtl,
     );
 
-    expect(tester.getTopRight(_face).dx, tester.getTopRight(find.byType(A2UISurfaceView)).dx);
+    expect(tester.getTopRight(_face).dx, tester.getTopRight(find.byType(AIUIView)).dx);
   });
 
   testWidgets('a button with long text at twice the text size wraps within its width', (tester) async {

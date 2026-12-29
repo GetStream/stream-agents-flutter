@@ -1,12 +1,11 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_flex.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
@@ -86,8 +85,8 @@ void main() {
     final harness = await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([message])),
-        TestReply('m2', a2uiDocument([message])),
+        HarnessReply('m1', a2uiDocument([message])),
+        HarnessReply('m2', a2uiDocument([message])),
       ],
       components: const [_PlaceCard()],
     );
@@ -145,7 +144,7 @@ void main() {
   testWidgets("while the reply streams, a component whose values don't fit shows nothing and isn't reported", (
     tester,
   ) async {
-    final reports = _captureReports();
+    final reports = captureReports();
 
     final harness = await _pumpReply(tester, [
       _placeCard(title: 42),
@@ -168,7 +167,7 @@ void main() {
   });
 
   testWidgets('an error the component throws reading its values is reported to onError', (tester) async {
-    final reports = _captureReports();
+    final reports = captureReports();
 
     final harness = await _pumpReply(tester, [_placeCard()], components: const [_Throwing(inRead: true)]);
     await tester.pump();
@@ -180,7 +179,7 @@ void main() {
   });
 
   testWidgets('an error the component throws building its widget is reported to onError', (tester) async {
-    final reports = _captureReports();
+    final reports = captureReports();
 
     final harness = await _pumpReply(tester, [_placeCard()], components: const [_Throwing(inRead: false)]);
     await tester.pump();
@@ -220,10 +219,10 @@ void main() {
     await tester.pumpWidget(
       Builder(
         builder: (context) {
-          final finished = TestReply('m1', a2uiDocument([message]));
-          harness.host.receive([finished]);
-          TestReplyView(host: harness.host, document: finished.uiDocument!, messageId: 'm1');
-          harness.host.receive(const []);
+          final finished = HarnessReply('m1', a2uiDocument([message]));
+          harness.receive([finished]);
+          expect(AIUIView(host: harness.host, document: finished.uiDocument!, messageId: 'm1').canShow, isTrue);
+          harness.receive(const []);
           return const SizedBox();
         },
       ),
@@ -241,7 +240,7 @@ void main() {
     expect(find.text('Writing'), findsOneWidget);
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([message])),
+      HarnessReply('m1', a2uiDocument([message])),
     ]);
 
     expect(find.text('Done'), findsOneWidget);
@@ -266,7 +265,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([message])),
+      HarnessReply('m1', a2uiDocument([message])),
     ]);
     await tester.pump();
 
@@ -438,7 +437,7 @@ void main() {
   });
 
   testWidgets('an app component named like a basic one never replaces it', (tester) async {
-    final reports = _captureReports();
+    final reports = captureReports();
     final harness = await _pumpReply(
       tester,
       [
@@ -455,7 +454,7 @@ void main() {
   });
 
   testWidgets('a component left out of the catalog is reported in debug builds, not to onError', (tester) async {
-    final reports = _captureReports();
+    final reports = captureReports();
 
     final harness = await _pumpReply(
       tester,
@@ -495,10 +494,10 @@ void main() {
       {'id': 'other', 'component': 'Text', 'text': 'x', 'weight': 1},
     ]);
 
-    // Each child starts its slot; [a2uiSpacing] lies between the two.
-    final row = tester.getRect(find.byType(TestReplyView));
+    // Each child starts its slot; 8 points of spacing lie between the two.
+    final row = tester.getRect(find.byType(AIUIView));
     final otherStart = tester.getTopLeft(find.text('x')).dx;
-    final cardSlot = otherStart - a2uiSpacing - row.left;
+    final cardSlot = otherStart - 8 - row.left;
     final otherSlot = row.right - otherStart;
     expect(cardSlot / otherSlot, moreOrLessEquals(3, epsilon: 0.001));
   });
@@ -533,7 +532,7 @@ Future<ReplyHarness> _pumpMessages(
 }) {
   return pumpReplies(
     tester,
-    [TestReply('m1', a2uiDocument(messages, isStreaming: isStreaming))],
+    [HarnessReply('m1', a2uiDocument(messages, isStreaming: isStreaming))],
     components: components,
     renderer: renderer,
   );
@@ -560,37 +559,6 @@ String _surface(
 // The agent's `PlaceCard`, the root of its surface.
 Map<String, Object?> _placeCard({Object? title = 'St. Naum', Object? note}) {
   return {'id': 'root', 'component': 'PlaceCard', 'title': title, 'note': ?note};
-}
-
-// What is reported to [FlutterError.onError] and printed in debug builds,
-// until the test calls [_Reports.stop], which it does before it checks them.
-_Reports _captureReports() {
-  final reports = _Reports(FlutterError.onError, debugPrint);
-  FlutterError.onError = (details) => reports.messages.add(details.exceptionAsString());
-  debugPrint = (message, {wrapWidth}) {
-    if (message != null) reports.messages.add(message);
-  };
-  addTearDown(reports.stop);
-  return reports;
-}
-
-final class _Reports {
-  _Reports(this._onError, this._debugPrint);
-
-  final FlutterExceptionHandler? _onError;
-  final DebugPrintCallback _debugPrint;
-  final messages = <String>[];
-
-  // Stops capturing, giving the test framework its handlers back, and
-  // returns the messages that contain [text], or all of them.
-  List<String> stop({String text = ''}) {
-    FlutterError.onError = _onError;
-    debugPrint = _debugPrint;
-    return [
-      for (final message in messages)
-        if (message.contains(text)) message,
-    ];
-  }
 }
 
 // A place: its title, an optional note, and a button that asks about it.

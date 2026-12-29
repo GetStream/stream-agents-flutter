@@ -7,6 +7,7 @@ import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 
 import 'ai_tool_call_view.dart';
 import 'ai_translations.dart';
+import 'tool_call_theme.dart';
 
 /// Inherited scope controlling whether descendant [ToolCallsPanel] and non-approval
 /// [AIToolCallView] widgets are visible.
@@ -117,11 +118,20 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
 
     final clock = widget.clock ?? DateTime.now;
     final spacing = context.streamSpacing;
+    final colors = context.streamColorScheme;
+    final theme = ToolCallTheme.of(context);
+    final defaults = ToolCallDefaults(context);
 
     return Padding(
       padding: widget.padding,
-      child: DecoratedBox(
-        decoration: ToolCallDefaults(context).containerDecoration,
+      child: Material(
+        color: colors.backgroundElevation1,
+        elevation: theme.elevation ?? defaults.elevation,
+        shadowColor: theme.shadowColor ?? defaults.shadowColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(context.streamRadius.lg),
+          side: BorderSide(color: colors.borderSubtle),
+        ),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
           child: Column(

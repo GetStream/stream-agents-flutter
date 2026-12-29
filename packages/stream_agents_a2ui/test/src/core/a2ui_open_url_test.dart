@@ -1,95 +1,81 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_test_surfaces.dart';
 
 void main() {
-  test("an action's openUrl opens an https link with the action's opener", () async {
-    final opened = <Uri>[];
-    final button = _linkButton('https://example.com/menu');
+  testWidgets("an action's openUrl opens an https link with the host", (tester) async {
+    final surface = await pumpSurface(tester, components: _linkButton('https://example.com/menu'));
 
-    await button.act('action', onOpenLink: opened.add);
+    await _open(tester);
 
-    expect(opened, [Uri.parse('https://example.com/menu')]);
+    expect(surface.links, [Uri.parse('https://example.com/menu')]);
   });
 
-  test("an action's openUrl opens an http link", () async {
-    final opened = <Uri>[];
-    final button = _linkButton('http://example.com/menu');
+  testWidgets("an action's openUrl opens an http link", (tester) async {
+    final surface = await pumpSurface(tester, components: _linkButton('http://example.com/menu'));
 
-    await button.act('action', onOpenLink: opened.add);
+    await _open(tester);
 
-    expect(opened, [Uri.parse('http://example.com/menu')]);
+    expect(surface.links, [Uri.parse('http://example.com/menu')]);
   });
 
-  test("an action's openUrl opens the link the data model holds", () async {
-    final opened = <Uri>[];
-    final button = _linkButton(
-      {'@path': '/link'},
+  testWidgets("an action's openUrl opens the link the data model holds", (tester) async {
+    final surface = await pumpSurface(
+      tester,
+      components: _linkButton({'@path': '/link'}),
       data: {'link': 'https://example.com/booked'},
     );
 
-    await button.act('action', onOpenLink: opened.add);
+    await _open(tester);
 
-    expect(opened, [Uri.parse('https://example.com/booked')]);
+    expect(surface.links, [Uri.parse('https://example.com/booked')]);
   });
 
-  // The opener decides whether these open: the host's opens email links and
-  // refuses the others.
-  for (final link in [
-    'mailto:ada@example.com',
-    'mailto:',
-    'MAILTO:ada@example.com',
-    'tel:+3590000000',
-    'https:/menu',
-  ]) {
-    test("an action's openUrl hands $link to the action's opener", () async {
+  // The host decides whether these open, from its link schemes.
+  for (final link in ['mailto:ada@example.com', 'mailto:', 'MAILTO:ada@example.com', 'tel:+3590000000']) {
+    testWidgets("an action's openUrl hands $link to the host", (tester) async {
       final opened = <Uri>[];
-      final button = _linkButton(link);
+      final errors = <A2UIError>[];
+      await _pumpLink(
+        tester,
+        link,
+        opened: opened,
+        errors: errors,
+        linkSchemes: {...AIUIHost.defaultLinkSchemes, 'tel'},
+      );
 
-      await button.act('action', onOpenLink: opened.add);
+      await _open(tester);
 
       expect(opened, [Uri.parse(link)]);
+      expect(errors, isEmpty);
     });
   }
 
   for (final link in ['javascript:alert(1)', 'file:///etc/passwd', 'intent://scan/#Intent;end']) {
-    test("an action's openUrl doesn't open $link", () async {
+    testWidgets("an action's openUrl doesn't open $link, though the host would", (tester) async {
       final opened = <Uri>[];
-      final button = _linkButton(link);
+      await _pumpLink(tester, link, opened: opened, linkSchemes: {'javascript', 'file', 'intent'});
 
-      await button.act('action', onOpenLink: opened.add);
+      await _open(tester);
 
       expect(opened, isEmpty);
     });
   }
 
-  test("an action's openUrl reports a link it doesn't open", () async {
-    final errors = <A2UIError>[];
-    final button = _linkButton('javascript:alert(1)', errors: errors);
+  testWidgets("an action's openUrl reports a link it doesn't open", (tester) async {
+    final surface = await pumpSurface(tester, components: _linkButton('javascript:alert(1)'));
 
-    await button.act('action', onOpenLink: (_) {});
-    await pumpEventQueue();
+    await _open(tester);
 
-    expect(errors.single.message, contains('Unsupported URL scheme: javascript'));
+    expect(surface.errors.single.message, contains('Unsupported URL scheme: javascript'));
   });
 
-  test("an action's openUrl without an opener reports the link as not opened", () async {
-    final errors = <A2UIError>[];
-    final button = _linkButton('https://example.com/menu', errors: errors);
-
-    await button.act('action');
-    await pumpEventQueue();
-
-    expect(errors.single.message, contains('could not open the link'));
-  });
-
-  test("an action opens its own link, not one in another component's property", () async {
-    final opened = <Uri>[];
-    final errors = <A2UIError>[];
-    final surface = planSurface(
-      errors: errors,
+  testWidgets("an action opens its own link, not one in another component's property", (tester) async {
+    final surface = await pumpSurface(
+      tester,
       components: [
         {
           'id': 'root',
@@ -104,19 +90,18 @@ void main() {
             'args': {'url': 'https://example.com/menu'},
           },
         },
-        ..._linkButtonComponents('https://example.com/other', id: 'button'),
+        ..._linkButton('https://example.com/other', id: 'button'),
       ],
     );
 
-    await rootChild(surface, 'button').act('action', onOpenLink: opened.add);
+    await _open(tester);
 
-    expect(opened, [Uri.parse('https://example.com/other')]);
+    expect(surface.links, [Uri.parse('https://example.com/other')]);
   });
 
-  test("openUrl in a component's property is reported", () async {
-    final errors = <A2UIError>[];
-    planSurface(
-      errors: errors,
+  testWidgets("openUrl in a component's property is reported", (tester) async {
+    final surface = await pumpSurface(
+      tester,
       components: [
         {
           'id': 'root',
@@ -128,59 +113,13 @@ void main() {
         },
       ],
     );
-    await pumpEventQueue();
 
-    expect(errors.single.message, contains('requires user activation'));
-  });
-
-  test('the format functions use the locale of the catalogs', () {
-    final processor = A2UIProcessor(catalogs: A2UICatalogs(locale: 'de-DE'));
-    addTearDown(processor.dispose);
-    processor.apply([
-      createPlanSurface(data: {'price': 1234.5}),
-      updatePlanComponents(
-        components: [
-          {
-            'id': 'root',
-            'component': 'Text',
-            'text': {
-              '@call': 'formatNumber',
-              'args': {
-                'value': {'@path': '/price'},
-                'decimals': 1,
-              },
-            },
-          },
-        ],
-      ),
-    ]);
-
-    expect(processor.surface('plan')!.root!.property('text'), '1.234,5');
-  });
-
-  test('the format functions use en-US by default', () {
-    final root = planSurface(
-      data: {'price': 1234.5},
-      components: [
-        {
-          'id': 'root',
-          'component': 'Text',
-          'text': {
-            '@call': 'formatNumber',
-            'args': {
-              'value': {'@path': '/price'},
-              'decimals': 1,
-            },
-          },
-        },
-      ],
-    ).root!;
-
-    expect(root.property('text'), '1,234.5');
+    expect(surface.errors.single.message, contains('requires user activation'));
   });
 }
 
-List<Map<String, Object?>> _linkButtonComponents(Object url, {String id = 'root'}) {
+// A button saying `Open` whose action opens [url].
+List<Map<String, Object?>> _linkButton(Object url, {String id = 'root'}) {
   return [
     {
       'id': id,
@@ -197,7 +136,22 @@ List<Map<String, Object?>> _linkButtonComponents(Object url, {String id = 'root'
   ];
 }
 
-// A surface whose root is a button opening [url].
-A2UINode _linkButton(Object url, {Map<String, Object?> data = const {}, List<A2UIError>? errors}) {
-  return planSurface(components: _linkButtonComponents(url), data: data, errors: errors).root!;
+// A button opening [link] through a host that opens [linkSchemes] into
+// [opened], with the problems reported in [errors].
+Future<void> _pumpLink(
+  WidgetTester tester,
+  String link, {
+  required List<Uri> opened,
+  List<A2UIError>? errors,
+  required Set<String> linkSchemes,
+}) {
+  final host = testHost(errors: errors, linkSchemes: linkSchemes, open: opened.add);
+  return showDocuments(tester, host, {
+    'm': a2uiDocument([createSurface(_linkButton(link))]),
+  });
+}
+
+Future<void> _open(WidgetTester tester) async {
+  await tester.tap(find.text('Open'));
+  await tester.pump();
 }
