@@ -84,8 +84,8 @@ or removed shows with `(none)` for the missing side. Read an added one like a re
 device is now refused the field.
 
 It ends with a warning when something was removed, other than an enum value, which `router_names_test.dart` reports, a
-field of an error's body, whose description only shows as gone, or a query parameter of `watchSession`, which only the
-`spec/openapi.yaml` diff below shows.
+field of an error's body, whose description shows as gone if it had one, or a query parameter of `watchSession`. Only
+the `spec/openapi.yaml` diff below shows that parameter, and an error's field that had no description.
 
 Then read, in this order, with `<base>` the ref the report compared with:
 

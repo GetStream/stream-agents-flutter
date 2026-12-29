@@ -30,7 +30,7 @@ void main() {
     // `"tool_call." + phase` is written whole as each phase `tool_call_state.go` declares.
     final phases = {
       for (final match in RegExp(
-        'ToolCallPhase = "([a-z_]+)"',
+        'ToolCallPhase = "([A-Za-z0-9_]+)"',
       ).allMatches(File('${_repo.path}/router/tool_call_state.go').readAsStringSync()))
         'tool_call.${match[1]}',
     };
