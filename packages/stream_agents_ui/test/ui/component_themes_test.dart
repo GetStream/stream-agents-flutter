@@ -22,6 +22,11 @@ Widget _app({AITheme? aiTheme, StreamColorScheme? colorScheme, required Widget c
       home: Scaffold(body: child),
     );
 
+// The raised surface that the widget of [type] draws itself on.
+Material _surface(WidgetTester tester, Type type) => tester.widget<Material>(
+  find.descendant(of: find.byType(type), matching: find.byType(Material)).first,
+);
+
 void main() {
   group('composer', () {
     late MessageComposerController composer;
@@ -34,12 +39,7 @@ void main() {
       fillColor: fillColor,
     );
 
-    Color? fill(WidgetTester tester) => tester
-        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-        .map((box) => box.decoration)
-        .whereType<BoxDecoration>()
-        .firstWhere((decoration) => decoration.boxShadow != null)
-        .color;
+    Color? fill(WidgetTester tester) => _surface(tester, MessageComposer).color;
 
     testWidgets('a parameter beats a local theme, which beats AITheme, which beats the default', (
       tester,
@@ -144,14 +144,10 @@ void main() {
     Future<Color?> fill(WidgetTester tester) async {
       await tester.tap(find.byTooltip('Add attachments'));
       await tester.pumpAndSettle();
-      final card = tester.widget<Container>(
-        find
-            .descendant(of: find.byType(ComposerAttachMenu), matching: find.byType(Container))
-            .first,
-      );
+      final color = _surface(tester, ComposerAttachMenu).color;
       await tester.tapAt(Offset.zero);
       await tester.pumpAndSettle();
-      return (card.decoration! as BoxDecoration).color;
+      return color;
     }
 
     testWidgets('a local theme beats AITheme, which beats the default', (tester) async {
@@ -406,9 +402,7 @@ void main() {
     );
 
     testWidgets('a local theme beats AITheme, which beats the default', (tester) async {
-      Color? fill() =>
-          (tester.widget<DecoratedBox>(find.byType(DecoratedBox).first).decoration as BoxDecoration)
-              .color;
+      Color? fill() => _surface(tester, ToolApprovalCard).color;
       const global = AITheme(toolApprovalTheme: ToolApprovalThemeData(backgroundColor: _red));
 
       await tester.pumpWidget(_app(child: card()));

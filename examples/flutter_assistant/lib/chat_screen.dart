@@ -13,9 +13,7 @@ import 'voice_screen.dart';
 
 /// One conversation: the messages, the composer floating over them, and the way into voice mode.
 ///
-/// Backed by [AgentSessionController] (via [AgentChat]), which opens a new session lazily on draft
-/// and deletes it if left unsent, attaches progressively to existing sessions so history renders
-/// while the socket connects, and hands off seamlessly into [VoiceScreen] via `controller.voice`.
+/// Backed by [AgentChat], whose `controller.voice` carries the conversation into [VoiceScreen].
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
@@ -192,46 +190,46 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
+  AgentsException? _failure(AgentSessionSnapshot snapshot) => switch (snapshot) {
+    AgentSessionSnapshot(status: ThinkingStatusError(:final cause?)) => cause,
+    AgentSessionSnapshot(connection: SessionConnectionFailed(:final cause?)) => cause,
+    _ => _chat.controller.session?.failure.value,
+  };
+
   String? _failureText(AgentSessionSnapshot snapshot, String? toolFailure) =>
-      switch (snapshot.error) {
+      switch (_failure(snapshot)) {
         final error? => userFacingErrorMessage(error, translations: AITranslations.of(context)),
         null => toolFailure,
       };
 
   // A conversation from the list whose session is not open yet, or could not be opened.
-  bool get _isOpeningExisting => widget.sessionId != null && _chat.controller.session == null;
+  bool get _isOpeningExisting =>
+      widget.sessionId != null && _chat.controller.connection.value is! SessionConnectionReady;
 
   VoidCallback? _retryAction(AgentSessionSnapshot snapshot) {
-    if (snapshot.status == AIConversationStatus.error && _chat.controller.canRetry) {
-      return () => unawaited(_chat.controller.retry());
+    if (snapshot.status case ThinkingStatusError(:final canRetry)) {
+      return canRetry ? () => unawaited(_chat.controller.retry()) : null;
     }
-    if (snapshot.error != null && _isOpeningExisting) {
-      return () => unawaited(_chat.controller.retryOpen());
-    }
+    if (_failure(snapshot) != null) return () => unawaited(_chat.controller.retry());
     return null;
   }
 
-  // A conversation from the list that could not open keeps its failure and Retry. A question
-  // asked in it that failed can be taken back, and the conversation is then opened again.
-  VoidCallback? _dismissAction(AgentSessionSnapshot snapshot) {
-    final controller = _chat.controller;
-    if (!controller.canClearError) return null;
-    if (!_isOpeningExisting) return controller.clearError;
-    if (snapshot.status != AIConversationStatus.error) return null;
-    return () {
-      controller.clearError();
-      unawaited(controller.retryOpen());
-    };
-  }
+  VoidCallback? _dismissAction(AgentSessionSnapshot snapshot) =>
+      snapshot.status is ThinkingStatusError ? _chat.controller.clearError : null;
 
   @override
   Widget build(BuildContext context) {
     return AgentSessionBuilder(
       controller: _chat.controller,
       builder: (context, snapshot, _) {
-        final activity = snapshot.activity;
+        final workingStatus = switch (snapshot.status) {
+          final ThinkingStatusThinking thinking
+              when thinking.label != null || thinking.skills.isNotEmpty =>
+            thinking,
+          _ => null,
+        };
         final showInitialLoader =
-            snapshot.isOpening &&
+            snapshot.connection is SessionConnectionConnecting &&
             snapshot.messages.isEmpty &&
             snapshot.pendingMessage == null &&
             _isOpeningExisting;
@@ -283,14 +281,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                               message.parts.any((part) => part.ui != null) && message.isGenerating,
                           child: defaultView,
                         ),
-                        footer:
-                            snapshot.status.isAnswering &&
-                                activity != null &&
-                                (activity.text != null || activity.skills.isNotEmpty)
+                        footer: workingStatus != null
                             ? AITypingIndicatorView(
                                 text:
-                                    activity.text ??
-                                    AITranslations.of(context).workingOn(activity.skills),
+                                    workingStatus.label ??
+                                    AITranslations.of(context).workingOn(workingStatus.skills),
                               )
                             : null,
                       ),
