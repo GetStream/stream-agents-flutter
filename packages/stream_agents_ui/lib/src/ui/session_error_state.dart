@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart'
     show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType, StreamThemeExtension;
 
@@ -202,7 +203,8 @@ class SessionErrorState extends StatelessWidget {
   /// Creates an [SessionErrorState].
   const SessionErrorState({
     super.key,
-    required this.error,
+    this.failed,
+    @Deprecated('Use failed instead.') this.error,
     required this.onRetry,
     this.isOffline,
     this.title,
@@ -210,15 +212,19 @@ class SessionErrorState extends StatelessWidget {
     this.retryLabel,
     this.icon,
     this.padding = const EdgeInsets.all(24),
-  });
+  }) : assert(failed != null || error != null, 'SessionErrorState needs the failed state to show.');
+
+  /// The failed connection to show.
+  final SessionConnectionFailed? failed;
 
   /// The failure object being displayed.
-  final Object error;
+  @Deprecated('Use failed instead.')
+  final Object? error;
 
   /// Called when the user taps the retry button.
   final VoidCallback onRetry;
 
-  /// Explicit offline override. When `null`, inferred via [isOfflineError].
+  /// Explicit offline override. When `null`, read from [failed].
   final bool? isOffline;
 
   /// Optional custom heading overriding the default offline or connection-error title.
@@ -240,7 +246,18 @@ class SessionErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final offline = isOffline ?? isOfflineError(error);
+    // ignore: deprecated_member_use_from_same_package, read while it is kept.
+    final givenError = error;
+    final failed = this.failed ?? (givenError is SessionConnectionFailed ? givenError : null);
+    final shownError = switch (failed) {
+      null => givenError,
+      SessionConnectionFailed(:final cause?) => cause,
+      SessionConnectionFailed(:final message) when message.trim().isNotEmpty => ReportedException(
+        message: message,
+      ),
+      _ => null,
+    };
+    final offline = isOffline ?? ((failed?.isOffline ?? false) || isOfflineError(shownError));
 
     final effectiveIcon =
         icon ?? (offline ? Icons.wifi_off_rounded : context.streamIcons.exclamationCircle);
@@ -251,7 +268,7 @@ class SessionErrorState extends StatelessWidget {
         message ??
         (offline
             ? translations.offlineMessage
-            : userFacingErrorMessage(error, translations: translations));
+            : userFacingErrorMessage(shownError, translations: translations));
 
     return Semantics(
       liveRegion: true,

@@ -493,7 +493,10 @@ void main() {
           ],
         ),
         home: Scaffold(
-          body: SessionErrorState(error: Exception('down'), onRetry: () {}),
+          body: SessionErrorState(
+            failed: const SessionConnectionFailed(message: 'down'),
+            onRetry: () {},
+          ),
         ),
       ),
     );

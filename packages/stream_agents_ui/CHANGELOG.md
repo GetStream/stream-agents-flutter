@@ -321,6 +321,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionController.createResponse`, `interrupt` and `connectTool(toolCallId, url)`, the names for asking the agent, stopping its reply and signing in for a connector's tool call. `createResponse` takes what `send` took, and a `uiAction`. `connectTool` opens the page only while the call waits for the sign-in.
 - Optional `reasoningEffort` on `AgentSessionController.createResponse` and `ChatOption`.
 - `ChatOption.title`, and an optional `shortTitle` for the chip of the selected option.
+- `SessionErrorState.failed`, the `SessionConnectionFailed` to show.
 - `AgentSessionController.retryToolAuthorization`, which opens a connector's sign-in page again while its call still waits for it, and once the sign-in expired or failed asks the agent to start a new one, with a question sent as the person's, such as "Please try connecting Gmail again." It asks nothing while an earlier one is on its way or the agent answers, so a second tap doesn't ask twice.
 - `ThinkingStatus`, what the agent is doing about the latest question: `ThinkingStatusIdle`,
   `ThinkingStatusThinking` (with `label`, `skills`, `isWorking`), `ThinkingStatusStreaming` or
@@ -440,6 +441,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 | `AIConversationStatus`, `AIAgentActivity` and `AIAgentActivityState` | `ThinkingStatus` |
 
 - Deprecated `ChatOption.text`. Use `title`.
+- Deprecated `SessionErrorState.error`. Use `failed`.
 
 🐞 Fixed
 

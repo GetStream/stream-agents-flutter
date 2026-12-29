@@ -409,11 +409,7 @@ class AgentSessionView extends StatelessWidget {
                       builder: (context, constraints) => SingleChildScrollView(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                          child: SessionErrorState(
-                            error: shown.cause ?? ReportedException(message: shown.message),
-                            isOffline: shown.isOffline ? true : null,
-                            onRetry: _retry,
-                          ),
+                          child: SessionErrorState(failed: shown, onRetry: _retry),
                         ),
                       ),
                     ),
