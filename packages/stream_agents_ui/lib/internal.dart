@@ -7,6 +7,7 @@ library;
 
 export 'package:stream_core_flutter/core.dart'
     show
+        StreamBadgeNotification,
         StreamButton,
         StreamButtonSize,
         StreamButtonStyle,

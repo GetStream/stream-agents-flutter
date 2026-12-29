@@ -18,6 +18,7 @@ import 'voice_indicator.dart';
 import 'voice_stage.dart';
 import 'voice_top_bar.dart';
 import 'voice_translations.dart';
+import 'voice_waiting_caption.dart';
 
 /// Drop-in voice call view powered by an [VoiceController].
 ///
@@ -29,6 +30,7 @@ import 'voice_translations.dart';
 ///   reply ([ui]), the tool calls of the agent's answer ([VoiceToolCalls], or [toolCallsBuilder]),
 ///   pending tool approval cards ([VoiceToolApprovalCard]), and why the call failed;
 /// - what is being said, or else what the call is doing ([VoiceCaptions]);
+/// - that something waits in the chat ([VoiceWaitingCaption]), with [onOpenChat] and no [ui];
 /// - the call's buttons ([VoiceControls]).
 ///
 /// Each slot subscribes narrowly to the [VoiceController] listenables it renders, so high-rate
@@ -52,6 +54,7 @@ class VoiceView extends StatefulWidget {
     this.showStatusLabel = false,
     this.visualizerBuilder,
     this.captionBuilder,
+    this.waitingCaptionBuilder,
     this.ui,
     this.controlsBuilder,
     this.cameraPreviewBuilder,
@@ -113,12 +116,19 @@ class VoiceView extends StatefulWidget {
   /// Optional replacement for the default [VoiceCaptions].
   final Widget Function(BuildContext context, VoiceCaption? caption)? captionBuilder;
 
+  /// Optional replacement for the default [VoiceWaitingCaption]. It shows when that would: while
+  /// something waits in the chat, with [onOpenChat], no [ui], and room for it.
+  final Widget Function(BuildContext context, VoiceWaitingCaptionProps props)?
+  waitingCaptionBuilder;
+
   /// Optional host that draws the interactive UI of [VoiceSnapshot.liveUITurn] with its
   /// renderers, as `AgentSessionView(ui:)` does in the chat. What the person
   /// does in it reaches the agent through the host's `send`.
   ///
   /// The view passes the host the live turn alone, so the host forgets the UI of every other
   /// reply: give the call a host of its own, not the chat's, and dispose it with the call's screen.
+  ///
+  /// It takes the place of the [VoiceWaitingCaption].
   final AIUIHost? ui;
 
   /// Optional replacement for the default [VoiceControls]. It starts the call too, and again after
@@ -147,6 +157,9 @@ class VoiceView extends StatefulWidget {
 
   /// Opens the chat, while the call goes on. The call's buttons include the chat's only when this
   /// is given.
+  ///
+  /// While something waits there ([VoiceController.hasWaitingInChat]), that button has a dot, and
+  /// a [VoiceWaitingCaption] says so unless there is a [ui] or the text is large for the screen.
   final VoidCallback? onOpenChat;
 
   /// What the button that ends the call does in place of leaving it with [VoiceController.hangUp].
@@ -322,6 +335,7 @@ class _VoiceViewState extends State<VoiceView> {
           );
 
     final hasDefaultCaptions = widget.showCaptions && widget.captionBuilder == null;
+    final lineHeight = VoiceCaptionLine.heightOf(context, VoiceCaptionLine.styleOf(context));
 
     final content = SafeArea(
       child: Padding(
@@ -336,31 +350,47 @@ class _VoiceViewState extends State<VoiceView> {
             else
               VoiceTopBar(voice: voice, title: widget.title),
             Expanded(
-              child: VoiceStage(
-                voice: voice,
-                visualizer: visualizer,
-                onRetry: _start,
-                // The captions keep the room of two lines, and grow to four.
-                clearance: hasDefaultCaptions
-                    ? 2 * VoiceCaptionLine.heightOf(context, VoiceCaptionLine.styleOf(context))
-                    : 0,
-                ui: widget.ui,
-                showCameraPreview: widget.showCameraPreview,
-                showApproval: widget.showApprovalBanner,
-                isPermissionDenied: _permissionDenied,
-                cameraPreviewBuilder: widget.cameraPreviewBuilder,
-                toolCallsBuilder: widget.toolCallsBuilder,
-                approvalBuilder: widget.approvalBuilder,
-                errorBuilder: widget.errorBuilder,
+              child: LayoutBuilder(
+                builder: (context, room) => Column(
+                  children: [
+                    Expanded(
+                      child: VoiceStage(
+                        voice: voice,
+                        visualizer: visualizer,
+                        onRetry: _start,
+                        // The captions keep the room of two lines, and grow to four.
+                        clearance: hasDefaultCaptions ? 2 * lineHeight : 0,
+                        ui: widget.ui,
+                        showCameraPreview: widget.showCameraPreview,
+                        showApproval: widget.showApprovalBanner,
+                        isPermissionDenied: _permissionDenied,
+                        cameraPreviewBuilder: widget.cameraPreviewBuilder,
+                        toolCallsBuilder: widget.toolCallsBuilder,
+                        approvalBuilder: widget.approvalBuilder,
+                        errorBuilder: widget.errorBuilder,
+                      ),
+                    ),
+                    if (hasDefaultCaptions)
+                      VoiceCaptions.controller(voice)
+                    else if (widget.captionBuilder case final buildCaption?
+                        when widget.showCaptions)
+                      ValueListenableBuilder<VoiceCaption?>(
+                        valueListenable: voice.caption,
+                        builder: (context, caption, _) => buildCaption(context, caption),
+                      ),
+                    // Not where it would take the room of a tool's question or of the buttons. The
+                    // dot on the chat button says it too.
+                    if (widget.onOpenChat case final openChat?
+                        when widget.ui == null && room.maxHeight >= 10 * lineHeight)
+                      VoiceWaitingLine(
+                        voice: voice,
+                        onOpenChat: openChat,
+                        builder: widget.waitingCaptionBuilder,
+                      ),
+                  ],
+                ),
               ),
             ),
-            if (hasDefaultCaptions)
-              VoiceCaptions.controller(voice)
-            else if (widget.captionBuilder case final buildCaption? when widget.showCaptions)
-              ValueListenableBuilder<VoiceCaption?>(
-                valueListenable: voice.caption,
-                builder: (context, caption, _) => buildCaption(context, caption),
-              ),
             SizedBox(height: md),
             if (widget.controlsBuilder case final buildControls?)
               VoiceBuilder(

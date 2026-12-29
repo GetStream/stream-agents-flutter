@@ -67,6 +67,14 @@
 - `VoiceView.title`: who the call is with, shown in the header. Defaults to "Assistant".
 - `VoiceView.onOpenChat` and `VoiceControls.onOpenChat`: show a button that opens the chat during a
   call.
+- `VoiceController.hasWaitingInChat` and `VoiceSnapshot.hasWaitingInChat`: whether the agent put
+  something in the chat that waits for the person, such as interactive UI or a tool call to approve
+  there. `VoiceController.chatOpened` says that the person has seen it. `VoiceController.preview`
+  takes a `hasWaitingInChat`.
+- While something waits in the chat, the chat button of `VoiceControls` and `VoiceView` has a dot,
+  and a `VoiceView` with no `ui` says "I've put something in the chat", unless the text is large for
+  the screen. A tap on either opens the chat. Replace the line, a `VoiceWaitingCaption`, with
+  `VoiceView.waitingCaptionBuilder`.
 - `VoiceView.onHangUp` and `VoiceControls.onHangUp`: replace what the hang-up button does. By
   default it leaves the call.
 - `VoiceView.showCamera`: shows a button that turns the camera on and off.

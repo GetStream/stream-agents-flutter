@@ -4,6 +4,7 @@ import 'dart:io';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/internal.dart' show StreamBadgeNotification;
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
@@ -49,6 +50,8 @@ class _CardEngine extends AIUIEngine {
     );
   }
 }
+
+const _waitingInChat = "I've put something in the chat";
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -943,6 +946,162 @@ void main() {
       await tester.tap(find.byTooltip('Open chat'));
       expect(opened, 1);
       expect(voice.isJoined.value, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('says that something waits in the chat, on a line and on the chat button, and '
+        'each opens it', (tester) async {
+      for (final way in [find.text(_waitingInChat), find.byTooltip('Open chat')]) {
+        final voice = VoiceController.preview(isJoined: true, hasWaitingInChat: true);
+        addTearDown(voice.dispose);
+        final seenWhenOpened = <bool>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VoiceView(
+                voice: voice,
+                onOpenChat: () => seenWhenOpened.add(!voice.hasWaitingInChat.value),
+              ),
+            ),
+          ),
+        );
+        expect(find.text(_waitingInChat), findsOneWidget);
+        expect(find.byType(StreamBadgeNotification), findsOneWidget);
+        expect(
+          tester.getSemantics(find.text(_waitingInChat)),
+          isSemantics(
+            label: _waitingInChat,
+            isButton: true,
+            isLiveRegion: true,
+            hasTapAction: true,
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byTooltip('Open chat')),
+          isSemantics(
+            label: 'Open chat',
+            value: _waitingInChat,
+            isButton: true,
+            isFocusable: true,
+            hasTapAction: true,
+          ),
+        );
+
+        await tester.tap(way);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(seenWhenOpened, [true]);
+        expect(find.text(_waitingInChat), findsNothing);
+        expect(find.byType(StreamBadgeNotification), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
+    testWidgets('something waiting shows as what the app passes: the UI itself, or a way to the '
+        'chat', (tester) async {
+      final host = AIUIHost(renderers: [_CardRenderer()], send: (_) async {});
+      addTearDown(host.dispose);
+      final voice = VoiceController.preview(
+        isJoined: true,
+        hasWaitingInChat: true,
+        liveUITurn: Turn(
+          id: 'reply',
+          speaker: Speaker.agent,
+          text: '',
+          at: DateTime(2026),
+          ui: const TurnUI(format: 'a2ui', content: 'Ohrid', isStreaming: false),
+        ),
+      );
+      addTearDown(voice.dispose);
+
+      Future<({bool ui, bool line, bool dot})> shown({AIUIHost? ui, VoidCallback? openChat}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VoiceView(key: UniqueKey(), voice: voice, ui: ui, onOpenChat: openChat),
+            ),
+          ),
+        );
+        await tester.pump();
+        return (
+          ui: tester.any(find.text('Card: Ohrid')),
+          line: tester.any(find.text(_waitingInChat)),
+          dot: tester.any(find.byType(StreamBadgeNotification)),
+        );
+      }
+
+      expect(await shown(), (ui: false, line: false, dot: false));
+      expect(await shown(ui: host), (ui: true, line: false, dot: false));
+      expect(await shown(openChat: () {}), (ui: false, line: true, dot: true));
+      expect(await shown(ui: host, openChat: () {}), (ui: true, line: false, dot: true));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets(
+      'with what waits in the chat, a tool can be answered and the call hung up on a small '
+      'phone with large text',
+      (tester) async {
+        tester.view
+          ..physicalSize = const Size(320, 568)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final voice = VoiceController.preview(
+          isJoined: true,
+          hasWaitingInChat: true,
+          pendingApproval: ToolApprovalRequest.preview(
+            call: const ToolCall(id: 'c1', name: 'get_location', arguments: '{}'),
+            approval: const ToolApproval('Share your location?'),
+          ),
+        );
+        addTearDown(voice.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => MediaQuery.withClampedTextScaling(
+              minScaleFactor: 3,
+              maxScaleFactor: 3,
+              child: child!,
+            ),
+            home: Scaffold(
+              body: VoiceView(voice: voice, onOpenChat: () {}),
+            ),
+          ),
+        );
+
+        expect(find.byType(StreamBadgeNotification), findsOneWidget);
+        await tester.tap(find.text('Allow'));
+        expect(voice.pendingApproval.value, isNull);
+        await tester.tap(find.byTooltip('Hang up'));
+        expect(voice.isJoined.value, isFalse);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets("an app's own line and buttons can say what waits, and open the chat", (
+      tester,
+    ) async {
+      final voice = VoiceController.preview(isJoined: true, hasWaitingInChat: true);
+      addTearDown(voice.dispose);
+      var opened = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VoiceView(
+              voice: voice,
+              onOpenChat: () => opened++,
+              waitingCaptionBuilder: (_, props) =>
+                  TextButton(onPressed: props.onTap, child: const Text('See the chat')),
+              controlsBuilder: (_, snapshot) => Text('Waiting: ${snapshot.hasWaitingInChat}'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text(_waitingInChat), findsNothing);
+      expect(find.text('Waiting: true'), findsOneWidget);
+
+      await tester.tap(find.text('See the chat'));
+      await tester.pump();
+      expect(opened, 1);
+      expect(find.text('Waiting: false'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
