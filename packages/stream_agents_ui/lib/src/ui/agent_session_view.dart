@@ -144,8 +144,8 @@ class AgentSessionView extends StatelessWidget {
   /// Builds what fills the screen when the session fails to open and the conversation was not on
   /// screen yet.
   ///
-  /// It replaces the composer too, below the top bar and header. `retry` opens the session again.
-  final Widget Function(BuildContext context, SessionConnectionFailed failed, VoidCallback retry)?
+  /// It replaces the composer too, below the top bar and header.
+  final Widget Function(BuildContext context, SessionErrorStateProps props)?
   connectionFailedBuilder;
 
   /// Builds the error banner above the composer.
@@ -401,15 +401,16 @@ class AgentSessionView extends StatelessWidget {
                       isOffline: true,
                     )
                   : failed;
+              final props = SessionErrorStateProps(failed: shown, onRetry: _retry);
               return clearOfBottomInset(
-                connectionFailedBuilder?.call(context, shown, _retry) ??
+                connectionFailedBuilder?.call(context, props) ??
                     // Centred in the room left, and scrollable once it outgrows it, as when the
                     // keyboard is up.
                     LayoutBuilder(
                       builder: (context, constraints) => SingleChildScrollView(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                          child: SessionErrorState(failed: shown, onRetry: _retry),
+                          child: SessionErrorState.fromProps(props),
                         ),
                       ),
                     ),

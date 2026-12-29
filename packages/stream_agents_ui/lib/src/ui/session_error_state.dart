@@ -7,6 +7,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart'
     show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType, StreamThemeExtension;
 
+import 'agent_session_view.dart';
 import 'ai_translations.dart';
 
 /// Shared compact inline status/error banner used by `AgentSessionView` and `VoiceView`.
@@ -198,6 +199,20 @@ class OfflineBanner extends StatelessWidget {
   }
 }
 
+/// What [AgentSessionView.connectionFailedBuilder] builds from.
+///
+/// [SessionErrorState.fromProps] takes it as it is.
+final class SessionErrorStateProps {
+  /// Creates a [SessionErrorStateProps].
+  const SessionErrorStateProps({required this.failed, required this.onRetry});
+
+  /// The failed connection to show.
+  final SessionConnectionFailed failed;
+
+  /// Opens the session again.
+  final VoidCallback onRetry;
+}
+
 /// Centered full-screen connection failure view for empty or failed agent sessions.
 class SessionErrorState extends StatelessWidget {
   /// Creates an [SessionErrorState].
@@ -213,6 +228,10 @@ class SessionErrorState extends StatelessWidget {
     this.icon,
     this.padding = const EdgeInsets.all(24),
   }) : assert(failed != null || error != null, 'SessionErrorState needs the failed state to show.');
+
+  /// Creates a [SessionErrorState] from what [AgentSessionView.connectionFailedBuilder] is given.
+  SessionErrorState.fromProps(SessionErrorStateProps props, {Key? key})
+    : this(key: key, failed: props.failed, onRetry: props.onRetry);
 
   /// The failed connection to show.
   final SessionConnectionFailed? failed;
