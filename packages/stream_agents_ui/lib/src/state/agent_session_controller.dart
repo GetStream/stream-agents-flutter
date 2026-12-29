@@ -272,17 +272,17 @@ final class AgentSessionController extends ChangeNotifier {
     _engine.clearError();
   }
 
-  /// Asks the agent [text], with [attachments] and a [chatOption].
+  /// Asks the agent [text], with any [attachments].
   ///
-  /// The question shows at once and waits for the session to open. Without text or attachments,
-  /// nothing is sent.
+  /// The [reasoningEffort] is how long the model may think first, such as `'high'`. It defaults to
+  /// the one of the [chatOption].
   ///
-  /// The [uiAction] is what the person did in a reply's UI, such as an [AIUIAction]'s `json`, with
-  /// its `label` as [text].
+  /// The [uiAction] is what the person did in a reply's UI, such as an [AIUIAction]'s `json`.
   Future<void> createResponse(
     String text, {
     List<ComposerAttachment> attachments = const [],
     ChatOption? chatOption,
+    String? reasoningEffort,
     Map<String, Object?>? uiAction,
     bool isRegenerate = false,
   }) async {
@@ -300,6 +300,7 @@ final class AgentSessionController extends ChangeNotifier {
         text: trimmed,
         attachments: List<ComposerAttachment>.unmodifiable(attachments),
         chatOption: chatOption,
+        reasoningEffort: reasoningEffort ?? chatOption?.reasoningEffort,
         uiAction: uiAction,
         isRegenerate: isRegenerate,
       ),

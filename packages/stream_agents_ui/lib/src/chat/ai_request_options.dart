@@ -114,7 +114,13 @@ final class ComposerAttachment {
 @immutable
 final class ChatOption {
   /// Creates a [ChatOption].
-  const ChatOption({required this.id, required this.text, this.description, this.icon});
+  const ChatOption({
+    required this.id,
+    required this.text,
+    this.description,
+    this.icon,
+    this.reasoningEffort,
+  });
 
   /// Stable option identifier inspected by request builders (e.g. `'think_harder'`).
   final String id;
@@ -128,6 +134,9 @@ final class ChatOption {
   /// Optional leading icon shown on the chip and picker row.
   final IconData? icon;
 
+  /// How long the model may think first about a question asked with this option, such as `'high'`.
+  final String? reasoningEffort;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -135,10 +144,11 @@ final class ChatOption {
           other.id == id &&
           other.text == text &&
           other.description == description &&
-          other.icon == icon;
+          other.icon == icon &&
+          other.reasoningEffort == reasoningEffort;
 
   @override
-  int get hashCode => Object.hash(id, text, description, icon);
+  int get hashCode => Object.hash(id, text, description, icon, reasoningEffort);
 
   @override
   String toString() => 'ChatOption(id: $id, text: $text)';
@@ -152,6 +162,7 @@ final class AIRequestContext {
     required this.text,
     this.attachments = const [],
     this.chatOption,
+    this.reasoningEffort,
     this.uiAction,
     this.isRegenerate = false,
   });
@@ -164,6 +175,9 @@ final class AIRequestContext {
 
   /// Selected [ChatOption] active when the user sent the message, if any.
   final ChatOption? chatOption;
+
+  /// How long the model may think first, such as `'high'`.
+  final String? reasoningEffort;
 
   /// What the person did in the UI an earlier reply showed (such as [AIUIAction.json]), which
   /// [text] says in words.

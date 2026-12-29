@@ -408,7 +408,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         images: encoded.images,
         audio: options?.audio,
         maxOutputTokens: options?.maxOutputTokens,
-        reasoningEffort: options?.reasoningEffort,
+        reasoningEffort: question.reasoningEffort ?? options?.reasoningEffort,
         uiAction: question.uiAction,
       );
       // Another question asked since would be stopped along with this one.

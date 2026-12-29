@@ -74,11 +74,12 @@ class _ChatScreenState extends State<ChatScreen> {
   ];
 
   static final _thinkHarder = ChatOption(
-    id: AgentChat.thinkHarder,
+    id: 'think_harder',
     text: 'Think harder',
     description: 'More time to reason before answering',
     // Core has no thinking glyph; its bolt reads as "more effort".
     icon: StreamIcons().bolt,
+    reasoningEffort: 'high',
   );
 
   final _composer = MessageComposerController(chatOptions: [_thinkHarder], maxAttachments: 10);
