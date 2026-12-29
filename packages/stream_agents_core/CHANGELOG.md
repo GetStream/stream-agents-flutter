@@ -21,6 +21,7 @@
 - A model failure (`error` in `llm`) or voice stopping ends the open reply.
 - `Conversation.failure` clears only on a new question or reply.
 - `AgentSession.isOnCall` follows voice started or stopped on another device.
+- `Session.userId` is now always the agent's user, never the session's owner, and can be empty.
 
 🐞 Fixed
 
