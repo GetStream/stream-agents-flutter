@@ -564,11 +564,16 @@ final class SessionOptions {
   /// conversation a call that asks first waits for the person's answer within it too.
   final Duration? toolTimeout;
 
-  /// Where a sign-in the conversation asks for goes back to. Name the app's own scheme in
-  /// reverse domain form, such as `com.example.app:/connected`, and the router hands the
-  /// browser back to the app. It is kept with the session, so a conversation carried on later
-  /// goes back there too. Null sends the sign-in back to the dashboard, which a phone cannot
-  /// open.
+  /// Where a sign-in the conversation asks for goes back to.
+  ///
+  /// Name the app's own scheme in reverse domain form, such as `com.example.app:/connected`, and
+  /// the router hands the browser back to the app. Null sends the sign-in back to the dashboard,
+  /// which a phone cannot open.
+  ///
+  /// Your backend lists the URLs a device may send in `allowed_return_urls` of the app policy. A
+  /// session opened from a device with a URL that isn't listed is refused with a 400
+  /// `validation_failed`. The URL is kept with the session, so a conversation carried on later goes
+  /// back there too, while the policy still lists it.
   final String? returnUrl;
 
   /// Has the agent remember the signed-in user: what it learned about them before is recalled

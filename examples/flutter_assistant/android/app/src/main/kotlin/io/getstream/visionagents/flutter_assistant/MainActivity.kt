@@ -20,7 +20,7 @@ class MainActivity : FlutterActivity() {
 
     /**
      * Asks for the local network, which an app targeting Android 17 needs to reach the Mac at its
-     * address on the Wi-Fi, as android_assistant does. Earlier Androids need no asking.
+     * address on the Wi-Fi. Earlier Androids need no asking.
      */
     private fun askForLocalNetwork(result: MethodChannel.Result) {
         // Android 17, which this compileSdk knows only as a number.

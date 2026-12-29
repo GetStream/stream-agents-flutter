@@ -40,6 +40,11 @@ jobs:
         with:
           tools: remove_from_coverage 2.0.0
 
+      # Bootstrap writes the core's version and the constraints between the packages, so a pull
+      # request that leaves either stale fails here rather than at the publish dry run, after tagging.
+      - name: 🔒 Check Bootstrap Left The Tree Clean
+        run: git diff --exit-code -- packages/stream_agents_core/lib/src/version.dart '*pubspec.yaml'
+
       - name: 🔍 Analyze
         run: melos run analyze
 
