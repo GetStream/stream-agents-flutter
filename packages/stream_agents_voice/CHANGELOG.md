@@ -34,7 +34,8 @@
 - `VoiceView` shows a header by default: who the call is with, and how long it has lasted. Replace
   it with `topBarBuilder`.
 - `VoiceView` shows a "Talk" button before a call, and "Retry" after one that failed. A custom
-  `controlsBuilder` needs its own button to start the call.
+  `controlsBuilder` needs its own button to start the call. Neither has a hang-up button beside it,
+  so `onClose` isn't called there: give the screen its own button to close it.
 - `VoiceView` shows errors as text under the visualizer, rather than as a banner with a retry button.
 - `VoiceView` shows the agent's UI and the approval card above the captions, rather than below
   them.
