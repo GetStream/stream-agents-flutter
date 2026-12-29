@@ -53,10 +53,98 @@ void main() {
             .having((e) => e.message, 'message', 'too many requests'),
       );
       expect(controller.canRetry, isFalse);
+      expect(
+        controller.status.value,
+        isA<ThinkingStatusError>()
+            .having((s) => s.message, 'message', 'too many requests')
+            .having((s) => s.cause, 'cause', same(controller.error.value))
+            .having((s) => s.canRetry, 'canRetry', isFalse),
+      );
+
       await controller.retry();
       expect(controller.error.value, isNull);
+      expect(controller.status.value, const ThinkingStatusIdle());
       expect(router.asked, isEmpty);
       await controller.close();
+    });
+
+    test('a question asked after older messages failed to load is not shown as failed', () async {
+      final chat = await FakeStreamChat.start(
+        page: [for (var i = 0; i < 30; i++) chatMessage('m$i', text: 'm$i')],
+      );
+      router.conversationId = 'messaging:c1';
+      final keyed = StreamAgents(url: router.url, apiKey: 'key')
+        // ignore: invalid_use_of_internal_member
+        ..backend.chatUrl = chat.url
+        ..setUser(const StreamUser(id: 'ada'), token: () async => chatToken('ada', 1));
+      final controller = AgentSessionController(agents: keyed, agent: 'support');
+      addTearDown(() async {
+        await controller.close();
+        controller.dispose();
+        await keyed.disconnect();
+        keyed.close();
+        await chat.close();
+      });
+      await controller.open();
+      await waitUntil(() => controller.hasOlderMessages.value);
+
+      chat.answerQueries((_) => (500, '{"message":"query failed"}', Duration.zero));
+      await controller.loadOlderMessages();
+      expect(controller.status.value, isA<ThinkingStatusError>());
+
+      await controller.createResponse('Where is my order?');
+      chat
+        ..send(
+          chatEvent('message.new', chatMessage('q1', text: 'Where is my order?', author: 'ada')),
+        )
+        ..send(
+          chatEvent(
+            'message.new',
+            chatMessage('r1', text: 'It arrives tomorrow.', custom: {'ai_generated': true}),
+          ),
+        );
+      await waitUntil(() => controller.messages.value.lastOrNull?.text == 'It arrives tomorrow.');
+
+      expect(controller.status.value, const ThinkingStatusIdle());
+      expect(controller.error.value, isNull);
+    });
+
+    test('status carries the latest failure even when it says the same', () async {
+      final controller = AgentSessionController(agents: agents, agent: 'support');
+      addTearDown(controller.dispose);
+      await controller.open();
+      (await router.firstSocket).sendRaw(
+        '{"type":"error","context":"llm","code":"rate_limit_exceeded","error":"too many requests"}',
+      );
+      await waitUntil(() => controller.error.value != null);
+
+      router.latestSocket.sendRaw(
+        '{"type":"error","context":"sts","code":"rate_limit_exceeded","error":"too many requests"}',
+      );
+      await waitUntil(() => (controller.error.value as ReportedException?)?.context == 'sts');
+
+      expect(
+        controller.status.value,
+        isA<ThinkingStatusError>().having((s) => s.cause, 'cause', same(controller.error.value)),
+      );
+      await controller.close();
+    });
+
+    test('a preview made with an activity shows its label and skills', () {
+      final controller = AgentSessionController.preview(
+        status: const ThinkingStatusThinking(),
+        // ignore: deprecated_member_use_from_same_package, a preview made the earlier way.
+        activity: const AIAgentActivity(
+          state: AIAgentActivityState.checkingExternalSources,
+          skills: ['web_search'],
+        ),
+      );
+      addTearDown(controller.dispose);
+
+      expect(
+        controller.status.value,
+        const ThinkingStatusThinking(skills: ['web_search'], isWorking: true),
+      );
     });
 
     test('Retry after a failed preview send shows the question once', () async {
@@ -71,11 +159,15 @@ void main() {
 
       await controller.createResponse('Hi');
       expect(controller.pendingMessage.value?.text, 'Hi');
+      expect(
+        controller.status.value,
+        const ThinkingStatusError(message: 'the router answered 500: something went wrong'),
+      );
       await controller.retry();
 
       expect(controller.pendingMessage.value, isNull);
       expect([for (final m in controller.messages.value) m.text], ['Hi', 'Hello!']);
-      expect(controller.status.value, AIConversationStatus.ready);
+      expect(controller.status.value, const ThinkingStatusIdle());
     });
 
     // A conversation whose chat Stream refused for good shows as an error rather than standing
@@ -210,12 +302,22 @@ void main() {
         await controller.createResponse('Where is my order?');
         expect(router.asked.single['text'], 'Where is my order?');
         expect(router.asked.single['reasoning_effort'], 'high');
+        expect(controller.status.value, const ThinkingStatusThinking());
 
         router.latestSocket
           ..send({'type': 'responding', 'turn_id': 't1'})
-          ..send({'type': 'responded', 'turn_id': 't1', 'text': 'It arrives tomorrow.'});
+          ..send({'type': 'response_delta', 'turn_id': 't1', 'text': 'It arrives'});
+        await waitUntil(() => controller.messages.value.lastOrNull?.text == 'It arrives');
+        expect(controller.status.value, const ThinkingStatusStreaming());
+        expect(controller.status.value.isBusy, isTrue);
 
+        router.latestSocket.send({
+          'type': 'responded',
+          'turn_id': 't1',
+          'text': 'It arrives tomorrow.',
+        });
         await waitUntil(() => controller.messages.value.lastOrNull?.text == 'It arrives tomorrow.');
+        await waitUntil(() => controller.status.value == const ThinkingStatusIdle());
 
         // Direct rating updates optimistic ratings map and forwards to onRate.
         final reply = controller.messages.value.last;
@@ -346,12 +448,18 @@ void main() {
           isA<UnreadablePhotosException>().having((e) => e.names, 'names', ['notes.pdf']),
         );
         expect(controller.pendingMessage.value?.text, 'Please read this');
-        expect(controller.status.value, AIConversationStatus.error);
+        expect(
+          controller.status.value,
+          isA<ThinkingStatusError>()
+              .having((s) => s.cause, 'cause', isA<UnreadablePhotosException>())
+              .having((s) => s.canRetry, 'canRetry', isFalse),
+        );
         expect(controller.canRetry, isFalse);
         expect(router.asked, isEmpty);
 
         controller.clearError();
         expect(controller.error.value, isNull);
+        expect(controller.status.value, const ThinkingStatusIdle());
         expect(controller.pendingMessage.value, isNull);
         expect(controller.composer.text, 'Please read this');
         expect(controller.composer.attachments, isEmpty);
@@ -762,7 +870,7 @@ void main() {
         'Check weather',
         'Echo: Check weather',
       ]);
-      expect(preview.status.value, AIConversationStatus.ready);
+      expect(preview.status.value, const ThinkingStatusIdle());
 
       const select = AIUIAction(
         messageId: 'm-2',

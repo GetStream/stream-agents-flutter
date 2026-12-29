@@ -21,6 +21,7 @@ final class AgentSessionSnapshot {
     required this.error,
     required this.pendingApprovals,
     this.pendingMessage,
+    @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
     this.activity,
     this.hasOlderMessages = false,
     this.isLoadingOlderMessages = false,
@@ -35,6 +36,7 @@ final class AgentSessionSnapshot {
         status: controller.status.value,
         messages: controller.messages.value,
         pendingMessage: controller.pendingMessage.value,
+        // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         activity: controller.activity.value,
         hasOlderMessages: controller.hasOlderMessages.value,
         isLoadingOlderMessages: controller.isLoadingOlderMessages.value,
@@ -52,8 +54,8 @@ final class AgentSessionSnapshot {
         toolCallStartTimes: controller.toolCallStartTimes.value,
       );
 
-  /// High-level conversation status (`ready`, `submitted`, `streaming`, `error`).
-  final AIConversationStatus status;
+  /// What the agent is doing about the latest question.
+  final ThinkingStatus status;
 
   /// Current conversation messages, oldest first.
   final List<AIMessage> messages;
@@ -62,6 +64,7 @@ final class AgentSessionSnapshot {
   final AIPendingMessage? pendingMessage;
 
   /// Live activity reported by the agent while answering a turn, or `null`.
+  @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
   final AIAgentActivity? activity;
 
   /// Whether older messages can be fetched via `loadOlderMessages`.
@@ -114,6 +117,7 @@ final class AgentSessionSnapshot {
           other.status == status &&
           listEquals(other.messages, messages) &&
           other.pendingMessage == pendingMessage &&
+          // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.activity == activity &&
           other.hasOlderMessages == hasOlderMessages &&
           other.isLoadingOlderMessages == isLoadingOlderMessages &&
@@ -135,6 +139,7 @@ final class AgentSessionSnapshot {
     status,
     Object.hashAll(messages),
     pendingMessage,
+    // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     activity,
     hasOlderMessages,
     isLoadingOlderMessages,

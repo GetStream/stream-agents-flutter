@@ -41,7 +41,7 @@ void main() {
     for (final hidden in [
       AgentSessionController.preview(
         messages: _conversation(),
-        status: AIConversationStatus.streaming,
+        status: const ThinkingStatusStreaming(),
       ),
       AgentSessionController.preview(
         messages: _conversation(),

@@ -2,6 +2,12 @@
 
 💥 Breaking
 
+- `AgentSessionController.status` and `AgentSessionSnapshot.status` are a `ThinkingStatus`, and
+  `AgentSessionController.preview` takes one as `status`, rather than an `AIConversationStatus`:
+  `ready` is `ThinkingStatusIdle`, `submitted` is `ThinkingStatusThinking`, `streaming` is
+  `ThinkingStatusStreaming`, `error` is `ThinkingStatusError`, and `isAnswering` is `isBusy`.
+  Older messages that failed to load are a `ThinkingStatusError` until the next question, where
+  the status stayed `ready` before.
 - `stream_agents_ui` no longer depends on `stream_chat`; it reads the conversation's channel
   itself. An app that also uses Stream Chat adds `stream_chat` on its own.
 - `agents.useChat(client)` is removed. `session.chat()` and `session.shownToolCall(...)` are
@@ -254,6 +260,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AgentSessionController.connection`, a `SessionConnectionState`: `SessionConnectionIdle` until a session that opens on demand is needed, `SessionConnectionConnecting` while it opens, `SessionConnectionReady` once its conversation shows and its socket is open, and `SessionConnectionFailed`, with the failure's `message`, `cause` and `isOffline`, when it could not open. A socket that drops or stops after that leaves it ready: `isReconnecting` and `error` say so. A failure to open that `clearError` dismisses (`canClearError`) goes back to idle. `AgentSessionSnapshot.connection` and the `connection` parameter of `AgentSessionController.preview` carry it too.
 - `AgentSessionController.createResponse`, `interrupt` and `connectTool(toolCallId, url)`, the names for asking the agent, stopping its reply and signing in for a connector's tool call. `createResponse` takes what `send` took, `uiAction` included. `connectTool` opens the page only while the call waits for the sign-in.
 - `AgentSessionController.retryToolAuthorization`, which opens a connector's sign-in page again while its call still waits for it, and once the sign-in expired or failed asks the agent to start a new one, with a question sent as the person's, such as "Please try connecting Gmail again." It asks nothing while an earlier one is on its way or the agent answers, so a second tap doesn't ask twice.
+- `ThinkingStatus`, what the agent is doing about the latest question: `ThinkingStatusIdle`,
+  `ThinkingStatusThinking` (with `label`, `skills`, `isWorking`), `ThinkingStatusStreaming` or
+  `ThinkingStatusError` (with `message`, `cause`, `canRetry`).
 
 🔄 Changed
 
@@ -319,6 +328,10 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   `flutter_timezone`, so sessions are opened in it unless the app names another.
 - Deprecated `AgentSessionController.isOpening`, `AgentSessionSnapshot.isOpening` and the `isOpening` parameter of `AgentSessionController.preview`. Use `connection`.
 - An `onSessionStarted` that throws is reported to `FlutterError.onError`, and the session still opens and the question is still sent, where it used to fail them.
+- Deprecated `AgentSessionController.activity`, `AgentSessionSnapshot.activity`, the `activity`
+  parameter of `AgentSessionController.preview`, and `AIConversationStatus`. Use `status`.
+- `AgentSessionView`'s typing indicator names the skills the agent uses, or that it checks
+  sources, while it works on an answer and not once the answer is being written.
 - Deprecated `AgentSessionController.send`, `stop` and `authorizeTool`. Use `createResponse`, `interrupt`, and `connectTool` or `retryToolAuthorization`. `authorizeTool` still opens the sign-in page again for a sign-in that can be tried again, by the rule below.
 - "Try again" shows on a connector's tool call only once the call itself failed or was cancelled, and its sign-in failed or expired or, having no status, the call's summary says the sign-in expired or did not go through. `AIToolCallPart.canRetryAuthorization` says which, and a reply keeps such a call among its tool calls by the same rule. A call that still waits for a sign-in that failed or expired keeps its sign-in card, which says so, and `AIToolCallPart.isAwaitingAuthorization` is true for it.
 - "Try again" on a connector sign-in that expired or failed calls `AgentSessionController.retryToolAuthorization` rather than opening the same page again, and shows on the reply once the agent is done rather than under the answer while it is written. An `onAuthorizeTool` of the app's own is still called instead.
