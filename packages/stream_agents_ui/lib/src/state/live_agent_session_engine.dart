@@ -384,7 +384,8 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       }
 
       final options = _requestBuilder?.call(question);
-      _turn = _turn.posted();
+      // Another question may have been asked since.
+      if (identical(_turn.lastRequest, question)) _turn = _turn.posted();
       await session.responses.create(
         question.text,
         images: encoded.images,
