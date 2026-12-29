@@ -296,8 +296,13 @@ final class VoiceController extends ChangeNotifier {
       // One whose join failed is reused while its session is alive, one whose call ended is not.
       if (voice != null && (voice.session.hasStopped || voice.hasLeft)) {
         _unbindVoice();
+        // A call that was lost left its session open.
+        if (!voice.session.hasStopped) {
+          await voice.leave().then<void>((_) {}, onError: (Object _) {});
+        }
         voice.dispose();
         voice = null;
+        if (_disposed || generation != _generation) return;
       }
       // A session kept from a join that failed: what was said before this try is not the call's.
       if (voice != null) _turnsBeforeVoice = {for (final turn in voice.session.turns) turn.id};

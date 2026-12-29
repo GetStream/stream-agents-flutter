@@ -156,6 +156,34 @@ void main() {
       await chat.detach();
     });
 
+    test('a start after a call lost for good ends its session and starts another', () async {
+      FakeWebRtcEngine.register();
+      final server = await FakeCallServer.start();
+      addTearDown(server.close);
+      final keyed = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
+        ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+      addTearDown(keyed.close);
+      keyed.backend
+        ..videoUrl = server.url
+        ..videoHintUrl = server.url.replace(path: '/hint');
+      final controller = VoiceController.standalone(agents: keyed);
+      addTearDown(controller.dispose);
+      await controller.start();
+      await waitUntil(() => controller.isJoined.value);
+      final lost = controller.voiceSession!.session;
+
+      await server.sfu.drop(1000);
+      await waitUntil(() => !controller.isJoined.value);
+      expect(controller.failure.value, isA<CallFailedException>());
+      await controller.start();
+
+      await waitUntil(() => controller.isJoined.value);
+      expect(lost.hasStopped, isTrue);
+      expect(controller.voiceSession!.session.id, isNot(lost.id));
+      expect(router.commands.single['type'], 'close');
+      await controller.leave();
+    });
+
     test('leaving after voice stopped on another device does not stop voice again', () async {
       final chat = await agents.chat();
       final controller = VoiceController.attached(openSession: () async => chat);

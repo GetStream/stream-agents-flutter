@@ -628,6 +628,26 @@ void main() {
       });
     });
 
+    test('leaves its session open when the call is lost for good, until it is left', () async {
+      await _withCallAndRouter((router, attached, server, agents) async {
+        final voice = await VoiceSession.start(agents);
+        await voice.join();
+
+        await server.sfu.drop(1000);
+        await waitUntil(() => voice.agentState.value == VoiceAgentState.idle);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+        expect(voice.call.value, isNull);
+        expect(voice.failure.value, isA<CallFailedException>());
+        expect(voice.session.isConnected.value, isTrue);
+        expect(router.commands, isEmpty);
+
+        await voice.leave();
+        expect(router.commands.single['type'], 'close');
+        await attached.leave();
+      });
+    });
+
     test('is left for a call with another agent, and says so', () async {
       await _withCallAndRouter((router, voice, server, agents) async {
         await voice.join();

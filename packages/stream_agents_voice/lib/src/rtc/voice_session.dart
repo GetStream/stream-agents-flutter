@@ -155,6 +155,8 @@ final class VoiceSession {
   /// that was refused, or that ended under this device and could not be joined again, is a
   /// [CallFailedException], and what the network or the microphone threw is a [TransportException]
   /// holding it.
+  ///
+  /// A call that could not be joined again leaves [session] as it is: [leave] or [end] lets go of it.
   LiveValue<AgentsException?> get failure => _failure;
 
   /// What the agent is doing on the call, for Stream Chat's `VoiceGlow` or
@@ -525,18 +527,21 @@ final class VoiceSession {
     _finishEnded();
   }
 
-  /// Leaves [call] when it ended without this device leaving it: for everybody or because the user
-  /// was let go when [failure] is null, or because it was lost and could not be joined again. A
-  /// session of its own is closed then, rather than left to an agent nobody can hear.
+  /// Leaves [call] when it ended without this device leaving it.
+  ///
+  /// Without a [failure] it ended for everybody, or the user was let go, and [session] is detached
+  /// unless it was handed over. With one it was lost for good, and [session] is left as it is.
   void _callEnded(SfuCall call, AgentsException? failure) {
     if (!identical(_call.value, call)) {
       return;
     }
+    final held = switch (_holding) {
+      _ when failure != null => _Holding.handed,
+      _Holding.owned => _Holding.watching,
+      final holding => holding,
+    };
     unawaited(
-      _leave(
-        failure == null && _holding == _Holding.owned ? _Holding.watching : _holding,
-        because: failure,
-      ).catchError((Object error) {
+      _leave(held, because: failure).catchError((Object error) {
         _setFailure(AgentsException.reporting(error));
       }),
     );

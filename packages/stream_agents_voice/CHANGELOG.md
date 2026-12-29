@@ -82,6 +82,8 @@
 - Calls are left when they end or cannot be reconnected, and on `VoiceSession.dispose()` and
   `StreamAgents.disconnect()`. On Android also when the app is swiped away.
 - A call left because another one was joined says so in `failure`.
+- A call that cannot be reconnected leaves its `AgentSession` open. Call `VoiceSession.leave()` or
+  `end()` to let go of it. `VoiceController` does it on the next `start()`, `leave()` or `dispose()`.
 - Joining a call fails when the microphone is not allowed, unless it is joined muted.
 - The name and image of `StreamUser` are no longer sent to the call.
 - The voice palette follows the Agent SDK design: `accentPrimary` while the agent idles, listens, thinks or speaks, and `accentError` with `accentWarning` while the person speaks, rather than Stream's blue gradients and navy.
