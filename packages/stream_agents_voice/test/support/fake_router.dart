@@ -18,7 +18,6 @@ final class VoiceTestRouter {
 
   final arrived = <String>[];
   final createdBodies = <Map<String, Object?>>[];
-  final deletedIds = <String>[];
   final voiceStartedIds = <String>[];
   final voiceStoppedIds = <String>[];
   final sockets = <VoiceTestSocket>[];
@@ -95,7 +94,6 @@ final class VoiceTestRouter {
       }
 
       if (segments.length == 4 && method == 'DELETE') {
-        deletedIds.add(id);
         request.response.statusCode = 204;
         await request.response.close();
         return;
