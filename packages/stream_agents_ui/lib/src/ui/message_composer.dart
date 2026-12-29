@@ -314,8 +314,9 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _syncSessionState() {
     _enabledNotifier.value = _isEnabled;
-    // A disabled composer takes no taps, so nothing could stop it.
-    if (!_isEnabled) unawaited(_dictation.stop());
+    // A disabled composer takes no taps, so nothing could stop it. A closed conversation takes no
+    // question.
+    if (!_isEnabled || (widget.session?.isClosed ?? false)) unawaited(_dictation.stop());
   }
 
   @override
