@@ -283,7 +283,7 @@ final class Backend {
   /// their token, as it does a day after it was minted. A guest from no store keeps the token
   /// they came with.
   void setGuest(Guest guest) => setUser(
-    StreamUser(id: guest.id, name: guest.name.isEmpty ? null : guest.name),
+    StreamUser(id: guest.id, name: nonEmpty(guest.name)),
     token: _tokenFor(guest),
   );
 

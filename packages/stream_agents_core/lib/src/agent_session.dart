@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:stream_core/stream_core.dart' show MutableStateEmitter, StateEmitter;
+import 'package:stream_core/stream_core.dart';
 
 import 'agent_event.dart';
 import 'backend.dart';

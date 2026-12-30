@@ -2,6 +2,8 @@
 
 import 'dart:math';
 
+import 'package:stream_core/stream_core.dart';
+
 import 'audio_notes.dart';
 import 'errors.dart';
 import 'generated/api.dart' as api;
@@ -83,10 +85,10 @@ api.CreateSessionRequest createRequestOf(
   bool? watch,
   String? timezone,
 }) => api.CreateSessionRequest(
-  id: _set(options.id),
+  id: nonEmpty(options.id),
   startVoice: startVoice ? true : null,
-  agent: _set(options.agent) ?? (_set(options.configId) == null ? _set(agent) : null),
-  configId: _set(options.configId),
+  agent: nonEmpty(options.agent) ?? (nonEmpty(options.configId) == null ? nonEmpty(agent) : null),
+  configId: nonEmpty(options.configId),
   title: options.title,
   description: options.description,
   projectId: options.projectId,
@@ -98,25 +100,24 @@ api.CreateSessionRequest createRequestOf(
       : [for (final tool in options.tools) sessionToolOf(tool)],
   // The router keeps it as a 32-bit integer, so a longer time is sent as the longest one holds.
   toolTimeoutMs: _millis(options.toolTimeout)?.clamp(-0x80000000, 0x7FFFFFFF),
-  returnUrl: _set(options.returnUrl),
+  returnUrl: nonEmpty(options.returnUrl),
   // The router keeps a device's memories under the user in its token, so a device sends no user id.
-  memory: switch (options.memory) {
-    null => null,
-    final memory => api.SessionMemory(
-      appId: _set(memory.appId),
+  memory: options.memory?.let(
+    (it) => api.SessionMemory(
+      appId: nonEmpty(it.appId),
       enabled: true,
-      filter: memory.filter.isEmpty ? null : memory.filter,
+      filter: it.filter.isEmpty ? null : it.filter,
     ),
-  },
-  timezone: _set(timezone ?? options.timezone),
+  ),
+  timezone: nonEmpty(timezone ?? options.timezone),
   ui: options.ui,
 );
 
 /// Builds a wire [api.ForkSessionRequest] from [options].
 api.ForkSessionRequest forkRequestOf(ForkOptions options) => api.ForkSessionRequest(
-  responseId: _set(options.responseId),
-  agent: _set(options.agent),
-  configId: _set(options.configId),
+  responseId: nonEmpty(options.responseId),
+  agent: nonEmpty(options.agent),
+  configId: nonEmpty(options.configId),
   title: options.title,
   description: options.description,
   projectId: options.projectId,
@@ -132,18 +133,17 @@ api.SessionTool sessionToolOf(AgentTool tool) => api.SessionTool(
   name: tool.name,
   description: tool.description,
   parameters: tool.parameters,
-  displayTitle: _set(tool.displayTitle),
+  displayTitle: nonEmpty(tool.displayTitle),
   executor: tool.executor?.name,
-  approval: switch (tool.approval) {
-    null => null,
-    final approval => api.SessionToolApproval(
-      title: approval.title,
-      message: approval.message,
-      reasonArgument: approval.reasonArgument,
-      allowTitle: approval.allowTitle,
-      declineTitle: approval.declineTitle,
+  approval: tool.approval?.let(
+    (it) => api.SessionToolApproval(
+      title: it.title,
+      message: it.message,
+      reasonArgument: it.reasonArgument,
+      allowTitle: it.allowTitle,
+      declineTitle: it.declineTitle,
     ),
-  },
+  ),
   timeoutMs: _millis(tool.timeout),
 );
 
@@ -153,11 +153,10 @@ List<api.ImageSource>? imagesOf(List<AgentImage> images) => images.isEmpty
     : [for (final image in images) api.ImageSource(url: image.url, detail: image.detail?.name)];
 
 /// Converts [audio] into a wire [api.AudioSource], or null when absent.
-api.AudioSource? audioOf(AgentAudio? audio) =>
-    audio == null ? null : api.AudioSource(url: audio.url);
+api.AudioSource? audioOf(AgentAudio? audio) => audio?.let((it) => api.AudioSource(url: it.url));
 
-/// A name the caller left empty, which means the same as leaving it out.
-String? _set(String? value) => value == null || value.isEmpty ? null : value;
+/// [value], or null when it is empty, which means the same as leaving it out.
+String? nonEmpty(String? value) => value?.takeUnless((it) => it.isEmpty);
 
 /// [duration] as the router's whole milliseconds. Any time above zero is at least 1, since 0 is
 /// the router's default.
@@ -181,10 +180,7 @@ ScheduledTask scheduledTaskOf(api.ScheduledTask wire) => ScheduledTask(
     description: wire.schedule.description ?? '',
   ),
   deliverTo: wire.deliverTo,
-  quietHours: switch (wire.quietHours) {
-    null => null,
-    final hours => ScheduledTaskQuietHours(start: hours.start, end: hours.end),
-  },
+  quietHours: wire.quietHours?.let((it) => ScheduledTaskQuietHours(start: it.start, end: it.end)),
   state: ScheduledTaskState(wire.state),
   nextRunAt: _dateOrNull(wire.nextRunAt, 'ScheduledTask.next_run_at'),
   upcoming: [for (final at in wire.upcoming) _date(at, 'ScheduledTask.upcoming')],
@@ -222,26 +218,22 @@ api.UpdateScheduledTaskRequest updateTaskRequestOf({
   ScheduledTaskQuietHours? quietHours,
 }) => api.UpdateScheduledTaskRequest(
   title: title,
-  schedule: switch (schedule) {
-    null => null,
-    final schedule => api.ScheduledTaskSchedule(
-      at: schedule.at,
-      inValue: schedule.after,
-      repeat: schedule.repeat,
-      timezone: schedule.timezone,
-      until: schedule.until,
+  schedule: schedule?.let(
+    (it) => api.ScheduledTaskSchedule(
+      at: it.at,
+      inValue: it.after,
+      repeat: it.repeat,
+      timezone: it.timezone,
+      until: it.until,
     ),
-  },
+  ),
   next: switch (next) {
     null => null,
     ScheduledTaskNextAt(:final at) => api.ScheduledTaskNext(at: at),
     ScheduledTaskNextAfter(:final duration) => api.ScheduledTaskNext(inValue: duration),
   },
   deliverTo: deliverTo,
-  quietHours: switch (quietHours) {
-    null => null,
-    final hours => api.ScheduledTaskQuietHours(start: hours.start, end: hours.end),
-  },
+  quietHours: quietHours?.let((it) => api.ScheduledTaskQuietHours(start: it.start, end: it.end)),
 );
 
 /// A timestamp the router wrote as a plain string, refused by name when it is not one.
@@ -249,5 +241,4 @@ DateTime _date(String value, String at) =>
     parseRouterDate(value) ?? (throw UnreadableException('$at is not a timestamp'));
 
 /// The same, where empty or absent means there is none.
-DateTime? _dateOrNull(String? value, String at) =>
-    value == null || value.isEmpty ? null : _date(value, at);
+DateTime? _dateOrNull(String? value, String at) => nonEmpty(value)?.let((it) => _date(it, at));
