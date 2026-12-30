@@ -361,7 +361,7 @@ void main() {
         'No signal',
         '0.3s',
         'Create issue',
-        'Waiting for sign-in',
+        'Waiting for you to sign in',
       ]);
       for (final status in ['Running', 'Completed', "Didn't complete"]) {
         expect(find.bySemanticsLabel(status), findsOneWidget, reason: status);
