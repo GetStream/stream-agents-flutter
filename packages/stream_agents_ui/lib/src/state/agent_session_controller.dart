@@ -353,6 +353,8 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Approves or declines a pending tool call directly on the session.
+  ///
+  /// Does nothing while an answer is on its way, or once it was sent ([approvalStateOf]).
   Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''}) async {
     if (_closed || _disposed) return;
     if (approvalStateOf(toolCallId) case AIToolApprovalSending() || AIToolApprovalSent()) return;
@@ -361,8 +363,9 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Opens [url], the sign-in page for [toolCallId], with `onSignIn`.
   ///
-  /// Fails [toolCallId]'s sign-in instead without an `onSignIn`, or unless the newest message that
-  /// may ask this user ([AIMessage.canAsk]) shows it waiting for a sign-in at [url].
+  /// Does nothing while the sign-in is under way, or once the person signed in or declined
+  /// ([authorizationStateOf]). Fails the sign-in without an `onSignIn`, or when the newest message
+  /// that may ask this user ([AIMessage.canAsk]) doesn't show it waiting for a sign-in at [url].
   Future<void> connectTool(String toolCallId, String url) =>
       _authorizeTool(toolCallId, Uri.tryParse(url), retry: false);
 
@@ -407,6 +410,9 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Declines the sign-in requested by the tool call with the given [toolCallId].
+  ///
+  /// Does nothing while the sign-in is under way, or once the person signed in or declined
+  /// ([authorizationStateOf]).
   Future<void> declineToolAuthorization(String toolCallId) async {
     if (_closed || _disposed) return;
     if (_isSignInAnswered(toolCallId)) return;
@@ -558,6 +564,9 @@ final class AgentSessionController extends ChangeNotifier {
     if (_closed || _disposed) return;
     if (_isSignInAnswered(toolCallId)) return;
     if (_onSignIn == null) {
+      reportPartIssue(
+        () => "Tool call $toolCallId can't sign in: give the AgentSessionController an onSignIn.",
+      );
       _setToolAuthorizationState(toolCallId, const AIToolAuthorizationFailed(_noSignInHandler));
       return;
     }

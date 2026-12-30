@@ -19,6 +19,9 @@ void main() {
   });
 
   test('connecting without an onSignIn fails the sign-in', () async {
+    final reported = <String>[];
+    debugPartIssueReporter = reported.add;
+    addTearDown(() => debugPartIssueReporter = null);
     final (:controller, opened: _, asked: _) = _signInPreview(hasSignIn: false);
 
     await controller.connectTool('waiting', _page);
@@ -27,6 +30,7 @@ void main() {
       controller.authorizationStateOf('waiting'),
       isA<AIToolAuthorizationFailed>().having((it) => '${it.error}', 'error', contains('onSignIn')),
     );
+    expect(reported.single, contains('onSignIn'));
   });
 
   test('connecting again while the sign-in is under way opens its page once', () async {
