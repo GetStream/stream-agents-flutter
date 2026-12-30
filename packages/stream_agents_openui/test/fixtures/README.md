@@ -44,4 +44,4 @@ app's components above:
   `../app/SwiftAssistant/UIComponents.json`, is the file vendored here as `ohrid_app_components.json`, which is the same
   at both commits.
 - `agents_instructions.md` — the prompt it wrote (`instructions.md`), which
-  `test/src/core/library/agents_instructions_test.dart` generates again and compares.
+  `test/src/core/library/agents_instructions_test.dart` compares, section by section, with what a renderer gives.

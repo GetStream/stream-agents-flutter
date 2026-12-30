@@ -42,6 +42,11 @@ melos:
       dependencies:
         stream_agents_core: ^0.9.0
         stream_agents_ui: ^0.9.0
+        stream_core_flutter:
+          git:
+            url: https://github.com/GetStream/stream-core-flutter.git
+            ref: 342a7908666f8ff34aaadbea0cbfa9e4b122b505
+            path: packages/stream_core_flutter
 
       hooks:
         # Syncs lib/src/version.dart with the version in stream_agents_core's pubspec.

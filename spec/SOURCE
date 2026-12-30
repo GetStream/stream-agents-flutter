@@ -1,7 +1,7 @@
 # Files copied from GetStream/Agents. Refresh with scripts/sync-spec.sh <agents clone> [ref].
 # Each line: the file's blob in Agents, its path there, and its copy here.
-agents_commit=0c278ce803c2bb355c9795702c4913d824b61cbb
-5af2d56db93a324d9e43df8abb97c40dd0ab835e acceleration/api/openapi.yaml spec/openapi.yaml
-66a13c258de67355dc62541349f755c130749927 acceleration/internal/api/sessionws.go spec/router/sessionws.go
-5ad619730811d9264ed342611a459fa8d1b263f7 acceleration/internal/session/tool_call_state.go spec/router/tool_call_state.go
+agents_commit=e9917f9323a0ad9675b026d68d971d19a33c09c7
+07e7fc3d8de6ca6daf1a894802ed3c132608ee8b acceleration/api/openapi.yaml spec/openapi.yaml
+fdff420aedae97e7fc5f81173613d2befee5a83b acceleration/internal/api/sessionws.go spec/router/sessionws.go
+cd61811c73879cd80f5d1644547efc0b8b5c8536 acceleration/internal/session/tool_call_state.go spec/router/tool_call_state.go
 0f2087e053a0c2d92c27688af2e9e61e4b4f7d05 examples/voice_agents/assistant/UIComponents.json examples/flutter_assistant/assets/UIComponents.json

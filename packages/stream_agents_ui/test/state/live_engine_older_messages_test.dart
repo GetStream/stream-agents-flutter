@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,45 @@ void main() {
     expect(router.queried, hasLength(queries + 1));
   });
 
+  test('older messages can load again once Retry replaced a session still loading them', () async {
+    final (:live, :router, chat: _) = await _openWithOlderMessages();
+    final loaded = await _stopWhileOlderMessagesLoad(live, router);
+    await live.engine.retry();
+    final queries = router.queried.length;
+
+    await live.engine.loadOlderMessages();
+
+    expect(router.queried, hasLength(queries + 1));
+    loaded.complete();
+  });
+
+  test('older messages that fail to load as Retry replaces the session show no failure', () async {
+    final (:live, :router, chat: _) = await _openWithOlderMessages();
+    final loaded = await _stopWhileOlderMessagesLoad(live, router);
+    final opened = router.queryGate = Completer<void>();
+    final queries = router.queried.length;
+    final retrying = live.engine.retry();
+    await waitUntil(() => router.queried.length > queries);
+
+    router.failQuery = true;
+    loaded.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    router.failQuery = false;
+    opened.complete();
+    await retrying;
+
+    expect(live.state.status.value, const ThinkingStatusIdle());
+  });
+
+  test('closing as older messages load no longer shows them as loading', () async {
+    final (:live, router: _, chat: _) = await _openWithOlderMessages();
+    unawaited(live.engine.loadOlderMessages());
+
+    await live.engine.close(null);
+
+    expect(live.state.isLoadingOlderMessages.value, isFalse);
+  });
+
   test('a question answered after older messages failed to load shows no failure', () async {
     final (:live, :router, :chat) = await _openWithOlderMessages();
     router.failQuery = true;
@@ -64,4 +104,16 @@ Future<({LiveEngine live, FakeTestRouter router, FakeChat chat})> _openWithOlder
   final live = liveEngine(agents.chat);
   await live.engine.open();
   return (live: live, router: router, chat: chat);
+}
+
+// Stops the session of [live] as it loads older messages, which are answered once the returned
+// completer completes.
+Future<Completer<void>> _stopWhileOlderMessagesLoad(LiveEngine live, FakeTestRouter router) async {
+  final loaded = router.queryGate = Completer<void>();
+  final queries = router.queried.length;
+  unawaited(live.engine.loadOlderMessages());
+  await waitUntil(() => router.queried.length > queries);
+  router.queryGate = null;
+  await stopSocket(router, live.state);
+  return loaded;
 }
