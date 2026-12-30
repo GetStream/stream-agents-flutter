@@ -319,7 +319,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   with buttons to cancel, stop and send; what is heard goes after the text. It recognizes the
   device's language and stops after the platform's default pause: to set a `locale` or a
   `silenceTimeout`, build `MessageComposerDictationButton.fromProps(props, locale: …,
-  silenceTimeout: …)` in `inputTrailingBuilder`.
+  silenceTimeout: …)` in `inputTrailingBuilder`. It is off during a voice call, which uses the
+  microphone: a call that starts stops a running dictation and keeps its text.
 - `DictationController`, to `start`, `stop` or `cancel` a dictation and read its `DictationStatus`.
   The static `requestPermission` asks for the permissions ahead of the first dictation.
   `AITranslations.cancelDictation` and `transcribing` are its new texts.
@@ -345,8 +346,6 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
-- Dictation is disabled during a voice call, which uses the microphone. A call that starts stops a
-  running dictation and keeps its text.
 - `ToolCallsPanel` and `AIToolCallView` show "Waiting for approval" or "Waiting for you to sign in" on
   a tool call that waits for an answer, rather than a running timer.
 - `ToolCallsPanel` and `AIToolCallView` count down the seconds left to answer a call of a tool with
