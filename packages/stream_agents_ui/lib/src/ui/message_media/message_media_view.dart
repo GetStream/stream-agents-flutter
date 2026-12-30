@@ -130,12 +130,16 @@ class _SingleImageState extends State<_SingleImage> {
             final natural = _sizeInUrlOf(image) ?? _measured;
             return ConstrainedBox(
               constraints: box,
-              child: ImageCard(
-                image: image,
-                size: natural == null
-                    ? null
-                    : box.constrain(applyBoxFit(BoxFit.contain, natural, box.biggest).destination),
-                isPending: widget.isPending,
+              child: ExcludeSemantics(
+                child: ImageCard(
+                  image: image,
+                  size: natural == null
+                      ? null
+                      : box.constrain(
+                          applyBoxFit(BoxFit.contain, natural, box.biggest).destination,
+                        ),
+                  isPending: widget.isPending,
+                ),
               ),
             );
           },

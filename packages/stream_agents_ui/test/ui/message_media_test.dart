@@ -108,6 +108,20 @@ void main() {
 
       expect(tester.getSize(find.byType(ImageCard)), const Size(280, 140));
     });
+
+    testWidgets('a screen reader opens it by its name', (tester) async {
+      final tapped = <String?>[];
+      await tester.runAsync(() async {
+        await _pump(tester, [
+          MessageAttachment.image(name: 'photo.png', bytes: await _png(40, 20)),
+        ], onTap: (image) => tapped.add(image.name));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+
+      tester.semantics.tap(find.semantics.byLabel('photo.png'));
+      expect(tapped, ['photo.png']);
+    });
   });
 
   group('several images', () {
