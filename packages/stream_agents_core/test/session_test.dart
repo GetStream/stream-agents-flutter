@@ -3320,9 +3320,7 @@ void main() {
           agents.defaultTimezone = () async => throw StateError('no zone');
           await (await agents.chat()).detach();
 
-          expect(messages(StreamLogPriority.warning), [
-            'could not read the timezone, so none is sent',
-          ]);
+          expect(messages(StreamLogPriority.warning), ['could not read the timezone, none sent']);
         });
       });
 
@@ -3346,7 +3344,7 @@ void main() {
 
           final record = records.singleWhere((record) => record.tag == 'SA:Tools');
           expect(record.priority, StreamLogPriority.warning);
-          expect(record.message, 'session s1: the tool lookup_order threw');
+          expect(record.message, 'session s1: tool lookup_order threw');
           expect(record.error, isA<StateError>());
           expect(record.stackTrace, isNotNull);
           await chat.detach();

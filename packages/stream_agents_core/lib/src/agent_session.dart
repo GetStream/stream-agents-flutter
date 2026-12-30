@@ -1293,13 +1293,9 @@ final class AgentSession {
       try {
         pictures = [...await camera(at, limit)]
           ..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
-      } catch (error, stackTrace) {
+      } catch (e, stk) {
         // A camera that could not take a picture has shown nothing.
-        _toolLogger.w(
-          () => 'session $id: the camera took no picture',
-          error: error,
-          stackTrace: stackTrace,
-        );
+        _toolLogger.w(() => 'session $id: camera took no picture', error: e, stackTrace: stk);
         pictures = const [];
       }
       final frames = <Map<String, Object>>[];
@@ -1352,18 +1348,14 @@ final class AgentSession {
           requestId: call.requestId,
           turnId: call.turnId,
         );
-      } catch (error, stackTrace) {
+      } catch (e, stk) {
         // One that was cancelled may throw to stop, as an aborted request does.
         if (!AgentTool.isCancelled) {
-          _toolLogger.w(
-            () => 'session $id: the tool ${call.name} threw',
-            error: error,
-            stackTrace: stackTrace,
-          );
+          _toolLogger.w(() => 'session $id: tool ${call.name} threw', error: e, stackTrace: stk);
         }
         return ToolResultCommand(
           call.id,
-          error: toolFailure(error, call: call, onToolError: _backend.onToolError),
+          error: toolFailure(e, call: call, onToolError: _backend.onToolError),
           requestId: call.requestId,
           turnId: call.turnId,
         );

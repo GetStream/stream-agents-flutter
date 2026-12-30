@@ -185,12 +185,8 @@ final class Sessions {
       final resolveTimezone = _backend.defaultTimezone ?? deviceTimezone;
       try {
         timezone = await resolveTimezone();
-      } catch (error, stackTrace) {
-        _logger.w(
-          () => 'could not read the timezone, so none is sent',
-          error: error,
-          stackTrace: stackTrace,
-        );
+      } catch (e, stk) {
+        _logger.w(() => 'could not read the timezone, none sent', error: e, stackTrace: stk);
         timezone = null;
       }
     }
