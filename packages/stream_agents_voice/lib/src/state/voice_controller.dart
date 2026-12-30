@@ -310,7 +310,10 @@ final class VoiceController extends ChangeNotifier {
   /// Whether the agent put something in the chat that waits for the person, such as interactive UI
   /// or a tool call to approve there, since they last said, typed or tapped something.
   ///
-  /// It is `false` again after [chatOpened], and once the call is left.
+  /// A tool call that the call itself asks about, in [pendingApproval] or out loud, does not count.
+  ///
+  /// It is `false` again after [chatOpened], [hangUp] or the next [start]. A call that ends by itself
+  /// does not clear it.
   ValueListenable<bool> get hasWaitingInChat => _hasWaitingInChat;
 
   /// Escape hatch exposing the active [VoiceSession], or null when not started.

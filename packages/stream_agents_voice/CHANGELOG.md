@@ -154,6 +154,7 @@
 - A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
   showing the router's own text.
 - `VoiceController.failure` keeps the `type` and `docUrl` of a failure the agent reports.
+- Screen readers find each of the call's buttons once, rather than twice.
 
 ## 0.9.0
 
