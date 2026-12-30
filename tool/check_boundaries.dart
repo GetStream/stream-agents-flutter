@@ -66,6 +66,7 @@ void main() {
         'stream_video',
         'stream_webrtc_flutter',
         'flutter_webrtc',
+        'stream_agents_piccolo',
         'stream_agents_voice',
         'stream_chat',
         'stream_chat_flutter_ai',
@@ -109,6 +110,7 @@ void main() {
       forbiddenPackages: const {
         'flutter_webrtc',
         'protobuf',
+        'stream_agents_piccolo',
         'stream_agents_voice',
         'stream_chat',
         'stream_chat_flutter_ai',
@@ -138,20 +140,76 @@ void main() {
         'package:stream_agents_core/src/',
       ],
       forbiddenDirectLibPackages: const {'stream_core', 'connectivity_plus'},
-      // The app picks the WebRTC plugin, so an app with Stream Video in it has only one.
+      // The app picks the WebRTC plugin, so an app with Stream Video in it has only one. And an
+      // app with WebRTC calls alone gets nothing of PiccoloRTC.
       forbiddenPackages: const {
         'flutter_webrtc',
+        'stream_agents_piccolo',
         'stream_chat',
         'stream_chat_flutter_ai',
         'stream_core_flutter',
+        'stream_piccolo_flutter',
         'stream_video',
         'stream_video_flutter',
         'stream_webrtc_flutter',
         'stream_webrtc_flutter_audio_only',
       },
       sharedTestSupport: const ['../stream_agents_voice_internal/test/support/'],
+      testableLibraries: const ['register.dart'],
     ),
-    ..._checkVoiceInternalUse(workspaceRoot, engines: const ['stream_agents_voice']),
+    ..._checkLayeredPackage(
+      root: workspaceRoot.resolve('packages/stream_agents_piccolo/'),
+      packageName: 'stream_agents_piccolo',
+      areas: const ['rtc'],
+      reaches: const {'rtc': <String>[]},
+      owned: const {},
+      expectedTopLevelExports: const {
+        'lib/stream_agents_piccolo.dart': [
+          'package:stream_agents_voice_internal/stream_agents_voice_internal.dart',
+        ],
+        'lib/register.dart': [
+          'package:stream_agents_voice_internal/engine.dart',
+          'src/rtc/call/make_piccolo_voice_call.dart',
+        ],
+      },
+      forbiddenCrossPackageSrcPrefixes: const [
+        'package:stream_agents_ui/src/',
+        'package:stream_agents_core/src/',
+      ],
+      forbiddenDirectLibPackages: const {'stream_core', 'connectivity_plus'},
+      // An app with PiccoloRTC calls alone gets nothing of WebRTC.
+      forbiddenPackages: const {
+        'flutter_webrtc',
+        'protobuf',
+        'stream_agents_voice',
+        'stream_chat',
+        'stream_chat_flutter_ai',
+        'stream_core_flutter',
+        'stream_dart_webrtc',
+        'stream_video',
+        'stream_video_flutter',
+        'stream_webrtc_flutter',
+        'stream_webrtc_flutter_audio_only',
+        'stream_webrtc_interface',
+      },
+      sharedTestSupport: const ['../stream_agents_voice_internal/test/support/'],
+      testableLibraries: const ['register.dart'],
+    ),
+    ..._checkSoleImporter(
+      workspaceRoot.resolve('packages/stream_agents_piccolo/'),
+      'stream_agents_piccolo',
+      of: 'stream_piccolo_flutter',
+      importer: 'lib/src/rtc/call/piccolo_link.dart',
+    ),
+    ..._checkVoiceInternalUse(
+      workspaceRoot,
+      engines: const ['stream_agents_piccolo', 'stream_agents_voice'],
+    ),
+    ..._checkStartUpRegistration(
+      workspaceRoot.resolve('packages/stream_agents_piccolo/'),
+      'stream_agents_piccolo',
+      platforms: const ['android', 'ios'],
+    ),
     ..._checkStartUpRegistration(
       workspaceRoot.resolve('packages/stream_agents_voice/'),
       'stream_agents_voice',
@@ -218,12 +276,14 @@ List<String> _checkCore(Uri root) {
     'package:flutter_test/',
     'package:stream_agents_ui/',
     'package:stream_agents_voice/',
+    'package:stream_agents_piccolo/',
   ];
   const forbiddenPubspecDeps = {
     'flutter',
     'flutter_test',
     'stream_agents_ui',
     'stream_agents_voice',
+    'stream_agents_piccolo',
   };
 
   final violations = <String>[..._checkPubspec(root, 'stream_agents_core', forbiddenPubspecDeps)];
@@ -258,6 +318,7 @@ List<String> _checkLayeredPackage({
   required Set<String> forbiddenDirectLibPackages,
   required Set<String> forbiddenPackages,
   List<String> sharedTestSupport = const [],
+  List<String> testableLibraries = const [],
 }) {
   final areaUri = RegExp('^package:$packageName/src/(\\w+)/');
   String? areaOf(String uri) => areaUri.firstMatch(uri)?[1];
@@ -324,6 +385,7 @@ List<String> _checkLayeredPackage({
       for (final uri in uris) {
         if ((_packageOf(uri) == packageName &&
                 uri != 'package:$packageName/$packageName.dart' &&
+                !testableLibraries.any((library) => uri == 'package:$packageName/$library') &&
                 areaOf(uri) != area &&
                 !reaches[area]!.any(
                   (other) => uri == 'package:$packageName/src/$other/$other.dart',
@@ -354,6 +416,21 @@ List<String> _checkLayeredPackage({
 
   return violations;
 }
+
+/// Checks that in the `lib/` of the package at [root], only [importer] imports the package [of],
+/// by `package:` or by relative path.
+List<String> _checkSoleImporter(
+  Uri root,
+  String packageName, {
+  required String of,
+  required String importer,
+}) => [
+  for (final MapEntry(key: path, value: uris) in _directives(root, 'lib/').entries)
+    if (path != importer)
+      for (final uri in uris)
+        if (_packageOf(uri) == of || (!uri.contains(':') && uri.contains('$of/')))
+          '[$packageName reaches $of outside $importer] $path: $uri',
+];
 
 /// Checks that only the call engines reach `stream_agents_voice_internal`.
 ///
@@ -406,11 +483,12 @@ List<String> _checkVoiceInternalUse(Uri workspaceRoot, {required List<String> en
   return violations;
 }
 
-/// Checks that a call engine's `pubspec.yaml` names, for each of [platforms], a class in `lib/`
-/// for Flutter to call when an app starts, which is how the engine registers its calls.
+/// Checks that a call engine's `pubspec.yaml` names, for each of [platforms] and for no other, a
+/// class in `lib/` for Flutter to call when an app starts, which is how the engine registers its
+/// calls.
 ///
-/// A test run does not make that call, so nothing else notices a platform left out, or a class or
-/// file renamed.
+/// A test run does not make that call, so nothing else notices a platform left out or added, or a
+/// class or file renamed.
 List<String> _checkStartUpRegistration(
   Uri root,
   String packageName, {
@@ -420,7 +498,11 @@ List<String> _checkStartUpRegistration(
       loadYaml(File.fromUri(root.resolve('pubspec.yaml')).readAsStringSync()) as YamlMap;
   final plugin = (pubspec['flutter'] as YamlMap?)?['plugin'] as YamlMap?;
   final declared = plugin?['platforms'] as YamlMap?;
-  final violations = <String>[];
+  final violations = <String>[
+    for (final platform in declared?.keys ?? const <Object?>[])
+      if (!platforms.contains(platform))
+        '[$packageName pubspec.yaml] registers its calls on $platform, where it has none',
+  ];
   for (final platform in platforms) {
     final entry = declared?[platform] as YamlMap?;
     final className = entry?[platform == 'web' ? 'pluginClass' : 'dartPluginClass'] as String?;
@@ -443,8 +525,8 @@ List<String> _checkStartUpRegistration(
 /// Checks a generative-UI renderer package (or its conformance suite).
 ///
 /// - It depends on no Stream package but the SDK's (`stream_agents_ui`, `stream_agents_core`) and
-///   Stream's design system (`stream_core_flutter`, `stream_core`), and neither on
-///   `stream_agents_voice` nor on the other renderer.
+///   Stream's design system (`stream_core_flutter`, `stream_core`), and neither on a voice
+///   package (`stream_agents_voice`, `stream_agents_piccolo`) nor on the other renderer.
 /// - It reaches the SDK only through its public barrels and `internal.dart`.
 /// - A third-party package in [owned] is imported only by that area of `lib/src/`.
 /// - [isolatedArea] imports nothing else of its package, the rest of the package reaches it only
@@ -465,6 +547,7 @@ List<String> _checkRenderer({
     'stream_video',
     'stream_video_flutter',
     'stream_agents_voice',
+    'stream_agents_piccolo',
     otherRenderer,
   };
   const forbiddenSrc = ['package:stream_agents_ui/src/', 'package:stream_agents_core/src/'];

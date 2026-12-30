@@ -25,6 +25,9 @@ runs:
           yq eval '.dependencies.stream_agents_ui = {"path": "../stream_agents_ui"}' -i packages/stream_agents_voice_internal/pubspec.yaml
           yq eval '.dependencies.stream_agents_core = {"path": "../stream_agents_core"}' -i packages/stream_agents_voice/pubspec.yaml
           yq eval '.dependencies.stream_agents_voice_internal = {"path": "../stream_agents_voice_internal"}' -i packages/stream_agents_voice/pubspec.yaml
+          yq eval '.dependencies.stream_agents_core = {"path": "../stream_agents_core"}' -i packages/stream_agents_piccolo/pubspec.yaml
+          yq eval '.dependencies.stream_agents_voice_internal = {"path": "../stream_agents_voice_internal"}' -i packages/stream_agents_piccolo/pubspec.yaml
+          yq eval '.dependencies.stream_piccolo_flutter = {"path": "../stream_piccolo_flutter"}' -i packages/stream_agents_piccolo/pubspec.yaml
           yq eval '.dependencies.stream_agents_ui = {"path": "../stream_agents_ui"}' -i packages/stream_agents_a2ui/pubspec.yaml
           yq eval '.dependencies.stream_agents_ui = {"path": "../stream_agents_ui"}' -i packages/stream_agents_openui/pubspec.yaml
 

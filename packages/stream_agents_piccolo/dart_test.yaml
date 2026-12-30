@@ -1,0 +1,2 @@
+# A socket bug would otherwise hang the run rather than fail it.
+timeout: 30s
