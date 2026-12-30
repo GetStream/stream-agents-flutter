@@ -175,7 +175,7 @@ final class AIChannelSync {
   void _tellFailure(Object? failure) {
     if (_disconnected || identical(failure, _toldFailure)) return;
     _toldFailure = failure;
-    onFailure?.call(failure == null ? null : reportingFailure(failure));
+    onFailure?.call(failure?.let(reportingFailure));
   }
 
   void _checkIdle() {

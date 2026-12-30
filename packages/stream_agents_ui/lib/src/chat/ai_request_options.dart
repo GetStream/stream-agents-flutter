@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_core/stream_core.dart';
 
 import 'ai_message.dart';
 
@@ -88,7 +89,7 @@ final class ComposerAttachment {
   /// sending.
   MessageAttachment toMessageAttachment() => MessageAttachment.image(
     bytes: loadedBytes,
-    name: name.isEmpty ? null : name,
+    name: name.takeUnless((it) => it.isEmpty),
     mimeType: mimeType,
   );
 
@@ -103,8 +104,7 @@ final class ComposerAttachment {
           other._readBytes == _readBytes;
 
   @override
-  int get hashCode =>
-      Object.hash(name, path, mimeType, bytes == null ? null : Object.hashAll(bytes!), _readBytes);
+  int get hashCode => Object.hash(name, path, mimeType, bytes?.let(Object.hashAll), _readBytes);
 
   @override
   String toString() => 'ComposerAttachment(name: $name, path: $path, mimeType: $mimeType)';

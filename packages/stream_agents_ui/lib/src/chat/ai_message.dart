@@ -146,7 +146,7 @@ final class MessageAttachment {
   int get hashCode => Object.hash(
     kind,
     url,
-    bytes == null ? null : Object.hashAll(bytes!),
+    bytes?.let(Object.hashAll),
     name,
     size,
     mimeType,
