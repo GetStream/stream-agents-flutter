@@ -416,6 +416,10 @@ void main() {
       await waitUntil(() => !voice.isJoined.value);
       expect(voiceActivity.value, isTrue);
 
+      unawaited(voice.hangUp());
+      await pumpEventQueue();
+      expect(voiceActivity.value, isTrue);
+
       left.complete();
       await waitUntil(() => !voiceActivity.value);
     });
