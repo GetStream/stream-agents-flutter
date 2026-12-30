@@ -107,6 +107,27 @@ void main() {
     expect(speech.cancels, 1);
   });
 
+  testWidgets('closing the conversation while dictating stops the microphone and keeps the text', (
+    tester,
+  ) async {
+    final session = AgentSessionController.preview();
+    addTearDown(session.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(bottomNavigationBar: MessageComposer(session: session)),
+      ),
+    );
+    await startDictating(tester);
+    speech.hear('to call mum');
+
+    await session.close();
+    speech.hear('to call mum', isFinal: true);
+    await tester.pump();
+
+    expect(speech.stops, 1);
+    expect(session.composer.text, 'to call mum');
+  });
+
   testWidgets('moving to another conversation keeps what is heard out of its draft', (
     tester,
   ) async {

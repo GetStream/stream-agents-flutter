@@ -114,13 +114,30 @@ final class ComposerAttachment {
 @immutable
 final class ChatOption {
   /// Creates a [ChatOption].
-  const ChatOption({required this.id, required this.text, this.description, this.icon});
+  const ChatOption({
+    required this.id,
+    String? title,
+    String? shortTitle,
+    this.description,
+    this.icon,
+    this.reasoningEffort,
+    @Deprecated('Use title instead.') String? text,
+  }) : assert(title != null || text != null, 'title is required'),
+       title = title ?? text ?? '',
+       shortTitle = shortTitle ?? title ?? text ?? '';
 
   /// Stable option identifier inspected by request builders (e.g. `'think_harder'`).
   final String id;
 
-  /// Short label shown on the chip and picker row.
-  final String text;
+  /// The name shown in the attach menu.
+  final String title;
+
+  /// The name shown on the chip of the selected option. Defaults to [title].
+  final String shortTitle;
+
+  /// The name shown in the attach menu.
+  @Deprecated('Use title instead.')
+  String get text => title;
 
   /// Optional subtitle explaining what the option does.
   final String? description;
@@ -128,20 +145,25 @@ final class ChatOption {
   /// Optional leading icon shown on the chip and picker row.
   final IconData? icon;
 
+  /// How long the model may think first about a question asked with this option, such as `'high'`.
+  final String? reasoningEffort;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is ChatOption &&
           other.id == id &&
-          other.text == text &&
+          other.title == title &&
+          other.shortTitle == shortTitle &&
           other.description == description &&
-          other.icon == icon;
+          other.icon == icon &&
+          other.reasoningEffort == reasoningEffort;
 
   @override
-  int get hashCode => Object.hash(id, text, description, icon);
+  int get hashCode => Object.hash(id, title, shortTitle, description, icon, reasoningEffort);
 
   @override
-  String toString() => 'ChatOption(id: $id, text: $text)';
+  String toString() => 'ChatOption(id: $id, title: $title)';
 }
 
 /// Context passed to `AgentSessionController`'s `requestBuilder` when sending a prompt.
@@ -152,6 +174,7 @@ final class AIRequestContext {
     required this.text,
     this.attachments = const [],
     this.chatOption,
+    this.reasoningEffort,
     this.uiAction,
     this.isRegenerate = false,
   });
@@ -164,6 +187,9 @@ final class AIRequestContext {
 
   /// Selected [ChatOption] active when the user sent the message, if any.
   final ChatOption? chatOption;
+
+  /// How long the model may think first, such as `'high'`.
+  final String? reasoningEffort;
 
   /// What the person did in the UI an earlier reply showed (such as [AIUIAction.json]), which
   /// [text] says in words.
@@ -183,6 +209,8 @@ final class AgentRequestOptions {
   final int? maxOutputTokens;
 
   /// How long the model may think first, e.g. `'high'`.
+  ///
+  /// Used only when neither the question nor its [ChatOption] sets one.
   final String? reasoningEffort;
 
   /// Optional voice note sent alongside or instead of text.

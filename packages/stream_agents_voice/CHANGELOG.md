@@ -27,7 +27,8 @@
 - `VoiceView` shows a header by default: who the call is with, and how long it has lasted. Replace
   it with `topBarBuilder`.
 - `VoiceView` shows a "Talk" button before a call, and "Retry" after one that failed. A custom
-  `controlsBuilder` needs its own button to start the call.
+  `controlsBuilder` needs its own button to start the call. A close button shows beside either only
+  when `onClose` is given: without it, give the screen its own.
 - `VoiceView` shows errors as text under the visualizer, rather than as a banner with a retry button.
 - `VoiceView` shows the agent's UI and the approval card above the captions, rather than below
   them.
@@ -45,6 +46,7 @@
 - Updated the `VoiceCaptions` defaults: `maxLines` from `2` to `4`, and `showSpeaker` from `true` to
   `false`.
 - `VoiceCaptions` fills the available width, and no longer shows the person's words in italics.
+- `VoiceCaptions` no longer has a screen reader announce the agent's words, which are heard.
 - `VoiceCaptions.controller` says what the call is doing while nobody talks, such as "Thinking..."
   or "You're muted".
 - Updated the default `VoiceView.showStatusLabel` from `true` to `false`.
@@ -83,8 +85,9 @@
 - Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
   `SessionOptions.tools`.
 - `VoiceView(ui:)`: an `AIUIHost` draws the interactive UI of the agent's latest turn on a call.
-- `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call. A question the
-  agent asks aloud shows "Say yes or no".
+- `VoiceController.toolCalls`, `VoiceSnapshot.toolCalls`, `VoiceView.toolCallsBuilder` and
+  `VoiceToolCalls`: tool-call progress on a call. A question the agent asks aloud shows "Say yes or
+  no".
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.
 - `VoicePresence.isOver`: whether the call is over for this device.
@@ -118,15 +121,18 @@
 - Updated the width of the call's buttons from 54 to 64.
 - The camera and chat buttons are disabled until the call is joined.
 - `VoiceToolApprovalCard` has its own layout, with two buttons of the same width.
+- `VoiceToolApprovalCard` titles a tool call without a title with the tool's name (`Web search`,
+  from `AITranslations.toolName`), rather than with "Allow web search?".
 - Updated the default decline label of `VoiceToolApprovalCard` from "Decline" to "Don't Allow".
 - `VoiceController.presence` holds each state for a moment, rather than flickering between them.
 - `VoiceController.presence` stays `thinking` from the end of what the person said until the
   agent's voice is heard. A reply that is written and not heard counts as thinking for ten seconds.
 - `VoiceController.leave` and `end` turn the microphone back on for the next call.
 - Updated `VoiceController.start` after a call that failed from joining the same voice session
-  again to leaving it and joining a new one, with the microphone on: a mute set before that start
-  is not kept. A voice session of its own starts a new session; a chat's `voice` keeps the chat's
-  session, and does not start voice again while the agent is still on the call.
+  again to leaving it and joining a new one. A voice session of its own starts a new session; a
+  chat's `voice` keeps the chat's session, and does not start voice again while the agent is still on
+  the call.
+- A call that fails turns the microphone back on. A mute set after that holds for the next start.
 - Updated hanging up a chat's `voice` from stopping voice while the call is left to stopping it
   once the call is left. A hang-up that overtakes a `start` while the chat's session opens stops
   voice too, when the agent is on the call.
@@ -145,10 +151,6 @@
 - Hanging up or ending while `VoiceController.start` waits for an earlier hang-up starts no call.
 - `VoiceController.start` after a hang-up that overtook an earlier start starts a call, rather than
   doing nothing until that start is over.
-- The voice palette follows the `StreamTheme`'s brightness rather than the Material theme's.
-
-🐞 Fixed
-
 - A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
   showing the router's own text.
 - `VoiceController.failure` keeps the `type` and `docUrl` of a failure the agent reports.

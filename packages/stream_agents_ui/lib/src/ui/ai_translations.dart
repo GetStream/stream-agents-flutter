@@ -421,7 +421,7 @@ class DefaultAITranslations extends AITranslations {
   String get toolAwaitingApproval => 'Waiting for approval';
 
   @override
-  String get toolAwaitingSignIn => 'Waiting for sign-in';
+  String get toolAwaitingSignIn => 'Waiting for you to sign in';
 
   @override
   String toolSecondsLeft(String waiting, int seconds) => '$waiting · ${seconds}s left';

@@ -2,115 +2,120 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_action_event.dart';
-import 'package:stream_agents_openui/src/core/openui_node.dart';
-import 'package:stream_agents_openui/src/core/openui_runtime.dart';
-import 'package:stream_agents_openui/src/library/openui_component_scope.dart';
-import 'package:stream_agents_openui/src/library/openui_library.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 
-import '../core/runtime/fake_tools.dart';
-import '../openui_test_app.dart';
+import '../openui_test_reply.dart';
 
 void main() {
   testWidgets('triggerAction runs the steps of the action', (tester) async {
-    final (_, events) = await _pump(tester, 'root = Stack([Button("Ask", @ToAssistant("Tell me more"))])');
+    final reply = await _pump(tester, 'root = Stack([Button("Ask", @ToAssistant("Tell me more"))])');
 
     await tester.tap(find.text('Ask'));
     await tester.pump();
 
-    expect(events.map((event) => (event.type, event.message)), [
-      (OpenUIActionEvent.continueConversation, 'Tell me more'),
+    expect(reply.actions.map((action) => (action.name, action.payload['message'])), [
+      ('continue_conversation', 'Tell me more'),
     ]);
   });
 
   testWidgets('triggerAction writes a variable with a @Set step', (tester) async {
-    final (runtime, _) = await _pump(tester, r'root = Stack([Button("Set", @Set($q, "there"))])');
+    await _pump(tester, '\$q = "here"\nroot = Stack([Button("Set", @Set(\$q, "there")), TextContent(\$q)])');
 
     await tester.tap(find.text('Set'));
     await tester.pump();
 
-    expect(runtime.state.value[r'$q'], const OpenUIString('there'));
+    expect(find.text('there', findRichText: true), findsOneWidget);
   });
 
   testWidgets('triggerAction continues the conversation with the label when there is no action', (tester) async {
-    final (_, events) = await _pump(tester, 'root = Stack([Button("Hello")])');
+    final reply = await _pump(tester, 'root = Stack([Button("Hello")])');
 
     await tester.tap(find.text('Hello'));
     await tester.pump();
 
-    expect(events.map((event) => (event.type, event.label)), [(OpenUIActionEvent.continueConversation, 'Hello')]);
+    expect(reply.actions.map((action) => (action.name, action.label)), [('continue_conversation', 'Hello')]);
   });
 
   testWidgets('triggerAction runs with the state of the form the component is in', (tester) async {
-    final (runtime, events) = await _pump(tester, 'root = Stack([Form("f", Buttons([Button("Go")]), [])])');
-    runtime.setFieldValue('f', 'n', const OpenUIString('v'));
+    final reply = await _pump(
+      tester,
+      'root = Stack([Form("f", Buttons([Button("Go")]), [Input("n")])])',
+      library: OpenUILibrary.standard.replacing('Button', _button()),
+    );
+    await tester.enterText(find.byType(EditableText), 'v');
 
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(plainJson(OpenUIObject(events.single.formState)), {
+    expect(reply.actions.single.payload['form'], 'f');
+    expect(reply.actions.single.payload['values'], {
       'f': {
-        'n': {'value': 'v'},
+        'n': {'value': 'v', 'componentType': 'Input'},
       },
     });
   });
 
   testWidgets('triggerAction without inForm runs outside the form the component is in', (tester) async {
-    final (_, events) = await _pump(tester, 'root = Stack([Form("f", Buttons([Button("Go")]), [])])', inForm: false);
+    final reply = await _pump(tester, 'root = Stack([Form("f", Buttons([Button("Go")]), [])])', inForm: false);
 
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(events.single.formName, isNull);
+    expect(reply.actions.single.payload, isNot(contains('form')));
   });
 
   testWidgets('triggerAction runs nothing while the reply streams', (tester) async {
-    final (_, events) = await _pump(tester, 'root = Stack([Button("Hello")])', isStreaming: true);
+    late OpenUIComponentScope captured;
+    final library = OpenUILibrary.standard.replacing('Button', (context, scope) {
+      captured = scope;
+      return const SizedBox();
+    });
+    final reply = await pumpReply(tester, 'root = Stack([Button("Hello")])', library: library, isStreaming: true);
 
-    await tester.tap(find.text('Hello'));
+    await captured.triggerAction('Hello');
     await tester.pump();
 
-    expect(events, isEmpty);
+    expect(reply.actions, isEmpty);
   });
 
   testWidgets('triggerAction without validate runs while a field of the form fails', (tester) async {
-    final (_, events) = await _pump(tester, _formWithRequiredField);
+    final reply = await _pump(tester, _formWithRequiredField);
 
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(events, hasLength(1));
+    expect(reply.actions, hasLength(1));
   });
 
   testWidgets('triggerAction with validate runs nothing while a field of the form fails', (tester) async {
-    final (_, events) = await _pump(tester, _formWithRequiredField, validate: true);
+    final reply = await _pump(tester, _formWithRequiredField, validate: true);
 
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(events, isEmpty);
+    expect(reply.actions, isEmpty);
   });
 
   testWidgets('triggerAction with validate checks the form before a mutation', (tester) async {
-    final tools = FakeTools();
+    final save = TestTool('save');
     await _pump(
       tester,
       'm = Mutation("save", {})\n'
       'root = Stack([Form("f", Buttons([Button("Go", @Run(m))]), [Input("email", "", "text", {required: true})])])',
       validate: true,
-      tools: tools,
+      tools: [save],
     );
 
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(tools.calls, isEmpty);
+    expect(save.runs, isEmpty);
   });
 
   testWidgets('triggerAction with validate sends nothing to the assistant while a field of the form fails', (
     tester,
   ) async {
-    final (_, events) = await _pump(
+    final reply = await _pump(
       tester,
       'root = Stack([Form("f", Buttons([Button("Go", @ToAssistant("x"))]), [Input("email", "", "text", {required: true})])])',
       validate: true,
@@ -119,50 +124,55 @@ void main() {
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(events, isEmpty);
+    expect(reply.actions, isEmpty);
   });
 
   testWidgets('triggerAction with validate checks the form for a plan with a step that sends to the assistant', (
     tester,
   ) async {
-    final (runtime, _) = await _pump(
+    await _pump(
       tester,
-      r'root = Stack([Form("f", Buttons([Button("Go", Action([@Set($q, "x"), @ToAssistant("y")]))]), [Input("email", "", "text", {required: true})])])',
+      '\$q = "before"\n'
+      r'root = Stack([TextContent($q), Form("f", Buttons([Button("Go", Action([@Set($q, "x"), @ToAssistant("y")]))]), [Input("email", "", "text", {required: true})])])',
       validate: true,
     );
 
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(runtime.state.value[r'$q'], OpenUINull.instance);
+    expect(find.text('before', findRichText: true), findsOneWidget);
   });
 
   testWidgets('triggerAction with validate runs a query while a field of the form fails', (tester) async {
-    final tools = FakeTools()..results['list'] = const OpenUIString('ok');
+    final list = TestTool('list', output: 'ok');
     await _pump(
       tester,
       'q = Query("list", {}, null)\n'
       'root = Stack([Form("f", Buttons([Button("Go", @Run(q))]), [Input("email", "", "text", {required: true})])])',
       validate: true,
-      tools: tools,
+      tools: [list],
     );
-    final before = tools.calls.length;
+    final before = list.runs.length;
 
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(tools.calls.length, before + 1);
+    expect(list.runs.length, before + 1);
   });
 
   testWidgets('triggerAction with validate runs once the fields of the form pass', (tester) async {
-    final (runtime, events) = await _pump(tester, _formWithRequiredField, validate: true);
-    runtime.setFieldValue('f', 'email', const OpenUIString('a@b.c'));
+    final reply = await _pump(
+      tester,
+      _formWithRequiredField,
+      library: OpenUILibrary.standard.replacing('Button', _button(validate: true)),
+    );
+    await tester.enterText(find.byType(EditableText), 'a@b.c');
     await tester.pump();
 
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(events, hasLength(1));
+    expect(reply.actions, hasLength(1));
   });
 
   testWidgets('triggerAction with validate shows the error of a field that fails', (tester) async {
@@ -181,25 +191,26 @@ void main() {
   testWidgets('triggerAction with validate runs an action of @Set steps alone without checking the form', (
     tester,
   ) async {
-    final (runtime, _) = await _pump(
+    await _pump(
       tester,
-      r'root = Stack([Form("f", Buttons([Button("Go", @Set($q, "x"))]), [Input("email", "", "text", {required: true})])])',
+      '\$q = "before"\n'
+      r'root = Stack([TextContent($q), Form("f", Buttons([Button("Go", @Set($q, "x"))]), [Input("email", "", "text", {required: true})])])',
       validate: true,
     );
 
     await tester.tap(find.text('Go'));
     await tester.pump();
 
-    expect(runtime.state.value[r'$q'], const OpenUIString('x'));
+    expect(find.text('x', findRichText: true), findsOneWidget);
   });
 
   testWidgets('triggerAction with validate runs outside a form', (tester) async {
-    final (_, events) = await _pump(tester, 'root = Stack([Button("Hello")])', validate: true);
+    final reply = await _pump(tester, 'root = Stack([Button("Hello")])', validate: true);
 
     await tester.tap(find.text('Hello'));
     await tester.pump();
 
-    expect(events, hasLength(1));
+    expect(reply.actions, hasLength(1));
   });
 
   testWidgets('triggerAction with validate runs without checking a form that left the tree', (tester) async {
@@ -208,16 +219,12 @@ void main() {
       captured = scope;
       return const SizedBox();
     });
-    final runtime = testRuntime(library: library);
-    addTearDown(runtime.dispose);
-    final events = <OpenUIActionEvent>[];
-    runtime.actions.listen(events.add);
-    await pumpOpenUI(tester, runtime, library: library, program: _formWithRequiredField);
+    final reply = await pumpReply(tester, _formWithRequiredField, library: library);
     await tester.pumpWidget(const SizedBox());
 
     await captured.triggerAction('Go', validate: true);
 
-    expect(events.single.formName, 'f');
+    expect(reply.actions.single.payload['form'], 'f');
   });
 
   testWidgets('triggerAction completes once the action has run', (tester) async {
@@ -226,28 +233,25 @@ void main() {
       captured = scope;
       return const SizedBox();
     });
-    final tools = FakeTools();
-    final runtime = testRuntime(library: library, tools: tools);
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(
+    final save = TestTool('save', holds: true);
+    await pumpReply(
       tester,
-      runtime,
+      'm = Mutation("save", {})\nroot = Stack([Button("Go", @Run(m))])',
       library: library,
-      program: 'm = Mutation("save", {})\nroot = Stack([Button("Go", @Run(m))])',
+      tools: [save],
     );
     var completed = false;
     unawaited(captured.triggerAction('Go').then((_) => completed = true));
     await tester.pump();
     final completedWhileRunning = completed;
 
-    tools.calls.single.answer.complete(const OpenUIString('ok'));
+    save.runs.single.answer.complete('ok');
     await tester.pump();
 
     expect((completedWhileRunning, completed), (false, true));
   });
 
   testWidgets('triggerAction runs the action the named prop holds', (tester) async {
-    final events = <OpenUIActionEvent>[];
     final library = OpenUILibrary.chat.replacing('Table', (context, scope) => scope.buildProp('columns')).replacing(
       'Col',
       (context, scope) {
@@ -257,20 +261,16 @@ void main() {
         );
       },
     );
-    final runtime = testRuntime(library: library);
-    addTearDown(runtime.dispose);
-    runtime.actions.listen(events.add);
-    await pumpOpenUI(
+    final reply = await pumpReply(
       tester,
-      runtime,
+      'root = Card([Table([Col("Ask", @ToAssistant("from data"))])])',
       library: library,
-      program: 'root = Card([Table([Col("Ask", @ToAssistant("from data"))])])',
     );
 
     await tester.tap(find.text('Ask'));
     await tester.pump();
 
-    expect(events.single.message, 'from data');
+    expect(reply.actions.single.payload['message'], 'from data');
   });
 }
 
@@ -278,30 +278,33 @@ void main() {
 const _formWithRequiredField =
     'root = Stack([Form("f", Buttons([Button("Go")]), [Input("email", "", "text", {required: true})])])';
 
-// Pumps [program] with the standard library's `Button` drawn as its label,
-// which runs its action when tapped, checking the form first when [validate]
-// is `true` and outside its form when [inForm] is `false`, with [tools]
-// running its queries and mutations; gives the runtime and the actions it
-// sent.
-Future<(OpenUIRuntime, List<OpenUIActionEvent>)> _pump(
-  WidgetTester tester,
-  String program, {
-  bool isStreaming = false,
-  bool validate = false,
-  bool inForm = true,
-  FakeTools? tools,
-}) async {
-  final library = OpenUILibrary.standard.replacing('Button', (context, scope) {
+// A `Button` drawn as its label, which runs its action when tapped, checking
+// the form first when [validate] is `true` and outside its form when [inForm]
+// is `false`.
+OpenUIComponentBuilder _button({bool validate = false, bool inForm = true}) {
+  return (context, scope) {
     final label = scope.text('label') ?? '';
     return GestureDetector(
       onTap: () => scope.triggerAction(label, validate: validate, inForm: inForm),
       child: Text(label),
     );
-  });
-  final runtime = testRuntime(library: library, tools: tools);
-  addTearDown(runtime.dispose);
-  final events = <OpenUIActionEvent>[];
-  runtime.actions.listen(events.add);
-  await pumpOpenUI(tester, runtime, library: library, program: program, isStreaming: isStreaming);
-  return (runtime, events);
+  };
+}
+
+// Shows [program] with the standard library's `Button` drawn by [_button], or
+// with [library] when given, and [tools] running its queries and mutations.
+Future<TestReply> _pump(
+  WidgetTester tester,
+  String program, {
+  bool validate = false,
+  bool inForm = true,
+  OpenUILibrary? library,
+  List<TestTool> tools = const [],
+}) {
+  return pumpReply(
+    tester,
+    program,
+    library: library ?? OpenUILibrary.standard.replacing('Button', _button(validate: validate, inForm: inForm)),
+    tools: tools,
+  );
 }

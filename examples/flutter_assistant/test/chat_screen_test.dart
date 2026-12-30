@@ -48,6 +48,20 @@ void main() {
       await _leave(tester);
     });
 
+    testWidgets('Think harder asks with a high reasoning effort', (tester) async {
+      await show(tester);
+      await tester.tap(find.byTooltip('Add attachments'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Think harder'));
+      await tester.pumpAndSettle();
+
+      await _ask(tester, 'Plan a weekend');
+      await _until(tester, () => sessions.asked == 1);
+
+      expect(sessions.askedBodies.single['reasoning_effort'], 'high');
+      await _leave(tester);
+    });
+
     testWidgets('a new conversation keeps its welcome while it opens as a message is written', (
       tester,
     ) async {

@@ -167,7 +167,8 @@ class VoiceView extends StatefulWidget {
   /// The button declines a tool's pending question first, with or without it.
   final VoidCallback? onHangUp;
 
-  /// What the button that ends the call does, unless there is an [onHangUp].
+  /// What the button that ends the call does, unless there is an [onHangUp]. With it, a close
+  /// button shows while there is no call.
   @Deprecated('Use onHangUp instead.')
   final VoidCallback? onClose;
 
@@ -278,7 +279,7 @@ class _VoiceViewState extends State<VoiceView> {
       } finally {
         if (identical(_asking, voice)) _asking = null;
       }
-      if (!mounted) return;
+      if (!mounted || !identical(voice, widget.voice)) return;
       if (!granted) {
         if (!_permissionDenied) {
           setState(() => _permissionDenied = true);
@@ -404,8 +405,9 @@ class _VoiceViewState extends State<VoiceView> {
                 showCamera: widget.showCamera,
                 onStart: _start,
                 onOpenChat: widget.onOpenChat,
+                onHangUp: widget.onHangUp,
                 // ignore: deprecated_member_use_from_same_package
-                onHangUp: widget.onHangUp ?? widget.onClose,
+                onClose: widget.onClose,
               ),
           ],
         ),

@@ -1,143 +1,123 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_library_schema.dart';
-import 'package:stream_agents_openui/src/core/parser/ast.dart';
-import 'package:stream_agents_openui/src/core/parser/openui_lang_parser.dart';
-import 'package:stream_agents_openui/src/core/parser/parse_result.dart';
-import 'package:stream_agents_openui/src/core/values/openui_value.dart';
+
+import '../../openui_test_reply.dart';
+import '../openui_program_test_support.dart';
 
 void main() {
-  test('a reference to a statement defined later resolves', () {
-    expect(_children('root = Stack([title])\ntitle = Text("a")'), hasLength(1));
+  for (final (behavior, statements, expression, expected) in <(String, String, String, Object?)>[
+    ('a reference to nothing is left out of a list', '', '[tbl, 1, tbl]', [1]),
+    ('a reference to nothing is null elsewhere', '', '{a: tbl}', {'a': null}),
+    ('a reference to a null statement leaves no hole in a list', 'a = null', '[a, 1]', [1]),
+    ('a null written in a list stays', '', '[null, 1]', [null, 1]),
+    (
+      'a reference back to a statement being read is left out',
+      'a = [1, b]\nb = [2, a]',
+      'a',
+      [
+        1,
+        [2],
+      ],
+    ),
+    ('a reference back inside an operation is null', 'a = "a" + b\nb = "b" + a', 'a', 'ab'),
+    (
+      'a statement used twice is read twice',
+      'a = [1]',
+      '[a, a]',
+      [
+        [1],
+        [1],
+      ],
+    ),
+    ('a chain of references resolves', 'a = b\nb = c\nc = 5', 'a', 5),
+    (r'a $variable gives its declared default', r'$count = 3', r'$count', 3),
+    (r'a $variable declared from another statement gives its value', '\$count = c\nc = [4]', r'$count', [4]),
+    (r'a $variable without a declaration is null', '', r'{a: $name}', {'a': null}),
+  ]) {
+    testWidgets(behavior, (tester) async {
+      expect(await evaluate(tester, expression, statements: statements), expected);
+    });
+  }
+
+  group('a reference inside', () {
+    const statements = 'flag = true\nuser = {name: "x"}\nrows = [7]\nzero = 0';
+    for (final (kind, expression, expected) in <(String, String, Object)>[
+      ('a negation', '!flag', false),
+      ('an operation', '1 + rows[0]', 8),
+      ('a ternary', 'flag ? "a" : "b"', 'a'),
+      ('a field read', 'user.name', 'x'),
+      ('an index read', 'rows[zero]', 7),
+      ('a call', '@Count(rows)', 1),
+      ('a negation inside a call', '@Abs(!flag)', 0),
+      ('a ternary inside a call', '@Abs(flag ? -2 : 3)', 2),
+      ('a field read inside a call', '@Count([user.name])', 1),
+      ('an object inside an operation', '({n: rows}).n[0] + 1', 8),
+    ]) {
+      testWidgets('$kind is replaced by its value', (tester) async {
+        expect(await evaluate(tester, expression, statements: statements), expected);
+      });
+    }
+
+    testWidgets('a step that sets a variable is replaced by its value', (tester) async {
+      await pumpReply(
+        tester,
+        '\$p = "before"\nflag = "after"\n'
+        r'root = Card([Buttons([Button("Go", @Set($p, flag))]), TextContent("Now " + $p)])',
+      );
+      await tester.tap(find.text('Go'));
+      await tester.pump();
+
+      expect(find.text('Now after'), findsOneWidget);
+    });
   });
 
-  test('a reference to nothing is unresolved', () {
-    expect(_parse('root = Stack([tbl])').meta.unresolved, ['tbl']);
+  testWidgets("@Each's loop variable wins over a statement of its name in the template", (tester) async {
+    const statements = 'rows = [{name: "a"}, {name: "b"}]\nrow = {name: "outer"}';
+
+    expect(await evaluate(tester, '@Each(rows, "row", row.name)', statements: statements), ['a', 'b']);
   });
 
-  test('a reference to nothing is listed once per use', () {
-    expect(_parse('root = Stack([tbl, tbl])').meta.unresolved, ['tbl', 'tbl']);
+  group('a query', () {
+    testWidgets(r'named $x is a query, not a state variable', (tester) async {
+      final list = TestTool('list', output: 1);
+      await pumpReply(tester, '\$x = Query("list", {id: 1}, 0)\nroot = Card([CardHeader("T")])', tools: [list]);
+      await tester.pumpAndSettle();
+
+      expect(list.runs.single.arguments, {'id': 1});
+    });
+
+    testWidgets('evaluates the calls and operators in its arguments', (tester) async {
+      final list = TestTool('list', output: 1);
+      const arguments =
+          '{negated: !@Count([1]), picked: true ? @Count([1, 2]) : 0, field: @First([{name: "x"}]).name, '
+          'item: @First([[7]])[0], listed: [@Count([1])], added: @Count([1]) + 1}';
+      await pumpReply(tester, 'q = Query("list", $arguments, 0)\nroot = Card([CardHeader("T")])', tools: [list]);
+      await tester.pumpAndSettle();
+
+      expect(list.runs.single.arguments, {
+        'negated': false,
+        'picked': 2,
+        'field': 'x',
+        'item': 7,
+        'listed': [1],
+        'added': 2,
+      });
+    });
   });
 
-  test('a reference to nothing is left out of an array', () {
-    expect(_children('root = Stack([tbl, Text("a")])'), hasLength(1));
-  });
-
-  test('a reference to nothing reads as null in a prop', () {
-    expect(_parse('root = Card(missing)').root!.props['title'], OpenUINull.instance);
-  });
-
-  test('a null written in an array stays', () {
-    expect(_children('root = Stack([null])'), [OpenUINull.instance]);
-  });
-
-  test('a reference back to a statement being resolved is unresolved', () {
-    expect(_parse('root = Stack([a])\na = Stack([b])\nb = Stack([a])').meta.unresolved, ['a']);
-  });
-
-  test('value statements the entry never reaches are orphaned, in program order', () {
-    expect(_parse('root = Stack([])\nz = Text("z")\na = Text("a")').meta.orphaned, ['z', 'a']);
-  });
-
-  test('a statement reached through another is not orphaned', () {
-    expect(_parse('root = Stack([a])\na = Stack([b])\nb = Text("b")').meta.orphaned, isEmpty);
-  });
-
-  test(r'$variables, queries and mutations are never orphaned', () {
-    final result = _parse('root = Stack([])\n\$x = 1\nq = Query("t", {}, {})\nm = Mutation("t", {})');
-
-    expect(result.meta.orphaned, isEmpty);
-  });
-
-  test('when a name is defined twice, the later definition wins', () {
-    expect(
-      (_children('root = Stack([t])\nt = Text("one")\nt = Text("two")').single as OpenUIElement).node.props['text'],
-      const OpenUIString('two'),
+  testWidgets('a mutation is read as its status, and runs its tool with its arguments', (tester) async {
+    final save = TestTool('save', isReadOnly: false);
+    await pumpReply(
+      tester,
+      'm = Mutation("save", {id: 1})\nroot = Card([TextContent("Save: " + m.status), Buttons([Button("Go", @Run(m))])])',
+      tools: [save],
     );
-  });
+    expect(find.text('Save: idle'), findsOneWidget);
+    expect(save.runs, isEmpty);
 
-  test('a name defined again keeps the place of its first definition', () {
-    expect(_parse('root = Stack([])\na = Text("1")\nb = Text("2")\na = Text("3")').meta.orphaned, ['a', 'b']);
-  });
+    await tester.tap(find.text('Go'));
+    await tester.pumpAndSettle();
 
-  test('a name defined twice counts as one statement', () {
-    expect(_parse('root = Stack([t])\nt = Text("one")\nt = Text("two")').meta.statementCount, 2);
-  });
-
-  test(r'a $variable used without a declaration defaults to null', () {
-    expect(_parse(r'root = Text($name)').stateDeclarations, {r'$name': OpenUINull.instance});
-  });
-
-  test(r'a $variable declaration gives its default', () {
-    expect(_parse('\$count = 3\nroot = Text("a")').stateDeclarations, {r'$count': const OpenUINumber(3)});
-  });
-
-  test(r'$variables are listed in the order first declared or used', () {
-    final result = _parse('root = Text(\$b)\n\$a = 1\nx = \$c');
-
-    expect(result.stateDeclarations.keys, [r'$a', r'$b', r'$c']);
-  });
-
-  test(r'$x = Query(…) is a query, not a state declaration', () {
-    final result = _parse('\$x = Query("tool", {}, {})\nroot = Text("a")');
-
-    expect(result.queryStatements.single.statementId, r'$x');
-  });
-
-  test(r"a query's deps are the $variables its arguments read", () {
-    final result = _parse('q = Query("tool", {a: \$a, b: \$b, c: \$a}, {})\nroot = Text("a")');
-
-    expect(result.queryStatements.single.deps, [r'$a', r'$b']);
-  });
-
-  test(r'a query whose arguments read no $variables has no deps', () {
-    expect(_parse('q = Query("tool", {}, {})\nroot = Text("a")').queryStatements.single.deps, isNull);
-  });
-
-  test('a reference to a query is resolved when the program runs', () {
-    final props = _parse('q = Query("tool", {}, {})\nroot = Card(q)').root!.props;
-
-    expect(props['title'], const OpenUIExpression(AstRuntimeRef('q', RuntimeRefType.query)));
-  });
-
-  test('a reference to a mutation is resolved when the program runs', () {
-    final props = _parse('m = Mutation("tool", {})\nroot = Card(m)').root!.props;
-
-    expect(props['title'], const OpenUIExpression(AstRuntimeRef('m', RuntimeRefType.mutation)));
-  });
-
-  test("a mutation's tool is kept", () {
-    final mutation = _parse('m = Mutation("save", {id: 1})\nroot = Text("a")').mutationStatements.single;
-
-    expect(mutation.tool, const AstString('save'));
-  });
-
-  test("a mutation's arguments are kept", () {
-    final mutation = _parse('m = Mutation("save", {id: 1})\nroot = Text("a")').mutationStatements.single;
-
-    expect(mutation.args, AstObject(const [('id', AstNumber(1))]));
+    expect(find.text('Save: success'), findsOneWidget);
+    expect(save.runs.single.arguments, {'id': 1});
   });
 }
-
-final _schema = OpenUILibrarySchema.fromJsonSchema(const {
-  r'$defs': {
-    'Stack': {
-      'properties': {
-        'children': {'type': 'array'},
-      },
-      'required': ['children'],
-    },
-    'Text': {
-      'properties': {
-        'text': {'type': 'string'},
-      },
-      'required': ['text'],
-    },
-    'Card': {
-      'properties': {'title': <String, Object?>{}},
-    },
-  },
-});
-
-ParseResult _parse(String text) => OpenUILangParser(_schema).parse(text);
-
-List<OpenUIValue> _children(String text) => (_parse(text).root!.props['children']! as OpenUIArray).items;

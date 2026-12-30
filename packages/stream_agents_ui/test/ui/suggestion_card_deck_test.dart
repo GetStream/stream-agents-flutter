@@ -91,7 +91,7 @@ void main() {
     expect(stack, findsOneWidget);
   });
 
-  testWidgets('a tap on a single card picks it', (tester) async {
+  testWidgets('a single card opens too, and two quick taps pick it once', (tester) async {
     final picked = <SuggestionCard>[];
     await tester.pumpWidget(
       MaterialApp(
@@ -102,8 +102,14 @@ void main() {
     );
 
     await tester.tap(stack);
+    await tester.pumpAndSettle();
+    expect(picked, isEmpty);
 
+    await tester.tap(find.text('Check my calendar'));
+    await tester.tap(find.text('Check my calendar'));
+    await tester.pumpAndSettle();
     expect(picked, [cards.first]);
+    expect(stack, findsOneWidget);
   });
 
   testWidgets('pulling the open list down past its top folds it', (tester) async {
@@ -123,6 +129,84 @@ void main() {
     await tester.pumpAndSettle();
     expect(stack, findsOneWidget);
   });
+
+  testWidgets('a pull longer than the deck is tall keeps the cards in view', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: 300,
+              child: SuggestionCardDeck(cards: cards, onSelect: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(stack);
+    await tester.pumpAndSettle();
+
+    final finger = await tester.startGesture(const Offset(400, 50));
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy(const Offset(0, 50));
+      await tester.pump();
+    }
+    expect(find.text(cards.first.title), findsWidgets);
+
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(stack, findsOneWidget);
+  });
+
+  testWidgets('a flick back to the top of the list keeps the cards in view', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: 200,
+              child: SuggestionCardDeck(cards: cards, onSelect: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(stack);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(SuggestionCardDeck), const Offset(0, -500));
+    await tester.pumpAndSettle();
+
+    await tester.flingFrom(const Offset(400, 50), const Offset(0, 50), 4000);
+    do {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.text(cards.first.title), findsWidgets);
+    } while (tester.binding.hasScheduledFrame);
+  }, variant: TargetPlatformVariant.mobile());
+
+  testWidgets('a tap opens the stack again after a quick pull folds the list', (tester) async {
+    final controller = ExpansibleController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SuggestionCardDeck(cards: cards, onSelect: (_) {}, controller: controller),
+        ),
+      ),
+    );
+    controller.expand();
+    await tester.pumpAndSettle();
+
+    await tester.flingFrom(const Offset(400, 50), const Offset(0, 500), 2000);
+    // At a phone's frame rate: longer steps skip the start of the spring back.
+    await tester.pumpAndSettle(const Duration(milliseconds: 16));
+    expect(controller.isExpanded, isFalse);
+
+    await tester.tapAt(tester.getCenter(find.text(cards.first.title).first));
+    await tester.pumpAndSettle();
+    expect(controller.isExpanded, isTrue);
+  }, variant: TargetPlatformVariant.mobile());
 
   testWidgets('a screen reader opens the stack, and its controller closes it', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -168,6 +252,23 @@ void main() {
     await tester.tap(find.byType(SuggestionCardDeck), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(controller.isExpanded, isFalse);
+  });
+
+  testWidgets('the stack takes taps once its cards are back after writing', (tester) async {
+    Future<void> pump({required bool isComposing}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SuggestionCardDeck(cards: cards, onSelect: (_) {}, isComposing: isComposing),
+        ),
+      ),
+    );
+    await pump(isComposing: true);
+    await pump(isComposing: false);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(stack, findsNothing);
+
+    await tester.pumpAndSettle();
+    expect(stack, findsOneWidget);
   });
 
   testWidgets('writing folds an open deck', (tester) async {
