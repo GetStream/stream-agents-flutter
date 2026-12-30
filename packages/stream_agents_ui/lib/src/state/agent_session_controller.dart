@@ -211,11 +211,12 @@ final class AgentSessionController extends ChangeNotifier {
   /// When each tool call of the agent's answers began, by tool call id and this device's clock.
   ValueListenable<Map<String, DateTime>> get toolCallStartTimes => _state.toolCallStartTimes;
 
-  /// The voice calls made from this device in the conversation, once they are over, oldest first: a
-  /// line for each in its messages, such as "Voice chat · 04:32".
+  /// The voice calls made from this device with the conversation's `session.voice`, once they are
+  /// over, oldest first: a line for each in its messages, such as "Voice chat · 04:32".
   ///
   /// Kept in memory only. A conversation opened again has none, though what was said on its calls
-  /// is among its messages. A preview's calls leave none.
+  /// is among its messages. A preview's calls leave none, nor do those of a voice controller the app
+  /// made itself.
   ValueListenable<List<VoiceCallRecord>> get voiceCalls => _state.voiceCalls;
 
   /// Live activity reported by the agent while answering a turn, or `null`.
