@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
@@ -124,6 +125,7 @@ void main() {
   group('what arrives after a call', () {
     late DateTime now;
     late AgentSessionController controller;
+    late FakeTestRouter router;
     late FakeChat chat;
 
     // Sent again until the chat follows the conversation.
@@ -138,9 +140,10 @@ void main() {
     Future<void> afterCall(List<String> ids, Future<void> Function() body) {
       now = DateTime(2026);
       return withClock(Clock(() => now), () async {
-        final (:router, :agents) = await startRouter();
-        chat = await keepConversation(router, agents);
-        controller = AgentSessionController.create(createSession: agents.chat);
+        final started = await startRouter();
+        router = started.router;
+        chat = await keepConversation(router, started.agents);
+        controller = AgentSessionController.create(createSession: started.agents.chat);
         addTearDown(controller.dispose);
         await waitUntil(() => controller.connection.value is SessionConnectionReady);
         for (final id in ids) {
@@ -151,15 +154,27 @@ void main() {
       });
     }
 
+    /// Clears the conversation, which then holds [left] when it is read again.
+    Future<void> clear({required List<String> left}) async {
+      final read = Completer<void>();
+      router
+        ..page = left
+        ..queryGate = read;
+      chat.server.send('{"type":"channel.truncated","cid":"$cid"}');
+      await waitUntil(() => controller.messages.value.isEmpty);
+      read.complete();
+      await waitUntil(() => controller.messages.value.length == left.length);
+    }
+
     VoiceCallAnchor? place() => controller.voiceCalls.value.single.after;
 
     test('goes above its line for half a minute, and below it from then on', () async {
       await afterCall(['a1'], () async {
-        now = now.add(const Duration(seconds: 5));
+        now = now.add(const Duration(milliseconds: 29999));
         await receive('a2');
         expect(place(), isNull);
 
-        now = now.add(minute);
+        now = now.add(const Duration(milliseconds: 1));
         await receive('q3');
         expect(place(), const VoiceCallAnchor(messageId: 'a2'));
       });
@@ -182,6 +197,31 @@ void main() {
         chat.server.send(chatEvent('message.deleted', chatMessage('q2'), cid: cid, hard: true));
         await waitUntil(() => controller.messages.value.length == 1);
         expect(place(), isNull);
+      });
+    });
+
+    test('goes below its line once the conversation was cleared', () async {
+      await afterCall(['q1', 'a1'], () async {
+        now = now.add(minute);
+        await clear(left: ['new']);
+        expect(place(), const VoiceCallAnchor());
+      });
+    });
+
+    test('leaves its line last when the messages are only read again', () async {
+      await afterCall(['q1', 'a1'], () async {
+        now = now.add(minute);
+        await clear(left: ['q1', 'a1']);
+        expect(place(), isNull);
+      });
+    });
+
+    test('keeps its line with messages that are not loaded any more', () async {
+      await afterCall(['q1', 'a1'], () async {
+        now = now.add(minute);
+        // A full page, so there can be older ones.
+        await clear(left: [for (var n = 0; n < 25; n++) 'new$n']);
+        expect(place(), const VoiceCallAnchor(questionId: 'q1', messageId: 'a1'));
       });
     });
   });

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
+import '../support/fake_call.dart';
 import '../support/fake_router.dart';
 
 Map<String, Object?> _voiceSessionJson({String callId = 'call-1'}) => {
@@ -166,6 +167,22 @@ void main() {
         final askedToClose = router.commands.any((command) => command['type'] == 'close');
         final stopped = router.arrived.contains('POST /v1/agents/sessions/voice-1/stop');
         expect(askedToClose || stopped, isTrue);
+      });
+    });
+
+    test('a leave that failed does not fail a later one', () async {
+      await _withEnv((router, agents) async {
+        final left = Completer<void>();
+        joinFakeCalls(agents, userId: 'ada', leaving: left.future);
+        final voice = await VoiceSession.start(agents);
+        await voice.join();
+
+        final leaving = expectLater(voice.leave(), throwsStateError);
+        left.completeError(StateError('the call could not be left'));
+        await leaving;
+
+        await voice.leave();
+        await voice.end();
       });
     });
 
