@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_catalog.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 import 'a2ui_test_app.dart';
 
@@ -29,7 +29,6 @@ void main() {
       expect(snippets, isNotEmpty);
 
       for (final snippet in snippets) {
-        final errors = <A2UIError>[];
         // The data model of a snippet follows it.
         final data = switch (json.indexOf(snippet) + 1) {
           final next when next < json.length && json[next].info == 'json data' => json[next].text,
@@ -37,18 +36,17 @@ void main() {
         };
         final components = (jsonDecode(snippet.text) as List<Object?>).cast<Map<String, Object?>>();
 
-        final processor = await pumpSurface(
+        final surface = await pumpSurface(
           tester,
           components: components,
           data: jsonDecode(data) as Map<String, Object?>,
-          errors: errors,
         );
         await tester.pump();
 
-        expect(errors, isEmpty, reason: snippet.text);
+        expect(surface.errors, isEmpty, reason: snippet.text);
         // The snippet shows its own component, in a surface that has a root.
         expect([for (final component in components) component['component']], contains(type), reason: snippet.text);
-        expect(processor.surface('s')!.root, isNotNull, reason: snippet.text);
+        expect(find.byType(AIUIEntrance), findsWidgets, reason: snippet.text);
       }
     });
   }

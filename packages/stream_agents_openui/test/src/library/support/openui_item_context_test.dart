@@ -1,129 +1,149 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_node.dart';
-import 'package:stream_agents_openui/src/core/parser/ast.dart';
-import 'package:stream_agents_openui/src/library/components/openui_card_blocks.dart';
-import 'package:stream_agents_openui/src/library/support/openui_item_context.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
+
+import '../../openui_test_reply.dart';
 
 void main() {
-  const json = {'itemIndex': 0.0, 'itemTitle': 'One'};
-  const item = {'itemIndex': OpenUINumber(0), 'itemTitle': OpenUIString('One')};
-  OpenUIValue merge(Object? action, [Map<String, OpenUIValue> context = item]) =>
-      mergeOpenUIItemContext(action == null ? null : OpenUIValue.fromJson(action), context);
-  Matcher isJson(Object? expected) => equals(OpenUIValue.fromJson(expected));
+  group('a tap on a card block item', () {
+    const item = {'itemIndex': 0, 'itemId': 'a', 'itemTitle': 'One', 'itemBody': 'Body A'};
+    const suffix = 'Selected item: {"itemIndex":0,"itemId":"a","itemTitle":"One","itemBody":"Body A"}';
 
-  group('mergeOpenUIItemContext', () {
-    test('without an action makes a continue_conversation action with the item as params', () {
-      expect(merge(null), isJson({'type': 'continue_conversation', 'params': json}));
-    });
+    // Shows a ContextCardBlock that runs [action], and taps its first item.
+    Future<TestReply> tap(WidgetTester tester, String action) async {
+      final reply = await pumpReply(
+        tester,
+        '\$q = ""\n'
+        'root = Card([ContextCardBlock([ContextCardItem("a", "One", "Body A"), ContextCardItem("b", "Two", "Body B")], '
+        '"grid", true, $action), TextContent(\$q)])',
+      );
+      await tester.tap(find.text('Body A'));
+      await tester.pump();
+      return reply;
+    }
 
-    test('a single action keeps its params, url and context, and the item wins on a clash', () {
-      final merged = merge({
-        'type': 'open_url',
-        'url': 'https://a.dev',
+    testWidgets('runs a single action with its params, url and context, and the item wins on a clash', (
+      tester,
+    ) async {
+      final reply = await tap(
+        tester,
+        '{type: "custom", url: "https://a.dev", context: "ctx", params: {itemTitle: "old", keep: 1}}',
+      );
+
+      final action = reply.actions.single;
+      expect(action.name, 'custom');
+      expect(action.payload, {
         'context': 'ctx',
-        'params': {'itemTitle': 'old', 'keep': 1.0},
+        'params': {...item, 'keep': 1, 'url': 'https://a.dev'},
       });
+    });
 
-      expect(
-        merged,
-        isJson({
-          'type': 'open_url',
-          'params': {'itemTitle': 'One', 'keep': 1.0, 'url': 'https://a.dev', 'context': 'ctx', 'itemIndex': 0.0},
-        }),
+    testWidgets('opens the url of a single open_url action', (tester) async {
+      final reply = await tap(tester, '{type: "open_url", url: "https://a.dev", params: {keep: 1}}');
+
+      expect(reply.links, [Uri.parse('https://a.dev')]);
+      expect(reply.actions, isEmpty);
+    });
+
+    testWidgets('runs a single action with no type as a continue_conversation, and leaves out an empty context', (
+      tester,
+    ) async {
+      final reply = await tap(tester, '{context: ""}');
+
+      final action = reply.actions.single;
+      expect(action.name, 'continue_conversation');
+      expect(action.payload, {'params': item});
+    });
+
+    testWidgets('adds the item to the context of each continue_conversation step of a plan, after what it has', (
+      tester,
+    ) async {
+      final reply = await tap(
+        tester,
+        'Action([@ToAssistant("Pick", "Ctx"), @ToAssistant("Two"), @OpenUrl("https://a.dev")])',
       );
+
+      expect(reply.actions.map((action) => action.payload), [
+        {'context': 'Ctx\n$suffix', 'message': 'Pick'},
+        {'context': suffix, 'message': 'Two'},
+      ]);
+      expect(reply.links, [Uri.parse('https://a.dev')]);
     });
 
-    test('a single action with no type is a continue_conversation, and an empty context is left out', () {
-      expect(merge({'context': ''}), isJson({'type': 'continue_conversation', 'params': json}));
-    });
+    testWidgets('keeps the expression of a step of a plan it does not change', (tester) async {
+      await tap(tester, r'Action([@Set($q, "x" + "y")])');
 
-    test('a plan adds the item to the context of each continue_conversation step, after what it has', () {
-      final merged = merge({
-        'steps': [
-          {'type': 'continue_conversation', 'context': 'Pick'},
-          {'type': 'continue_conversation'},
-          {'type': 'open_url', 'url': 'https://a.dev'},
-        ],
-      });
-
-      const suffix = 'Selected item: {"itemIndex":0,"itemTitle":"One"}';
-      expect(
-        merged,
-        isJson({
-          'steps': [
-            {'type': 'continue_conversation', 'context': 'Pick\n$suffix'},
-            {'type': 'continue_conversation', 'context': suffix},
-            {'type': 'open_url', 'url': 'https://a.dev'},
-          ],
-        }),
-      );
-    });
-
-    test('a plan is returned as it is when the item is empty', () {
-      final plan = OpenUIValue.fromJson(const {
-        'steps': [
-          {'type': 'continue_conversation'},
-        ],
-      });
-
-      expect(mergeOpenUIItemContext(plan, const {}), same(plan));
-    });
-
-    test('a plan keeps the expression of a step it does not change', () {
-      const expression = OpenUIExpression(AstNumber(1));
-      final plan = OpenUIObject({
-        'steps': OpenUIArray([
-          OpenUIObject(const {'type': OpenUIString('set'), 'valueAST': expression}),
-        ]),
-      });
-
-      final merged = mergeOpenUIItemContext(plan, item) as OpenUIObject;
-
-      expect(
-        ((merged.fields['steps']! as OpenUIArray).items.single as OpenUIObject).fields['valueAST'],
-        same(expression),
-      );
+      expect(find.text('xy', findRichText: true), findsOneWidget);
     });
   });
 
-  group('normalizeOpenUICompositeProps', () {
-    ElementNode node(String type, [Map<String, OpenUIValue> props = const {}]) =>
-        ElementNode(typeName: type, props: props, partial: false, hasDynamicProps: false);
+  group('a component in a composite card item', () {
+    // The size, height, header and footer each component of [type] in
+    // [program] is drawn with.
+    Future<Map<String, List<Map<String, Object?>>>> propsOf(WidgetTester tester, String program) async {
+      final seen = <String, List<Map<String, Object?>>>{};
+      var library = OpenUILibrary.chat;
+      for (final type in ['Text', 'BoldText', 'BarChart', 'ListBlock', 'TagBlock', 'Button', 'EntityList', 'Image']) {
+        library = library.replacing(type, (context, scope) {
+          (seen[type] ??= []).add({
+            'size': scope.string('size'),
+            'height': scope.number('height'),
+            'header': scope.value('header'),
+            'footer': scope.value('footer'),
+          });
+          return const SizedBox();
+        });
+      }
+      await pumpReply(tester, program, library: library);
+      return {for (final MapEntry(:key, :value) in seen.entries) key: value.toSet().toList()};
+    }
 
-    test('draws a body Text small and leaves a footer Text as it is', () {
-      expect(normalizeOpenUICompositeProps(node('Text'), footer: false).props['size'], const OpenUIString('xs'));
-      expect(normalizeOpenUICompositeProps(node('BoldText'), footer: false).props['size'], const OpenUIString('xs'));
-      expect(normalizeOpenUICompositeProps(node('Text'), footer: true).props, isEmpty);
+    String block(String body, String footer) =>
+        'root = Card([CompositeCardBlock([CompositeCardItem("a", null, $body, $footer), '
+        'CompositeCardItem("b", null, [])])])';
+
+    testWidgets('draws a body Text small and leaves a footer Text as it is', (tester) async {
+      final body = await propsOf(tester, block('[Text("text", "v"), BoldText("text", "w")]', 'null'));
+      final footer = await propsOf(tester, block('[]', '{price: Text("text", "9")}'));
+      final alone = await propsOf(tester, 'root = Card([Text("text", "9")])');
+
+      expect(body['Text']!.single['size'], 'xs');
+      expect(body['BoldText']!.single['size'], 'xs');
+      expect(footer['Text'], alone['Text']);
     });
 
-    test('gives a chart its height, and a list, tag block and button their small sizes', () {
-      expect(normalizeOpenUICompositeProps(node('BarChart'), footer: false).props['height'], const OpenUINumber(180));
-      expect(
-        normalizeOpenUICompositeProps(node('ListBlock'), footer: false).props['size'],
-        const OpenUIString('small'),
+    testWidgets('gives a chart its height, and a list, tag block and button their small sizes', (tester) async {
+      final props = await propsOf(
+        tester,
+        block(
+          '[BarChart(["x"], [Series("s", [1])]), ListBlock([ListItem("i")]), TagBlock(["t"])]',
+          '{button: Button("Buy")}',
+        ),
       );
-      expect(normalizeOpenUICompositeProps(node('TagBlock'), footer: false).props['size'], const OpenUIString('sm'));
-      expect(normalizeOpenUICompositeProps(node('Button'), footer: true).props['size'], const OpenUIString('small'));
+
+      expect(props['BarChart']!.single['height'], 180);
+      expect(props['ListBlock']!.single['size'], 'small');
+      expect(props['TagBlock']!.single['size'], 'sm');
+      expect(props['Button']!.single['size'], 'small');
     });
 
-    test('makes an EntityList small and takes its header and footer away', () {
-      final normalized = normalizeOpenUICompositeProps(
-        node('EntityList', {
-          'header': const OpenUIString('h'),
-          'footer': const OpenUIString('f'),
-          'rows': OpenUIArray(const []),
-        }),
-        footer: false,
+    testWidgets('makes an EntityList small and takes its header and footer away', (tester) async {
+      final props = await propsOf(
+        tester,
+        block(
+          '[EntityList([{left: "L", right: "R"}], "default", {left: "H", right: "R"}, {left: "F", right: "T"})]',
+          'null',
+        ),
       );
 
-      expect(normalized.props.keys, unorderedEquals(['rows', 'size']));
-      expect(normalized.props['size'], const OpenUIString('small'));
+      expect(props['EntityList']!.single, {'size': 'small', 'height': null, 'header': null, 'footer': null});
     });
 
-    test('returns any other component as it is', () {
-      final other = node('Image');
+    testWidgets('draws any other component as it is', (tester) async {
+      final inCard = await propsOf(tester, block('[Image("alt", "https://a.dev/1.png")]', 'null'));
+      final alone = await propsOf(tester, 'root = Card([Image("alt", "https://a.dev/1.png")])');
 
-      expect(normalizeOpenUICompositeProps(other, footer: false), same(other));
+      expect(inCard['Image'], alone['Image']);
     });
   });
 }

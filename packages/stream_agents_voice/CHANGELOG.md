@@ -10,13 +10,6 @@
   - `contentPadding` is `VoiceView.padding`.
   - `VoiceTheme.maybeOf`, `defaultAgentColors`, `defaultDarkAgentColors`, `defaultUserColors` and `defaultDarkUserColors` are removed. `VoiceGlow` and `VoiceWave` take the `VoiceVisualizationTheme`'s `colors` when given none, and `VoiceVisualizationTheme.paletteOf` gives the palette for the agent listening (`listening: true`) to an app that draws its own.
   - `VoiceTheme.copyWith` and `VoiceTheme.lerp` are generated and return `ThemeExtension<VoiceTheme>`.
-- `AIToolCallPart`, which `VoiceController.toolCalls`, `VoiceBuilder.toolCalls` and
-  `VoiceView.toolCallsBuilder` give, has no `displayName`, and keeps what a running call is doing
-  in `progress` rather than in `displayTitle` and `summary`. See `stream_agents_ui`'s changelog to
-  migrate.
-- `VoiceToolApprovalCard` names a tool without a title through `AITranslations.toolName`, in the
-  app's language and in sentence case (`Web search`), as the chat's approval card does, rather
-  than as `web search`.
 - `VoiceIndicator.isUserSpeaking` is removed: the indicator takes `listeningColors` while its `state` is `VoiceAgentState.listening`.
 - `VoicePresence.statusLabel`, `VoiceSnapshot.statusLabel` and `describeAgentWork` are removed:
   `voiceStatusLabel(presence, VoiceTranslations.of(context), isJoined: ...)` says the status in
@@ -34,7 +27,8 @@
 - `VoiceView` shows a header by default: who the call is with, and how long it has lasted. Replace
   it with `topBarBuilder`.
 - `VoiceView` shows a "Talk" button before a call, and "Retry" after one that failed. A custom
-  `controlsBuilder` needs its own button to start the call.
+  `controlsBuilder` needs its own button to start the call. A close button shows beside either only
+  when `onClose` is given: without it, give the screen its own.
 - `VoiceView` shows errors as text under the visualizer, rather than as a banner with a retry button.
 - `VoiceView` shows the agent's UI and the approval card above the captions, rather than below
   them.
@@ -52,6 +46,7 @@
 - Updated the `VoiceCaptions` defaults: `maxLines` from `2` to `4`, and `showSpeaker` from `true` to
   `false`.
 - `VoiceCaptions` fills the available width, and no longer shows the person's words in italics.
+- `VoiceCaptions` no longer has a screen reader announce the agent's words, which are heard.
 - `VoiceCaptions.controller` says what the call is doing while nobody talks, such as "Thinking..."
   or "You're muted".
 - Updated the default `VoiceView.showStatusLabel` from `true` to `false`.
@@ -59,6 +54,11 @@
   large as before.
 - `VoicePresence.activeSkills` is empty while the agent or the person talks.
 - `VoicePresence.speaker` stays the agent, at level 0, during a pause in its speech.
+- The unnamed `AgentSessionController` constructor and `AIToolCallPart.displayName`, which this
+  package re-exports, are removed. See `stream_agents_ui`'s changelog to migrate.
+- `AgentTool`, `ToolApproval`, `StreamAgents.chat`, `StreamAgents.voice` and `Sessions.create`,
+  which this package re-exports, take other parameters. See `stream_agents_core`'s changelog to
+  migrate.
 
 ✅ Added
 
@@ -73,8 +73,9 @@
 - Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
   `SessionOptions.tools`.
 - `VoiceView(ui:)`: an `AIUIHost` draws the interactive UI of the agent's latest turn on a call.
-- `VoiceController.toolCalls` and `VoiceToolCalls`: tool-call progress on a call. A question the
-  agent asks aloud shows "Say yes or no".
+- `VoiceController.toolCalls`, `VoiceSnapshot.toolCalls`, `VoiceView.toolCallsBuilder` and
+  `VoiceToolCalls`: tool-call progress on a call. A question the agent asks aloud shows "Say yes or
+  no".
 - `VoiceTranslations`, with `VoiceTranslationsDelegate`, `VoiceTranslationsScope` and the English
   `DefaultVoiceTranslations`: every text the voice views draw or read out, for an app to translate.
 - `VoicePresence.isOver`: whether the call is over for this device.
@@ -108,6 +109,8 @@
 - Updated the width of the call's buttons from 54 to 64.
 - The camera and chat buttons are disabled until the call is joined.
 - `VoiceToolApprovalCard` has its own layout, with two buttons of the same width.
+- `VoiceToolApprovalCard` titles a tool call without a title with the tool's name (`Web search`,
+  from `AITranslations.toolName`), rather than with "Allow web search?".
 - Updated the default decline label of `VoiceToolApprovalCard` from "Decline" to "Don't Allow".
 - `VoiceController.presence` holds each state for a moment, rather than flickering between them.
 - `VoiceController.presence` stays `thinking` from the end of what the person said until the
@@ -124,8 +127,8 @@
   session, or while it puts the agent on the call and that fails, from closing the chat's session
   to leaving it open, with the agent taken off the call.
 - The call's buttons take their icons from the `StreamTheme`'s icon set.
-- New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." The
-  visualizer reads an idle agent as "Ready", and nothing once the call is leaving, ended or failed.
+- New wording: "Hang up", "Retry", "Microphone permission is required to talk to the agent." Screen
+  readers read an idle visualizer as "Ready" rather than "Idle".
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 - Moving a chat onto its call starts voice only when the agent is not on the call already.
 
@@ -135,10 +138,6 @@
 - Hanging up or ending while `VoiceController.start` waits for an earlier hang-up starts no call.
 - `VoiceController.start` after a hang-up that overtook an earlier start starts a call, rather than
   doing nothing until that start is over.
-- The voice palette follows the `StreamTheme`'s brightness rather than the Material theme's.
-
-🐞 Fixed
-
 - A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
   showing the router's own text.
 - `VoiceController.failure` keeps the `type` and `docUrl` of a failure the agent reports.

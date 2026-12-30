@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/internal.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
@@ -21,11 +22,20 @@ class VoiceToolCalls extends StatelessWidget {
   Widget build(BuildContext context) {
     if (toolCalls.isEmpty) return const SizedBox.shrink();
     final spacing = context.streamSpacing;
+    final colors = context.streamColorScheme;
+    final theme = ToolCallTheme.of(context);
+    final defaults = ToolCallDefaults(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 132),
       child: SingleChildScrollView(
-        child: DecoratedBox(
-          decoration: ToolCallDefaults(context).containerDecoration,
+        child: Material(
+          color: colors.backgroundElevation1,
+          elevation: theme.elevation ?? defaults.elevation,
+          shadowColor: theme.shadowColor ?? defaults.shadowColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(context.streamRadius.lg),
+            side: BorderSide(color: colors.borderSubtle),
+          ),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
             child: Column(

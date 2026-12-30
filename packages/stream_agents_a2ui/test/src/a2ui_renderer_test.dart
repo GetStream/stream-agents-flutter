@@ -14,8 +14,8 @@ void main() {
   test('A2UIRenderer reads no other version', () {
     const renderer = A2UIRenderer();
 
-    for (final version in ['V1', '0.9', 'v0.9', '1.1', '2.0', '']) {
-      expect(renderer.supports(version), isFalse, reason: version);
+    for (final version in ['V1', 'V1.0', '1.0 ', '0.9', 'v0.9', '1.1', '2.0', '']) {
+      expect(renderer.supports(version), isFalse, reason: "'$version'");
     }
   });
 
@@ -70,18 +70,20 @@ void main() {
   });
 
   test('A2UIRenderer.webUrl keeps http and https links in any capitalization', () {
-    for (final url in ['http://a.test/x.png', 'https://a.test/x.png', 'HTTPS://a.test/x.png']) {
+    for (final url in ['http://a.test/x.png', 'https://a.test/x.png', 'HTTP://a.test/x.png', 'HTTPS://a.test/x.png']) {
       expect(A2UIRenderer.webUrl(Uri.parse(url)), Uri.parse(url), reason: url);
     }
   });
 
   test('A2UIRenderer.webUrl refuses any other link', () {
-    for (final url in ['file:///x.png', 'data:image/png;base64,AA==', 'mailto:a@b.test', 'ftp://a.test/x']) {
+    for (final url in [
+      'file:///x.png',
+      'data:image/png;base64,AA==',
+      'mailto:a@b.test',
+      'ftp://a.test/x',
+      'otherapp://image',
+    ]) {
       expect(A2UIRenderer.webUrl(Uri.parse(url)), isNull, reason: url);
     }
-  });
-
-  test('A2UIRenderer loads media through webUrl unless it is given another function', () {
-    expect(const A2UIRenderer().mediaUrl, A2UIRenderer.webUrl);
   });
 }
