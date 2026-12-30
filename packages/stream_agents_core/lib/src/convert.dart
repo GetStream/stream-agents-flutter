@@ -102,13 +102,14 @@ api.CreateSessionRequest createRequestOf(
   toolTimeoutMs: _millis(options.toolTimeout)?.clamp(-0x80000000, 0x7FFFFFFF),
   returnUrl: nonEmpty(options.returnUrl),
   // The router keeps a device's memories under the user in its token, so a device sends no user id.
-  memory: options.memory?.let(
-    (it) => api.SessionMemory(
-      appId: nonEmpty(it.appId),
+  memory: switch (options.memory) {
+    null => null,
+    final memory => api.SessionMemory(
+      appId: nonEmpty(memory.appId),
       enabled: true,
-      filter: it.filter.isEmpty ? null : it.filter,
+      filter: memory.filter.isEmpty ? null : memory.filter,
     ),
-  ),
+  },
   timezone: nonEmpty(timezone ?? options.timezone),
   ui: options.ui,
 );
@@ -135,15 +136,16 @@ api.SessionTool sessionToolOf(AgentTool tool) => api.SessionTool(
   parameters: tool.parameters,
   displayTitle: nonEmpty(tool.displayTitle),
   executor: tool.executor?.name,
-  approval: tool.approval?.let(
-    (it) => api.SessionToolApproval(
-      title: it.title,
-      message: it.message,
-      reasonArgument: it.reasonArgument,
-      allowTitle: it.allowTitle,
-      declineTitle: it.declineTitle,
+  approval: switch (tool.approval) {
+    null => null,
+    final approval => api.SessionToolApproval(
+      title: approval.title,
+      message: approval.message,
+      reasonArgument: approval.reasonArgument,
+      allowTitle: approval.allowTitle,
+      declineTitle: approval.declineTitle,
     ),
-  ),
+  },
   timeoutMs: _millis(tool.timeout),
 );
 
@@ -155,7 +157,7 @@ List<api.ImageSource>? imagesOf(List<AgentImage> images) => images.isEmpty
 /// Converts [audio] into a wire [api.AudioSource], or null when absent.
 api.AudioSource? audioOf(AgentAudio? audio) => audio?.let((it) => api.AudioSource(url: it.url));
 
-/// [value], or null when it is empty, which means the same as leaving it out.
+/// The [value], or null when it is null or empty: an empty name means the same as none.
 String? nonEmpty(String? value) => value?.takeUnless((it) => it.isEmpty);
 
 /// [duration] as the router's whole milliseconds. Any time above zero is at least 1, since 0 is
@@ -180,7 +182,10 @@ ScheduledTask scheduledTaskOf(api.ScheduledTask wire) => ScheduledTask(
     description: wire.schedule.description ?? '',
   ),
   deliverTo: wire.deliverTo,
-  quietHours: wire.quietHours?.let((it) => ScheduledTaskQuietHours(start: it.start, end: it.end)),
+  quietHours: switch (wire.quietHours) {
+    null => null,
+    final hours => ScheduledTaskQuietHours(start: hours.start, end: hours.end),
+  },
   state: ScheduledTaskState(wire.state),
   nextRunAt: _dateOrNull(wire.nextRunAt, 'ScheduledTask.next_run_at'),
   upcoming: [for (final at in wire.upcoming) _date(at, 'ScheduledTask.upcoming')],
@@ -218,22 +223,26 @@ api.UpdateScheduledTaskRequest updateTaskRequestOf({
   ScheduledTaskQuietHours? quietHours,
 }) => api.UpdateScheduledTaskRequest(
   title: title,
-  schedule: schedule?.let(
-    (it) => api.ScheduledTaskSchedule(
-      at: it.at,
-      inValue: it.after,
-      repeat: it.repeat,
-      timezone: it.timezone,
-      until: it.until,
+  schedule: switch (schedule) {
+    null => null,
+    final schedule => api.ScheduledTaskSchedule(
+      at: schedule.at,
+      inValue: schedule.after,
+      repeat: schedule.repeat,
+      timezone: schedule.timezone,
+      until: schedule.until,
     ),
-  ),
+  },
   next: switch (next) {
     null => null,
     ScheduledTaskNextAt(:final at) => api.ScheduledTaskNext(at: at),
     ScheduledTaskNextAfter(:final duration) => api.ScheduledTaskNext(inValue: duration),
   },
   deliverTo: deliverTo,
-  quietHours: quietHours?.let((it) => api.ScheduledTaskQuietHours(start: it.start, end: it.end)),
+  quietHours: switch (quietHours) {
+    null => null,
+    final hours => api.ScheduledTaskQuietHours(start: hours.start, end: hours.end),
+  },
 );
 
 /// A timestamp the router wrote as a plain string, refused by name when it is not one.

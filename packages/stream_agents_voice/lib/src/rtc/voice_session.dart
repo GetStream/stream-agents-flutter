@@ -94,8 +94,6 @@ final class VoiceSession {
 
   /// How [session] came, which says what [leave] does to it.
   final _Holding _holding;
-  // Set with `tryEmit`: it is closed once the call is left, and a change after that is dropped
-  // rather than thrown on.
   final _call = MutableStateEmitter<video.Call?>(null);
   final _isMuted = MutableStateEmitter(false);
   final _isCameraEnabled = MutableStateEmitter(false);
@@ -106,7 +104,7 @@ final class VoiceSession {
   /// and a change arriving at each other's awaits may do.
   var _phase = const CallPhase();
 
-  /// Whether all controllers and subscriptions have been closed (via [CallStep.ended] or [dispose]).
+  /// Whether every emitter and subscription has been closed (via [CallStep.ended] or [dispose]).
   var _closed = false;
 
   /// Follows [session] while the call is joined, to hang up when it ends.
@@ -498,8 +496,7 @@ final class VoiceSession {
   /// Hangs up: leaves the call and ends the agent session, however it came.
   Future<void> end() => _leave(_Holding.owned);
 
-  /// Releases this voice session's subscriptions, timers and live values without calling [leave]
-  /// or [end].
+  /// Releases this session's subscriptions, timers and emitters, without [leave] or [end].
   ///
   /// Idempotent. Call when discarding a [VoiceSession] after a failed [join] or without leaving
   /// so no subscriptions linger on [session].

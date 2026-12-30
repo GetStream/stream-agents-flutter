@@ -479,7 +479,7 @@ final class ChatConnection {
       final id = healthCheck.connectionId;
       // Sent until a connection opens with them: Stream holds them from then on.
       _includeUserDetails = false;
-      if (id == null || id == _announced || _signals.isClosed) return;
+      if (id == null || id == _announced) return;
       _announced = id;
       _signals.tryEmit(ChatConnected(id));
     }

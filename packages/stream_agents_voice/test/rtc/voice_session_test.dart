@@ -160,8 +160,20 @@ void main() {
       });
     });
 
-    test('leave and dispose close all StateEmitter streams cleanly and idempotently', () async {
-      // Leaving closes all 8 StateEmitter streams after emitting final ended state.
+    test('muting after dispose leaves the microphone state as it was', () async {
+      await _withEnv((router, agents) async {
+        final chat = await agents.sessions.attach('voice-1');
+        final voice = VoiceSession.of(chat)..dispose();
+
+        await voice.setMuted(true);
+
+        expect(voice.isMuted.value, isFalse);
+        await chat.detach();
+      });
+    });
+
+    test('leave and dispose end every listener, and dispose can be repeated', () async {
+      // Leaving ends all 8 states after emitting the final ended state.
       await _withEnv((router, agents) async {
         final voice = await VoiceSession.attach(agents, 'voice-1');
         final done = <Completer<void>>[for (var i = 0; i < 8; i++) Completer<void>()];
@@ -227,10 +239,6 @@ void main() {
         voice.dispose();
         await presenceDone.future.timeout(const Duration(seconds: 2));
         expect(chat.isConnected.value, isTrue);
-
-        // Muting after the call was let go of does nothing.
-        await voice.setMuted(true);
-        expect(voice.isMuted.value, isFalse);
 
         final captionDone = Completer<void>();
         voice.caption.listen((_) {}, onDone: captionDone.complete);

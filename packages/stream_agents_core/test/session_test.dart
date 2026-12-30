@@ -3168,16 +3168,38 @@ void main() {
       );
     });
 
+    test('a paused listener gets every change it missed when it resumes', () async {
+      await _withRouter((router, agents) async {
+        final chat = await agents.chat();
+        final socket = await router.socket();
+        final states = <ConversationState>[];
+        final subscription = chat.conversation.listen((c) => states.add(c.state));
+        await pumpEventQueue();
+        states.clear();
+
+        subscription.pause();
+        socket
+          ..send('{"type":"responding","turn_id":"t1"}')
+          ..send('{"type":"responded","turn_id":"t1","text":"Hello"}');
+        await until(() => chat.conversation.value.turns.lastOrNull?.text == 'Hello');
+        expect(states, isEmpty);
+
+        subscription.resume();
+        await pumpEventQueue();
+        expect(states, [isA<Responding>(), isA<Idle>()]);
+        await subscription.cancel();
+        await chat.close();
+      });
+    });
+
     group('isOnCall', () {
       const starting = 'POST /v1/agents/sessions/s1/voice';
-
       const off = '{"type":"joined","at":"2026-12-04T10:00:00Z","on_call":false}';
       final onCall = {...sessionJson(callId: 'agent:s1'), 'mode': 'voice'};
 
-      test('an answer that arrives after the session stopped does not throw', () async {
+      test('starting voice on a stopped session leaves its conversation ended', () async {
         await _withRouter((router, agents) async {
           router.answer(starting, Answer(200, onCall));
-          agents.setUser(const StreamUser(id: 'ada'), token: () async => 'token');
           final chat = await agents.chat();
           final states = chat.conversation.map((c) => c.state).toList();
           await chat.detach();
@@ -3187,7 +3209,6 @@ void main() {
 
           expect(session.callId, 'agent:s1');
           expect(chat.isOnCall, isFalse);
-          // Still readable, and a late listener gets the last value and is done.
           expect((await chat.conversation.toList()).single.state, ConversationState.ended);
         });
       });

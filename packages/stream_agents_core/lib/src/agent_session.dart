@@ -137,8 +137,6 @@ final class AgentSession {
   /// The change of tools under way, which the next one waits for ([_oneAtATime]).
   Future<void> _changingTools = Future.value();
 
-  // Set with `tryEmit`: it is closed once the conversation stops being followed here, and an answer
-  // that arrives after that is dropped rather than thrown on.
   final MutableStateEmitter<Conversation> _conversation;
   final _isConnected = MutableStateEmitter(false);
   final _failure = MutableStateEmitter<AgentsException?>(null);
@@ -251,13 +249,11 @@ final class AgentSession {
   StateEmitter<List<TurnMessage>> get turnMessagesLive {
     final existing = _turnMessages;
     if (existing != null) return existing;
-    final controller = _turnMessages = MutableStateEmitter<List<TurnMessage>>(
-      _computeTurnMessages(),
-    );
+    final emitter = _turnMessages = MutableStateEmitter<List<TurnMessage>>(_computeTurnMessages());
     if (_stopped.isCompleted) {
-      unawaited(controller.close());
+      unawaited(emitter.close());
     }
-    return controller;
+    return emitter;
   }
 
   /// The turns observed in this conversation so far, oldest first.
@@ -1432,11 +1428,11 @@ final class AgentSession {
   );
 
   void _syncTurnMessages() {
-    final controller = _turnMessages;
-    if (controller == null) return;
+    final emitter = _turnMessages;
+    if (emitter == null) return;
     final next = _computeTurnMessages();
-    if (!_sameTurnMessages(controller.value, next)) {
-      controller.tryEmit(next);
+    if (!_sameTurnMessages(emitter.value, next)) {
+      emitter.tryEmit(next);
     }
   }
 }

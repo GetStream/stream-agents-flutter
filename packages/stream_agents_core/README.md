@@ -170,8 +170,8 @@ await agents.sessions.delete(forked.id);
   steps, and `ConversationState` (`Idle`, `Listening`, `Responding`, `Working`, `Ended`).
 - `session.turnMessagesLive` (`StateEmitter<List<TurnMessage>>`): reactive channel-shaped messages
   useful for incognito or custom transcripts.
-- `session.isConnected` (`StateEmitter<bool>`) and `session.failure` (`StateEmitter<AgentsException?>`):
-  automatic resumable WebSocket reconnection state.
+- `session.isConnected` (`StateEmitter<bool>`) and `session.failure`
+  (`StateEmitter<AgentsException?>`): automatic resumable WebSocket reconnection state.
 - `session.events()` and `session.on(AgentEventKind.error)`: raw typed event stream (including
   typed `AgentError` / `AgentErrorContext`).
 
