@@ -780,7 +780,7 @@ final class VoiceSession {
     _call.value = null;
     try {
       if (call != null) {
-        _leavingCall = call.leave();
+        _leavingCall = call.leave().whenComplete(() => _leavingCall = null);
       }
       await _leavingCall;
     } finally {
