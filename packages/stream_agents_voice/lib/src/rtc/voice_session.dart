@@ -496,10 +496,11 @@ final class VoiceSession {
   /// Hangs up: leaves the call and ends the agent session, however it came.
   Future<void> end() => _leave(_Holding.owned);
 
-  /// Releases this session's subscriptions, timers and emitters, without [leave] or [end].
+  /// Releases this voice session's subscriptions, timers and emitters.
   ///
-  /// Idempotent. Call when discarding a [VoiceSession] after a failed [join] or without leaving
-  /// so no subscriptions linger on [session].
+  /// Neither leaves the call nor ends [session]. Idempotent. Call when discarding a
+  /// [VoiceSession] after a failed [join] or without leaving so no subscriptions linger on
+  /// [session].
   void dispose() {
     if (_closed) {
       return;

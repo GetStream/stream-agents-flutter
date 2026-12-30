@@ -157,7 +157,9 @@ List<api.ImageSource>? imagesOf(List<AgentImage> images) => images.isEmpty
 /// Converts [audio] into a wire [api.AudioSource], or null when absent.
 api.AudioSource? audioOf(AgentAudio? audio) => audio?.let((it) => api.AudioSource(url: it.url));
 
-/// The [value], or null when it is null or empty: an empty name means the same as none.
+/// The [value], or null when it is empty.
+///
+/// An empty name means the same as none.
 String? nonEmpty(String? value) => value?.takeUnless((it) => it.isEmpty);
 
 /// [duration] as the router's whole milliseconds. Any time above zero is at least 1, since 0 is
