@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
@@ -43,9 +44,12 @@ void main() {
       router.failCreate = false;
 
       // A start preserves pre-start mute, captures join config failure, and a hang-up closes.
-      final controller = VoiceController.create(
-        () => VoiceSession.start(agents, agent: 'voice-agent'),
-      );
+      final mutes = <bool>[];
+      final controller = VoiceController.create(() async {
+        final voice = await VoiceSession.start(agents, agent: 'voice-agent');
+        voice.isMuted.stream.listen(mutes.add);
+        return voice;
+      });
       addTearDown(controller.dispose);
 
       expect(controller.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
@@ -61,7 +65,7 @@ void main() {
       expect(router.createdBodies.single['start_voice'], isTrue);
       expect(controller.isStarting.value, isFalse);
       expect(controller.voiceSession, isNotNull);
-      expect(controller.isMuted.value, isTrue);
+      expect(mutes, contains(isTrue));
       expect(controller.failure.value, isA<ConfigurationException>());
 
       // Hanging up closes the session the voice session started, and resets state.
@@ -276,33 +280,71 @@ void main() {
       expect(chat.isConnected.value, isTrue);
     });
 
-    test('a start after a call that failed starts with the microphone on', () async {
+    test(
+      'a start after a call that failed does not wait long for a router that does not answer',
+      () async {
+        final controller = VoiceController.create(() => VoiceSession.start(agents));
+        addTearDown(controller.dispose);
+        await controller.start();
+        final failed = controller.voiceSession;
+
+        router.ignoreClose = true;
+        final watch = Stopwatch()..start();
+        await controller.start();
+        router.ignoreClose = false;
+
+        expect(controller.voiceSession, isNot(same(failed)));
+        expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+      },
+    );
+
+    test('a call that fails turns the microphone back on', () async {
       final controller = VoiceController.create(() => VoiceSession.start(agents));
       addTearDown(controller.dispose);
 
-      await controller.setMuted(true);
-      await controller.start();
-      expect(controller.failure.value, isA<ConfigurationException>());
-      expect(controller.isMuted.value, isTrue);
-
-      await controller.start();
-
-      expect(controller.isMuted.value, isFalse);
-      expect(controller.voiceSession!.isMuted.value, isFalse);
+      for (final failCreate in [true, false]) {
+        router.failCreate = failCreate;
+        await controller.setMuted(true);
+        await controller.start();
+        expect(controller.failure.value, isNotNull);
+        expect(controller.isMuted.value, isFalse);
+      }
     });
 
-    test('a start after one that made no voice session starts with the microphone on', () async {
-      router.failCreate = true;
-      final controller = VoiceController.create(() => VoiceSession.start(agents));
+    test('a bug in createVoiceSession fails to start and is reported', () async {
+      final reported = <Object>[];
+      final onError = FlutterError.onError;
+      FlutterError.onError = (details) => reported.add(details.exception);
+      addTearDown(() => FlutterError.onError = onError);
+      final controller = VoiceController.create(() async => throw StateError('no agent chosen'));
       addTearDown(controller.dispose);
-      await controller.start();
-      await controller.setMuted(true);
 
-      router.failCreate = false;
       await controller.start();
 
-      expect(controller.isMuted.value, isFalse);
-      expect(controller.voiceSession!.isMuted.value, isFalse);
+      expect(controller.failure.value, isNotNull);
+      expect(reported, [isA<StateError>()]);
+    });
+
+    test('a mute set after a call failed holds for the next one', () async {
+      var mutes = <bool>[];
+      final controller = VoiceController.create(() async {
+        final voice = await VoiceSession.start(agents);
+        voice.isMuted.stream.listen((mutes = []).add);
+        return voice;
+      });
+      addTearDown(controller.dispose);
+
+      for (final failCreate in [true, false]) {
+        router.failCreate = failCreate;
+        await controller.start();
+        expect(controller.failure.value, isNotNull);
+        await controller.setMuted(true);
+        expect(controller.isMuted.value, isTrue);
+
+        router.failCreate = false;
+        await controller.start();
+        expect(mutes, contains(isTrue));
+      }
     });
 
     test('close hangs up, and completes once the call is left', () async {
@@ -670,7 +712,9 @@ void main() {
           approval: const ToolApproval('Send email?'),
           run: (_) => 'ok',
         );
-        final live = AgentSessionController(agents: agents, tools: [approvalTool]);
+        final live = AgentSessionController.create(
+          createSession: () => agents.chat(options: SessionOptions(tools: [approvalTool])),
+        );
         await live.open();
         router.latestSocket.send({
           'type': 'tool_call',
@@ -717,6 +761,7 @@ void main() {
         expect(made, 0);
 
         await session.voice.start();
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(session.activeSessionId.value, 's1');
         expect(router.voiceStartedIds, ['s1']);
 
@@ -728,20 +773,26 @@ void main() {
       'AgentSessionVoice lazily attaches session.voice, awaits voice.hangUp before close, and disposes '
       'safely during active or starting calls',
       () async {
-        // 1. Lazy creation, identity caching, openAndMarkUsed, and chat-to-voice handoff.
-        final handoff = AgentSessionController(agents: agents, lazy: true);
+        // 1. Opening on voice, identity caching, and chat-to-voice handoff.
+        final handoff = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         final voice = handoff.voice;
         expect(handoff.voice, same(voice));
 
         await voice.start();
         expect(handoff.session, isNotNull);
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(handoff.activeSessionId.value, 's1');
         expect(router.voiceStartedIds, ['s1']);
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(handoff.isConnected.value, isTrue);
 
         // Hanging up calls stopVoice while keeping the chat session open and connected.
         await voice.hangUp();
         expect(router.voiceStoppedIds, ['s1']);
+        // ignore: deprecated_member_use, the deprecated member is what this covers.
         expect(handoff.isConnected.value, isTrue);
 
         // 2. Calling session.close() while voice is active awaits voice.hangUp() BEFORE closing
@@ -764,19 +815,23 @@ void main() {
         await waitUntil(() => router.commands.where((c) => c['type'] == 'close').length == 1);
         expect(router.voiceStoppedIds, ['s1', 's1']);
         handoff.dispose();
-        // Used via voice, so never deleted as empty chat.
-        expect(router.deletedIds, isEmpty);
         // Accessing session.voice after dispose returns the already-created cached instance.
         expect(handoff.voice, same(voice));
 
         // 3. Accessing session.voice for the first time AFTER session.dispose() throws StateError.
-        final untouched = AgentSessionController(agents: agents, autoOpen: false);
+        final untouched = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         untouched.dispose();
         expect(() => untouched.voice, throwsStateError);
 
         // 4. Direct session.dispose() (without prior session.close()) while voice is active
         //    tears down cleanly without "used after dispose" errors and leaves voice before closing.
-        final directDisposeActive = AgentSessionController(agents: agents, lazy: true);
+        final directDisposeActive = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         await directDisposeActive.voice.start();
         expect(router.voiceStartedIds, contains('s2'));
 
@@ -792,7 +847,10 @@ void main() {
 
         // 5. Direct session.dispose() while voice is still starting (in-flight startVoice)
         //    aborts cleanly without crashing or leaking.
-        final directDisposeStarting = AgentSessionController(agents: agents, lazy: true);
+        final directDisposeStarting = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         final startGate = router.startVoiceGate = Completer<void>();
         final starting = directDisposeStarting.voice.start();
         await waitUntil(() => router.arrived.contains('POST /v1/agents/sessions/s3/voice'));
@@ -808,7 +866,10 @@ void main() {
 
         // 6. Manual voice.dispose() while active still delays a subsequent session.close() until
         //    voice stop finishes.
-        final manualVoiceDispose = AgentSessionController(agents: agents, lazy: true);
+        final manualVoiceDispose = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         await manualVoiceDispose.voice.start();
         expect(router.voiceStartedIds, contains('s4'));
 
@@ -842,10 +903,45 @@ void main() {
         previewDirectDispose.dispose();
 
         // 8. Closing an idle session whose .voice getter was accessed (never started) succeeds.
-        final idleSession = AgentSessionController(agents: agents, autoOpen: false);
+        final idleSession = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
         expect(idleSession.voice.isJoined.value, isFalse);
         await idleSession.close();
         idleSession.dispose();
+      },
+    );
+
+    test(
+      'standalone direct tools parameter registers tools and merges with SessionOptions',
+      () async {
+        final saveReminder = AgentTool(
+          name: 'save_reminder',
+          description: 'Save a reminder.',
+          parameters: const {'title': ToolParam.string('Reminder title')},
+          run: (args) => 'Saved ${args.string('title')}',
+        );
+        final fromOptions = AgentTool(name: 'ping', description: 'Ping.', run: (_) => 'pong');
+
+        // ignore: deprecated_member_use_from_same_package
+        final controller = VoiceController.standalone(
+          agents: agents,
+          agent: 'voice-agent',
+          tools: [saveReminder],
+          options: SessionOptions(incognito: true, tools: [fromOptions]),
+        );
+        addTearDown(controller.dispose);
+
+        await controller.start();
+
+        final created = router.createdBodies.single;
+        expect(created['incognito'], isTrue);
+        final declaredTools = created['tools']! as List<Object?>;
+        expect(declaredTools.map((tool) => (tool! as Map<String, Object?>)['name']), [
+          'ping',
+          'save_reminder',
+        ]);
       },
     );
   });

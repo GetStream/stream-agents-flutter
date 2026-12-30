@@ -1066,11 +1066,12 @@ packages:
   stream_core_flutter:
     dependency: transitive
     description:
-      name: stream_core_flutter
-      sha256: e7233d320de19ea154a2cbb71f43693608b6516d5c29b2e52677b386243c7176
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.5.5"
+      path: "packages/stream_core_flutter"
+      ref: "342a7908666f8ff34aaadbea0cbfa9e4b122b505"
+      resolved-ref: "342a7908666f8ff34aaadbea0cbfa9e4b122b505"
+      url: "https://github.com/GetStream/stream-core-flutter.git"
+    source: git
+    version: "0.5.6"
   stream_video:
     dependency: transitive
     description:

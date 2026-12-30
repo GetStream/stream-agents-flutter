@@ -1,160 +1,182 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_versions.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+
+import '../a2ui_test_app.dart';
 
 void main() {
   for (final version in ['1', '1.0.0', 'v1', 'v1.0']) {
-    test('check rewrites the version $version as 1.0', () {
-      final envelope = A2UIVersions.check(_message(version: version));
+    testWidgets('a message of version $version is read as 1.0', (tester) async {
+      final surface = await pumpSurface(tester, messages: [_withVersion(createSurface(_title), version)]);
 
-      expect(_accepted(envelope)['version'], '1.0');
+      expect(find.text('Ohrid'), findsOneWidget);
+      expect(surface.errors, isEmpty);
     });
   }
 
-  test('check keeps the rest of a message whose version it rewrites', () {
-    final envelope = A2UIVersions.check(_message(version: 'v1.0'));
+  testWidgets('a message whose version is rewritten keeps the rest of it', (tester) async {
+    await pumpSurface(
+      tester,
+      messages: [
+        createSurface(_title),
+        createSurface([
+          {'id': 'root', 'component': 'Text', 'text': 'Kept'},
+        ], surfaceId: 'other'),
+        _withVersion(deleteSurface(), 'v1.0'),
+      ],
+    );
 
-    expect(_accepted(envelope)['deleteSurface'], {'surfaceId': 'plan'});
+    expect(find.text('Ohrid'), findsNothing);
+    expect(find.text('Kept'), findsOneWidget);
   });
 
-  test('check accepts a 1.0 message as it is', () {
-    final message = _message(version: '1.0');
+  testWidgets('a message with no version is reported at the path /version', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_message(version: null)]);
 
-    final envelope = A2UIVersions.check(message);
-
-    expect(_accepted(envelope), same(message));
+    expect(surface.errors.single.path, '/version');
   });
 
-  test('check rejects a message with no version at the path /version', () {
-    final envelope = A2UIVersions.check({
-      'deleteSurface': {'surfaceId': 'plan'},
-    });
+  testWidgets('a message with no version is reported as VALIDATION_FAILED', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_message(version: null)]);
 
-    expect(_rejected(envelope).path, '/version');
+    expect(surface.errors.single.code, A2UIErrorCode.validationFailed);
   });
 
-  test('check rejects a message with no version as VALIDATION_FAILED', () {
-    final envelope = A2UIVersions.check({
-      'deleteSurface': {'surfaceId': 'plan'},
-    });
+  testWidgets('the report of a message with no version names the version read', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_message(version: null)]);
 
-    expect(_rejected(envelope).code, A2UIErrorCode.validationFailed);
+    expect(surface.errors.single.message, contains('"version": "1.0"'));
   });
 
-  test('check names the version it reads when a message has none', () {
-    final envelope = A2UIVersions.check({
-      'deleteSurface': {'surfaceId': 'plan'},
-    });
+  testWidgets('the report of a message of version v0.9 names it', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_message(version: 'v0.9')]);
 
-    expect(_rejected(envelope).message, contains('"version": "1.0"'));
+    expect(surface.errors.single.message, contains("'v0.9'"));
   });
 
-  test('check rejects a message of version v0.9, naming it', () {
-    final envelope = A2UIVersions.check(_message(version: 'v0.9'));
+  testWidgets('the report of a message of another version names the version read', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_message(version: 'v0.9')]);
 
-    expect(_rejected(envelope).message, contains("'v0.9'"));
+    expect(surface.errors.single.message, contains('reads A2UI 1.0'));
   });
 
-  test('check names the version it reads when a message has another', () {
-    final envelope = A2UIVersions.check(_message(version: 'v0.9'));
+  testWidgets('a message with two message keys is reported for the whole message', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_twoKeys]);
 
-    expect(_rejected(envelope).message, contains('reads A2UI 1.0'));
+    expect(surface.errors.single.path, '');
   });
 
-  test('check rejects a message with two message keys for the whole message', () {
-    final envelope = A2UIVersions.check({
-      'version': '1.0',
-      'createSurface': {'surfaceId': 'plan'},
-      'deleteSurface': {'surfaceId': 'plan'},
-    });
+  testWidgets('a message of another version is reported at the path /version', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_message(version: '2.0')]);
 
-    expect(_rejected(envelope).path, '');
+    expect(surface.errors.single.path, '/version');
   });
 
-  test('check rejects a message of another version at the path /version', () {
-    final envelope = A2UIVersions.check(_message(version: '2.0'));
+  testWidgets('a version written as a number is reported', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_message(version: 1)]);
 
-    expect(_rejected(envelope).path, '/version');
+    expect(surface.errors.single.message, contains("version '1'"));
   });
 
-  test('check rejects a version written as a number', () {
-    final envelope = A2UIVersions.check(_message(version: 1));
+  testWidgets('a version spelled in capitals is reported, and its message not applied', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_withVersion(createSurface(_title), 'V1.0')]);
 
-    expect(_rejected(envelope).message, contains("version '1'"));
-  });
-
-  test('check rejects a version spelled in capitals', () {
-    final envelope = A2UIVersions.check(_message(version: 'V1.0'));
-
-    expect(envelope, isA<A2UIRejectedEnvelope>());
+    expect(surface.errors.single.path, '/version');
+    expect(find.text('Ohrid'), findsNothing);
   });
 
   for (final key in ['beginRendering', 'surfaceUpdate', 'dataModelUpdate']) {
-    test('check says $key, from an earlier version of A2UI, is not supported in 1.0', () {
-      final envelope = A2UIVersions.check({
-        'version': '1.0',
-        key: {'surfaceId': 'plan'},
-      });
+    testWidgets('$key, from an earlier version of A2UI, is reported as not supported in 1.0', (tester) async {
+      final surface = await pumpSurface(
+        tester,
+        messages: [
+          jsonEncode({
+            'version': '1.0',
+            key: {'surfaceId': 'plan'},
+          }),
+        ],
+      );
 
-      expect(_rejected(envelope).message, "The action '$key' is not supported in protocol version 1.0.");
+      expect(surface.errors.single.message, "The action '$key' is not supported in protocol version 1.0.");
     });
   }
 
-  test('check rejects a message with two message keys', () {
-    final envelope = A2UIVersions.check({
-      'version': '1.0',
-      'createSurface': {'surfaceId': 'plan'},
-      'deleteSurface': {'surfaceId': 'plan'},
-    });
+  testWidgets('the report of a message with two message keys names them', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_twoKeys]);
 
-    expect(_rejected(envelope).message, contains('createSurface, deleteSurface'));
+    expect(surface.errors.single.message, contains('createSurface, deleteSurface'));
   });
 
-  test('check rejects a message with no message key, naming its keys', () {
-    final envelope = A2UIVersions.check({'version': '1.0', 'other': 1});
+  testWidgets('the report of a message with no message key names its keys', (tester) async {
+    final surface = await pumpSurface(
+      tester,
+      messages: [
+        jsonEncode({'version': '1.0', 'other': 1}),
+      ],
+    );
 
-    expect(_rejected(envelope).message, 'Unknown A2UI message type. Keys: other, version');
+    expect(surface.errors.single.message, 'Unknown A2UI message type. Keys: other, version');
   });
 
-  test("check rejects a message whose message key doesn't hold an object", () {
-    final envelope = A2UIVersions.check({'version': '1.0', 'deleteSurface': 'plan'});
+  testWidgets("a message whose message key doesn't hold an object is reported at that key", (tester) async {
+    final surface = await pumpSurface(
+      tester,
+      messages: [
+        jsonEncode({'version': '1.0', 'deleteSurface': 'plan'}),
+      ],
+    );
 
-    expect(_rejected(envelope).path, '/deleteSurface');
+    expect(surface.errors.single.path, '/deleteSurface');
   });
 
-  test('check gives a rejected message the surface it names', () {
-    final envelope = A2UIVersions.check(_message(version: 'v0.9'));
+  testWidgets('a message reported for its version names the surface it names', (tester) async {
+    final surface = await pumpSurface(tester, messages: [_message(version: 'v0.9')]);
 
-    expect(_rejected(envelope).surfaceId, 'plan');
+    expect(surface.errors.single.surfaceId, 'plan');
   });
 
-  test('check gives no surface to a rejected message that names none', () {
-    final envelope = A2UIVersions.check({'version': 'v0.9', 'other': 1});
+  testWidgets('a message reported for its version that names no surface names none', (tester) async {
+    final surface = await pumpSurface(
+      tester,
+      messages: [
+        jsonEncode({'version': 'v0.9', 'other': 1}),
+      ],
+    );
 
-    expect(_rejected(envelope).surfaceId, isNull);
+    expect(surface.errors.single.surfaceId, isNull);
   });
 
-  test('check looks at the version before the message keys', () {
-    final envelope = A2UIVersions.check({
-      'version': 'v0.8',
-      'beginRendering': {'surfaceId': 'plan'},
-    });
+  testWidgets('the version is checked before the message keys', (tester) async {
+    final surface = await pumpSurface(
+      tester,
+      messages: [
+        jsonEncode({
+          'version': 'v0.8',
+          'beginRendering': {'surfaceId': 'plan'},
+        }),
+      ],
+    );
 
-    expect(_rejected(envelope).path, '/version');
+    expect(surface.errors.single.path, '/version');
   });
 }
 
-Map<String, Object?> _message({required Object? version}) => {
-  'version': version,
+const _title = [
+  {'id': 'root', 'component': 'Text', 'text': 'Ohrid'},
+];
+
+final _twoKeys = jsonEncode({
+  'version': '1.0',
+  'createSurface': {'surfaceId': 'plan'},
   'deleteSurface': {'surfaceId': 'plan'},
-};
+});
 
-Map<String, Object?> _accepted(A2UIEnvelope envelope) => switch (envelope) {
-  A2UIAcceptedEnvelope(:final message) => message,
-  A2UIRejectedEnvelope(:final error) => fail('Expected the message to be accepted, but: $error'),
-};
+String _message({required Object? version}) => jsonEncode({
+  'version': ?version,
+  'deleteSurface': {'surfaceId': 'plan'},
+});
 
-A2UIError _rejected(A2UIEnvelope envelope) => switch (envelope) {
-  A2UIRejectedEnvelope(:final error) => error,
-  A2UIAcceptedEnvelope() => fail('Expected the message to be rejected.'),
-};
+String _withVersion(String message, Object version) {
+  return jsonEncode({...jsonDecode(message) as Map<String, Object?>, 'version': version});
+}
