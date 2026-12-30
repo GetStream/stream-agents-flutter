@@ -234,8 +234,8 @@ extension type const AIToolCallStatus(String _) implements String {
   /// The call was stopped or declined before finishing.
   static const cancelled = AIToolCallStatus('cancelled');
 
-  /// Whether the call is still under way: running, waiting for the person, or in a status this SDK
-  /// does not know.
+  /// Whether the call is still under way: running, waiting for the person or their device, or in a
+  /// status this SDK does not know.
   bool get isRunning => !isFinished;
 
   /// Whether the call is over: completed, failed or cancelled.
@@ -775,8 +775,8 @@ final class AIToolCallPart {
     return progress == null || progress.isEmpty ? null : progress;
   }
 
-  /// Whether the call is still under way: running, waiting for the person, or in a status this SDK
-  /// does not know.
+  /// Whether the call is still under way: running, waiting for the person or their device, or in a
+  /// status this SDK does not know.
   bool get isRunning => status.isRunning;
 
   /// Computes the elapsed duration at [now].
