@@ -445,16 +445,23 @@ void main() {
         for (final call in session.voiceCalls.value) call.outcome,
       ];
 
+      // The conversation's session can't open.
+      router.failCreate = true;
+      await session.voice.start();
+      expect(outcomes(), [VoiceCallOutcome.failed]);
+      router.failCreate = false;
+
       // Hung up while it connects.
       final starting = session.voice.start();
       await Future.wait([session.voice.hangUp(), starting]);
-      expect(outcomes(), [VoiceCallOutcome.cancelled]);
+      expect(outcomes(), [VoiceCallOutcome.failed, VoiceCallOutcome.cancelled]);
 
       // Each try is a call of its own, and leaving one that failed adds none.
       await session.voice.start();
       await session.voice.start();
       await session.voice.hangUp();
       expect(outcomes(), [
+        VoiceCallOutcome.failed,
         VoiceCallOutcome.cancelled,
         VoiceCallOutcome.failed,
         VoiceCallOutcome.failed,
