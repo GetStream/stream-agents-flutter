@@ -119,6 +119,10 @@ final class AIChannelSync {
   void decideTool(String toolCallId, {required bool allowed, String summary = ''}) {
     final shown = session.shownToolCall(_channel?.state.messages ?? const [], toolCallId);
     if (shown != null) {
+      // ignore: invalid_use_of_internal_member
+      if (session.isSettled(toolCallId)) {
+        throw ConfigurationException('tool call $toolCallId takes no other answer');
+      }
       session.decideShown(shown, allowed: allowed, summary: summary);
       return;
     }

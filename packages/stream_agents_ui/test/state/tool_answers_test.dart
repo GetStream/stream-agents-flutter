@@ -174,6 +174,19 @@ void main() {
 
     expect(controller.approvalStateOf('c1'), const AIToolApprovalIdle());
   });
+
+  test('an approval the router ignored fails when answered again', () async {
+    final (:controller, pages: _, :router, chat: _) = await _asked('awaiting_approval');
+    await controller.decideTool('c1', allowed: false);
+    router.latestSocket.send({'type': 'tool_approval_ignored', 'tool_call_id': 'c1'});
+    await waitUntil(() => controller.approvalStateOf('c1') == const AIToolApprovalIdle());
+
+    await controller.decideTool('c1', allowed: true);
+    await _settled();
+
+    expect(commandsOf(router, 'tool_approval'), hasLength(1));
+    expect(controller.approvalStateOf('c1'), isA<AIToolApprovalFailed>());
+  });
 }
 
 const _page = 'https://auth.example/linear';

@@ -388,7 +388,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     );
   }
 
-  // The router took no answer for the call, so it can be answered again.
+  // The router took no answer for the call, so it shows as not answered.
   void _onAnswerIgnored(AgentEvent event) {
     final id = event['tool_call_id'];
     if (_closed || id is! String) return;
