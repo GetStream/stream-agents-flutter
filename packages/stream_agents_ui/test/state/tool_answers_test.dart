@@ -113,6 +113,22 @@ void main() {
     );
   });
 
+  test('an approval given only after the call went on leaves it unanswered', () async {
+    final gate = Completer<void>();
+    final (:controller, pages: _, router: _, :chat) = await _asked(
+      'awaiting_approval',
+      socketGate: gate,
+    );
+    final deciding = controller.decideTool('c1', allowed: true);
+    _show(chat, 'running');
+    await waitUntil(() => _call(controller).status == AIToolCallStatus.running);
+
+    gate.complete();
+    await deciding;
+
+    expect(controller.approvalStateOf('c1'), const AIToolApprovalIdle());
+  });
+
   test('a call that waits for a second approval shows as not answered', () async {
     final (:controller, pages: _, router: _, :chat) = await _asked('awaiting_approval');
     await controller.decideTool('c1', allowed: true);
