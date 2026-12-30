@@ -381,6 +381,10 @@ void main() {
         await failing;
         expect(voice.failure.value, isNotNull);
         expect(voiceActivity.value, isFalse);
+
+        final leaving = voice.hangUp();
+        expect(voiceActivity.value, isFalse);
+        await leaving;
       },
     );
 

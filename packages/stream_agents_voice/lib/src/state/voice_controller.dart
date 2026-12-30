@@ -233,8 +233,8 @@ final class VoiceController extends ChangeNotifier {
   Future<void>? _starting;
   Future<void>? _stopping;
 
-  /// Whether [_stopping] leaves a call, which has the microphone until then, rather than one that
-  /// was hung up before there was a voice session to join it with.
+  /// Whether [_stopping] leaves a call that was connecting or on, which has the microphone until
+  /// then.
   var _isLeavingCall = false;
   var _disposed = false;
 
@@ -475,6 +475,7 @@ final class VoiceController extends ChangeNotifier {
     final previousStop = _stopping;
     final creating = _voice == null ? _creating : null;
     final voice = _voice;
+    if (voice != null && _isConnectingOrOn) _isLeavingCall = true;
 
     // This hang-up leaves what the start has in hand: another one finds nothing to leave, and
     // another start does not take the overtaken one for its own.
@@ -523,7 +524,6 @@ final class VoiceController extends ChangeNotifier {
           }
         });
     _stopping = tracked;
-    if (voice != null) _isLeavingCall = true;
     _reportVoiceActivity();
     return tracked;
   }
@@ -553,9 +553,10 @@ final class VoiceController extends ChangeNotifier {
   /// is left, or failed to join.
   void _reportVoiceActivity() {
     if (_isPreview) return;
-    final isOn = !_disposed && (_isStarting.value || _isJoined.value);
-    voiceActivity.setLive(this, isLive: isOn || _isLeavingCall);
+    voiceActivity.setLive(this, isLive: (!_disposed && _isConnectingOrOn) || _isLeavingCall);
   }
+
+  bool get _isConnectingOrOn => _isStarting.value || _isJoined.value;
 
   /// Toggles microphone mute state.
   Future<void> toggleMute() => setMuted(!_isMuted.value);
@@ -933,6 +934,7 @@ final class VoiceController extends ChangeNotifier {
     final previousStop = _stopping;
     final creating = _voice == null ? _creating : null;
     final voice = _voice;
+    if (voice != null && _isConnectingOrOn) _isLeavingCall = true;
 
     _disposed = true;
     _unbindVoice();
