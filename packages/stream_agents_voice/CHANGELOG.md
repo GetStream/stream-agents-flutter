@@ -76,7 +76,7 @@
 - While something waits in the chat, the chat button of `VoiceControls` and `VoiceView` has a dot,
   and a `VoiceView` with no `ui` says "I've put something in the chat", unless the text is large for
   the screen. A tap on either opens the chat. Replace the line, a `VoiceWaitingCaption`, with
-  `VoiceView.waitingCaptionBuilder`.
+  `VoiceView.waitingCaptionBuilder`, or wrap it there with `VoiceWaitingCaption.fromProps`.
 - `VoiceView.onHangUp` and `VoiceControls.onHangUp`: replace what the hang-up button does. By
   default it leaves the call.
 - `VoiceView.showCamera`: shows a button that turns the camera on and off.

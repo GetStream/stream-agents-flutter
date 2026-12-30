@@ -11,6 +11,10 @@ class VoiceWaitingCaption extends StatelessWidget {
   /// Creates a [VoiceWaitingCaption].
   const VoiceWaitingCaption({super.key, required this.onTap});
 
+  /// Creates a [VoiceWaitingCaption] from what [VoiceView.waitingCaptionBuilder] is given.
+  VoiceWaitingCaption.fromProps(VoiceWaitingCaptionProps props, {Key? key})
+    : this(key: key, onTap: props.onTap);
+
   /// Opens the chat.
   final VoidCallback onTap;
 
@@ -57,7 +61,9 @@ class VoiceWaitingCaption extends StatelessWidget {
   }
 }
 
-/// What a [VoiceView] hands the widget that says something waits in the chat.
+/// What [VoiceView.waitingCaptionBuilder] builds from.
+///
+/// [VoiceWaitingCaption.fromProps] takes it as it is.
 @immutable
 final class VoiceWaitingCaptionProps {
   /// Creates a [VoiceWaitingCaptionProps].
@@ -81,6 +87,8 @@ class VoiceWaitingLine extends StatelessWidget {
 
   /// Replaces the [VoiceWaitingCaption].
   final Widget Function(BuildContext context, VoiceWaitingCaptionProps props)? builder;
+
+  VoiceWaitingCaptionProps get _props => VoiceWaitingCaptionProps(onTap: _open);
 
   void _open() {
     voice.chatOpened();
@@ -114,8 +122,8 @@ class VoiceWaitingLine extends StatelessWidget {
                         child: Padding(
                           padding: EdgeInsets.only(top: context.streamSpacing.xs),
                           child:
-                              builder?.call(context, VoiceWaitingCaptionProps(onTap: _open)) ??
-                              VoiceWaitingCaption(onTap: _open),
+                              builder?.call(context, _props) ??
+                              VoiceWaitingCaption.fromProps(_props),
                         ),
                       ),
                     ),
