@@ -1,7 +1,10 @@
-/// Internal APIs shared between `stream_agents_core` and the sibling `stream_agents_ui` package.
+/// Internal APIs shared between `stream_agents_core` and the sibling `stream_agents_ui` and
+/// `stream_agents_voice` Flutter packages.
 ///
 /// Not part of the public API; may change without notice between releases.
 library;
+
+export 'package:stream_core/stream_core.dart' show MutableStateEmitter;
 
 export 'src/backend.dart' show streamClient;
 export 'src/device_timezone.dart' show deviceTimezone, ianaZone, noDeviceTimezone;

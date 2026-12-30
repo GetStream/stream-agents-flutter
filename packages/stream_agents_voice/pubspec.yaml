@@ -18,8 +18,6 @@ dependencies:
   image: ^4.12.0
   stream_agents_core: ^0.9.0
   stream_agents_ui: ^0.9.0
-  # Pure-Dart state emitters, which hold a call's state.
-  stream_core: ^0.5.3
   # WebRTC calls and camera video rendering.
   stream_video_flutter: ^1.6.0
   # The annotations the voice themes' copyWith, merge and lerp are generated from.

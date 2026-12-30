@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_core/stream_core.dart';
 
 import 'ai_message.dart';
 import 'channel_message.dart';
@@ -105,7 +104,10 @@ final class AIChannelSync {
   }
 
   /// Why the channel stopped following the conversation, or `null` while it follows it.
-  AgentsException? get failure => _channel?.failure?.let(reportingFailure);
+  AgentsException? get failure => switch (_channel?.failure) {
+    final failure? => reportingFailure(failure),
+    null => null,
+  };
 
   /// Loads the next older page of channel messages.
   Future<void> loadOlderMessages() async {
@@ -175,7 +177,7 @@ final class AIChannelSync {
   void _tellFailure(Object? failure) {
     if (_disconnected || identical(failure, _toldFailure)) return;
     _toldFailure = failure;
-    onFailure?.call(failure?.let(reportingFailure));
+    onFailure?.call(failure == null ? null : reportingFailure(failure));
   }
 
   void _checkIdle() {

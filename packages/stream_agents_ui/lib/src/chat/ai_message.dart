@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_core/stream_core.dart';
 
 import 'ai_message_parts.dart';
 import 'channel_message.dart';
@@ -146,7 +145,7 @@ final class MessageAttachment {
   int get hashCode => Object.hash(
     kind,
     url,
-    bytes?.let(Object.hashAll),
+    bytes == null ? null : Object.hashAll(bytes!),
     name,
     size,
     mimeType,
@@ -420,7 +419,8 @@ bool _isSourceType(String? type) => type == 'ai_source' || type == 'source';
 
 String? _trimmedString(Object? value) {
   if (value is! String) return null;
-  return value.trim().takeUnless((it) => it.isEmpty);
+  final trimmed = value.trim();
+  return trimmed.isEmpty ? null : trimmed;
 }
 
 /// Extracts the router turn id written on a Stream Chat message's extra data, if present.
@@ -577,7 +577,10 @@ MessageAttachment? _shownAttachment(ChannelAttachment attachment) {
   return null;
 }
 
-Uri? _parseUri(Object? value) => _trimmedString(value)?.let(Uri.tryParse);
+Uri? _parseUri(Object? value) {
+  final trimmed = _trimmedString(value);
+  return trimmed == null ? null : Uri.tryParse(trimmed);
+}
 
 bool _sameLive(Map<String, Object?>? a, Map<String, Object?>? b) =>
     identical(a, b) || (a != null && b != null && a['ai_ui'] == b['ai_ui']);

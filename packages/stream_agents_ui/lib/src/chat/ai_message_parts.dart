@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart'
     show Conversation, Responding, ToolCallState, ToolCallStatus, ToolCallStep, TurnUI, Working;
-import 'package:stream_core/stream_core.dart';
 
 import 'part_issues.dart';
 
@@ -189,7 +188,7 @@ final class AIReasoningPart {
   final int? durationMs;
 
   /// [durationMs] as a [Duration].
-  Duration? get duration => durationMs?.let((it) => Duration(milliseconds: it));
+  Duration? get duration => durationMs == null ? null : Duration(milliseconds: durationMs!);
 
   /// Whether the model is still thinking.
   bool get isStreaming => status == AIReasoningStatus.streaming;
@@ -338,7 +337,10 @@ final class AIToolApproval {
       reason: fields.string('reason'),
       allowTitle: fields.string('allow_title'),
       declineTitle: fields.string('decline_title'),
-      decision: fields.string('decision')?.let(AIToolApprovalDecision.new),
+      decision: switch (fields.string('decision')) {
+        final decision? => AIToolApprovalDecision(decision),
+        null => null,
+      },
     );
   }
 
@@ -505,7 +507,10 @@ final class AIToolAuthorization {
   static AIToolAuthorization? fromJson(Map<String, Object?> json) {
     final fields = _PartFields(json);
     final title = fields.string('title');
-    final url = fields.string('url')?.let(Uri.tryParse);
+    final url = switch (fields.string('url')) {
+      final raw? => Uri.tryParse(raw),
+      null => null,
+    };
     if (title == null || title.trim().isEmpty || url == null || !_isWebPage(url)) {
       return null;
     }
@@ -517,7 +522,10 @@ final class AIToolAuthorization {
       url: url,
       handoffToken: fields.string('handoff_token'),
       expiresAt: fields.date('expires_at'),
-      status: fields.string('status')?.let(AIToolAuthorizationStatus.new),
+      status: switch (fields.string('status')) {
+        final status? => AIToolAuthorizationStatus(status),
+        null => null,
+      },
     );
   }
 
@@ -640,8 +648,14 @@ final class AIToolCallPart {
       summary: fields.string('summary'),
       durationMs: fields.count('duration_ms'),
       startedAt: fields.date('started_at'),
-      approval: fields.object('approval')?.let(AIToolApproval.fromJson),
-      authorization: fields.object('authorization')?.let(AIToolAuthorization.fromJson),
+      approval: switch (fields.object('approval')) {
+        final approval? => AIToolApproval.fromJson(approval),
+        null => null,
+      },
+      authorization: switch (fields.object('authorization')) {
+        final authorization? => AIToolAuthorization.fromJson(authorization),
+        null => null,
+      },
       hasPayloadId: fields.string('id') != null,
     );
   }
@@ -684,16 +698,25 @@ final class AIToolCallPart {
   final AIToolAuthorization? authorization;
 
   /// [durationMs] as a [Duration].
-  Duration? get duration => durationMs?.let((it) => Duration(milliseconds: it));
+  Duration? get duration => durationMs == null ? null : Duration(milliseconds: durationMs!);
 
   /// Non-blank [displayTitle], trimmed, or `null`.
-  String? get displayTitleText => displayTitle?.trim().takeUnless((it) => it.isEmpty);
+  String? get displayTitleText {
+    final title = displayTitle?.trim();
+    return title == null || title.isEmpty ? null : title;
+  }
 
   /// Non-blank [summary], or `null`.
-  String? get summaryText => summary?.takeUnless((it) => it.trim().isEmpty);
+  String? get summaryText {
+    final summary = this.summary;
+    return summary == null || summary.trim().isEmpty ? null : summary;
+  }
 
   /// Non-blank [progress], trimmed, or `null`.
-  String? get progressText => progress?.trim().takeUnless((it) => it.isEmpty);
+  String? get progressText {
+    final progress = this.progress?.trim();
+    return progress == null || progress.isEmpty ? null : progress;
+  }
 
   /// Whether the call is still under way, so its timer goes on: running, waiting for the person,
   /// or in a status this SDK does not know.

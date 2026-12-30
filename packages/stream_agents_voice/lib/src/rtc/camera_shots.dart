@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:stream_core/stream_core.dart';
+import 'package:flutter/foundation.dart';
 
 /// One picture the camera can be asked for: [track] names the camera track it comes from, and
 /// [take] asks for it.
@@ -28,7 +28,7 @@ final class CameraShots {
   final Future<Uint8List> Function(Uint8List picture) _encode;
 
   /// The pictures each track still owes.
-  final _owed = InFlightCache<Object?, Uint8List?>();
+  final Map<Object?, Future<Uint8List?>> _owed = {};
 
   /// Counts [stop]s, so a look under way can tell it was stopped.
   var _generation = 0;
@@ -67,7 +67,7 @@ final class CameraShots {
       final capturedAt = DateTime.now();
       final Uint8List? picture;
       try {
-        picture = await Future.any([_owed.run(shot.track, shot.take), stopped.then((_) => null)]);
+        picture = await Future.any([_take(shot), stopped.then((_) => null)]);
       } catch (_) {
         // A picture not taken, for whatever reason the platform had, is one picture fewer.
         continue;
@@ -98,5 +98,13 @@ final class CameraShots {
     _generation += 1;
     _stopped.complete();
     _stopped = Completer<void>();
+  }
+
+  Future<Uint8List?> _take(CameraShot shot) {
+    final track = shot.track;
+    // A block, not an arrow: an action returning the removed future would wait on itself.
+    return _owed[track] ??= Future.sync(shot.take).whenComplete(() {
+      unawaited(_owed.remove(track));
+    });
   }
 }
