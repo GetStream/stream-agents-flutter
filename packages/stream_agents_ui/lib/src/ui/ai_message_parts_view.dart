@@ -149,7 +149,7 @@ class AIMessagePartsView extends StatelessWidget {
                     if (onDeclineAuthorization case final cb?) {
                       cb(call);
                     } else if (controller case final ctrl?) {
-                      unawaited(ctrl.declineToolAuthorization(call));
+                      unawaited(ctrl.declineToolAuthorization(call.id));
                     }
                   },
           );

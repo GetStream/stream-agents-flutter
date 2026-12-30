@@ -20,7 +20,7 @@ void main() {
     await controller.connectTool('c1', _page);
 
     await controller.connectTool('c1', _page);
-    await controller.declineToolAuthorization(_call(controller));
+    await controller.declineToolAuthorization('c1');
     await _settled();
 
     expect(pages.opened, 1);
@@ -30,9 +30,9 @@ void main() {
 
   test('once declined, declining again or connecting does nothing', () async {
     final (:controller, :pages, :router, chat: _) = await _asked('awaiting_authorization');
-    await controller.declineToolAuthorization(_call(controller));
+    await controller.declineToolAuthorization('c1');
 
-    await controller.declineToolAuthorization(_call(controller));
+    await controller.declineToolAuthorization('c1');
     await controller.connectTool('c1', _page);
     await _settled();
 
@@ -45,7 +45,7 @@ void main() {
     final (:controller, :pages, :router, chat: _) = await _asked('awaiting_authorization');
     final connecting = controller.connectTool('c1', _page);
 
-    await controller.declineToolAuthorization(_call(controller));
+    await controller.declineToolAuthorization('c1');
     await _settled();
     pages.answer.complete(false);
     await connecting;
@@ -56,7 +56,7 @@ void main() {
 
   test('a declined sign-in the router ignores can be answered again', () async {
     final (:controller, :pages, :router, chat: _) = await _asked('awaiting_authorization');
-    await controller.declineToolAuthorization(_call(controller));
+    await controller.declineToolAuthorization('c1');
 
     router.latestSocket.send({'type': 'tool_approval_ignored', 'tool_call_id': 'c1'});
 
@@ -88,7 +88,7 @@ void main() {
       'awaiting_authorization',
       socketGate: gate,
     );
-    final declining = controller.declineToolAuthorization(_call(controller));
+    final declining = controller.declineToolAuthorization('c1');
     _show(chat, 'running');
     await waitUntil(() => _call(controller).status == AIToolCallStatus.running);
 

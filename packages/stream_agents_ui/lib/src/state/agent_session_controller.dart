@@ -231,6 +231,10 @@ final class AgentSessionController extends ChangeNotifier {
   @Deprecated('Use status, connection or session?.failure instead.')
   ValueListenable<AgentsException?> get error => _state.error;
 
+  /// Whether [close] was called.
+  @internal
+  bool get isClosed => _closed;
+
   /// Whether a question can be sent, which it can until [close].
   @Deprecated('No longer needed: a question waits for the session to open.')
   bool get canSend => !_closed;
@@ -402,19 +406,18 @@ final class AgentSessionController extends ChangeNotifier {
     return stripped.isEmpty ? title : stripped;
   }
 
-  /// Declines a connector tool's sign-in prompt ("Not now") at the router, when the newest message
-  /// that may ask this user ([AIMessage.canAsk]) shows the call waiting for them to sign in.
-  Future<void> declineToolAuthorization(AIToolCallPart call) async {
+  /// Declines the sign-in requested by the tool call with the given [toolCallId].
+  Future<void> declineToolAuthorization(String toolCallId) async {
     if (_closed || _disposed) return;
-    if (_isSignInAnswered(call.id)) return;
-    if (_shownAuthorizationCall(call.id, retry: false) == null) {
+    if (_isSignInAnswered(toolCallId)) return;
+    if (_shownAuthorizationCall(toolCallId, retry: false) == null) {
       _setToolAuthorizationState(
-        call.id,
-        AIToolAuthorizationFailed(_authorizationNotShown(call.id)),
+        toolCallId,
+        AIToolAuthorizationFailed(_authorizationNotShown(toolCallId)),
       );
       return;
     }
-    await _engine.declineToolAuthorization(call.id);
+    await _engine.declineToolAuthorization(toolCallId);
   }
 
   /// Closes the conversation, and ends or detaches the session as `closeOnDispose` says.

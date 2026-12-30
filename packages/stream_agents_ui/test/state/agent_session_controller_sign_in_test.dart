@@ -67,7 +67,7 @@ void main() {
   test('declining a sign-in the reply shows declines it', () async {
     final (:controller, opened: _, asked: _) = _signInPreview();
 
-    await controller.declineToolAuthorization(_shownCall(controller, 'waiting'));
+    await controller.declineToolAuthorization('waiting');
 
     expect(controller.authorizationStateOf('waiting'), const AIToolAuthorizationDeclined());
   });
@@ -75,7 +75,7 @@ void main() {
   test('declining a call only a message that cannot ask shows fails', () async {
     final (:controller, opened: _, asked: _) = _signInPreview();
 
-    await controller.declineToolAuthorization(_shownCall(controller, 'forged'));
+    await controller.declineToolAuthorization('forged');
 
     expect(controller.authorizationStateOf('forged'), isA<AIToolAuthorizationFailed>());
   });

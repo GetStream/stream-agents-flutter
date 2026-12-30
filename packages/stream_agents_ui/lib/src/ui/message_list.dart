@@ -171,6 +171,8 @@ class _MessageListState extends State<MessageList> {
   final _centerKey = UniqueKey();
   final _turnKeys = <String, GlobalKey>{};
   final _endInView = ValueNotifier<bool>(true);
+  // Kept, so it doesn't rebuild with every chunk of a reply.
+  late final _scrollToEndButton = Center(child: _ScrollToEndButton(onPressed: _scrollToEnd));
 
   /// Cached built widgets for completed turns and unchanged messages so streaming tokens only
   /// rebuild the actively generating message.
@@ -185,7 +187,8 @@ class _MessageListState extends State<MessageList> {
   String? _anchorTurnId;
   String? _lastTurnId;
   var _scrollGeneration = 0;
-  var _scrollingTurnToTop = false;
+  // A count, since a sent question's scroll and its echo's can overlap.
+  var _turnScrolls = 0;
   ({double bottom, double height})? _lastRoom;
 
   Listenable _buildTranscriptListenable(AgentSessionController ctrl) => Listenable.merge([
@@ -256,7 +259,7 @@ class _MessageListState extends State<MessageList> {
         _scrollController.hasClients &&
         _scrollController.position.maxScrollExtent - _scrollController.position.pixels <= 1;
     // Not while a new question scrolls to the top, whose animation the jump would cut short.
-    if (_lastRoom != null && atEnd && !_scrollingTurnToTop) _jumpToEnd(1);
+    if (_lastRoom != null && atEnd && _turnScrolls == 0) _jumpToEnd(1);
     _lastRoom = room;
   }
 
@@ -300,17 +303,21 @@ class _MessageListState extends State<MessageList> {
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
+    _updateEndInView();
     final position = _scrollController.position;
-    final inView = position.maxScrollExtent - position.pixels <= 28;
-    if (inView != _endInView.value) {
-      _endInView.value = inView;
-    }
     // Trigger upward pagination when the user scrolls near the top edge.
     if (position.pixels <= position.minScrollExtent + 120 &&
         widget.controller.hasOlderMessages.value &&
         !widget.controller.isLoadingOlderMessages.value) {
       unawaited(widget.controller.loadOlderMessages());
     }
+  }
+
+  void _updateEndInView() {
+    // The end is briefly out of view while a new question scrolls to the top.
+    if (!_scrollController.hasClients || _turnScrolls > 0) return;
+    final position = _scrollController.position;
+    _endInView.value = position.maxScrollExtent - position.pixels <= 28;
   }
 
   void _afterFrame(VoidCallback callback) {
@@ -321,27 +328,30 @@ class _MessageListState extends State<MessageList> {
       ..ensureVisualUpdate();
   }
 
+  // The list estimates where it ends from the turns it has built, until the last one is among them.
+  bool get _isEndKnown => _turnKeys[_lastTurnId]?.currentContext != null;
+
   void _jumpToEnd([int attempts = 3]) {
     final generation = _scrollGeneration;
     _afterFrame(() {
       if (!_scrollController.hasClients || generation != _scrollGeneration) return;
       final position = _scrollController.position;
-      if (position.pixels != position.maxScrollExtent) {
-        position.jumpTo(position.maxScrollExtent);
-      }
-      if (attempts > 1) _jumpToEnd(attempts - 1);
+      final atEnd = position.pixels == position.maxScrollExtent;
+      if (!atEnd) position.jumpTo(position.maxScrollExtent);
+      // A jump to an estimated end can miss the real one, so it isn't counted.
+      final left = atEnd || _isEndKnown ? attempts - 1 : attempts;
+      if (left > 0) _jumpToEnd(left);
     });
   }
 
-  void _scrollToBottomAnimated() {
+  void _scrollToEnd() {
     if (!_scrollController.hasClients) return;
-    final target = _scrollController.position.maxScrollExtent;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (reduceMotion) {
-      _scrollController.jumpTo(target);
+    if (reduceMotion || !_isEndKnown) {
+      _jumpToEnd(1);
     } else {
       _scrollController.animateTo(
-        target,
+        _scrollController.position.maxScrollExtent,
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
       );
@@ -350,10 +360,10 @@ class _MessageListState extends State<MessageList> {
 
   void _scrollTurnToTop(String turnId, {required bool animate, int attempts = 3}) {
     final generation = _scrollGeneration;
-    _scrollingTurnToTop = true;
+    _turnScrolls++;
     _afterFrame(() {
       if (!_scrollController.hasClients || generation != _scrollGeneration) {
-        _scrollingTurnToTop = false;
+        _onTurnScrollEnd();
         return;
       }
       final turnContext = _turnKeys[turnId]?.currentContext;
@@ -361,9 +371,8 @@ class _MessageListState extends State<MessageList> {
         _jumpToEnd(1);
         if (attempts > 1) {
           _scrollTurnToTop(turnId, animate: animate, attempts: attempts - 1);
-        } else {
-          _scrollingTurnToTop = false;
         }
+        _onTurnScrollEnd();
         return;
       }
 
@@ -376,7 +385,7 @@ class _MessageListState extends State<MessageList> {
       );
       if (!animate) {
         position.jumpTo(target);
-        _scrollingTurnToTop = false;
+        _onTurnScrollEnd();
         return;
       }
       unawaited(
@@ -386,9 +395,14 @@ class _MessageListState extends State<MessageList> {
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutCubic,
             )
-            .whenComplete(() => _scrollingTurnToTop = false),
+            .whenComplete(_onTurnScrollEnd),
       );
     });
+  }
+
+  void _onTurnScrollEnd() {
+    _turnScrolls--;
+    if (mounted) _updateEndInView();
   }
 
   List<_TurnGroup> _groupTurns(List<AIMessage> messages, AIPendingMessage? pending) {
@@ -808,7 +822,17 @@ class _MessageListState extends State<MessageList> {
           return Stack(
             children: [
               // The inset is taken as padding, so the turns don't take it again.
-              MediaQuery.removePadding(context: context, removeBottom: true, child: scrollView),
+              MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: NotificationListener<ScrollMetricsNotification>(
+                  onNotification: (_) {
+                    _updateEndInView();
+                    return false;
+                  },
+                  child: scrollView,
+                ),
+              ),
               ValueListenableBuilder<bool>(
                 valueListenable: _endInView,
                 builder: (context, endInView, _) {
@@ -823,7 +847,7 @@ class _MessageListState extends State<MessageList> {
                     left: 0,
                     right: 0,
                     bottom: gap - tapOverhang,
-                    child: Center(child: _ScrollToEndButton(onPressed: _scrollToBottomAnimated)),
+                    child: _scrollToEndButton,
                   );
                 },
               ),
