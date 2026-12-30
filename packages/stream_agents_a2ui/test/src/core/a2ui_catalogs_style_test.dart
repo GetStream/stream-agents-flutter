@@ -1,69 +1,65 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/a2ui_error.dart';
-import 'package:stream_agents_a2ui/src/core/a2ui_adapter.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+
+import '../a2ui_test_app.dart';
+import 'a2ui_test_surfaces.dart';
 
 // A style property takes any value, so a component with one its catalog
 // doesn't list still shows.
 void main() {
-  test('a Text with a variant the catalog does not list is kept', () {
-    final root = _rootOf({'id': 'root', 'component': 'Text', 'text': 'Ohrid', 'variant': 'h1'});
+  testWidgets('a Text with a variant the catalog does not list shows', (tester) async {
+    await _pumpRoot(tester, {'id': 'root', 'component': 'Text', 'text': 'Ohrid', 'variant': 'h1'});
 
-    expect(root?.type, 'Text');
+    expect(find.text('Ohrid'), findsOneWidget);
   });
 
-  test('a variant the catalog does not list reads as the agent wrote it', () {
-    final root = _rootOf({'id': 'root', 'component': 'Text', 'text': 'Ohrid', 'variant': 'h1'});
+  testWidgets('a variant the catalog does not list reads as the agent wrote it', (tester) async {
+    final probe = ScopeProbe({'Text'});
 
-    expect(root?.property('variant'), 'h1');
+    await _pumpRoot(tester, {'id': 'root', 'component': 'Text', 'text': 'Ohrid', 'variant': 'h1'}, probe: probe);
+
+    expect(probe['root'].value('variant'), 'h1');
   });
 
-  test('a Text with a variant bound to the data model is kept', () {
-    final root = _rootOf({
+  testWidgets('a Text with a variant bound to the data model shows', (tester) async {
+    await _pumpRoot(tester, _boundVariant);
+
+    expect(find.text('Ohrid'), findsOneWidget);
+  });
+
+  testWidgets('a variant bound to the data model reads the value at its path', (tester) async {
+    final probe = ScopeProbe({'Text'});
+
+    await _pumpRoot(tester, _boundVariant, probe: probe);
+
+    expect(probe['root'].value('variant'), 'caption');
+  });
+
+  testWidgets('a variant bound to the data model is bound', (tester) async {
+    final probe = ScopeProbe({'Text'});
+
+    await _pumpRoot(tester, _boundVariant, probe: probe);
+
+    expect(probe['root'].isBound('variant'), isTrue);
+  });
+
+  testWidgets('a variant that is not a string reads as the agent wrote it', (tester) async {
+    final probe = ScopeProbe({'Text'});
+
+    await _pumpRoot(tester, {'id': 'root', 'component': 'Text', 'text': 'Ohrid', 'variant': 3}, probe: probe);
+
+    expect(probe['root'].value('variant'), 3);
+  });
+
+  testWidgets('a component with an unlisted style value reports nothing', (tester) async {
+    final surface = await _pumpRoot(tester, {
       'id': 'root',
-      'component': 'Text',
-      'text': 'Ohrid',
-      'variant': {'@path': '/style'},
+      'component': 'Row',
+      'children': <String>[],
+      'justify': 'middle',
     });
 
-    expect(root?.type, 'Text');
-  });
-
-  test('a variant bound to the data model reads the value at its path', () {
-    final root = _rootOf({
-      'id': 'root',
-      'component': 'Text',
-      'text': 'Ohrid',
-      'variant': {'@path': '/style'},
-    });
-
-    expect(root?.property('variant'), 'caption');
-  });
-
-  test('a variant bound to the data model is bound', () {
-    final root = _rootOf({
-      'id': 'root',
-      'component': 'Text',
-      'text': 'Ohrid',
-      'variant': {'@path': '/style'},
-    });
-
-    expect(root?.canWrite('variant'), isTrue);
-  });
-
-  test('a variant that is not a string is kept as the agent wrote it', () {
-    final root = _rootOf({'id': 'root', 'component': 'Text', 'text': 'Ohrid', 'variant': 3});
-
-    expect(root?.property('variant'), 3);
-  });
-
-  test('a component with an unlisted style value reports nothing', () {
-    final errors = <A2UIError>[];
-
-    _rootOf({'id': 'root', 'component': 'Row', 'children': <String>[], 'justify': 'middle'}, errors: errors);
-
-    expect(errors, isEmpty);
+    expect(surface.errors, isEmpty);
   });
 
   for (final (type, property) in [
@@ -77,8 +73,8 @@ void main() {
     ('List', 'align'),
     ('Divider', 'axis'),
   ]) {
-    test('a $type with an unlisted $property is kept', () {
-      final root = _rootOf({
+    testWidgets('a $type with an unlisted $property shows', (tester) async {
+      final surface = await _pumpRoot(tester, {
         'id': 'root',
         'component': type,
         if (type == 'Image') 'url': 'https://example.com/a.png',
@@ -86,7 +82,7 @@ void main() {
         property: 'unlisted',
       });
 
-      expect(root?.type, type);
+      expect(surface.canShow, isTrue);
     });
   }
 
@@ -104,35 +100,36 @@ void main() {
     ('TextField', 'variant', <String, Object?>{'label': 'Email', 'value': 'a'}),
     ('ChoicePicker', 'displayStyle', <String, Object?>{'options': <Object?>[], 'value': <Object?>[]}),
   ]) {
-    test('a $type with a $property that is not a string is kept', () {
-      final root = _rootOf({'id': 'root', 'component': type, ...extra, property: 3});
+    testWidgets('a $type with a $property that is not a string shows', (tester) async {
+      final surface = await _pumpRoot(tester, {'id': 'root', 'component': type, ...extra, property: 3});
 
-      expect(root?.type, type);
+      expect(surface.canShow, isTrue);
     });
   }
 
-  test('an Icon with a name the catalog does not list is kept', () {
-    final root = _rootOf({'id': 'root', 'component': 'Icon', 'name': 'restaurant'});
+  testWidgets('an Icon with a name the catalog does not list reads its name', (tester) async {
+    final probe = ScopeProbe({'Icon'});
 
-    expect(root?.property('name'), 'restaurant');
+    await _pumpRoot(tester, {'id': 'root', 'component': 'Icon', 'name': 'restaurant'}, probe: probe);
+
+    expect(probe['root'].value('name'), 'restaurant');
   });
 
-  test('an Icon with a name that is not a string is still checked', () {
-    final root = _rootOf({'id': 'root', 'component': 'Icon', 'name': 3});
+  testWidgets('an Icon with a name that is not a string is still checked', (tester) async {
+    final surface = await _pumpRoot(tester, {'id': 'root', 'component': 'Icon', 'name': 3});
 
-    expect(root, isNull);
+    expect(surface.canShow, isFalse);
+    expect(surface.errors.map((error) => error.code), [A2UIErrorCode.validationFailed]);
   });
 
-  test('a property other than a style property is still checked', () {
-    final errors = <A2UIError>[];
+  testWidgets('a property other than a style property is still checked', (tester) async {
+    final surface = await _pumpRoot(tester, {'id': 'root', 'component': 'Text', 'text': 'Ohrid', 'weight': 'heavy'});
 
-    _rootOf({'id': 'root', 'component': 'Text', 'text': 'Ohrid', 'weight': 'heavy'}, errors: errors);
-
-    expect(errors.map((error) => error.code), [A2UIErrorCode.validationFailed]);
+    expect(surface.errors.map((error) => error.code), [A2UIErrorCode.validationFailed]);
   });
 
-  test('a DateTimeInput with a minimum and a maximum is kept', () {
-    final root = _rootOf({
+  testWidgets('a DateTimeInput with a minimum and a maximum shows', (tester) async {
+    final surface = await _pumpRoot(tester, {
       'id': 'root',
       'component': 'DateTimeInput',
       'value': '',
@@ -140,11 +137,11 @@ void main() {
       'max': '2026-10-20',
     });
 
-    expect(root?.type, 'DateTimeInput');
+    expect(surface.canShow, isTrue);
   });
 
-  test('a DateTimeInput with a minimum time is kept', () {
-    final root = _rootOf({
+  testWidgets('a DateTimeInput with a minimum time shows', (tester) async {
+    final surface = await _pumpRoot(tester, {
       'id': 'root',
       'component': 'DateTimeInput',
       'value': '',
@@ -152,25 +149,27 @@ void main() {
       'min': '09:00:00',
     });
 
-    expect(root?.type, 'DateTimeInput');
+    expect(surface.canShow, isTrue);
   });
 }
 
-// The root of a surface whose root is [component], from a processor disposed
-// when the test ends.
-A2UINode? _rootOf(Map<String, Object?> component, {List<A2UIError>? errors}) {
-  final processor = A2UIProcessor(catalogs: A2UICatalogs(), onError: errors?.add);
-  addTearDown(processor.dispose);
-  processor.apply([
-    jsonEncode({
-      'version': '1.0',
-      'createSurface': {
-        'surfaceId': 's',
-        'catalogId': A2UICatalogs.defaultCatalogId,
-        'dataModel': {'style': 'caption'},
-        'components': [component],
-      },
-    }),
-  ]);
-  return processor.surface('s')?.root;
+const _boundVariant = {
+  'id': 'root',
+  'component': 'Text',
+  'text': 'Ohrid',
+  'variant': {'@path': '/style'},
+};
+
+// A finished reply whose surface's root is [component].
+Future<TestSurface> _pumpRoot(WidgetTester tester, Map<String, Object?> component, {ScopeProbe? probe}) {
+  return pumpSurface(
+    tester,
+    components: [
+      component,
+      if (component['child'] == 'label') {'id': 'label', 'component': 'Text', 'text': 'Go'},
+    ],
+    data: {'style': 'caption'},
+    catalog: probe?.catalog ?? A2UICatalog.basic,
+    mediaUrl: (_) => null,
+  );
 }

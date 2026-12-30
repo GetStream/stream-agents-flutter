@@ -25,10 +25,9 @@ WidgetbookComponent _buildErrorViewComponent() => WidgetbookComponent(
         final retryLabel = context.knobs.string(label: 'Retry Label', initialValue: 'Retry');
         return Scaffold(
           body: SessionErrorState(
-            error: isOffline
-                ? const TransportException('Network unreachable')
-                : const RouterException(503, 'Service unavailable', requestId: 'req_503'),
-            isOffline: isOffline,
+            failed: isOffline
+                ? const SessionConnectionFailed(message: 'Network unreachable', isOffline: true)
+                : const SessionConnectionFailed(message: 'Service unavailable'),
             title: customTitle?.isEmpty == true ? null : customTitle,
             retryLabel: retryLabel,
             onRetry: () => showPreviewAction(context, 'Retry tapped'),

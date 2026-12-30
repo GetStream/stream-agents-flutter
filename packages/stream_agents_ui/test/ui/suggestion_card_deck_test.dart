@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 // ignore: deprecated_member_use
@@ -28,6 +29,9 @@ const cards = [
     prompt: 'Catch me up on my inbox',
   ),
 ];
+
+// The folded stack, which reads its front card.
+final stack = find.bySemanticsLabel('${cards.first.title}\n${cards.first.body}');
 
 void main() {
   // A front card 72 tall folded, and three cards 200, 150 and 180 tall open.
@@ -68,7 +72,7 @@ void main() {
     });
   });
 
-  testWidgets('a tap opens the stack, and an open card picks itself', (tester) async {
+  testWidgets('a tap opens the stack, and picking an open card folds it', (tester) async {
     final picked = <SuggestionCard>[];
     await tester.pumpWidget(
       MaterialApp(
@@ -78,34 +82,131 @@ void main() {
       ),
     );
 
-    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.tap(stack);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Summarize inbox'));
+    await tester.pumpAndSettle();
 
     expect(picked, [cards[1]]);
+    expect(stack, findsOneWidget);
   });
 
-  testWidgets('a picked card stays until the list is pulled down to fold it', (tester) async {
+  testWidgets('a single card opens too, and two quick taps pick it once', (tester) async {
     final picked = <SuggestionCard>[];
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SuggestionCardDeck(cards: cards, onSelect: picked.add),
+          body: SuggestionCardDeck(cards: cards.sublist(0, 1), onSelect: picked.add),
         ),
       ),
     );
 
-    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.tap(stack);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Summarize inbox'));
+    expect(picked, isEmpty);
+
+    await tester.tap(find.text('Check my calendar'));
+    await tester.tap(find.text('Check my calendar'));
     await tester.pumpAndSettle();
-    expect(picked, [cards[1]]);
-    expect(find.text('Summarize inbox').hitTestable(), findsNothing);
+    expect(picked, [cards.first]);
+    expect(stack, findsOneWidget);
+  });
+
+  testWidgets('pulling the open list down past its top folds it', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SuggestionCardDeck(cards: cards, onSelect: (_) {}),
+        ),
+      ),
+    );
+
+    await tester.tap(stack);
+    await tester.pumpAndSettle();
+    expect(stack, findsNothing);
 
     await tester.fling(find.byType(SuggestionCardDeck), const Offset(0, 500), 2000);
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
+    expect(stack, findsOneWidget);
   });
+
+  testWidgets('a pull longer than the deck is tall keeps the cards in view', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: 300,
+              child: SuggestionCardDeck(cards: cards, onSelect: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(stack);
+    await tester.pumpAndSettle();
+
+    final finger = await tester.startGesture(const Offset(400, 50));
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy(const Offset(0, 50));
+      await tester.pump();
+    }
+    expect(find.text(cards.first.title), findsWidgets);
+
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(stack, findsOneWidget);
+  });
+
+  testWidgets('a flick back to the top of the list keeps the cards in view', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: 200,
+              child: SuggestionCardDeck(cards: cards, onSelect: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(stack);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(SuggestionCardDeck), const Offset(0, -500));
+    await tester.pumpAndSettle();
+
+    await tester.flingFrom(const Offset(400, 50), const Offset(0, 50), 4000);
+    do {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.text(cards.first.title), findsWidgets);
+    } while (tester.binding.hasScheduledFrame);
+  }, variant: TargetPlatformVariant.mobile());
+
+  testWidgets('a tap opens the stack again after a quick pull folds the list', (tester) async {
+    final controller = ExpansibleController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SuggestionCardDeck(cards: cards, onSelect: (_) {}, controller: controller),
+        ),
+      ),
+    );
+    controller.expand();
+    await tester.pumpAndSettle();
+
+    await tester.flingFrom(const Offset(400, 50), const Offset(0, 500), 2000);
+    // At a phone's frame rate: longer steps skip the start of the spring back.
+    await tester.pumpAndSettle(const Duration(milliseconds: 16));
+    expect(controller.isExpanded, isFalse);
+
+    await tester.tapAt(tester.getCenter(find.text(cards.first.title).first));
+    await tester.pumpAndSettle();
+    expect(controller.isExpanded, isTrue);
+  }, variant: TargetPlatformVariant.mobile());
 
   testWidgets('a screen reader opens the stack, and its controller closes it', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -119,14 +220,14 @@ void main() {
       ),
     );
 
-    tester.semantics.tap(find.semantics.byLabel('Show suggestions'));
+    tester.semantics.tap(find.semantics.byHint('Show suggestions'));
     await tester.pumpAndSettle();
     expect(controller.isExpanded, isTrue);
-    expect(find.bySemanticsLabel('Show suggestions'), findsNothing);
+    expect(stack, findsNothing);
 
     controller.collapse();
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
+    expect(stack, findsOneWidget);
     semantics.dispose();
   });
 
@@ -147,15 +248,51 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Show suggestions'), findsNothing);
+    expect(stack, findsNothing);
     await tester.tap(find.byType(SuggestionCardDeck), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(controller.isExpanded, isFalse);
   });
 
-  testWidgets('in AgentSessionView, a card fills the composer until the deck closes', (
-    tester,
-  ) async {
+  testWidgets('the stack takes taps once its cards are back after writing', (tester) async {
+    Future<void> pump({required bool isComposing}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SuggestionCardDeck(cards: cards, onSelect: (_) {}, isComposing: isComposing),
+        ),
+      ),
+    );
+    await pump(isComposing: true);
+    await pump(isComposing: false);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(stack, findsNothing);
+
+    await tester.pumpAndSettle();
+    expect(stack, findsOneWidget);
+  });
+
+  testWidgets('writing folds an open deck', (tester) async {
+    final controller = ExpansibleController()..expand();
+    addTearDown(controller.dispose);
+    Widget deck({required bool isComposing}) => MaterialApp(
+      home: Scaffold(
+        body: SuggestionCardDeck(
+          cards: cards,
+          onSelect: (_) {},
+          controller: controller,
+          isComposing: isComposing,
+        ),
+      ),
+    );
+    await tester.pumpWidget(deck(isComposing: false));
+
+    await tester.pumpWidget(deck(isComposing: true));
+    await tester.pumpAndSettle();
+    expect(controller.isExpanded, isFalse);
+  });
+
+  testWidgets('in AgentSessionView, a picked card fills the composer and the cards hide until it '
+      'is empty', (tester) async {
     final sent = <String>[];
     final preview = AgentSessionController.preview(
       onSend: (text) async {
@@ -164,8 +301,6 @@ void main() {
       },
     );
     addTearDown(preview.dispose);
-    final controller = ExpansibleController();
-    addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -173,14 +308,13 @@ void main() {
             controller: preview,
             suggestions: const ['A chip'],
             suggestionCards: cards,
-            suggestionCardsController: controller,
           ),
         ),
       ),
     );
     expect(find.text('A chip'), findsNothing);
 
-    await tester.tap(find.bySemanticsLabel('Show suggestions'));
+    await tester.tap(stack);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Summarize inbox'));
     await tester.pumpAndSettle();
@@ -189,78 +323,54 @@ void main() {
       FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<MessageComposer>(),
       isNotNull,
     );
-    expect(controller.isExpanded, isTrue);
     expect(sent, isEmpty);
+    expect(find.text('How can I help?').hitTestable(), findsOneWidget);
+    expect(find.text('Summarize inbox').hitTestable(), findsNothing);
+    expect(stack, findsNothing);
 
-    await tester.fling(find.byType(SuggestionCardDeck), const Offset(0, 500), 2000);
+    await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
-    expect(controller.isExpanded, isFalse);
-    expect(preview.composer.text, isEmpty);
+    expect(stack, findsOneWidget);
 
-    controller.expand();
     await preview.createResponse('Catch me up on my inbox');
     await tester.pumpAndSettle();
-    expect(controller.isExpanded, isFalse);
     expect(find.byType(SuggestionCardDeck), findsNothing);
   });
 
-  testWidgets('in AgentSessionView, a changed prompt stays when the deck closes', (tester) async {
-    final preview = AgentSessionController.preview(onSend: (_) async => 'On it.');
-    addTearDown(preview.dispose);
-    final controller = ExpansibleController();
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: AgentSessionView(
-            controller: preview,
-            suggestionCards: cards,
-            suggestionCardsController: controller,
+  testWidgets(
+    'in AgentSessionView, a focused composer hides the cards under a keyboard until a tap beside it',
+    (tester) async {
+      final preview = AgentSessionController.preview(onSend: (_) async => 'On it.');
+      addTearDown(preview.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AgentSessionView(controller: preview, suggestionCards: cards),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.bySemanticsLabel('Show suggestions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Summarize inbox'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Catch me up on my work inbox');
-    controller.collapse();
-    await tester.pumpAndSettle();
+      await tester.showKeyboard(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(stack, findsOneWidget);
 
-    expect(preview.composer.text, 'Catch me up on my work inbox');
-  });
+      addTearDown(tester.view.resetViewInsets);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+      await tester.pumpAndSettle();
+      expect(stack, findsOneWidget);
 
-  testWidgets('in AgentSessionView, a focused composer hides the cards only under a keyboard', (
-    tester,
-  ) async {
-    final preview = AgentSessionController.preview(onSend: (_) async => 'On it.');
-    addTearDown(preview.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: AgentSessionView(controller: preview, suggestionCards: cards),
-        ),
-      ),
-    );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+      await tester.pumpAndSettle();
+      expect(stack, findsNothing);
 
-    await tester.showKeyboard(find.byType(TextField));
-    await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
-
-    addTearDown(tester.view.resetViewInsets);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
-    await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Show suggestions'), findsOneWidget);
-
-    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
-    await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Show suggestions'), findsNothing);
-  });
+      await tester.tap(find.text('How can I help?'));
+      await tester.pumpAndSettle();
+      expect(stack, findsOneWidget);
+    },
+  );
 
   testWidgets(
-    'in AgentSessionView, a picked card whose conversation fails to open folds the deck',
+    'in AgentSessionView, a picked prompt stays in the composer when the conversation fails to open',
     (tester) async {
       final overrides = HttpOverrides.current;
       addTearDown(() => HttpOverrides.global = overrides);
@@ -272,33 +382,30 @@ void main() {
         router = await FakeTestRouter.start();
         agents = StreamAgents(url: router.url, customerId: 'acme')
           ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
-        preview = AgentSessionController(agents: agents, lazy: true);
+        preview = AgentSessionController.create(
+          createSession: agents.chat,
+          startsImmediately: false,
+        );
       });
       addTearDown(agents.close);
       addTearDown(() => tester.runAsync(router.close));
       addTearDown(preview.dispose);
-      final controller = ExpansibleController();
-      addTearDown(controller.dispose);
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: AgentSessionView(
-              controller: preview,
-              suggestionCards: cards,
-              suggestionCardsController: controller,
-            ),
+            body: AgentSessionView(controller: preview, suggestionCards: cards),
           ),
         ),
       );
 
-      await tester.tap(find.bySemanticsLabel('Show suggestions'));
+      await tester.tap(stack);
       await tester.pumpAndSettle();
       await tester.runAsync(router.close);
       await tester.tap(find.text('Summarize inbox'));
-      await pumpUntil(tester, () => preview.error.value != null);
+      unawaited(preview.open().then<void>((_) {}, onError: (Object _) {}));
+      await pumpUntil(tester, () => preview.connection.value is SessionConnectionFailed);
       await tester.pumpAndSettle();
 
-      expect(controller.isExpanded, isFalse);
       expect(preview.composer.text, 'Catch me up on my inbox');
     },
   );
