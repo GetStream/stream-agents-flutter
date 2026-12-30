@@ -120,7 +120,7 @@ void main() {
       timeout: const Duration(seconds: 30),
     );
     await pump(signIn);
-    expect(find.text('Waiting for sign-in · 30s left'), findsOneWidget);
+    expect(find.text('Waiting for you to sign in · 30s left'), findsOneWidget);
     await pump(signIn.copyWith(summary: 'GitHub needs you'));
     expect(find.text('GitHub needs you · 30s left'), findsOneWidget);
 
