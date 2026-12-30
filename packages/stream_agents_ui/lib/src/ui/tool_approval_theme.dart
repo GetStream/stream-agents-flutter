@@ -36,7 +36,8 @@ class ToolApprovalTheme extends InheritedTheme {
 /// [ToolApprovalTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token the Agent SDK design
-/// uses for it, from the ambient `StreamTheme`.
+/// uses for it, from the ambient `StreamTheme`. The question on a voice call takes this theme too,
+/// over `bodyEmphasis`, `bodyDefault` and `borderSubtle`.
 @themeGen
 @immutable
 class ToolApprovalThemeData with _$ToolApprovalThemeData {

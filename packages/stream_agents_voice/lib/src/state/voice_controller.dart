@@ -103,6 +103,7 @@ final class VoiceController extends ChangeNotifier {
     VoiceCaption? caption,
     bool isStarting = false,
     bool isJoined = false,
+    DateTime? callStartedAt,
     bool isMuted = false,
     bool isCameraEnabled = false,
     CameraFacing cameraFacing = CameraFacing.back,
@@ -127,6 +128,7 @@ final class VoiceController extends ChangeNotifier {
     _caption.value = caption;
     _isStarting.value = isStarting;
     _isJoined.value = isJoined;
+    _callStartedAt.value = callStartedAt;
     _isMuted.value = isMuted;
     _isCameraEnabled.value = isCameraEnabled;
     _cameraFacing.value = cameraFacing;
@@ -148,6 +150,7 @@ final class VoiceController extends ChangeNotifier {
   final _caption = ValueNotifier<VoiceCaption?>(null);
   final _isStarting = ValueNotifier<bool>(false);
   final _isJoined = ValueNotifier<bool>(false);
+  final _callStartedAt = ValueNotifier<DateTime?>(null);
   final _isMuted = ValueNotifier<bool>(false);
   final _isCameraEnabled = ValueNotifier<bool>(false);
   final _cameraFacing = ValueNotifier<CameraFacing>(CameraFacing.back);
@@ -181,7 +184,7 @@ final class VoiceController extends ChangeNotifier {
   Future<void>? _stopping;
   var _disposed = false;
 
-  /// Combined voice presence (glow/wave indicator state, status label, speaker, active skills).
+  /// Combined voice presence (glow/wave indicator state, speaker, active skills).
   ValueListenable<VoicePresence> get presence => _presence;
 
   /// Live closed caption for the current spoken turn, or null before anything is captioned.
@@ -192,6 +195,9 @@ final class VoiceController extends ChangeNotifier {
 
   /// Whether this device is currently joined to the voice call.
   ValueListenable<bool> get isJoined => _isJoined;
+
+  /// When this device joined the voice call, or null while it is on none.
+  ValueListenable<DateTime?> get callStartedAt => _callStartedAt;
 
   /// Whether this device's microphone is muted.
   ValueListenable<bool> get isMuted => _isMuted;
@@ -244,6 +250,7 @@ final class VoiceController extends ChangeNotifier {
         var changed = false;
         if (_set(_isStarting, false)) changed = true;
         if (_set(_isJoined, true)) changed = true;
+        if (_set(_callStartedAt, _callStartedAt.value ?? DateTime.now())) changed = true;
         if (_set(_presence, _listeningPresence)) changed = true;
         if (_set(_failure, null)) changed = true;
         if (_set(_isCameraEnabled, camera)) changed = true;
@@ -296,6 +303,7 @@ final class VoiceController extends ChangeNotifier {
         _unbindVoice();
         voice.dispose();
         voice = null;
+        _batchUpdate(() => _set(_isMuted, false));
       }
       // A session kept from a join that failed: what was said before this try is not the call's.
       if (voice != null) _turnsBeforeVoice = {for (final turn in voice.session.turns) turn.id};
@@ -401,7 +409,8 @@ final class VoiceController extends ChangeNotifier {
     return VoiceSession.of(session);
   }
 
-  /// Leaves the active voice call.
+  /// Leaves the active voice call. The next one starts with the microphone on, unless it is muted
+  /// again before.
   ///
   /// When attached to a chat session ([_ownsSession] is false), also calls
   /// [AgentSession.stopVoice] concurrently (ignoring already-stopped errors) while the agent is
@@ -420,6 +429,12 @@ final class VoiceController extends ChangeNotifier {
       return Future<void>.value();
     }
     if (_voice == null && _creating == null && _session == null) {
+      // What a call that did not open left behind.
+      if (!_isStarting.value) {
+        _startFailure = null;
+        _pendingMuted = null;
+        _resetState();
+      }
       if (_stopping case final stopping?) return stopping;
       return Future<void>.value();
     }
@@ -438,6 +453,7 @@ final class VoiceController extends ChangeNotifier {
     _startFailure = null;
     _voiceFailure = null;
     _agentError = null;
+    _pendingMuted = null;
     _toolCallStarts.clear();
     _resetState();
     _batchUpdate(() => _toolCalls.value.isNotEmpty && _set(_toolCalls, const <AIToolCallPart>[]));
@@ -731,6 +747,7 @@ final class VoiceController extends ChangeNotifier {
           var changed = false;
           if (_set(_call, next)) changed = true;
           if (_set(_isJoined, true)) changed = true;
+          if (_set(_callStartedAt, _callStartedAt.value ?? DateTime.now())) changed = true;
           if (_set(_localParticipant, initialLocal)) changed = true;
           return changed;
         });
@@ -741,6 +758,7 @@ final class VoiceController extends ChangeNotifier {
       var changed = false;
       if (_set(_call, next)) changed = true;
       if (_set(_isJoined, next != null)) changed = true;
+      if (next == null && _set(_callStartedAt, null)) changed = true;
       if (next == null && _set(_localParticipant, null)) changed = true;
       return changed;
     });
@@ -757,11 +775,18 @@ final class VoiceController extends ChangeNotifier {
         break;
       }
     }
-    final calls = AIToolCallPart.latestAnswer(
+    final session = _voice?.session;
+    // On a call the router says the question of a tool of this session that asks first, and waits
+    // for a spoken yes. A connector's call that waits is not asked aloud.
+    bool isAskedAloud(AIToolCallPart call) =>
+        call.status == AIToolCallStatus.awaitingApproval &&
+        (session?.asksFirst(call.name) ?? false);
+    final answer = AIToolCallPart.latestAnswer(
       conversation,
       excluding: _turnsBeforeVoice,
       startedAt: _toolCallStarts,
     );
+    final calls = [for (final call in answer) call.copyWith(isAskedAloud: isAskedAloud(call))];
     _batchUpdate(() {
       var changed = false;
       if (_set(_liveUITurn, latest)) changed = true;
@@ -817,6 +842,8 @@ final class VoiceController extends ChangeNotifier {
       var changed = false;
       if (_set(_isStarting, false)) changed = true;
       if (_set(_isJoined, false)) changed = true;
+      if (_set(_callStartedAt, null)) changed = true;
+      if (_set(_isMuted, false)) changed = true;
       if (_set(_presence, _idlePresence)) changed = true;
       if (_set(_caption, null)) changed = true;
       if (_set(_isCameraEnabled, false)) changed = true;
@@ -878,6 +905,7 @@ final class VoiceController extends ChangeNotifier {
     _caption.dispose();
     _isStarting.dispose();
     _isJoined.dispose();
+    _callStartedAt.dispose();
     _isMuted.dispose();
     _isCameraEnabled.dispose();
     _cameraFacing.dispose();

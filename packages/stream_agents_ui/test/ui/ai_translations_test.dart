@@ -238,8 +238,10 @@ void main() {
       );
 
       await pumpApproval(const _Dutch());
-      expect(find.byType(ToolApprovalCard), findsOneWidget);
-      expect(find.text('Weer ophalen'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(ToolApprovalCard), matching: find.text('Weer ophalen')),
+        findsOneWidget,
+      );
 
       // A translation that names no tool shows the generic request.
       await pumpApproval(const _Nameless());
@@ -416,6 +418,16 @@ void main() {
       final working = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
         status: const ThinkingStatusThinking(skills: ['web_search'], isWorking: true),
+        activeToolCalls: [
+          AIToolCallPart(
+            id: 't5',
+            name: 'get_location',
+            displayTitle: 'Send money',
+            status: AIToolCallStatus.awaitingApproval,
+            startedAt: DateTime.now(),
+            timeout: const Duration(minutes: 5),
+          ),
+        ],
       );
       final checking = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
@@ -562,6 +574,9 @@ void main() {
         'copyCode',
         'thoughtFor',
         'toolCallDuration',
+        'toolAwaitingApproval',
+        'toolSecondsLeft',
+        'toolAwaitingSignIn',
         'allow',
         'signInExpired',
         'connectTo',

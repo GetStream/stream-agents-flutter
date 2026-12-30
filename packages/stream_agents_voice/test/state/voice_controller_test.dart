@@ -65,6 +65,7 @@ void main() {
       await controller.leave();
       await waitUntil(() => router.commands.any((c) => c['type'] == 'close'));
 
+      expect(controller.isMuted.value, isFalse);
       expect(controller.voiceSession, isNull);
       expect(controller.failure.value, isNull);
       expect(controller.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
@@ -124,6 +125,40 @@ void main() {
         expect(router.voiceStartedIds, ['s1']);
       },
     );
+
+    test('muting a call that is left while it starts does not mute the next one', () async {
+      final chat = await agents.chat();
+      final controller = VoiceController.attached(openSession: () async => chat);
+      addTearDown(controller.dispose);
+
+      final gate = router.startVoiceGate = Completer<void>();
+      final starting = controller.start();
+      await waitUntil(() => router.arrived.contains('POST /v1/agents/sessions/s1/voice'));
+      await controller.setMuted(true);
+      final leaving = controller.leave();
+      gate.complete();
+      router.startVoiceGate = null;
+      await Future.wait([starting, leaving]);
+
+      await controller.start();
+      expect(controller.voiceSession, isNotNull);
+      expect(controller.isMuted.value, isFalse);
+    });
+
+    test('leaving a call that did not open forgets its failure and its mute', () async {
+      router.failCreate = true;
+      final controller = VoiceController.standalone(agents: agents);
+      addTearDown(controller.dispose);
+      await controller.start();
+      await controller.setMuted(true);
+      await controller.leave();
+      expect(controller.failure.value, isNull);
+
+      router.failCreate = false;
+      await controller.start();
+      expect(controller.voiceSession, isNotNull);
+      expect(controller.isMuted.value, isFalse);
+    });
 
     test('leaving after voice stopped on another device does not stop voice again', () async {
       final chat = await agents.chat();
@@ -333,6 +368,43 @@ void main() {
       },
     );
 
+    test("a tool's question the agent asks on the call is asked aloud until it is answered, and a "
+        "connector's is not", () async {
+      final chat = await agents.chat(
+        tools: [
+          AgentTool(
+            name: 'add_reminder',
+            description: 'Add a reminder',
+            approval: const ToolApproval('Add this reminder?'),
+            run: (_) => 'added',
+          ),
+        ],
+      );
+      addTearDown(chat.close);
+      final controller = VoiceController.attached(openSession: () async => chat);
+      addTearDown(controller.dispose);
+      await controller.start();
+
+      Map<String, Object?> call(String id, String tool, String type, String status) => {
+        'type': 'tool_call.$type',
+        'turn_id': 't1',
+        'tool_call_id': id,
+        'tool': tool,
+        'status': status,
+        'progress': status == 'waiting' ? 'Add this reminder?' : '',
+      };
+      router.latestSocket
+        ..send({'type': 'responding', 'turn_id': 't1'})
+        ..send(call('c1', 'add_reminder', 'started', 'waiting'))
+        ..send(call('c2', 'create_issue', 'started', 'waiting'));
+      await waitUntil(() => controller.toolCalls.value.length == 2);
+      expect(controller.toolCalls.value.map((call) => call.isAskedAloud), [true, false]);
+
+      router.latestSocket.send(call('c1', 'add_reminder', 'progress', 'in_progress'));
+      await waitUntil(() => controller.toolCalls.value.first.status == AIToolCallStatus.running);
+      expect(controller.toolCalls.value.first.isAskedAloud, isFalse);
+    });
+
     test(
       'VoiceController.preview updates state and approvals interactively with zero network I/O',
       () async {
@@ -378,9 +450,14 @@ void main() {
 
         await initial.setSpeakerEnabled(false);
 
-        // leave() resets to idle and clears joined/camera/caption state.
+        expect(initial.isMuted.value, isTrue);
+        expect(initial.callStartedAt.value, isNotNull);
+
+        // leave() resets to idle and clears joined/muted/camera/caption state.
         await initial.leave();
         expect(initial.isJoined.value, isFalse);
+        expect(initial.callStartedAt.value, isNull);
+        expect(initial.isMuted.value, isFalse);
         expect(initial.isCameraEnabled.value, isFalse);
         expect(initial.caption.value, isNull);
         expect(initial.presence.value.agentState, VoiceAgentState.idle);
