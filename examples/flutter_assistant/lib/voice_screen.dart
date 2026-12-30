@@ -10,6 +10,7 @@ import 'agent_chat.dart';
 import 'brand_theme.dart';
 import 'permissions.dart';
 import 'smooth_size.dart';
+import 'voice_transport.dart';
 
 /// Talking to Juno, full screen, in the conversation that was open.
 ///
@@ -138,6 +139,8 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
     // A call without its notification works all the same.
     await Permissions.allOf([Permission.notification]);
     if (!mounted) return;
+    // Before each call, so that a choice made in Settings holds for the next one without a restart.
+    VoiceTransport.chosen.value.register();
     await _voice.start();
   }
 
