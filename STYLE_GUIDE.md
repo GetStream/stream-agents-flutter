@@ -475,8 +475,8 @@ third-party packages each area may import (`tool/check_boundaries.dart`):
 - A third-party package listed in the check may be imported only by its area.
 
 In the two renderers, the check covers which area imports `a2ui_core`, `json_schema_builder`, and
-`fl_chart`, keeps `chart` apart from the rest of its package, and lets their tests import only public
-libraries.
+`fl_chart`, keeps `chart` apart from the rest of its package, and rejects imports from the `lib/src/`
+of `stream_agents_ui` and `stream_agents_core`, in tests and examples too.
 
 The areas are described in [`DEVELOPMENT.md`](DEVELOPMENT.md#package-areas). A new area, or a
 third-party package only one area should use, is added to the check in the same PR.
