@@ -27,6 +27,7 @@ class Example extends StatefulWidget {
 
 class _ExampleState extends State<Example> {
   late final _agents = StreamAgents(
+    apiKey: const String.fromEnvironment('STREAM_API_KEY', defaultValue: 'your_api_key'),
     user: const StreamUser(id: 'demo-caller'),
     token: () async => const String.fromEnvironment('STREAM_TOKEN'),
   );
@@ -39,7 +40,18 @@ class _ExampleState extends State<Example> {
           .push<void>(
             MaterialPageRoute(
               builder: (route) => Scaffold(
-                body: VoiceView(voice: _session.voice, onHangUp: () => Navigator.pop(route)),
+                body: Stack(
+                  children: [
+                    VoiceView(voice: _session.voice, onHangUp: () => Navigator.pop(route)),
+                    // While no call is on, there is no button to hang up.
+                    VoiceBuilder(
+                      controller: _session.voice,
+                      builder: (context, call, _) => call.isStarting || call.isJoined
+                          ? const SizedBox.shrink()
+                          : const SafeArea(child: CloseButton()),
+                    ),
+                  ],
+                ),
               ),
             ),
           )

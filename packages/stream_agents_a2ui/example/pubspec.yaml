@@ -20,7 +20,11 @@ dependencies:
   stream_agents_a2ui: any
   # The generative UI host the gallery shows surfaces in, and the Stream theme.
   stream_agents_ui: ^0.9.0
-  stream_core_flutter: ^0.5.4
+  stream_core_flutter:
+    git:
+      url: https://github.com/GetStream/stream-core-flutter.git
+      ref: 342a7908666f8ff34aaadbea0cbfa9e4b122b505
+      path: packages/stream_core_flutter
 
 flutter:
   uses-material-design: true
