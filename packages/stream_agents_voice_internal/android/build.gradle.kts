@@ -25,19 +25,11 @@ plugins {
     id("com.android.library")
 }
 
-// Said here, since otherwise two end the build in an error that names neither, and with none it is
-// only a call that says so.
+// Said here, since otherwise two end the build in an error that names neither.
 val webRtcPlugins =
     listOf("stream_webrtc_flutter", "stream_webrtc_flutter_audio_only").filter {
         rootProject.findProject(":$it") != null
     }
-if (webRtcPlugins.isEmpty()) {
-    throw GradleException(
-        "The voice calls of stream_agents_voice need a WebRTC plugin, and this app has none. Add " +
-            "stream_webrtc_flutter_audio_only to its pubspec.yaml, or stream_video_flutter 2, " +
-            "which brings its own.",
-    )
-}
 if (webRtcPlugins.size > 1) {
     throw GradleException(
         "This app has two WebRTC plugins, and only one can be in an app. Remove " +

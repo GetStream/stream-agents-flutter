@@ -248,8 +248,8 @@ final class VoiceSession {
   ///
   /// It joins with the agents' key, user and token. A join that fails with an exception reports it
   /// in [failure] rather than throwing it. With no user set, or with no key, it joins nothing and
-  /// that is a [ConfigurationException]. So is an app without a WebRTC plugin. Signing out, another
-  /// user or [StreamAgents.disconnect] leaves the call.
+  /// that is a [ConfigurationException]. So is an app in which calls cannot be made, as one without
+  /// a WebRTC plugin. Signing out, another user or [StreamAgents.disconnect] leaves the call.
   ///
   /// A user is on one call at a time: joining leaves the call this device is on with another agent,
   /// whose [failure] then says so. A call this device is on already is not joined twice, which

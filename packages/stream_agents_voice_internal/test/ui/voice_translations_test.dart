@@ -2,9 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
-import 'package:stream_agents_voice/src/rtc/rtc.dart';
-import 'package:stream_agents_voice/src/state/state.dart';
-import 'package:stream_agents_voice/src/ui/ui.dart';
+import 'package:stream_agents_voice_internal/src/rtc/rtc.dart';
+import 'package:stream_agents_voice_internal/src/state/state.dart';
+import 'package:stream_agents_voice_internal/src/ui/ui.dart';
 
 // Every text as «its name», so a text shown that has no « was not translated.
 class _MarkedVoice implements VoiceTranslations {

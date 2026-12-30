@@ -13,6 +13,7 @@ workspace:
   - packages/stream_agents_core
   - packages/stream_agents_ui
   - packages/stream_agents_voice
+  - packages/stream_agents_voice_internal
   - packages/stream_agents_a2ui
   - packages/stream_agents_a2ui/example
   - packages/stream_agents_openui

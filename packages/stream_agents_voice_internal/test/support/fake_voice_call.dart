@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/internal.dart' show LiveValueController;
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_agents_voice/src/rtc/call/voice_call_joining.dart';
+import 'package:stream_agents_voice_internal/src/rtc/call/voice_call_joining.dart';
 
 /// What makes an app's calls until the test ends, in place of an engine with audio.
 final class FakeVoiceEngine {

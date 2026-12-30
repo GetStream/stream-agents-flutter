@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
-import 'package:stream_agents_voice/src/rtc/rtc.dart';
-import 'package:stream_agents_voice/src/state/state.dart';
+import 'package:stream_agents_voice_internal/src/rtc/rtc.dart';
+import 'package:stream_agents_voice_internal/src/state/state.dart';
 
 /// Immutable point-in-time snapshot of an [VoiceController].
 @immutable

@@ -1,6 +1,6 @@
 import Flutter
 
-/// What voice calls need of iOS beside WebRTC: the camera, and its preview.
+/// What voice calls need of iOS beside the call's audio: the camera, and its preview.
 public final class StreamAgentsVoicePlugin: NSObject, FlutterPlugin {
     private let camera: CallCamera
     private let channel: FlutterMethodChannel

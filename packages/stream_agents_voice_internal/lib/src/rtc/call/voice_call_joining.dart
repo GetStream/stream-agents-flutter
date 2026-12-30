@@ -3,7 +3,6 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 
 import '../voice_call_session.dart';
 import 'call_host.dart';
-import 'make_sfu_call.dart';
 
 /// Somebody on a call, as its media server sees them.
 @immutable
@@ -97,9 +96,7 @@ typedef VoiceCallMake =
 abstract final class VoiceCallBuilder {
   /// What the next call is made with, or null when no engine is registered. Setting it replaces
   /// the one registered.
-  // The WebRTC calls of this package from the start, in place of a registration when the app
-  // starts, which the package has no hook for yet.
-  static VoiceCallMake? make = makeSfuCall;
+  static VoiceCallMake? make;
 
   /// Registers [make] unless an engine is registered already.
   static void registerIfNeeded(VoiceCallMake make) => VoiceCallBuilder.make ??= make;

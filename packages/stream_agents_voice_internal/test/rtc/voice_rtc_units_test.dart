@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_agents_voice/src/rtc/call_phase.dart';
-import 'package:stream_agents_voice/src/rtc/voice_agent_state.dart';
-import 'package:stream_agents_voice/src/rtc/voice_captions.dart';
-import 'package:stream_agents_voice/src/rtc/voice_presence.dart';
-import 'package:stream_agents_voice/src/rtc/voice_speaker.dart';
+import 'package:stream_agents_voice_internal/src/rtc/call_phase.dart';
+import 'package:stream_agents_voice_internal/src/rtc/voice_agent_state.dart';
+import 'package:stream_agents_voice_internal/src/rtc/voice_captions.dart';
+import 'package:stream_agents_voice_internal/src/rtc/voice_presence.dart';
+import 'package:stream_agents_voice_internal/src/rtc/voice_speaker.dart';
 
 Turn _agentTurn(String id, String text) =>
     Turn(id: id, speaker: Speaker.agent, text: text, at: DateTime(2026));

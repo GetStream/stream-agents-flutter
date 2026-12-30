@@ -1,0 +1,45 @@
+name: stream_agents_voice_internal
+description: >-
+  What the voice packages of Stream Agents share: the call's session, controller and views, the
+  camera, and what a call engine implements. Apps add stream_agents_voice instead.
+repository: https://github.com/GetStream/stream-agents-flutter/tree/main/packages/stream_agents_voice_internal
+resolution: workspace
+# Not released yet, and its version is not decided.
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.6.0
+  meta: ^1.16.0
+  stream_agents_core: ^0.9.0
+  stream_agents_ui: ^0.9.0
+  # The annotations the voice themes' copyWith, merge and lerp are generated from.
+  theme_extensions_builder_annotation: ^7.1.0
+
+dev_dependencies:
+  build_runner: ^2.15.0
+  crypto: ^3.0.6
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  # 1.31 is the one that resolves beside Flutter 3.44's flutter_test, which pins test_api.
+  test: ^1.31.0
+  theme_extensions_builder: ^7.3.0
+
+flutter:
+  uses-material-design: true
+  plugin:
+    platforms:
+      android:
+        package: io.getstream.agents.voice
+        pluginClass: StreamAgentsVoicePlugin
+      ios:
+        pluginClass: StreamAgentsVoicePlugin
+  shaders:
+    - shaders/voice_glow.frag
+    - shaders/voice_wave.frag

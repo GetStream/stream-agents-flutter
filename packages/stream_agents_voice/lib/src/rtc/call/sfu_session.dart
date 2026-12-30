@@ -5,9 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
 import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_voice_internal/engine.dart';
 import 'package:stream_webrtc_interface/stream_webrtc_interface.dart';
 
-import 'call_coordinator.dart';
 import 'call_media.dart';
 import 'proto/event/events.pb.dart' as sfu_events;
 import 'proto/models/models.pb.dart' as sfu_models;

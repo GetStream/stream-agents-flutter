@@ -1549,7 +1549,8 @@ final class AgentSessionController extends ChangeNotifier {
   }
 }
 
-/// Internal lifecycle and preview hooks for sibling packages such as `stream_agents_voice`.
+/// Internal lifecycle and preview hooks for sibling packages such as
+/// `stream_agents_voice_internal`.
 @internal
 extension AgentSessionControllerInternal on AgentSessionController {
   /// Whether this session controller was created via [AgentSessionController.preview].

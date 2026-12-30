@@ -1,7 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_voice/stream_agents_voice.dart';
+import 'package:stream_agents_voice_internal/stream_agents_voice_internal.dart';
 
 const _red = Color(0xFFFF0000);
 const _green = Color(0xFF00FF00);

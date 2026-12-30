@@ -1,11 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_voice_internal/engine.dart';
 import 'package:stream_webrtc_interface/stream_webrtc_interface.dart';
 
-import 'call_host.dart';
 import 'engine.dart';
 import 'sfu_call.dart';
-import 'voice_call_joining.dart';
 
 /// A call of `type:id` over WebRTC that is not joined yet. Throws a [ConfigurationException] in an
 /// app without a WebRTC plugin.

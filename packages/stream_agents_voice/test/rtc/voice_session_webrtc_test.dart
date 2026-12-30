@@ -6,20 +6,22 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_voice/src/rtc/call/stream_agents_voice_webrtc.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
+import 'package:stream_agents_voice_internal/engine.dart' show VoiceCallBuilder;
 import 'package:stream_webrtc_interface/stream_webrtc_interface.dart' show WebRtcEngine;
 
-import '../support/fake_call_server.dart';
-import '../support/fake_router.dart';
+import '../../../stream_agents_voice_internal/test/support/fake_router.dart';
+import '../support/fake_sfu_server.dart';
 import '../support/fake_webrtc.dart';
 
 /// Runs [body] with a voice session whose call is joined over WebRTC, on a call server of its own.
 Future<void> _withCall(
-  Future<void> Function(VoiceSession voice, FakeCallServer server, StreamAgents agents) body,
+  Future<void> Function(VoiceSession voice, FakeSfuServer server, StreamAgents agents) body,
 ) async {
   final router = await VoiceTestRouter.start()
     ..sessionOverride = voiceSessionJson();
-  final server = await FakeCallServer.start();
+  final server = await FakeSfuServer.start();
   final agents = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'stream-key')
     ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
   agents.backend
@@ -40,6 +42,12 @@ void main() {
   HttpOverrides.global = null;
 
   group('A voice session over WebRTC', () {
+    // What Flutter does when an app with this package starts, which a test run does not.
+    setUp(() {
+      StreamAgentsVoiceWebRtc.registerWith();
+      addTearDown(() => VoiceCallBuilder.make = null);
+    });
+
     test('joins the call of its session with the microphone on, and leaves it', () async {
       final webRtc = FakeWebRtcEngine.register();
       await _withCall((voice, server, agents) async {

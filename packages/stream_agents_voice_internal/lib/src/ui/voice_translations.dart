@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:stream_agents_ui/internal.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
-import 'package:stream_agents_voice/src/rtc/rtc.dart';
+import 'package:stream_agents_voice_internal/src/rtc/rtc.dart';
 
 /// The texts the voice views draw or read out that the agent didn't write.
 ///

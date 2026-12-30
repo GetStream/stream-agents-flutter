@@ -6,7 +6,7 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodChannel
 import io.getstream.agents.voice.camera.CameraChannel
 
-/** What voice calls need of Android beside WebRTC. */
+/** What voice calls need of Android beside the call's audio. */
 class StreamAgentsVoicePlugin : FlutterPlugin, ActivityAware {
     private var camera: CameraChannel? = null
     private var callService: MethodChannel? = null

@@ -8,9 +8,9 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_voice/src/rtc/call/voice_call_joining.dart';
-import 'package:stream_agents_voice/src/rtc/camera/call_camera.dart';
-import 'package:stream_agents_voice/stream_agents_voice.dart';
+import 'package:stream_agents_voice_internal/src/rtc/call/voice_call_joining.dart';
+import 'package:stream_agents_voice_internal/src/rtc/camera/call_camera.dart';
+import 'package:stream_agents_voice_internal/stream_agents_voice_internal.dart';
 
 import '../support/fake_camera.dart';
 import '../support/fake_router.dart';

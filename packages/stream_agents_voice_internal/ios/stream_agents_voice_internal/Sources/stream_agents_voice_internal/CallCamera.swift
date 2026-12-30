@@ -4,7 +4,7 @@ import ImageIO
 import UIKit
 
 /// This device's camera beside a call, for the agent to look through: an `AVCaptureSession` with a
-/// video data output, outside WebRTC.
+/// video data output, outside the call.
 ///
 /// While it runs, a frame is kept every so often: upright, scaled down and encoded as a JPEG. Each
 /// one kept is told as `picture`, and handed over when the agent asks. It goes off by itself when

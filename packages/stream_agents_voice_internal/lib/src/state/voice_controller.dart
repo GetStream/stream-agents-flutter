@@ -7,11 +7,11 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_ui/internal.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
-import 'package:stream_agents_voice/src/rtc/rtc.dart';
+import 'package:stream_agents_voice_internal/src/rtc/rtc.dart';
 
 final _sessionVoiceControllers = Expando<VoiceController>('AgentSessionController.voice');
 
-/// Adds WebRTC voice and camera handoff to [AgentSessionController].
+/// Adds voice and camera handoff to [AgentSessionController].
 extension AgentSessionVoice on AgentSessionController {
   /// First-class voice controller attached to this session for seamless chat-to-voice handoff.
   ///

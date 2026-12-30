@@ -2,8 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
-import 'package:stream_agents_voice/src/rtc/rtc.dart';
-import 'package:stream_agents_voice/src/state/state.dart';
+import 'package:stream_agents_voice_internal/src/rtc/rtc.dart';
+import 'package:stream_agents_voice_internal/src/state/state.dart';
 
 import 'voice_captions.dart';
 import 'voice_view.dart';

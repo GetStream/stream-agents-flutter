@@ -7,7 +7,7 @@ import 'dart:ui';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
-import 'package:stream_agents_voice/src/rtc/rtc.dart';
+import 'package:stream_agents_voice_internal/src/rtc/rtc.dart';
 
 /// Maximum number of palette colors accepted by the voice shaders.
 @internal
@@ -157,7 +157,7 @@ double? voiceAudioLevel(double? level) =>
 /// Resolves the shader asset key for [shader] across app packages and package-local tests.
 @internal
 String voiceShaderAssetKey(String shader, Iterable<String> assets) {
-  final packaged = 'packages/stream_agents_voice/shaders/$shader.frag';
+  final packaged = 'packages/stream_agents_voice_internal/shaders/$shader.frag';
   final local = 'shaders/$shader.frag';
   return !assets.contains(packaged) && assets.contains(local) ? local : packaged;
 }
