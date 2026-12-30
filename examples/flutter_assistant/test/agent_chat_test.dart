@@ -14,28 +14,6 @@ import 'support/fake_router.dart';
 import 'support/fake_sessions.dart';
 
 void main() {
-  group('AgentChat.reasoningEffortOf', () {
-    test('is high for Think harder', () {
-      final option = ChatOption(id: AgentChat.thinkHarder, text: 'Think harder');
-
-      expect(AgentChat.reasoningEffortOf(option), 'high');
-    });
-
-    test('is none for another option or for none', () {
-      final option = ChatOption(id: 'other', text: 'Other');
-
-      expect(AgentChat.reasoningEffortOf(option), isNull);
-      expect(AgentChat.reasoningEffortOf(null), isNull);
-    });
-
-    test('requestOptionsFor maps Think harder to reasoningEffort high', () {
-      final option = ChatOption(id: AgentChat.thinkHarder, text: 'Think harder');
-      final request = AIRequestContext(text: 'Plan a trip', chatOption: option);
-
-      expect(AgentChat.requestOptionsFor(request).reasoningEffort, 'high');
-    });
-  });
-
   group('AgentChat', () {
     late FakeSessions sessions;
 
@@ -50,16 +28,6 @@ void main() {
       });
       return chat;
     }
-
-    test('forwards Think harder reasoning effort through AgentSessionController', () async {
-      final thinkHarder = ChatOption(id: AgentChat.thinkHarder, text: 'Think harder');
-      final chat = closing(AgentChat(null, agents: sessions.agents));
-
-      await chat.controller.createResponse('Plan a weekend in Ohrid', chatOption: thinkHarder);
-
-      expect(sessions.askedBodies.single['text'], 'Plan a weekend in Ohrid');
-      expect(sessions.askedBodies.single['reasoning_effort'], 'high');
-    });
 
     test('a new conversation opens its session as its first message is written', () async {
       final chat = closing(AgentChat(null, agents: sessions.agents));

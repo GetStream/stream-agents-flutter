@@ -43,9 +43,9 @@ class AgentChat {
       composer: composer,
       onSignIn: onSignIn ?? _signIn,
       // Called as a question is posted.
-      requestBuilder: (request) {
+      requestBuilder: (_) {
         _posted = true;
-        return requestOptionsFor(request);
+        return const AgentRequestOptions();
       },
     );
     controller.addListener(_onControllerChanged);
@@ -95,16 +95,6 @@ class AgentChat {
     _used = true;
     if (_sessionId == null) _onSessionStarted?.call(id);
   }
-
-  /// The composer option that asks for more reasoning.
-  static const thinkHarder = 'think_harder';
-
-  /// The reasoning effort to ask with for the composer option the person picked, or null.
-  static String? reasoningEffortOf(ChatOption? option) => option?.id == thinkHarder ? 'high' : null;
-
-  /// Per-request options forwarded to [AgentSessionController] from the composer's selected option.
-  static AgentRequestOptions requestOptionsFor(AIRequestContext request) =>
-      AgentRequestOptions(reasoningEffort: reasoningEffortOf(request.chatOption));
 
   static Future<bool> _signIn(String url) => SignIn.open(Uri.parse(url));
 

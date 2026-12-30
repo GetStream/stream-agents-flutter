@@ -73,13 +73,13 @@ const List<String> previewSuggestionChips = [
 const List<ChatOption> previewChatOptions = [
   ChatOption(
     id: 'think_harder',
-    text: 'Think harder',
+    title: 'Think harder',
     description: 'Spend extra reasoning tokens before replying',
     icon: Icons.psychology_outlined,
   ),
   ChatOption(
     id: 'web_search',
-    text: 'Search web',
+    title: 'Search web',
     description: 'Cite live web results alongside internal docs',
     icon: Icons.public_rounded,
   ),
