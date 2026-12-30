@@ -7,6 +7,8 @@ testing tools to use. For repo-level testing conventions (fakes, golden tests,
 
 This document is adapted from Flutter's
 [Writing-Effective-Tests](https://github.com/flutter/flutter/blob/master/docs/contributing/testing/Writing-Effective-Tests.md).
+Portions Copyright 2014 The Flutter Authors, used under the BSD-3-Clause license in
+[`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
 
 Tests are a critical tool for stability and education. They fulfill three roles:
 
@@ -53,13 +55,15 @@ Describe the expected behavior, not the bug a change fixed: "a tool call shows o
 A reader scanning `flutter test`'s output should be able to tell what broke from
 the test name alone, without opening the file.
 
-## One behavior per test
+## One scenario per test
 
-A single test that exercises multiple behaviors turns a failure report into a
-mystery: is one thing broken, or many?
+<!-- agents-only -->
+
+A test covers one scenario, with as many checks as it needs. Split it when a failure would be hard to
+place: is one thing broken, or many?
 
 ```dart
-// BAD: this test exercises three behaviors.
+// BAD: this test goes through three scenarios.
 testWidgets('ToolApprovalCard', (tester) async {
   await _pumpCard(tester, const AIToolApproval(title: 'Share your location?'));
   expect(find.text('Share your location?'), findsOneWidget);
@@ -72,7 +76,7 @@ testWidgets('ToolApprovalCard', (tester) async {
 });
 ```
 
-Split into one behavior per test:
+Split into one scenario per test:
 
 ```dart
 // GOOD
@@ -95,9 +99,11 @@ testWidgets("ToolApprovalCard labels the allow button with the approval's own la
 });
 ```
 
-**What counts as "one behavior"?** Usually one action with one assertion. There are
-cases where multiple calls represent a single behavior (e.g. "when the socket
-drops and comes back, the reply goes on where it stopped"): use your judgment. A larger number of shorter tests beats a smaller number of longer ones.
+**What counts as one scenario?** One setup, and what follows from it. Several checks of the same
+outcome belong together, and so do the steps of one story, such as "when the socket drops and comes
+back, the reply goes on where it stopped".
+
+<!-- /agents-only -->
 
 ## Assert thrown errors with `throwsA`, never a bare `try`/`catch`
 

@@ -4,6 +4,9 @@ This style guide is adapted from the [Flutter repository's style guide](https://
 and shared with the other Stream Flutter SDKs. Where our conventions differ from Flutter's,
 the divergence is called out inline so readers understand the choice was deliberate.
 
+Portions Copyright 2014 The Flutter Authors, used under the BSD-3-Clause license in
+[`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
+
 Text between `<!-- agents-only -->` and `<!-- /agents-only -->` applies to this repo only.
 Everything else comes from the style guides of
 [stream-core-flutter](https://github.com/GetStream/stream-core-flutter/blob/main/STYLE_GUIDE.md) and
@@ -19,9 +22,9 @@ guide is not meant to constrain consumers.
 <!-- agents-only -->
 
 Optimize for readability. Keep `stream_agents_core` pure Dart and free of UI concepts. Use
-relative imports inside `lib/src/`. Every visible component ships with a theme, a widget
-test, a golden test, and a Widgetbook use-case. Take every UI text from the translations.
-Update the affected package's `CHANGELOG.md` in the same PR.
+relative imports inside an area and `package:` imports between areas. Every visible component
+ships with a theme, a widget test, and a Widgetbook use-case. Take every UI text from the
+translations. Update the affected package's `CHANGELOG.md` in the same PR.
 
 <!-- /agents-only -->
 
@@ -38,6 +41,14 @@ anything covered by neither, follow [Effective Dart](https://dart.dev/effective-
 
 The two renderer packages, their conformance suites, and the apps under `examples/` still have lint
 lists of their own, so what this guide says about a lint may not hold there yet.
+
+<!-- agents-only -->
+
+Where a rule depends on the tooling, such as the line width or the form of an import, this guide
+says what the tooling enforces today. A PR that changes the tooling updates the guide too, the
+[Summary](#summary) and the [Quick rules](#quick-rules) included.
+
+<!-- /agents-only -->
 
 The code predates this guide and doesn't follow all of it yet. New and changed code
 follows the guide; don't reformat or restyle unrelated code in the same PR.
@@ -85,10 +96,17 @@ document; the section link is provided.
 
 **Code**
 
-- Line width: **120 characters**. Comments and docs follow the same limit. →
-  [Formatting](#formatting)
-- Single quotes, **relative imports inside `lib/src/`**, trailing commas preserved, `const`
-  wherever possible, `final` for locals that aren't reassigned.
+<!-- agents-only -->
+
+- Line width: **100 characters**, and 120 in the two renderer packages and their conformance suites.
+  Comments and docs follow the same limit. → [Formatting](#formatting)
+- **Relative imports inside an area, `package:` imports between areas**, and `package:` everywhere in
+  the two renderer packages. →
+  [Import conventions inside the package](#import-conventions-inside-the-package)
+- Single quotes, `const` wherever possible, `final` for locals that aren't reassigned.
+
+<!-- /agents-only -->
+
 - Prefer named parameters for booleans (`avoid_positional_boolean_parameters`).
 - File names are `snake_case.dart` (`file_names`). Imports follow the standard order:
   `dart:` → `package:` → relative, with one blank line between groups
@@ -104,8 +122,8 @@ document; the section link is provided.
 
 <!-- agents-only -->
 
-- Every new visible component ships with a widget, a generated theme, a widget test, a
-  golden test, and a Widgetbook use-case. → [Component structure](#component-structure)
+- Every new visible component ships with a widget, a generated theme, a widget test, and a
+  Widgetbook use-case. → [Component structure](#component-structure)
 - Every text a view draws or reads out that the agent didn't write comes from the
   translations. → [Translations](#translations)
 
@@ -152,6 +170,9 @@ share. That file is a copy of the one in stream-core-flutter: change it there, n
 
 <!-- agents-only -->
 
+Until 1.0, a breaking change may still ship in a minor release. →
+[Avoid abandonware](#avoid-abandonware)
+
 `AgentsException` is `sealed` although new cases are still added to it. This is a known
 exception to the shared guide, to be revisited before the first major release.
 
@@ -179,6 +200,12 @@ test passes.
 When you implement a new component or feature, write tests for it (widget tests and
 golden tests for visible components). If something isn't tested, it is very likely to
 regress or get "optimized away" during a refactor.
+
+<!-- agents-only -->
+
+Golden tests wait for the [golden setup](#golden-tests).
+
+<!-- /agents-only -->
 
 Don't submit code with the promise to "write tests later".
 
@@ -358,6 +385,15 @@ If a component is being deprecated, follow the deprecation policy: annotate with
 `@Deprecated('Use X instead.')`, add a `CHANGELOG.md` entry, keep the deprecated API for at least one
 minor release, and remove it only in a major one.
 
+<!-- agents-only -->
+
+Until 1.0, a breaking change may ship in a minor release: a deliberate exception to the policy above
+and to [`style_guides/API_DESIGN.md`](style_guides/API_DESIGN.md#when-a-break-is-unavoidable). Mark
+the PR title with `!`, list the change under `💥 Breaking` in the `CHANGELOG.md`, and deprecate first
+where that is cheap.
+
+<!-- /agents-only -->
+
 ### Third-party code
 
 Third-party code must live in a `third_party/` subdirectory of the package with a
@@ -387,6 +423,7 @@ stream-agents-flutter/
 ├── STYLE_GUIDE.md            # This file
 ├── TESTING.md                # How to write effective tests
 ├── DEVELOPMENT.md            # Areas, setup, releasing, generated client
+├── THIRD_PARTY_NOTICES       # License of what the guides repeat from Flutter
 ├── style_guides/             # Copies of the guides shared in stream-core-flutter
 ├── packages/
 │   ├── stream_agents_core/
@@ -438,7 +475,8 @@ third-party packages each area may import (`tool/check_boundaries.dart`):
 - A third-party package listed in the check may be imported only by its area.
 
 In the two renderers, the check covers which area imports `a2ui_core`, `json_schema_builder`, and
-`fl_chart`, and keeps `chart` apart from the rest of its package.
+`fl_chart`, keeps `chart` apart from the rest of its package, and lets their tests import only public
+libraries.
 
 The areas are described in [`DEVELOPMENT.md`](DEVELOPMENT.md#package-areas). A new area, or a
 third-party package only one area should use, is added to the check in the same PR.
@@ -467,7 +505,9 @@ adding one anywhere, consider what it costs an app that never uses the feature.
 components. A component every Stream product could use belongs there, and this repo wraps it.
 
 When making changes that touch both repos, temporarily switch the dependency to a local `path:`
-one, verify end-to-end, then switch back to the version published on pub.dev before merging.
+one and verify end-to-end. Before merging, switch to a version published on pub.dev, or to a pinned
+git `ref` when the change isn't released yet. Replace the `ref` with a published version before a
+release.
 
 <!-- /agents-only -->
 
@@ -589,17 +629,23 @@ Do not start sentences with "Note:" or "Note that". It adds nothing.
 If a class is typically obtained via some mechanism other than its constructor,
 mention that in the class documentation.
 
-Use `See also:` to link to related APIs:
+<!-- agents-only -->
+
+Link related APIs in the prose, where the reader needs them. This repo has no `See also:` lists:
 
 ```dart
+// BAD:
 /// See also:
 ///
-///  * [ComposerThemeData], which holds the colors and text styles.
 ///  * [AITheme.composerTheme], which sets them for the whole app.
+
+// GOOD:
+/// The colors and text styles of a [MessageComposer].
+///
+/// [AITheme.composerTheme] sets them for the whole app.
 ```
 
-Each `See also:` line ends with a period. Prefer "which…" over parenthetical
-descriptions.
+<!-- /agents-only -->
 
 ### Canonical terminology
 
@@ -802,31 +848,30 @@ annotation when the type is obvious from the initializer, but keep it when it is
 
 ### Import conventions inside the package
 
-Inside `packages/<pkg>/lib/src/`, use **relative imports**, across areas too. This is a
-deliberate divergence from Flutter's style guide, matching Dart's Effective Dart recommendation
-for package-internal code.
+<!-- agents-only -->
+
+Inside `packages/<pkg>/lib/src/`, use a **relative import** for a file of the same area, and a
+**`package:` import** of its `<area>.dart` for another area. `tool/check_boundaries.dart` fails on
+anything else in `stream_agents_ui` and `stream_agents_voice`. `stream_agents_core` has no areas, so
+its imports of its own files are all relative.
 
 ```dart
-// GOOD: package: for external and cross-package imports.
+// GOOD: package: for other packages, and for another area of this one.
 import 'package:flutter/material.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_agents_ui/src/chat/chat.dart';
 
-// GOOD: relative for in-package files. Another area is reached through its `<area>.dart`.
-import '../chat/chat.dart';
+// GOOD: relative for a file of the same area.
 import 'ai_translations.dart';
 ```
 
-Do not use `package:stream_agents_ui/...` inside that package's own `lib/`.
+The two renderer packages and their conformance suites use `package:` for their own files too, as
+their `always_use_package_imports` lint asks.
+
+<!-- /agents-only -->
 
 Directive order: `dart:` → `package:` → relative, with one blank line between groups
 (`directives_ordering`).
-
-<!-- agents-only -->
-
-> `tool/check_boundaries.dart` still requires `package:` imports between areas, and the two renderer
-> packages still lint for `package:` imports everywhere. Until that changes, those checks win.
-
-<!-- /agents-only -->
 
 ### Web conditional imports use `js_interop`, not `html`
 
@@ -1097,7 +1142,7 @@ Cancel every `StreamSubscription` in `dispose()`.
 ## Testing
 
 This section covers repo-level testing conventions. For guidance on **how to write
-good tests** — naming, factoring, one behavior per test — see
+good tests** — naming, factoring, what belongs in one test — see
 [`TESTING.md`](TESTING.md).
 
 ### Make each test entirely self-contained
@@ -1166,6 +1211,14 @@ Every new public widget has a widget test covering its main path and at least on
 
 ### Golden tests
 
+<!-- agents-only -->
+
+> This repo has no golden setup yet: the `alchemist` dependency, the test config, the `golden` tag, the
+> `.gitignore` entry, and the `update_goldens` workflow are missing. The rest of this section applies
+> once it lands. Until then, a visible component ships with its widget test and Widgetbook use-case.
+
+<!-- /agents-only -->
+
 Widget tests that verify pixel-level rendering use the `alchemist` package. Golden
 tests live in `_golden_test.dart` files next to the widget tests, and the generated
 images go under a `goldens/` folder beside them. The alchemist config in
@@ -1188,10 +1241,6 @@ carry host-specific font hinting and antialiasing that will fail CI on other mac
 
 The visuals drawn by a fragment shader (`VoiceGlow`, `VoiceWave`) need no golden: their output
 depends on the GPU. Goldens of animated components pin a settled frame.
-
-> The golden setup (the `alchemist` dependency, the test config, the `golden` tag, the `.gitignore`
-> entry, and the `update_goldens` workflow) is not in this repo yet. Until it lands, a PR that adds a visible component ships its
-> widget test and Widgetbook use-case, and says in its description that the golden is missing.
 
 <!-- /agents-only -->
 
@@ -1382,15 +1431,12 @@ melos run lint:all        # analyze + format check + package boundaries
 `melos run format` formats every tracked file with the settings of its own package. Do not invoke
 `dart format` on a single file with ad-hoc flags.
 
-Line length is **120 characters** for both code and comments. Trailing commas are preserved rather
-than automatically added, so include a trailing comma anywhere you want the formatter to break the
-argument list onto multiple lines.
-
 <!-- agents-only -->
 
-> The root `analysis_options.yaml` still sets a `page_width` of 100 and doesn't preserve trailing
-> commas; only the two renderer packages and their conformance suites format at 120. Until that changes, the formatter's result
-> wins.
+Line length is **100 characters** for both code and comments, as the root `analysis_options.yaml`
+sets it, and the formatter adds and removes trailing commas itself. The two renderer packages and
+their conformance suites format at 120 and preserve trailing commas: there, a trailing comma breaks
+the argument list onto multiple lines. `examples/flutter_demo` sets no width, so it formats at 80.
 
 <!-- /agents-only -->
 
@@ -1437,7 +1483,12 @@ This keeps a private helper visually close to the code that uses it.
 
 ### Use braces for long function bodies
 
-Use a block (with braces) when a body would wrap onto more than one line.
+<!-- agents-only -->
+
+Use a block (with braces) when a body needs more than one statement. A single expression can stay an
+`=>` body, however `dart format` wraps it.
+
+<!-- /agents-only -->
 
 ### Prefer `+=` over `++`
 
@@ -1474,7 +1525,8 @@ Each new visible component ships with:
   may set. See [Theme system](#theme-system). A component that belongs to an existing theme, such
   as a new button in the composer, adds a field there instead.
 - **Widget test**: `test/ui/<name>_test.dart`.
-- **Golden test**: `test/ui/<name>_golden_test.dart`. See [Golden tests](#golden-tests).
+- **Golden test**: `test/ui/<name>_golden_test.dart`, once the repo has the
+  [golden setup](#golden-tests).
 - **Widgetbook use-case**: in the fitting folder of `examples/widgetbook/lib/catalog/`,
   exercising every meaningful prop combination.
 - **Export**: a line in the area's `ui.dart`.
