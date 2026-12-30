@@ -13,30 +13,15 @@ import 'voice_screen.dart';
 
 /// One conversation: the messages, the composer floating over them, and the way into voice mode.
 ///
-/// Backed by [AgentSessionController] (via [AgentChat]), which opens a new session lazily on draft
-/// and deletes it if left unsent, attaches progressively to existing sessions so history renders
-/// while the socket connects, and hands off seamlessly into [VoiceScreen] via `controller.voice`.
+/// Backed by [AgentChat], whose `controller.voice` carries the conversation into [VoiceScreen].
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({
-    super.key,
-    required this.sessionId,
-    required this.onStarted,
-    required this.starters,
-    required this.writing,
-  });
+  const ChatScreen({super.key, required this.sessionId, required this.onStarted});
 
   /// The conversation to carry on, or null for a new one.
   final String? sessionId;
 
   /// Called with the session a new conversation became, once it is first written or talked to.
   final ValueChanged<String> onStarted;
-
-  /// Whether a new conversation's starters are open as a list, so the app bar can close them.
-  final ExpansibleController starters;
-
-  /// Whether the person is writing with no starter picked, which hides the starters, and so the
-  /// app bar's button that closes them.
-  final ValueNotifier<bool> writing;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -99,7 +84,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final _keyboardUp = ValueNotifier(false);
   // The window's own insets: the Scaffold takes the keyboard out of its body's MediaQuery.
   late FlutterView _view;
-  String? _pickedPrompt;
 
   late final _chat = AgentChat(
     widget.sessionId,
@@ -110,12 +94,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _chat.controller.addListener(_foldStartersOnceStarted);
-    widget.starters.addListener(_unpickOnClose);
     WidgetsBinding.instance.addObserver(this);
-    for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
-      listenable.addListener(_syncWriting);
-    }
   }
 
   @override
@@ -135,10 +114,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   // screen, and the starters in reach.
   bool get _isComposing => (_composerFocus.hasFocus && _keyboardUp.value) || _composer.hasContent;
 
-  void _syncWriting() => widget.writing.value = _pickedPrompt == null && _isComposing;
-
   void _pick(SuggestionCard card) {
-    _pickedPrompt = card.prompt;
     _composer.textEditingController.value = TextEditingValue(
       text: card.prompt,
       selection: TextSelection.collapsed(offset: card.prompt.length),
@@ -146,34 +122,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _composerFocus.requestFocus();
   }
 
-  // Closing the starters takes the picked prompt back out, with the focus it gave the composer,
-  // unless it was changed.
-  void _unpickOnClose() {
-    if (widget.starters.isExpanded) return;
-    if (_pickedPrompt case final prompt? when _composer.text == prompt) {
-      _composerFocus.unfocus();
-      _composer.text = '';
-    }
-    _pickedPrompt = null;
-    _syncWriting();
-  }
-
-  // The starters give way to the conversation, which the app bar's ✕ has no business closing.
-  void _foldStartersOnceStarted() {
-    final session = _chat.controller;
-    if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
-      widget.starters.collapse();
-    }
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
-      listenable.removeListener(_syncWriting);
-    }
-    _chat.controller.removeListener(_foldStartersOnceStarted);
-    widget.starters.removeListener(_unpickOnClose);
     _chat.dispose();
     _composer.dispose();
     _composerFocus.dispose();
@@ -192,46 +143,46 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
+  AgentsException? _failure(AgentSessionSnapshot snapshot) => switch (snapshot) {
+    AgentSessionSnapshot(status: ThinkingStatusError(:final cause?)) => cause,
+    AgentSessionSnapshot(connection: SessionConnectionFailed(:final cause?)) => cause,
+    _ => _chat.controller.session?.failure.value,
+  };
+
   String? _failureText(AgentSessionSnapshot snapshot, String? toolFailure) =>
-      switch (snapshot.error) {
+      switch (_failure(snapshot)) {
         final error? => userFacingErrorMessage(error, translations: AITranslations.of(context)),
         null => toolFailure,
       };
 
   // A conversation from the list whose session is not open yet, or could not be opened.
-  bool get _isOpeningExisting => widget.sessionId != null && _chat.controller.session == null;
+  bool get _isOpeningExisting =>
+      widget.sessionId != null && _chat.controller.connection.value is! SessionConnectionReady;
 
   VoidCallback? _retryAction(AgentSessionSnapshot snapshot) {
-    if (snapshot.status == AIConversationStatus.error && _chat.controller.canRetry) {
-      return () => unawaited(_chat.controller.retry());
+    if (snapshot.status case ThinkingStatusError(:final canRetry)) {
+      return canRetry ? () => unawaited(_chat.controller.retry()) : null;
     }
-    if (snapshot.error != null && _isOpeningExisting) {
-      return () => unawaited(_chat.controller.retryOpen());
-    }
+    if (_failure(snapshot) != null) return () => unawaited(_chat.controller.retry());
     return null;
   }
 
-  // A conversation from the list that could not open keeps its failure and Retry. A question
-  // asked in it that failed can be taken back, and the conversation is then opened again.
-  VoidCallback? _dismissAction(AgentSessionSnapshot snapshot) {
-    final controller = _chat.controller;
-    if (!controller.canClearError) return null;
-    if (!_isOpeningExisting) return controller.clearError;
-    if (snapshot.status != AIConversationStatus.error) return null;
-    return () {
-      controller.clearError();
-      unawaited(controller.retryOpen());
-    };
-  }
+  VoidCallback? _dismissAction(AgentSessionSnapshot snapshot) =>
+      snapshot.status is ThinkingStatusError ? _chat.controller.clearError : null;
 
   @override
   Widget build(BuildContext context) {
     return AgentSessionBuilder(
       controller: _chat.controller,
       builder: (context, snapshot, _) {
-        final activity = snapshot.activity;
+        final workingStatus = switch (snapshot.status) {
+          final ThinkingStatusThinking thinking
+              when thinking.label != null || thinking.skills.isNotEmpty =>
+            thinking,
+          _ => null,
+        };
         final showInitialLoader =
-            snapshot.isOpening &&
+            snapshot.connection is SessionConnectionConnecting &&
             snapshot.messages.isEmpty &&
             snapshot.pendingMessage == null &&
             _isOpeningExisting;
@@ -254,7 +205,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   listenable: Listenable.merge([_composerFocus, _keyboardUp, _composer]),
                   builder: (context, _) => SuggestionCardDeck(
                     cards: _starters,
-                    controller: widget.starters,
                     isComposing: _isComposing,
                     header: const DefaultSessionEmptyState(),
                     onSelect: _pick,
@@ -283,14 +233,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                               message.parts.any((part) => part.ui != null) && message.isGenerating,
                           child: defaultView,
                         ),
-                        footer:
-                            snapshot.status.isAnswering &&
-                                activity != null &&
-                                (activity.text != null || activity.skills.isNotEmpty)
+                        footer: workingStatus != null
                             ? AITypingIndicatorView(
                                 text:
-                                    activity.text ??
-                                    AITranslations.of(context).workingOn(activity.skills),
+                                    workingStatus.label ??
+                                    AITranslations.of(context).workingOn(workingStatus.skills),
                               )
                             : null,
                       ),

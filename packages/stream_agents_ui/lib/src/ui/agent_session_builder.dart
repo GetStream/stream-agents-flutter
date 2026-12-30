@@ -12,14 +12,16 @@ final class AgentSessionSnapshot {
   const AgentSessionSnapshot({
     required this.status,
     required this.messages,
-    required this.isOpening,
-    required this.isConnected,
-    required this.isReconnecting,
-    required this.canSend,
-    required this.activeSessionId,
-    required this.error,
+    this.connection = const SessionConnectionReady(),
+    @Deprecated('Use connection instead.') this.isOpening = false,
+    @Deprecated("Use the controller's session?.isConnected instead.") this.isConnected = false,
+    this.isReconnecting = false,
+    @Deprecated('No longer needed: a question waits for the session to open.') this.canSend = true,
+    @Deprecated("Use the controller's session?.id instead.") this.activeSessionId,
+    @Deprecated("Use status, connection or the controller's session?.failure instead.") this.error,
     required this.pendingApprovals,
     this.pendingMessage,
+    @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
     this.activity,
     this.hasOlderMessages = false,
     this.isLoadingOlderMessages = false,
@@ -34,14 +36,21 @@ final class AgentSessionSnapshot {
         status: controller.status.value,
         messages: controller.messages.value,
         pendingMessage: controller.pendingMessage.value,
+        // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         activity: controller.activity.value,
         hasOlderMessages: controller.hasOlderMessages.value,
         isLoadingOlderMessages: controller.isLoadingOlderMessages.value,
+        connection: controller.connection.value,
+        // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         isOpening: controller.isOpening.value,
+        // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         isConnected: controller.isConnected.value,
         isReconnecting: controller.isReconnecting.value,
+        // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         canSend: controller.canSend,
+        // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         activeSessionId: controller.activeSessionId.value,
+        // ignore: deprecated_member_use_from_same_package, filled while it is kept.
         error: controller.error.value,
         pendingApprovals: controller.pendingApprovals.value,
         isOffline: controller.isOffline.value,
@@ -49,8 +58,8 @@ final class AgentSessionSnapshot {
         toolCallStartTimes: controller.toolCallStartTimes.value,
       );
 
-  /// High-level conversation status (`ready`, `submitted`, `streaming`, `error`).
-  final AIConversationStatus status;
+  /// What the agent is doing about the latest question.
+  final ThinkingStatus status;
 
   /// Current conversation messages, oldest first.
   final List<AIMessage> messages;
@@ -59,6 +68,7 @@ final class AgentSessionSnapshot {
   final AIPendingMessage? pendingMessage;
 
   /// Live activity reported by the agent while answering a turn, or `null`.
+  @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
   final AIAgentActivity? activity;
 
   /// Whether older messages can be fetched via `loadOlderMessages`.
@@ -67,22 +77,30 @@ final class AgentSessionSnapshot {
   /// Whether older messages are currently being loaded.
   final bool isLoadingOlderMessages;
 
+  /// Where opening the session is ([AgentSessionController.connection]).
+  final SessionConnectionState connection;
+
   /// Whether the session or its channel history is currently opening.
+  @Deprecated('Use connection instead.')
   final bool isOpening;
 
   /// Whether the underlying session socket is connected.
+  @Deprecated("Use the controller's session?.isConnected instead.")
   final bool isConnected;
 
   /// Whether the session socket dropped and is reconnecting.
   final bool isReconnecting;
 
   /// Whether the user can currently send a message.
+  @Deprecated('No longer needed: a question waits for the session to open.')
   final bool canSend;
 
-  /// Active session identifier, or `null` for an unused lazy session.
+  /// The id of the session once it has opened.
+  @Deprecated("Use the controller's session?.id instead.")
   final String? activeSessionId;
 
   /// Current unified session error, or `null` when healthy.
+  @Deprecated("Use status, connection or the controller's session?.failure instead.")
   final AgentsException? error;
 
   /// Tool approval requests currently waiting for a decision on this session.
@@ -97,8 +115,8 @@ final class AgentSessionSnapshot {
   /// When those calls began ([AgentSessionController.toolCallStartTimes]).
   final Map<String, DateTime> toolCallStartTimes;
 
-  /// Whether the conversation currently contains at least one message.
-  bool get hasMessages => messages.isNotEmpty;
+  /// Whether the conversation shows a message or a [pendingMessage].
+  bool get hasMessages => messages.isNotEmpty || pendingMessage != null;
 
   @override
   bool operator ==(Object other) =>
@@ -107,14 +125,21 @@ final class AgentSessionSnapshot {
           other.status == status &&
           listEquals(other.messages, messages) &&
           other.pendingMessage == pendingMessage &&
+          // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.activity == activity &&
           other.hasOlderMessages == hasOlderMessages &&
           other.isLoadingOlderMessages == isLoadingOlderMessages &&
+          other.connection == connection &&
+          // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.isOpening == isOpening &&
+          // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.isConnected == isConnected &&
           other.isReconnecting == isReconnecting &&
+          // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.canSend == canSend &&
+          // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.activeSessionId == activeSessionId &&
+          // ignore: deprecated_member_use_from_same_package, compared while it is kept.
           other.error == error &&
           listEquals(other.pendingApprovals, pendingApprovals) &&
           other.isOffline == isOffline &&
@@ -126,14 +151,21 @@ final class AgentSessionSnapshot {
     status,
     Object.hashAll(messages),
     pendingMessage,
+    // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     activity,
     hasOlderMessages,
     isLoadingOlderMessages,
+    connection,
+    // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     isOpening,
+    // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     isConnected,
     isReconnecting,
+    // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     canSend,
+    // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     activeSessionId,
+    // ignore: deprecated_member_use_from_same_package, hashed while it is kept.
     error,
     Object.hashAll(pendingApprovals),
     isOffline,

@@ -242,6 +242,7 @@ final class AIPendingMessage {
 }
 
 /// High-level turn status of a conversation with an agent.
+@Deprecated('Use ThinkingStatus instead.')
 enum AIConversationStatus {
   /// Idle and ready for the next message.
   ready,
@@ -260,6 +261,7 @@ enum AIConversationStatus {
 }
 
 /// Coarse activity state reported by the agent while working on a reply.
+@Deprecated('Use AgentSessionController.status instead.')
 enum AIAgentActivityState {
   /// The model is thinking before emitting text.
   thinking,
@@ -272,9 +274,13 @@ enum AIAgentActivityState {
 }
 
 /// Live activity status reported by the agent while answering a turn.
+///
+/// A `ThinkingStatusThinking` carries the same label and skills.
+@Deprecated('Use AgentSessionController.status instead.')
 @immutable
 final class AIAgentActivity {
   /// Creates an [AIAgentActivity].
+  @Deprecated('Use AgentSessionController.status instead.')
   const AIAgentActivity({required this.state, this.text, this.skills = const []});
 
   /// High-level activity category.
