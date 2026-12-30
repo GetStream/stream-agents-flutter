@@ -185,7 +185,11 @@ final class Sessions {
       final resolveTimezone = _backend.defaultTimezone ?? deviceTimezone;
       try {
         timezone = await resolveTimezone();
-      } catch (_) {
+      } catch (error, stackTrace) {
+        _log.w(
+          () => 'the timezone could not be had, so none is sent (${described(error)})',
+          stackTrace: stackTrace,
+        );
         timezone = null;
       }
     }
@@ -218,7 +222,8 @@ final class Sessions {
         // Reporting why the socket did not open matters more than this.
         _log.w(
           () =>
-              'session ${session.id}: the router could not be told to stop it (${described(error)})',
+              'session ${session.id}: the router could not be told to stop it '
+              '(${described(error)})',
         );
       }
       rethrow;

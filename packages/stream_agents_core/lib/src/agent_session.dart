@@ -433,6 +433,9 @@ final class AgentSession {
     if (resumed && !reconnected) {
       return;
     }
+    if (resumed) {
+      _log.i(() => 'session $id: resumed, ${missedSome ? 'missing some events' : 'missing none'}');
+    }
     _apply(event);
     // Before the frames after it, which answer the question if it is asked.
     if (resumed && missedSome) {
@@ -528,6 +531,9 @@ final class AgentSession {
       await _recovery.pause(wait, _released.future);
       // None while the network is gone or the app is in the background, unless a call keeps it
       // running: the first after either is back is at once.
+      if (!_recovery.mayTry(onCall: _onCall)) {
+        _log.i(() => 'session $id: reconnect held until the network or the app is back');
+      }
       await _recovery.untilMayTry(() => _onCall, _released.future);
       if (!current()) return;
       final doubled = _retryWait * 2;
@@ -597,7 +603,10 @@ final class AgentSession {
       return false;
     }
     if (now.state == SessionState.ended) {
-      if (_phase == _Phase.reconnecting) _stopFollowing(null);
+      if (_phase == _Phase.reconnecting) {
+        _log.i(() => 'session $id: ended while its socket was away');
+        _stopFollowing(null);
+      }
       return false;
     }
     return true;
@@ -677,7 +686,13 @@ final class AgentSession {
     _awaiting = (requestId: requestId, at: DateTime.now(), again: null);
     // Asked on nobody's behalf, so nobody to throw to: if it fails, the reply stays as the
     // router left it, interrupted, which the transcript shows.
-    final asking = _askingAgain = sent.then((_) {}, onError: (Object _) {});
+    final asking = _askingAgain = sent.then(
+      (_) {},
+      onError: (Object error) => _log.w(
+        () =>
+            'session $id: the interrupted question could not be asked again (${described(error)})',
+      ),
+    );
     return asking.whenComplete(() => _askingAgain = null);
   }
 
@@ -1242,6 +1257,7 @@ final class AgentSession {
     // may own this one, and an observer must not answer it first.
     final tool = _tools[call.name];
     if (tool == null) {
+      _toolLog.d(() => 'session $id: no tool here is called ${call.name}, so it is not answered');
       return;
     }
     // Allowed from the conversation before its arguments were known: this is the call that
@@ -1401,6 +1417,7 @@ final class AgentSession {
       ..remove(result.toolCallId)
       ..[result.toolCallId] = result;
     if (_kept.length > _bufferedEvents) {
+      _toolLog.w(() => 'session $id: too many tool results unsettled, so the oldest is dropped');
       _kept.remove(_kept.keys.first);
     }
     // Sent with the others kept once the socket carries on.

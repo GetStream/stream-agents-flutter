@@ -3246,6 +3246,45 @@ void main() {
         });
       });
 
+      test('says when a reconnect missed events, and which tool nobody here answers', () async {
+        await _withRouter((router, agents) async {
+          final chat = await agents.chat();
+          chat.reconnection = _quickReconnect;
+          (await router.socket()).drop();
+          final socket = await router.socket(1);
+          socket
+            ..send('{"type":"resumed","cursor":"c9","complete":false}')
+            ..send('not a frame')
+            ..send('{"type":"tool_call","id":"c1","name":"elsewhere","arguments":"{}"}');
+          await _readPast(chat, socket);
+
+          expect(
+            messages(StreamLogPriority.info),
+            contains('session s1: resumed, missing some events'),
+          );
+          expect(
+            messages(StreamLogPriority.warning),
+            contains('skipped a frame that could not be read'),
+          );
+          expect(
+            messages(StreamLogPriority.debug),
+            contains('session s1: no tool here is called elsewhere, so it is not answered'),
+          );
+          await chat.detach();
+        });
+      });
+
+      test('warns when the timezone cannot be had', () async {
+        await _withRouter((router, agents) async {
+          agents.defaultTimezone = () async => throw StateError('no zone for ada');
+          await (await agents.chat()).detach();
+
+          expect(messages(StreamLogPriority.warning), [
+            'the timezone could not be had, so none is sent (StateError)',
+          ]);
+        });
+      });
+
       test('names a tool that throws, and nothing it was given or said', () async {
         await _withRouter((router, agents) async {
           final chat = await agents.chat(
