@@ -142,7 +142,7 @@ void main() {
     final (:router, :agents) = await startRouter();
     final live = liveEngine(agents.chat);
     await streamReply(router, live);
-    final written = live.state.session.value!.conversation.stream.first;
+    final written = live.state.session.value!.conversation.first;
     final leaving = Completer<void>();
 
     final closing = live.engine.close(() => leaving.future);

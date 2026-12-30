@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
+import 'package:stream_core/stream_core.dart' show MutableStateEmitter, StateEmitter;
 
 import 'agent_event.dart';
 import 'backend.dart';
@@ -12,7 +13,6 @@ import 'conversation.dart';
 import 'device_watch.dart';
 import 'equality.dart';
 import 'errors.dart';
-import 'live_value.dart';
 import 'models.dart';
 import 'recovery.dart';
 import 'sessions.dart';
@@ -73,7 +73,7 @@ const _routerRestarting = 1012;
 
 /// A live conversation, as state a UI can build from.
 ///
-/// The state is [LiveValue]s, such as [conversation], [isConnected] and [failure], so a widget
+/// The state is [StateEmitter]s, such as [conversation], [isConnected] and [failure], so a widget
 /// rebuilds from exactly what it shows. They change in one place, the read loop below, and
 /// nowhere else. Tool calls are answered in that loop too, so answering one never depends on
 /// anybody listening to anything.
@@ -89,7 +89,7 @@ final class AgentSession {
   }) : _session = session,
        _tools = {for (final tool in tools.reversed) tool.name: tool},
        // Seeded with whether the session was opened on its call, which `joined` then follows.
-       _conversation = LiveValueController(const Conversation().onCall(session.callId.isNotEmpty));
+       _conversation = MutableStateEmitter(const Conversation().onCall(session.callId.isNotEmpty));
 
   /// Where this conversation is held, and who is holding it.
   Backend get backend => _backend;
@@ -138,11 +138,13 @@ final class AgentSession {
   /// The change of tools under way, which the next one waits for ([_oneAtATime]).
   Future<void> _changingTools = Future.value();
 
-  final LiveValueController<Conversation> _conversation;
-  final _isConnected = LiveValueController(false);
-  final _failure = LiveValueController<AgentsException?>(null);
-  final _approvals = LiveValueController<List<ToolApprovalRequest>>(const []);
-  LiveValueController<List<TurnMessage>>? _turnMessages;
+  // Set with `tryEmit`: it is closed once the conversation stops being followed here, and an answer
+  // that arrives after that is dropped rather than thrown on.
+  final MutableStateEmitter<Conversation> _conversation;
+  final _isConnected = MutableStateEmitter(false);
+  final _failure = MutableStateEmitter<AgentsException?>(null);
+  final _approvals = MutableStateEmitter<List<ToolApprovalRequest>>(const []);
+  MutableStateEmitter<List<TurnMessage>>? _turnMessages;
   final Set<_Subscriber> _subscribers = {};
 
   /// The calls running here, by id, each with its cancellation, which the router cancelling
@@ -231,30 +233,30 @@ final class AgentSession {
   String get agent => session.agent;
 
   /// The transcript and what the agent is doing.
-  LiveValue<Conversation> get conversation => _conversation;
+  StateEmitter<Conversation> get conversation => _conversation;
 
   /// Whether the socket is carrying the conversation: false before [start], while a socket
   /// that dropped is opened again, when [failure] is still null, and once it stopped.
-  LiveValue<bool> get isConnected => _isConnected;
+  StateEmitter<bool> get isConnected => _isConnected;
 
   /// Why the socket stopped for good, or null. A conversation that ended normally has none,
   /// and nor does the socket while it is opened again.
-  LiveValue<AgentsException?> get failure => _failure;
+  StateEmitter<AgentsException?> get failure => _failure;
 
   /// Calls of tools that ask first, waiting for the person to answer with [decide], oldest
   /// first.
-  LiveValue<List<ToolApprovalRequest>> get approvals => _approvals;
+  StateEmitter<List<ToolApprovalRequest>> get approvals => _approvals;
 
   /// The conversation as [TurnMessage]s, updated whenever [conversation], [approvals] or
   /// [isConnected] changes.
-  LiveValue<List<TurnMessage>> get turnMessagesLive {
+  StateEmitter<List<TurnMessage>> get turnMessagesLive {
     final existing = _turnMessages;
     if (existing != null) return existing;
-    final controller = _turnMessages = LiveValueController<List<TurnMessage>>(
+    final controller = _turnMessages = MutableStateEmitter<List<TurnMessage>>(
       _computeTurnMessages(),
     );
     if (_stopped.isCompleted) {
-      controller.close();
+      unawaited(controller.close());
     }
     return controller;
   }
@@ -349,7 +351,7 @@ final class AgentSession {
   void _connected(Stream<AgentEvent> events, {required bool call, required bool reconnected}) {
     _phase = _Phase.connected;
     _dropped = null;
-    _isConnected.value = true;
+    _isConnected.tryEmit(true);
     _syncTurnMessages();
     _openedAt = _clock.elapsed;
     final socket = _socket;
@@ -460,8 +462,8 @@ final class AgentSession {
       return;
     }
     final conversation = _conversation.value;
-    _conversation.value = conversation.onCall(
-      conversation.onCallAnswering(now.callId, askedAfter: reports),
+    _conversation.tryEmit(
+      conversation.onCall(conversation.onCallAnswering(now.callId, askedAfter: reports)),
     );
   }
 
@@ -508,7 +510,7 @@ final class AgentSession {
   /// from the app's token provider that is not an [Exception] stops following the session.
   Future<void> _reconnect({required bool call}) async {
     _phase = _Phase.reconnecting;
-    _isConnected.value = false;
+    _isConnected.tryEmit(false);
     _syncTurnMessages();
     bool current() => _phase == _Phase.reconnecting;
     // A socket that stayed open a while was working, so this starts over from no failures, at
@@ -738,7 +740,7 @@ final class AgentSession {
       ),
     );
     _answered.add(call.id);
-    _approvals.value = [...waiting]..removeAt(index);
+    _approvals.tryEmit([...waiting]..removeAt(index));
     _syncTurnMessages();
     if (allowed) {
       _run(call, request._tool);
@@ -953,8 +955,8 @@ final class AgentSession {
   Session _took(Session answer, {required int askedAfter}) {
     _session = answer;
     final conversation = _conversation.value;
-    _conversation.value = conversation.onCall(
-      conversation.onCallAnswering(answer.callId, askedAfter: askedAfter),
+    _conversation.tryEmit(
+      conversation.onCall(conversation.onCallAnswering(answer.callId, askedAfter: askedAfter)),
     );
     return answer;
   }
@@ -1125,10 +1127,10 @@ final class AgentSession {
     if (trimmed.isEmpty) return () {};
     final asked = _conversation.value.said(trimmed);
     final id = asked.turns.last.id;
-    _conversation.value = asked;
+    _conversation.tryEmit(asked);
     _syncTurnMessages();
     return () {
-      _conversation.value = _conversation.value.withoutTurn(id);
+      _conversation.tryEmit(_conversation.value.withoutTurn(id));
       _syncTurnMessages();
     };
   }
@@ -1166,10 +1168,10 @@ final class AgentSession {
       // one would run it for nothing. The ones it still waits on it asks about again after this,
       // and they wait here again. Nor would it take a result sent again: those resent on opening
       // are answered `tool_result_ignored`, and none is kept for the next drop.
-      _approvals.value = const [];
+      _approvals.tryEmit(const []);
       _kept.clear();
     }
-    _conversation.value = _conversation.value.apply(event);
+    _conversation.tryEmit(_conversation.value.apply(event));
     switch (event.kind) {
       case AgentEventKind.toolCall:
         _answer(event.toolCall!);
@@ -1184,10 +1186,10 @@ final class AgentSession {
           _running.remove(id)?.complete();
           _kept.remove(id);
         }
-        _approvals.value = [
+        _approvals.tryEmit([
           for (final request in _approvals.value)
             if (request.id != id) request,
-        ];
+        ]);
       default:
         break;
     }
@@ -1242,7 +1244,7 @@ final class AgentSession {
       return;
     }
     if (tool.approval case final approval? when !call.approved && !allowed) {
-      _approvals.value = [..._approvals.value, ToolApprovalRequest._(call, approval, tool)];
+      _approvals.tryEmit([..._approvals.value, ToolApprovalRequest._(call, approval, tool)]);
     } else {
       _run(call, tool);
     }
@@ -1407,20 +1409,20 @@ final class AgentSession {
     _stopped.complete(failure);
     _cancelRunning();
     _kept.clear();
-    _failure.value = failure;
-    _isConnected.value = false;
-    _conversation.value = _conversation.value.withState(ConversationState.ended);
+    _failure.tryEmit(failure);
+    _isConnected.tryEmit(false);
+    _conversation.tryEmit(_conversation.value.withState(ConversationState.ended));
     for (final subscriber in _subscribers) {
       subscriber.close();
     }
     _subscribers.clear();
-    _approvals.value = const [];
+    _approvals.tryEmit(const []);
     _syncTurnMessages();
-    _conversation.close();
-    _isConnected.close();
-    _failure.close();
-    _approvals.close();
-    _turnMessages?.close();
+    unawaited(_conversation.close());
+    unawaited(_isConnected.close());
+    unawaited(_failure.close());
+    unawaited(_approvals.close());
+    unawaited(_turnMessages?.close());
   }
 
   List<TurnMessage> _computeTurnMessages() => TurnMessage.messages(
@@ -1435,7 +1437,7 @@ final class AgentSession {
     if (controller == null) return;
     final next = _computeTurnMessages();
     if (!_sameTurnMessages(controller.value, next)) {
-      controller.value = next;
+      controller.tryEmit(next);
     }
   }
 }

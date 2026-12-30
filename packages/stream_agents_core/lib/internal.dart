@@ -4,11 +4,12 @@
 /// Not part of the public API; may change without notice between releases.
 library;
 
+export 'package:stream_core/stream_core.dart' show MutableStateEmitter;
+
 export 'src/agent_session.dart' show CameraHandler, CameraPicture;
 export 'src/backend.dart' show streamClient;
 export 'src/device_timezone.dart' show deviceTimezone, ianaZone, noDeviceTimezone;
 export 'src/device_watch.dart' show DeviceSignals, NoopDeviceSignals, deviceSignals;
-export 'src/live_value.dart' show LiveValueController;
 export 'src/recovery.dart'
     show
         Background,

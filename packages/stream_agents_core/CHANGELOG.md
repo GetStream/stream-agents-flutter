@@ -2,6 +2,12 @@
 
 💥 Breaking
 
+- `LiveValue` is replaced by `StateEmitter` from `stream_core`, which this package now depends on and
+  re-exports. `AgentSession.conversation`, `isConnected`, `failure`, `approvals` and
+  `turnMessagesLive` return one. Read `.value` as before, and listen to it directly, as it is a
+  `Stream`: `session.conversation.stream.listen(...)` is `session.conversation.listen(...)`.
+  A listener that pauses, as `await for` does while its body awaits, now gets every change it missed
+  when it resumes, rather than only the latest.
 - `AgentTool` parameters now use typed `ToolParam` maps (`ToolParam.string`, `.integer`, `.number`,
   `.boolean`, `.list`, `.object`, and `.raw`), replacing `AgentTool.strings(...)` and raw schema
   maps; `ToolParam` marks parameters required by default.

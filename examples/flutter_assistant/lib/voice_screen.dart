@@ -81,7 +81,7 @@ class _VoiceScreenState extends State<VoiceScreen> with WidgetsBindingObserver {
     // to it. Only the agent leaving counts, not the call's session arriving.
     if (session != null && _onCall == null) {
       var wasOnCall = session.isOnCall;
-      _onCall = session.conversation.stream.listen((conversation) {
+      _onCall = session.conversation.listen((conversation) {
         final left = wasOnCall && !conversation.isOnCall;
         wasOnCall = conversation.isOnCall;
         if (left) _close();

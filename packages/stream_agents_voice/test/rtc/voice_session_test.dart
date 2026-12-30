@@ -160,22 +160,22 @@ void main() {
       });
     });
 
-    test('leave and dispose close all LiveValue streams cleanly and idempotently', () async {
-      // Leaving closes all 8 LiveValue streams after emitting final ended state.
+    test('leave and dispose close all StateEmitter streams cleanly and idempotently', () async {
+      // Leaving closes all 8 StateEmitter streams after emitting final ended state.
       await _withEnv((router, agents) async {
         final voice = await VoiceSession.attach(agents, 'voice-1');
         final done = <Completer<void>>[for (var i = 0; i < 8; i++) Completer<void>()];
         final agentStates = <VoiceAgentState>[];
         final presences = <VoicePresence>[];
 
-        voice.call.stream.listen((_) {}, onDone: done[0].complete);
-        voice.isMuted.stream.listen((_) {}, onDone: done[1].complete);
-        voice.isCameraEnabled.stream.listen((_) {}, onDone: done[2].complete);
-        voice.cameraFacing.stream.listen((_) {}, onDone: done[3].complete);
-        voice.failure.stream.listen((_) {}, onDone: done[4].complete);
-        voice.agentState.stream.listen(agentStates.add, onDone: done[5].complete);
-        voice.presence.stream.listen(presences.add, onDone: done[6].complete);
-        voice.caption.stream.listen((_) {}, onDone: done[7].complete);
+        voice.call.listen((_) {}, onDone: done[0].complete);
+        voice.isMuted.listen((_) {}, onDone: done[1].complete);
+        voice.isCameraEnabled.listen((_) {}, onDone: done[2].complete);
+        voice.cameraFacing.listen((_) {}, onDone: done[3].complete);
+        voice.failure.listen((_) {}, onDone: done[4].complete);
+        voice.agentState.listen(agentStates.add, onDone: done[5].complete);
+        voice.presence.listen(presences.add, onDone: done[6].complete);
+        voice.caption.listen((_) {}, onDone: done[7].complete);
 
         await voice.leave();
         await Future.wait(done.map((c) => c.future)).timeout(const Duration(seconds: 2));
@@ -190,14 +190,14 @@ void main() {
         final voice = await VoiceSession.attach(agents, 'voice-1');
         final done = <Completer<void>>[for (var i = 0; i < 8; i++) Completer<void>()];
 
-        voice.call.stream.listen((_) {}, onDone: done[0].complete);
-        voice.isMuted.stream.listen((_) {}, onDone: done[1].complete);
-        voice.isCameraEnabled.stream.listen((_) {}, onDone: done[2].complete);
-        voice.cameraFacing.stream.listen((_) {}, onDone: done[3].complete);
-        voice.failure.stream.listen((_) {}, onDone: done[4].complete);
-        voice.agentState.stream.listen((_) {}, onDone: done[5].complete);
-        voice.presence.stream.listen((_) {}, onDone: done[6].complete);
-        voice.caption.stream.listen((_) {}, onDone: done[7].complete);
+        voice.call.listen((_) {}, onDone: done[0].complete);
+        voice.isMuted.listen((_) {}, onDone: done[1].complete);
+        voice.isCameraEnabled.listen((_) {}, onDone: done[2].complete);
+        voice.cameraFacing.listen((_) {}, onDone: done[3].complete);
+        voice.failure.listen((_) {}, onDone: done[4].complete);
+        voice.agentState.listen((_) {}, onDone: done[5].complete);
+        voice.presence.listen((_) {}, onDone: done[6].complete);
+        voice.caption.listen((_) {}, onDone: done[7].complete);
 
         await voice.join();
         expect(voice.failure.value, isA<ConfigurationException>());
@@ -222,14 +222,18 @@ void main() {
         final voice = VoiceSession.of(chat);
         final presenceDone = Completer<void>();
 
-        voice.presence.stream.listen((_) {}, onDone: presenceDone.complete);
+        voice.presence.listen((_) {}, onDone: presenceDone.complete);
 
         voice.dispose();
         await presenceDone.future.timeout(const Duration(seconds: 2));
         expect(chat.isConnected.value, isTrue);
 
+        // Muting after the call was let go of does nothing.
+        await voice.setMuted(true);
+        expect(voice.isMuted.value, isFalse);
+
         final captionDone = Completer<void>();
-        voice.caption.stream.listen((_) {}, onDone: captionDone.complete);
+        voice.caption.listen((_) {}, onDone: captionDone.complete);
         await captionDone.future.timeout(const Duration(seconds: 2));
 
         await chat.detach();

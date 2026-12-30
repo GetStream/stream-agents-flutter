@@ -13,6 +13,8 @@ environment:
 dependencies:
   http: ^1.6.0
   meta: ^1.16.0
+  # The state a session is read through (`StateEmitter`).
+  stream_core: ^0.5.3
   web_socket: ^1.0.1
 
 dev_dependencies:

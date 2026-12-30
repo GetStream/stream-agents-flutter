@@ -503,7 +503,7 @@ void main() {
             final chat = await agents.chat();
             final socket = await router.socket();
             final states = <ConversationState>[];
-            final stateSub = chat.conversation.stream.listen((c) => states.add(c.state));
+            final stateSub = chat.conversation.listen((c) => states.add(c.state));
             final firstReader = chat.events().map((e) => e.type).take(2).toList();
             final secondReader = chat.events().map((e) => e.type).take(2).toList();
 
@@ -3169,8 +3169,27 @@ void main() {
 
     group('isOnCall', () {
       const starting = 'POST /v1/agents/sessions/s1/voice';
+
       const off = '{"type":"joined","at":"2026-12-04T10:00:00Z","on_call":false}';
       final onCall = {...sessionJson(callId: 'agent:s1'), 'mode': 'voice'};
+
+      test('an answer that arrives after the session stopped does not throw', () async {
+        await _withRouter((router, agents) async {
+          router.answer(starting, Answer(200, onCall));
+          agents.setUser(const StreamUser(id: 'ada'), token: () async => 'token');
+          final chat = await agents.chat();
+          final states = chat.conversation.map((c) => c.state).toList();
+          await chat.detach();
+          expect((await states).last, ConversationState.ended);
+
+          final session = await chat.startVoice();
+
+          expect(session.callId, 'agent:s1');
+          expect(chat.isOnCall, isFalse);
+          // Still readable, and a late listener gets the last value and is done.
+          expect((await chat.conversation.toList()).single.state, ConversationState.ended);
+        });
+      });
 
       test('follows voice requests, voice stopped elsewhere and a lossy resume', () async {
         await _withRouter((router, agents) async {
@@ -3628,10 +3647,7 @@ void main() {
 
           final snapshots = <List<TurnMessage>>[];
           final done = Completer<void>();
-          final sub = liveSession.turnMessagesLive.stream.listen(
-            snapshots.add,
-            onDone: done.complete,
-          );
+          final sub = liveSession.turnMessagesLive.listen(snapshots.add, onDone: done.complete);
           await pumpEventQueue();
           expect(snapshots.last, isEmpty);
 

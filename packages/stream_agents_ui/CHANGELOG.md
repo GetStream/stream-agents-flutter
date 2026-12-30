@@ -2,6 +2,9 @@
 
 💥 Breaking
 
+- `LiveValue`, which this package re-exports, is replaced by `StateEmitter`: drop `.stream` where you
+  listen to a session's state, such as `session.conversation`. See `stream_agents_core`'s changelog
+  to migrate.
 - Updated `AgentSessionView.connectionFailedBuilder` from `(context, error, retry)` to
   `(context, props)`, a `SessionErrorStateProps`: read `props.failed.cause` for `error` and
   `props.onRetry` for `retry`. It fills the screen below the top bar and header in place of the

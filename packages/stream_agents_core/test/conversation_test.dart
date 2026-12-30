@@ -704,8 +704,8 @@ void main() {
           const Working(['recall']),
         );
 
-        // A LiveValueController retains a settle that changes only running skills.
-        final held = LiveValueController(
+        // A MutableStateEmitter retains a settle that changes only running skills.
+        final held = MutableStateEmitter(
           _after([
             '{"type":"delegated","task_id":"k1","skill":"think"}',
             '{"type":"responding","turn_id":"t2"}',
@@ -1117,8 +1117,8 @@ void main() {
           isNull,
         );
 
-        // Patch delta leaving visible card unchanged still advances state in a LiveValueController.
-        final live = LiveValueController(const Conversation());
+        // Patch delta leaving visible card unchanged still advances state in a MutableStateEmitter.
+        final live = MutableStateEmitter(const Conversation());
         for (final json in [
           '{"type":"responding","turn_id":"t1"}',
           '{"type":"ui_completed","turn_id":"t1","format":"openui",'
@@ -1224,8 +1224,8 @@ void main() {
           kaneoFor4,
         );
 
-        // Interruption changing only the interrupted set still notifies a LiveValueController.
-        final held = LiveValueController(
+        // Interruption changing only the interrupted set still notifies a MutableStateEmitter.
+        final held = MutableStateEmitter(
           _after([
             '{"type":"responding","turn_id":"t1"}',
             '{"type":"ui_completed","turn_id":"t1","format":"openui","content":"$kaneo"}',
