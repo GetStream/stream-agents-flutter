@@ -182,7 +182,11 @@ await agents.sessions.delete(forked.id);
 Logs are off by default. To see them in the console, add this to `main()`:
 
 ```dart
-StreamLogger.configure(const StreamLogConfig(priority: StreamLogPriority.info));
+StreamLogger.configure(
+  const StreamLogConfig(
+    priority: StreamLogPriority.info,
+  ),
+);
 ```
 
 Use `warning` to see only what failed, or `debug` for more detail. This applies to every Stream SDK
@@ -207,7 +211,8 @@ StreamLogger.configure(
 );
 ```
 
-The SDK does not log tokens, but an error's message can hold a URL or what a tool was given.
+The SDK does not log tokens itself, but an error can hold a URL, what a tool was given, or whatever
+your own code put in it.
 
 ---
 

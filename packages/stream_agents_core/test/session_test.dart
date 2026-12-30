@@ -3246,31 +3246,75 @@ void main() {
         });
       });
 
-      test('says when a reconnect missed events, and which tool nobody here answers', () async {
+      test('says when a reconnect missed events', () async {
         await _withRouter((router, agents) async {
           final chat = await agents.chat();
           chat.reconnection = _quickReconnect;
           (await router.socket()).drop();
           final socket = await router.socket(1);
-          socket
-            ..send('{"type":"resumed","cursor":"c9","complete":false}')
-            ..send('not a frame')
-            ..send('{"type":"tool_call","id":"c1","name":"elsewhere","arguments":"{}"}');
+          socket.send('{"type":"resumed","cursor":"c9","complete":false}');
           await _readPast(chat, socket);
 
           expect(
             messages(StreamLogPriority.info),
-            contains('session s1: resumed, missing some events'),
-          );
-          expect(
-            messages(StreamLogPriority.warning),
-            contains('skipped a frame that could not be read'),
-          );
-          expect(
-            messages(StreamLogPriority.debug),
-            contains('session s1: no tool here is called elsewhere, so it is not answered'),
+            contains('session s1: resumed, some events were missed'),
           );
           await chat.detach();
+        });
+      });
+
+      test('warns when it skips a frame it cannot read', () async {
+        await _withRouter((router, agents) async {
+          final chat = await agents.chat();
+          final socket = await router.socket();
+          socket.send('not a frame');
+          await _readPast(chat, socket);
+
+          expect(messages(StreamLogPriority.warning), ['skipped a frame that could not be read']);
+          await chat.detach();
+        });
+      });
+
+      test('names a called tool the app does not have', () async {
+        await _withRouter((router, agents) async {
+          final chat = await agents.chat();
+          final socket = await router.socket();
+          socket.send('{"type":"tool_call","id":"c1","name":"elsewhere","arguments":"{}"}');
+          await _readPast(chat, socket);
+
+          expect(messages(StreamLogPriority.debug), [
+            'session s1: no tool here is called elsewhere, so it is not answered',
+          ]);
+          await chat.detach();
+        });
+      });
+
+      test('says nothing of a cancelled tool that throws to stop', () async {
+        await _withRouter((router, agents) async {
+          final started = Completer<void>();
+          final threw = Completer<void>();
+          final chat = await agents.chat(
+            tools: [
+              AgentTool(
+                name: 'slow',
+                description: 'Takes a while.',
+                run: (_) async {
+                  started.complete();
+                  await AgentTool.cancelled;
+                  threw.complete();
+                  throw StateError('aborted');
+                },
+              ),
+            ],
+          );
+          final socket = await router.socket();
+          socket.send('{"type":"tool_call","id":"c1","name":"slow","arguments":"{}"}');
+          await started.future;
+          await chat.detach();
+          await threw.future;
+          await pumpEventQueue();
+
+          expect(records.where((record) => record.tag == 'SA:Tools'), isEmpty);
         });
       });
 
@@ -3280,7 +3324,7 @@ void main() {
           await (await agents.chat()).detach();
 
           expect(messages(StreamLogPriority.warning), [
-            'the timezone could not be had, so none is sent',
+            'could not read the timezone, so none is sent',
           ]);
         });
       });

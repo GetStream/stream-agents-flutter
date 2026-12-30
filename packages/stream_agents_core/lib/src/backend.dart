@@ -458,8 +458,12 @@ final class Backend {
       }
       try {
         return handed = (await streamCredentials()).token;
-      } on Object catch (error) {
-        _logger.w(() => 'a fresh token for Stream could not be had', error: error);
+      } on Object catch (error, stackTrace) {
+        _logger.w(
+          () => 'could not get a fresh token for Stream Chat or Video',
+          error: error,
+          stackTrace: stackTrace,
+        );
         rethrow;
       }
     };

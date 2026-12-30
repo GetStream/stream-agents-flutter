@@ -435,7 +435,8 @@ final class AgentSession {
     }
     if (resumed) {
       _logger.i(
-        () => 'session $id: resumed, ${missedSome ? 'missing some events' : 'missing none'}',
+        () =>
+            'session $id: resumed, ${missedSome ? 'some events were missed' : 'no events were missed'}',
       );
     }
     _apply(event);
@@ -463,7 +464,10 @@ final class AgentSession {
     try {
       now = await _sessions.get(id);
     } on Object catch (error) {
-      _logger.w(() => 'session $id: could not be read again', error: error);
+      _logger.w(
+        () => 'session $id: could not refresh whether the agent is on the call',
+        error: error,
+      );
       return;
     }
     final conversation = _conversation.value;
@@ -492,7 +496,7 @@ final class AgentSession {
       _reconnecting = _reconnect(call: call);
       return;
     }
-    _logger.w(() => 'session $id: stopped', error: error);
+    _logger.w(() => 'session $id: disconnected, and will not reconnect', error: error);
     _stopFollowing(AgentsException.reporting(error));
   }
 
@@ -533,7 +537,7 @@ final class AgentSession {
       await _recovery.pause(wait, _released.future);
       // None while the network is gone or the app is in the background, unless a call keeps it
       // running: the first after either is back is at once.
-      if (!_recovery.mayTry(onCall: _onCall)) {
+      if (current() && !_recovery.mayTry(onCall: _onCall)) {
         _logger.i(() => 'session $id: reconnect held until the network or the app is back');
       }
       await _recovery.untilMayTry(() => _onCall, _released.future);
@@ -653,9 +657,7 @@ final class AgentSession {
   /// nothing more, so that it is opened again once one could get through. Only a socket
   /// carrying the conversation now: one being opened is left to that.
   void _lost(String reason) {
-    if (_phase != _Phase.connected) return;
-    _logger.i(() => 'session $id: letting the socket go, as $reason');
-    _socket?.drop(reason);
+    if (_phase == _Phase.connected) _socket?.drop(reason);
   }
 
   /// Lets go of a socket that just opened when the app went to the background while it was
@@ -1053,11 +1055,7 @@ final class AgentSession {
       for (final opening in [_starting, _reconnecting])
         if (opening != null) opening.then((_) {}, onError: (_) {}),
     ]).timeout(_opening, onTimeout: () => const []);
-    await _stopQuietly().timeout(
-      _stopping,
-      onTimeout: () =>
-          _logger.w(() => 'session $id: the router did not say in time that it stopped'),
-    );
+    await _stopQuietly().timeout(_stopping, onTimeout: () {});
   }
 
   /// Closes this device's socket and leaves the session running on the router.
@@ -1365,11 +1363,14 @@ final class AgentSession {
           turnId: call.turnId,
         );
       } catch (error, stackTrace) {
-        _toolLogger.w(
-          () => 'session $id: the tool ${call.name} threw',
-          error: error,
-          stackTrace: stackTrace,
-        );
+        // One that was cancelled may throw to stop, as an aborted request does.
+        if (!AgentTool.isCancelled) {
+          _toolLogger.w(
+            () => 'session $id: the tool ${call.name} threw',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
         return ToolResultCommand(
           call.id,
           error: toolFailure(error, call: call, onToolError: _backend.onToolError),
@@ -1424,7 +1425,10 @@ final class AgentSession {
       ..remove(result.toolCallId)
       ..[result.toolCallId] = result;
     if (_kept.length > _bufferedEvents) {
-      _toolLogger.w(() => 'session $id: too many tool results unsettled, so the oldest is dropped');
+      _toolLogger.w(
+        () =>
+            'session $id: too many unconfirmed tool results, so the oldest will not be sent again',
+      );
       _kept.remove(_kept.keys.first);
     }
     // Sent with the others kept once the socket carries on.

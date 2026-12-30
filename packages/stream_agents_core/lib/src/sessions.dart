@@ -187,7 +187,7 @@ final class Sessions {
         timezone = await resolveTimezone();
       } catch (error, stackTrace) {
         _logger.w(
-          () => 'the timezone could not be had, so none is sent',
+          () => 'could not read the timezone, so none is sent',
           error: error,
           stackTrace: stackTrace,
         );
