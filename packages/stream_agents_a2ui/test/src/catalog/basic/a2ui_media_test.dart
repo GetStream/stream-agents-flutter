@@ -1,91 +1,105 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_catalog.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_media.dart';
-import 'package:stream_agents_a2ui/src/surface/a2ui_surface_scope.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import '../../a2ui_test_app.dart';
+import 'a2ui_media_fakes.dart';
 
-// The pieces the media components are drawn with.
+// The line along the bottom of a playing video that shows how far it has
+// played and loaded.
 void main() {
   testWidgets('the progress line fills the share that has played with the accent', (tester) async {
-    await _pumpProgress(tester, played: 0.25, loaded: 0.5);
+    final platform = await _pumpPlaying(tester);
 
-    expect(tester.getSize(_bar(lightTheme().accent)).width, 100.0);
+    platform.position = FakeVideoPlayerPlatform.videoDuration ~/ 4;
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.getSize(_bar(lightColors.accentPrimary)).width, tester.getSize(_line()).width / 4);
   });
 
   testWidgets('the progress line fills the share that has loaded', (tester) async {
-    await _pumpProgress(tester, played: 0.25, loaded: 0.5);
+    final platform = await _pumpPlaying(tester);
 
-    expect(tester.getSize(_bar(lightTheme().secondaryText.withValues(alpha: 0.4))).width, 200.0);
-  });
+    platform.load(FakeVideoPlayerPlatform.videoDuration ~/ 2);
+    await tester.pump();
+    await tester.pump();
 
-  testWidgets('the progress line stays empty for a share that is not a number', (tester) async {
-    await _pumpProgress(tester, played: double.nan, loaded: 0.5);
-
-    expect(tester.getSize(_bar(lightTheme().accent)).width, 0.0);
+    expect(
+      tester.getSize(_bar(lightColors.textSecondary.withValues(alpha: 0.4))).width,
+      tester.getSize(_line()).width / 2,
+    );
   });
 
   testWidgets('taps pass through the progress line', (tester) async {
-    var taps = 0;
+    final platform = await _pumpPlaying(tester);
 
-    await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: A2UISurfaceScope(
-          catalog: A2UICatalog.basic,
-          theme: lightTheme(),
-          mediaUrl: a2uiWebMediaUrl,
-          onOpenLink: null,
-          child: Stack(
-            children: [
-              Positioned.fill(child: GestureDetector(onTap: () => taps += 1)),
-              const Positioned.fill(child: A2UIMediaProgress(played: 0.5, loaded: 1)),
-            ],
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.byType(A2UIMediaProgress));
+    final pauses = platform.paused.length;
 
-    expect(taps, 1);
+    await tester.tapAt(tester.getCenter(_line()));
+    await tester.pump();
+
+    expect(platform.paused.length, pauses + 1);
   });
 
   testWidgets('assistive technologies skip the progress line', (tester) async {
-    final handle = tester.ensureSemantics();
-
-    await _pumpProgress(tester, played: 0.25, loaded: 0.5);
+    await _pumpPlaying(tester);
 
     expect(
-      find.descendant(of: find.byType(A2UIMediaProgress), matching: find.byType(ExcludeSemantics)),
+      find.ancestor(
+        of: _line(),
+        matching: find.byWidgetPredicate((widget) => widget is ExcludeSemantics && widget.excluding),
+      ),
       findsOneWidget,
     );
-    handle.dispose();
   });
 }
 
-// Shows a progress line 400 wide under the light theme.
-Future<void> _pumpProgress(WidgetTester tester, {required double played, required double loaded}) {
-  return tester.pumpWidget(
-    Directionality(
-      textDirection: TextDirection.ltr,
-      child: A2UISurfaceScope(
-        catalog: A2UICatalog.basic,
-        theme: lightTheme(),
-        mediaUrl: a2uiWebMediaUrl,
-        onOpenLink: null,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: 400,
-            height: 40,
-            child: A2UIMediaProgress(played: played, loaded: loaded),
-          ),
-        ),
-      ),
-    ),
+// Shows a video 400 wide that plays, and returns the video plugin.
+Future<_LoadingVideoPlatform> _pumpPlaying(WidgetTester tester) async {
+  final platform = _LoadingVideoPlatform();
+  final previous = VideoPlayerPlatform.instance;
+  VideoPlayerPlatform.instance = platform;
+  addTearDown(() => VideoPlayerPlatform.instance = previous);
+  await pumpSurface(
+    tester,
+    components: [
+      {'id': 'root', 'component': 'Video', 'url': 'https://example.com/clip.mp4'},
+    ],
   );
+  await tester.tap(find.bySemanticsLabel('Play'));
+  await tester.pump();
+  platform.initialize(0);
+  await tester.pump();
+  platform.reportPlaying(0, isPlaying: true);
+  await tester.pump();
+  return platform;
 }
+
+// The whole progress line, in the border color.
+Finder _line() => _bar(lightColors.borderDefault);
 
 // The part of the progress line drawn in [color].
 Finder _bar(Color color) => find.byWidgetPredicate((widget) => widget is ColoredBox && widget.color == color);
+
+// The video plugin, which also reports how much of a video has loaded.
+class _LoadingVideoPlatform extends FakeVideoPlayerPlatform {
+  final _loads = StreamController<VideoEvent>.broadcast();
+
+  // Reports that every video has loaded up to [end].
+  void load(Duration end) => _loads.add(
+    VideoEvent(
+      eventType: VideoEventType.bufferingUpdate,
+      buffered: [DurationRange(Duration.zero, end)],
+    ),
+  );
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) {
+    final events = StreamController<VideoEvent>();
+    super.videoEventsFor(playerId).listen(events.add, onError: events.addError, onDone: events.close);
+    _loads.stream.listen(events.add);
+    return events.stream;
+  }
+}

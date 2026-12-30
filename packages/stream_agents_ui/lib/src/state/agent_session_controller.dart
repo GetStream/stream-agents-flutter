@@ -231,6 +231,10 @@ final class AgentSessionController extends ChangeNotifier {
   @Deprecated('Use status, connection or session?.failure instead.')
   ValueListenable<AgentsException?> get error => _state.error;
 
+  /// Whether [close] was called.
+  @internal
+  bool get isClosed => _closed;
+
   /// Whether a question can be sent, which it can until [close].
   @Deprecated('No longer needed: a question waits for the session to open.')
   bool get canSend => !_closed;

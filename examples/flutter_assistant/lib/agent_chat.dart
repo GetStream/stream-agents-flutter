@@ -42,6 +42,11 @@ class AgentChat {
       startsImmediately: sessionId != null && (autoOpen ?? true),
       composer: composer,
       onSignIn: onSignIn ?? _signIn,
+      // Called as a question is posted.
+      requestBuilder: (_) {
+        _posted = true;
+        return const AgentRequestOptions();
+      },
     );
     controller.addListener(_onControllerChanged);
     _boundSession = controller.session;
@@ -58,6 +63,7 @@ class AgentChat {
   // so no second one is made and left behind.
   String? _openedId;
   var _used = false;
+  var _posted = false;
 
   // Carries on the conversation's session, which shows from its channel while its socket opens,
   // or starts one for a new conversation.
@@ -237,7 +243,8 @@ class AgentChat {
   /// written, and never used, is deleted, so it is not left in the list.
   Future<void> close() async {
     _closed = true;
-    final used = _used || (controller.session?.turns.isNotEmpty ?? false);
+    // Voice has turns, but no question that was posted.
+    final used = _used || _posted || (controller.session?.turns.isNotEmpty ?? false);
     // Waits for a session still being opened, so that one is deleted too.
     await controller.close();
     final unused = used ? null : _openedId;
