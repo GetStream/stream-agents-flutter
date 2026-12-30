@@ -72,7 +72,9 @@ class AssistantMessageItem extends StatelessWidget {
   /// Whether `$…$` and `$$…$$` are recognized as LaTeX math delimiters.
   final bool useDollarDelimitersForMath;
 
-  /// Optional override controlling non-approval tool-call visibility.
+  /// Whether to show a row for each tool call. Defaults to [ShowToolCalls.of].
+  ///
+  /// Approvals and sign-ins show even when this is `false`, since only the person can answer them.
   final bool? showToolCalls;
 
   /// Whether to show [AIReplyActionsView] once the reply has finished generating.

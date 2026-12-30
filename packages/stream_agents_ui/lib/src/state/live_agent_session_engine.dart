@@ -319,7 +319,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       )
       ..add(
         session.conversation.stream.listen((conversation) {
-          _showToolCalls(conversation, session.approvals.value);
+          _showToolCalls(session, conversation, session.approvals.value);
           _show();
         }),
       )
@@ -328,12 +328,12 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       ..add(
         session.approvals.stream.listen((approvals) {
           _showApprovals(approvals);
-          _showToolCalls(session.conversation.value, approvals);
+          _showToolCalls(session, session.conversation.value, approvals);
         }),
       );
     _sessionFailure = session.failure.value;
     _showApprovals(session.approvals.value);
-    _showToolCalls(session.conversation.value, session.approvals.value);
+    _showToolCalls(session, session.conversation.value, session.approvals.value);
   }
 
   void _stopFollowing() {
@@ -361,21 +361,26 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     () => _state.update(pendingApprovals: List<ToolApprovalRequest>.unmodifiable(approvals)),
   );
 
-  void _showToolCalls(Conversation conversation, List<ToolApprovalRequest> approvals) {
+  void _showToolCalls(
+    AgentSession session,
+    Conversation conversation,
+    List<ToolApprovalRequest> approvals,
+  ) {
     final known = _startedAt.length;
     final answer = AIToolCallPart.latestAnswer(conversation, startedAt: _startedAt);
     final startTimesAdded = _startedAt.length != known;
 
     final waiting = {for (final request in approvals) request.id};
-    final calls = waiting.isEmpty
-        ? answer
-        : List<AIToolCallPart>.unmodifiable([
-            for (final call in answer)
-              if (waiting.contains(call.id) && call.isRunning)
-                call.copyWith(status: AIToolCallStatus.awaitingApproval)
-              else
-                call,
-          ]);
+    final calls = List<AIToolCallPart>.unmodifiable([
+      for (final call in answer)
+        call.copyWith(
+          status: waiting.contains(call.id) && call.isRunning
+              ? AIToolCallStatus.awaitingApproval
+              : null,
+          // On a voice call the tool's time starts only once the person said yes.
+          timeout: conversation.isOnCall ? null : session.toolTimeout(call.name),
+        ),
+    ]);
 
     _state.batch(
       () => _state.update(

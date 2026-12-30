@@ -5,9 +5,13 @@
 // ignore_for_file: invalid_export_of_internal_element
 library;
 
+export 'package:stream_core_flutter/core.dart'
+    show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType;
+
 export 'src/chat/ai_message_parts.dart' show uiPartFromTurnUI;
 export 'src/state/agent_session_controller.dart' show AgentSessionControllerInternal;
+export 'src/ui/ai_tool_call_view.dart' show ToolCallDefaults;
 export 'src/ui/contrast.dart' show contrastingForeground;
 export 'src/ui/generative_ui/openable_link.dart' show isOpenableLink;
-export 'src/ui/session_error_state.dart' show AIStatusBanner;
+export 'src/ui/tool_approval_card.dart' show ToolApprovalDefaults;
 export 'src/ui/translations_for_locale.dart' show translationsForLocale;
