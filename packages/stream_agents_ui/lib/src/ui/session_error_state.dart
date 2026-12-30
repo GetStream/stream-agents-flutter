@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_core_flutter/core.dart'
     show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType, StreamThemeExtension;
 
+import 'agent_session_view.dart';
 import 'ai_translations.dart';
 
 /// Compact inline status/error banner used by `AgentSessionView`.
@@ -102,8 +104,8 @@ class OfflineBanner extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
   });
 
-  /// Called when the user taps the retry button.
-  final VoidCallback onRetry;
+  /// Called when the user taps the retry button. The banner shows no button when null.
+  final VoidCallback? onRetry;
 
   /// Primary heading shown in the banner. Defaults to [AITranslations.offlineTitle].
   final String? title;
@@ -114,7 +116,7 @@ class OfflineBanner extends StatelessWidget {
   /// Label for the inline retry button. Defaults to [AITranslations.retry].
   final String? retryLabel;
 
-  /// Leading icon shown inside the tinted badge. Defaults to [Icons.wifi_off_rounded].
+  /// Leading icon. Defaults to [Icons.wifi_off_rounded].
   final IconData icon;
 
   /// Outer padding around the banner card.
@@ -137,23 +139,14 @@ class OfflineBanner extends StatelessWidget {
           decoration: BoxDecoration(
             color: colors.backgroundErrorSubtle,
             borderRadius: BorderRadius.all(context.streamRadius.lg),
-            border: Border.all(color: colors.borderError),
+            border: Border.all(color: colors.accentError.withValues(alpha: 0.25)),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
-              spacing: 12,
+              spacing: 8,
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: colors.accentErrorSubtle,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(icon, size: 18, color: colors.accentError),
-                ),
+                Icon(icon, size: 16, color: colors.accentError),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -175,14 +168,13 @@ class OfflineBanner extends StatelessWidget {
                     ],
                   ),
                 ),
-                StreamButton(
-                  onPressed: onRetry,
-                  style: StreamButtonStyle.destructive,
-                  type: StreamButtonType.outline,
-                  size: StreamButtonSize.small,
-                  iconLeft: Icon(context.streamIcons.refresh, size: 16),
-                  child: Text(retryLabel ?? translations.retry),
-                ),
+                if (onRetry != null)
+                  StreamButton(
+                    onPressed: onRetry,
+                    type: StreamButtonType.ghost,
+                    size: StreamButtonSize.small,
+                    child: Text(retryLabel ?? translations.retry),
+                  ),
               ],
             ),
           ),
@@ -192,12 +184,27 @@ class OfflineBanner extends StatelessWidget {
   }
 }
 
+/// What [AgentSessionView.connectionFailedBuilder] builds from.
+///
+/// [SessionErrorState.fromProps] takes it as it is.
+final class SessionErrorStateProps {
+  /// Creates a [SessionErrorStateProps].
+  const SessionErrorStateProps({required this.failed, required this.onRetry});
+
+  /// The failed connection to show.
+  final SessionConnectionFailed failed;
+
+  /// Opens the session again.
+  final VoidCallback onRetry;
+}
+
 /// Centered full-screen connection failure view for empty or failed agent sessions.
 class SessionErrorState extends StatelessWidget {
   /// Creates an [SessionErrorState].
   const SessionErrorState({
     super.key,
-    required this.error,
+    this.failed,
+    @Deprecated('Use failed instead.') this.error,
     required this.onRetry,
     this.isOffline,
     this.title,
@@ -205,15 +212,23 @@ class SessionErrorState extends StatelessWidget {
     this.retryLabel,
     this.icon,
     this.padding = const EdgeInsets.all(24),
-  });
+  }) : assert(failed != null || error != null, 'SessionErrorState needs the failed state to show.');
+
+  /// Creates a [SessionErrorState] from what [AgentSessionView.connectionFailedBuilder] is given.
+  SessionErrorState.fromProps(SessionErrorStateProps props, {Key? key})
+    : this(key: key, failed: props.failed, onRetry: props.onRetry);
+
+  /// The failed connection to show.
+  final SessionConnectionFailed? failed;
 
   /// The failure object being displayed.
-  final Object error;
+  @Deprecated('Use failed instead.')
+  final Object? error;
 
   /// Called when the user taps the retry button.
   final VoidCallback onRetry;
 
-  /// Explicit offline override. When `null`, inferred via [isOfflineError].
+  /// Explicit offline override. When `null`, read from [failed].
   final bool? isOffline;
 
   /// Optional custom heading overriding the default offline or connection-error title.
@@ -235,7 +250,18 @@ class SessionErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final offline = isOffline ?? isOfflineError(error);
+    // ignore: deprecated_member_use_from_same_package, read while it is kept.
+    final givenError = error;
+    final failed = this.failed ?? (givenError is SessionConnectionFailed ? givenError : null);
+    final shownError = switch (failed) {
+      null => givenError,
+      SessionConnectionFailed(:final cause?) => cause,
+      SessionConnectionFailed(:final message) when message.trim().isNotEmpty => ReportedException(
+        message: message,
+      ),
+      _ => null,
+    };
+    final offline = isOffline ?? ((failed?.isOffline ?? false) || isOfflineError(shownError));
 
     final effectiveIcon =
         icon ?? (offline ? Icons.wifi_off_rounded : context.streamIcons.exclamationCircle);
@@ -246,7 +272,7 @@ class SessionErrorState extends StatelessWidget {
         message ??
         (offline
             ? translations.offlineMessage
-            : userFacingErrorMessage(error, translations: translations));
+            : userFacingErrorMessage(shownError, translations: translations));
 
     return Semantics(
       liveRegion: true,

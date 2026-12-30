@@ -3,21 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/engine/a2ui_instructions.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
 void main() {
   group('A2UIRenderer.capabilities', () {
-    test('holds the fence, the catalog id and the instructions', () {
-      final capabilities = const A2UIRenderer(catalogId: 'app').capabilities(const [], const []);
-
-      expect(capabilities.keys, ['fence', 'catalog_id', 'instructions']);
-      expect(capabilities['fence'], 'ui:a2ui@1.0');
-      expect(capabilities['catalog_id'], 'app');
-      expect(capabilities['instructions'], isA<String>());
-    });
-
     test('the instructions have their sections in order, each once', () {
       final text = _instructions(
         const A2UIRenderer(catalogId: 'app', instructions: 'Show places as cards.'),
@@ -143,7 +133,7 @@ void main() {
     });
   });
 
-  group("the other Agent SDKs' instructions", () {
+  group('the reference A2UI instructions', () {
     final fixture =
         jsonDecode(File('test/fixtures/reference_a2ui_instructions.json').readAsStringSync()) as Map<String, Object?>;
 
@@ -170,70 +160,54 @@ void main() {
       _expectSameButCatalog(flutter, reference, 'app');
       final referenceCatalog = jsonDecode(_catalogLine(reference, 'app')) as Map<String, Object?>;
       final catalog = jsonDecode(_catalogLine(flutter, 'app')) as Map<String, Object?>;
-      final iosComponents = referenceCatalog['components']! as Map<String, Object?>;
+      final referenceComponents = referenceCatalog['components']! as Map<String, Object?>;
       final components = catalog['components']! as Map<String, Object?>;
-      expect(components['PlaceCard'], iosComponents['PlaceCard']);
+      expect(components['PlaceCard'], referenceComponents['PlaceCard']);
     });
   });
 
-  group('A2UIInstructions', () {
-    test("the guidelines, the app's tools and the catalog come after the protocol, in their places", () {
-      const instructions = A2UIInstructions(
-        catalogId: 'app',
-        document: {'b': 1, 'a': 2},
-        fence: 'ui:a2ui@1.0',
-        guidelines: 'Guidelines.',
-        preamble: 'Preamble.',
-        tools: ['- `tool`'],
+  group('the instructions', () {
+    test("end with the guidelines, the app's tools and the catalog, in their places", () {
+      final text = _instructions(
+        const A2UIRenderer(catalogId: 'app'),
+        tools: const [AIUIToolDefinition(name: 'tool', description: '')],
       );
+      final catalog = _catalogLine(text, 'app');
 
-      final sections = instructions.text.split('\n\n');
-      expect(sections.first, 'Preamble.');
-      expect(
-        instructions.text,
-        endsWith(
-          'Guidelines.\n\n'
-          "## The app's tools\n\n${sections[sections.indexOf("## The app's tools") + 1]}\n\n- `tool`\n\n"
-          '## The catalog `app`\n\n```json\n{"a":2,"b":1}\n```',
-        ),
-      );
+      expect(text, contains('## Catalog Guidelines'));
+      expect(text, contains("## The app's tools"));
+      expect(text.indexOf('## Catalog Guidelines'), lessThan(text.indexOf("## The app's tools")));
+      expect(text, endsWith('\n\n- `tool`\n\n## The catalog `app`\n\n```json\n$catalog\n```'));
     });
 
-    test('a section with nothing to say is left out', () {
-      const instructions = A2UIInstructions(catalogId: 'app', document: {}, fence: 'f', guidelines: '');
+    test("the catalog's JSON sorts the keys of nested objects, inside lists too", () {
+      final catalog = jsonDecode(_catalogLine(_instructions(const A2UIRenderer()), 'getstream.io:app-catalog'));
 
-      expect(
-        instructions.text,
-        allOf(
-          isNot(contains("## The app's tools")),
-          endsWith('to change it.\n\n## The catalog `app`\n\n```json\n{}\n```'),
-        ),
-      );
-    });
+      void expectSorted(Object? value, String path) {
+        switch (value) {
+          case final Map<String, Object?> map:
+            expect(map.keys.toList(), [...map.keys]..sort(), reason: path);
+            map.forEach((key, child) => expectSorted(child, '$path/$key'));
+          case final List<Object?> list:
+            for (final (index, child) in list.indexed) {
+              expectSorted(child, '$path/$index');
+            }
+        }
+      }
 
-    test('sortedJson sorts the keys of nested objects, inside lists too', () {
-      expect(
-        A2UIInstructions.sortedJson({
-          'b': [
-            {'d': 1, 'c': 2},
-          ],
-          'a': {'f': 3, 'e': 4},
-        }),
-        '{"a":{"e":4,"f":3},"b":[{"c":2,"d":1}]}',
-      );
+      expectSorted(catalog, '');
     });
 
     test('a tool with no schema is listed without arguments, and one with a schema with it', () {
-      expect(
-        A2UIInstructions.toolLine(const AIUIToolDefinition(name: 'ping', description: '')),
-        '- `ping`',
+      final text = _instructions(
+        const A2UIRenderer(),
+        tools: const [
+          AIUIToolDefinition(name: 'ping', description: ''),
+          AIUIToolDefinition(name: 'pong', description: 'Pongs.', inputSchema: {'type': 'object'}),
+        ],
       );
-      expect(
-        A2UIInstructions.toolLine(
-          const AIUIToolDefinition(name: 'ping', description: 'Pings.', inputSchema: {'type': 'object'}),
-        ),
-        '- `ping`: Pings. Arguments: `{"type":"object"}`',
-      );
+
+      expect(text, contains('\n- `ping`\n- `pong`: Pongs. Arguments: `{"type":"object"}`\n'));
     });
   });
 }

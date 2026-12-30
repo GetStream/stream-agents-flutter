@@ -34,6 +34,8 @@ mixin _$ToolApprovalThemeData {
       messageStyle: TextStyle.lerp(a.messageStyle, b.messageStyle, t),
       backgroundColor: Color.lerp(a.backgroundColor, b.backgroundColor, t),
       borderColor: Color.lerp(a.borderColor, b.borderColor, t),
+      elevation: lerpDouble$(a.elevation, b.elevation, t),
+      shadowColor: Color.lerp(a.shadowColor, b.shadowColor, t),
       accentColor: Color.lerp(a.accentColor, b.accentColor, t),
       failureStyle: TextStyle.lerp(a.failureStyle, b.failureStyle, t),
     );
@@ -44,6 +46,8 @@ mixin _$ToolApprovalThemeData {
     TextStyle? messageStyle,
     Color? backgroundColor,
     Color? borderColor,
+    double? elevation,
+    Color? shadowColor,
     Color? accentColor,
     TextStyle? failureStyle,
   }) {
@@ -54,6 +58,8 @@ mixin _$ToolApprovalThemeData {
       messageStyle: messageStyle ?? _this.messageStyle,
       backgroundColor: backgroundColor ?? _this.backgroundColor,
       borderColor: borderColor ?? _this.borderColor,
+      elevation: elevation ?? _this.elevation,
+      shadowColor: shadowColor ?? _this.shadowColor,
       accentColor: accentColor ?? _this.accentColor,
       failureStyle: failureStyle ?? _this.failureStyle,
     );
@@ -76,6 +82,8 @@ mixin _$ToolApprovalThemeData {
           _this.messageStyle?.merge(other.messageStyle) ?? other.messageStyle,
       backgroundColor: other.backgroundColor,
       borderColor: other.borderColor,
+      elevation: other.elevation,
+      shadowColor: other.shadowColor,
       accentColor: other.accentColor,
       failureStyle:
           _this.failureStyle?.merge(other.failureStyle) ?? other.failureStyle,
@@ -99,6 +107,8 @@ mixin _$ToolApprovalThemeData {
         _other.messageStyle == _this.messageStyle &&
         _other.backgroundColor == _this.backgroundColor &&
         _other.borderColor == _this.borderColor &&
+        _other.elevation == _this.elevation &&
+        _other.shadowColor == _this.shadowColor &&
         _other.accentColor == _this.accentColor &&
         _other.failureStyle == _this.failureStyle;
   }
@@ -113,6 +123,8 @@ mixin _$ToolApprovalThemeData {
       _this.messageStyle,
       _this.backgroundColor,
       _this.borderColor,
+      _this.elevation,
+      _this.shadowColor,
       _this.accentColor,
       _this.failureStyle,
     );
