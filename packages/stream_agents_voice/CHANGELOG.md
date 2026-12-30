@@ -34,6 +34,7 @@
 
 ✅ Added
 
+- Logs, off by default. See `stream_agents_core`'s changelog.
 - Direct `tools:` parameter on `VoiceController.standalone` and `VoiceSession.start`, merged with
   `SessionOptions.tools`.
 - `VoiceView(ui:)`: an `AIUIHost` draws the interactive UI of the agent's latest turn on a call.

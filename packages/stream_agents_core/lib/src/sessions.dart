@@ -217,7 +217,7 @@ final class Sessions {
         await close(session.id);
       } on Object catch (e, stk) {
         // Reporting why the socket did not open matters more than this.
-        _logger.w(() => 'session ${session.id}: could not be stopped', error: e, stackTrace: stk);
+        _logger.w(() => 'session ${session.id}: stop request failed', error: e, stackTrace: stk);
       }
       rethrow;
     }

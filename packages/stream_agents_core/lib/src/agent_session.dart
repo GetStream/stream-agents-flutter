@@ -612,8 +612,7 @@ final class AgentSession {
     return true;
   }
 
-  /// Stops following the conversation over [e], unless it was closed or let go of
-  /// meanwhile.
+  /// Stops following the conversation over [e], unless it was closed or let go of meanwhile.
   void _gaveUp(AgentsException e, StackTrace stk) {
     if (_phase != _Phase.reconnecting) return;
     _logger.w(() => 'session $id: gave up reconnecting', error: e, stackTrace: stk);
@@ -1093,7 +1092,7 @@ final class AgentSession {
     } on Exception catch (e, stk) {
       // Offline, refused or with no token to send; see above. An error is a mistake in code,
       // so it is not dropped.
-      _logger.w(() => 'session $id: could not be stopped', error: e, stackTrace: stk);
+      _logger.w(() => 'session $id: stop request failed', error: e, stackTrace: stk);
     }
   }
 

@@ -3315,7 +3315,7 @@ void main() {
         });
       });
 
-      test('warns when the timezone cannot be had', () async {
+      test('warns when the timezone cannot be read', () async {
         await _withRouter((router, agents) async {
           agents.defaultTimezone = () async => throw StateError('no zone');
           await (await agents.chat()).detach();

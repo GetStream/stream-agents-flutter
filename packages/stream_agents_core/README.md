@@ -189,8 +189,9 @@ StreamLogger.configure(
 );
 ```
 
-Use `warning` to see only what failed, or `debug` for more detail. This applies to every Stream SDK
-in the app; this one's tags start with `SA:`.
+Use `warning` to see only what failed, or `debug` for more detail. Stream Feeds shares this logger,
+so its logs are turned on too; this SDK's tags start with `SA:`. Stream Video has its own
+`StreamLogger`: in a file that imports both, add `hide StreamLogger` to the Stream Video import.
 
 To choose what is logged and where it goes, pass a `filter` and a `handler`:
 
