@@ -2,7 +2,16 @@ import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_voice_internal/engine.dart';
 
 /// The person did not allow the microphone, which a call needs.
-const microphoneNotAllowed = CallFailedException('the microphone is not allowed');
+const microphoneNotAllowed = TransportException(MicrophoneNotAllowed());
+
+/// What [microphoneNotAllowed] holds.
+final class MicrophoneNotAllowed implements Exception {
+  /// Creates the refusal.
+  const MicrophoneNotAllowed();
+
+  @override
+  String toString() => 'the microphone is not allowed';
+}
 
 /// Why a connection to a call's media server is over.
 sealed class ConnectionEnd implements Exception {
@@ -16,7 +25,7 @@ final class ConnectionOver extends ConnectionEnd {
   const ConnectionOver([this.failure]);
 
   /// Why this device may not be on the call, or null when the call ended.
-  final CallFailedException? failure;
+  final AgentsException? failure;
 }
 
 /// The connection went while the call goes on, so the call is worth joining again.

@@ -153,9 +153,8 @@ final class VoiceSession {
   /// stopped for good before a join is shown again just after the join clears it. A socket that
   /// dropped and is being opened again is neither, nor is a call that ended for everybody. A call
   /// that was refused, or that ended under this device and could not be joined again, is a
-  /// [CallFailedException], and so is a microphone the person did not allow, or that did not start,
-  /// when the call goes over PiccoloRTC. What the network or the microphone threw otherwise is a
-  /// [TransportException] holding it.
+  /// [CallFailedException], and what the network or the microphone threw is a [TransportException]
+  /// holding it.
   ///
   /// A call that could not be joined again leaves [session] as it is: [leave] or [end] lets go of it.
   LiveValue<AgentsException?> get failure => _failure;

@@ -91,13 +91,29 @@ final class PiccoloVoiceCall implements VoiceCallJoining {
   /// How often a join under way follows the media server elsewhere.
   static const _maxMoves = 3;
 
-  /// How many [_failures] end the call.
-  static const _maxFailures = 10;
-  static const _networkAvailabilityTimeout = Duration(minutes: 5);
-
   /// How long a connection has to stay before the next loss is joined again at once.
   @visibleForTesting
   static Duration steadyAfter = const Duration(seconds: 10);
+
+  /// How long to wait before joining again after `failures` connections in a row failed or did not
+  /// stay.
+  @visibleForTesting
+  static Duration Function(int failures) rejoinWait = _growingWait;
+
+  static final _random = math.Random();
+
+  /// Not at all after none, then about two seconds longer for each, up to 25 s. Picked at random
+  /// around that, so that the devices one media server dropped do not all come back at once.
+  static Duration _growingWait(int failures) {
+    if (failures <= 0) {
+      return Duration.zero;
+    }
+    const longest = 25.0;
+    final most = math.min(0.5 + failures * 2, longest);
+    final least = math.min(math.max(0.25, (failures - 1) * 2.0), longest);
+    final seconds = least + _random.nextDouble() * (most - least);
+    return Duration(milliseconds: (seconds * 1000).round());
+  }
 
   late final DeviceSignals _signals = _host.deviceSignals();
   Completer<void>? _offline;
@@ -105,7 +121,8 @@ final class PiccoloVoiceCall implements VoiceCallJoining {
 
   /// Joins once: a second join ends as the first does, and one after the call is over throws what
   /// ended it, or a [CallFailedException] when it was left or could not be joined. The person is
-  /// asked for the microphone first, also when [muted].
+  /// asked for the microphone first, also when [muted], and a join without it throws a
+  /// [TransportException].
   @override
   Future<void> join({required bool muted}) {
     if (_over) {
@@ -354,8 +371,8 @@ final class PiccoloVoiceCall implements VoiceCallJoining {
   }
 
   /// Joins the call again on a new connection, until one takes, the call is left or refused for
-  /// good, the agent has gone, the device stayed offline too long, or [_maxFailures] connections in
-  /// a row failed or did not stay.
+  /// good, or the agent has gone. It waits for the network however long that is away, and longer
+  /// after each connection that failed or did not stay.
   Future<void> _rejoin(String reason, {String? migratingFrom}) async {
     final previous = _link;
     if (_over || previous == null || _rejoining) {
@@ -369,9 +386,8 @@ final class PiccoloVoiceCall implements VoiceCallJoining {
     _levels = null;
     // Nothing says who is speaking while the call is away.
     _tellParticipants();
-    // A connection that went soon after it was made counts as a failure, and is waited after as
-    // one: a media server that takes every join and drops it is not dialled without a pause, nor
-    // for good.
+    // A connection that went soon after it was made counts as a failure, so the waits grow: a
+    // media server that takes every join and drops it is dialled less and less often.
     final wasShortLived = _clock.elapsed - _linkedAt < steadyAfter;
     if (!wasShortLived) {
       _failures = 0;
@@ -381,14 +397,11 @@ final class PiccoloVoiceCall implements VoiceCallJoining {
     AgentsException failure = CallFailedException(reason);
     for (var attempt = 0; !_over; attempt++) {
       if (attempt > 0 || wasShortLived) {
-        if (_failures == _maxFailures) {
-          break;
-        }
-        await Future.any([Future<void>.delayed(retryBackoff(++_failures)), _left.future]);
+        await Future.any([Future<void>.delayed(rejoinWait(_failures++)), _left.future]);
       }
-      if (!await _networkIsUp()) {
-        failure = const CallFailedException('the device has been offline for too long');
-        break;
+      // Leaving the call ends the wait too.
+      for (var offline = _offline; offline != null; offline = _offline) {
+        await offline.future;
       }
       if (_over) {
         return;
@@ -429,17 +442,6 @@ final class PiccoloVoiceCall implements VoiceCallJoining {
     }
     _rejoining = false;
     await _endWith(failure);
-  }
-
-  /// Waits for the network. False when it stayed away too long.
-  Future<bool> _networkIsUp() async {
-    final offline = _offline;
-    if (offline == null || _over) {
-      return true;
-    }
-    var isUp = true;
-    await offline.future.timeout(_networkAvailabilityTimeout, onTimeout: () => isUp = false);
-    return isUp;
   }
 
   /// Leaves [link], which is not the call's, and has leaving the call wait for it.

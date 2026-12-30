@@ -45,7 +45,9 @@ The package registers its calls when the app starts, and the app needs no WebRTC
 - Android: `CAMERA` for the camera, and `POST_NOTIFICATIONS` for the notification of a call in the background.
 - iOS: `NSMicrophoneUsageDescription`, `NSCameraUsageDescription` for the camera, and `audio` in `UIBackgroundModes` for a call to go on while the app is in the background.
 
-Joining a call asks the person for the microphone, also when it is joined muted. When they do not allow it the join fails, and `VoiceSession.failure` is a `CallFailedException`.
+Joining a call asks the person for the microphone, also when it is joined muted. When they do not allow it the join fails, and `VoiceSession.failure` is a `TransportException`.
+
+A call that loses its connection keeps joining again, however long the device is offline. It ends when the call is over, when Stream refuses this device, or when the agent has left.
 
 ## With stream_agents_voice
 

@@ -8,8 +8,9 @@
 /// app's code is the same with either package.
 ///
 /// Over PiccoloRTC, joining a call asks the person for the microphone also when it is joined
-/// muted, and a microphone they do not allow is a [CallFailedException] in
-/// [VoiceSession.failure].
+/// muted, and a microphone they do not allow is a [TransportException] in
+/// [VoiceSession.failure]. A call that loses its connection keeps joining again, however long the
+/// device is offline, until the call is over or the agent has left.
 ///
 /// ## Where calls work
 ///

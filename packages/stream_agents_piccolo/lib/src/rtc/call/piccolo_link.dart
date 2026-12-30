@@ -106,7 +106,7 @@ final class PiccoloLink implements PiccoloConnection {
       ClosedEvent(:final reason) => ConnectionLost(reason),
       ErrorEvent(code: 'mic_permission_denied') => const ConnectionOver(microphoneNotAllowed),
       ErrorEvent(code: 'audio_start_failed', :final message) => ConnectionOver(
-        CallFailedException('the audio could not be started: $message'),
+        TransportException(event, description: 'the audio could not be started: $message'),
       ),
       ErrorEvent(code: 'migrate_host_denied', :final message) => ConnectionMoved(
         message,

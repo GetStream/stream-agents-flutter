@@ -89,7 +89,7 @@ void main() {
       await expectLater(
         call.join(muted: false),
         throwsA(
-          isA<CallFailedException>().having((e) => e.message, 'message', contains('microphone')),
+          isA<TransportException>().having((e) => e.message, 'message', contains('microphone')),
         ),
       );
       expect(server.joins, isEmpty);
@@ -99,7 +99,7 @@ void main() {
     test('asks for the microphone also when it is joined muted', () async {
       piccolo.allowsMicrophone = false;
 
-      await expectLater(call.join(muted: true), throwsA(isA<CallFailedException>()));
+      await expectLater(call.join(muted: true), throwsA(isA<TransportException>()));
       expect(server.joins, isEmpty);
     });
 
@@ -134,10 +134,10 @@ void main() {
       await expectLater(
         joining,
         throwsA(
-          isA<CallFailedException>().having(
+          isA<TransportException>().having(
             (e) => e.message,
             'message',
-            'the audio could not be started: invalid input hardware format',
+            endsWith('the audio could not be started: invalid input hardware format'),
           ),
         ),
       );
@@ -230,6 +230,31 @@ void main() {
 
       await waitUntil(() => server.joins.length == 2);
       expect(server.joins.last.body['migrating_from'], 'sfu-1');
+    });
+
+    test('goes on joining again however often the media server lets it go', () async {
+      final wait = PiccoloVoiceCall.rejoinWait;
+      addTearDown(() => PiccoloVoiceCall.rejoinWait = wait);
+      PiccoloVoiceCall.rejoinWait = (_) => Duration.zero;
+      // No connection stays long enough to count as one that worked.
+      PiccoloVoiceCall.steadyAfter = const Duration(seconds: 10);
+
+      for (var lost = 1; lost <= 12; lost++) {
+        piccolo.call.close(CloseCode.unavailable);
+        await waitUntil(() => piccolo.calls.length == lost + 1);
+      }
+
+      expect(ends, isEmpty);
+      expect(call.isOver, isFalse);
+    });
+
+    test('waits longer before each attempt to join again, up to 25 seconds', () {
+      final wait = PiccoloVoiceCall.rejoinWait;
+
+      expect(wait(0), Duration.zero);
+      expect(wait(1).inMilliseconds, inInclusiveRange(250, 2500));
+      expect(wait(3).inMilliseconds, inInclusiveRange(4000, 6500));
+      expect(wait(40), const Duration(seconds: 25));
     });
 
     test('ends rather than joining again once the agent has gone', () async {
