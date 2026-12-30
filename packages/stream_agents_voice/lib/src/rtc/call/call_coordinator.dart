@@ -6,7 +6,7 @@ import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'call_host.dart';
-import 'sfu_signal_client.dart' show randomUuid, retryBackoff;
+import 'retry.dart';
 
 /// Where a call's media server, its SFU, is and how to join it.
 final class CallCredentials {
