@@ -399,7 +399,9 @@ void main() {
       await pumpEventQueue();
       expect(voiceActivity.value, isTrue);
 
-      await voice.hangUp();
+      final leaving = voice.hangUp();
+      expect(voiceActivity.value, isTrue);
+      await leaving;
       expect(voiceActivity.value, isFalse);
     });
 
