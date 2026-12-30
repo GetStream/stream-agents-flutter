@@ -99,6 +99,40 @@ void main() {
     expect(controller.authorizationStateOf('c1'), const AIToolAuthorizationIdle());
   });
 
+  test('answering a sign-in again while its decline is on its way does nothing', () async {
+    final gate = Completer<void>();
+    final (:controller, :pages, router: _, chat: _) = await _asked(
+      'awaiting_authorization',
+      socketGate: gate,
+    );
+    final declining = controller.declineToolAuthorization('c1');
+
+    unawaited(controller.connectTool('c1', _page));
+    gate.complete();
+    await declining;
+
+    expect(pages.opened, 0);
+    expect(controller.authorizationStateOf('c1'), const AIToolAuthorizationDeclined());
+  });
+
+  test('answering an approval again while the answer is on its way does nothing', () async {
+    final gate = Completer<void>();
+    final (:controller, pages: _, router: _, chat: _) = await _asked(
+      'awaiting_approval',
+      socketGate: gate,
+    );
+    final deciding = controller.decideTool('c1', allowed: true);
+
+    unawaited(controller.decideTool('c1', allowed: false));
+
+    expect(
+      controller.approvalStateOf('c1'),
+      const AIToolApprovalSending(AIToolApprovalDecision.allowed),
+    );
+    gate.complete();
+    await deciding;
+  });
+
   test('once allowed, declining an approval does nothing', () async {
     final (:controller, pages: _, :router, chat: _) = await _asked('awaiting_approval');
     await controller.decideTool('c1', allowed: true);
@@ -175,10 +209,10 @@ _asked(String status, {Completer<void>? socketGate}) async {
     await waitUntil(() => controller.connection.value is SessionConnectionReady);
   }
   // Sent again until the chat follows the conversation.
-  while (controller.messages.value.isEmpty) {
+  await waitUntil(() {
     _show(chat, status, event: 'message.new');
-    await _settled();
-  }
+    return controller.messages.value.isNotEmpty;
+  });
   return (controller: controller, pages: pages, router: router, chat: chat);
 }
 

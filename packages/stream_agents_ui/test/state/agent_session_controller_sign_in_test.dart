@@ -23,7 +23,10 @@ void main() {
 
     await controller.connectTool('waiting', _page);
 
-    expect(controller.authorizationStateOf('waiting'), isA<AIToolAuthorizationFailed>());
+    expect(
+      controller.authorizationStateOf('waiting'),
+      isA<AIToolAuthorizationFailed>().having((it) => '${it.error}', 'error', contains('onSignIn')),
+    );
   });
 
   test('connecting again while the sign-in is under way opens its page once', () async {
@@ -44,6 +47,16 @@ void main() {
 
     expect(opened, isEmpty);
     expect(controller.authorizationStateOf('waiting'), isA<AIToolAuthorizationFailed>());
+  });
+
+  test('a sign-in that failed can be tried again', () async {
+    final (:controller, :opened, asked: _) = _signInPreview();
+    await controller.connectTool('waiting', _phishingPage);
+
+    await controller.connectTool('waiting', _page);
+
+    expect(opened, [_page]);
+    expect(controller.authorizationStateOf('waiting'), const AIToolAuthorizationConnected());
   });
 
   test('connecting a call only a message that cannot ask shows opens nothing', () async {
