@@ -208,6 +208,9 @@ void main() {
               reasoning: (0, 'First thought.'),
             ),
           );
+          // It comes over a real socket, which pumping does not wait for. Pumped once it is here,
+          // so a second notification of the same update would be counted too.
+          await waitUntil(() => watcher.notifications > beforeCount);
           await pumpEventQueue();
 
           expect(watcher.notifications - beforeCount, 1);
@@ -225,7 +228,7 @@ void main() {
               reasoning: (14, ' Second thought.'),
             ),
           );
-          await pumpEventQueue();
+          await waitUntil(() => watcher.notifications > beforeCount + 1);
 
           final afterSecond = watcher.messages.single;
           expect(afterSecond, isNot(afterFirst));
