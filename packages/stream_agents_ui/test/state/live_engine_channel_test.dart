@@ -226,6 +226,44 @@ void main() {
     expect(live.state.connection.value, const SessionConnectionReady());
   });
 
+  test('Retry sends the question that failed also with the channel refused again', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel(refusals: 3);
+    router.failResponses = 500;
+    await live.engine.send(question);
+    await _waitUntilFailed(live);
+    router.failResponses = null;
+
+    await live.engine.retry();
+
+    expect(questionsOf(router), [question.text]);
+  });
+
+  test('a question asked with the session stopped too fails and keeps the conversation', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+    await stopSocket(router, live.state);
+    final session = live.state.session.value!;
+
+    await live.engine.send(question);
+
+    expect(
+      live.state.status.value,
+      isA<ThinkingStatusError>().having((e) => e.cause, 'cause', same(session.failure.value)),
+    );
+    expect(live.state.session.value, same(session));
+    expect(router.createdBodies, hasLength(1));
+  });
+
+  test('Retry with the session stopped too opens another and sends the question', () async {
+    final (:live, chat: _, :router) = await _losesItsChannel();
+    await stopSocket(router, live.state);
+    await live.engine.send(question);
+
+    await live.engine.retry();
+
+    expect(live.state.session.value?.id, 's2');
+    expect(questionsOf(router), [question.text]);
+  });
+
   test('an approval of a call the chat shows goes with the channel refused again', () async {
     final (:router, :agents) = await startRouter();
     final chat = await keepConversation(router, agents, answersNext: [_refused, _refused]);

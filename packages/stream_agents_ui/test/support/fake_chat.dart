@@ -26,6 +26,7 @@ final class FakeChat {
       if (router.failQuery) return (500, '{"message":"query failed"}', Duration.zero);
       router.queried.add(request.body);
       if (router.queryGate case final gate?) await gate.future;
+      if (router.failQuery) return (500, '{"message":"query failed"}', Duration.zero);
       final custom = {if (router.pageFromAgent) 'ai_generated': true};
       return (
         201,

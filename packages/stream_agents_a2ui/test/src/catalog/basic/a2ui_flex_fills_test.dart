@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/basic/a2ui_flex.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import '../../a2ui_test_app.dart';
+import 'a2ui_layout_test_support.dart';
 
 // A child that fills the width it is given, such as a text field, shares the
 // free space of a row with a width as if its weight were 1.
@@ -45,56 +44,19 @@ void main() {
   });
 
   testWidgets('a child that fills its width takes no free space of a column with a height', (tester) async {
-    await tester.pumpWidget(
-      const Directionality(
-        textDirection: TextDirection.ltr,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: 200,
-            height: 300,
-            child: A2UIFlex(
-              axis: Axis.vertical,
-              justify: null,
-              align: null,
-              children: [
-                A2UIFlexChild(weight: null, fills: true, child: SizedBox(height: 20)),
-                A2UIFlexChild(weight: null, child: SizedBox(key: Key('next'), height: 20)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    await _pumpColumnWithHeight(tester, [box('field', height: 20, fills: true), box('next', height: 20)]);
 
-    expect(tester.getTopLeft(find.byKey(const Key('next'))).dy, 28);
+    expect(boxRect(tester, 'next').top - boxRect(tester, 'field').top, 28);
   });
 
   testWidgets('a child of a column with a height keeps its height beside one that fills its width', (tester) async {
-    await tester.pumpWidget(
-      const Directionality(
-        textDirection: TextDirection.ltr,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: 200,
-            height: 300,
-            child: A2UIFlex(
-              axis: Axis.vertical,
-              justify: null,
-              align: null,
-              children: [
-                A2UIFlexChild(weight: 1, child: SizedBox.shrink()),
-                A2UIFlexChild(weight: null, fills: true, child: SizedBox(height: 20)),
-                A2UIFlexChild(weight: null, child: SizedBox(key: Key('tall'), height: 150)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    await _pumpColumnWithHeight(tester, [
+      box('weighted', weight: 1),
+      box('field', height: 20, fills: true),
+      box('tall', height: 150),
+    ]);
 
-    expect(tester.getSize(find.byKey(const Key('tall'))).height, 150);
+    expect(boxRect(tester, 'tall').height, 150);
   });
 
   testWidgets('a field in a column is as wide as the column', (tester) async {
@@ -125,4 +87,27 @@ Map<String, Object?> _field(String id, {double? weight}) {
     'value': {'@path': '/$id'},
     'weight': ?weight,
   };
+}
+
+// Shows a column of [children] 300 high: a row stretches it to the height of
+// the box beside it.
+Future<void> _pumpColumnWithHeight(WidgetTester tester, List<Map<String, Object?>> children) {
+  return pumpSurface(
+    tester,
+    components: [
+      {
+        'id': 'root',
+        'component': 'Row',
+        'children': ['beside', 'column'],
+      },
+      box('beside', width: 10, height: 300),
+      {
+        'id': 'column',
+        'component': 'Column',
+        'children': [for (final child in children) child['id']],
+      },
+      ...children,
+    ],
+    catalog: boxCatalog,
+  );
 }
