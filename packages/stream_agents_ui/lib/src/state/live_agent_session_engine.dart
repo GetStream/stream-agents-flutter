@@ -292,6 +292,9 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
   // A call that no longer waits for an answer may wait for another later.
   bool _forgetSettledAnswers(List<AIMessage> messages) {
+    if (_state.toolApprovalStates.value.isEmpty && _state.toolAuthorizationStates.value.isEmpty) {
+      return false;
+    }
     final shown = <String>{};
     final awaitingApproval = <String>{};
     final awaitingSignIn = <String>{};
