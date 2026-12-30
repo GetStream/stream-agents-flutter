@@ -204,21 +204,25 @@ WidgetbookComponent _buildVoiceControlsComponent() => WidgetbookComponent(
       builder: (context) {
         final isMuted = context.knobs.boolean(label: 'Initial Muted');
         final isCameraEnabled = context.knobs.boolean(label: 'Initial Camera Enabled');
-        final showCamera = context.knobs.boolean(label: 'Show Camera Controls', initialValue: true);
-        final config = (isMuted: isMuted, isCameraEnabled: isCameraEnabled);
+        final showCamera = context.knobs.boolean(label: 'Show Camera Button');
+        final showChat = context.knobs.boolean(label: 'Show Chat Button', initialValue: true);
+        final isJoined = context.knobs.boolean(label: 'Joined', initialValue: true);
+        final config = (isMuted: isMuted, isCameraEnabled: isCameraEnabled, isJoined: isJoined);
 
         return WidgetbookSurface(
           child: PreviewControllerHost<VoiceController, Object>(
             config: config,
             create: (_) => VoiceController.preview(
-              isJoined: true,
+              isJoined: isJoined,
+              isStarting: !isJoined,
               isMuted: isMuted,
               isCameraEnabled: isCameraEnabled,
             ),
             builder: (context, voice) => VoiceControls(
               voice: voice,
               showCamera: showCamera,
-              onClose: () => showPreviewAction(context, 'End call tapped'),
+              onOpenChat: showChat ? () => showPreviewAction(context, 'Open chat tapped') : null,
+              onHangUp: () => showPreviewAction(context, 'Hang up tapped'),
             ),
           ),
         );
@@ -227,17 +231,16 @@ WidgetbookComponent _buildVoiceControlsComponent() => WidgetbookComponent(
     WidgetbookUseCase(
       name: 'Idle Start CTA (showStartWhenIdle)',
       builder: (context) {
-        final startLabel = context.knobs.string(label: 'Start Label', initialValue: 'Talk');
+        final startLabel = context.knobs.stringOrNull(label: 'Start Label');
+        final hasFailed = context.knobs.boolean(label: 'After a Failed Call');
         return WidgetbookSurface(
-          child: PreviewControllerHost<VoiceController, String>(
-            config: 'voice-controls-idle',
-            create: (_) => VoiceController.preview(isJoined: false),
-            builder: (context, voice) => VoiceControls(
-              voice: voice,
-              showStartWhenIdle: true,
-              startLabel: startLabel,
-              onClose: () => showPreviewAction(context, 'Close tapped'),
+          child: PreviewControllerHost<VoiceController, bool>(
+            config: hasFailed,
+            create: (_) => VoiceController.preview(
+              failure: hasFailed ? const TransportException('Connection lost') : null,
             ),
+            builder: (context, voice) =>
+                VoiceControls(voice: voice, showStartWhenIdle: true, startLabel: startLabel),
           ),
         );
       },
@@ -251,20 +254,21 @@ WidgetbookComponent _buildCaptionViewComponent() => WidgetbookComponent(
     WidgetbookUseCase(
       name: 'Interactive Captions',
       builder: (context) {
-        final isUser = context.knobs.boolean(label: 'User Speaking (Italic)');
-        final showSpeaker = context.knobs.boolean(label: 'Show Speaker Label', initialValue: true);
+        final isUser = context.knobs.boolean(label: 'User Speaking');
+        final showSpeaker = context.knobs.boolean(label: 'Show Speaker Label');
         final isVisible = context.knobs.boolean(label: 'Visible', initialValue: true);
-        final longText = context.knobs.boolean(label: 'Long Tail-Fit Transcript');
+        final longText = context.knobs.boolean(label: 'Long Transcript (Scrolls)');
         final maxLines = context.knobs.int.slider(
           label: 'Max Lines',
           min: 1,
           max: 4,
-          initialValue: 2,
+          initialValue: 4,
           divisions: 3,
         );
         final text = longText
             ? 'I ordered two ceramic mugs last Tuesday and one of them arrived cracked in the box, '
-                  'could you check whether a replacement can ship out tomorrow morning before noon?'
+                  'could you check whether a replacement can ship out tomorrow morning before noon? '
+                  'If that is not possible, a refund for the broken one works for me too.'
             : 'Your order A-1042 is out for delivery and should arrive before 5:00 PM today.';
 
         return WidgetbookSurface(

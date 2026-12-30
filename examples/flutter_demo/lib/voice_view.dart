@@ -11,7 +11,7 @@ import 'demo.dart';
 /// A spoken conversation powered by [VoiceController] and [VoiceView].
 ///
 /// Tapping talk starts a voice session and joins it over Stream Video. [VoiceView] drives
-/// the visualizer, status label, live closed captions, and inline tool approval cards.
+/// the visualizer, live closed captions, inline tool approval cards and the call's buttons.
 class DemoVoiceView extends StatefulWidget {
   const DemoVoiceView({super.key, required this.style, this.voice});
 
@@ -26,13 +26,13 @@ class _DemoVoiceViewState extends State<DemoVoiceView> {
   late final bool _ownsVoice = widget.voice == null;
   late final VoiceController _voice =
       widget.voice ??
-      VoiceController.standalone(
-        agents: Demo.agents,
-        agent: Demo.agentName,
-        tools: Demo.tools,
+      VoiceController.create(
+        () => VoiceSession.start(
+          Demo.agents,
+          agent: Demo.agentName,
+          tools: Demo.tools,
+        ),
       );
-
-  String? _permissionFailure;
 
   @override
   void dispose() {
@@ -42,114 +42,17 @@ class _DemoVoiceViewState extends State<DemoVoiceView> {
     super.dispose();
   }
 
-  Future<void> _start() async {
-    if (_permissionFailure != null) {
-      setState(() => _permissionFailure = null);
-    }
-    if (Platform.isAndroid &&
-        !await Permission.microphone.request().isGranted) {
-      if (mounted) {
-        setState(
-          () =>
-              _permissionFailure = 'Talking to the agent needs the microphone.',
-        );
-      }
-      return;
-    }
-    await _voice.start();
-  }
+  // iOS asks by itself as the call joins.
+  Future<bool> _requestMicrophone() async =>
+      !Platform.isAndroid || await Permission.microphone.request().isGranted;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return VoiceView(
-      voice: _voice,
-      visual: widget.style,
-      showCameraPreview: false,
-      onClose: () => unawaited(_voice.end()),
-      errorBuilder: (context, error, _) => Text(
-        error.message,
-        textAlign: TextAlign.center,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.error,
-        ),
-      ),
-      controlsBuilder: (context, snapshot) => _VoiceControls(
-        voice: _voice,
-        snapshot: snapshot,
-        permissionFailure: _permissionFailure,
-        onStart: _start,
-      ),
-    );
-  }
-}
-
-class _VoiceControls extends StatelessWidget {
-  const _VoiceControls({
-    required this.voice,
-    required this.snapshot,
-    required this.permissionFailure,
-    required this.onStart,
-  });
-
-  final VoiceController voice;
-  final VoiceSnapshot snapshot;
-  final String? permissionFailure;
-  final VoidCallback onStart;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final active = snapshot.isStarting || snapshot.isJoined;
-    if (!active) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
-        children: [
-          if (permissionFailure case final failure?)
-            Text(
-              failure,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
-            ),
-          FilledButton.icon(
-            onPressed: onStart,
-            icon: const Icon(Icons.phone_rounded),
-            label: const Text('Talk to the agent'),
-          ),
-        ],
-      );
-    }
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: 24,
-      children: [
-        IconButton.filledTonal(
-          iconSize: 28,
-          isSelected: snapshot.isMuted,
-          tooltip: snapshot.isMuted ? 'Unmute' : 'Mute',
-          onPressed: snapshot.isJoined
-              ? () => unawaited(voice.toggleMute())
-              : null,
-          icon: Icon(
-            snapshot.isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
-          ),
-        ),
-        IconButton.filled(
-          iconSize: 28,
-          style: IconButton.styleFrom(
-            backgroundColor: colors.error,
-            foregroundColor: colors.onError,
-          ),
-          tooltip: 'Hang up',
-          onPressed: () => unawaited(voice.end()),
-          icon: const Icon(Icons.call_end_rounded),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => VoiceView(
+    voice: _voice,
+    visual: widget.style,
+    onRequestPermission: _requestMicrophone,
+    onHangUp: () => unawaited(_voice.end()),
+  );
 }
 
 /// The orb and the wave, each moving as it would on a call, to pick how the agent is shown.

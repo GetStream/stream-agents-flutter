@@ -97,6 +97,15 @@ void main() {
         expect(router.createdBodies, isEmpty);
         await voice.end();
       });
+
+      await _withEnv((router, agents) async {
+        final voice = await VoiceSession.resume(agents, 'voice-1');
+
+        expect(voice.session.id, 'voice-1');
+        expect(router.arrived.first, 'GET /v1/agents/sessions/voice-1');
+        expect(router.createdBodies, isEmpty);
+        await voice.end();
+      });
     });
 
     test('leave and end respect session ownership across start, attach, and of', () async {

@@ -1,12 +1,19 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
+import '../support/fake_router.dart';
 import '../support/session_view.dart';
 import '../support/turn_state.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
+
   testWidgets('an approval shows its card on a message that can ask', (tester) async {
     final controller = previewOf(messages: [_calling(_approval)]);
 
@@ -22,6 +29,81 @@ void main() {
     await show(tester, AgentSessionView(controller: controller));
 
     expect(find.text('Send money?'), findsNothing);
+  });
+
+  testWidgets('a call that waits shows its row over its card, unless the rows are hidden', (
+    tester,
+  ) async {
+    final controller = previewOf(messages: [_calling(_approval)]);
+
+    await show(tester, AgentSessionView(controller: controller));
+
+    expect(
+      tester.getBottomLeft(find.text('Waiting for approval')).dy,
+      lessThan(tester.getTopLeft(find.text('Send money?')).dy),
+    );
+
+    await show(tester, AgentSessionView(controller: controller, showToolCalls: false));
+
+    expect(find.text('Waiting for approval'), findsNothing);
+    expect(find.text('Send money?'), findsOneWidget);
+  });
+
+  testWidgets("a reply's call that asks counts down to its tool's limit", (tester) async {
+    final (:router, :agents) = await startRouterFor(tester);
+    final controller = await openingController(
+      tester,
+      () => agents.chat(
+        options: SessionOptions(
+          tools: [
+            AgentTool(
+              name: 'add_reminder',
+              description: 'Add a reminder',
+              approval: const ToolApproval('Add this reminder?'),
+              timeout: const Duration(minutes: 5),
+              run: (_) => 'added',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await controller.open();
+      router.latestSocket
+        ..send({'type': 'responding', 'turn_id': 't1'})
+        ..send({
+          'type': 'tool_call.started',
+          'turn_id': 't1',
+          'tool_call_id': 'c1',
+          'tool': 'add_reminder',
+          'status': 'in_progress',
+        })
+        ..send({'type': 'tool_call', 'id': 'c1', 'name': 'add_reminder', 'arguments': '{}'});
+      await waitUntil(() => controller.pendingApprovals.value.isNotEmpty);
+    });
+
+    await show(tester, AgentSessionView(controller: controller));
+
+    expect(find.text('Add this reminder?'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp(r'^Waiting for approval \u00b7 (300|29\d)s left$')),
+      findsOneWidget,
+    );
+
+    // One the router has not reported here, as in a conversation opened again, may have waited for
+    // any time.
+    await show(
+      tester,
+      AIMessagePartsView(
+        controller: controller,
+        parts: _calling(const {
+          'id': 'c0',
+          'name': 'add_reminder',
+          'status': 'awaiting_approval',
+        }).parts,
+      ),
+    );
+    expect(find.text('Waiting for approval'), findsOneWidget);
   });
 
   testWidgets('a sign-in shows its card on a message that can ask', (tester) async {

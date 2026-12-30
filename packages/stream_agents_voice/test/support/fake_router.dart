@@ -25,6 +25,9 @@ final class VoiceTestRouter {
 
   var _nextSessionNumber = 1;
   bool failCreate = false;
+
+  /// Whether a `close` goes unanswered, as when the network is gone.
+  bool ignoreClose = false;
   Map<String, Object?>? sessionOverride;
   Completer<void>? socketGate;
   Completer<void>? startVoiceGate;
@@ -50,7 +53,11 @@ final class VoiceTestRouter {
       if (socketGate case final gate?) {
         await gate.future;
       }
-      final testSocket = await _upgradeSocket(request, onCommand: commands.add);
+      final testSocket = await _upgradeSocket(
+        request,
+        onCommand: commands.add,
+        ignoresClose: () => ignoreClose,
+      );
       sockets.add(testSocket);
       return;
     }
@@ -175,6 +182,7 @@ final class VoiceTestRouter {
 Future<VoiceTestSocket> _upgradeSocket(
   HttpRequest request, {
   required void Function(Map<String, Object?>) onCommand,
+  required bool Function() ignoresClose,
 }) async {
   final key = request.headers.value('sec-websocket-key')!;
   final accept = base64.encode(
@@ -194,6 +202,7 @@ Future<VoiceTestSocket> _upgradeSocket(
   return VoiceTestSocket.fromConnection(
     await request.response.detachSocket(),
     onCommand: onCommand,
+    ignoresClose: ignoresClose,
   );
 }
 
@@ -203,11 +212,12 @@ final class VoiceTestSocket {
     this._socket,
     this._connection, {
     required void Function(Map<String, Object?>) onCommand,
+    required bool Function() ignoresClose,
   }) {
     _socket.listen((frame) {
       final decoded = jsonDecode('$frame') as Map<String, Object?>;
       onCommand(decoded);
-      if (decoded['type'] == 'close') {
+      if (decoded['type'] == 'close' && !ignoresClose()) {
         unawaited(_socket.close(1000, 'the session ended'));
       }
     }, onError: (Object _) {});
@@ -215,10 +225,12 @@ final class VoiceTestSocket {
   VoiceTestSocket.fromConnection(
     Socket connection, {
     required void Function(Map<String, Object?>) onCommand,
+    required bool Function() ignoresClose,
   }) : this(
          WebSocket.fromUpgradedSocket(connection, serverSide: true),
          connection,
          onCommand: onCommand,
+         ignoresClose: ignoresClose,
        );
 
   final WebSocket _socket;

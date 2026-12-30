@@ -14,6 +14,7 @@ import 'camera_shots.dart';
 import 'connect_options.dart';
 import 'voice_agent_state.dart';
 import 'voice_captions.dart';
+import 'voice_phase_tracker.dart';
 import 'voice_presence.dart';
 import 'voice_speaker.dart';
 
@@ -68,6 +69,13 @@ final class VoiceSession {
     List<AgentTool> tools = const [],
   }) async =>
       VoiceSession._(await agents.sessions.attach(sessionId, tools: tools), _Holding.watching);
+
+  /// Resumes a voice session by [sessionId]. The same as [attach].
+  static Future<VoiceSession> resume(
+    StreamAgents agents,
+    String sessionId, {
+    List<AgentTool> tools = const [],
+  }) => attach(agents, sessionId, tools: tools);
 
   /// Joins the call of a session that already has voice on, on that session: a chat moved onto
   /// its call with [AgentSession.startVoice].
@@ -159,8 +167,12 @@ final class VoiceSession {
     return created;
   }
 
-  /// Combined smoothed voice presence: indicator state, human-readable status label, who is
-  /// speaking (with echo-tail suppression and user onset debounce), and active skills.
+  /// Combined smoothed voice presence: indicator state, who is speaking (with echo-tail
+  /// suppression and user onset debounce), and active skills.
+  ///
+  /// On the call each state holds for a moment, so that it doesn't flicker, and the agent thinks
+  /// from the end of what the person said until its voice is heard. A reply that is written and not
+  /// heard counts as thinking for ten seconds.
   ///
   /// Lazily initialized on first read. Starts a lightweight periodic update timer only while a
   /// call is actively joined, and stops it immediately when the call leaves or [dispose] is
@@ -212,11 +224,12 @@ final class VoiceSession {
 
   final _clock = Stopwatch();
   VoiceSpeakerTracker? _speakerTracker;
+  VoicePhaseTracker? _phaseTracker;
   VoiceCaptionTracker? _captionTracker;
   VoiceSpeaker? _speaker;
 
-  /// IDs of the turns that existed when this device started joining the call; [caption] skips
-  /// them.
+  /// IDs of the turns that existed when this device started joining the call; [presence] and
+  /// [caption] skip them.
   Set<String> _turnsBeforeCall = const {};
   Timer? _meter;
 
@@ -613,14 +626,22 @@ final class VoiceSession {
       final local = participants.where((p) => p.isLocal).firstOrNull;
       final agent = participants.where((p) => !p.isLocal && p.isAudioEnabled).firstOrNull;
       final agentIsAudible = agent?.isSpeaking ?? false;
+      final turn = liveCaptionTurn(session.turns, excluding: _turnsBeforeCall);
 
       if (_presence != null) {
         final tracker = _speakerTracker ??= VoiceSpeakerTracker(elapsed: () => _clock.elapsed);
-        _speaker = tracker.update(
+        final speaker = _speaker = tracker.update(
           agentIsSpeaking: agentIsAudible,
           agentLevel: agent?.audioLevel ?? 0.0,
           userIsSpeaking: local?.isSpeaking ?? false,
           userLevel: local?.audioLevel ?? 0.0,
+          now: now,
+        );
+        (_phaseTracker ??= VoicePhaseTracker(now: now)).update(
+          agentIsAudible: agentIsAudible,
+          userIsSpeaking: speaker?.isUser ?? false,
+          state: session.state,
+          turn: turn,
           now: now,
         );
       }
@@ -628,7 +649,7 @@ final class VoiceSession {
       if (_caption case final caption?) {
         final tracker = _captionTracker ??= VoiceCaptionTracker(elapsed: () => _clock.elapsed);
         caption.value = tracker.update(
-          turn: liveCaptionTurn(session.turns, excluding: _turnsBeforeCall),
+          turn: turn,
           agentIsAudible: agentIsAudible,
           agentIsAnswering: switch (session.state) {
             Responding() || Working() => true,
@@ -640,6 +661,7 @@ final class VoiceSession {
     } else {
       _speaker = null;
       _speakerTracker?.reset();
+      _phaseTracker = null;
       if (_caption case final caption?) {
         _captionTracker?.reset();
         caption.value = null;
@@ -679,8 +701,8 @@ final class VoiceSession {
     return computeVoicePresence(
       over: _isOver,
       joined: call != null,
-      state: session.state,
-      speaker: call != null ? _speaker : null,
+      phase: _phaseTracker?.phase ?? VoicePhaseTracker.ready,
+      speaker: _speaker,
     );
   }
 
@@ -702,6 +724,7 @@ final class VoiceSession {
     _stopMeter();
     _speaker = null;
     _speakerTracker?.reset();
+    _phaseTracker = null;
     _captionTracker?.reset();
     if (_agentState case final state?) {
       state.value = _agentNow();
