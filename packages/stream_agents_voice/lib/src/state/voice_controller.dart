@@ -74,6 +74,8 @@ final class VoiceController extends ChangeNotifier {
 
   /// Creates a voice controller whose [start] joins the call of the [VoiceSession] that
   /// [createVoiceSession] makes, such as with [VoiceSession.start] or [VoiceSession.attach].
+  ///
+  /// It has to make a new voice session each time: one that has left its call can't join again.
   VoiceController.create(Future<VoiceSession> Function() createVoiceSession)
     : this._live(createVoiceSession: () => _newVoiceSession(createVoiceSession));
 
