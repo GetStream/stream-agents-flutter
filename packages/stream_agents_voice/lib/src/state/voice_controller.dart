@@ -408,9 +408,9 @@ final class VoiceController extends ChangeNotifier {
 
   /// Makes the voice session of the start [generation].
   ///
-  /// [failed] is left first and [hangingUp] waited for, so that a chat's agent is put on the call
-  /// after it was taken off, not before. A router that does not answer holds [failed] up for no
-  /// longer than [_leaveFailedLimit]. Once a hang-up overtook the start, it makes none and
+  /// [failed] is left first, for no longer than [_leaveFailedLimit]: a router that does not answer
+  /// would hold the start up. [hangingUp] is waited for, so that a chat's agent is put on the call
+  /// after it was taken off, not before. Once a hang-up overtook the start, it makes none and
   /// returns [failed], so that an [end] still ends its session.
   Future<VoiceSession?> _makeVoiceSession(
     int generation, {

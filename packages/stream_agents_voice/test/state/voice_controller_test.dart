@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
@@ -301,13 +302,27 @@ void main() {
       final controller = VoiceController.create(() => VoiceSession.start(agents));
       addTearDown(controller.dispose);
 
-      await controller.setMuted(true);
-      await controller.start();
-      expect(controller.failure.value, isA<ConfigurationException>());
-      expect(controller.isMuted.value, isFalse);
+      for (final failCreate in [true, false]) {
+        router.failCreate = failCreate;
+        await controller.setMuted(true);
+        await controller.start();
+        expect(controller.failure.value, isNotNull);
+        expect(controller.isMuted.value, isFalse);
+      }
+    });
+
+    test('a bug in createVoiceSession fails to start and is reported', () async {
+      final reported = <Object>[];
+      final onError = FlutterError.onError;
+      FlutterError.onError = (details) => reported.add(details.exception);
+      addTearDown(() => FlutterError.onError = onError);
+      final controller = VoiceController.create(() async => throw StateError('no agent chosen'));
+      addTearDown(controller.dispose);
 
       await controller.start();
-      expect(controller.isMuted.value, isFalse);
+
+      expect(controller.failure.value, isNotNull);
+      expect(reported, [isA<StateError>()]);
     });
 
     test('a mute set after a call failed holds for the next one', () async {
@@ -895,6 +910,38 @@ void main() {
         expect(idleSession.voice.isJoined.value, isFalse);
         await idleSession.close();
         idleSession.dispose();
+      },
+    );
+
+    test(
+      'standalone direct tools parameter registers tools and merges with SessionOptions',
+      () async {
+        final saveReminder = AgentTool(
+          name: 'save_reminder',
+          description: 'Save a reminder.',
+          parameters: const {'title': ToolParam.string('Reminder title')},
+          run: (args) => 'Saved ${args.string('title')}',
+        );
+        final fromOptions = AgentTool(name: 'ping', description: 'Ping.', run: (_) => 'pong');
+
+        // ignore: deprecated_member_use_from_same_package
+        final controller = VoiceController.standalone(
+          agents: agents,
+          agent: 'voice-agent',
+          tools: [saveReminder],
+          options: SessionOptions(incognito: true, tools: [fromOptions]),
+        );
+        addTearDown(controller.dispose);
+
+        await controller.start();
+
+        final created = router.createdBodies.single;
+        expect(created['incognito'], isTrue);
+        final declaredTools = created['tools']! as List<Object?>;
+        expect(declaredTools.map((tool) => (tool! as Map<String, Object?>)['name']), [
+          'ping',
+          'save_reminder',
+        ]);
       },
     );
   });
