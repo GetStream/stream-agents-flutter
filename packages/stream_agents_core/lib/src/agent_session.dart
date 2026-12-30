@@ -434,10 +434,7 @@ final class AgentSession {
       return;
     }
     if (resumed) {
-      _logger.i(
-        () =>
-            'session $id: resumed, ${missedSome ? 'some events were missed' : 'no events were missed'}',
-      );
+      _logger.i(() => 'session $id: resumed, ${missedSome ? 'missed events' : 'missed nothing'}');
     }
     _apply(event);
     // Before the frames after it, which answer the question if it is asked.
@@ -464,10 +461,7 @@ final class AgentSession {
     try {
       now = await _sessions.get(id);
     } on Object catch (error) {
-      _logger.w(
-        () => 'session $id: could not refresh whether the agent is on the call',
-        error: error,
-      );
+      _logger.w(() => 'session $id: could not refresh the call state', error: error);
       return;
     }
     final conversation = _conversation.value;
@@ -692,10 +686,8 @@ final class AgentSession {
     // router left it, interrupted, which the transcript shows.
     final asking = _askingAgain = sent.then(
       (_) {},
-      onError: (Object error) => _logger.w(
-        () => 'session $id: the interrupted question could not be asked again',
-        error: error,
-      ),
+      onError: (Object error) =>
+          _logger.w(() => 'session $id: could not re-ask question', error: error),
     );
     return asking.whenComplete(() => _askingAgain = null);
   }
@@ -1101,7 +1093,7 @@ final class AgentSession {
     } on Exception catch (error) {
       // Offline, refused or with no token to send; see above. An error is a mistake in code,
       // so it is not dropped.
-      _logger.w(() => 'session $id: the router could not be told to stop it', error: error);
+      _logger.w(() => 'session $id: could not be stopped on the router', error: error);
     }
   }
 
@@ -1258,9 +1250,7 @@ final class AgentSession {
     // may own this one, and an observer must not answer it first.
     final tool = _tools[call.name];
     if (tool == null) {
-      _toolLogger.d(
-        () => 'session $id: no tool here is called ${call.name}, so it is not answered',
-      );
+      _toolLogger.d(() => 'session $id: no tool named ${call.name} here, not answered');
       return;
     }
     // Allowed from the conversation before its arguments were known: this is the call that
@@ -1425,10 +1415,7 @@ final class AgentSession {
       ..remove(result.toolCallId)
       ..[result.toolCallId] = result;
     if (_kept.length > _bufferedEvents) {
-      _toolLogger.w(
-        () =>
-            'session $id: too many unconfirmed tool results, so the oldest will not be sent again',
-      );
+      _toolLogger.w(() => 'session $id: too many unconfirmed results, forgetting the oldest');
       _kept.remove(_kept.keys.first);
     }
     // Sent with the others kept once the socket carries on.

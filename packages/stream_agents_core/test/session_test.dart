@@ -3255,10 +3255,7 @@ void main() {
           socket.send('{"type":"resumed","cursor":"c9","complete":false}');
           await _readPast(chat, socket);
 
-          expect(
-            messages(StreamLogPriority.info),
-            contains('session s1: resumed, some events were missed'),
-          );
+          expect(messages(StreamLogPriority.info), contains('session s1: resumed, missed events'));
           await chat.detach();
         });
       });
@@ -3283,7 +3280,7 @@ void main() {
           await _readPast(chat, socket);
 
           expect(messages(StreamLogPriority.debug), [
-            'session s1: no tool here is called elsewhere, so it is not answered',
+            'session s1: no tool named elsewhere here, not answered',
           ]);
           await chat.detach();
         });

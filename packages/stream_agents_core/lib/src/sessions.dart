@@ -221,10 +221,7 @@ final class Sessions {
         await close(session.id);
       } on Object catch (error) {
         // Reporting why the socket did not open matters more than this.
-        _logger.w(
-          () => 'session ${session.id}: the router could not be told to stop it',
-          error: error,
-        );
+        _logger.w(() => 'session ${session.id}: could not be stopped on the router', error: error);
       }
       rethrow;
     }
