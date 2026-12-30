@@ -188,8 +188,26 @@ StreamLogger.configure(const StreamLogConfig(priority: StreamLogPriority.info));
 Use `warning` to see only what failed, or `debug` for more detail. This applies to every Stream SDK
 in the app; this one's tags start with `SA:`.
 
-To send logs somewhere else, pass a `handler`. The SDK does not log tokens, but an error's message
-can hold a URL or what a tool was given.
+To choose what is logged and where it goes, pass a `filter` and a `handler`:
+
+```dart
+StreamLogger.configure(
+  StreamLogConfig(
+    // Only this SDK's logs.
+    filter: const StreamLogFilter.prefix(
+      {'SA:': StreamLogPriority.info},
+      otherwise: StreamLogPriority.none,
+    ),
+    // To the console, and to your own logging.
+    handler: StreamLogHandler.composite([
+      const StreamLogHandler.console(),
+      StreamLogHandler.from((record) => myLogger.log(record.message, record.error)),
+    ]),
+  ),
+);
+```
+
+The SDK does not log tokens, but an error's message can hold a URL or what a tool was given.
 
 ---
 
