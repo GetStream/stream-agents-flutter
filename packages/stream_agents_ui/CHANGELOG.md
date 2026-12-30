@@ -336,16 +336,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   is not shown again until it answers again, fails to, or the person asks again.
 - `AgentSessionView` decides its error banner from the session's `failure`, `status` and
   `connection`, in that order, except that a failure to open the session again comes before the
-  session's `failure`. A failure to open shown in the banner, with messages on screen, offers Retry
-  only. A failure with no `cause` shows its `message`, and reaches an `errorBuilder` as a
-  `ReportedException` with it. An error from `status` shows once the agent stops thinking or
-  writing, rather than at once.
-- The failure screen shows for any failure to open with nothing on screen and nothing asked yet, one
-  without a `cause` included, and reads as offline when the failure to open or what failed since is
-  offline.
-- While the session connects with messages on screen, as after Retry, or while a conversation's
-  socket opens after its history showed, `AgentSessionView` shows its connecting view over the
-  conversation, in the room above the composer, which stays.
+  session's `failure`. A failure to open shown in the banner offers Retry only. A failure with no
+  `cause` shows its `message`, and reaches an `errorBuilder` as a `ReportedException` with it. An
+  error from `status` shows once the agent stops thinking or writing, rather than at once.
 - `AgentSessionSnapshot.hasMessages` counts a question waiting to be sent too.
 - `AgentSessionSnapshot`'s `isOpening`, `isConnected`, `isReconnecting`, `canSend`,
   `activeSessionId` and `error` are optional.
@@ -353,7 +346,12 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   themes' styles are, rather than replacing them: one that sets only a size keeps the color.
 - `MessageComposer`'s send button shows only when there is text or a photo to send and the composer is enabled, rather than faded.
 - `MessageComposer`'s `+` button opens its menu while the agent replies too, so photos and a chat option can go with the next message as it is written.
-- `AgentSessionView` shows its connecting view above the composer and the `suggestions` chips while a session with nothing in it and nothing sent yet opens, its socket included, so a new conversation can be written in meanwhile: a question asked then is sent once the session is open. If the session can't open, only the failure with its retry shows, without the composer, the suggestions or the error banner, with `showErrorBanner` on and the default error banner or a `connectionFailedBuilder`.
+- `AgentSessionView` shows "Connecting…" while a new conversation opens too. The person can already write and send.
+- "Connecting…" also shows over messages that are already there, such as those of an earlier conversation.
+- A failure to open a conversation that was not on screen yet fills the screen, with Retry and without the composer. With an `errorBuilder` and no `connectionFailedBuilder`, `errorBuilder` builds it above the composer.
+- A conversation already on screen stays there, with the suggestions and the draft, while it opens or fails to. The failure shows in the error banner.
+- When the device loses its network, `AgentSessionView` shows "You're offline" rather than "Reconnecting…", with an `errorBuilder` too, unless another error shows. `AgentSessionController.isOffline` is `true` meanwhile. The app needs to call `StreamAgentsFlutter.ensureInitialized()`.
+- `OfflineBanner` looks like the error banner, and hides its button when `onRetry` is `null`.
 - A question stopped while the session opens goes back into the composer when the session then fails to open, as it does once the session opens, and Retry opens the session again without sending it. The failure shows in the error banner above the composer.
 - The stop button shown while the agent replies is a filled circle in the send button's colors, after the Agent SDK design, rather than red.
 - `MessageComposer`'s add, send and stop icons are the Agent SDK design's.
@@ -383,7 +381,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Reasoning follows the Agent SDK design: its text is `captionDefault` in `textSecondary`, its links `textLink`, and while the model thinks the header shimmers, and the rule beside the open reasoning shows, in `textPrimary` rather than the primary color. Its header lines up with the reply: the set's filled sparkle, a `captionEmphasis` title and a `textTertiary` chevron, 8 apart, and the indent and the rule show only beside the open reasoning.
 - Code blocks follow light and dark like the rest of the conversation rather than keeping a dark frame: `backgroundSurfaceSubtle` under a `backgroundSurface` bar, with `textPrimary` code and an 8 corner. `CodeHighlightRequest.brightness` follows them, so a `CodeHighlighter` should handle both.
 - Suggestions follow the Agent SDK design: cards on `backgroundSurface` with no edge, `captionDefault` text in `textPrimary` on up to two lines, 16 corners and 16 padding.
-- `SourcesRow`, `AITypingIndicatorView`, `AIMathView`, `SessionErrorState`, `OfflineBanner`, the error banner and the reconnecting banner take Stream's radius, spacing and type scales, and `SessionErrorState` and `OfflineBanner` the error tokens (`backgroundErrorSubtle`, `accentErrorSubtle`, `borderError`) rather than the error color at an opacity.
+- `SourcesRow`, `AITypingIndicatorView`, `AIMathView`, `SessionErrorState`, `OfflineBanner`, the error banner and the reconnecting banner take Stream's radius, spacing and type scales, and `SessionErrorState` the error token `accentErrorSubtle` rather than the error color at an opacity.
 - The widgets' icons come from the `StreamTheme`'s icon set (`context.streamIcons`) wherever it has one, so an app's own `StreamIcons` reach them. The thumbs and regenerate of `AIReplyActionsView`, and the offline and broken-photo icons, keep Material's.
 - Photos queued in `MessageComposer` follow the Agent SDK design, drawn with `stream_core_flutter`'s composer attachment tile: 72 tiles with a 12 corner and a hairline edge, 16 apart, and a solid remove control with a ring that inverts in dark mode and takes taps across a 48 target. Its colors come from the `StreamTheme`.
 - In dark mode, edges and the reasoning rail are `borderDefault` (`#565656`), as in the design, rather than `#323232`.

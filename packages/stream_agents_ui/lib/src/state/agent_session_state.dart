@@ -77,7 +77,7 @@ final class AgentSessionState extends ChangeNotifier {
   ValueListenable<bool> get isReconnecting => _isReconnecting;
   final _isReconnecting = ValueNotifier<bool>(false);
 
-  /// Whether what failed is due to having no network.
+  /// Whether the device lost its network, or what failed is due to having none.
   ValueListenable<bool> get isOffline => _isOffline;
   final _isOffline = ValueNotifier<bool>(false);
 
@@ -105,10 +105,6 @@ final class AgentSessionState extends ChangeNotifier {
   ValueListenable<Map<String, AIToolAuthorizationState>> get toolAuthorizationStates =>
       _toolAuthorizationStates;
   final _toolAuthorizationStates = ValueNotifier<Map<String, AIToolAuthorizationState>>(const {});
-
-  /// Whether a question was sent, even one stopped or taken back since.
-  bool get hasSent => _hasSent;
-  var _hasSent = false;
 
   /// Whether [dispose] was called, after which nothing changes.
   bool get isDisposed => _isDisposed;
@@ -165,7 +161,6 @@ final class AgentSessionState extends ChangeNotifier {
   /// Does nothing once disposed.
   bool update({
     Object? session = _keep,
-    bool? hasSent,
     List<AIMessage>? messages,
     bool? hasOlderMessages,
     bool? isLoadingOlderMessages,
@@ -186,10 +181,6 @@ final class AgentSessionState extends ChangeNotifier {
     if (_isDisposed) return false;
     var changed = false;
     if (!identical(session, _keep)) changed |= _set(_session, session as AgentSession?);
-    if (hasSent != null && hasSent != _hasSent) {
-      _hasSent = hasSent;
-      changed = true;
-    }
     if (!identical(activeSessionId, _keep)) {
       changed |= _set(_activeSessionId, activeSessionId as String?);
     }

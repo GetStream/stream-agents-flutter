@@ -117,8 +117,8 @@ class OfflineBanner extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
   });
 
-  /// Called when the user taps the retry button.
-  final VoidCallback onRetry;
+  /// Called when the user taps the retry button. The banner shows no button when null.
+  final VoidCallback? onRetry;
 
   /// Primary heading shown in the banner. Defaults to [AITranslations.offlineTitle].
   final String? title;
@@ -129,7 +129,7 @@ class OfflineBanner extends StatelessWidget {
   /// Label for the inline retry button. Defaults to [AITranslations.retry].
   final String? retryLabel;
 
-  /// Leading icon shown inside the tinted badge. Defaults to [Icons.wifi_off_rounded].
+  /// Leading icon. Defaults to [Icons.wifi_off_rounded].
   final IconData icon;
 
   /// Outer padding around the banner card.
@@ -152,23 +152,14 @@ class OfflineBanner extends StatelessWidget {
           decoration: BoxDecoration(
             color: colors.backgroundErrorSubtle,
             borderRadius: BorderRadius.all(context.streamRadius.lg),
-            border: Border.all(color: colors.borderError),
+            border: Border.all(color: colors.accentError.withValues(alpha: 0.25)),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
-              spacing: 12,
+              spacing: 8,
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: colors.accentErrorSubtle,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(icon, size: 18, color: colors.accentError),
-                ),
+                Icon(icon, size: 16, color: colors.accentError),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -190,14 +181,13 @@ class OfflineBanner extends StatelessWidget {
                     ],
                   ),
                 ),
-                StreamButton(
-                  onPressed: onRetry,
-                  style: StreamButtonStyle.destructive,
-                  type: StreamButtonType.outline,
-                  size: StreamButtonSize.small,
-                  iconLeft: Icon(context.streamIcons.refresh, size: 16),
-                  child: Text(retryLabel ?? translations.retry),
-                ),
+                if (onRetry != null)
+                  StreamButton(
+                    onPressed: onRetry,
+                    type: StreamButtonType.ghost,
+                    size: StreamButtonSize.small,
+                    child: Text(retryLabel ?? translations.retry),
+                  ),
               ],
             ),
           ),
