@@ -245,6 +245,12 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   the renderers of `stream_agents_a2ui` and `stream_agents_openui`, and send what the person does
   in it back with `AgentSessionController.createResponse(action.label, uiAction: action.json)`.
   `AgentSessionView`, `MessageList` and `AssistantMessageItem` take one as `ui:`.
+- `AIToolCallPart.timeout`: how long the router waits for a call of the app's own tool, when the app
+  set a limit.
+- `AIToolCallPart.deadline`, an `AIToolCallDeadline`: when the router stops waiting for the person's
+  answer, with the seconds left.
+- `AIToolCallStatus.requiresUserAction`: whether a call waits for an approval or a sign-in.
+- `AIToolCallPart.isAskedAloud`: whether the agent asked a tool's question out loud on a voice call.
 - `AIUIAction.customData`: the action under `ai_ui_action`, for a chat that carries it on the
   person's message.
 - `AIUIComponent` and `AIUIComponentDefinition`: the app's own components the agent places, with
@@ -333,6 +339,12 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
+- `ToolCallsPanel` and `AIToolCallView` show "Waiting for approval" or "Waiting for you to sign in" on
+  a tool call that waits for an answer, rather than a running timer.
+- `ToolCallsPanel` and `AIToolCallView` count down the seconds left to answer a call of a tool with
+  its own `AgentTool.timeout`.
+- A reply shows a tool call's row above its approval or sign-in card, rather than the card alone.
+  `showToolCalls: false` hides the row.
 - `AgentSessionController.open` returns a future that fails with `AIConversationCancelledException`
   once the controller is closed, rather than throwing.
 - `AgentSessionController.activeSessionId` and `AgentSessionSnapshot.activeSessionId` are the

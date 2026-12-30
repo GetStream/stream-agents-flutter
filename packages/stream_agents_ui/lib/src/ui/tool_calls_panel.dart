@@ -9,10 +9,11 @@ import 'ai_tool_call_view.dart';
 import 'ai_translations.dart';
 import 'tool_call_theme.dart';
 
-/// Inherited scope controlling whether descendant [ToolCallsPanel] and non-approval
-/// [AIToolCallView] widgets are visible.
+/// Inherited scope controlling whether the widgets below it show the tools the agent calls.
 ///
 /// Defaults to `true` when no [ShowToolCalls] ancestor is present.
+///
+/// Approvals and sign-ins show even when this is `false`, since only the person can answer them.
 class ShowToolCalls extends InheritedWidget {
   /// Creates an [ShowToolCalls] scope around [child].
   const ShowToolCalls({super.key, required this.showToolCalls, required super.child});
@@ -69,8 +70,10 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
   var _effectiveShow = true;
   var _tickerEnabled = true;
 
-  bool get _hasTickingCall =>
-      widget.toolCalls.any((call) => call.isRunning && call.startedAt != null);
+  bool get _hasTickingCall => widget.toolCalls.any(_isTicking);
+
+  static bool _isTicking(AIToolCallPart call) =>
+      call.isRunning && call.startedAt != null && !call.status.requiresUserAction;
 
   @override
   void didChangeDependencies() {
@@ -144,7 +147,7 @@ class _ToolCallsPanelState extends State<ToolCallsPanel> {
                   key: ValueKey<String>(call.id),
                   call: call,
                   clock: clock,
-                  tick: call.isRunning && call.startedAt != null ? _tick : null,
+                  tick: _isTicking(call) ? _tick : null,
                   onRetryAuthorization: widget.onRetryAuthorization,
                 ),
             ],
@@ -182,6 +185,7 @@ class _ToolCallRow extends StatelessWidget {
     return ToolCallRowContent(
       call: call,
       expandTitle: true,
+      clock: clock,
       durationWidget: !showDuration
           ? null
           : tick != null

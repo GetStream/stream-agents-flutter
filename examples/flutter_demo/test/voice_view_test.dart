@@ -25,7 +25,7 @@ void main() {
     expect(find.byType(VoiceView), findsOneWidget);
     expect(find.byType(VoiceGlow), findsOneWidget);
     expect(find.byType(VoiceWave), findsNothing);
-    expect(find.text('Talk to the agent'), findsOneWidget);
+    expect(find.text('Talk'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     voice.dispose();
@@ -51,7 +51,7 @@ void main() {
 
       expect(find.byType(VoiceWave), findsOneWidget);
       expect(find.byType(VoiceGlow), findsNothing);
-      expect(find.text('Talk to the agent'), findsOneWidget);
+      expect(find.text('Talk'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       voice.dispose();

@@ -110,7 +110,11 @@ class VoiceCameraPreview extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: IconButton(
                 tooltip: VoiceTranslations.of(context).switchCamera,
-                icon: Icon(context.streamIcons.cameraFlipFill, color: Colors.white, size: 20),
+                icon: Icon(
+                  context.streamIcons.cameraFlipFill,
+                  color: colors.textOnAccent,
+                  size: 20,
+                ),
                 onPressed: () => unawaited(voice.switchCamera()),
               ),
             ),
