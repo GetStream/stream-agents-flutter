@@ -70,6 +70,13 @@ final class VoiceSession {
   }) async =>
       VoiceSession._(await agents.sessions.attach(sessionId, tools: tools), _Holding.watching);
 
+  /// Resumes a voice session by [sessionId]. The same as [attach].
+  static Future<VoiceSession> resume(
+    StreamAgents agents,
+    String sessionId, {
+    List<AgentTool> tools = const [],
+  }) => attach(agents, sessionId, tools: tools);
+
   /// Joins the call of a session that already has voice on, on that session: a chat moved onto
   /// its call with [AgentSession.startVoice].
   ///

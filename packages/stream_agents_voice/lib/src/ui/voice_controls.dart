@@ -35,7 +35,7 @@ class VoiceControls extends StatelessWidget {
     this.startLabel,
   });
 
-  /// Voice controller receiving mute, camera, start, and leave actions.
+  /// Voice controller receiving mute, camera, start, and hang-up actions.
   final VoiceController voice;
 
   /// Optional pre-captured [VoiceSnapshot].
@@ -49,7 +49,7 @@ class VoiceControls extends StatelessWidget {
   /// does nothing until the call is joined.
   final VoidCallback? onOpenChat;
 
-  /// What the button that ends the call does in place of leaving it with [VoiceController.leave].
+  /// What the button that ends the call does in place of leaving it with [VoiceController.hangUp].
   ///
   /// The button declines a tool's pending question first, with or without it.
   final VoidCallback? onHangUp;
@@ -207,13 +207,13 @@ class VoiceControls extends StatelessWidget {
       AIToolApprovalSending() || AIToolApprovalSent() => false,
     };
     if (voice.pendingApproval.value case final request? when isUnanswered) {
-      unawaited(voice.decline(request));
+      unawaited(voice.decideTool(request.id, allowed: false));
     }
     // ignore: deprecated_member_use_from_same_package
     if (onHangUp ?? onClose case final hangUp?) {
       hangUp();
     } else {
-      unawaited(voice.leave());
+      unawaited(voice.hangUp());
     }
   }
 
