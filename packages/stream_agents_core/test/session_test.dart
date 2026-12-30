@@ -3221,7 +3221,7 @@ void main() {
           expect(messages(StreamLogPriority.info), [
             'session s1: connected',
             'session s1: socket dropped',
-            'session s1: reconnect attempt 1 in 0 ms',
+            'session s1: reconnect 1 in 0 ms',
             'session s1: reconnected',
           ]);
           expect(messages(StreamLogPriority.warning), isEmpty);

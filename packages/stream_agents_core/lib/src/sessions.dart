@@ -215,9 +215,9 @@ final class Sessions {
       // socket from opening: the router refusing it, or the app's token provider throwing.
       try {
         await close(session.id);
-      } on Object catch (error) {
+      } on Object catch (e, stk) {
         // Reporting why the socket did not open matters more than this.
-        _logger.w(() => 'session ${session.id}: could not be stopped on the router', error: error);
+        _logger.w(() => 'session ${session.id}: could not be stopped', error: e, stackTrace: stk);
       }
       rethrow;
     }
