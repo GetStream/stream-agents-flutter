@@ -5,10 +5,11 @@ import 'package:stream_agents_ui/src/state/state.dart';
 /// The [calls] that show after each of [messages], by the message's id, and under `null` those that
 /// show before all of them.
 ///
-/// A call shows at the end of the turn it was made in, and after the latest message while nothing
-/// was asked since. One that another call followed shows right after the last message before that
-/// call. A call made after a question that isn't among [messages], such as one not loaded yet, is
-/// left out. One whose message isn't [isShown] shows after the message before that one.
+/// A call shows after the latest message until its place is set, and at the end of the turn it was
+/// made in once something is asked. One followed by what wasn't asked here, such as another call,
+/// shows right after the last message before that. A call made after a question that isn't among
+/// [messages], such as one not loaded yet, is left out. One whose message isn't [isShown] shows
+/// after the message before that one.
 @internal
 Map<String?, List<VoiceCallRecord>> voiceCallsByMessage(
   List<AIMessage> messages,

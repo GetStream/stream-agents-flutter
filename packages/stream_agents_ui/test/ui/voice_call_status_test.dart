@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:clock/clock.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,10 +8,17 @@ import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
+import '../support/fake_chat.dart';
+import '../support/fake_router.dart';
+import '../support/fake_stream_chat.dart';
+import '../support/live_engine.dart';
 import '../support/session_view.dart';
 import '../support/voice_calls.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
+
   const minute = Duration(minutes: 1);
   const ended = VoiceCallOutcome.ended;
 
@@ -109,6 +119,71 @@ void main() {
     endVoiceCall(controller, ended, minute);
     await controller.createResponse('Question 2');
     expect(places(), [followed, const VoiceCallAnchor(questionId: 'q1')]);
+  });
+
+  group('what arrives after a call', () {
+    late DateTime now;
+    late AgentSessionController controller;
+    late FakeChat chat;
+
+    // Sent again until the chat follows the conversation.
+    Future<void> receive(String id) => waitUntil(() {
+      if (controller.messages.value.any((message) => message.id == id)) return true;
+      final message = chatMessage(id, custom: {if (id.startsWith('a')) 'ai_generated': true});
+      chat.server.send(chatEvent('message.new', message, cid: cid));
+      return false;
+    });
+
+    /// A call that is over in an open conversation of [ids], whose time then moves on with [now].
+    Future<void> afterCall(List<String> ids, Future<void> Function() body) {
+      now = DateTime(2026);
+      return withClock(Clock(() => now), () async {
+        final (:router, :agents) = await startRouter();
+        chat = await keepConversation(router, agents);
+        controller = AgentSessionController.create(createSession: agents.chat);
+        addTearDown(controller.dispose);
+        await waitUntil(() => controller.connection.value is SessionConnectionReady);
+        for (final id in ids) {
+          await receive(id);
+        }
+        endVoiceCall(controller, ended, minute);
+        await body();
+      });
+    }
+
+    VoiceCallAnchor? place() => controller.voiceCalls.value.single.after;
+
+    test('goes above its line for half a minute, and below it from then on', () async {
+      await afterCall(['a1'], () async {
+        now = now.add(const Duration(seconds: 5));
+        await receive('a2');
+        expect(place(), isNull);
+
+        now = now.add(minute);
+        await receive('q3');
+        expect(place(), const VoiceCallAnchor(messageId: 'a2'));
+      });
+    });
+
+    test('goes below the lines of two calls in a row', () async {
+      await afterCall(['q1', 'a1'], () async {
+        endVoiceCall(controller, VoiceCallOutcome.cancelled);
+
+        now = now.add(minute);
+        await receive('a2');
+        const place = VoiceCallAnchor(questionId: 'q1', messageId: 'a1');
+        expect([for (final call in controller.voiceCalls.value) call.after], [place, place]);
+      });
+    });
+
+    test('leaves its line last when the latest message goes away', () async {
+      await afterCall(['a1', 'q2'], () async {
+        now = now.add(minute);
+        chat.server.send(chatEvent('message.deleted', chatMessage('q2'), cid: cid, hard: true));
+        await waitUntil(() => controller.messages.value.length == 1);
+        expect(place(), isNull);
+      });
+    });
   });
 
   testWidgets('the line of a call shows at the end of a conversation longer than the screen', (
