@@ -559,10 +559,14 @@ final class AgentSessionController extends ChangeNotifier {
     _knownMessages = messages;
     final call = _state.voiceCalls.value.lastOrNull;
     if (call == null || call.after != null) return;
-    if (clock.now().difference(call.endedAt) <= _lastWordsLimit) return;
+    if (clock.now().difference(call.endedAt) < _lastWordsLimit) return;
     // The latest one changes too when a message is deleted.
     if (known.any((message) => message.id == messages.last.id)) return;
-    _placeVoiceCalls(messages: known, isAskedHere: false);
+    final ids = {for (final message in messages) message.id};
+    final left = [...known.where((message) => ids.contains(message.id))];
+    // With none left, they were deleted, unless they are among the older ones not loaded any more.
+    final isUnloaded = left.isEmpty && _state.hasOlderMessages.value;
+    _placeVoiceCalls(messages: isUnloaded ? known : left, isAskedHere: false);
   }
 
   /// Settles where the last call shows, after [messages] and before something new is said. Without

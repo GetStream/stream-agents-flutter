@@ -190,11 +190,12 @@ final class AgentSessionState extends ChangeNotifier {
     if (!identical(activeSessionId, _keep)) {
       changed |= _set(_activeSessionId, activeSessionId as String?);
     }
+    // Before the messages, whose listeners read it.
+    if (hasOlderMessages != null) changed |= _set(_hasOlderMessages, hasOlderMessages);
     if (messages != null) {
       changed |= _setList(_messages, messages);
       _syncHasMessages();
     }
-    if (hasOlderMessages != null) changed |= _set(_hasOlderMessages, hasOlderMessages);
     if (isLoadingOlderMessages != null) {
       changed |= _set(_isLoadingOlderMessages, isLoadingOlderMessages);
     }
