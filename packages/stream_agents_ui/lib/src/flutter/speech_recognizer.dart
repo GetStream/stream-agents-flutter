@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -247,6 +248,11 @@ class SpeechRecognizer extends ChangeNotifier {
 
   // A call takes the microphone, which ends a dictation as its stop button does.
   void _onVoiceActivity() {
+    // A screen can start or hang up a call as it is built or disposed, while the tree is locked.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _onVoiceActivity());
+      return;
+    }
     if (voiceActivity.value) unawaited(stop());
     notifyListeners();
   }

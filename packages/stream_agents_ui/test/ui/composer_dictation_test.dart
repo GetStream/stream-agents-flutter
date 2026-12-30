@@ -27,9 +27,11 @@ void main() {
     WidgetTester tester, {
     bool enableVoiceDictation = true,
     MessageComposerController? controller,
+    Widget? body,
   }) => tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
+        body: body,
         bottomNavigationBar: MessageComposer.standalone(
           controller: controller ?? composer,
           enableVoiceDictation: enableVoiceDictation,
@@ -229,9 +231,58 @@ void main() {
     expect(button().props.onPressed, isNotNull);
   });
 
+  testWidgets('the button follows a call that lasts as long as its screen', (tester) async {
+    bool isEnabled() =>
+        tester
+            .widget<StreamButton>(
+              find.ancestor(of: find.byTooltip('Dictate'), matching: find.byType(StreamButton)),
+            )
+            .props
+            .onPressed !=
+        null;
+    await pumpComposer(tester);
+    await startDictating(tester);
+    speech.hear('call mum');
+
+    await pumpComposer(tester, body: const _CallScreen());
+    speech.hear('call mum', isFinal: true);
+    await tester.pump();
+    expect(speech.stops, 1);
+    expect(isEnabled(), isFalse);
+
+    await pumpComposer(tester);
+    await tester.pump();
+    expect(isEnabled(), isTrue);
+  });
+
   testWidgets('enableVoiceDictation: false leaves the button out', (tester) async {
     await pumpComposer(tester, enableVoiceDictation: false);
 
     expect(find.byTooltip('Dictate'), findsNothing);
   });
+}
+
+// Starts its call as it is first built, and hangs up as it is disposed.
+class _CallScreen extends StatefulWidget {
+  const _CallScreen();
+
+  @override
+  State<_CallScreen> createState() => _CallScreenState();
+}
+
+class _CallScreenState extends State<_CallScreen> {
+  @override
+  void initState() {
+    super.initState();
+    voiceActivity.setLive(this, isLive: true);
+  }
+
+  @override
+  void dispose() {
+    voiceActivity.setLive(this, isLive: false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
