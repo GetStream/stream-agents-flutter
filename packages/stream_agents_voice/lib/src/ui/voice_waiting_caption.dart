@@ -103,7 +103,7 @@ class VoiceWaitingLine extends StatelessWidget {
                 : const Duration(milliseconds: 250),
             curve: Curves.easeOut,
             builder: (context, extent, _) => !isShown && extent == 0
-                ? const SizedBox(width: double.infinity)
+                ? const SizedBox.shrink()
                 : ClipRect(
                     clipBehavior: extent == 1 ? Clip.none : Clip.hardEdge,
                     child: Align(
