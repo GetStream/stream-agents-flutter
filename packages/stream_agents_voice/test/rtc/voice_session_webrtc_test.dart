@@ -6,12 +6,14 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_voice/register.dart';
 import 'package:stream_agents_voice/src/rtc/call/stream_agents_voice_webrtc.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_agents_voice_internal/engine.dart' show VoiceCallBuilder;
 import 'package:stream_webrtc_interface/stream_webrtc_interface.dart' show WebRtcEngine;
 
 import '../../../stream_agents_voice_internal/test/support/fake_router.dart';
+import '../../../stream_agents_voice_internal/test/support/fake_voice_call.dart';
 import '../support/fake_sfu_server.dart';
 import '../support/fake_webrtc.dart';
 
@@ -141,6 +143,34 @@ void main() {
         expect(voice.failure.value?.message, contains('Stream Video 2'));
         expect(voice.failure.value?.message, isNot(contains('audio_only')));
         await voice.end();
+      });
+    });
+  });
+
+  group('An app with another call engine', () {
+    test('keeps it when WebRTC registers after it, as the app starts', () async {
+      final other = FakeVoiceEngine.register();
+      await _withCall((voice, server, agents) async {
+        StreamAgentsVoiceWebRtc.registerWith();
+
+        await voice.join();
+
+        expect(other.call.wasJoined, isTrue);
+        await voice.leave();
+      });
+    });
+
+    test('calls over WebRTC once streamAgentsVoiceRegister is called', () async {
+      final other = FakeVoiceEngine.register();
+      FakeWebRtcEngine.register();
+      await _withCall((voice, server, agents) async {
+        streamAgentsVoiceRegister();
+
+        await voice.join();
+
+        expect(server.joins, hasLength(1));
+        expect(other.calls, isEmpty);
+        await voice.leave();
       });
     });
   });

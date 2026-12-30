@@ -20,6 +20,12 @@
 /// cannot be in the same app. Without a plugin, joining a call sets [VoiceSession.failure] to a
 /// [ConfigurationException].
 ///
+/// ## With `stream_agents_piccolo`
+///
+/// An app that also has `stream_agents_piccolo` joins over PiccoloRTC on Android and iOS and over
+/// WebRTC everywhere else. `streamAgentsVoiceRegister` in `register.dart` picks WebRTC for the
+/// calls made after it, and `streamAgentsPiccoloRegister` of that package picks PiccoloRTC.
+///
 /// ## What the app declares
 ///
 /// - Android: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `BLUETOOTH_CONNECT` and `INTERNET`, `CAMERA`

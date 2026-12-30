@@ -134,6 +134,10 @@ void main() {
         'lib/stream_agents_voice.dart': [
           'package:stream_agents_voice_internal/stream_agents_voice_internal.dart',
         ],
+        'lib/register.dart': [
+          'package:stream_agents_voice_internal/engine.dart',
+          'src/rtc/call/make_sfu_call.dart',
+        ],
       },
       forbiddenCrossPackageSrcPrefixes: const [
         'package:stream_agents_ui/src/',

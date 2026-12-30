@@ -71,6 +71,8 @@
   `prompt_injection`, wait when rate limited), and `VoiceView` shows it. `VoiceController` logs
   each such report whole with `dart:developer`.
 - `VoiceVisualizationTheme`, `VoiceCaptionsTheme` and `VoiceControlsTheme` override the voice components' themes for the widgets below them.
+- `streamAgentsVoiceRegister` in `register.dart`: has the calls made after it go over WebRTC, for
+  an app with more than one package that carries voice calls.
 
 🔄 Changed
 
