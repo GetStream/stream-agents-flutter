@@ -6,7 +6,8 @@ import 'dart:typed_data';
 import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:stream_agents_core/internal.dart';
-import 'package:stream_agents_core/src/agent_session.dart' show Reconnection, routerHangsUpTimeout;
+import 'package:stream_agents_core/src/agent_session.dart'
+    show CameraPicture, Reconnection, routerHangsUpTimeout;
 import 'package:stream_agents_core/src/generated/api.dart' as api;
 import 'package:stream_agents_core/src/recovery.dart' show handoverWindow;
 import 'package:stream_agents_core/src/socket.dart' show shortestHealthcheckInterval;
