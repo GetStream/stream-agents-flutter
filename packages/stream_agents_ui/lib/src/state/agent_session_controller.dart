@@ -186,16 +186,15 @@ final class AgentSessionController extends ChangeNotifier {
   /// [isReconnecting] and [AgentSession.failure].
   ValueListenable<SessionConnectionState> get connection => _state.connection;
 
-  /// Whether a question was sent, even one stopped or taken back since.
-  @internal
-  bool get hasSent => _state.hasSent;
-
   /// Whether the session's socket dropped and is reconnecting.
   ///
   /// A socket that stopped for good is in [AgentSession.failure] instead.
   ValueListenable<bool> get isReconnecting => _state.isReconnecting;
 
-  /// Whether what failed is due to having no network.
+  /// Whether the device lost its network, or what failed is due to having none.
+  ///
+  /// Losing the network is noticed once `StreamAgentsFlutter.ensureInitialized()` was called. A
+  /// device that starts without one is not offline until something fails.
   ValueListenable<bool> get isOffline => _state.isOffline;
 
   /// Pending client tool approval requests waiting on the session.
@@ -277,17 +276,17 @@ final class AgentSessionController extends ChangeNotifier {
     _engine.clearError();
   }
 
-  /// Asks the agent [text], with [attachments] and a [chatOption].
+  /// Asks the agent [text], with any [attachments].
   ///
-  /// The question shows at once and waits for the session to open. Without text or attachments,
-  /// nothing is sent.
+  /// The [reasoningEffort] is how long the model may think first, such as `'high'`. It defaults to
+  /// the one of the [chatOption].
   ///
-  /// The [uiAction] is what the person did in a reply's UI, such as an [AIUIAction]'s `json`, with
-  /// its `label` as [text].
+  /// The [uiAction] is what the person did in a reply's UI, such as an [AIUIAction]'s `json`.
   Future<void> createResponse(
     String text, {
     List<ComposerAttachment> attachments = const [],
     ChatOption? chatOption,
+    String? reasoningEffort,
     Map<String, Object?>? uiAction,
     bool isRegenerate = false,
   }) async {
@@ -305,6 +304,7 @@ final class AgentSessionController extends ChangeNotifier {
         text: trimmed,
         attachments: List<ComposerAttachment>.unmodifiable(attachments),
         chatOption: chatOption,
+        reasoningEffort: reasoningEffort ?? chatOption?.reasoningEffort,
         uiAction: uiAction,
         isRegenerate: isRegenerate,
       ),
@@ -405,18 +405,17 @@ final class AgentSessionController extends ChangeNotifier {
     return stripped.isEmpty ? title : stripped;
   }
 
-  /// Declines a connector tool's sign-in prompt ("Not now") at the router, when the newest message
-  /// that may ask this user ([AIMessage.canAsk]) shows the call waiting for them to sign in.
-  Future<void> declineToolAuthorization(AIToolCallPart call) async {
+  /// Declines the sign-in requested by the tool call with the given [toolCallId].
+  Future<void> declineToolAuthorization(String toolCallId) async {
     if (_closed || _disposed) return;
-    if (_shownAuthorizationCall(call.id, retry: false) == null) {
+    if (_shownAuthorizationCall(toolCallId, retry: false) == null) {
       _setToolAuthorizationState(
-        call.id,
-        AIToolAuthorizationFailed(_authorizationNotShown(call.id)),
+        toolCallId,
+        AIToolAuthorizationFailed(_authorizationNotShown(toolCallId)),
       );
       return;
     }
-    await _engine.declineToolAuthorization(call.id);
+    await _engine.declineToolAuthorization(toolCallId);
   }
 
   /// Closes the conversation, and ends or detaches the session as `closeOnDispose` says.

@@ -53,6 +53,18 @@ void main() {
     expect(router.asked.single['reasoning_effort'], 'high');
   });
 
+  test("a question's own reasoning effort comes before the one built for it", () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, state: _, returned: _) = liveEngine(
+      agents.chat,
+      requestBuilder: (_) => const AgentRequestOptions(reasoningEffort: 'high'),
+    );
+
+    await engine.send(const AIRequestContext(text: 'Where is my order?', reasoningEffort: 'low'));
+
+    expect(router.asked.single['reasoning_effort'], 'low');
+  });
+
   test('a question shows Thinking, Streaming, then Idle once it is answered', () async {
     final (:router, :agents) = await startRouter();
     final live = liveEngine(agents.chat);

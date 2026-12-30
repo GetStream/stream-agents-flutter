@@ -30,7 +30,7 @@ void main() {
     // `"tool_call." + phase` is written whole as each phase `tool_call_state.go` declares.
     final phases = {
       for (final match in RegExp(
-        'ToolCallPhase = "([a-z_]+)"',
+        'ToolCallPhase = "([A-Za-z0-9_]+)"',
       ).allMatches(File('${_repo.path}/router/tool_call_state.go').readAsStringSync()))
         'tool_call.${match[1]}',
     };
@@ -102,7 +102,7 @@ void main() {
   });
 
   test('every OpenAPI enum value is declared with the exact router spelling', () {
-    const cases = <(String, String, List<String>)>[
+    final cases = <(String, String, List<String>)>[
       (
         'ToolCallState',
         'status',
@@ -166,6 +166,12 @@ void main() {
           ScheduledTaskRunState.failed,
           ScheduledTaskRunState.missed,
         ],
+      ),
+      ('SessionTool', 'executor', [ToolExecutor.server.name, ToolExecutor.client.name]),
+      (
+        'ImageSource',
+        'detail',
+        [ImageDetail.auto.name, ImageDetail.low.name, ImageDetail.high.name],
       ),
     ];
 

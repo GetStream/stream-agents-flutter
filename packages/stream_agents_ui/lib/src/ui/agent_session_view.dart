@@ -31,28 +31,24 @@ import 'suggestion_card_deck.dart';
 import 'suggestions_view.dart';
 import 'tool_calls_panel.dart';
 
-/// Drop-in full chat screen powered by [AgentSessionController], [MessageList], and
-/// [MessageComposer].
+/// A complete chat screen for an [AgentSessionController]: the conversation, the composer, and what
+/// shows while the session opens, fails or is offline.
 ///
-/// Handles initial connection loading, full-screen connection failure and offline banners,
-/// reconnecting status banners, quick-reply suggestion chips or a [SuggestionCardDeck], live
-/// [ToolCallsPanel] and [AITypingIndicatorView] footers, optional generative UI via [ui],
-/// custom code fences via [fenceBuilder], the composer's attach menu and dictation, and a slot for
-/// the app's own widget in the composer's field — working out of the box inside any plain
-/// [MaterialApp].
+/// ```dart
+/// AgentSessionView(
+///   controller: controller,
+///   suggestions: const ['Where is my order?'],
+/// )
+/// ```
 ///
-/// The composer, with the suggestions and the error banner above it, floats over the end of the
-/// conversation, which scrolls on beneath it, as in a [FloatingComposer].
+/// It works in any [MaterialApp], and builders replace its parts. The composer floats over the
+/// conversation, as in a [FloatingComposer], with the suggestions and the error banner above it.
 ///
-/// While the session opens, the connecting view shows in place of an empty conversation, or over
-/// one with messages. The person can already write and send.
+/// A session that opens at once shows as connecting until it is open, and a failure to open fills
+/// the screen. Once the conversation has been on screen it stays there, with what is written in the
+/// composer, and failures show in the error banner instead.
 ///
-/// If an empty conversation fails to open, the failure and its Retry replace the composer too,
-/// unless there is an [errorBuilder] and no [connectionFailedBuilder]. Any other failure shows in
-/// the error banner above the composer.
-///
-/// Each region subscribes narrowly to the slice of [controller] state it renders, so streaming
-/// tokens never rebuild banners, suggestions, or [MessageComposer].
+/// A reply being written doesn't rebuild the banners, the suggestions or the composer.
 class AgentSessionView extends StatelessWidget {
   /// Creates an [AgentSessionView] driven by [controller].
   const AgentSessionView({
@@ -60,7 +56,6 @@ class AgentSessionView extends StatelessWidget {
     required this.controller,
     this.suggestions,
     this.suggestionCards = const [],
-    this.suggestionCardsController,
     this.suggestionsBuilder,
     this.backgroundColor,
     this.topBarBuilder,
@@ -104,27 +99,16 @@ class AgentSessionView extends StatelessWidget {
   /// empty.
   final List<String>? suggestions;
 
-  /// Suggestions shown as a [SuggestionCardDeck] in the conversation's place before its first
-  /// message, once the session is not opening. While there are any, [suggestions] don't show.
+  /// Suggestions shown as a [SuggestionCardDeck] under the empty state, before the first message.
+  /// They replace [suggestions].
   ///
-  /// The deck's header is the empty state, from [emptyBuilder]. Picking a card puts its
-  /// [SuggestionCard.prompt] in [AgentSessionController.composer], to send as it is or change
-  /// first, and focuses the default [MessageComposer]: one from [messageComposerBuilder] gets the
-  /// prompt without the focus. The card moves to the top and the others fade until the deck
-  /// closes, which takes the prompt and the focus back unless the prompt was changed.
+  /// Picking a card puts its [SuggestionCard.prompt] in the composer, to send or change first. The
+  /// cards hide while the person writes, and come back folded once the composer is empty and the
+  /// keyboard is closed.
   ///
-  /// The cards blur away while the composer holds text or photos, and while the default
-  /// [MessageComposer] has focus with a keyboard on screen: one from [messageComposerBuilder]
-  /// hides them only once it holds something.
+  /// A composer from [messageComposerBuilder] is not focused when a card is picked, and the cards
+  /// hide only once it holds something.
   final List<SuggestionCard> suggestionCards;
-
-  /// Whether the [suggestionCards] deck is open as a list, such as for a close button in
-  /// [topBarBuilder]'s bar, which stays open while a picked card's prompt is in the composer. See
-  /// [SuggestionCardDeck.controller].
-  ///
-  /// Without one, the view keeps its own. Either way, the deck is folded once the conversation
-  /// starts.
-  final ExpansibleController? suggestionCardsController;
 
   /// Optional builder replacing the default [SuggestionsView] strip for [suggestions].
   final Widget Function(
@@ -151,50 +135,50 @@ class AgentSessionView extends StatelessWidget {
   /// Optional footer widget placed beneath the latest turn inside [MessageList].
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? footerBuilder;
 
-  /// Optional builder displayed while the session opens.
+  /// Builds what shows while the session opens, in place of the conversation or over its messages.
   ///
-  /// It shows above the composer, in place of an empty conversation or over one with messages. It
-  /// doesn't show while the first question of a new conversation waits.
+  /// Not used while an empty conversation already on screen opens, nor while its first question
+  /// waits.
   final WidgetBuilder? connectingBuilder;
 
-  /// Optional builder displayed when an empty conversation fails to open.
+  /// Builds what fills the screen when the session fails to open and the conversation was not on
+  /// screen yet.
   ///
-  /// It fills the screen below the top bar and header, in place of the composer. `retry` opens the
-  /// session again.
-  final Widget Function(BuildContext context, SessionConnectionFailed failed, VoidCallback retry)?
+  /// It replaces the composer too, below the top bar and header.
+  final Widget Function(BuildContext context, SessionErrorStateProps props)?
   connectionFailedBuilder;
 
-  /// Optional error banner builder, shown above the composer.
+  /// Builds the error banner above the composer.
   ///
-  /// `retry` is [AgentSessionController.retry]. Leave Retry out when
-  /// [ThinkingStatusError.canRetry] is `false`, as it then only dismisses the error.
+  /// `retry` is [AgentSessionController.retry]. Don't offer it when [ThinkingStatusError.canRetry]
+  /// is `false`: it would only dismiss the error.
+  ///
+  /// Without a [connectionFailedBuilder], it also shows the failures that would fill the screen.
+  /// Being offline with nothing failed shows an [OfflineBanner] instead.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
-  /// Optional custom message list replacing the default [MessageList].
+  /// Builds the message list, in place of the default [MessageList].
   ///
-  /// It fills the conversation's area, under the floating composer, and keeps clear of it with
-  /// `MediaQuery.paddingOf(context).bottom`, as [MessageList] does by itself. With [ui], it passes
-  /// the conversation's messages to [AIUIHost.receive] each time they change, as [MessageList]
-  /// does.
+  /// The composer floats over it, so add `MediaQuery.paddingOf(context).bottom` to its bottom
+  /// padding. With [ui], also pass the messages to [AIUIHost.receive] each time they change.
+  /// [MessageList] does both by itself.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? messageListBuilder;
 
-  /// Optional custom composer replacing the default [MessageComposer].
+  /// Builds the composer, in place of the default [MessageComposer].
   ///
-  /// It floats over the conversation, which scrolls on beneath it. Only a [MessageComposer] fades
-  /// the conversation out behind it: a composer of your own paints its own background.
+  /// It floats over the conversation. Give it a background of its own: only a [MessageComposer]
+  /// fades out the messages behind it.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)?
   messageComposerBuilder;
 
   /// Optional custom reconnecting banner builder.
   final Widget Function(BuildContext context, AgentSessionSnapshot snapshot)? reconnectingBuilder;
 
-  /// Builds a widget in the default [MessageComposer]'s field, in the send button's place
-  /// whenever neither the send nor the stop button shows, such as the app's own button into
-  /// voice. Forwarded to [MessageComposer.trailingBuilder].
+  /// Builds a button in the composer's field, such as one that starts voice. It shows in the send
+  /// button's place while there is nothing to send or stop.
   ///
-  /// Built again as the composer's text, photos and state change. Ignored when
-  /// [messageComposerBuilder] is set.
+  /// Passed to [MessageComposer.trailingBuilder], so it is ignored with a [messageComposerBuilder].
   final MessageComposerSlotBuilder<MessageComposerTrailingProps>? composerTrailingBuilder;
 
   /// Whether the composer shows its `+` button and attach menu, forwarded to [MessageComposer].
@@ -241,10 +225,13 @@ class AgentSessionView extends StatelessWidget {
   /// Optional share callback forwarded to [MessageList].
   final ValueChanged<AIMessage>? onShare;
 
-  /// Whether to show a reconnecting status banner when the socket drops. Defaults to `true`.
+  /// Whether a banner shows while a dropped socket reconnects. Defaults to `true`.
+  ///
+  /// It gives way to the banner that says that the device is offline.
   final bool showReconnectingBanner;
 
-  /// Whether to display error and offline feedback. Defaults to `true`.
+  /// Whether errors and being offline show, in the banner and over the full screen. Defaults to
+  /// `true`.
   final bool showErrorBanner;
 
   /// Whether to display tool-call panels and inline non-approval tool calls. Defaults to `true`.
@@ -269,25 +256,24 @@ class AgentSessionView extends StatelessWidget {
 
   void _retry() => unawaited(controller.retry());
 
-  bool _isConnecting(AgentSessionController ctrl) =>
-      ctrl.connection.value is SessionConnectionConnecting &&
-      !ctrl.hasMessages.value &&
-      !ctrl.hasSent;
-
-  // Whether the failure fills the screen rather than showing in the error banner.
-  bool _isConnectionFailed(AgentSessionController ctrl) =>
-      showErrorBanner &&
-      ctrl.connection.value is SessionConnectionFailed &&
-      !ctrl.hasMessages.value &&
-      !ctrl.hasSent &&
-      (connectionFailedBuilder != null || errorBuilder == null);
+  // What fills the view. A conversation that was on screen stays, with its composer, while its
+  // session opens again or could not.
+  _SessionContent _contentFor(AgentSessionController ctrl, {required bool hasShownConversation}) =>
+      switch (ctrl.connection.value) {
+        _ when hasShownConversation => _SessionContent.conversation,
+        SessionConnectionConnecting() => _SessionContent.connecting,
+        SessionConnectionFailed()
+            when showErrorBanner && (connectionFailedBuilder != null || errorBuilder == null) =>
+          _SessionContent.connectionFailed,
+        _ => _SessionContent.conversation,
+      };
 
   @override
-  Widget build(BuildContext context) =>
-      _SessionViewState(controller: controller, deck: suggestionCardsController, builder: _build);
+  Widget build(BuildContext context) => _SessionViewState(controller: controller, builder: _build);
 
   Widget _build(BuildContext context, _SessionViewStateBuilderProps props) {
-    final _SessionViewStateBuilderProps(:composerFocus, :keyboardUp, :deck, :pick) = props;
+    final _SessionViewStateBuilderProps(:composerFocus, :keyboardUp, :hasShownConversation, :pick) =
+        props;
     final colors = context.streamColorScheme;
     final effectiveSuggestions = suggestionCards.isEmpty ? suggestions : null;
     final emptyContent = emptyBuilder?.call(context);
@@ -332,50 +318,51 @@ class AgentSessionView extends StatelessWidget {
             listenable: Listenable.merge([composerFocus, keyboardUp, controller.composer]),
             builder: (context, _) => SuggestionCardDeck(
               cards: suggestionCards,
-              controller: deck,
               // A focused composer is only written in once a keyboard comes up: Android's back
               // button and a hardware keyboard leave the focus with nothing on screen.
               isComposing:
                   (composerFocus.hasFocus && keyboardUp.value) || controller.composer.hasContent,
               onSelect: (card) => pick(card.prompt),
-              header: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: context.streamSpacing.md,
-                children: [
-                  emptyContent ?? const DefaultSessionEmptyState(),
-                  // As in the message list: why a first message isn't there, such as an error
-                  // to retry.
-                  _SessionSelector<bool>(
-                    controller: controller,
-                    select: (ctrl) => ctrl.status.value is! ThinkingStatusIdle,
-                    builder: (context, busy, _) =>
-                        busy ? conversationFooter : const SizedBox.shrink(),
-                  ),
-                ],
+              header: _SessionSelector<bool>(
+                controller: controller,
+                select: (ctrl) => ctrl.status.value is! ThinkingStatusIdle,
+                child: emptyContent ?? const DefaultSessionEmptyState(),
+                builder: (context, busy, empty) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: context.streamSpacing.md,
+                  children: [
+                    empty!,
+                    // As in the message list: why a first message isn't there, such as an error
+                    // to retry.
+                    if (busy) conversationFooter,
+                  ],
+                ),
               ),
             ),
           );
 
     Widget connectingView(BuildContext context) =>
         connectingBuilder?.call(context) ??
-        Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: context.streamSpacing.sm,
-            children: [
-              CircularProgressIndicator.adaptive(
-                valueColor: AlwaysStoppedAnimation(
-                  ConversationTheme.of(context).loadingIndicatorColor ??
-                      context.streamColorScheme.textSecondary,
+        IgnorePointer(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: context.streamSpacing.sm,
+              children: [
+                CircularProgressIndicator.adaptive(
+                  valueColor: AlwaysStoppedAnimation(
+                    ConversationTheme.of(context).loadingIndicatorColor ??
+                        context.streamColorScheme.textSecondary,
+                  ),
                 ),
-              ),
-              Text(
-                AITranslations.of(context).connecting,
-                style: context.streamTextTheme.bodyDefault.copyWith(
-                  color: context.streamColorScheme.textSecondary,
+                Text(
+                  AITranslations.of(context).connecting,
+                  style: context.streamTextTheme.bodyDefault.copyWith(
+                    color: context.streamColorScheme.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
 
@@ -385,15 +372,15 @@ class AgentSessionView extends StatelessWidget {
         >(
           controller: controller,
           select: (ctrl) {
-            final loading = _isConnecting(ctrl);
-            final failed = !loading && _isConnectionFailed(ctrl)
+            final content = _contentFor(ctrl, hasShownConversation: hasShownConversation());
+            final failed = content == _SessionContent.connectionFailed
                 ? ctrl.connection.value as SessionConnectionFailed
                 : null;
             final hasMessages = ctrl.hasMessages.value;
             return (
-              loading: loading,
+              loading: content == _SessionContent.connecting,
               failed: failed,
-              offline: failed != null && ctrl.isOffline.value,
+              offline: failed != null && (failed.isOffline || isOfflineError(failed.cause)),
               deck: suggestionCards.isNotEmpty && !hasMessages,
               reopening:
                   ctrl.messages.value.isNotEmpty &&
@@ -414,36 +401,35 @@ class AgentSessionView extends StatelessWidget {
                       isOffline: true,
                     )
                   : failed;
+              final props = SessionErrorStateProps(failed: shown, onRetry: _retry);
               return clearOfBottomInset(
-                connectionFailedBuilder?.call(context, shown, _retry) ??
+                connectionFailedBuilder?.call(context, props) ??
                     // Centred in the room left, and scrollable once it outgrows it, as when the
                     // keyboard is up.
                     LayoutBuilder(
                       builder: (context, constraints) => SingleChildScrollView(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                          child: SessionErrorState(
-                            error: shown.cause ?? ReportedException(message: shown.message),
-                            isOffline: shown.isOffline ? true : null,
-                            onRetry: _retry,
-                          ),
+                          child: SessionErrorState.fromProps(props),
                         ),
                       ),
                     ),
               );
             }
             final conversation = state.deck ? suggestionDeck : conversationChild!;
-            if (!state.reopening) return conversation;
+            // Always a stack, as the conversation would start over at its end in another place.
             return Stack(
+              fit: StackFit.expand,
               children: [
                 conversation,
-                // Centred in the room above the floating composer.
-                Positioned.fill(
-                  child: Padding(
-                    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-                    child: Center(child: connectingView(context)),
+                if (state.reopening)
+                  // Centred in the room above the floating composer.
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                      child: Center(child: connectingView(context)),
+                    ),
                   ),
-                ),
               ],
             );
           },
@@ -451,15 +437,16 @@ class AgentSessionView extends StatelessWidget {
 
     final composerBar = _SessionSelector<bool>(
       controller: controller,
-      select: _isConnectionFailed,
+      select: (ctrl) =>
+          _contentFor(ctrl, hasShownConversation: hasShownConversation()) ==
+          _SessionContent.connectionFailed,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (effectiveSuggestions != null && effectiveSuggestions.isNotEmpty)
             _SessionSelector<bool>(
               controller: controller,
-              select: (ctrl) =>
-                  !ctrl.hasMessages.value && ctrl.connection.value is! SessionConnectionFailed,
+              select: (ctrl) => !ctrl.hasMessages.value,
               builder: (context, show, _) {
                 if (!show) return const SizedBox.shrink();
                 if (suggestionsBuilder case final buildSuggestions?) {
@@ -474,24 +461,21 @@ class AgentSessionView extends StatelessWidget {
           if (showErrorBanner)
             _SessionSelector<ErrorBannerState>(
               controller: controller,
-              // The connecting view already shows that a stopped session is being replaced.
-              select: (ctrl) => _isConnecting(ctrl) && ctrl.session?.failure.value != null
-                  ? noErrorBanner
-                  : errorBannerOf(ctrl),
+              select: errorBannerOf,
               builder: (context, state, _) {
                 final activeError = state.error;
-                if (errorBuilder case final buildError?
-                    when activeError != null || state.message != null) {
+                final hasFailed = activeError != null || state.message != null;
+                if (errorBuilder case final buildError? when hasFailed) {
                   return buildError(
                     context,
                     activeError ?? ReportedException(message: state.message!),
                     _retry,
                   );
                 }
-                if (errorBuilder == null && state.offline && !state.dismissable) {
-                  return OfflineBanner(onRetry: _retry);
+                if (state.offline && !state.dismissable) {
+                  return OfflineBanner(onRetry: state.retryable ? _retry : null);
                 }
-                if (activeError != null || state.message != null) {
+                if (hasFailed) {
                   return AIStatusBanner(
                     icon: context.streamIcons.exclamationCircleFill,
                     message: activeError == null && !state.offline
@@ -542,7 +526,12 @@ class AgentSessionView extends StatelessWidget {
         if (showReconnectingBanner)
           _SessionSelector<bool>(
             controller: controller,
-            select: (ctrl) => ctrl.isReconnecting.value,
+            // Not beside the banner that says only that the device is offline.
+            select: (ctrl) {
+              final banner = errorBannerOf(ctrl);
+              final saysOffline = showErrorBanner && banner.offline && banner.error == null;
+              return ctrl.isReconnecting.value && !saysOffline;
+            },
             builder: (context, reconnecting, _) {
               if (!reconnecting) return const SizedBox.shrink();
               if (reconnectingBuilder case final buildReconnecting?) {
@@ -568,14 +557,14 @@ class AgentSessionView extends StatelessWidget {
   }
 }
 
+enum _SessionContent { connecting, connectionFailed, conversation }
+
 // What the view keeps between builds: the composer's focus and whether a keyboard is up, which
-// together hide the suggestion cards, whether the deck is open, and the prompt of the card picked
-// from it.
+// together hide the suggestion cards, and whether the conversation was on screen.
 class _SessionViewState extends StatefulWidget {
-  const _SessionViewState({required this.controller, required this.deck, required this.builder});
+  const _SessionViewState({required this.controller, required this.builder});
 
   final AgentSessionController controller;
-  final ExpansibleController? deck;
   final Widget Function(BuildContext context, _SessionViewStateBuilderProps props) builder;
 
   @override
@@ -586,13 +575,13 @@ class _SessionViewStateBuilderProps {
   const _SessionViewStateBuilderProps({
     required this.composerFocus,
     required this.keyboardUp,
-    required this.deck,
+    required this.hasShownConversation,
     required this.pick,
   });
 
   final FocusNode composerFocus;
   final ValueListenable<bool> keyboardUp;
-  final ExpansibleController deck;
+  final ValueGetter<bool> hasShownConversation;
   final ValueChanged<String> pick;
 }
 
@@ -601,17 +590,32 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
   final _keyboardUp = ValueNotifier(false);
   // The window's own insets: a Scaffold takes the keyboard out of its body's MediaQuery.
   late FlutterView _view;
-  String? _pickedPrompt;
-  ExpansibleController? _ownDeck;
-  ExpansibleController get _deck => widget.deck ?? (_ownDeck ??= ExpansibleController());
+  var _hasShownConversation = false;
 
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(_foldOnceStarted);
-    _deck.addListener(_unpickOnClose);
     WidgetsBinding.instance.addObserver(this);
+    widget.controller.addListener(_rememberShownConversation);
+    _rememberShownConversation();
   }
+
+  @override
+  void didUpdateWidget(_SessionViewState oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.controller, widget.controller)) return;
+    oldWidget.controller.removeListener(_rememberShownConversation);
+    widget.controller.addListener(_rememberShownConversation);
+    _hasShownConversation = false;
+    _rememberShownConversation();
+  }
+
+  void _rememberShownConversation() => _hasShownConversation |=
+      widget.controller.hasMessages.value ||
+      switch (widget.controller.connection.value) {
+        SessionConnectionIdle() || SessionConnectionReady() => true,
+        SessionConnectionConnecting() || SessionConnectionFailed() => false,
+      };
 
   @override
   void didChangeDependencies() {
@@ -626,33 +630,7 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
   void didChangeMetrics() => _keyboardUp.value =
       (_view.viewInsets.bottom - _view.viewPadding.bottom) / _view.devicePixelRatio > 100;
 
-  @override
-  void didUpdateWidget(_SessionViewState oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.controller, widget.controller)) {
-      oldWidget.controller.removeListener(_foldOnceStarted);
-      widget.controller.addListener(_foldOnceStarted);
-      // A card picked for the last conversation isn't in this one's composer.
-      if (_pickedPrompt != null) {
-        _pickedPrompt = null;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _deck.collapse();
-        });
-      }
-    }
-    if (oldWidget.deck != widget.deck) {
-      (oldWidget.deck ?? _ownDeck)?.removeListener(_unpickOnClose);
-      _deck.addListener(_unpickOnClose);
-      // The deck lets the pick go when the new one is closed, so the prompt goes too: after this
-      // build, as clearing the composer rebuilds whatever else listens to it.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _unpickOnClose();
-      });
-    }
-  }
-
   void _pick(String prompt) {
-    _pickedPrompt = prompt;
     widget.controller.composer.textEditingController.value = TextEditingValue(
       text: prompt,
       selection: TextSelection.collapsed(offset: prompt.length),
@@ -660,41 +638,12 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
     _composerFocus.requestFocus();
   }
 
-  // A closed deck has no pick, so the picked prompt goes too, with the focus it gave the
-  // composer, unless the person changed it: the folded stack shows again.
-  void _unpickOnClose() {
-    if (_deck.isExpanded) return;
-    final composer = widget.controller.composer;
-    if (_pickedPrompt case final prompt? when composer.text == prompt) {
-      _composerFocus.unfocus();
-      composer.text = '';
-    }
-    _pickedPrompt = null;
-  }
-
-  // Folds the deck once the conversation starts, for when it shows again. If opening failed, the
-  // picked prompt stays in the composer.
-  void _foldOnceStarted() {
-    final session = widget.controller;
-    final openFailed =
-        session.connection.value is SessionConnectionFailed ||
-        session.session?.failure.value != null;
-    if (session.hasMessages.value) {
-      _deck.collapse();
-    } else if (openFailed && _deck.isExpanded) {
-      _pickedPrompt = null;
-      _deck.collapse();
-    }
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.controller.removeListener(_foldOnceStarted);
-    _deck.removeListener(_unpickOnClose);
+    widget.controller.removeListener(_rememberShownConversation);
     _composerFocus.dispose();
     _keyboardUp.dispose();
-    _ownDeck?.dispose();
     super.dispose();
   }
 
@@ -704,7 +653,7 @@ class _SessionViewStateState extends State<_SessionViewState> with WidgetsBindin
     _SessionViewStateBuilderProps(
       composerFocus: _composerFocus,
       keyboardUp: _keyboardUp,
-      deck: _deck,
+      hasShownConversation: () => _hasShownConversation,
       pick: _pick,
     ),
   );

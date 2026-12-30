@@ -53,7 +53,7 @@ final class PreviewAgentSessionEngine implements AgentSessionEngine {
       text: question.text,
       attachments: [for (final item in question.attachments) item.toMessageAttachment()],
     );
-    _state.update(hasSent: true, messages: _with(asked));
+    _state.update(messages: _with(asked));
 
     final onSend = _onSend;
     _working = onSend == null ? null : const ThinkingStatusThinking();

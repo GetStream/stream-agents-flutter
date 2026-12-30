@@ -106,7 +106,8 @@ final class AgentSessionSnapshot {
   /// Tool approval requests currently waiting for a decision on this session.
   final List<ToolApprovalRequest> pendingApprovals;
 
-  /// Whether the session currently reports an offline or unreachable network state.
+  /// Whether the device lost its network, or what failed is due to having none
+  /// ([AgentSessionController.isOffline]).
   final bool isOffline;
 
   /// The tool calls of the answer the agent is working on ([AgentSessionController.activeToolCalls]).

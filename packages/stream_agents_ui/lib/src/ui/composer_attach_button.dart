@@ -249,7 +249,7 @@ class _MessageComposerAttachButtonState extends State<MessageComposerAttachButto
       for (final option in composer.chatOptions)
         ComposerAttachMenuItem(
           icon: option.icon ?? icons.sparkle,
-          title: option.text,
+          title: option.title,
           description: option.description,
           selected: composer.selectedChatOption == option,
           onTap: () {

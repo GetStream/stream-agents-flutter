@@ -100,7 +100,7 @@ void main() {
     });
 
     testWidgets("a local theme recolors the selected chat option's chip", (tester) async {
-      const option = ChatOption(id: 'think', text: 'Think harder');
+      const option = ChatOption(id: 'think', title: 'Think harder');
       composer.selectChatOption(option);
       await tester.pumpWidget(
         _app(
@@ -487,7 +487,10 @@ void main() {
           ],
         ),
         home: Scaffold(
-          body: SessionErrorState(error: Exception('down'), onRetry: () {}),
+          body: SessionErrorState(
+            failed: const SessionConnectionFailed(message: 'down'),
+            onRetry: () {},
+          ),
         ),
       ),
     );

@@ -42,6 +42,50 @@ void main() {
     expect(router.asked, isEmpty);
   });
 
+  test('a question is sent with its reasoning effort', () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+
+    await controller.createResponse('Where is my order?', reasoningEffort: 'high');
+
+    expect(router.asked.single['reasoning_effort'], 'high');
+  });
+
+  test("a question is sent with its chat option's reasoning effort", () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+
+    await controller.createResponse('Where is my order?', chatOption: _thinkHarder);
+
+    expect(router.asked.single['reasoning_effort'], 'high');
+  });
+
+  test("a question's own reasoning effort comes before its chat option's", () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+
+    await controller.createResponse(
+      'Where is my order?',
+      chatOption: _thinkHarder,
+      reasoningEffort: 'low',
+    );
+
+    expect(router.asked.single['reasoning_effort'], 'low');
+  });
+
+  test('Retry sends a question with its reasoning effort again', () async {
+    final (:router, :agents) = await startRouter();
+    final controller = sessionController(agents.chat);
+    await controller.open();
+    router.failResponses = 500;
+    await controller.createResponse('Where is my order?', reasoningEffort: 'high');
+    router.failResponses = null;
+
+    await controller.retry();
+
+    expect(router.asked.last['reasoning_effort'], 'high');
+  });
+
   test('a UI action is sent with its label and payload', () async {
     final (:router, :agents) = await startRouter();
     final controller = sessionController(agents.chat);
@@ -101,6 +145,8 @@ void main() {
     expect(questionsOf(router), ['Where is my order?']);
   });
 }
+
+const _thinkHarder = ChatOption(id: 'think_harder', title: 'Think harder', reasoningEffort: 'high');
 
 const _pickSeat = AIUIAction(
   messageId: 'm1',
