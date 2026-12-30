@@ -255,7 +255,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   set a limit.
 - `AIToolCallPart.deadline`, an `AIToolCallDeadline`: when the router stops waiting for the person's
   answer, with the seconds left.
-- `AIToolCallStatus.requiresUserAction`: whether a call waits for an approval or a sign-in.
+- `AIToolCallStatus.isRunning`, `isFinished` and `requiresUserAction`: whether a call is still under
+  way, is over, or waits for an approval or a sign-in.
 - `AIToolCallPart.isAskedAloud`: whether the agent asked a tool's question out loud on a voice call.
 - `AIUIAction.customData`: the action under `ai_ui_action`, for a chat that carries it on the
   person's message.
