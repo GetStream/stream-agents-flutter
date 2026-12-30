@@ -117,9 +117,10 @@
   agent's voice is heard. A reply that is written and not heard counts as thinking for ten seconds.
 - `VoiceController.leave` and `end` turn the microphone back on for the next call.
 - Updated `VoiceController.start` after a call that failed from joining the same voice session
-  again to leaving it and joining a new one, with the microphone on: a mute set before that start
-  is not kept. A voice session of its own starts a new session; a chat's `voice` keeps the chat's
-  session, and does not start voice again while the agent is still on the call.
+  again to leaving it and joining a new one. A voice session of its own starts a new session; a
+  chat's `voice` keeps the chat's session, and does not start voice again while the agent is still on
+  the call.
+- A call that fails turns the microphone back on. A mute set after that holds for the next start.
 - Updated hanging up a chat's `voice` from stopping voice while the call is left to stopping it
   once the call is left. A hang-up that overtakes a `start` while the chat's session opens stops
   voice too, when the agent is on the call.

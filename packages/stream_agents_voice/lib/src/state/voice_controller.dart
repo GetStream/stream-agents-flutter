@@ -47,6 +47,9 @@ const _listeningPresence = VoicePresence(agentState: VoiceAgentState.listening);
 /// Speaking voice presence used as the default for an already-joined preview voice session.
 const _speakingPresence = VoicePresence(agentState: VoiceAgentState.speaking);
 
+/// How long a start waits for the voice session of a failed call to be left.
+const _leaveFailedLimit = Duration(seconds: 1);
+
 /// Unified Flutter state holder for a Stream Agents voice call.
 ///
 /// Make one with [VoiceController.create], or use the `session.voice` of an
@@ -288,8 +291,8 @@ final class VoiceController extends ChangeNotifier {
 
   /// Starts and joins the voice call in a single step. A call being joined or on is left as it is.
   ///
-  /// Errors from making the voice session or joining the call are published to [failure] rather
-  /// than thrown.
+  /// The microphone is on, unless it was muted since the last call ended or failed. Errors from
+  /// making the voice session or joining the call are published to [failure] rather than thrown.
   Future<void> start({bool camera = false, CameraFacing facing = CameraFacing.back}) {
     if (_disposed) return Future<void>.value();
     if (_isPreview) {
@@ -323,9 +326,7 @@ final class VoiceController extends ChangeNotifier {
     final generation = ++_generation;
     // Kept from a call that failed, or that went without a hang-up.
     final failed = _voice;
-    final isRetry = failed != null || _startFailure != null;
     if (failed != null) _unbindVoice();
-    if (isRetry) _pendingMuted = null;
     _startFailure = null;
     _voiceFailure = null;
     _agentError = null;
@@ -337,7 +338,6 @@ final class VoiceController extends ChangeNotifier {
       if (_toolCalls.value.isNotEmpty && _set(_toolCalls, const <AIToolCallPart>[])) changed = true;
       if (_set(_presence, _connectingPresence)) changed = true;
       if (_set(_failure, null)) changed = true;
-      if (isRetry && _set(_isMuted, false)) changed = true;
       if (failed != null && _clearCallValues()) changed = true;
       return changed;
     });
@@ -399,6 +399,7 @@ final class VoiceController extends ChangeNotifier {
           var changed = false;
           if (_set(_isStarting, false)) changed = true;
           if (_voice == null && _set(_presence, _idlePresence)) changed = true;
+          if (_voice?.call.value == null && _clearMute()) changed = true;
           return changed;
         });
       }
@@ -408,7 +409,8 @@ final class VoiceController extends ChangeNotifier {
   /// Makes the voice session of the start [generation].
   ///
   /// [failed] is left first and [hangingUp] waited for, so that a chat's agent is put on the call
-  /// after it was taken off, not before. Once a hang-up overtook the start, it makes none and
+  /// after it was taken off, not before. A router that does not answer holds [failed] up for no
+  /// longer than [_leaveFailedLimit]. Once a hang-up overtook the start, it makes none and
   /// returns [failed], so that an [end] still ends its session.
   Future<VoiceSession?> _makeVoiceSession(
     int generation, {
@@ -416,7 +418,10 @@ final class VoiceController extends ChangeNotifier {
     required Future<void>? hangingUp,
   }) async {
     if (failed != null) {
-      await failed.leave().then<void>((_) {}, onError: (Object _) {});
+      await failed
+          .leave()
+          .then<void>((_) {}, onError: (Object _) {})
+          .timeout(_leaveFailedLimit, onTimeout: () {});
     }
     if (hangingUp != null) {
       await hangingUp.then<void>((_) {}, onError: (Object _) {});
@@ -542,7 +547,8 @@ final class VoiceController extends ChangeNotifier {
       return;
     }
     final voice = _voice;
-    if (voice == null) {
+    // With no call joined or being joined, it is for the next start, which makes a voice session.
+    if (voice == null || (!_isStarting.value && voice.call.value == null)) {
       _pendingMuted = muted;
       _batchUpdate(() => _set(_isMuted, muted));
       return;
@@ -753,6 +759,7 @@ final class VoiceController extends ChangeNotifier {
       var changed = false;
       if (_set(_call, next)) changed = true;
       if (_set(_isJoined, next != null)) changed = true;
+      if (previous != null && next == null && _clearMute()) changed = true;
       if (next == null && _set(_callStartedAt, null)) changed = true;
       if (next == null && _set(_localParticipant, null)) changed = true;
       return changed;
@@ -842,6 +849,12 @@ final class VoiceController extends ChangeNotifier {
       if (_clearCallValues()) changed = true;
       return changed;
     });
+  }
+
+  /// Turns the microphone back on after a call that failed or went. Inside a [_batchUpdate].
+  bool _clearMute() {
+    _pendingMuted = null;
+    return _set(_isMuted, false);
   }
 
   /// Clears what follows a voice session and its call. Inside a [_batchUpdate].

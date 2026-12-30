@@ -43,9 +43,12 @@ void main() {
       router.failCreate = false;
 
       // A start preserves pre-start mute, captures join config failure, and a hang-up closes.
-      final controller = VoiceController.create(
-        () => VoiceSession.start(agents, agent: 'voice-agent'),
-      );
+      final mutes = <bool>[];
+      final controller = VoiceController.create(() async {
+        final voice = await VoiceSession.start(agents, agent: 'voice-agent');
+        voice.isMuted.stream.listen(mutes.add);
+        return voice;
+      });
       addTearDown(controller.dispose);
 
       expect(controller.presence.value, const VoicePresence(agentState: VoiceAgentState.idle));
@@ -61,7 +64,7 @@ void main() {
       expect(router.createdBodies.single['start_voice'], isTrue);
       expect(controller.isStarting.value, isFalse);
       expect(controller.voiceSession, isNotNull);
-      expect(controller.isMuted.value, isTrue);
+      expect(mutes, contains(isTrue));
       expect(controller.failure.value, isA<ConfigurationException>());
 
       // Hanging up closes the session the voice session started, and resets state.
@@ -276,33 +279,57 @@ void main() {
       expect(chat.isConnected.value, isTrue);
     });
 
-    test('a start after a call that failed starts with the microphone on', () async {
+    test(
+      'a start after a call that failed does not wait long for a router that does not answer',
+      () async {
+        final controller = VoiceController.create(() => VoiceSession.start(agents));
+        addTearDown(controller.dispose);
+        await controller.start();
+        final failed = controller.voiceSession;
+
+        router.ignoreClose = true;
+        final watch = Stopwatch()..start();
+        await controller.start();
+        router.ignoreClose = false;
+
+        expect(controller.voiceSession, isNot(same(failed)));
+        expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+      },
+    );
+
+    test('a call that fails turns the microphone back on', () async {
       final controller = VoiceController.create(() => VoiceSession.start(agents));
       addTearDown(controller.dispose);
 
       await controller.setMuted(true);
       await controller.start();
       expect(controller.failure.value, isA<ConfigurationException>());
-      expect(controller.isMuted.value, isTrue);
+      expect(controller.isMuted.value, isFalse);
 
       await controller.start();
-
       expect(controller.isMuted.value, isFalse);
-      expect(controller.voiceSession!.isMuted.value, isFalse);
     });
 
-    test('a start after one that made no voice session starts with the microphone on', () async {
-      router.failCreate = true;
-      final controller = VoiceController.create(() => VoiceSession.start(agents));
+    test('a mute set after a call failed holds for the next one', () async {
+      var mutes = <bool>[];
+      final controller = VoiceController.create(() async {
+        final voice = await VoiceSession.start(agents);
+        voice.isMuted.stream.listen((mutes = []).add);
+        return voice;
+      });
       addTearDown(controller.dispose);
-      await controller.start();
-      await controller.setMuted(true);
 
-      router.failCreate = false;
-      await controller.start();
+      for (final failCreate in [true, false]) {
+        router.failCreate = failCreate;
+        await controller.start();
+        expect(controller.failure.value, isNotNull);
+        await controller.setMuted(true);
+        expect(controller.isMuted.value, isTrue);
 
-      expect(controller.isMuted.value, isFalse);
-      expect(controller.voiceSession!.isMuted.value, isFalse);
+        router.failCreate = false;
+        await controller.start();
+        expect(mutes, contains(isTrue));
+      }
     });
 
     test('close hangs up, and completes once the call is left', () async {
