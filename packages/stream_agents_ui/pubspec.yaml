@@ -39,7 +39,8 @@ dependencies:
   speech_to_text: ^7.5.0
   # Pure-Dart client, socket, and conversation state layer.
   stream_agents_core: ^0.9.0
-  # chat: the socket and the requests that read the channel a conversation is kept in.
+  # The socket and the requests that read the channel a conversation is kept in, and pure-Dart
+  # helpers.
   stream_core: ^0.5.3
   # ui: Stream's design-system components and tokens, such as the composer's photo tiles.
   stream_core_flutter:

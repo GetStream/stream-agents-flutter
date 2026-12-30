@@ -29,7 +29,7 @@ void main() {
         'ui': ['chat', 'flutter', 'state'],
       },
       owned: const {
-        'chat': ['stream_core', 'image'],
+        'chat': ['image'],
         'flutter': ['connectivity_plus', 'speech_to_text'],
         'ui': [
           'device_info_plus',
@@ -96,7 +96,7 @@ void main() {
         'package:stream_agents_ui/src/',
         'package:stream_agents_core/src/',
       ],
-      forbiddenDirectLibPackages: const {'stream_core', 'connectivity_plus'},
+      forbiddenDirectLibPackages: const {'connectivity_plus'},
       forbiddenPackages: const {'stream_chat', 'stream_chat_flutter_ai', 'stream_core_flutter'},
     ),
     ..._checkRenderer(

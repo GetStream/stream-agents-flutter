@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
+import 'package:stream_core/stream_core.dart';
 
 /// Paginated, race-safe state holder for listing, searching, and managing conversation history.
 ///
@@ -184,12 +185,9 @@ final class AIConversationListController extends ChangeNotifier {
     try {
       final updated = await action();
       if (!_disposed) {
-        final index = _items.indexWhere((item) => item.id == session.id);
-        if (index >= 0) {
-          final next = List<Session>.of(_items);
-          next[index] = updated;
-          _items = List.unmodifiable(next);
-        }
+        _items = List.unmodifiable(
+          _items.updateWhere((it) => it.id == session.id, update: (_) => updated),
+        );
         _error = null;
         notifyListeners();
       }

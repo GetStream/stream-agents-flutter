@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_core/stream_core.dart';
 import 'package:test/test.dart';
 
 /// Frames exactly as `frameOf` in the router writes them, so a change to the wire format on
