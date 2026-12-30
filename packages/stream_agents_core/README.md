@@ -179,33 +179,17 @@ await agents.sessions.delete(forked.id);
 
 ## Logging
 
-Nothing is logged until your app asks for it. Turn it on once, before anything else runs:
+Logs are off by default. To see them in the console, add this to `main()`:
 
 ```dart
 StreamLogger.configure(const StreamLogConfig(priority: StreamLogPriority.info));
 ```
 
-`info` shows a session's socket dropping and being opened again. `warning` shows only what failed,
-such as a tool that threw, and `debug` adds calls of a tool your app does not have.
+Use `warning` to see only what failed, or `debug` for more detail. This applies to every Stream SDK
+in the app; this one's tags start with `SA:`.
 
-The SDK does not log tokens. Errors are logged whole, so one can hold a URL, or what a tool put in
-its message: keep that in mind before sending logs to another service.
-
-The logger is shared by every Stream SDK in the app. To see only this one's logs, filter by its
-`SA:` prefix:
-
-```dart
-StreamLogger.configure(
-  const StreamLogConfig(
-    filter: StreamLogFilter.prefix(
-      {'SA:': StreamLogPriority.info},
-      otherwise: StreamLogPriority.none,
-    ),
-  ),
-);
-```
-
-Pass a `StreamLogHandler` as `handler` to send logs somewhere other than the console.
+To send logs somewhere else, pass a `handler`. The SDK does not log tokens, but an error's message
+can hold a URL or what a tool was given.
 
 ---
 
