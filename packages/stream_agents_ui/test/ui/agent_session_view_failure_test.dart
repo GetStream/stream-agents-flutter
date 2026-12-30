@@ -70,8 +70,8 @@ void main() {
       tester,
       AgentSessionView(
         controller: controller,
-        connectionFailedBuilder: (_, failed, _) =>
-            Text('${failed.message}, offline: ${failed.isOffline}'),
+        connectionFailedBuilder: (_, props) =>
+            Text('${props.failed.message}, offline: ${props.failed.isOffline}'),
       ),
     );
 

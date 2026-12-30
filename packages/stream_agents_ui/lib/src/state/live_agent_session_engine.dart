@@ -98,6 +98,13 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     _connect().ignore();
   }
 
+  // Leaves replacing a session that stopped to [retry], as another may be a new conversation.
+  Future<AgentSession> _sessionToAsk() => switch ((_connection, _openedSession)) {
+    (SessionConnectionFailed(:final cause), final session?) when _isOver(session) =>
+      throw (session.failure.value ?? cause)!,
+    _ => open(),
+  };
+
   // Never makes a session, as another one didn't ask for the answer.
   Future<AgentSession> _sessionToAnswer() {
     final session = _current;
@@ -141,7 +148,10 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       }
       // Followed until the new channel opens, so the tool calls it shows can still be answered.
       final earlier = _channel;
-      if (!identical(earlier?.session, session)) earlier?.disconnect();
+      if (!identical(earlier?.session, session)) {
+        earlier?.disconnect();
+        _setChannel(null);
+      }
       _showOpening();
 
       if (_closed) throw const AIConversationCancelledException();
@@ -166,7 +176,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         throw const AIConversationCancelledException();
       }
 
-      _channel = channel;
+      _setChannel(channel);
 
       if (watching != null) await watching;
 
@@ -198,6 +208,12 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       _show();
       rethrow;
     }
+  }
+
+  // Older messages the earlier channel still loads are not this one's.
+  void _setChannel(AIChannelSync? channel) {
+    _channel = channel;
+    _state.update(isLoadingOlderMessages: false);
   }
 
   static SessionConnectionFailed _failed(AgentsException failure) => SessionConnectionFailed(
@@ -387,7 +403,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
 
     final stops = _stops;
     try {
-      final session = _usableSession ?? await open();
+      final session = _usableSession ?? await _sessionToAsk();
       _checkNotStopped(stops, question);
 
       final encoded = await Photos.trySources(question.attachments);
@@ -407,13 +423,14 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       }
 
       final options = _requestBuilder?.call(question);
-      _turn = _turn.posted();
+      // Another question may have been asked since.
+      if (identical(_turn.lastRequest, question)) _turn = _turn.posted();
       await session.responses.create(
         question.text,
         images: encoded.images,
         audio: options?.audio,
         maxOutputTokens: options?.maxOutputTokens,
-        reasoningEffort: options?.reasoningEffort,
+        reasoningEffort: question.reasoningEffort ?? options?.reasoningEffort,
         uiAction: question.uiAction,
       );
       // Another question asked since would be stopped along with this one.
@@ -471,8 +488,9 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     final unsent = _turn.unsent;
     final stopped = _connection is SessionConnectionReady && _current?.failure.value != null;
     if (_connection is SessionConnectionFailed || stopped) {
-      // Sending the question that waited opens the session by itself.
-      if (stopped || unsent == null) {
+      final opened = _openedSession;
+      // Sending the question that waited opens the session by itself, but replaces none.
+      if (unsent == null || (opened != null && _isOver(opened))) {
         try {
           await _connect();
         } on Object {
@@ -510,14 +528,16 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     final channel = _channel;
     if (channel == null) return;
     _state.batch(() => _state.update(isLoadingOlderMessages: true));
+    AgentsException? failure;
     try {
       await channel.loadOlderMessages();
-      _turn = _turn.loadOlderSucceeded();
     } on Object catch (error) {
-      if (!_closed) _turn = _turn.loadOlderFailed(reportingFailure(error));
-    } finally {
-      _state.batch(() => _state.update(isLoadingOlderMessages: false));
+      failure = reportingFailure(error);
     }
+    // Closed, or another channel replaced this one meanwhile.
+    if (!identical(channel, _channel)) return;
+    _turn = failure == null ? _turn.loadOlderSucceeded() : _turn.loadOlderFailed(failure);
+    _state.update(isLoadingOlderMessages: false);
   }
 
   @override
@@ -584,7 +604,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     _channel = null;
     _turnValue = _turn.closed();
     _state.batch(() {
-      _state.update(session: null, pendingMessage: _turn.pending);
+      _state.update(session: null, pendingMessage: _turn.pending, isLoadingOlderMessages: false);
       _update();
       return true;
     });

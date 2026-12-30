@@ -453,7 +453,7 @@ void main() {
       final withOptions = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
         composer: MessageComposerController(
-          chatOptions: const [ChatOption(id: 'think_harder', text: 'Think harder')],
+          chatOptions: const [ChatOption(id: 'think_harder', title: 'Think harder')],
         ),
       );
       addTearDown(withOptions.dispose);
@@ -561,9 +561,13 @@ void main() {
       await show(AgentSessionView(controller: connecting));
       sweep('connecting');
 
-      // An error the SDK did not raise, which says nothing a person can read.
-      await show(SessionErrorState(error: StateError('internal'), onRetry: () {}));
-      sweep('an error of the app');
+      await show(
+        SessionErrorState(
+          failed: const SessionConnectionFailed(message: ''),
+          onRetry: () {},
+        ),
+      );
+      sweep('a failure without a message');
       // So that the views above did show the conversation, its cards and its states.
       for (final text in [
         'copy',

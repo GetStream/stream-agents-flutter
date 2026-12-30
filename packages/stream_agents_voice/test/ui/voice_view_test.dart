@@ -361,7 +361,7 @@ void main() {
         'No signal',
         '0.3s',
         'Create issue',
-        'Waiting for sign-in',
+        'Waiting for you to sign in',
       ]);
       for (final status in ['Running', 'Completed', "Didn't complete"]) {
         expect(find.bySemanticsLabel(status), findsOneWidget, reason: status);
@@ -439,6 +439,33 @@ void main() {
       await tester.pump();
       expect(voice.isJoined.value, isTrue);
     });
+
+    testWidgets(
+      'starts nothing once another call took its place while it asked for the microphone',
+      (tester) async {
+        final first = VoiceController.preview();
+        final second = VoiceController.preview();
+        addTearDown(first.dispose);
+        addTearDown(second.dispose);
+        final answer = Completer<bool>();
+        Future<void> pump(VoiceController voice) => tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VoiceView(voice: voice, onRequestPermission: () => answer.future),
+            ),
+          ),
+        );
+        await pump(first);
+        await tester.tap(find.text('Talk'));
+
+        await pump(second);
+        answer.complete(true);
+        await tester.pump();
+
+        expect(first.isJoined.value, isFalse);
+        expect(second.isJoined.value, isFalse);
+      },
+    );
 
     testWidgets('supports preview autoStart, onRequestPermission, topBarBuilder, and standalone '
         'VoiceIndicator & VoiceControls', (tester) async {
@@ -631,6 +658,27 @@ void main() {
         });
       },
     );
+
+    testWidgets("a screen reader announces the person's words, not the agent's, which are heard", (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      Future<bool> announces(VoiceCaption caption) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: VoiceCaptions(caption: caption)),
+          ),
+        );
+        return tester
+            .getSemantics(find.bySemanticsLabel(caption.text))
+            .flagsCollection
+            .isLiveRegion;
+      }
+
+      expect(await announces(const VoiceCaption(text: 'Plan a weekend', isUser: true)), isTrue);
+      expect(await announces(const VoiceCaption(text: 'Here is a plan', isUser: false)), isFalse);
+      semantics.dispose();
+    });
 
     testWidgets('VoiceCaptions shows a caption, and who says it when asked to', (tester) async {
       Future<void> pump(VoiceCaptions captions) =>
@@ -899,6 +947,29 @@ void main() {
       await tester.tap(find.byTooltip('Hang up'));
       expect(calls.last, 'controls hang up');
       expect(voice.isJoined.value, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('onClose shows a close button while there is no call to hang up', (tester) async {
+      for (final failure in [null, const ConfigurationException('no answer')]) {
+        final voice = VoiceController.preview(failure: failure);
+        addTearDown(voice.dispose);
+        var closed = 0;
+        Future<void> pump(VoidCallback? onClose) => tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              // ignore: deprecated_member_use_from_same_package
+              body: VoiceView(voice: voice, onClose: onClose),
+            ),
+          ),
+        );
+
+        await pump(null);
+        expect(find.byTooltip('Close'), findsNothing);
+        await pump(() => closed++);
+        await tester.tap(find.byTooltip('Close'));
+        expect(closed, 1);
+      }
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

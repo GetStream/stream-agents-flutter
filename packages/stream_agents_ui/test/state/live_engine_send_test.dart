@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use_from_same_package, tested until they go in 1.0.0.
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
@@ -50,6 +51,18 @@ void main() {
     await engine.send(question);
 
     expect(router.asked.single['reasoning_effort'], 'high');
+  });
+
+  test("a question's own reasoning effort comes before the one built for it", () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, state: _, returned: _) = liveEngine(
+      agents.chat,
+      requestBuilder: (_) => const AgentRequestOptions(reasoningEffort: 'high'),
+    );
+
+    await engine.send(const AIRequestContext(text: 'Where is my order?', reasoningEffort: 'low'));
+
+    expect(router.asked.single['reasoning_effort'], 'low');
   });
 
   test('a question shows Thinking, Streaming, then Idle once it is answered', () async {
@@ -117,6 +130,33 @@ void main() {
     expect(state.pendingMessage.value?.text, question.text);
     expect(state.status.value, isA<ThinkingStatusError>());
     expect(state.connection.value, isA<SessionConnectionFailed>());
+  });
+
+  test('a question waiting for its photo stays pending as the one before is answered', () async {
+    final (:router, :agents) = await startRouter();
+    final chat = await keepConversation(router, agents);
+    final (:engine, :state, returned: _) = liveEngine(agents.chat);
+    final photoRead = Completer<Uint8List>();
+    final first = engine.send(question);
+    final second = engine.send(
+      AIRequestContext(
+        text: 'And this one?',
+        attachments: [
+          ComposerAttachment.fromLoader(name: 'cat.jpg', readBytes: () => photoRead.future),
+        ],
+      ),
+    );
+    await first;
+
+    chat
+      ..receive('q1', question.text, userId: 'ada')
+      ..receive('r1', 'It arrives tomorrow.', userId: 'a1', fromAgent: true);
+    await waitUntil(() => state.messages.value.length == 2);
+
+    expect(state.pendingMessage.value?.text, 'And this one?');
+    expect(state.status.value, const ThinkingStatusThinking());
+    photoRead.completeError(const FormatException('unreadable'));
+    await second;
   });
 
   test('a question whose photos cannot be read is not sent', () async {

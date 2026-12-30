@@ -26,7 +26,10 @@ void main() {
               OfflineBanner(onRetry: () => bannerRetries++),
               Expanded(
                 child: SessionErrorState(
-                  error: const TransportException('SocketException: failed host lookup'),
+                  failed: const SessionConnectionFailed(
+                    message: 'failed host lookup',
+                    isOffline: true,
+                  ),
                   onRetry: () => viewRetries++,
                 ),
               ),
@@ -49,7 +52,10 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: SessionErrorState(
-            error: const RouterException(503, 'service unavailable'),
+            failed: const SessionConnectionFailed(
+              message: 'service unavailable',
+              cause: RouterException(503, 'service unavailable'),
+            ),
             onRetry: () => viewRetries++,
           ),
         ),
@@ -114,7 +120,7 @@ void main() {
       timeout: const Duration(seconds: 30),
     );
     await pump(signIn);
-    expect(find.text('Waiting for sign-in · 30s left'), findsOneWidget);
+    expect(find.text('Waiting for you to sign in · 30s left'), findsOneWidget);
     await pump(signIn.copyWith(summary: 'GitHub needs you'));
     expect(find.text('GitHub needs you · 30s left'), findsOneWidget);
 
@@ -157,6 +163,21 @@ void main() {
       );
       expect(find.text('Add reminder'), findsNWidgets(2));
       expect(find.text('3.0s'), time, reason: '$status');
+    }
+  });
+
+  testWidgets('SessionErrorState shows the message of a failure without a cause', (tester) async {
+    const failure = SessionConnectionFailed(message: 'The agent is not available.');
+
+    for (final view in [
+      SessionErrorState(failed: failure, onRetry: () {}),
+      // ignore: deprecated_member_use_from_same_package, still supported.
+      SessionErrorState(error: failure, onRetry: () {}),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: view)));
+
+      expect(find.text("Couldn't connect"), findsOneWidget);
+      expect(find.text('The agent is not available.'), findsOneWidget);
     }
   });
 
@@ -285,7 +306,7 @@ void main() {
 
       // MessageComposer supports chatOptions, onPickAttachments, dictation, and attachment chips.
       final composer = MessageComposerController(
-        chatOptions: const [ChatOption(id: 'think', text: 'Think harder')],
+        chatOptions: const [ChatOption(id: 'think', title: 'Think harder')],
       );
       final session = AgentSessionController.preview(
         composer: composer,

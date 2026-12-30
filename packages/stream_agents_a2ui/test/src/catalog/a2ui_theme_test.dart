@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_a2ui/src/catalog/a2ui_theme.dart';
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 
 // A value for each field of A2UIThemeData, and one that differs from it.
 final _fields =
