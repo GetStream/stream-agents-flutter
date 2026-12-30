@@ -255,9 +255,8 @@ final class VoiceController extends ChangeNotifier {
   Future<void>? _starting;
   Future<void>? _stopping;
 
-  /// Whether [_stopping] leaves a call that was connecting or on, which has the microphone until
-  /// then.
-  var _isLeavingCall = false;
+  /// The voice sessions whose call is being left, which has the microphone until then.
+  final _leaving = <VoiceSession>{};
   var _disposed = false;
 
   /// Combined voice presence (glow/wave indicator state, speaker, active skills).
@@ -507,7 +506,7 @@ final class VoiceController extends ChangeNotifier {
     final previousStop = _stopping;
     final creating = _voice == null ? _creating : null;
     final voice = _voice;
-    if (voice != null && _isConnectingOrOn) _isLeavingCall = true;
+    if (voice != null && _isConnectingOrOn) _keepMicrophoneUntilLeft(voice);
 
     // This hang-up leaves what the start has in hand: another one finds nothing to leave, and
     // another start does not take the overtaken one for its own.
@@ -548,7 +547,6 @@ final class VoiceController extends ChangeNotifier {
         ).whenComplete(() {
           if (identical(_stopping, tracked)) {
             _stopping = null;
-            _isLeavingCall = false;
           }
           _reportVoiceActivity();
           if (_disposed) {
@@ -600,7 +598,19 @@ final class VoiceController extends ChangeNotifier {
   /// is left, or failed to join.
   void _reportVoiceActivity() {
     if (_isPreview) return;
-    voiceActivity.setLive(this, isLive: (!_disposed && _isConnectingOrOn) || _isLeavingCall);
+    voiceActivity.setLive(this, isLive: (!_disposed && _isConnectingOrOn) || _leaving.isNotEmpty);
+  }
+
+  void _keepMicrophoneUntilLeft(VoiceSession voice) {
+    if (!_leaving.add(voice)) return;
+    // A voice session closes its values once its call is left.
+    voice.call.stream.listen(
+      null,
+      onDone: () {
+        _leaving.remove(voice);
+        _reportVoiceActivity();
+      },
+    );
   }
 
   bool get _isConnectingOrOn => _isStarting.value || _isJoined.value;
@@ -835,6 +845,7 @@ final class VoiceController extends ChangeNotifier {
         _reportVoiceActivity();
         return;
       }
+      if (_voice case final voice? when previous != null) _keepMicrophoneUntilLeft(voice);
     }
     if (previous != null && next == null) _over(VoiceCallOutcome.failed);
     _batchUpdate(() {
@@ -1014,7 +1025,7 @@ final class VoiceController extends ChangeNotifier {
     final previousStop = _stopping;
     final creating = _voice == null ? _creating : null;
     final voice = _voice;
-    if (voice != null && _isConnectingOrOn) _isLeavingCall = true;
+    if (voice != null && _isConnectingOrOn) _keepMicrophoneUntilLeft(voice);
 
     _disposed = true;
     _unbindVoice();

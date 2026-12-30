@@ -405,6 +405,38 @@ void main() {
       expect(voiceActivity.value, isFalse);
     });
 
+    test('a call that ends by itself keeps the microphone until it is left', () async {
+      final left = Completer<void>();
+      joinFakeCalls(agents, userId: 'ada', leaving: left.future);
+      final voice = VoiceController.create(() => VoiceSession.start(agents));
+      addTearDown(voice.dispose);
+      await voice.start();
+
+      unawaited(voice.voiceSession!.session.close());
+      await waitUntil(() => !voice.isJoined.value);
+      expect(voiceActivity.value, isTrue);
+
+      left.complete();
+      await waitUntil(() => !voiceActivity.value);
+    });
+
+    test('a call that was left frees the microphone while voice is still being stopped', () async {
+      joinFakeCalls(agents, userId: 'ada');
+      final chat = await agents.chat();
+      addTearDown(chat.close);
+      final voice = VoiceController.attached(openSession: () async => chat);
+      addTearDown(voice.dispose);
+      await voice.start();
+
+      final stopping = router.stopVoiceGate = Completer<void>();
+      final hangingUp = voice.hangUp();
+      await waitUntil(() => !voiceActivity.value);
+      expect(router.voiceStoppedIds, isEmpty);
+
+      stopping.complete();
+      await hangingUp;
+    });
+
     test('a call hung up by whoever is told that it joined is over', () async {
       joinFakeCalls(agents, userId: 'ada');
       final voice = VoiceController.create(() => VoiceSession.start(agents));

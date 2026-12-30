@@ -4,12 +4,14 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
 /// Lets this device join the calls of the sessions [agents] opens, as the user [userId], with
-/// nobody else heard on them.
-void joinFakeCalls(StreamAgents agents, {required String userId}) =>
-    agents.useVideo(_FakeVideo(userId));
+/// nobody else heard on them. Leaving one takes until [leaving] completes.
+void joinFakeCalls(StreamAgents agents, {required String userId, Future<void>? leaving}) =>
+    agents.useVideo(_FakeVideo(userId, leaving));
 
 class _FakeVideo extends Fake implements video.StreamVideo {
-  _FakeVideo(String userId) : currentUser = video.UserInfo(id: userId);
+  _FakeVideo(String userId, this._leaving) : currentUser = video.UserInfo(id: userId);
+
+  final Future<void>? _leaving;
 
   @override
   final video.UserInfo currentUser;
@@ -19,10 +21,14 @@ class _FakeVideo extends Fake implements video.StreamVideo {
     required video.StreamCallType callType,
     required String id,
     video.CallPreferences? preferences,
-  }) => _FakeCall();
+  }) => _FakeCall(_leaving);
 }
 
 class _FakeCall extends Fake implements video.Call {
+  _FakeCall(this._leaving);
+
+  final Future<void>? _leaving;
+
   @override
   final video.StateEmitter<video.CallState> state = _FakeState();
 
@@ -36,8 +42,10 @@ class _FakeCall extends Fake implements video.Call {
   }) async => const video.Result.success(video.none);
 
   @override
-  Future<video.Result<video.None>> leave({video.DisconnectReason? reason}) async =>
-      const video.Result.success(video.none);
+  Future<video.Result<video.None>> leave({video.DisconnectReason? reason}) async {
+    await _leaving;
+    return const video.Result.success(video.none);
+  }
 }
 
 class _FakeState extends Fake implements video.StateEmitter<video.CallState> {
