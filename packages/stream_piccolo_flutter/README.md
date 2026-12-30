@@ -2,7 +2,9 @@
 
 PiccoloRTC voice calls for Flutter, on iOS and Android.
 
-The plugin is a thin binding over the `PiccoloCall` of the [iOS](../ios) and [Android](../android/piccolo) SDKs. Dart configures a call, joins and leaves it, follows its state and events, and controls its audio. The audio itself never passes through Dart.
+The plugin is a thin binding over the `PiccoloCall` of the [iOS](https://github.com/GetStream/PiccoloRTC/tree/main/ios) and [Android](https://github.com/GetStream/PiccoloRTC/tree/main/android/piccolo) SDKs of [PiccoloRTC](https://github.com/GetStream/PiccoloRTC). Dart configures a call, joins and leaves it, follows its state and events, and controls its audio. The audio itself never passes through Dart.
+
+The package lives in this repository for now and is not released. It was copied from the `flutter/` folder of GetStream/PiccoloRTC, branch `feat/flutter-plugin`, at commit `cf0fc46`.
 
 ## Requirements
 
@@ -18,8 +20,8 @@ The package is not on pub.dev yet. Depend on it from this repository:
 dependencies:
   stream_piccolo_flutter:
     git:
-      url: https://github.com/GetStream/PiccoloRTC.git
-      path: flutter
+      url: https://github.com/GetStream/stream-agents-flutter.git
+      path: packages/stream_piccolo_flutter
 ```
 
 ### iOS
@@ -95,27 +97,32 @@ The two SDKs do not take the same options. Each option exists once in Dart and i
 
 ## Example
 
-[example/](example) joins the call of the [showcase SFU](../examples/showcase):
+[example/](example) joins the call of the [showcase SFU](https://github.com/GetStream/PiccoloRTC/tree/main/examples/showcase), which runs from a checkout of GetStream/PiccoloRTC:
 
 ```sh
+# In a checkout of GetStream/PiccoloRTC
 (cd examples/showcase/sfu && go run . -tls-hosts 10.0.2.2)
-(cd flutter/example && flutter run)
+
+# In this repository
+(cd packages/stream_piccolo_flutter/example && flutter run)
 ```
 
 The iOS simulator reaches the SFU at `127.0.0.1`. An Android emulator reaches it at `10.0.2.2`, which the `-tls-hosts` flag adds to the SFU's certificate. A phone needs the SFU on the computer's LAN address, as the showcase's README describes.
 
 ## Test
 
+The package is a member of the repository's pub workspace, so `melos run lint:all` and `melos run test:all` from the repository root cover it. On its own:
+
 ```sh
-cd flutter
+cd packages/stream_piccolo_flutter
 flutter analyze
 flutter test
 ```
 
-The Dart tests run against a fake of the native side. The example also has a live test that joins the showcase SFU with the real plugin, and is skipped unless it is told where the SFU's control API is:
+The Dart tests run against a fake of the native side. The example also has a live test that joins the showcase SFU with the real plugin. It needs that SFU running from a checkout of GetStream/PiccoloRTC, and is skipped unless it is told where the SFU's control API is:
 
 ```sh
-cd flutter/example
+cd packages/stream_piccolo_flutter/example
 flutter test integration_test -d <device> \
   --dart-define=PICCOLO_SHOWCASE_CONTROL_URL=http://127.0.0.1:14545
 ```

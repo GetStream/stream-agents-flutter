@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// The control API of the showcase SFU in `examples/showcase`.
+/// The control API of the showcase SFU in `examples/showcase` of GetStream/PiccoloRTC.
 class Showcase {
   /// Creates a client of the control API at [controlUrl], such as `http://127.0.0.1:14545`.
   Showcase(String controlUrl) : _control = Uri.parse(controlUrl);

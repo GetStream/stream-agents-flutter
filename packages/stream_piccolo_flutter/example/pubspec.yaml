@@ -7,11 +7,13 @@ environment:
   sdk: ^3.12.0
   flutter: ">=3.44.0"
 
+# A member of the pub workspace defined in the root pubspec.yaml.
+resolution: workspace
+
 dependencies:
   flutter:
     sdk: flutter
-  stream_piccolo_flutter:
-    path: ../
+  stream_piccolo_flutter: any
 
 dev_dependencies:
   flutter_test:

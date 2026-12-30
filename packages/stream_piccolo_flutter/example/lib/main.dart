@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:stream_piccolo_flutter/stream_piccolo_flutter.dart';
 
@@ -11,7 +12,7 @@ const _controlUrl = String.fromEnvironment('PICCOLO_SHOWCASE_CONTROL_URL');
 
 void main() => runApp(const ExampleApp());
 
-/// Joins the call of the showcase SFU in `examples/showcase`.
+/// Joins the call of the showcase SFU in `examples/showcase` of GetStream/PiccoloRTC.
 class ExampleApp extends StatelessWidget {
   /// Creates the app.
   const ExampleApp({super.key});

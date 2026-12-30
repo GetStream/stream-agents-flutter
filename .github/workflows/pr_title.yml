@@ -36,6 +36,7 @@ jobs:
             voice
             a2ui
             openui
+            piccolo_flutter
             ci
             deps
             repo
@@ -60,7 +61,8 @@ jobs:
               "ui": "packages/stream_agents_ui",
               "voice": "packages/stream_agents_voice",
               "a2ui": "packages/stream_agents_a2ui",
-              "openui": "packages/stream_agents_openui"
+              "openui": "packages/stream_agents_openui",
+              "piccolo_flutter": "packages/stream_piccolo_flutter"
             }
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

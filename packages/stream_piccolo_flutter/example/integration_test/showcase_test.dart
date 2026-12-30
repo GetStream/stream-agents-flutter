@@ -1,5 +1,5 @@
-// Calls against a running showcase SFU (`examples/showcase`), with the real plugin and the
-// platform's PiccoloRTC SDK. Skipped unless its control URL is given:
+// Calls against a running showcase SFU (`examples/showcase` of GetStream/PiccoloRTC), with the real
+// plugin and the platform's PiccoloRTC SDK. Skipped unless its control URL is given:
 //
 //   flutter test integration_test -d <device> \
 //     --dart-define=PICCOLO_SHOWCASE_CONTROL_URL=http://127.0.0.1:14545

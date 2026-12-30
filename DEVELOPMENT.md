@@ -19,6 +19,7 @@ Inside each package, internal areas are strictly separated under `lib/src/<area>
 | `stream_agents_voice` / `rtc` | Call lifecycle (`VoiceSession`), the audio-only client that joins the call (`call/`, `VoiceCall`), the camera beside it (`CallCamera`), Android's background service (`CallService`), smoothed speaker detection, `VoiceAgentState`, `VoicePresence`, and paced `VoiceCaptionTracker` |
 | `stream_agents_voice` / `state` | Unified voice state holder (`VoiceController`) and `session.voice` (`AgentSessionVoice`) handoff |
 | `stream_agents_voice` / `ui` | Drop-in voice screen (`VoiceView`), GLSL visualizers (`VoiceGlow`, `VoiceWave`), headless builder (`VoiceBuilder`), voice theming (`VoiceTheme`), and building blocks (`VoiceIndicator`, `VoiceControls`, `VoiceCameraPreview`, `VoiceCaptions`, `VoiceToolApprovalCard`), and `VoiceTranslations` |
+| `stream_piccolo_flutter` | Unpublished for now: the Flutter plugin over the native PiccoloRTC libraries on iOS and Android (`PiccoloCall`, `PiccoloCallConfig`, `call.audio`). `tool/check_boundaries.dart` has no rules for it. See its [README](packages/stream_piccolo_flutter/README.md) |
 
 ## Translations
 
