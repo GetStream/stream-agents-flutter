@@ -4,9 +4,9 @@
 
 This package is a copy of `stream_chat_flutter_ai_openui` from
 [GetStream/stream-chat-flutter-ai](https://github.com/GetStream/stream-chat-flutter-ai), at
-`01fa8b1f0ad96bc10153a563fc20bdde27df7119`. Its charts (`lib/src/chart`, `test/src/chart`) are
-`stream_chat_flutter_ai`'s `lib/src/chart` and `lib/src/theme/components/chart_theme.dart`, with
-their tests, at the same commit.
+`01fa8b1f0ad96bc10153a563fc20bdde27df7119`. Its charts (`lib/src/chart`) are
+`stream_chat_flutter_ai`'s `lib/src/chart` and `lib/src/theme/components/chart_theme.dart`, at the
+same commit.
 
 The files were copied as they are, and then only package names and import paths were renamed.
 Every later change is a commit of its own. The conformance suites are a package of their own,
@@ -55,7 +55,7 @@ Beyond those renames:
   `theme_lerp` helpers.
 - `lib/src/chart/chart_view.dart`: the category labels under the x axis thin out, showing every
   n-th, when they don't fit side by side, and each is cut to its room, as Kotlin's charts do
-  (the source drew them all, overlapping); tested in `chart_view_test.dart`'s `category labels`.
+  (the source drew them all, overlapping); tested in `chart_bar_test.dart`.
 - `lib/src/library/components/openui_charts.dart`: passes the OpenUI theme's colors and body
   style as the chart's `defaults`, and `OpenUITranslations`' chart texts as its `strings`. With
   no `chartPalette`, a chart's series take iOS's and Android's eight fixed colors rather than the
@@ -64,15 +64,11 @@ Beyond those renames:
   and `chartLegendMore`. The chart's spoken summary stays English (`DefaultChartStrings`).
 - `lib/src/chart/chart_semantics.dart`, `uspec.dart`: doc references to `AITranslations` are to
   `ChartStrings`; `uspec.dart`'s `chart_theme.dart` import sits under the comment that explains it.
-- Chart tests, `test/src/chart/{chart_semantics_kinds,chart_semantics,chart_theme,chart_view_curve,
-  chart_view_horizontal_bar,chart_view_intrinsics,chart_view_pie_shape,chart_view_radar,
-  chart_view_radial,chart_view_single_stacked_bar,chart_view_stacked_bar,uspec_equality,uspec}_test.dart`:
-  on `defaults:` and `strings:` in place of `AITheme` and `AITranslations`, the Material
-  fallbacks in place of `StreamTheme`'s, goldens out. `openui_chart_components_test.dart`: the
-  default palette.
-- Golden tests removed: `test/src/chart/chart_view_kinds_golden_test.dart`, the `golden` and
-  `golden themed` groups of `chart_view_test.dart`, `test/src/chart/goldens/` and
-  `test/flutter_test_config.dart`.
+- Tests go through the public API only, which `tool/check_boundaries.dart` enforces:
+  `test/src/openui_test_reply.dart` shows a reply through an `AIUIHost` and its `AIUIView`. The chart
+  tests, `test/src/chart/`, draw a program's charts; the source's tests of what no program reaches,
+  such as the chart JSON parser, histograms and heatmaps, are left out.
+- The source's golden tests are left out.
 - Tests: the gallery test reads the example app's gallery from `example/assets/gallery/` and
   draws it in an `AIUIView`; `tel` links are not offered by default (see
   above) in `openui_components_test.dart` and `openui_content_components_test.dart`.
@@ -108,7 +104,7 @@ Beyond those renames:
   expression, such as an `@Fn` that throws, is reported as a `runtime-error` (the source dropped
   it). A mutation whose arguments ran into such a problem, or aren't an object, doesn't run: it
   fails with that error (`QueryManager.rejectMutation`) rather than running with `{}`. Tested in
-  `openui_runtime_test.dart`'s `with a function that throws`.
+  `test/src/core/runtime/`.
 
 The public API is GetStream/Agents#3277's (every name the barrel exports, with each public member's
 signature) but for `OpenUIThemeData.fromAITheme`, which has nothing to read since `AITheme` holds no

@@ -1,41 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_node.dart';
-import 'package:stream_agents_openui/src/library/openui_library.dart';
-import 'package:stream_agents_openui/src/library/openui_resolved_theme.dart';
-import 'package:stream_agents_openui/src/library/openui_theme.dart';
-import 'package:stream_agents_openui/src/view/openui_view.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
-import '../core/runtime/fake_tools.dart';
-import '../openui_test_app.dart';
-
-// The chat library as a view draws it with the chart builders taken away, so
-// their types have none; its runtime still reads them.
-final _withoutCharts = OpenUILibrary.chat.removing(['BarChart', 'RadarChart']);
+import '../openui_test_reply.dart';
 
 const _card = 'root = Card([CardHeader("Title", "Sub"), TextContent("Body")])';
 
+const _loading = '$_card\nq = Query("list", {}, null)';
+
+// Pumps a reply of [_loading] whose query waits on the app's `list` tool.
+Future<(TestReply, TestTool)> _pumpLoading(
+  WidgetTester tester, {
+  OpenUIThemeData? theme,
+  StreamTheme? stream,
+  StreamComponentBuilders? builders,
+}) async {
+  final list = TestTool('list', holds: true);
+  final reply = await pumpReply(tester, _loading, tools: [list], theme: theme, stream: stream, builders: builders);
+  return (reply, list);
+}
+
 void main() {
   testWidgets('draws nothing while the program has no root', (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, program: 'root = Ca', isStreaming: true);
+    await pumpReply(tester, 'root = Ca', isStreaming: true);
 
-    expect(runtime.root.value, isNull);
     expect(find.byType(AIUIEntrance), findsNothing);
-    expect(tester.getSize(find.byType(OpenUIView)).height, 0);
+    expect(tester.getSize(find.byType(AIUIView)).height, 0);
   });
 
   testWidgets('draws the program and follows it as the reply streams', (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, program: 'root = Card([CardHeader("Title")])', isStreaming: true);
+    final reply = await pumpReply(tester, 'root = Card([CardHeader("Title")])', isStreaming: true);
 
     expect(find.text('Title'), findsOneWidget);
-    runtime.update(_card, isStreaming: false);
-    await tester.pump();
+    await reply.update(_card, isStreaming: false);
     expect(find.text('Sub'), findsOneWidget);
     expect(find.text('Body', findRichText: true), findsOneWidget);
   });
@@ -43,28 +42,18 @@ void main() {
   testWidgets('each component comes in with its own entrance, and a type without a builder draws nothing', (
     tester,
   ) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(
-      tester,
-      runtime,
-      program: 'root = Card([CardHeader("Title"), BarChart([], []), TextContent("Body")])',
-      library: _withoutCharts,
-    );
+    await pumpReply(tester, 'root = Card([CardHeader("Title"), Col("x", []), TextContent("Body")])');
 
-    // The card, its header and its text; the chart has no builder.
+    // The card, its header and its text; the column has no builder.
     expect(find.byType(AIUIEntrance), findsNWidgets(3));
     expect(find.ancestor(of: find.text('Title'), matching: find.byType(AIUIEntrance)), findsNWidgets(2));
   });
 
   testWidgets('a component keeps its state when an item before it arrives later', (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, program: 'root = Card([a, b])\nb = TextContent("B")', isStreaming: true);
+    final reply = await pumpReply(tester, 'root = Card([a, b])\nb = TextContent("B")', isStreaming: true);
     final before = tester.element(find.byType(AIMarkdownBody));
 
-    runtime.update('root = Card([a, b])\nb = TextContent("B")\na = TextContent("A")', isStreaming: false);
-    await tester.pump();
+    await reply.update('root = Card([a, b])\nb = TextContent("B")\na = TextContent("A")', isStreaming: false);
 
     final markdown = find.byType(AIMarkdownBody);
     expect(markdown, findsNWidgets(2));
@@ -73,60 +62,42 @@ void main() {
   });
 
   testWidgets('the same statement placed twice draws twice', (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, program: 'root = Card([h, h])\nh = CardHeader("Twice")');
+    await pumpReply(tester, 'root = Card([h, h])\nh = CardHeader("Twice")');
 
     expect(find.text('Twice'), findsNWidgets(2));
   });
 
   testWidgets("keeps the app's icon theme", (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
     late IconThemeData inside;
     final library = OpenUILibrary.chat.replacing('CardHeader', (context, scope) {
       inside = IconTheme.of(context);
       return const SizedBox();
     });
-    runtime.update('root = Card([CardHeader("t")])', isStreaming: false);
-    await tester.pumpWidget(
-      testApp(
-        IconTheme(
-          data: const IconThemeData(size: 40),
-          child: OpenUIView(runtime: runtime, library: library),
-        ),
-      ),
+    final reply = await pumpReply(tester, 'root = Card([CardHeader("t")])', library: library);
+
+    await reply.showIn(
+      (view) => testApp(IconTheme(data: const IconThemeData(size: 40), child: view)),
     );
 
     expect(inside.size, 40);
-    expect(inside.color, OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light()).text);
+    expect(inside.color, StreamTheme.light().colorScheme.textPrimary);
   });
 
   group('a component type without a builder', () {
-    testWidgets('is reported once per runtime in debug builds', (tester) async {
+    testWidgets('is reported once per reply in debug builds', (tester) async {
       final logs = <String>[];
       final original = debugPrint;
       debugPrint = (message, {wrapWidth}) => logs.add(message ?? '');
       try {
-        final runtime = testRuntime();
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(
-          tester,
-          runtime,
-          program: 'root = Card([BarChart([], []), BarChart([], []), RadarChart([], [])])',
-          library: _withoutCharts,
-        );
-        runtime.update('root = Card([BarChart([], []), RadarChart([], []), TextContent("x")])', isStreaming: false);
-        await tester.pump();
+        final reply = await pumpReply(tester, 'root = Card([Col("a", []), Col("b", []), Series("c", [])])');
+        await reply.update('root = Card([Col("a", []), Series("c", []), TextContent("x")])');
 
-        expect(logs.where((log) => log.contains("'BarChart'")), hasLength(1));
-        expect(logs.where((log) => log.contains("'RadarChart'")), hasLength(1));
+        expect(logs.where((log) => log.contains("'Col'")), hasLength(1));
+        expect(logs.where((log) => log.contains("'Series'")), hasLength(1));
         expect(logs, hasLength(2));
 
-        final other = testRuntime();
-        addTearDown(other.dispose);
-        await pumpOpenUI(tester, other, program: 'root = Card([BarChart([], [])])', library: _withoutCharts);
-        expect(logs.where((log) => log.contains("'BarChart'")), hasLength(2));
+        await pumpReply(tester, 'root = Card([Col("a", [])])');
+        expect(logs.where((log) => log.contains("'Col'")), hasLength(2));
       } finally {
         // Restored before the test ends, where Flutter checks it.
         debugPrint = original;
@@ -135,75 +106,56 @@ void main() {
   });
 
   group('while a query is loading', () {
-    const program = '$_card\nq = Query("list", {}, null)';
-
     testWidgets('dims the view and shows a 16 px spinner at its top end, until it loads', (tester) async {
-      final tools = FakeTools();
-      final runtime = testRuntime(tools: tools);
-      addTearDown(runtime.dispose);
-      await pumpOpenUI(tester, runtime, program: program);
+      final (_, list) = await _pumpLoading(tester);
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(runtime.isQueryLoading.value, isTrue);
       expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, 0.7);
       final spinner = find.byType(StreamLoadingSpinner);
       expect(spinner, findsOneWidget);
       expect(tester.getSize(spinner), const Size(16, 16));
-      final view = tester.getRect(find.byType(OpenUIView));
-      final spacing = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light()).sSpacing;
+      final view = tester.getRect(find.byType(AIUIView));
+      final spacing = StreamTheme.light().spacing.xs;
       expect(tester.getTopRight(spinner), view.topRight + Offset(-spacing, spacing));
 
-      tools.calls.single.answer.complete(const OpenUINumber(1));
+      list.runs.single.answer.complete(1);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(runtime.isQueryLoading.value, isFalse);
       expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, 1);
       expect(find.byType(StreamLoadingSpinner), findsNothing);
     });
 
     testWidgets('puts the spinner at the top left in a right-to-left layout', (tester) async {
-      final runtime = testRuntime();
-      addTearDown(runtime.dispose);
-      runtime.update(program, isStreaming: false);
-      await tester.pumpWidget(
-        testApp(
-          Directionality(
-            textDirection: TextDirection.rtl,
-            child: OpenUIView(runtime: runtime, library: OpenUILibrary.chat),
-          ),
-        ),
+      final (reply, _) = await _pumpLoading(tester);
+
+      await reply.showIn(
+        (view) => testApp(Directionality(textDirection: TextDirection.rtl, child: view)),
       );
 
-      final spacing = OpenUIResolvedTheme.fromData(const OpenUIThemeData(), StreamTheme.light()).sSpacing;
+      final spacing = StreamTheme.light().spacing.xs;
       expect(
         tester.getTopLeft(find.byType(StreamLoadingSpinner)),
-        tester.getTopLeft(find.byType(OpenUIView)) + Offset(spacing, spacing),
+        tester.getTopLeft(find.byType(AIUIView)) + Offset(spacing, spacing),
       );
     });
   });
 
   testWidgets('a change of the Stream theme reaches the design system components inside', (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, program: '$_card\nq = Query("list", {}, null)');
-    final light = StreamTheme.light().colorScheme.accentPrimary;
-    expect(_spinnerTheme(tester).colorScheme.accentPrimary, light);
+    final (reply, _) = await _pumpLoading(tester);
+    await reply.showIn(testApp);
+    expect(_spinnerTheme(tester).colorScheme.accentPrimary, StreamTheme.light().colorScheme.accentPrimary);
 
-    await pumpOpenUI(tester, runtime, stream: StreamTheme.dark());
+    await reply.showIn((view) => testApp(view, stream: StreamTheme.dark()));
     // The app animates to its new theme.
     await tester.pump(const Duration(seconds: 1));
     expect(_spinnerTheme(tester).colorScheme.accentPrimary, StreamTheme.dark().colorScheme.accentPrimary);
   });
 
   testWidgets("an app's dark Stream theme and its brand reach the design system components inside", (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
     const brand = Color(0xFF8E24AA);
-    await pumpOpenUI(
+    await _pumpLoading(
       tester,
-      runtime,
       stream: StreamTheme(colorScheme: StreamColorScheme.dark(accentPrimary: brand)),
-      program: '$_card\nq = Query("list", {}, null)',
     );
 
     final colors = _spinnerTheme(tester).colorScheme;
@@ -212,25 +164,19 @@ void main() {
     expect(colors.accentError, StreamColorScheme.dark().accentError);
   });
 
-  testWidgets("the view theme's colors win over the Stream theme's", (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
+  testWidgets("the renderer theme's colors win over the Stream theme's", (tester) async {
     const teal = Color(0xFF008080);
-    await pumpOpenUI(
+    await _pumpLoading(
       tester,
-      runtime,
       theme: const OpenUIThemeData(accent: teal),
       stream: StreamTheme(colorScheme: StreamColorScheme.light(accentPrimary: const Color(0xFF8E24AA))),
-      program: '$_card\nq = Query("list", {}, null)',
     );
 
     expect(_spinnerTheme(tester).colorScheme.accentPrimary, teal);
     expect(_spinnerTheme(tester).colorScheme.borderActive, teal, reason: "a focused field's outline");
   });
 
-  testWidgets('the view theme restyles the design system components inside', (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
+  testWidgets('the renderer theme restyles the design system components inside', (tester) async {
     const teal = Color(0xFF008080);
     const theme = OpenUIThemeData(
       accent: teal,
@@ -239,7 +185,7 @@ void main() {
       pillCornerRadius: 7,
       body: TextStyle(fontSize: 31),
     );
-    await pumpOpenUI(tester, runtime, theme: theme, program: '$_card\nq = Query("list", {}, null)');
+    await _pumpLoading(tester, theme: theme);
 
     final stream = _spinnerTheme(tester);
     expect(stream.colorScheme.accentPrimary, teal);
@@ -252,8 +198,6 @@ void main() {
   testWidgets('a partial text style replaces the design system style as a whole, as it does in OpenUI components', (
     tester,
   ) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
     const style = TextStyle(fontSize: 31);
     const theme = OpenUIThemeData(
       title: style,
@@ -262,9 +206,9 @@ void main() {
       bodySmall: style,
       caption: style,
     );
-    await pumpOpenUI(tester, runtime, theme: theme, program: '$_card\nq = Query("list", {}, null)');
+    await _pumpLoading(tester, theme: theme);
 
-    // The theme the view gives, before StreamTheme.of adds the app's font.
+    // The theme the reply gives, before StreamTheme.of adds the app's font.
     final text = Theme.of(tester.element(find.byType(StreamLoadingSpinner))).extension<StreamTheme>()!.textTheme;
     final light = StreamTheme.light().textTheme;
     // The design system's own text colors stay.
@@ -280,12 +224,10 @@ void main() {
   });
 
   testWidgets("without a theme, the design system components inside take the app's Stream theme", (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, program: '$_card\nq = Query("list", {}, null)');
+    await _pumpLoading(tester);
 
     final inside = Theme.of(tester.element(find.byType(StreamLoadingSpinner))).extension<StreamTheme>()!;
-    final outside = StreamTheme.of(tester.element(find.byType(OpenUIView)));
+    final outside = StreamTheme.of(tester.element(find.byType(AIUIView)));
     expect(inside.colorScheme, outside.colorScheme);
     expect(inside.spacing, outside.spacing);
     expect(inside.radius, outside.radius);
@@ -295,37 +237,26 @@ void main() {
   });
 
   testWidgets("the app's design system component builders apply inside", (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(
+    await _pumpLoading(
       tester,
-      runtime,
-      program: '$_card\nq = Query("list", {}, null)',
       builders: StreamComponentBuilders(loadingSpinner: (context, props) => const Text('app spinner')),
     );
 
     expect(find.text('app spinner'), findsOneWidget);
   });
 
-  testWidgets('stops listening to the runtime once it is gone', (tester) async {
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, program: _card);
+  testWidgets('a reply that changes after its view is gone throws nothing', (tester) async {
+    final reply = await pumpReply(tester, _card);
     await tester.pumpWidget(const SizedBox());
 
-    // A listener left behind would rebuild a widget that is gone and throw.
-    runtime.update('root = Card([CardHeader("Other")])', isStreaming: false);
-    await tester.pump();
+    await reply.update('root = Card([CardHeader("Other")])');
+
     expect(tester.takeException(), isNull);
-    // ignore: invalid_use_of_protected_member, the test checks what the view leaves behind.
-    expect((runtime.root as ChangeNotifier).hasListeners, isFalse);
   });
 
   testWidgets('each component is its own node for assistive technologies', (tester) async {
     final handle = tester.ensureSemantics();
-    final runtime = testRuntime();
-    addTearDown(runtime.dispose);
-    await pumpOpenUI(tester, runtime, program: _card);
+    await pumpReply(tester, _card);
 
     final header = tester.getSemantics(find.byType(MergeSemantics));
     expect(header.label, 'Title\nSub');

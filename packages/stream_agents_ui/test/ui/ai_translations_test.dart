@@ -411,35 +411,37 @@ void main() {
       );
       final answering = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
-        status: AIConversationStatus.submitted,
+        status: const ThinkingStatusThinking(),
       );
       final working = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
-        status: AIConversationStatus.submitted,
-        activity: const AIAgentActivity(
-          state: AIAgentActivityState.checkingExternalSources,
-          skills: ['web_search'],
-        ),
+        status: const ThinkingStatusThinking(skills: ['web_search'], isWorking: true),
       );
       final checking = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
-        status: AIConversationStatus.submitted,
-        activity: const AIAgentActivity(state: AIAgentActivityState.checkingExternalSources),
+        status: const ThinkingStatusThinking(isWorking: true),
       );
       final offline = AgentSessionController.preview(
-        isConnected: false,
         isOffline: true,
-        error: const TransportException('failed host lookup'),
+        connection: const SessionConnectionFailed(
+          message: 'failed host lookup',
+          cause: TransportException('failed host lookup'),
+          isOffline: true,
+        ),
       );
       final unreadPhoto = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
-        error: const UnreadablePhotosException(['receipt.jpg']),
+        status: ThinkingStatusError(
+          message: const UnreadablePhotosException(['receipt.jpg']).message,
+          cause: const UnreadablePhotosException(['receipt.jpg']),
+          canRetry: false,
+        ),
       );
       addTearDown(unreadPhoto.dispose);
       final withOptions = AgentSessionController.preview(
         messages: [AIMessage(id: 'u1', role: MessageRole.user, text: 'Where is my order?')],
         composer: MessageComposerController(
-          chatOptions: const [ChatOption(id: 'think_harder', text: 'Think harder')],
+          chatOptions: const [ChatOption(id: 'think_harder', title: 'Think harder')],
         ),
       );
       addTearDown(withOptions.dispose);
@@ -540,14 +542,20 @@ void main() {
       await show(AgentSessionView(controller: empty));
       sweep('no messages yet');
 
-      final connecting = AgentSessionController.preview(isOpening: true);
+      final connecting = AgentSessionController.preview(
+        connection: const SessionConnectionConnecting(),
+      );
       addTearDown(connecting.dispose);
       await show(AgentSessionView(controller: connecting));
       sweep('connecting');
 
-      // An error the SDK did not raise, which says nothing a person can read.
-      await show(SessionErrorState(error: StateError('internal'), onRetry: () {}));
-      sweep('an error of the app');
+      await show(
+        SessionErrorState(
+          failed: const SessionConnectionFailed(message: ''),
+          onRetry: () {},
+        ),
+      );
+      sweep('a failure without a message');
       // So that the views above did show the conversation, its cards and its states.
       for (final text in [
         'copy',

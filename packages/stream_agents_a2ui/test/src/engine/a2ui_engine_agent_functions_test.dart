@@ -4,13 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 
+import '../a2ui_test_app.dart';
 import 'a2ui_reply_test_support.dart';
 
 void main() {
   testWidgets("a function no catalog has runs as the host's read-only tool, with its arguments", (tester) async {
-    final city = TestTool('city', output: 'Ohrid');
+    final city = HarnessTool('city', output: 'Ohrid');
 
-    await _pumpSurface(
+    await _pumpHarness(
       tester,
       [
         _textCalling('city', {'id': 7}),
@@ -24,18 +25,18 @@ void main() {
   });
 
   testWidgets("a tool's output shows where the surface uses it", (tester) async {
-    final city = TestTool('city', output: 'Ohrid');
+    final city = HarnessTool('city', output: 'Ohrid');
 
-    await _pumpSurface(tester, [_textCalling('city', const {})], tools: [city]);
+    await _pumpHarness(tester, [_textCalling('city', const {})], tools: [city]);
     await _answer(tester);
 
     expect(find.text('Ohrid'), findsOneWidget);
   });
 
   testWidgets("a tool that isn't read-only doesn't run as a surface shows", (tester) async {
-    final email = TestTool('send_email', isReadOnly: false);
+    final email = HarnessTool('send_email', isReadOnly: false);
 
-    final harness = await _pumpSurface(tester, [_textCalling('send_email', const {})], tools: [email]);
+    final harness = await _pumpHarness(tester, [_textCalling('send_email', const {})], tools: [email]);
     await _answer(tester);
 
     expect(email.runs, isEmpty);
@@ -43,17 +44,17 @@ void main() {
   });
 
   testWidgets("a tool that isn't read-only, refused as a surface shows, is reported", (tester) async {
-    final email = TestTool('send_email', isReadOnly: false);
+    final email = HarnessTool('send_email', isReadOnly: false);
 
-    final harness = await _pumpSurface(tester, [_textCalling('send_email', const {})], tools: [email]);
+    final harness = await _pumpHarness(tester, [_textCalling('send_email', const {})], tools: [email]);
     await _answer(tester);
 
     expect(harness.errors.map((error) => error.$1.message), contains(contains("isn't read-only")));
   });
 
   testWidgets("a tool that isn't read-only runs from the person's tap", (tester) async {
-    final email = TestTool('send_email', isReadOnly: false);
-    await _pumpSurface(tester, _buttonCalling('send_email'), tools: [email]);
+    final email = HarnessTool('send_email', isReadOnly: false);
+    await _pumpHarness(tester, _buttonCalling('send_email'), tools: [email]);
 
     await tester.tap(find.text('Send'));
     await _answer(tester);
@@ -62,8 +63,8 @@ void main() {
   });
 
   testWidgets('each tap runs the tool again', (tester) async {
-    final email = TestTool('send_email', isReadOnly: false);
-    await _pumpSurface(tester, _buttonCalling('send_email'), tools: [email]);
+    final email = HarnessTool('send_email', isReadOnly: false);
+    await _pumpHarness(tester, _buttonCalling('send_email'), tools: [email]);
 
     await tester.tap(find.text('Send'));
     await _answer(tester);
@@ -76,15 +77,15 @@ void main() {
   testWidgets('a function no tool answers is reported as an expression error', (
     tester,
   ) async {
-    final harness = await _pumpSurface(tester, [_textCalling('nowhere', const {})]);
+    final harness = await _pumpHarness(tester, [_textCalling('nowhere', const {})]);
     await _answer(tester);
 
     expect(harness.errors.single.$1.code, A2UIErrorCode.expressionError);
   });
 
   testWidgets('a tool the UI calls as it shows gets its arguments as the surface holds them', (tester) async {
-    final strength = TestTool('strength', output: 'Strong');
-    await _pumpSurface(
+    final strength = HarnessTool('strength', output: 'Strong');
+    await _pumpHarness(
       tester,
       [
         _password,
@@ -102,25 +103,24 @@ void main() {
   });
 
   testWidgets("a tool that isn't read-only doesn't run from work a tap started later", (tester) async {
-    final email = TestTool('send_email', isReadOnly: false);
-    final book = surfaceMessage(buttonSaying('Book it'));
+    final email = HarnessTool('send_email', isReadOnly: false);
+    final book = createSurface(buttonSaying('Book it'));
     final grown = [
       book,
-      surfaceMessage(_column([_textCalling('send_email', const {})]), surfaceId: 'mail'),
+      createSurface(inColumn([_textCalling('send_email', const {})]), surfaceId: 'mail'),
     ];
     final errors = <A2UIError>[];
-    late final TestHost host;
+    late final AIUIHost host;
     // The app's send goes on after the tap, and a new part of the reply
     // arrives from there, outside any build.
-    host = TestHost(
+    host = testHost(
       renderer: A2UIRenderer(onError: (error, _) => errors.add(error)),
-      tools: [email],
+      tools: [email.agentTool],
       send: (_) async {
         await Future<void>.value();
-        host.receive([TestReply('m1', a2uiDocument(grown, isStreaming: true))]);
+        receiveReplies(host, [HarnessReply('m1', a2uiDocument(grown, isStreaming: true))]);
       },
     );
-    addTearDown(host.dispose);
     await tester.pumpWidget(_hostApp(host, a2uiDocument([book], isStreaming: true)));
     await tester.pumpAndSettle();
 
@@ -134,26 +134,26 @@ void main() {
   testWidgets("a tool that isn't read-only doesn't run from new messages while a tapped tool still runs", (
     tester,
   ) async {
-    final email = TestTool('send_email', isReadOnly: false);
-    final book = TestTool('book', isReadOnly: false, holds: true);
-    final tap = surfaceMessage(_buttonCalling('book'));
+    final email = HarnessTool('send_email', isReadOnly: false);
+    final book = HarnessTool('book', isReadOnly: false, holds: true);
+    final tap = createSurface(_buttonCalling('book'));
     final grown = [
       tap,
-      surfaceMessage(_column([_textCalling('send_email', const {})]), surfaceId: 'mail'),
+      createSurface(inColumn([_textCalling('send_email', const {})]), surfaceId: 'mail'),
     ];
     final harness = await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([tap], isStreaming: true)),
+        HarnessReply('m1', a2uiDocument([tap], isStreaming: true)),
       ],
       tools: [email, book],
     );
     await tester.tap(find.text('Send'));
     await _answer(tester);
 
-    harness.host.receive([TestReply('m1', a2uiDocument(grown, isStreaming: true))]);
+    harness.receive([HarnessReply('m1', a2uiDocument(grown, isStreaming: true))]);
     await _answer(tester);
-    book.pending!.complete(const TestToolCompleted(null));
+    book.pending!.complete(const HarnessToolCompleted(null));
     await _answer(tester);
 
     expect(email.runs, isEmpty);
@@ -163,9 +163,9 @@ void main() {
   testWidgets("a tool that isn't read-only doesn't run from what the person types while a tapped tool still runs", (
     tester,
   ) async {
-    final email = TestTool('send_email', isReadOnly: false);
-    final book = TestTool('book', isReadOnly: false, holds: true);
-    final harness = await _pumpSurface(
+    final email = HarnessTool('send_email', isReadOnly: false);
+    final book = HarnessTool('book', isReadOnly: false, holds: true);
+    final harness = await _pumpHarness(
       tester,
       [
         {
@@ -191,7 +191,7 @@ void main() {
 
     await tester.enterText(find.byType(EditableText), 'Ana');
     await _answer(tester);
-    book.pending!.complete(const TestToolCompleted(null));
+    book.pending!.complete(const HarnessToolCompleted(null));
     await _answer(tester);
 
     expect(email.runs, isEmpty);
@@ -201,25 +201,26 @@ void main() {
   testWidgets("a tool that isn't read-only doesn't run from new messages the tapped tool's own code applies", (
     tester,
   ) async {
-    final email = TestTool('send_email', isReadOnly: false);
-    final tap = surfaceMessage(_buttonCalling('book'));
+    final email = HarnessTool('send_email', isReadOnly: false);
+    final tap = createSurface(_buttonCalling('book'));
     final grown = [
       tap,
-      surfaceMessage(_column([_textCalling('send_email', const {})]), surfaceId: 'mail'),
+      createSurface(inColumn([_textCalling('send_email', const {})]), surfaceId: 'mail'),
     ];
     final errors = <A2UIError>[];
-    late final TestHost host;
-    host = TestHost(
+    late final AIUIHost host;
+    host = testHost(
       renderer: A2UIRenderer(onError: (error, _) => errors.add(error)),
       tools: [
-        _ReceivingTool('book', () => host.receive([TestReply('m1', a2uiDocument(grown, isStreaming: true))])),
-        email,
+        _ReceivingTool(
+          'book',
+          () => receiveReplies(host, [HarnessReply('m1', a2uiDocument(grown, isStreaming: true))]),
+        ).agentTool,
+        email.agentTool,
       ],
-      send: (_) async {},
     );
-    addTearDown(host.dispose);
-    host.receive([
-      TestReply('m1', a2uiDocument([tap], isStreaming: true)),
+    receiveReplies(host, [
+      HarnessReply('m1', a2uiDocument([tap], isStreaming: true)),
     ]);
     await tester.pumpWidget(_hostApp(host, a2uiDocument([tap], isStreaming: true)));
     await tester.pumpAndSettle();
@@ -232,15 +233,15 @@ void main() {
   });
 
   testWidgets("a tool's failure is reported in the tool's own words", (tester) async {
-    final harness = await _pumpSurface(tester, [_textCalling('nowhere', const {})]);
+    final harness = await _pumpHarness(tester, [_textCalling('nowhere', const {})]);
     await _answer(tester);
 
     expect(harness.errors.single.$1.message, contains("Function 'nowhere' failed: No tool named nowhere"));
   });
 
   testWidgets('a tool that takes over 30 seconds fails as timed out', (tester) async {
-    final city = TestTool('city', holds: true);
-    final harness = await _pumpSurface(tester, [_textCalling('city', const {})], tools: [city]);
+    final city = HarnessTool('city', holds: true);
+    final harness = await _pumpHarness(tester, [_textCalling('city', const {})], tools: [city]);
     await _answer(tester);
 
     await tester.pump(const Duration(seconds: 29));
@@ -252,13 +253,13 @@ void main() {
   });
 
   testWidgets("a tool's answer after it timed out is reported in debug builds and dropped", (tester) async {
-    final city = TestTool('city', holds: true);
-    final harness = await _pumpSurface(tester, [_textCalling('city', const {})], tools: [city]);
+    final city = HarnessTool('city', holds: true);
+    final harness = await _pumpHarness(tester, [_textCalling('city', const {})], tools: [city]);
     await _answer(tester);
     await tester.pump(const Duration(seconds: 30));
     await _answer(tester);
 
-    city.pending!.complete(const TestToolCompleted('Ohrid'));
+    city.pending!.complete(const HarnessToolCompleted('Ohrid'));
     await _answer(tester);
 
     expect(tester.takeException(), contains("The tool 'city' answered after it timed out at 30 s"));
@@ -267,12 +268,12 @@ void main() {
   });
 
   testWidgets("a tool's answer in time reports nothing late", (tester) async {
-    final city = TestTool('city', holds: true);
-    final harness = await _pumpSurface(tester, [_textCalling('city', const {})], tools: [city]);
+    final city = HarnessTool('city', holds: true);
+    final harness = await _pumpHarness(tester, [_textCalling('city', const {})], tools: [city]);
     await _answer(tester);
     await tester.pump(const Duration(seconds: 29));
 
-    city.pending!.complete(const TestToolCompleted('Ohrid'));
+    city.pending!.complete(const HarnessToolCompleted('Ohrid'));
     await _answer(tester);
     await tester.pump(const Duration(seconds: 5));
 
@@ -282,10 +283,10 @@ void main() {
   });
 
   testWidgets("a registered tool that fails is reported in the tool's own words", (tester) async {
-    final harness = await _pumpSurface(
+    final harness = await _pumpHarness(
       tester,
       [_textCalling('locate', const {})],
-      tools: [_FailingTool('locate', () async => const TestToolFailed('Location not shared'))],
+      tools: [_FailingTool('locate', () async => const HarnessToolFailed('Location not shared'))],
     );
     await _answer(tester);
 
@@ -294,25 +295,27 @@ void main() {
     expect(error.message, contains("Function 'locate' failed: Location not shared"));
   });
 
-  testWidgets('a registered tool that throws is reported as a failure of the function', (tester) async {
-    final harness = await _pumpSurface(
+  testWidgets('a registered tool that throws without a reason is reported as a failure of the function', (
+    tester,
+  ) async {
+    final harness = await _pumpHarness(
       tester,
       [_textCalling('locate', const {})],
-      tools: [_FailingTool('locate', () => throw StateError('GPS is off'))],
+      tools: [_FailingTool('locate', () => throw Error())],
     );
     await _answer(tester);
 
     // The host reports what the tool threw on its own.
-    expect(tester.takeException(), isA<StateError>());
+    expect(tester.takeException(), isA<Error>());
     final error = harness.errors.single.$1;
     expect(error.code, A2UIErrorCode.expressionError);
     expect(error.message, contains("Function 'locate' failed: locate failed"));
   });
 
   testWidgets("a tool that isn't read-only runs from a tap when an argument is another tool's answer", (tester) async {
-    final slot = TestTool('next_free_slot', output: '10:00');
-    final book = TestTool('book_meeting', isReadOnly: false);
-    final harness = await _pumpSurface(
+    final slot = HarnessTool('next_free_slot', output: '10:00');
+    final book = HarnessTool('book_meeting', isReadOnly: false);
+    final harness = await _pumpHarness(
       tester,
       [
         {
@@ -344,13 +347,13 @@ void main() {
   });
 
   testWidgets('calls that fail the same way are each reported, with their surface', (tester) async {
-    final harness = await _pumpSurface(
+    final harness = await _pumpHarness(
       tester,
       [
         _textCalling('weather', {'city': 'Paris'}, id: 'paris'),
         _textCalling('weather', {'city': 'London'}, id: 'london'),
       ],
-      tools: [_FailingTool('weather', () async => const TestToolFailed('Service down'))],
+      tools: [_FailingTool('weather', () async => const HarnessToolFailed('Service down'))],
     );
     await _answer(tester);
 
@@ -359,22 +362,22 @@ void main() {
   });
 
   testWidgets("a call whose surface is deleted before it's answered is dropped without a report", (tester) async {
-    final city = TestTool('city', holds: true);
-    final shown = surfaceMessage(_column([_textCalling('city', const {})]));
+    final city = HarnessTool('city', holds: true);
+    final shown = createSurface(inColumn([_textCalling('city', const {})]));
     final harness = await pumpReplies(
       tester,
       [
-        TestReply('m1', a2uiDocument([shown], isStreaming: true)),
+        HarnessReply('m1', a2uiDocument([shown], isStreaming: true)),
       ],
       tools: [city],
     );
     await _answer(tester);
 
     await showReplies(tester, harness, [
-      TestReply('m1', a2uiDocument([shown, deleteMessage()], isStreaming: true)),
+      HarnessReply('m1', a2uiDocument([shown, deleteSurface()], isStreaming: true)),
     ]);
     await _answer(tester);
-    city.pending!.complete(const TestToolCompleted('Ohrid'));
+    city.pending!.complete(const HarnessToolCompleted('Ohrid'));
     await _answer(tester);
 
     expect(tester.takeException(), isNull);
@@ -385,7 +388,7 @@ void main() {
   testWidgets('a tool started while the screen builds runs after the frame', (tester) async {
     final phases = <SchedulerPhase>[];
 
-    await _pumpSurface(tester, [_textCalling('city', const {})], tools: [_PhaseTool(phases)]);
+    await _pumpHarness(tester, [_textCalling('city', const {})], tools: [_PhaseTool(phases)]);
 
     expect(phases, [isNot(anyOf(SchedulerPhase.persistentCallbacks, SchedulerPhase.midFrameMicrotasks))]);
   });
@@ -417,24 +420,15 @@ List<Map<String, Object?>> _buttonCalling(String name) => [
   {'id': 'label', 'component': 'Text', 'text': 'Send'},
 ];
 
-List<Map<String, Object?>> _column(List<Map<String, Object?>> children) => [
-  {
-    'id': 'root',
-    'component': 'Column',
-    'children': [for (final child in children) child['id']],
-  },
-  ...children,
-];
-
 // Shows a surface of [components], in a column unless they hold the root.
-Future<ReplyHarness> _pumpSurface(
+Future<ReplyHarness> _pumpHarness(
   WidgetTester tester,
   List<Map<String, Object?>> components, {
-  List<TestHostTool> tools = const [],
+  List<HarnessHostTool> tools = const [],
 }) {
   final hasRoot = components.any((component) => component['id'] == 'root');
-  final document = a2uiDocument([surfaceMessage(hasRoot ? components : _column(components))]);
-  return pumpReplies(tester, [TestReply('m1', document)], tools: tools);
+  final document = a2uiDocument([createSurface(hasRoot ? components : inColumn(components))]);
+  return pumpReplies(tester, [HarnessReply('m1', document)], tools: tools);
 }
 
 // Lets a tool's answer reach the surface: a frame for the tool to start
@@ -446,58 +440,62 @@ Future<void> _answer(WidgetTester tester) async {
 }
 
 // A read-only tool that records the phase of the frame it ran in.
-final class _PhaseTool implements TestHostTool {
+final class _PhaseTool extends HarnessHostTool {
   _PhaseTool(this.phases);
 
   final List<SchedulerPhase> phases;
 
   @override
-  AIUIToolDefinition get definition => const AIUIToolDefinition(name: 'city', description: 'A city', isReadOnly: true);
+  String get name => 'city';
 
   @override
-  Future<TestToolResult> run(Map<String, Object?> arguments) async {
+  bool get isReadOnly => true;
+
+  @override
+  Future<HarnessToolResult> run(Map<String, Object?> arguments) async {
     phases.add(SchedulerBinding.instance.schedulerPhase);
-    return const TestToolCompleted('Ohrid');
+    return const HarnessToolCompleted('Ohrid');
   }
 }
 
 // An app that shows the reply `m1` of [document] through [host].
-Widget _hostApp(TestHost host, AIUIPart document) {
+Widget _hostApp(AIUIHost host, AIUIPart document) {
   return MaterialApp(
     home: Material(
-      child: TestReplyView(host: host, document: document, messageId: 'm1'),
+      child: AIUIView(host: host, document: document, messageId: 'm1'),
     ),
   );
 }
 
 // A tool that isn't read-only and, as soon as it runs, calls [onRun].
-final class _ReceivingTool implements TestHostTool {
+final class _ReceivingTool extends HarnessHostTool {
   _ReceivingTool(this.name, this.onRun);
 
+  @override
   final String name;
   final VoidCallback onRun;
 
   @override
-  AIUIToolDefinition get definition => AIUIToolDefinition(name: name, description: 'A tool that books');
+  bool get isReadOnly => false;
 
   @override
-  Future<TestToolResult> run(Map<String, Object?> arguments) {
+  Future<HarnessToolResult> run(Map<String, Object?> arguments) {
     onRun();
-    return Future.value(const TestToolCompleted(null));
+    return Future.value(const HarnessToolCompleted(null));
   }
 }
 
 // A read-only tool whose run is [onRun].
-final class _FailingTool implements TestHostTool {
+final class _FailingTool extends HarnessHostTool {
   _FailingTool(this.name, this.onRun);
 
+  @override
   final String name;
-  final Future<TestToolResult> Function() onRun;
+  final Future<HarnessToolResult> Function() onRun;
 
   @override
-  AIUIToolDefinition get definition =>
-      AIUIToolDefinition(name: name, description: 'A tool that fails', isReadOnly: true);
+  bool get isReadOnly => true;
 
   @override
-  Future<TestToolResult> run(Map<String, Object?> arguments) => onRun();
+  Future<HarnessToolResult> run(Map<String, Object?> arguments) => onRun();
 }
