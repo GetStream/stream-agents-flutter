@@ -1,0 +1,15 @@
+.DS_Store
+.build/
+.swiftpm/
+*.iml
+.idea/
+
+# A library does not pin its dependencies.
+/pubspec.lock
+.dart_tool/
+.flutter-plugins-dependencies
+/build/
+/coverage/
+
+# The repository ignores every `debug`, which is also the name of an Android source set.
+!**/src/debug/

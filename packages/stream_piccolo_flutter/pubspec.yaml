@@ -1,0 +1,32 @@
+name: stream_piccolo_flutter
+description: Voice calls over QUIC with PiccoloRTC, for iOS and Android.
+version: 0.1.0
+repository: https://github.com/GetStream/PiccoloRTC/tree/main/flutter
+topics: [voice, audio, quic, sfu, stream]
+# Not released yet.
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: io.getstream.piccolo.flutter
+        pluginClass: StreamPiccoloFlutterPlugin
+        dartPluginClass: MethodChannelPiccolo
+        dartFileName: src/platform/method_channel_piccolo.dart
+      ios:
+        pluginClass: StreamPiccoloFlutterPlugin
+        dartPluginClass: MethodChannelPiccolo
+        dartFileName: src/platform/method_channel_piccolo.dart
