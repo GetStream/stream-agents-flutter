@@ -39,7 +39,7 @@ export 'message_composer_props.dart';
 export 'message_list.dart';
 export 'reasoning_theme.dart';
 export 'session_empty_state.dart';
-export 'session_error_state.dart' show OfflineBanner, SessionErrorState, userFacingErrorMessage;
+export 'session_error_state.dart' hide AIStatusBanner;
 export 'sources_row.dart';
 export 'streaming_message_view.dart' hide StreamedReplyKey;
 export 'streaming_reasoning_view.dart';
