@@ -13,8 +13,10 @@ final class CallBridge {
     private var detached = false
     private var leaving = false
     private var stateSeq = 0
+    /// Where the events sent so far leave the connection.
+    private var connection = ConnectionState.idle
     private var hasAttached = false
-    private var closedBeforeAttach: FlutterError?
+    private var failedBeforeAttach: FlutterError?
     private var joining: [FlutterResult] = []
 
     private static var closed: FlutterError {
@@ -70,8 +72,8 @@ final class CallBridge {
                 DispatchQueue.main.async {
                     if self.hasAttached {
                         result(self.state())
-                    } else if let closedBeforeAttach = self.closedBeforeAttach {
-                        result(closedBeforeAttach)
+                    } else if let failedBeforeAttach = self.failedBeforeAttach {
+                        result(failedBeforeAttach)
                     } else if self.detached {
                         result(Self.closed)
                     } else {
@@ -87,16 +89,26 @@ final class CallBridge {
     private func handle(_ event: CallEvent) {
         send("event", Codec.event(event))
         switch event {
+        case let .stateChanged(_, to):
+            connection = to
         case .attached:
             hasAttached = true
             finishJoining(state())
         case let .closed(_, reason) where !hasAttached:
-            let error = FlutterError(code: "join_failed", message: "call closed before attach: \(reason)", details: nil)
-            closedBeforeAttach = error
-            finishJoining(error)
+            failJoining("call closed before attach: \(reason)")
+        // When the microphone fails to start right after attaching, `PiccoloCall` sends this error
+        // in place of `attached`, so nothing else would answer the join.
+        case let .error(code, message) where !hasAttached && connection == .attached:
+            failJoining("\(code): \(message)")
         default:
             break
         }
+    }
+
+    private func failJoining(_ message: String) {
+        let error = FlutterError(code: "join_failed", message: message, details: nil)
+        failedBeforeAttach = error
+        finishJoining(error)
     }
 
     private func finishJoining(_ answer: Any) {
