@@ -309,8 +309,9 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `DictationController`, to `start`, `stop` or `cancel` a dictation and read its `DictationStatus`.
   The static `requestPermission` asks for the permissions ahead of the first dictation.
   `AITranslations.cancelDictation` and `transcribing` are its new texts.
-- `SuggestionCardDeck`, a stack of `SuggestionCard`s for a new conversation that opens into a list.
-  `AITranslations.showSuggestions` is its screen reader hint.
+- `SuggestionCardDeck`, a stack of `SuggestionCard`s for a new conversation that opens into a list,
+  and folds back when the list is pulled down. `AITranslations.showSuggestions` is its screen reader
+  hint.
 - `AgentSessionView.suggestionCards` shows a `SuggestionCardDeck` before the first message. Picking a
   card puts its prompt in the composer.
 - `FloatingComposer`, which floats a composer over a screen of your own built around `MessageList`, as `AgentSessionView` does. A `MessageComposer` in it fades what scrolls beneath it into the page under its field: `backgroundApp`, or the color of a `ComposerFadeColor` above it for a page of another color. Anything else that floats with it paints its own background.
