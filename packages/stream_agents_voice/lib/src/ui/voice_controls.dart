@@ -3,19 +3,15 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/internal.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart'
-    show
-        AIToolApprovalFailed,
-        AIToolApprovalIdle,
-        AIToolApprovalSending,
-        AIToolApprovalSent,
-        StreamThemeExtension;
+import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/state/state.dart';
 
+import 'call_button_colors.dart';
 import 'voice_builder.dart';
 import 'voice_camera_preview.dart';
 import 'voice_control_button.dart';
 import 'voice_controls_theme.dart';
+import 'voice_hang_up.dart';
 import 'voice_translations.dart';
 
 /// Standalone circular voice call controls bar bound to an [VoiceController]: mute, the camera with
@@ -84,16 +80,14 @@ class VoiceControls extends StatelessWidget {
     final colors = context.streamColorScheme;
     final icons = context.streamIcons;
     final spacing = theme.spacing ?? context.streamSpacing.xl;
-    final defaultBg = theme.backgroundColor ?? colors.backgroundSurface;
-    final defaultFg = theme.foregroundColor ?? colors.textPrimary;
-    final endBg = theme.endCallBackgroundColor ?? colors.accentError;
-    final endFg =
-        theme.endCallForegroundColor ??
-        switch (theme.endCallBackgroundColor) {
-          // ignore: invalid_use_of_internal_member
-          final background? => contrastingForeground(background),
-          null => colors.textOnAccent,
-        };
+    final (
+      background: defaultBg,
+      foreground: defaultFg,
+      hangUpBackground: endBg,
+      hangUpForeground: endFg,
+    ) = callButtonColorsOf(
+      context,
+    );
 
     final translations = VoiceTranslations.of(context);
 
@@ -201,20 +195,8 @@ class VoiceControls extends StatelessWidget {
   }
 
   void _hangUp() {
-    // Declined, so that nothing runs that nobody allowed.
-    final isUnanswered = switch (voice.approvalState.value) {
-      AIToolApprovalIdle() || AIToolApprovalFailed() => true,
-      AIToolApprovalSending() || AIToolApprovalSent() => false,
-    };
-    if (voice.pendingApproval.value case final request? when isUnanswered) {
-      unawaited(voice.decideTool(request.id, allowed: false));
-    }
     // ignore: deprecated_member_use_from_same_package
-    if (onHangUp ?? onClose case final hangUp?) {
-      hangUp();
-    } else {
-      unawaited(voice.hangUp());
-    }
+    hangUpCall(voice, onHangUp: onHangUp ?? onClose);
   }
 
   @override

@@ -120,6 +120,10 @@ final class VoiceSession {
 
   /// Why the call was left when [session] ended under it, which a later join says again.
   ConfigurationException? _hungUp;
+
+  /// The call being left, which another leave waits for too.
+  Future<void>? _leavingCall;
+
   late final _shots = CameraShots(_shot, cameraJpeg);
 
   /// The Stream call this device is on, once it has joined, or null.
@@ -776,8 +780,9 @@ final class VoiceSession {
     _call.value = null;
     try {
       if (call != null) {
-        await call.leave();
+        _leavingCall = call.leave().whenComplete(() => _leavingCall = null);
       }
+      await _leavingCall;
     } finally {
       // Even when the call's leave threw: the session is let go of either way.
       _phase = _phase.left();

@@ -172,6 +172,16 @@ abstract class VoiceTranslations {
 
   /// What the captions' band says while the microphone is off and nothing is captioned.
   String get youAreMuted;
+
+  /// What the bar over the chat says while a call goes on.
+  String get inVoiceCall;
+
+  /// What the bar over the chat says once the call has lasted [time], such as `00:42`, while the
+  /// microphone is off.
+  String mutedLasting(String time);
+
+  /// What a tap on the bar over the chat does.
+  String get returnToCall;
 }
 
 /// The English [VoiceTranslations], which the views use when no other is supplied.
@@ -292,6 +302,15 @@ class DefaultVoiceTranslations extends VoiceTranslations {
 
   @override
   String get youAreMuted => "You're muted";
+
+  @override
+  String get inVoiceCall => 'In voice call';
+
+  @override
+  String mutedLasting(String time) => 'Muted · $time';
+
+  @override
+  String get returnToCall => 'Return to call';
 }
 
 /// What [failure] reads as on a call, in [translations].

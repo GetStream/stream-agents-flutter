@@ -62,6 +62,8 @@
 
 ✅ Added
 
+- `VoiceCallBar`: the call over the chat, with how long it has lasted, mute and hang up, for
+  `AgentSessionView.topBarBuilder`. A tap on it goes back to the call's screen.
 - `VoiceView.title`: who the call is with, shown in the header. Defaults to "Assistant".
 - `VoiceView.onOpenChat` and `VoiceControls.onOpenChat`: show a button that opens the chat during a
   call.

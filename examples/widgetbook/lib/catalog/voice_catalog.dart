@@ -13,6 +13,7 @@ WidgetbookFolder buildVoiceFolder() => WidgetbookFolder(
     _buildVoiceGlowComponent(),
     _buildVoiceWaveComponent(),
     _buildVoiceControlsComponent(),
+    _buildVoiceCallBarComponent(),
     _buildCaptionViewComponent(),
     _buildVoiceApprovalBannerComponent(),
     _buildCameraPreviewComponent(),
@@ -241,6 +242,36 @@ WidgetbookComponent _buildVoiceControlsComponent() => WidgetbookComponent(
             ),
             builder: (context, voice) =>
                 VoiceControls(voice: voice, showStartWhenIdle: true, startLabel: startLabel),
+          ),
+        );
+      },
+    ),
+  ],
+);
+
+WidgetbookComponent _buildVoiceCallBarComponent() => WidgetbookComponent(
+  name: 'VoiceCallBar',
+  useCases: [
+    WidgetbookUseCase(
+      name: 'Over a chat (Interactive)',
+      builder: (context) {
+        final isConnecting = context.knobs.boolean(label: 'Connecting', initialValue: false);
+        final isVisible = context.knobs.boolean(label: 'Visible', initialValue: true);
+        return WidgetbookSurface(
+          child: PreviewControllerHost<VoiceController, bool>(
+            config: isConnecting,
+            create: (_) => VoiceController.preview(
+              isStarting: isConnecting,
+              isJoined: !isConnecting,
+              callStartedAt: isConnecting
+                  ? null
+                  : DateTime.now().subtract(const Duration(seconds: 42)),
+            ),
+            builder: (context, voice) => VoiceCallBar(
+              voice: voice,
+              isVisible: isVisible,
+              onOpenCall: () => showPreviewAction(context, 'Bar tapped'),
+            ),
           ),
         );
       },
