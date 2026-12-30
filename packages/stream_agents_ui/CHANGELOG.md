@@ -338,6 +338,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   call waits.
 - A tool call's approval or sign-in card starts over when the router ignores the answer.
 - A tool call's Connect and "Try again" buttons show without an `onSignIn` too.
+- `AgentSessionController.toolApprovalStates` and `toolAuthorizationStates` go back to idle once the
+  tool call goes on.
 - `AgentSessionController.open` returns a future that fails with `AIConversationCancelledException`
   once the controller is closed, rather than throwing.
 - `AgentSessionController.activeSessionId` and `AgentSessionSnapshot.activeSessionId` are the
