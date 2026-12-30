@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:meta/meta.dart';
+import 'package:stream_core/stream_core.dart';
 
 import 'agent_session.dart';
 import 'audio_notes.dart';
@@ -11,6 +12,8 @@ import 'errors.dart';
 import 'generated/api.dart' as api;
 import 'models.dart';
 import 'tools.dart';
+
+const _log = StreamLogger('SA:Session');
 
 /// How many items are read per request while unwinding.
 const _itemPage = 200;
@@ -211,8 +214,12 @@ final class Sessions {
       // socket from opening: the router refusing it, or the app's token provider throwing.
       try {
         await close(session.id);
-      } on Object {
+      } on Object catch (error) {
         // Reporting why the socket did not open matters more than this.
+        _log.w(
+          () =>
+              'session ${session.id}: the router could not be told to stop it (${described(error)})',
+        );
       }
       rethrow;
     }

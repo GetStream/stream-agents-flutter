@@ -3192,6 +3192,88 @@ void main() {
       });
     });
 
+    group('logging', () {
+      late List<StreamLogRecord> records;
+      List<String> messages(StreamLogPriority priority) => [
+        for (final record in records)
+          if (record.priority == priority) record.message,
+      ];
+
+      setUp(() {
+        records = [];
+        StreamLogger.configure(
+          StreamLogConfig(
+            priority: StreamLogPriority.verbose,
+            handler: StreamLogHandler.from(records.add),
+          ),
+        );
+        addTearDown(StreamLogger.reset);
+      });
+
+      test('follows a socket that drops and is opened again', () async {
+        await _withRouter((router, agents) async {
+          final chat = await agents.chat();
+          chat.reconnection = _quickReconnect;
+          (await router.socket()).drop();
+          await router.socket(1);
+          await until(() => chat.isConnected.value);
+
+          expect(messages(StreamLogPriority.info), [
+            'session s1: connected',
+            'session s1: socket dropped (socket closed with 1006)',
+            'session s1: reconnect attempt 1 in 0 ms',
+            'session s1: reconnected',
+          ]);
+          expect(messages(StreamLogPriority.warning), isEmpty);
+          await chat.detach();
+        });
+      });
+
+      test('warns once when it gives up reconnecting', () async {
+        await _withRouter(session: sessionJson(callId: 's1'), (router, agents) async {
+          router.answer(
+            'GET /v1/agents/sessions/s1',
+            const Answer(403, {'error': 'no longer yours'}),
+          );
+          final chat = await agents.chat();
+          chat.reconnection = _quickReconnect;
+          (await router.socket()).drop();
+          await until(() => chat.hasStopped);
+
+          final warning = messages(StreamLogPriority.warning).single;
+          expect(warning, startsWith('session s1: gave up reconnecting (HTTP 403'));
+          expect(warning, isNot(contains('no longer yours')));
+        });
+      });
+
+      test('names a tool that throws, and nothing it was given or said', () async {
+        await _withRouter((router, agents) async {
+          final chat = await agents.chat(
+            tools: [
+              AgentTool(
+                name: 'lookup_order',
+                description: 'Look up an order.',
+                run: (arguments) => throw StateError('no order ${arguments['order_id']}'),
+              ),
+            ],
+          );
+          final socket = await router.socket();
+          socket.send(
+            '{"type":"tool_call","id":"c1","name":"lookup_order",'
+            r'"arguments":"{\"order_id\":\"A-1042\"}"}',
+          );
+          expect((await socket.next())['error'], 'no order A-1042');
+
+          final record = records.singleWhere((record) => record.tag == 'SA:Tools');
+          expect(record.priority, StreamLogPriority.warning);
+          expect(record.message, 'session s1: the tool lookup_order threw (StateError)');
+          expect(record.error, isNull);
+          expect(record.stackTrace, isNotNull);
+          await chat.detach();
+        });
+      });
+    });
+
     group('isOnCall', () {
       const starting = 'POST /v1/agents/sessions/s1/voice';
       const off = '{"type":"joined","at":"2026-12-04T10:00:00Z","on_call":false}';

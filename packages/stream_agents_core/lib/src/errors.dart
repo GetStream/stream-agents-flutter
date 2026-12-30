@@ -152,6 +152,19 @@ final _credentialInQuery = RegExp(
   caseSensitive: false,
 );
 
+/// What a log says of [error]: enough to tell failures apart, and nothing private.
+///
+/// A refusal is its status, code and request id, and a closed socket its close code. Anything else
+/// is its type alone, since its text can hold a URL, or what the person or a tool said. Not
+/// exported.
+String described(Object error) => switch (error) {
+  RouterException(:final status, :final code, :final requestId) =>
+    'HTTP $status${code == null ? '' : ' $code'}${requestId == null ? '' : ', request $requestId'}',
+  SocketClosedException(:final code) => 'socket closed with $code',
+  TransportException(:final cause) => 'could not get through: ${cause.runtimeType}',
+  _ => '${error.runtimeType}',
+};
+
 /// The router answered with something this SDK cannot read.
 final class UnreadableException extends AgentsException {
   /// Creates an unreadable-payload exception describing [what] could not be parsed.

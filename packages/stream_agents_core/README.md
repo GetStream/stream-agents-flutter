@@ -177,6 +177,37 @@ await agents.sessions.delete(forked.id);
 
 ---
 
+## Logging
+
+Nothing is logged until your app asks for it. Turn it on once, before anything else runs:
+
+```dart
+StreamLogger.configure(const StreamLogConfig(priority: StreamLogPriority.info));
+```
+
+`info` shows a session's socket dropping and being opened again. `warning` shows only what failed,
+such as a tool that threw. Session and tool logs (`SA:Session`, `SA:Tools`) leave out tokens, URLs,
+what was said, and what a tool was given or returned.
+In Flutter apps, the Stream Chat connection's logs (`SA:Chat`) can include URLs.
+
+The logger is shared by every Stream SDK in the app. To see only this one's logs, filter by its
+`SA:` prefix:
+
+```dart
+StreamLogger.configure(
+  const StreamLogConfig(
+    filter: StreamLogFilter.prefix(
+      {'SA:': StreamLogPriority.info},
+      otherwise: StreamLogPriority.none,
+    ),
+  ),
+);
+```
+
+Pass a `StreamLogHandler` as `handler` to send logs somewhere other than the console.
+
+---
+
 ## Flutter UI, Chat & Voice
 
 For Flutter apps, switch your dependency to

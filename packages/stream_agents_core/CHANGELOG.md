@@ -36,6 +36,8 @@
 
 ✅ Added
 
+- Logs for reconnects and for tools that throw, off by default. Turn them on with
+  `StreamLogger.configure`.
 - `ToolParam` and `ToolArguments` (with typed accessors like `string`, `integer`, `number`,
   `boolean`, `strings`, and `object`), plus synchronous `FutureOr` support for `AgentTool` handlers.
 - `TransportException.description`: the cause's own words, for a cause whose `toString` lists its
