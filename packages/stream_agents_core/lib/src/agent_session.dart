@@ -457,9 +457,8 @@ final class AgentSession {
       return;
     }
     final conversation = _conversation.value;
-    _conversation.tryEmit(
-      conversation.onCall(conversation.onCallAnswering(now.callId, askedAfter: reports)),
-    );
+    final onCall = conversation.onCallAnswering(now.callId, askedAfter: reports);
+    _conversation.tryEmit(conversation.onCall(onCall));
   }
 
   /// Opens the socket again after [error] dropped it, unless it ends the conversation: a
@@ -950,9 +949,8 @@ final class AgentSession {
   Session _took(Session answer, {required int askedAfter}) {
     _session = answer;
     final conversation = _conversation.value;
-    _conversation.tryEmit(
-      conversation.onCall(conversation.onCallAnswering(answer.callId, askedAfter: askedAfter)),
-    );
+    final onCall = conversation.onCallAnswering(answer.callId, askedAfter: askedAfter);
+    _conversation.tryEmit(conversation.onCall(onCall));
     return answer;
   }
 
@@ -1181,10 +1179,11 @@ final class AgentSession {
           _running.remove(id)?.complete();
           _kept.remove(id);
         }
-        _approvals.tryEmit([
+        final waiting = [
           for (final request in _approvals.value)
             if (request.id != id) request,
-        ]);
+        ];
+        _approvals.tryEmit(waiting);
       default:
         break;
     }

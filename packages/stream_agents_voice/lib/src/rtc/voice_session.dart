@@ -626,17 +626,16 @@ final class VoiceSession {
 
       if (_caption case final caption?) {
         final tracker = _captionTracker ??= VoiceCaptionTracker(elapsed: () => _clock.elapsed);
-        caption.tryEmit(
-          tracker.update(
-            turn: liveCaptionTurn(session.turns, excluding: _turnsBeforeCall),
-            agentIsAudible: agentIsAudible,
-            agentIsAnswering: switch (session.state) {
-              Responding() || Working() => true,
-              _ => false,
-            },
-            now: now,
-          ),
+        final next = tracker.update(
+          turn: liveCaptionTurn(session.turns, excluding: _turnsBeforeCall),
+          agentIsAudible: agentIsAudible,
+          agentIsAnswering: switch (session.state) {
+            Responding() || Working() => true,
+            _ => false,
+          },
+          now: now,
         );
+        caption.tryEmit(next);
       }
     } else {
       _speaker = null;
