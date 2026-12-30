@@ -27,8 +27,8 @@
 - `VoiceView` shows a header by default: who the call is with, and how long it has lasted. Replace
   it with `topBarBuilder`.
 - `VoiceView` shows a "Talk" button before a call, and "Retry" after one that failed. A custom
-  `controlsBuilder` needs its own button to start the call. Neither has a hang-up button beside it,
-  so `onClose` isn't called there: give the screen its own button to close it.
+  `controlsBuilder` needs its own button to start the call. A close button shows beside either only
+  when `onClose` is given: without it, give the screen its own.
 - `VoiceView` shows errors as text under the visualizer, rather than as a banner with a retry button.
 - `VoiceView` shows the agent's UI and the approval card above the captions, rather than below
   them.
@@ -46,6 +46,7 @@
 - Updated the `VoiceCaptions` defaults: `maxLines` from `2` to `4`, and `showSpeaker` from `true` to
   `false`.
 - `VoiceCaptions` fills the available width, and no longer shows the person's words in italics.
+- `VoiceCaptions` no longer has a screen reader announce the agent's words, which are heard.
 - `VoiceCaptions.controller` says what the call is doing while nobody talks, such as "Thinking..."
   or "You're muted".
 - Updated the default `VoiceView.showStatusLabel` from `true` to `false`.

@@ -153,7 +153,8 @@ class VoiceCaptions extends StatelessWidget {
     };
 
     return Semantics(
-      liveRegion: true,
+      // The agent's words are heard already.
+      liveRegion: line.isUser ?? true,
       label: speaker.isEmpty ? line.text : '$speaker: ${line.text}',
       excludeSemantics: true,
       child: Container(
