@@ -25,7 +25,9 @@ final class VoiceCalls {
     final make = VoiceCallBuilder.make;
     if (make == null) {
       throw const ConfigurationException(
-        'voice needs a call engine in the app, and none is registered',
+        'voice needs a call engine in the app, and none is registered: add stream_agents_voice '
+        'for calls over WebRTC, or stream_agents_piccolo for calls over PiccoloRTC on Android '
+        'and iOS',
       );
     }
     final call = make(type: type, id: id, host: BackendCallHost(backend));
