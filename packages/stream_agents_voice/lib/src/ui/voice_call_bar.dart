@@ -35,7 +35,8 @@ import 'voice_translations.dart';
 /// )
 /// ```
 ///
-/// Its buttons take the colors of the [VoiceControlsTheme].
+/// Its hang-up button declines a tool's pending question, then leaves the call. Its buttons take the
+/// colors of the [VoiceControlsTheme].
 class VoiceCallBar extends StatefulWidget {
   /// Creates a [VoiceCallBar] for the call of [voice].
   const VoiceCallBar({

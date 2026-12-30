@@ -21,7 +21,14 @@ final class VoiceCallRecord {
     required this.outcome,
     this.duration,
     required this.endedAt,
-    this.after,
+  }) : after = null;
+
+  const VoiceCallRecord._({
+    required this.id,
+    required this.outcome,
+    required this.duration,
+    required this.endedAt,
+    required this.after,
   });
 
   /// Tells this call from the others of the conversation.
@@ -36,11 +43,23 @@ final class VoiceCallRecord {
   /// When the call ended.
   final DateTime endedAt;
 
-  /// Where the call shows in the conversation, set as something is asked or another call starts.
+  /// Where the call shows in the conversation, set as something is asked, another call starts or a
+  /// message arrives too late to be of the call.
   ///
   /// Until then it is `null`, and the call shows after the latest message: the last words of a call
   /// can arrive after it is over, and stay above it.
+  @internal
   final VoiceCallAnchor? after;
+
+  /// This call, showing [after] that place.
+  @internal
+  VoiceCallRecord placedAfter(VoiceCallAnchor after) => VoiceCallRecord._(
+    id: id,
+    outcome: outcome,
+    duration: duration,
+    endedAt: endedAt,
+    after: after,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -58,10 +77,11 @@ final class VoiceCallRecord {
   @override
   String toString() =>
       'VoiceCallRecord(id: $id, outcome: ${outcome.name}, duration: $duration, '
-      'endedAt: $endedAt, after: $after)';
+      'endedAt: $endedAt)';
 }
 
 /// The place in a conversation that a [VoiceCallRecord] shows after.
+@internal
 @immutable
 final class VoiceCallAnchor {
   /// Creates a [VoiceCallAnchor].
@@ -71,8 +91,9 @@ final class VoiceCallAnchor {
   /// `null` when nothing had been asked.
   final String? questionId;
 
-  /// The message the call shows right after, when another call followed or nothing had been asked.
-  /// `null` otherwise, and when nothing had been said at all.
+  /// The message the call shows right after, when what follows wasn't asked here, such as what is
+  /// said on another call, or nothing had been asked. `null` otherwise, and when nothing had been
+  /// said at all.
   final String? messageId;
 
   @override

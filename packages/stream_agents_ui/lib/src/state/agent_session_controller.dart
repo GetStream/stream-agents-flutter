@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
@@ -211,11 +212,12 @@ final class AgentSessionController extends ChangeNotifier {
   /// When each tool call of the agent's answers began, by tool call id and this device's clock.
   ValueListenable<Map<String, DateTime>> get toolCallStartTimes => _state.toolCallStartTimes;
 
-  /// The voice calls made from this device in the conversation, once they are over, oldest first: a
-  /// line for each in its messages, such as "Voice chat · 04:32".
+  /// The voice calls made from this device with the conversation's `session.voice`, once they are
+  /// over, oldest first: a line for each in its messages, such as "Voice chat · 04:32".
   ///
   /// Kept in memory only. A conversation opened again has none, though what was said on its calls
-  /// is among its messages. A preview's calls leave none.
+  /// is among its messages. A preview's calls leave none, nor do those of a voice controller the app
+  /// made itself.
   ValueListenable<List<VoiceCallRecord>> get voiceCalls => _state.voiceCalls;
 
   /// Live activity reported by the agent while answering a turn, or `null`.
@@ -529,13 +531,16 @@ final class AgentSessionController extends ChangeNotifier {
   final bool _ownsComposer;
   final MessageComposerController _composer;
   final _lifecycleHooks = <_LifecycleHook>[];
+  var _knownMessages = const <AIMessage>[];
   var _closed = false;
   var _disposed = false;
 
   void _start({required bool opensNow}) {
     _state
       ..addListener(_onStateChanged)
-      ..status.addListener(_onStatusChanged);
+      ..status.addListener(_onStatusChanged)
+      ..messages.addListener(_onMessagesChanged);
+    _knownMessages = _state.messages.value;
     // Another conversation may have left the app's composer generating.
     _onStatusChanged();
     if (opensNow) {
@@ -543,30 +548,38 @@ final class AgentSessionController extends ChangeNotifier {
     }
   }
 
-  /// Settles where the last call shows, before something new is said after it. [isCalling] is for
-  /// another call, whose agent can speak first.
-  void _placeVoiceCalls({bool isCalling = false}) {
+  // How long after a call its last words can arrive: the router writes them from a queue, each
+  // within 10 s.
+  static const _lastWordsLimit = Duration(seconds: 30);
+
+  void _onMessagesChanged() {
+    final messages = _state.messages.value;
+    if (messages.isEmpty) return;
+    final known = _knownMessages;
+    _knownMessages = messages;
+    final call = _state.voiceCalls.value.lastOrNull;
+    if (call == null || call.after != null) return;
+    if (clock.now().difference(call.endedAt) <= _lastWordsLimit) return;
+    // The latest one changes too when a message is deleted.
+    if (known.any((message) => message.id == messages.last.id)) return;
+    _placeVoiceCalls(messages: known, isAskedHere: false);
+  }
+
+  /// Settles where the last call shows, after [messages] and before something new is said. Without
+  /// [isAskedHere], such as on another call, the agent can speak first.
+  void _placeVoiceCalls({List<AIMessage>? messages, bool isAskedHere = true}) {
     final calls = _state.voiceCalls.value;
     if (calls.every((call) => call.after != null)) return;
-    final messages = _state.messages.value;
+    messages ??= _state.messages.value;
     final question = messages.where((message) => message.role == MessageRole.user).lastOrNull;
     final after = VoiceCallAnchor(
       questionId: question?.id,
-      messageId: isCalling || question == null ? messages.lastOrNull?.id : null,
+      messageId: !isAskedHere || question == null ? messages.lastOrNull?.id : null,
     );
     _state.update(
       voiceCalls: List<VoiceCallRecord>.unmodifiable([
         for (final call in calls)
-          if (call.after == null)
-            VoiceCallRecord(
-              id: call.id,
-              outcome: call.outcome,
-              duration: call.duration,
-              endedAt: call.endedAt,
-              after: after,
-            )
-          else
-            call,
+          if (call.after == null) call.placedAfter(after) else call,
       ]),
     );
   }
@@ -643,7 +656,7 @@ extension AgentSessionControllerInternal on AgentSessionController {
 
   /// Opens the session for a call, as [AgentSessionController.open] does.
   Future<AgentSession> openAndMarkUsed() async {
-    _placeVoiceCalls(isCalling: true);
+    _placeVoiceCalls(isAskedHere: false);
     final session = await _engine.open();
     if (_closed) throw const AIConversationCancelledException();
     return session;
@@ -657,9 +670,9 @@ extension AgentSessionControllerInternal on AgentSessionController {
       SchedulerBinding.instance.addPostFrameCallback((_) => voiceCallOver(outcome, duration));
       return;
     }
-    _placeVoiceCalls();
+    _placeVoiceCalls(isAskedHere: false);
     final calls = _state.voiceCalls.value;
-    final endedAt = DateTime.now();
+    final endedAt = clock.now();
     _state.update(
       voiceCalls: List<VoiceCallRecord>.unmodifiable([
         ...calls,

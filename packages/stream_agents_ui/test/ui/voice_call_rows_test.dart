@@ -9,13 +9,15 @@ void main() {
     role: id.startsWith('q') ? MessageRole.user : MessageRole.assistant,
     text: id,
   );
-  VoiceCallRecord call(String id, [VoiceCallAnchor? after]) => VoiceCallRecord(
-    id: id,
-    outcome: VoiceCallOutcome.ended,
-    duration: const Duration(seconds: 1),
-    endedAt: DateTime(2026),
-    after: after,
-  );
+  VoiceCallRecord call(String id, [VoiceCallAnchor? after]) {
+    final call = VoiceCallRecord(
+      id: id,
+      outcome: VoiceCallOutcome.ended,
+      duration: const Duration(seconds: 1),
+      endedAt: DateTime(2026),
+    );
+    return after == null ? call : call.placedAfter(after);
+  }
 
   /// The conversation with the calls in it, by id.
   List<String> placed(

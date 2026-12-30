@@ -243,8 +243,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   cancelled" or "Voice chat failed". `voiceCallStatusBuilder`, on `MessageList` and
   `AgentSessionView`, replaces the `VoiceCallStatusView` it is drawn with.
 - `AgentSessionController.voiceCalls`: the calls made from this device in the conversation, as
-  `VoiceCallRecord`s with a `VoiceCallOutcome` and the `VoiceCallAnchor` they show after. They are
-  kept in memory, so a conversation opened again has none.
+  `VoiceCallRecord`s with a `VoiceCallOutcome`. They are kept in memory, so a conversation opened
+  again has none.
 - `AgentSessionController.hasMessages`: whether the conversation shows anything, a message or a
   question waiting to be sent.
 - `AIUIHost` and `AIUIView`: draw the UI an agent writes in its replies (A2UI or OpenUI Lang) with
@@ -319,7 +319,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   with buttons to cancel, stop and send; what is heard goes after the text. It recognizes the
   device's language and stops after the platform's default pause: to set a `locale` or a
   `silenceTimeout`, build `MessageComposerDictationButton.fromProps(props, locale: …,
-  silenceTimeout: …)` in `inputTrailingBuilder`.
+  silenceTimeout: …)` in `inputTrailingBuilder`. It is off during a voice call, which uses the
+  microphone: a call that starts stops a running dictation and keeps its text.
 - `DictationController`, to `start`, `stop` or `cancel` a dictation and read its `DictationStatus`.
   The static `requestPermission` asks for the permissions ahead of the first dictation.
   `AITranslations.cancelDictation` and `transcribing` are its new texts.
@@ -345,8 +346,6 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
-- Dictation is disabled during a voice call, which uses the microphone. A call that starts stops a
-  running dictation and keeps its text.
 - `ToolCallsPanel` and `AIToolCallView` show "Waiting for approval" or "Waiting for you to sign in" on
   a tool call that waits for an answer, rather than a running timer.
 - `ToolCallsPanel` and `AIToolCallView` count down the seconds left to answer a call of a tool with
