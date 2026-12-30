@@ -209,6 +209,8 @@ final class AgentRequestOptions {
   final int? maxOutputTokens;
 
   /// How long the model may think first, e.g. `'high'`.
+  ///
+  /// Used only when neither the question nor its [ChatOption] sets one.
   final String? reasoningEffort;
 
   /// Optional voice note sent alongside or instead of text.
