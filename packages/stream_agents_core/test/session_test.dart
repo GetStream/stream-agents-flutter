@@ -3220,7 +3220,7 @@ void main() {
 
           expect(messages(StreamLogPriority.info), [
             'session s1: connected',
-            'session s1: socket dropped (socket closed with 1006)',
+            'session s1: socket dropped',
             'session s1: reconnect attempt 1 in 0 ms',
             'session s1: reconnected',
           ]);
@@ -3240,9 +3240,9 @@ void main() {
           (await router.socket()).drop();
           await until(() => chat.hasStopped);
 
-          final warning = messages(StreamLogPriority.warning).single;
-          expect(warning, startsWith('session s1: gave up reconnecting (HTTP 403'));
-          expect(warning, isNot(contains('no longer yours')));
+          final warning = records.singleWhere((r) => r.priority == StreamLogPriority.warning);
+          expect(warning.message, 'session s1: gave up reconnecting');
+          expect(warning.error, isA<RouterException>().having((e) => e.status, 'status', 403));
         });
       });
 
@@ -3276,16 +3276,16 @@ void main() {
 
       test('warns when the timezone cannot be had', () async {
         await _withRouter((router, agents) async {
-          agents.defaultTimezone = () async => throw StateError('no zone for ada');
+          agents.defaultTimezone = () async => throw StateError('no zone');
           await (await agents.chat()).detach();
 
           expect(messages(StreamLogPriority.warning), [
-            'the timezone could not be had, so none is sent (StateError)',
+            'the timezone could not be had, so none is sent',
           ]);
         });
       });
 
-      test('names a tool that throws, and nothing it was given or said', () async {
+      test('names a tool that throws, with its error and stack trace', () async {
         await _withRouter((router, agents) async {
           final chat = await agents.chat(
             tools: [
@@ -3305,8 +3305,8 @@ void main() {
 
           final record = records.singleWhere((record) => record.tag == 'SA:Tools');
           expect(record.priority, StreamLogPriority.warning);
-          expect(record.message, 'session s1: the tool lookup_order threw (StateError)');
-          expect(record.error, isNull);
+          expect(record.message, 'session s1: the tool lookup_order threw');
+          expect(record.error, isA<StateError>());
           expect(record.stackTrace, isNotNull);
           await chat.detach();
         });

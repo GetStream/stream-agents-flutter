@@ -14,7 +14,7 @@ import 'models.dart';
 import 'version.dart';
 import 'wire.dart';
 
-const _log = StreamLogger('SA:Auth');
+const _logger = StreamLogger('SA:Auth');
 
 /// This SDK and its release, as the router reads it: any client named stream-agents- is an SDK.
 const streamClient = 'stream-agents-dart-v$packageVersion';
@@ -459,7 +459,7 @@ final class Backend {
       try {
         return handed = (await streamCredentials()).token;
       } on Object catch (error) {
-        _log.w(() => 'a fresh token for Stream could not be had (${described(error)})');
+        _logger.w(() => 'a fresh token for Stream could not be had', error: error);
         rethrow;
       }
     };

@@ -8,7 +8,7 @@ import 'equality.dart';
 import 'errors.dart';
 import 'models.dart';
 
-const _log = StreamLogger('SA:Tools');
+const _logger = StreamLogger('SA:Tools');
 
 /// Typed accessors over a tool call's decoded JSON arguments.
 ///
@@ -433,7 +433,7 @@ String toolFailure(
     try {
       formatted = onToolError(call, error);
     } catch (thrown, stackTrace) {
-      _log.w(() => 'onToolError threw (${described(thrown)})', stackTrace: stackTrace);
+      _logger.w(() => 'onToolError threw', error: thrown, stackTrace: stackTrace);
       formatted = null;
     }
     return _clipped(formatted == null || formatted.isEmpty ? '${call.name} failed' : formatted);

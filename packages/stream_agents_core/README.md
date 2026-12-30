@@ -186,10 +186,10 @@ StreamLogger.configure(const StreamLogConfig(priority: StreamLogPriority.info));
 ```
 
 `info` shows a session's socket dropping and being opened again. `warning` shows only what failed,
-such as a tool that threw, and `debug` adds calls of a tool your app does not have. Session, tool
-and token logs (`SA:Session`, `SA:Tools`, `SA:Auth`) leave out tokens, URLs, what was said, and what
-a tool was given or returned.
-In Flutter apps, the Stream Chat connection's logs (`SA:Chat`) can include URLs.
+such as a tool that threw, and `debug` adds calls of a tool your app does not have.
+
+The SDK does not log tokens. Errors are logged whole, so one can hold a URL, or what a tool put in
+its message: keep that in mind before sending logs to another service.
 
 The logger is shared by every Stream SDK in the app. To see only this one's logs, filter by its
 `SA:` prefix:

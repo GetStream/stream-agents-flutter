@@ -9,7 +9,7 @@ import 'agent_event.dart';
 import 'command.dart';
 import 'errors.dart';
 
-const _log = StreamLogger('SA:Session');
+const _logger = StreamLogger('SA:Session');
 
 /// One opening of the socket carrying a conversation.
 ///
@@ -179,7 +179,7 @@ final class SessionSocket {
   void _take(String text) {
     final parsed = AgentEvent.tryParse(text);
     if (parsed == null) {
-      _log.w(() => 'skipped a frame that could not be read');
+      _logger.w(() => 'skipped a frame that could not be read');
       return;
     }
     if (parsed.kind == AgentEventKind.healthcheck) {

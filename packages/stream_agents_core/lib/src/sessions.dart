@@ -13,7 +13,7 @@ import 'generated/api.dart' as api;
 import 'models.dart';
 import 'tools.dart';
 
-const _log = StreamLogger('SA:Session');
+const _logger = StreamLogger('SA:Session');
 
 /// How many items are read per request while unwinding.
 const _itemPage = 200;
@@ -186,8 +186,9 @@ final class Sessions {
       try {
         timezone = await resolveTimezone();
       } catch (error, stackTrace) {
-        _log.w(
-          () => 'the timezone could not be had, so none is sent (${described(error)})',
+        _logger.w(
+          () => 'the timezone could not be had, so none is sent',
+          error: error,
           stackTrace: stackTrace,
         );
         timezone = null;
@@ -220,10 +221,9 @@ final class Sessions {
         await close(session.id);
       } on Object catch (error) {
         // Reporting why the socket did not open matters more than this.
-        _log.w(
-          () =>
-              'session ${session.id}: the router could not be told to stop it '
-              '(${described(error)})',
+        _logger.w(
+          () => 'session ${session.id}: the router could not be told to stop it',
+          error: error,
         );
       }
       rethrow;
