@@ -154,7 +154,7 @@ final class VoiceController extends ChangeNotifier {
   final _cameraFacing = ValueNotifier<CameraFacing>(CameraFacing.back);
   final _cameraFailure = ValueNotifier<AgentsException?>(null);
   final _failure = _LoggedFailure();
-  final _call = ValueNotifier<VoiceCall?>(null);
+  final _call = ValueNotifier<VoiceCallSession?>(null);
   final _liveUITurn = ValueNotifier<Turn?>(null);
   final _toolCalls = ValueNotifier<List<AIToolCallPart>>(const []);
   final _pendingApproval = ValueNotifier<ToolApprovalRequest?>(null);
@@ -211,7 +211,7 @@ final class VoiceController extends ChangeNotifier {
   ValueListenable<AgentsException?> get failure => _failure;
 
   /// The call this device is on, or null when not joined.
-  ValueListenable<VoiceCall?> get call => _call;
+  ValueListenable<VoiceCallSession?> get call => _call;
 
   /// Latest agent turn with generated UI that arrived after voice mode started, or null.
   ValueListenable<Turn?> get liveUITurn => _liveUITurn;
@@ -718,7 +718,7 @@ final class VoiceController extends ChangeNotifier {
     _subscriptions.clear();
   }
 
-  void _onCallChanged(VoiceCall? next) {
+  void _onCallChanged(VoiceCallSession? next) {
     if (_disposed) return;
     _batchUpdate(() {
       var changed = false;

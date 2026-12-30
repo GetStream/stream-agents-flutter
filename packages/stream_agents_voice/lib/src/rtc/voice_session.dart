@@ -13,7 +13,7 @@ import 'call_phase.dart';
 import 'camera/call_camera.dart';
 import 'camera_facing.dart';
 import 'voice_agent_state.dart';
-import 'voice_call.dart';
+import 'voice_call_session.dart';
 import 'voice_captions.dart';
 import 'voice_presence.dart';
 import 'voice_speaker.dart';
@@ -119,7 +119,7 @@ final class VoiceSession {
   ConfigurationException? _hungUp;
 
   /// The call this device is on, once it has joined, or null.
-  LiveValue<VoiceCall?> get call => _call;
+  LiveValue<VoiceCallSession?> get call => _call;
 
   /// Whether this device's microphone is off.
   LiveValue<bool> get isMuted => _isMuted;

@@ -1,5 +1,5 @@
 /// The call a voice session is on.
-abstract interface class VoiceCall {
+abstract interface class VoiceCallSession {
   /// The call's type, `agent` for an agent session's own call.
   String get callType;
 

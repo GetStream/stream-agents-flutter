@@ -10,7 +10,7 @@ import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_webrtc_interface/stream_webrtc_interface.dart';
 
-import '../voice_call.dart';
+import '../voice_call_session.dart';
 import 'call_coordinator.dart';
 import 'call_host.dart';
 import 'call_media.dart';
@@ -60,7 +60,7 @@ final class VoiceParticipant {
 /// the agent's audio played.
 ///
 /// A call that loses its media server, or is told to move off it, comes back on its own.
-final class SfuCall implements VoiceCall {
+final class SfuCall implements VoiceCallSession {
   /// Creates a call that is not joined yet, for [_host] and with the WebRTC of [engine].
   SfuCall({
     required this.callType,
