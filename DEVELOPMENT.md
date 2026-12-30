@@ -76,7 +76,8 @@ melos run test:examples
 
 The five published packages (`stream_agents_core`, `stream_agents_ui`, `stream_agents_a2ui`,
 `stream_agents_openui` and `stream_agents_voice`) release together, at one version. The two
-conformance packages are tests only and never published.
+conformance packages are tests only and never published, and `stream_piccolo_flutter` is not
+released yet.
 
 1. Open a pull request titled `chore(repo): release vX.Y.Z` that raises `version` in all five
    `pubspec.yaml` files, raises every `^` constraint on the packages to `^X.Y.Z` (in the root

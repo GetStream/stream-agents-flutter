@@ -4,12 +4,13 @@ PiccoloRTC voice calls for Flutter, on iOS and Android.
 
 The plugin is a thin binding over the `PiccoloCall` of the [iOS](https://github.com/GetStream/PiccoloRTC/tree/main/ios) and [Android](https://github.com/GetStream/PiccoloRTC/tree/main/android/piccolo) SDKs of [PiccoloRTC](https://github.com/GetStream/PiccoloRTC). Dart configures a call, joins and leaves it, follows its state and events, and controls its audio. The audio itself never passes through Dart.
 
-The package lives in this repository for now and is not released. It was copied from the `flutter/` folder of GetStream/PiccoloRTC, branch `feat/flutter-plugin`, at commit `cf0fc46`.
+The package lives in this repository for now and is not released. It was copied from the `flutter/` folder of GetStream/PiccoloRTC, at commit `cf0fc46` of its unpublished branch `feat/flutter-plugin`.
 
 ## Requirements
 
 - Flutter 3.44 or newer.
 - iOS 15 or newer. The plugin is a Swift package, and the PiccoloRTC binary it depends on has `arm64` slices only, so simulators need an Apple silicon Mac.
+  A simulator build has to name its device (`flutter run -d <simulator>`): `flutter build ios --simulator` also links for Intel and fails.
 - Android 7 or newer (`minSdk 24`).
 
 ## Install
@@ -71,7 +72,7 @@ await call.leave();
 - `join()` completes once the call is attached. A call is joined once: make a new one to join again.
 - `leave()` releases the native call and closes the call's streams. Call it also after a `ClosedEvent`.
 - `PiccoloAuth.provider` takes a callback that the SDK asks for a token when it joins and whenever it needs a fresh one.
-- `call.audio.levels` is measured only while it has a listener.
+- `call.audio.levels` is sent to Dart only while it has a listener.
 - A failure of the platform SDK is thrown as a `PiccoloException`, with the platform's own code.
 - With Flutter's `ConnectionState` in the same file, import one of the two with `hide ConnectionState` or a prefix.
 

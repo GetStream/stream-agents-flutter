@@ -413,7 +413,7 @@ void main() {
 
   test('join throws what the platform refused with', () async {
     native.answers['join'] = (_) => throw PlatformException(
-      code: 'unauthorized',
+      code: 'join_failed',
       message: 'call closed before attach: unauthorized',
     );
 
@@ -421,7 +421,7 @@ void main() {
       newCall().join(),
       throwsA(
         isA<PiccoloException>()
-            .having((error) => error.code, 'code', 'unauthorized')
+            .having((error) => error.code, 'code', 'join_failed')
             .having((error) => error.message, 'message', contains('before attach')),
       ),
     );
@@ -519,7 +519,7 @@ void main() {
     );
   });
 
-  test('levels are measured only while listened to', () async {
+  test('levels are sent only while listened to', () async {
     final call = newCall();
     await call.join();
     expect(native.levelSink, isNull);

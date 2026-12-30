@@ -30,7 +30,7 @@ abstract class PiccoloPlatformCall {
   /// What happens in the call.
   Stream<CallEvent> get events;
 
-  /// The audio levels, measured only while listened to.
+  /// The audio levels, sent only while listened to.
   Stream<AudioLevels> get levels;
 
   /// Joins and completes once attached.

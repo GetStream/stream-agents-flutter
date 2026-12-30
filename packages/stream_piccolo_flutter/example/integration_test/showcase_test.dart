@@ -50,8 +50,7 @@ void main() {
     expect(call.connection, ConnectionState.attached);
     expect(call.sessionId, isNotEmpty);
     await stateWhere(call, (state) => state.participants.any((p) => p.userId == 'aria'));
-    final heard = await call.audio.levels.firstWhere((levels) => levels.rx > 0).timeout(_patience);
-    expect(heard.rx, greaterThan(0));
+    await call.audio.levels.firstWhere((levels) => levels.rx > 0).timeout(_patience);
 
     final sessionId = call.sessionId;
     expect((await showcase.status()).sessionIds, contains(sessionId));
