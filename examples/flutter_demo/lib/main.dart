@@ -16,35 +16,18 @@ void main() {
 class FlutterDemoApp extends StatelessWidget {
   const FlutterDemoApp({super.key});
 
-  // Stream's blue while the agent is talking or idle, and red while the person is talking.
-  static const _voiceTheme = VoiceTheme(
-    visualizationTheme: VoiceVisualizationThemeData(
-      colors: [Color(0xFF005FFF)],
-      listeningColors: [Color(0xFFFF2626)],
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Larkspur support',
-      theme: _materialTheme(
-        StreamTheme.light(),
-        extensions: const [_voiceTheme],
-      ),
-      darkTheme: _materialTheme(
-        StreamTheme.dark(),
-        extensions: const [_voiceTheme],
-      ),
+      theme: _materialTheme(StreamTheme.light()),
+      darkTheme: _materialTheme(StreamTheme.dark()),
       home: const HomePage(),
     );
   }
 }
 
-ThemeData _materialTheme(
-  StreamTheme stream, {
-  List<ThemeExtension<dynamic>> extensions = const [],
-}) {
+ThemeData _materialTheme(StreamTheme stream) {
   final colors = stream.colorScheme;
   final scheme = colors.brightness == Brightness.dark
       ? const ColorScheme.dark()
@@ -77,7 +60,7 @@ ThemeData _materialTheme(
       centerTitle: true,
       shape: Border(bottom: BorderSide(color: colors.borderSubtle)),
     ),
-    extensions: [stream, ...extensions],
+    extensions: [stream],
   );
 }
 

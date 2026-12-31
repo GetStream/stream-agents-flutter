@@ -40,6 +40,9 @@ final class FakeWebRtcEngine implements WebRtcEngine, PeerConnectionFactory, Med
   /// Whether a connection was still there when the factory went.
   bool leftConnections = false;
 
+  /// What closing a call's connection waits for, as the call is left.
+  Future<void>? leaving;
+
   /// Whether the device has an audio session to set up, as iOS does.
   bool hasAudioSession = false;
   String? output;
@@ -90,7 +93,7 @@ final class FakeWebRtcEngine implements WebRtcEngine, PeerConnectionFactory, Med
     Map<String, dynamic> configuration, {
     Map<String, dynamic> constraints = const {},
   }) async {
-    final connection = FakePeerConnection(configuration);
+    final connection = FakePeerConnection(configuration, this);
     connections.add(connection);
     if (connectionGate case (final held, final gate) when connections.length == held) {
       await gate.future;
@@ -134,9 +137,10 @@ final class FakeWebRtcEngine implements WebRtcEngine, PeerConnectionFactory, Med
 }
 
 final class FakePeerConnection implements RTCPeerConnection {
-  FakePeerConnection(this.configuration);
+  FakePeerConnection(this.configuration, this._engine);
 
   final Map<String, dynamic> configuration;
+  final FakeWebRtcEngine _engine;
   final candidates = <String?>[];
   final _transceiver = _FakeTransceiver();
   MediaStreamTrack? get sent => _transceiver.sender.track;
@@ -196,7 +200,11 @@ final class FakePeerConnection implements RTCPeerConnection {
   Future<void> restartIce() async => iceRestarts++;
 
   @override
-  Future<void> dispose() async => isDisposed = true;
+  Future<void> dispose() async {
+    isDisposed = true;
+    // One that the media server answered is the call's own.
+    if (remote != null) await _engine.leaving;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

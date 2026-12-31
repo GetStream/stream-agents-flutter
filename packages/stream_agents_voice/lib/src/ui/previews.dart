@@ -6,6 +6,7 @@ import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
 import 'voice_captions.dart';
+import 'voice_indicator.dart';
 import 'voice_view.dart';
 import 'voice_visualization_theme.dart';
 import 'voice_visualizations.dart';
@@ -71,7 +72,7 @@ Widget _voiceStatePreview({
                 VoiceVisual.wave => VoiceWave(state: state, colors: colors),
               },
             ),
-            Text(statusLabel, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+            Text(statusLabel, style: context.streamTextTheme.captionEmphasis),
           ],
         );
       },
@@ -95,7 +96,7 @@ Widget aiVoiceViewSpeakingPreview() => _PreviewHost<VoiceController>(
       isUser: false,
     ),
   ),
-  builder: (context, voice) => VoiceView(voice: voice, onClose: () {}),
+  builder: (context, voice) => VoiceView(voice: voice),
 );
 
 /// Widget preview of the voice visualizer in the idle state.

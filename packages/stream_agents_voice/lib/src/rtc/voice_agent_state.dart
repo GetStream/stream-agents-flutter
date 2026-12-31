@@ -1,6 +1,6 @@
 import 'package:stream_agents_core/stream_agents_core.dart';
 
-/// What the agent is doing on a call, as Stream Chat's voice views show it.
+/// What the agent is doing on a call at this moment, for `VoiceSession.agentState`.
 ///
 /// [over] is whether the call is over for this device: left, or failed. [joined] is whether this
 /// device is on it, [speakers] which of the call's active speakers are this device (`true`) or
