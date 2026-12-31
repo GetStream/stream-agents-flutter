@@ -240,6 +240,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 ✅ Added
 
+- Logs, off by default. See `stream_agents_core`'s changelog.
 - `AgentSessionController.hasMessages`: whether the conversation shows anything, a message or a
   question waiting to be sent.
 - `AIUIHost` and `AIUIView`: draw the UI an agent writes in its replies (A2UI or OpenUI Lang) with

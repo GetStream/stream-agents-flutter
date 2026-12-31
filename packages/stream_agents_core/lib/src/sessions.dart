@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:meta/meta.dart';
+import 'package:stream_core/stream_core.dart';
 
 import 'agent_session.dart';
 import 'audio_notes.dart';
@@ -11,6 +12,8 @@ import 'errors.dart';
 import 'generated/api.dart' as api;
 import 'models.dart';
 import 'tools.dart';
+
+const _logger = StreamLogger('SA:Session');
 
 /// How many items are read per request while unwinding.
 const _itemPage = 200;
@@ -182,7 +185,8 @@ final class Sessions {
       final resolveTimezone = _backend.defaultTimezone ?? deviceTimezone;
       try {
         timezone = await resolveTimezone();
-      } catch (_) {
+      } catch (error, stack) {
+        _logger.w(() => 'could not read the timezone, none sent', error: error, stackTrace: stack);
         timezone = null;
       }
     }
@@ -211,8 +215,9 @@ final class Sessions {
       // socket from opening: the router refusing it, or the app's token provider throwing.
       try {
         await close(session.id);
-      } on Object {
+      } on Object catch (error, stack) {
         // Reporting why the socket did not open matters more than this.
+        _logger.w(() => 'session ${session.id}: stop unconfirmed', error: error, stackTrace: stack);
       }
       rethrow;
     }
