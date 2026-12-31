@@ -8,6 +8,8 @@ import 'equality.dart';
 import 'errors.dart';
 import 'models.dart';
 
+const _logger = StreamLogger('SA:Tools');
+
 /// Typed accessors over a tool call's decoded JSON arguments.
 ///
 /// Implements [Map<String, Object?>] with zero runtime overhead so existing map lookups keep
@@ -430,7 +432,8 @@ String toolFailure(
     String? formatted;
     try {
       formatted = onToolError(call, error);
-    } catch (_) {
+    } catch (error, stack) {
+      _logger.w(() => 'onToolError threw for ${call.name}', error: error, stackTrace: stack);
       formatted = null;
     }
     return _clipped(formatted == null || formatted.isEmpty ? '${call.name} failed' : formatted);
