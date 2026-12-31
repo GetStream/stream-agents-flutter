@@ -46,7 +46,7 @@ void main() {
     token: () => yourBackend.agentToken(),
   );
   final session = AgentSessionController.create(
-    createSession: () => agents.agent('support').chat(),
+    createSession: () => agents.agent('support').sessions.create(),
   );
 
   runApp(
@@ -115,10 +115,12 @@ build a completely bespoke UI without ever wiring raw WebSockets, Stream Chat ch
 
 ```dart
 final session = AgentSessionController.create(
-  createSession: () => agents.agent('support').chat(
-    tools: [lookupOrder],
-    // Also listed in the app policy's `allowed_return_urls`:
-    options: const SessionOptions(returnUrl: 'com.example.app:/connected'),
+  createSession: () => agents.agent('support').sessions.create(
+    options: SessionOptions(
+      tools: [lookupOrder],
+      // Also listed in the app policy's `allowed_return_urls`:
+      returnUrl: 'com.example.app:/connected',
+    ),
   ),
   startsImmediately: false,
   onSignIn: (url) => launchOAuthBrowser(url),
@@ -389,7 +391,7 @@ final agents = StreamAgents(
   token: () => yourBackend.agentToken(),
 );
 
-final session = await agents.agent('support').chat();
+final session = await agents.agent('support').sessions.create();
 await session.responses.create('What are your opening hours?');
 
 await for (final conversation in session.conversation.stream) {

@@ -39,7 +39,7 @@ void main() {
     token: () => yourBackend.agentToken(),
   );
   final session = AgentSessionController.create(
-    createSession: () => agents.agent('support').chat(),
+    createSession: () => agents.agent('support').sessions.create(),
   );
 
   runApp(

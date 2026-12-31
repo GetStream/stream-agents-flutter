@@ -31,8 +31,9 @@ dart pub add stream_agents_core
 
 ## Quickstart
 
-Create a `StreamAgents` client, open a session with `chat()`, send a turn via `responses.create`,
-and observe live updates through `session.conversation` (`LiveValue<Conversation>`):
+Create a `StreamAgents` client, open a session with `sessions.create()`, send a turn via
+`responses.create`, and observe live updates through `session.conversation`
+(`LiveValue<Conversation>`):
 
 ```dart
 import 'package:stream_agents_core/stream_agents_core.dart';
@@ -46,7 +47,7 @@ Future<void> main() async {
   );
 
   try {
-    final session = await agents.agent('support').chat();
+    final session = await agents.agent('support').sessions.create();
     await session.responses.create('What are your opening hours?');
 
     await for (final conversation in session.conversation.stream) {
@@ -93,9 +94,8 @@ final weatherLookup = AgentTool.typed<WeatherLookup>(
   run: (args) => weatherService.today(args.location),
 );
 
-final session = await agents.agent('support').chat(
-  tools: [weatherLookup],
-  options: const SessionOptions(timezone: 'Europe/Amsterdam'),
+final session = await agents.agent('support').sessions.create(
+  options: SessionOptions(tools: [weatherLookup], timezone: 'Europe/Amsterdam'),
 );
 ```
 

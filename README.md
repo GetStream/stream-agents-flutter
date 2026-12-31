@@ -175,7 +175,7 @@ class AgentChatScreen extends StatefulWidget {
 
 class _AgentChatScreenState extends State<AgentChatScreen> {
   late final _session = AgentSessionController.create(
-    createSession: () => agents.agent('my-agent').chat(),
+    createSession: () => agents.agent('my-agent').sessions.create(),
   );
 
   @override
@@ -254,7 +254,10 @@ final lookupOrder = AgentTool(
 
 // In _AgentChatScreenState
 late final _session = AgentSessionController.create(
-  createSession: () => agents.agent('my-agent').chat(tools: [lookupOrder]),
+  createSession: () => agents
+      .agent('my-agent')
+      .sessions
+      .create(options: SessionOptions(tools: [lookupOrder])),
 );
 ```
 
