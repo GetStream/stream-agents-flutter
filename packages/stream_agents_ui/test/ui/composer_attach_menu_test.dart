@@ -35,7 +35,7 @@ class _FakePicker extends ComposerMediaPicker {
   }
 }
 
-const _thinkHarder = ChatOption(id: 'think', text: 'Think harder', description: 'Takes longer');
+const _thinkHarder = ChatOption(id: 'think', title: 'Think harder', description: 'Takes longer');
 
 Future<void> _pumpComposer(
   WidgetTester tester,
@@ -85,6 +85,35 @@ void main() {
     expect(camera.bottom, lessThanOrEqualTo(photos.top));
     expect(photos.bottom, lessThanOrEqualTo(option.top));
     expect(option.bottom, lessThan(button.top));
+  });
+
+  testWidgets('an option shows its title in the menu and its short title once picked', (
+    tester,
+  ) async {
+    final composer = MessageComposerController(
+      chatOptions: const [ChatOption(id: 'think', title: 'Think harder', shortTitle: 'Think')],
+    );
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+    await _openMenu(tester);
+    expect(find.text('Think harder'), findsOneWidget);
+
+    await tester.tap(find.text('Think harder'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Think harder'), findsNothing);
+    expect(find.text('Think'), findsOneWidget);
+  });
+
+  testWidgets('an option with no short title shows its title once picked', (tester) async {
+    final composer = MessageComposerController(chatOptions: const [_thinkHarder]);
+    addTearDown(composer.dispose);
+    await _pumpComposer(tester, composer);
+
+    composer.selectChatOption(_thinkHarder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Think harder'), findsOneWidget);
   });
 
   testWidgets('tapping outside the menu closes it', (tester) async {

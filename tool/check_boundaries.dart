@@ -51,11 +51,14 @@ void main() {
           'src/ui/ui.dart',
         ],
         'lib/internal.dart': [
+          'package:stream_core_flutter/core.dart',
           'src/chat/ai_message_parts.dart',
+          'src/flutter/voice_activity.dart',
           'src/state/agent_session_controller.dart',
+          'src/ui/ai_tool_call_view.dart',
           'src/ui/contrast.dart',
           'src/ui/generative_ui/openable_link.dart',
-          'src/ui/session_error_state.dart',
+          'src/ui/tool_approval_card.dart',
           'src/ui/translations_for_locale.dart',
         ],
       },
@@ -226,6 +229,7 @@ void main() {
       owned: const {
         'core': ['a2ui_core', 'json_schema_builder'],
       },
+      publicTests: true,
     ),
     ..._checkRenderer(
       root: workspaceRoot.resolve('packages/stream_agents_openui/'),
@@ -235,6 +239,7 @@ void main() {
         'chart': ['fl_chart'],
       },
       isolatedArea: 'chart',
+      publicTests: true,
     ),
     ..._checkRenderer(
       root: workspaceRoot.resolve('packages/stream_agents_a2ui_conformance/'),
@@ -535,12 +540,15 @@ List<String> _checkStartUpRegistration(
 /// - A third-party package in [owned] is imported only by that area of `lib/src/`.
 /// - [isolatedArea] imports nothing else of its package, the rest of the package reaches it only
 ///   through its barrel (`lib/src/<area>/<area>.dart`), and the package's barrel exports none of it.
+/// - With [publicTests], its tests reach every package only through its public libraries: no
+///   `src/`, no `internal.dart`, no `file:` URI and no relative path out of `test/`.
 List<String> _checkRenderer({
   required Uri root,
   required String packageName,
   required String otherRenderer,
   required Map<String, List<String>> owned,
   String? isolatedArea,
+  bool publicTests = false,
 }) {
   final forbidden = {
     'stream_chat_flutter_ai',
@@ -559,6 +567,19 @@ List<String> _checkRenderer({
   String? areaOfPath(String path) => RegExp(r'^lib/src/(\w+)/').firstMatch(path)?[1];
 
   final violations = <String>[..._checkPubspec(root, packageName, forbidden)];
+
+  if (publicTests) {
+    final nonPublic = RegExp(r'^package:[^/]+/(src/|internal\.dart$)');
+    for (final MapEntry(key: path, value: uris) in _directives(root, 'test/').entries) {
+      for (final uri in uris) {
+        if (nonPublic.hasMatch(uri) ||
+            uri.startsWith('file:') ||
+            _leavesDir(path, uri, ['test/'])) {
+          violations.add('[$packageName test reaches past the public API] $path: $uri');
+        }
+      }
+    }
+  }
 
   for (final directory in const ['lib/', 'test/', 'example/']) {
     for (final MapEntry(key: path, value: uris) in _directives(root, directory).entries) {

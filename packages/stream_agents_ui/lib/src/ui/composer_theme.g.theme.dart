@@ -32,6 +32,8 @@ mixin _$ComposerThemeData {
     return ComposerThemeData(
       backgroundColor: Color.lerp(a.backgroundColor, b.backgroundColor, t),
       borderColor: Color.lerp(a.borderColor, b.borderColor, t),
+      elevation: lerpDouble$(a.elevation, b.elevation, t),
+      shadowColor: Color.lerp(a.shadowColor, b.shadowColor, t),
       textStyle: TextStyle.lerp(a.textStyle, b.textStyle, t),
       placeholderStyle: TextStyle.lerp(
         a.placeholderStyle,
@@ -65,6 +67,8 @@ mixin _$ComposerThemeData {
   ComposerThemeData copyWith({
     Color? backgroundColor,
     Color? borderColor,
+    double? elevation,
+    Color? shadowColor,
     TextStyle? textStyle,
     TextStyle? placeholderStyle,
     Color? iconColor,
@@ -78,6 +82,8 @@ mixin _$ComposerThemeData {
     return ComposerThemeData(
       backgroundColor: backgroundColor ?? _this.backgroundColor,
       borderColor: borderColor ?? _this.borderColor,
+      elevation: elevation ?? _this.elevation,
+      shadowColor: shadowColor ?? _this.shadowColor,
       textStyle: textStyle ?? _this.textStyle,
       placeholderStyle: placeholderStyle ?? _this.placeholderStyle,
       iconColor: iconColor ?? _this.iconColor,
@@ -104,6 +110,8 @@ mixin _$ComposerThemeData {
     return copyWith(
       backgroundColor: other.backgroundColor,
       borderColor: other.borderColor,
+      elevation: other.elevation,
+      shadowColor: other.shadowColor,
       textStyle: _this.textStyle?.merge(other.textStyle) ?? other.textStyle,
       placeholderStyle:
           _this.placeholderStyle?.merge(other.placeholderStyle) ??
@@ -133,6 +141,8 @@ mixin _$ComposerThemeData {
 
     return _other.backgroundColor == _this.backgroundColor &&
         _other.borderColor == _this.borderColor &&
+        _other.elevation == _this.elevation &&
+        _other.shadowColor == _this.shadowColor &&
         _other.textStyle == _this.textStyle &&
         _other.placeholderStyle == _this.placeholderStyle &&
         _other.iconColor == _this.iconColor &&
@@ -150,6 +160,8 @@ mixin _$ComposerThemeData {
       runtimeType,
       _this.backgroundColor,
       _this.borderColor,
+      _this.elevation,
+      _this.shadowColor,
       _this.textStyle,
       _this.placeholderStyle,
       _this.iconColor,

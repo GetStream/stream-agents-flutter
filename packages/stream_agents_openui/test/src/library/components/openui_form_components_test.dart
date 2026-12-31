@@ -1,32 +1,26 @@
+import 'dart:ui' show CheckedState;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_action_event.dart';
-import 'package:stream_agents_openui/src/core/openui_node.dart';
-import 'package:stream_agents_openui/src/core/openui_runtime.dart';
-import 'package:stream_agents_openui/src/library/components/openui_fields.dart';
-import 'package:stream_agents_openui/src/library/openui_library.dart';
-import 'package:stream_agents_openui/src/library/openui_theme.dart';
-import 'package:stream_agents_openui/src/library/support/openui_pickers.dart';
-import 'package:stream_agents_openui/src/view/openui_view.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
+import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_core_flutter/core.dart';
 
-import '../../openui_test_app.dart';
+import '../../openui_test_reply.dart';
 
 final _library = OpenUILibrary.standard;
 
-Future<(OpenUIRuntime, List<OpenUIActionEvent>)> _pump(
-  WidgetTester tester,
-  String program, {
-  bool isStreaming = false,
-}) async {
-  final runtime = testRuntime(library: _library);
-  addTearDown(runtime.dispose);
-  final events = <OpenUIActionEvent>[];
-  runtime.actions.listen(events.add);
-  await pumpOpenUI(tester, runtime, program: program, isStreaming: isStreaming, library: _library);
-  await tester.pump();
-  return (runtime, events);
-}
+Future<TestReply> _pump(WidgetTester tester, String program, {bool isStreaming = false}) =>
+    pumpReply(tester, program, isStreaming: isStreaming, library: _library);
+
+// A program of [fields] in the form `f`, which its Send button sends.
+String _inForm(String fields) =>
+    'root = Stack([Form("f", Buttons([Button("Send", @ToAssistant("Send"))]), [$fields])])';
+
+// The day [date] as the fields write it.
+String _day(DateTime date) =>
+    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
 const _contact = '''
 root = Card([form])
@@ -84,14 +78,14 @@ buttons = Buttons([Button("Send", @ToAssistant("Send"))])
     });
 
     testWidgets('an Input writes its value and type under the form', (tester) async {
-      final (runtime, _) = await _pump(tester, _contact);
+      final reply = await _pump(tester, _contact);
 
       await tester.enterText(find.byType(TextField).first, 'Ann');
+      await tester.tap(find.text('Send'));
       await tester.pump();
 
-      expect(runtime.fieldValue('contact', 'name'), const OpenUIString('Ann'));
-      final form = runtime.state.value['contact']! as OpenUIObject;
-      expect((form.fields['name']! as OpenUIObject).fields['componentType'], const OpenUIString('Input'));
+      final values = reply.actions.single.payload['values']! as Map;
+      expect((values['contact']! as Map)['name'], {'value': 'Ann', 'componentType': 'Input'});
     });
 
     testWidgets('a field is checked when it loses focus, and its error hides while it is edited', (tester) async {
@@ -110,40 +104,41 @@ buttons = Buttons([Button("Send", @ToAssistant("Send"))])
     });
 
     testWidgets('a primary button checks the form and runs nothing while a field fails', (tester) async {
-      final (_, events) = await _pump(tester, _contact);
+      final reply = await _pump(tester, _contact);
 
       await tester.tap(find.text('Send'));
       await tester.pump();
 
-      expect(events, isEmpty);
+      expect(reply.actions, isEmpty);
       expect(find.text('This field is required'), findsOneWidget);
     });
 
     testWidgets('a secondary button runs without checking the form', (tester) async {
-      final (_, events) = await _pump(tester, _contact);
+      final reply = await _pump(tester, _contact);
 
       await tester.tap(find.text('Later'));
       await tester.pump();
 
-      expect(events.single.label, 'Later');
-      expect(events.single.formName, 'contact');
+      expect(reply.actions.single.label, 'Later');
+      expect(reply.actions.single.payload['form'], 'contact');
       expect(find.text('This field is required'), findsNothing);
     });
 
     testWidgets('a primary button sends the form state without the password', (tester) async {
-      final (_, events) = await _pump(tester, _contact);
+      final reply = await _pump(tester, _contact);
 
       await tester.enterText(find.byType(TextField).first, 'Ann');
       await tester.enterText(find.byType(TextField).last, 'hunter2');
       await tester.tap(find.text('Send'));
       await tester.pump();
 
-      final event = events.single;
-      expect(event.type, OpenUIActionEvent.continueConversation);
-      expect(event.message, 'Send');
-      final form = event.formState['contact']! as OpenUIObject;
-      expect(form.fields.keys, ['name']);
-      expect(event.formState.toString(), isNot(contains('hunter2')));
+      final action = reply.actions.single;
+      expect(action.name, 'continue_conversation');
+      expect(action.label, 'Send');
+      expect(action.payload.containsKey('message'), isFalse);
+      final values = action.payload['values']! as Map;
+      expect((values['contact']! as Map).keys, ['name']);
+      expect(action.payload.toString(), isNot(contains('hunter2')));
     });
 
     testWidgets('a password is obscured', (tester) async {
@@ -156,53 +151,44 @@ buttons = Buttons([Button("Send", @ToAssistant("Send"))])
       await _pump(tester, _contact);
 
       final plain = tester.getSize(find.byType(StreamTextInput).first);
-      print(
-        'SIZES $plain ${tester.getSize(find.byType(TextField).last)} ${tester.getSize(find.byType(TextField).first)}',
-      );
       final password = tester.getSize(find.byType(TextField).last);
       expect(password.height, plain.height);
       expect(tester.widget<TextField>(find.byType(TextField).last).textInputAction, TextInputAction.done);
     });
 
     testWidgets('a field already holding a value shows it in its first frame, not its placeholder', (tester) async {
-      final runtime = testRuntime(library: _library);
-      addTearDown(runtime.dispose);
-      runtime.update(
-        r'''
+      await _pump(tester, r'''
 $city = "Oslo"
 root = Stack([Form("f", Buttons([Button("Go")]), [FormControl("City", Input("city", "Pick a city", "text", {}, $city))])])
-''',
-        isStreaming: false,
-      );
-      await tester.pumpWidget(testApp(OpenUIView(runtime: runtime, library: _library)));
+''');
 
       final hint = find.ancestor(of: find.text('Pick a city'), matching: find.byType(AnimatedOpacity));
-      expect(tester.widget<AnimatedOpacity>(hint.first).opacity, 0);
+      expect(tester.renderObject<RenderAnimatedOpacity>(hint.first).opacity.value, 0);
       expect(find.text('Oslo'), findsOneWidget);
     });
 
     testWidgets('a field the reply takes the focus from is not checked while it streams again', (tester) async {
-      final (runtime, _) = await _pump(tester, _contact);
+      final reply = await _pump(tester, _contact);
 
       await tester.tap(find.byType(TextField).first);
       await tester.pump();
-      runtime.update(_contact, isStreaming: true);
-      await tester.pump();
+      await reply.update(_contact, isStreaming: true);
       await tester.pump();
 
       expect(find.text('This field is required'), findsNothing);
     });
 
     testWidgets('a primary button whose plan neither talks nor mutates skips the check', (tester) async {
-      final (runtime, _) = await _pump(tester, r'''
+      final reply = await _pump(tester, r'''
 $done = false
-root = Stack([Form("f", Buttons([Button("Mark", Action([@Set($done, true)]))]), [FormControl("N", Input("n", "", "text", {required: true}))])])
+root = Stack([Form("f", Buttons([Button("Mark", Action([@Set($done, true)]))]), [FormControl("N", Input("n", "", "text", {required: true}))]), TextContent($done ? "Done" : "Not done")])
 ''');
 
       await tester.tap(find.text('Mark'));
       await tester.pump();
 
-      expect(runtime.state.value[r'$done'], const OpenUIBool(true));
+      expect(find.text('Done'), findsOneWidget);
+      expect(reply.actions, isEmpty);
       expect(find.text('This field is required'), findsNothing);
     });
 
@@ -216,9 +202,9 @@ root = Stack([Form("f", Buttons([Button("Mark", Action([@Set($done, true)]))]), 
 
   group('bound fields', () {
     testWidgets('an Input shows its variable as it changes and writes it back', (tester) async {
-      final (runtime, _) = await _pump(tester, r'''
+      await _pump(tester, r'''
 $q = "hi"
-root = Stack([Input("q", "", "text", null, $q), Button("Set", @Set($q, "there"))])
+root = Stack([Input("q", "", "text", null, $q), Button("Set", @Set($q, "there")), TextContent("Q is " + $q)])
 ''');
       expect(find.text('hi'), findsOneWidget);
 
@@ -229,7 +215,7 @@ root = Stack([Input("q", "", "text", null, $q), Button("Set", @Set($q, "there"))
 
       await tester.enterText(find.byType(TextField), 'typed');
       await tester.pump();
-      expect(runtime.state.value[r'$q'], const OpenUIString('typed'));
+      expect(find.text('Q is typed'), findsOneWidget);
     });
   });
 
@@ -244,55 +230,58 @@ root = Stack([Input("q", "", "text", null, $q), Button("Set", @Set($q, "there"))
       ('CheckBoxGroup', checks, r'$o'),
       ('Slider', slider, r'$v'),
     ]) {
-      testWidgets('a $name leaves an unset variable unset, and publishes nothing', (tester) async {
-        final runtime = testRuntime(library: _library);
-        addTearDown(runtime.dispose);
-        final updates = <Object?>[];
-        runtime.stateUpdates.listen(updates.add);
-        await pumpOpenUI(tester, runtime, program: '$variable = null\nroot = Stack([$field])', library: _library);
+      testWidgets('a $name leaves an unset variable unset and saves nothing', (tester) async {
+        final reply = await _pump(
+          tester,
+          '$variable = null\nroot = Stack([$field, TextContent($variable == null ? "Unset" : "Set")])',
+        );
         await tester.pump();
 
-        expect(runtime.state.value[variable], OpenUINull.instance);
-        expect(updates, isEmpty);
+        expect(find.text('Unset'), findsOneWidget);
+        expect(reply.host.state(TestReply.messageId), isNull);
       });
     }
 
     testWidgets('a variable that has a value keeps it', (tester) async {
-      final (runtime, _) = await _pump(tester, '''
+      await _pump(tester, '''
 \$plan = "free"
 \$o = {a: false, b: true}
 \$v = [60]
 root = Stack([$radio, $checks, $slider])
 ''');
 
-      expect(runtime.state.value[r'$plan'], const OpenUIString('free'));
-      expect(runtime.state.value[r'$o'], OpenUIValue.fromJson(const {'a': false, 'b': true}));
-      expect(runtime.state.value[r'$v'], OpenUIValue.fromJson(const [60]));
+      expect(tester.getSemantics(find.text('Free')).flagsCollection.isChecked, CheckedState.isTrue);
+      expect(tester.widgetList<StreamCheckbox>(find.byType(StreamCheckbox)).map((box) => box.props.value), [
+        false,
+        true,
+      ]);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 60);
     });
 
     testWidgets('a required bound RadioGroup asks for a choice until the person makes one', (tester) async {
-      final (_, events) = await _pump(tester, r'''
+      final reply = await _pump(tester, r'''
 $plan = null
 root = Stack([Form("f", Buttons([Button("Go", @ToAssistant("Go"))]), [FormControl("P", RadioGroup("plan", [RadioItem("Free", "", "free"), RadioItem("Pro", "", "pro")], "pro", {required: true}, $plan))])])
 ''');
 
       await tester.tap(find.text('Go'));
       await tester.pump();
-      expect(events, isEmpty);
+      expect(reply.actions, isEmpty);
       expect(find.text('This field is required'), findsOneWidget);
 
       await tester.tap(find.text('Pro'));
       await tester.tap(find.text('Go'));
       await tester.pump();
-      expect(events, hasLength(1));
+      expect(reply.actions, hasLength(1));
     });
   });
 
   group('choices', () {
     testWidgets('a Select opens its options and writes the one chosen', (tester) async {
-      final (runtime, _) = await _pump(tester, '''
-root = Stack([Select("size", [SelectItem("s", "Small"), SelectItem("l", "Large")], "Pick one")])
-''');
+      final reply = await _pump(
+        tester,
+        _inForm('Select("size", [SelectItem("s", "Small"), SelectItem("l", "Large")], "Pick one")'),
+      );
       expect(find.text('Pick one'), findsOneWidget);
 
       await tester.tap(find.text('Pick one'));
@@ -300,25 +289,28 @@ root = Stack([Select("size", [SelectItem("s", "Small"), SelectItem("l", "Large")
       await tester.tap(find.text('Large'));
       await tester.pumpAndSettle();
 
-      expect(runtime.fieldValue(null, 'size'), const OpenUIString('l'));
       expect(find.text('Large'), findsOneWidget);
+      expect(await sentValue(tester, reply, 'size'), 'l');
     });
 
     testWidgets('a CheckBoxGroup keeps its defaults once the reply ends, and writes each toggle', (tester) async {
-      const program = '''
-root = Stack([CheckBoxGroup("opts", [CheckBoxItem("A", "", "a", true), CheckBoxItem("B", "", "b")])])
-''';
-      final (runtime, _) = await _pump(tester, program, isStreaming: true);
-      expect(runtime.fieldValue(null, 'opts'), isNull);
+      // Defaults kept while the reply streams would outlast the ones it ends with.
+      final reply = await _pump(
+        tester,
+        _inForm('CheckBoxGroup("opts", [CheckBoxItem("A", "", "a"), CheckBoxItem("B", "", "b", true)])'),
+        isStreaming: true,
+      );
 
-      runtime.update(program, isStreaming: false);
-      await pumpOpenUI(tester, runtime, library: _library);
+      await reply.update(
+        _inForm('CheckBoxGroup("opts", [CheckBoxItem("A", "", "a", true), CheckBoxItem("B", "", "b")])'),
+        isStreaming: false,
+      );
       await tester.pump();
-      expect(runtime.fieldValue(null, 'opts'), OpenUIValue.fromJson(const {'a': true, 'b': false}));
+      expect(await sentValue(tester, reply, 'opts'), {'a': true, 'b': false});
 
       await tester.tap(find.text('B'));
       await tester.pump();
-      expect(runtime.fieldValue(null, 'opts'), OpenUIValue.fromJson(const {'a': true, 'b': true}));
+      expect(await sentValue(tester, reply, 'opts'), {'a': true, 'b': true});
       expect(tester.widgetList<StreamCheckbox>(find.byType(StreamCheckbox)).map((box) => box.props.value), [
         true,
         true,
@@ -332,15 +324,16 @@ root = Stack([CheckBoxGroup("opts", [CheckBoxItem("A", "", "a", true), CheckBoxI
     });
 
     testWidgets('a RadioGroup keeps its default and writes the value tapped', (tester) async {
-      final (runtime, _) = await _pump(tester, '''
-root = Stack([RadioGroup("plan", [RadioItem("Free", "", "free"), RadioItem("Pro", "", "pro")], "free")])
-''');
-      expect(runtime.fieldValue(null, 'plan'), const OpenUIString('free'));
+      final reply = await _pump(
+        tester,
+        _inForm('RadioGroup("plan", [RadioItem("Free", "", "free"), RadioItem("Pro", "", "pro")], "free")'),
+      );
+      expect(await sentValue(tester, reply, 'plan'), 'free');
 
       await tester.tap(find.text('Pro'));
       await tester.pump();
 
-      expect(runtime.fieldValue(null, 'plan'), const OpenUIString('pro'));
+      expect(await sentValue(tester, reply, 'plan'), 'pro');
       expect(
         tester.getSemantics(find.text('Pro')),
         matchesSemantics(
@@ -361,47 +354,51 @@ root = Stack([RadioGroup("plan", [RadioItem("Free", "", "free"), RadioItem("Pro"
     });
 
     testWidgets('Chips choose several, and a single choice clears when tapped again', (tester) async {
-      final (runtime, _) = await _pump(tester, '''
-root = Stack([Chips("tags", "multiple", [ChipItem("a", "A"), ChipItem("b", "B")]), Chips("one", "single", [ChipItem("x", "X")])])
-''');
+      final reply = await _pump(
+        tester,
+        _inForm(
+          'Chips("tags", "multiple", [ChipItem("a", "A"), ChipItem("b", "B")]), Chips("one", "single", [ChipItem("x", "X")])',
+        ),
+      );
 
       await tester.tap(find.text('A'));
       await tester.pump();
       await tester.tap(find.text('B'));
       await tester.pump();
-      expect(runtime.fieldValue(null, 'tags'), OpenUIValue.fromJson(const ['a', 'b']));
+      expect(await sentValue(tester, reply, 'tags'), ['a', 'b']);
 
       await tester.tap(find.text('X'));
       await tester.pump();
-      expect(runtime.fieldValue(null, 'one'), const OpenUIString('x'));
+      expect(await sentValue(tester, reply, 'one'), 'x');
       await tester.tap(find.text('X'));
       await tester.pump();
-      expect(runtime.fieldValue(null, 'one'), OpenUINull.instance);
+      expect(await sentValue(tester, reply, 'one'), isNull);
+      expect(tester.getSemantics(find.text('X')).flagsCollection.isChecked, CheckedState.isFalse);
     });
 
     testWidgets('a disabled chip can not be chosen', (tester) async {
-      final (runtime, _) = await _pump(
-        tester,
-        'root = Stack([Chips("t", "multiple", [ChipItem("a", "A", null, true)])])',
-      );
+      final reply = await _pump(tester, _inForm('Chips("t", "multiple", [ChipItem("a", "A", null, true)])'));
 
       await tester.tap(find.text('A'));
       await tester.pump();
 
-      expect(runtime.fieldValue(null, 't'), isNull);
+      expect(await sentValue(tester, reply, 't'), isNull);
+      expect(tester.getSemantics(find.text('A')).flagsCollection.isChecked, CheckedState.isFalse);
     });
 
     testWidgets('OptionCards choose one by default', (tester) async {
-      final (runtime, _) = await _pump(tester, '''
-root = Stack([OptionCards("plan", null, [OptionCard("a", "Basic"), OptionCard("b", "Plus")])])
-''');
+      final reply = await _pump(
+        tester,
+        _inForm('OptionCards("plan", null, [OptionCard("a", "Basic"), OptionCard("b", "Plus")])'),
+      );
 
       await tester.tap(find.text('Basic'));
       await tester.pump();
       await tester.tap(find.text('Plus'));
       await tester.pump();
 
-      expect(runtime.fieldValue(null, 'plan'), const OpenUIString('b'));
+      expect(await sentValue(tester, reply, 'plan'), 'b');
+      expect(tester.getSemantics(find.text('Basic')).flagsCollection.isChecked, CheckedState.isFalse);
     });
 
     testWidgets('OptionCards in a form keep fitting their content as it streams in', (tester) async {
@@ -421,23 +418,15 @@ oc3icon = Icon("landmark", "buildings")
 oc4 = OptionCard("city", "City Break", "Urban exploration & nightlife", oc4icon)
 oc4icon = Icon("building-2", "buildings")
 ''';
-      final runtime = testRuntime(library: _library);
-      addTearDown(runtime.dispose);
-      runtime.update('', isStreaming: true);
-      await tester.pumpWidget(
-        testApp(
-          SingleChildScrollView(
-            child: OpenUIView(runtime: runtime, library: _library),
-          ),
-        ),
-      );
+      final reply = await pumpReply(tester, '', isStreaming: true, library: _library);
 
       // A card that grows while its row mates don't must not be laid out again
       // at the row's old height, which overflows it.
       for (var end = 7; end < program.length + 7; end += 7) {
         final done = end >= program.length;
-        runtime.update(program.substring(0, done ? program.length : end), isStreaming: !done);
-        await tester.pump();
+        await reply.update(program.substring(0, done ? program.length : end), isStreaming: !done);
+        // An overflow shows only when painted, so the parts that came in finish fading in first.
+        await tester.pump(const Duration(seconds: 1));
         expect(tester.takeException(), isNull, reason: 'at $end characters');
       }
     });
@@ -445,10 +434,10 @@ oc4icon = Icon("building-2", "buildings")
 
   group('Slider', () {
     testWidgets('keeps its default once the reply ends, rounded', (tester) async {
-      final (runtime, _) = await _pump(tester, 'root = Stack([Slider("v", "continuous", 0, 10, null, [3.33333])])');
+      final reply = await _pump(tester, _inForm('Slider("v", "continuous", 0, 10, null, [3.33333])'));
 
-      expect(runtime.fieldValue(null, 'v'), OpenUIValue.fromJson(const [3.333]));
       expect(find.text('3.333'), findsOneWidget);
+      expect(await sentValue(tester, reply, 'v'), [3.333]);
     });
 
     testWidgets('draws a thumb for each end of a range, labelled', (tester) async {
@@ -460,50 +449,67 @@ oc4icon = Icon("building-2", "buildings")
     });
 
     testWidgets('snaps a drag to its step and writes it when the drag ends', (tester) async {
-      final (runtime, _) = await _pump(tester, 'root = Stack([Slider("v", "continuous", 0, 10, 5)])');
+      final reply = await _pump(tester, _inForm('Slider("v", "continuous", 0, 10, 5)'));
 
       await tester.drag(find.byType(Slider), const Offset(130, 0));
       await tester.pump();
 
-      expect(runtime.fieldValue(null, 'v'), anyOf(OpenUIValue.fromJson(const [5]), OpenUIValue.fromJson(const [10])));
+      expect(await sentValue(tester, reply, 'v'), anyOf(equals([5]), equals([10])));
     });
 
-    test('bounds default to 0 and 100 and keep max above min', () {
-      expect(openUISliderBounds(null, null), (lower: 0.0, upper: 100.0));
-      expect(openUISliderBounds(5, 5), (lower: 5.0, upper: 6.0));
-      expect(openUISliderBounds(double.nan, 1e20), (lower: 0.0, upper: 1e15));
+    testWidgets('bounds default to 0 and 100 and keep max above min', (tester) async {
+      Future<(double, double)> boundsOf(String min, String max) async {
+        await _pump(tester, '\$min = $min\n\$max = $max\nroot = Stack([Slider("v", "continuous", \$min, \$max)])');
+        final slider = tester.widget<Slider>(find.byType(Slider));
+        return (slider.min, slider.max);
+      }
+
+      expect(await boundsOf('null', 'null'), (0.0, 100.0));
+      expect(await boundsOf('5', '5'), (5.0, 6.0));
+      expect(await boundsOf('null', '1e20'), (0.0, 1e15));
     });
 
-    test('a step larger than the range or not positive is dropped; discrete steps by 1', () {
-      expect(openUISliderStep(20, discrete: false, span: 10), isNull);
-      expect(openUISliderStep(-1, discrete: false, span: 10), isNull);
-      expect(openUISliderStep(null, discrete: true, span: 10), 1);
-      expect(openUISliderStep(2, discrete: false, span: 10), 2);
+    testWidgets('a step larger than the range or not positive is dropped; discrete steps by 1', (tester) async {
+      Future<int?> divisionsOf(String variant, String step) async {
+        await _pump(tester, 'root = Stack([Slider("v", "$variant", 0, 10, $step)])');
+        return tester.widget<Slider>(find.byType(Slider)).divisions;
+      }
+
+      expect(await divisionsOf('continuous', '20'), isNull);
+      expect(await divisionsOf('continuous', '-1'), isNull);
+      expect(await divisionsOf('discrete', 'null'), 10);
+      expect(await divisionsOf('continuous', '2'), 5);
     });
 
-    test('values are clamped, ordered, and at most two', () {
-      expect(openUISliderValues(OpenUIValue.fromJson(const [80, 20, 50]), 0, 100), [20, 80]);
-      expect(openUISliderValues(OpenUIValue.fromJson(const [-5]), 0, 100), [0]);
-      expect(openUISliderValues(const OpenUIString('x'), 0, 100), [0]);
+    testWidgets('values are clamped, ordered, and at most two', (tester) async {
+      Future<List<double>> valuesOf(String values) async {
+        await _pump(tester, 'root = Stack([Slider("v", "continuous", 0, 100, null, $values)])');
+        return [for (final slider in tester.widgetList<Slider>(find.byType(Slider))) slider.value];
+      }
+
+      expect(await valuesOf('[80, 20, 50]'), [20, 80]);
+      expect(await valuesOf('[-5]'), [0]);
+      expect(await valuesOf('"x"'), [0]);
     });
   });
 
   group('DatePicker', () {
     testWidgets('writes the day picked as yyyy-MM-dd', (tester) async {
-      final (runtime, _) = await _pump(tester, 'root = Stack([DatePicker("d")])');
+      final reply = await _pump(tester, _inForm('DatePicker("d")'));
 
       await tester.tap(find.text('Choose'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(runtime.fieldValue(null, 'd'), OpenUIString(openUIDateString(DateTime.now())));
+      expect(await sentValue(tester, reply, 'd'), _day(DateTime.now()));
     });
 
     testWidgets('a range shows its days and a picked end sets an unset start', (tester) async {
-      final (runtime, _) = await _pump(tester, '''
-root = Stack([DatePicker("r", "range", null, {from: "2026-01-02", to: "2026-01-05"}), DatePicker("e", "range")])
-''');
+      final reply = await _pump(
+        tester,
+        _inForm('DatePicker("r", "range", null, {from: "2026-01-02", to: "2026-01-05"}), DatePicker("e", "range")'),
+      );
       expect(find.text('2026-01-02'), findsOneWidget);
       expect(find.text('2026-01-05'), findsOneWidget);
 
@@ -512,8 +518,8 @@ root = Stack([DatePicker("r", "range", null, {from: "2026-01-02", to: "2026-01-0
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      final today = OpenUIString(openUIDateString(DateTime.now()));
-      expect(runtime.fieldValue(null, 'e'), OpenUIObject({'to': today, 'from': today}));
+      final today = _day(DateTime.now());
+      expect(await sentValue(tester, reply, 'e'), {'to': today, 'from': today});
     });
 
     testWidgets('a range starting after the last pickable day opens its end picker', (tester) async {
@@ -528,15 +534,22 @@ root = Stack([DatePicker("r", "range", null, {from: "2300-01-01"})])
       expect(find.text('OK'), findsOneWidget);
     });
 
-    test('reads the day a string starts with, and no impossible day', () {
-      expect(openUIParseDate('2026-02-03T10:00:00Z'), DateTime(2026, 2, 3));
-      expect(openUIParseDate('2026-02-03 10:00'), DateTime(2026, 2, 3));
-      expect(openUIParseDate('2026-02-03garbage'), isNull);
-      expect(openUIParseDate('2026-02-03-1'), isNull);
-      expect(openUIParseDate('2026-02-30'), isNull);
-      expect(openUIParseDate('0005-03-01'), isNull);
-      expect(openUIParseDate('03/02/2026'), isNull);
-      expect(openUIDateString(DateTime(7, 1, 9)), '0007-01-09');
+    testWidgets('reads the day a string starts with, and no impossible day', (tester) async {
+      Future<bool> showsDay(String value) async {
+        await _pump(tester, 'root = Stack([DatePicker("d", "single", null, "$value")])');
+        return find.text('2026-02-03').evaluate().isNotEmpty;
+      }
+
+      expect(await showsDay('2026-02-03T10:00:00Z'), isTrue);
+      expect(await showsDay('2026-02-03 10:00'), isTrue);
+      expect(await showsDay('2026-02-03garbage'), isFalse);
+      expect(await showsDay('2026-02-03-1'), isFalse);
+      expect(find.text('Choose'), findsOneWidget);
+      await _pump(
+        tester,
+        'root = Stack([DatePicker("d", "single", null, "2026-02-30"), DatePicker("e", "single", null, "0005-03-01"), DatePicker("f", "single", null, "03/02/2026")])',
+      );
+      expect(find.text('Choose'), findsNWidgets(3));
     });
   });
 
@@ -558,13 +571,14 @@ root = Stack([Button("P"), Button("S", null, "secondary"), Button("T", null, "te
     });
 
     testWidgets('a button without an action sends its label to the assistant', (tester) async {
-      final (_, events) = await _pump(tester, 'root = Stack([Button("Hello")])');
+      final reply = await _pump(tester, 'root = Stack([Button("Hello")])');
 
       await tester.tap(find.text('Hello'));
       await tester.pump();
 
-      expect(events.single.type, OpenUIActionEvent.continueConversation);
-      expect(events.single.message, 'Hello');
+      expect(reply.actions.single.name, 'continue_conversation');
+      expect(reply.actions.single.label, 'Hello');
+      expect(reply.actions.single.payload.containsKey('message'), isFalse);
     });
 
     testWidgets('Buttons in a row go to a column when they do not fit', (tester) async {
@@ -579,13 +593,14 @@ root = Stack([Buttons([Button("A very long first button label here"), Button("A 
     });
 
     testWidgets('an IconButton reads as its name and runs its action labelled with it', (tester) async {
-      final (_, events) = await _pump(tester, 'root = Stack([IconButton("Refresh", Icon("refresh"))])');
+      final reply = await _pump(tester, 'root = Stack([IconButton("Refresh", Icon("refresh"))])');
 
       expect(find.bySemanticsLabel('Refresh'), findsOneWidget);
       await tester.tap(find.byType(StreamButton));
       await tester.pump();
 
-      expect(events.single.label, 'Refresh');
+      expect(reply.actions.single.label, 'Refresh');
+      expect(reply.actions.single.payload.containsKey('message'), isFalse);
     });
 
     testWidgets('an IconButton in a card keeps its own width, at the start', (tester) async {
@@ -593,7 +608,7 @@ root = Stack([Buttons([Button("A very long first button label here"), Button("A 
 
       final button = find.byType(StreamButton);
       expect(tester.getSize(button).width, lessThan(100));
-      expect(tester.getTopLeft(button).dx, lessThan(tester.getSize(find.byType(OpenUIView)).width / 2));
+      expect(tester.getTopLeft(button).dx, lessThan(tester.getSize(find.byType(AIUIView)).width / 2));
     });
   });
 
@@ -614,12 +629,9 @@ root = Stack([Buttons([Button("A very long first button label here"), Button("A 
       testWidgets('${shape.isEmpty ? 'no shape' : 'square'} draws a square with the theme small corner radius', (
         tester,
       ) async {
-        final runtime = testRuntime(library: _library);
-        addTearDown(runtime.dispose);
-        await pumpOpenUI(
+        await pumpReply(
           tester,
-          runtime,
-          program: 'root = Stack([IconButton("Refresh", Icon("refresh")$shape)])',
+          'root = Stack([IconButton("Refresh", Icon("refresh")$shape)])',
           library: _library,
           theme: const OpenUIThemeData(smallCornerRadius: 3),
         );
@@ -630,32 +642,37 @@ root = Stack([Buttons([Button("A very long first button label here"), Button("A 
   });
 
   testWidgets('an IconButton in a form never checks it', (tester) async {
-    final (_, events) = await _pump(tester, '''
+    final reply = await _pump(tester, '''
 root = Stack([Form("f", Buttons([IconButton("Go", Icon("send"))]), [FormControl("N", Input("n", "", "text", {required: true}))])])
 ''');
 
     await tester.tap(find.byType(StreamButton));
     await tester.pump();
 
-    expect(events.single.label, 'Go');
+    expect(reply.actions.single.label, 'Go');
     expect(find.text('This field is required'), findsNothing);
   });
 
   testWidgets('Chips keep their default once the reply ends', (tester) async {
-    const program = 'root = Stack([Chips("t", "multiple", [ChipItem("a", "A"), ChipItem("b", "B")], null, ["b"])])';
-    final (runtime, _) = await _pump(tester, program, isStreaming: true);
-    expect(runtime.fieldValue(null, 't'), isNull);
+    // A default kept while the reply streams would outlast the one it ends with.
+    final reply = await _pump(
+      tester,
+      _inForm('Chips("t", "multiple", [ChipItem("a", "A"), ChipItem("b", "B")], null, ["a"])'),
+      isStreaming: true,
+    );
 
-    runtime.update(program, isStreaming: false);
-    await pumpOpenUI(tester, runtime, library: _library);
+    await reply.update(
+      _inForm('Chips("t", "multiple", [ChipItem("a", "A"), ChipItem("b", "B")], null, ["b"])'),
+      isStreaming: false,
+    );
     await tester.pump();
 
-    expect(runtime.fieldValue(null, 't'), OpenUIValue.fromJson(const ['b']));
+    expect(await sentValue(tester, reply, 't'), ['b']);
   });
 
   group('fields in their forms', () {
     testWidgets('a required password bound to a variable submits once typed', (tester) async {
-      final (_, events) = await _pump(tester, r'''
+      final reply = await _pump(tester, r'''
 $pw = ""
 root = Stack([Form("f", Buttons([Button("Go")]), [FormControl("P", Input("pw", "", "password", {required: true}, $pw))])])
 ''');
@@ -664,11 +681,11 @@ root = Stack([Form("f", Buttons([Button("Go")]), [FormControl("P", Input("pw", "
       await tester.tap(find.text('Go'));
       await tester.pump();
 
-      expect(events, hasLength(1));
+      expect(reply.actions, hasLength(1));
     });
 
     testWidgets('a field that replaces one of the same name stays checked', (tester) async {
-      final (_, events) = await _pump(tester, '''
+      final reply = await _pump(tester, '''
 root = Stack([Form("f", Buttons([Button("Go")]), [Tabs([TabItem("a", "A", [FormControl("X", Input("x", "", "text", {required: true}))]), TabItem("b", "B", [FormControl("Y", Input("x", "", "text", {required: true}))])])])])
 ''');
 
@@ -677,21 +694,21 @@ root = Stack([Form("f", Buttons([Button("Go")]), [Tabs([TabItem("a", "A", [FormC
       await tester.tap(find.text('Go'));
       await tester.pump();
 
-      expect(events, isEmpty);
+      expect(reply.actions, isEmpty);
       expect(find.text('This field is required'), findsOneWidget);
     });
 
     testWidgets('a field on screen is checked with its own rules, not those of a hidden one of its name', (
       tester,
     ) async {
-      final (_, events) = await _pump(tester, '''
+      final reply = await _pump(tester, '''
 root = Stack([Form("f", Buttons([Button("Go")]), [Tabs([TabItem("a", "A", [FormControl("X", Input("x", "", "text", {required: true}))]), TabItem("b", "B", [FormControl("Y", Input("x", "", "text", {minLength: 5}))])])])])
 ''');
 
       await tester.tap(find.text('Go'));
       await tester.pump();
 
-      expect(events, isEmpty);
+      expect(reply.actions, isEmpty);
     });
 
     const literalField = '''
@@ -705,33 +722,34 @@ root = Stack([Form("f", Buttons([Button("Go")]), [FormControl("N", Input("n", ""
     });
 
     testWidgets('a required field passes with its literal value, which the form does not send', (tester) async {
-      final (_, events) = await _pump(tester, literalField);
+      final reply = await _pump(tester, literalField);
 
       await tester.tap(find.text('Go'));
       await tester.pump();
 
-      final form = events.single.formState['f'];
-      expect(form is OpenUIObject ? form.fields['n'] : null, isNull);
+      final values = reply.actions.single.payload['values'] as Map?;
+      expect((values?['f'] as Map?)?['n'], isNull);
     });
 
     testWidgets('a field with a literal value sends what the person edits it to', (tester) async {
-      final (_, events) = await _pump(tester, literalField);
+      final reply = await _pump(tester, literalField);
 
       await tester.enterText(find.byType(TextField), 'Bob');
       await tester.tap(find.text('Go'));
       await tester.pump();
 
-      final edited = events.single.formState['f']! as OpenUIObject;
-      expect((edited.fields['n']! as OpenUIObject).fields['value'], const OpenUIString('Bob'));
+      final values = reply.actions.single.payload['values']! as Map;
+      expect(((values['f']! as Map)['n']! as Map)['value'], 'Bob');
     });
 
     testWidgets('a literal value is not kept for a Select or a DatePicker until it is changed', (tester) async {
-      final (runtime, _) = await _pump(tester, '''
-root = Stack([Form("f", Buttons([Button("Go")]), [Select("s", [SelectItem("a", "A")], null, null, "a"), DatePicker("d", "single", null, "2026-02-03")])])
-''');
+      final reply = await _pump(
+        tester,
+        _inForm('Select("s", [SelectItem("a", "A")], null, null, "a"), DatePicker("d", "single", null, "2026-02-03")'),
+      );
 
-      expect(runtime.fieldValue('f', 's'), isNull);
-      expect(runtime.fieldValue('f', 'd'), isNull);
+      expect(await sentValue(tester, reply, 's'), isNull);
+      expect(await sentValue(tester, reply, 'd'), isNull);
     });
 
     testWidgets('a single choice with a default can be cleared', (tester) async {
@@ -756,12 +774,9 @@ root = Stack([Form("f", Buttons([Button("Go")]), [Select("s", [SelectItem("a", "
 root = Stack([CheckBoxGroup("o", [CheckBoxItem("A", "", "a", true), CheckBoxItem("B", "", "b")]), SwitchGroup("s", [SwitchItem("Wifi", "", "wifi", true)]), Input("t", "Type")])
 ''';
 
-    Future<void> pumpIn(WidgetTester tester, Widget Function(Widget view) host) async {
-      final runtime = testRuntime(library: _library);
-      addTearDown(runtime.dispose);
-      runtime.update(program, isStreaming: false);
-      await tester.pumpWidget(host(OpenUIView(runtime: runtime, library: _library)));
-      await tester.pump();
+    Future<void> pumpIn(WidgetTester tester, Widget Function(Widget view) app) async {
+      final reply = await _pump(tester, program);
+      await reply.showIn(app);
       await tester.pump();
     }
 
@@ -800,14 +815,12 @@ root = Stack([CheckBoxGroup("o", [CheckBoxItem("A", "", "a", true), CheckBoxItem
 
   group('sizes', () {
     testWidgets('a select box grows with the text size', (tester) async {
-      final runtime = testRuntime(library: _library);
-      addTearDown(runtime.dispose);
-      runtime.update('root = Stack([Select("s", [SelectItem("a", "A")])])', isStreaming: false);
+      final reply = await _pump(tester, 'root = Stack([Select("s", [SelectItem("a", "A")])])');
       Future<double> heightAt(double scale) async {
-        await tester.pumpWidget(
-          MediaQuery(
+        await reply.showIn(
+          (view) => MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: testApp(OpenUIView(runtime: runtime, library: _library)),
+            child: testApp(view),
           ),
         );
         return tester.getSize(find.byType(StreamTextInput)).height;
