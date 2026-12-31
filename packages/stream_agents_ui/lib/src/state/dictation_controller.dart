@@ -102,9 +102,9 @@ class DictationController extends ChangeNotifier {
   /// up.
   bool get isStarting => status == DictationStatus.starting;
 
-  /// Whether a dictation can start now: `false` while any composer dictates, and once the device
-  /// turned out to have no speech recognizer. A refused permission still lets the next dictation
-  /// ask again.
+  /// Whether a dictation can start now: `false` while any composer dictates, during a voice call,
+  /// and once the device turned out to have no speech recognizer. A refused permission still lets
+  /// the next dictation ask again.
   bool get isAvailable => _recognizer.canStart && status != DictationStatus.unavailable;
 
   /// How loud the microphone is while dictating, from `0` to `1`.

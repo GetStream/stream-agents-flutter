@@ -90,7 +90,6 @@ void main() {
 
     testWidgets('a failed call offers to retry in the voice translations', (tester) async {
       final voice = VoiceController.preview(
-        isJoined: true,
         failure: ReportedException(message: 'upstream 503 from the provider', context: 'tts'),
       );
       addTearDown(voice.dispose);
@@ -124,11 +123,43 @@ void main() {
       );
       final working = VoiceController.preview(
         isJoined: true,
-        isMuted: true,
         presence: const VoicePresence(
           agentState: VoiceAgentState.thinking,
           activeSkills: ['web_search'],
         ),
+      );
+      final muted = VoiceController.preview(isJoined: true, isMuted: true);
+      final asking = VoiceController.preview(
+        isJoined: true,
+        pendingApproval: ToolApprovalRequest.preview(
+          call: const ToolCall(id: 'c1', name: 'get_location', arguments: '{}'),
+          approval: const ToolApproval('Where is it?'),
+        ),
+      );
+      final askingAloud = VoiceController.preview(
+        isJoined: true,
+        toolCalls: const [
+          AIToolCallPart(
+            id: 'c1',
+            name: 'get_location',
+            displayTitle: 'Where is it?',
+            status: AIToolCallStatus.awaitingApproval,
+            isAskedAloud: true,
+          ),
+        ],
+      );
+      final ready = VoiceController.preview(
+        isJoined: true,
+        callStartedAt: DateTime.now(),
+        presence: const VoicePresence(agentState: VoiceAgentState.idle),
+      );
+      final thinking = VoiceController.preview(
+        isJoined: true,
+        presence: const VoicePresence(agentState: VoiceAgentState.thinking),
+      );
+      final quiet = VoiceController.preview(
+        isJoined: true,
+        presence: const VoicePresence(agentState: VoiceAgentState.listening),
       );
       final listening = VoiceController.preview(
         isJoined: true,
@@ -144,15 +175,25 @@ void main() {
       );
       final idle = VoiceController.preview();
       final failed = VoiceController.preview(
-        isJoined: true,
         failure: ReportedException(message: 'upstream 503 from the provider', context: 'tts'),
       );
-      addTearDown(speaking.dispose);
-      addTearDown(working.dispose);
-      addTearDown(listening.dispose);
-      addTearDown(connecting.dispose);
-      addTearDown(idle.dispose);
-      addTearDown(failed.dispose);
+      final voices = [
+        speaking,
+        working,
+        muted,
+        asking,
+        askingAloud,
+        ready,
+        thinking,
+        quiet,
+        listening,
+        connecting,
+        idle,
+        failed,
+      ];
+      for (final voice in voices) {
+        addTearDown(voice.dispose);
+      }
 
       Iterable<String> texts() sync* {
         for (final widget in tester.allWidgets) {
@@ -186,7 +227,7 @@ void main() {
           text.runes.every((rune) => (rune >= 0xE000 && rune <= 0xF8FF) || rune >= 0xF0000);
 
       final seen = <String>{};
-      for (final voice in [speaking, working, listening, connecting, idle, failed]) {
+      for (final voice in voices) {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
@@ -194,7 +235,12 @@ void main() {
                 translations: const _MarkedChat(),
                 child: VoiceTranslationsScope(
                   translations: const _MarkedVoice(),
-                  child: VoiceView(voice: voice, onClose: () {}),
+                  child: VoiceView(
+                    voice: voice,
+                    showStatusLabel: true,
+                    showCamera: true,
+                    onOpenChat: () {},
+                  ),
                 ),
               ),
             ),
@@ -209,21 +255,69 @@ void main() {
         expect(untranslated, isEmpty, reason: 'for $voice');
         seen.addAll(texts().where((text) => text.contains('«')));
       }
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: VoiceTranslationsScope(
+            translations: _MarkedVoice(),
+            child: Column(
+              children: [
+                VoiceCaptions(caption: VoiceCaption(text: 'Hi', isUser: true), showSpeaker: true),
+                VoiceCaptions(caption: VoiceCaption(text: 'Hi', isUser: false), showSpeaker: true),
+              ],
+            ),
+          ),
+        ),
+      );
+      seen.addAll(texts().where((text) => text.contains('«')));
+      for (final voice in [ready, muted]) {
+        await voice.start();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VoiceTranslationsScope(
+              translations: const _MarkedVoice(),
+              child: Scaffold(
+                body: VoiceCallBar(voice: voice, onOpenCall: () {}),
+              ),
+            ),
+          ),
+        );
+        seen.addAll([
+          ...texts().where((text) => text.contains('«')),
+          for (final semantics in tester.widgetList<Semantics>(find.byType(Semantics)))
+            semantics.properties.hintOverrides?.onTapHint ?? '',
+        ]);
+      }
       // So that the views above did show the call's controls, statuses and captions.
       for (final text in [
+        'assistant',
+        'voiceChat',
+        'voiceChatLasting',
         'speaking',
         'workingOn',
-        'agent',
         'voiceAgent',
+        'agent',
+        'you',
         'mute',
         'unmute',
         'turnCameraOff',
-        'switchCamera',
+        'openChat',
+        'dontAllow',
+        'sayYesOrNo',
         'hangUp',
         'voiceSynthesisFailed',
-        'you',
         'connecting',
         'listening',
+        'callConnecting',
+        'callListening',
+        'callThinking',
+        'callWorkingOn',
+        'youAreMuted',
+        'inVoiceCall',
+        'mutedLasting',
+        'returnToCall',
+        'ready',
+        'talk',
+        'retry',
       ]) {
         expect(seen.any((shown) => shown.contains('Symbol("$text")')), isTrue, reason: text);
       }
@@ -324,7 +418,7 @@ void main() {
     test('says the device is offline', () {
       expect(
         voiceFailureMessage(const TransportException('failed host lookup'), english),
-        "You're offline. Check your internet connection and tap to retry.",
+        "You're offline. Check your internet connection and try again.",
       );
     });
 

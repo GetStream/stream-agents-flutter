@@ -5,7 +5,7 @@ import 'voice_theme.dart';
 
 part 'voice_controls_theme.g.theme.dart';
 
-/// Overrides the [VoiceControls] theme for the widgets below it.
+/// Overrides the theme of [VoiceControls] and [VoiceCallBar] for the widgets below it.
 ///
 /// What it sets is laid over [VoiceTheme.controlsTheme].
 ///
@@ -34,8 +34,12 @@ class VoiceControlsTheme extends InheritedTheme {
 /// Colors and spacing of the call's buttons, [VoiceControls], set through
 /// [VoiceTheme.controlsTheme] or a [VoiceControlsTheme].
 ///
+/// The buttons of [VoiceCallBar] take [backgroundColor], [foregroundColor] and the colors of the
+/// button that ends the call from it too.
+///
 /// Every field is optional. One left `null` takes the Stream design token it defaults to, from the
-/// ambient `StreamTheme`.
+/// ambient `StreamTheme`. A muted microphone is always `textOnInverse` on `backgroundInverse`, and
+/// a button that does nothing yet `textDisabled` on `backgroundDisabled`.
 @themeGen
 @immutable
 class VoiceControlsThemeData with _$VoiceControlsThemeData {
@@ -56,16 +60,15 @@ class VoiceControlsThemeData with _$VoiceControlsThemeData {
   /// Icon of a button that is off. Defaults to `textPrimary`.
   final Color? foregroundColor;
 
-  /// Fill of a button that is on, such as the camera, and of the button that starts voice.
-  /// Defaults to `accentPrimary`.
+  /// Fill of the camera's button while it is on, and of the button that starts voice. Defaults to
+  /// `backgroundInverse` and to `accentPrimary`.
   final Color? activeBackgroundColor;
 
-  /// Icon and label on [activeBackgroundColor]. Defaults to `textOnAccent`, or to black or
-  /// white, whichever reads on an [activeBackgroundColor] of the app's own.
+  /// Icon and label on [activeBackgroundColor]. Defaults to `textOnInverse` and to `textOnAccent`,
+  /// or to black or white, whichever reads on an [activeBackgroundColor] of the app's own.
   final Color? activeForegroundColor;
 
-  /// Fill of the button that ends the call, and of the microphone while it is muted. Defaults
-  /// to `accentError`.
+  /// Fill of the button that ends the call. Defaults to `accentError`.
   final Color? endCallBackgroundColor;
 
   /// Icon on [endCallBackgroundColor]. Defaults to `textOnAccent`, or to black or white,

@@ -1,29 +1,22 @@
 import 'dart:async';
-import 'dart:ui' show FlutterView, ImageFilter;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_core_flutter/core.dart';
 
 import 'agent_chat.dart';
+import 'assistant.dart';
 import 'brand_theme.dart';
 import 'smooth_size.dart';
-import 'voice_screen.dart';
+import 'voice_mode.dart';
 
 /// One conversation: the messages, the composer floating over them, and the way into voice mode.
 ///
-/// Backed by [AgentSessionController] (via [AgentChat]), which opens a new session lazily on draft
-/// and deletes it if left unsent, attaches progressively to existing sessions so history renders
-/// while the socket connects, and hands off seamlessly into [VoiceScreen] via `controller.voice`.
+/// Backed by [AgentChat], and by the [VoiceMode] that carries the conversation onto a call.
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({
-    super.key,
-    required this.sessionId,
-    required this.onStarted,
-    required this.starters,
-    required this.writing,
-  });
+  const ChatScreen({super.key, required this.sessionId, required this.onStarted, this.agents});
 
   /// The conversation to carry on, or null for a new one.
   final String? sessionId;
@@ -31,18 +24,14 @@ class ChatScreen extends StatefulWidget {
   /// Called with the session a new conversation became, once it is first written or talked to.
   final ValueChanged<String> onStarted;
 
-  /// Whether a new conversation's starters are open as a list, so the app bar can close them.
-  final ExpansibleController starters;
-
-  /// Whether the person is writing with no starter picked, which hides the starters, and so the
-  /// app bar's button that closes them.
-  final ValueNotifier<bool> writing;
+  /// Where the conversation is held: [Assistant.agents] unless given.
+  final StreamAgents? agents;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
+class _ChatScreenState extends State<ChatScreen> {
   static const _starters = [
     SuggestionCard(
       id: 'calendar',
@@ -87,280 +76,89 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   ];
 
   static final _thinkHarder = ChatOption(
-    id: AgentChat.thinkHarder,
-    text: 'Think harder',
+    id: 'think_harder',
+    title: 'Think harder',
     description: 'More time to reason before answering',
     // Core has no thinking glyph; its bolt reads as "more effort".
     icon: StreamIcons().bolt,
+    reasoningEffort: 'high',
   );
 
   final _composer = MessageComposerController(chatOptions: [_thinkHarder], maxAttachments: 10);
-  final _composerFocus = FocusNode();
-  final _keyboardUp = ValueNotifier(false);
-  // The window's own insets: the Scaffold takes the keyboard out of its body's MediaQuery.
-  late FlutterView _view;
-  String? _pickedPrompt;
 
   late final _chat = AgentChat(
     widget.sessionId,
+    agents: widget.agents,
     composer: _composer,
     onSessionStarted: widget.sessionId == null ? widget.onStarted : null,
   );
 
-  @override
-  void initState() {
-    super.initState();
-    _chat.controller.addListener(_foldStartersOnceStarted);
-    widget.starters.addListener(_unpickOnClose);
-    WidgetsBinding.instance.addObserver(this);
-    for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
-      listenable.addListener(_syncWriting);
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _view = View.of(context);
-    didChangeMetrics();
-  }
-
-  // A hardware keyboard still leaves a strip at the bottom, such as Gboard's toolbar or the
-  // navigation bar grown to switch keyboards, far shorter than a keyboard.
-  @override
-  void didChangeMetrics() => _keyboardUp.value =
-      (_view.viewInsets.bottom - _view.viewPadding.bottom) / _view.devicePixelRatio > 100;
-
-  // Android's back button and a hardware keyboard leave the composer focused with no keyboard on
-  // screen, and the starters in reach.
-  bool get _isComposing => (_composerFocus.hasFocus && _keyboardUp.value) || _composer.hasContent;
-
-  void _syncWriting() => widget.writing.value = _pickedPrompt == null && _isComposing;
-
-  void _pick(SuggestionCard card) {
-    _pickedPrompt = card.prompt;
-    _composer.textEditingController.value = TextEditingValue(
-      text: card.prompt,
-      selection: TextSelection.collapsed(offset: card.prompt.length),
-    );
-    _composerFocus.requestFocus();
-  }
-
-  // Closing the starters takes the picked prompt back out, with the focus it gave the composer,
-  // unless it was changed.
-  void _unpickOnClose() {
-    if (widget.starters.isExpanded) return;
-    if (_pickedPrompt case final prompt? when _composer.text == prompt) {
-      _composerFocus.unfocus();
-      _composer.text = '';
-    }
-    _pickedPrompt = null;
-    _syncWriting();
-  }
-
-  // The starters give way to the conversation, which the app bar's ✕ has no business closing.
-  void _foldStartersOnceStarted() {
-    final session = _chat.controller;
-    if (session.messages.value.isNotEmpty || session.pendingMessage.value != null) {
-      widget.starters.collapse();
-    }
-  }
+  late final _voiceMode = VoiceMode(_chat);
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    for (final listenable in [_composerFocus, _keyboardUp, _composer]) {
-      listenable.removeListener(_syncWriting);
-    }
-    _chat.controller.removeListener(_foldStartersOnceStarted);
-    widget.starters.removeListener(_unpickOnClose);
+    _voiceMode.dispose();
     _chat.dispose();
     _composer.dispose();
-    _composerFocus.dispose();
-    _keyboardUp.dispose();
     super.dispose();
   }
 
-  /// Switches to voice mode on this conversation, using the session's attached [VoiceController].
-  Future<void> _talk() async {
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (context) => VoiceScreen(chat: _chat),
-      ),
-    );
-  }
-
-  String? _failureText(AgentSessionSnapshot snapshot, String? toolFailure) =>
-      switch (snapshot.error) {
-        final error? => userFacingErrorMessage(error, translations: AITranslations.of(context)),
-        null => toolFailure,
-      };
-
-  // A conversation from the list whose session is not open yet, or could not be opened.
-  bool get _isOpeningExisting => widget.sessionId != null && _chat.controller.session == null;
-
-  VoidCallback? _retryAction(AgentSessionSnapshot snapshot) {
-    if (snapshot.status == AIConversationStatus.error && _chat.controller.canRetry) {
-      return () => unawaited(_chat.controller.retry());
-    }
-    if (snapshot.error != null && _isOpeningExisting) {
-      return () => unawaited(_chat.controller.retryOpen());
-    }
-    return null;
-  }
-
-  // A conversation from the list that could not open keeps its failure and Retry. A question
-  // asked in it that failed can be taken back, and the conversation is then opened again.
-  VoidCallback? _dismissAction(AgentSessionSnapshot snapshot) {
-    final controller = _chat.controller;
-    if (!controller.canClearError) return null;
-    if (!_isOpeningExisting) return controller.clearError;
-    if (snapshot.status != AIConversationStatus.error) return null;
-    return () {
-      controller.clearError();
-      unawaited(controller.retryOpen());
-    };
-  }
+  void _openCall() => unawaited(_voiceMode.openScreen(context));
 
   @override
-  Widget build(BuildContext context) {
-    return AgentSessionBuilder(
-      controller: _chat.controller,
-      builder: (context, snapshot, _) {
-        final activity = snapshot.activity;
-        final showInitialLoader =
-            snapshot.isOpening &&
-            snapshot.messages.isEmpty &&
-            snapshot.pendingMessage == null &&
-            _isOpeningExisting;
-        final isWelcoming =
-            snapshot.messages.isEmpty && snapshot.pendingMessage == null && !showInitialLoader;
-
-        return FloatingComposer(
-          composer: ValueListenableBuilder<String?>(
-            valueListenable: _chat.toolFailure,
-            builder: (context, toolFailure, _) =>
-                _composerBar(snapshot: snapshot, toolFailure: toolFailure),
-          ),
-          child: showInitialLoader
-              ? const SafeArea(
-                  top: false,
-                  child: Center(child: CircularProgressIndicator.adaptive()),
-                )
-              : isWelcoming
-              ? ListenableBuilder(
-                  listenable: Listenable.merge([_composerFocus, _keyboardUp, _composer]),
-                  builder: (context, _) => SuggestionCardDeck(
-                    cards: _starters,
-                    controller: widget.starters,
-                    isComposing: _isComposing,
-                    header: const DefaultSessionEmptyState(),
-                    onSelect: _pick,
-                  ),
-                )
-              : NotificationListener<ScrollUpdateNotification>(
-                  onNotification: (notification) {
-                    if (notification.dragDetails != null) {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                    }
-                    return false;
-                  },
-                  child: AgentChatScope(
-                    chat: _chat,
-                    child: BrandThemeScope(
-                      child: MessageList(
-                        controller: _chat.controller,
-                        ui: _chat.ui,
-                        // A reply's text gives way to its UI as the UI arrives, rather than
-                        // jumping. Only then: a text-only reply streams smoothly without
-                        // animation lag, and reopened history renders immediately.
-                        assistantMessageBuilder: (_, message, defaultView) => SmoothSize(
-                          duration: const Duration(milliseconds: 350),
-                          curve: Curves.easeInOut,
-                          animates:
-                              message.parts.any((part) => part.ui != null) && message.isGenerating,
-                          child: defaultView,
-                        ),
-                        footer:
-                            snapshot.status.isAnswering &&
-                                activity != null &&
-                                (activity.text != null || activity.skills.isNotEmpty)
-                            ? AITypingIndicatorView(
-                                text:
-                                    activity.text ??
-                                    AITranslations.of(context).workingOn(activity.skills),
-                              )
-                            : null,
-                      ),
-                    ),
-                  ),
-                ),
-        );
-      },
-    );
-  }
-
-  /// The status/error pills and composer over the bottom of the conversation.
-  Widget _composerBar({required AgentSessionSnapshot snapshot, required String? toolFailure}) {
-    final colors = context.streamColorScheme;
-    final failure = _failureText(snapshot, toolFailure);
-    final retry = _retryAction(snapshot);
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (snapshot.isReconnecting && failure == null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _Frosted(
-              shape: const StadiumBorder(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
-                  children: [
-                    const SizedBox.square(
-                      dimension: 12,
-                      child: CircularProgressIndicator.adaptive(strokeWidth: 2),
-                    ),
-                    Text(
-                      'Reconnecting…',
-                      style: context.streamTextTheme.captionDefault.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+  Widget build(BuildContext context) => NotificationListener<ScrollUpdateNotification>(
+    onNotification: (notification) {
+      if (notification.dragDetails == null) return false;
+      // Not the composer's own text, which scrolls too.
+      if (notification.context?.findAncestorWidgetOfExactType<MessageList>() != null) {
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
+      return false;
+    },
+    child: AgentChatScope(
+      chat: _chat,
+      child: BrandThemeScope(
+        child: AgentSessionView(
+          controller: _chat.controller,
+          ui: _chat.ui,
+          suggestionCards: _starters,
+          topBarBuilder: (_, _) => ListenableBuilder(
+            listenable: _voiceMode,
+            builder: (_, _) => VoiceCallBar(
+              voice: _voiceMode.voice,
+              isVisible: !_voiceMode.isScreenOpen,
+              onOpenCall: _openCall,
+              // Clear of the line under the app bar.
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             ),
           ),
-        if (failure != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _FailureBanner(
-              message: failure,
-              onRetry: retry,
-              onDismiss: _dismissAction(snapshot),
-            ),
-          ),
-        MessageComposer(
-          session: _chat.controller,
-          focusNode: _composerFocus,
-          trailingBuilder: (context, _) => _VoiceButton(onPressed: _talk),
+          headerBuilder: (_, _) => _ToolFailure(_chat.toolFailure),
+          composerTrailingBuilder: (_, _) =>
+              _VoiceButton(voice: _voiceMode.voice, onPressed: _openCall),
+          assistantMessageBuilder: _easeIntoUI,
         ),
-      ],
-    );
-  }
+      ),
+    ),
+  );
+
+  // A reply's text gives way to its UI as the UI arrives, rather than jumping. Only then: a
+  // text-only reply streams smoothly without animation lag, and reopened history renders
+  // immediately.
+  static Widget _easeIntoUI(BuildContext context, AIMessage message, Widget defaultView) =>
+      SmoothSize(
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+        animates: message.parts.any((part) => part.ui != null) && message.isGenerating,
+        child: defaultView,
+      );
 }
 
 /// The button into voice, in the send button's place while there is nothing to send, and in its
-/// size and colors so the two swap without a jump.
+/// size and colors so the two swap without a jump. It does nothing while a call is on.
 class _VoiceButton extends StatelessWidget {
-  const _VoiceButton({required this.onPressed});
+  const _VoiceButton({required this.voice, required this.onPressed});
 
+  final VoiceController voice;
   final VoidCallback onPressed;
 
   @override
@@ -368,97 +166,60 @@ class _VoiceButton extends StatelessWidget {
     final colors = context.streamColorScheme;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(0, 6, 6, 6),
-      child: Tooltip(
-        message: 'Talk to Juno',
-        child: Material(
-          color: colors.accentPrimary,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: SizedBox.square(
-              dimension: 36,
-              child: Icon(Icons.graphic_eq, size: 20, color: colors.textOnAccent),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([voice.isStarting, voice.isJoined]),
+        builder: (context, _) {
+          final isOnCall = voice.isStarting.value || voice.isJoined.value;
+          return Tooltip(
+            message: 'Talk to Juno',
+            child: Material(
+              color: isOnCall ? colors.backgroundDisabled : colors.accentPrimary,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: isOnCall ? null : onPressed,
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: Icon(
+                    Icons.graphic_eq,
+                    size: 20,
+                    color: isOnCall ? colors.textDisabled : colors.textOnAccent,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-/// A frosted glass that lets the conversation show through, blurred and tinted with the page,
-/// where something floats over it.
-class _Frosted extends StatelessWidget {
-  const _Frosted({required this.shape, required this.child});
+/// Why the tables of a seat selector can't be booked, over the conversation.
+class _ToolFailure extends StatelessWidget {
+  const _ToolFailure(this.failure);
 
-  final ShapeBorder shape;
-  final Widget child;
+  final ValueListenable<String?> failure;
 
   @override
-  Widget build(BuildContext context) => ClipPath(
-    clipper: ShapeBorderClipper(shape: shape),
-    child: BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-      // The tint keeps small text readable over a busy conversation.
-      child: ColoredBox(
-        color: context.streamColorScheme.backgroundApp.withValues(alpha: 0.8),
-        child: child,
-      ),
-    ),
-  );
-}
-
-/// A failure above the composer: a tint of the error color with a hairline of it, the message, and
-/// what can be done about it.
-class _FailureBanner extends StatelessWidget {
-  const _FailureBanner({required this.message, this.onRetry, this.onDismiss});
-
-  final String message;
-  final VoidCallback? onRetry;
-  final VoidCallback? onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.streamColorScheme;
-    const text = TextStyle(fontSize: 13, height: 18 / 13);
-    ButtonStyle action(Color color) => TextButton.styleFrom(
-      foregroundColor: color,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      minimumSize: const Size(0, 32),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.compact,
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(colors.accentError.withValues(alpha: 0.08), colors.backgroundApp),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.accentError.withValues(alpha: 0.25)),
-      ),
-      child: Padding(
+  Widget build(BuildContext context) => ValueListenableBuilder<String?>(
+    valueListenable: failure,
+    builder: (context, failure, _) {
+      if (failure == null) return const SizedBox.shrink();
+      final colors = context.streamColorScheme;
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          spacing: 8,
-          children: [
-            Icon(Icons.error_rounded, size: 16, color: colors.accentError),
-            Expanded(
-              child: Text(message, style: text.copyWith(color: colors.textPrimary)),
-            ),
-            if (onRetry case final retry?)
-              TextButton(
-                onPressed: retry,
-                style: action(colors.accentPrimary),
-                child: Text('Retry', style: text.copyWith(fontWeight: FontWeight.w600)),
-              ),
-            if (onDismiss case final dismiss?)
-              TextButton(
-                onPressed: dismiss,
-                style: action(colors.textSecondary),
-                child: const Text('Dismiss', style: text),
-              ),
-          ],
+        decoration: BoxDecoration(
+          color: colors.backgroundErrorSubtle,
+          borderRadius: BorderRadius.all(context.streamRadius.lg),
         ),
-      ),
-    );
-  }
+        child: Text(
+          failure,
+          style: context.streamTextTheme.metadataDefault.copyWith(color: colors.textPrimary),
+        ),
+      );
+    },
+  );
 }

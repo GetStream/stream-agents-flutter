@@ -42,14 +42,15 @@ class VoiceCaptionsThemeData with _$VoiceCaptionsThemeData {
   /// Creates a [VoiceCaptionsThemeData].
   const VoiceCaptionsThemeData({this.backgroundColor, this.textStyle, this.speakerStyle});
 
-  /// Fill behind the captions. Defaults to `backgroundOverlayDarkStrong`, which is dark in both
-  /// light and dark mode.
+  /// Fill behind the captions. Defaults to `backgroundSurfaceSubtle`.
   final Color? backgroundColor;
 
-  /// The words being said. Laid over `captionDefault` in white.
+  /// The words being said, and what the call is doing while there are none. Laid over `bodyDefault`
+  /// in `textPrimary`, or in `textSecondary` while it says that the microphone is off.
   final TextStyle? textStyle;
 
-  /// Who is speaking, above the words. Laid over `metadataEmphasis` in white at 70%.
+  /// Who is speaking, above the words, when [VoiceCaptions.showSpeaker] is on. Laid over
+  /// `metadataEmphasis` in `textSecondary`.
   final TextStyle? speakerStyle;
 
   /// Linearly interpolates between two voice captions themes.
