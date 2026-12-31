@@ -693,11 +693,8 @@ final class AgentSession {
     // router left it, interrupted, which the transcript shows.
     final asking = _askingAgain = sent.then(
       (_) {},
-      onError: (Object error, StackTrace stack) => _logger.w(
-        () => 'session $id: re-asking question failed',
-        error: error,
-        stackTrace: stack,
-      ),
+      onError: (Object error, StackTrace stack) =>
+          _logger.w(() => 'session $id: question not re-asked', error: error, stackTrace: stack),
     );
     return asking.whenComplete(() => _askingAgain = null);
   }
