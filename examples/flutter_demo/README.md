@@ -77,15 +77,14 @@ backend's to choose, and the router refuses a device that names one.
   - `MessageComposer` asks and stops a reply, and `SuggestionsView` starts a conversation.
 - The app is styled with Material 3 and `AITheme` + `VoiceTheme` in
   light and dark mode.
-- **Voice** starts a session, which puts the agent on a call, and joins it over Stream Video as
+- **Voice** starts a session, which puts the agent on a call, and joins it as
   the same user, with the token `backend` signed. On Android the app asks for the microphone
   first; on iOS the system asks when the call first uses it.
   - The agent is Stream's voice glow (`VoiceGlow`). It moves with the agent's voice in
     Stream's blue and with yours in red. Who is talking comes from the call's audio levels:
     the agent first, and you only after a moment of talking and once the agent's echo has died
-    away. Stream Video for Flutter has no per-frame audio level, so these are the levels the
-    SFU reports, coarser than the iOS demo's meter: the glow follows the voices a little
-    behind them.
+    away. A call has no per-frame audio level here, so these are the levels the
+    SFU reports: the glow follows the voices a little behind them.
   - Underneath it, a word says what the agent is doing: "Listening", "Thinking", "Working on
     refund decision", "Speaking".
   - The button at the top right picks the glow or Stream's voice wave (`VoiceWave`).

@@ -6,6 +6,7 @@ library;
 
 export 'package:stream_core/stream_core.dart' show MutableStateEmitter;
 
+export 'src/agent_session.dart' show CameraPicture;
 export 'src/backend.dart' show streamClient;
 export 'src/device_timezone.dart' show deviceTimezone, ianaZone, noDeviceTimezone;
 export 'src/device_watch.dart' show DeviceSignals, NoopDeviceSignals, deviceSignals;
@@ -19,3 +20,4 @@ export 'src/recovery.dart'
         NetworkLost,
         Settled,
         Watching;
+export 'src/version.dart' show packageVersion;

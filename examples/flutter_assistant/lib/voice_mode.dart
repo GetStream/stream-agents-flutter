@@ -18,7 +18,7 @@ class VoiceMode extends ChangeNotifier with WidgetsBindingObserver {
   VoiceMode(this.chat, {@visibleForTesting VoiceController? voice}) : voice = voice ?? chat.voice {
     WidgetsBinding.instance.addObserver(this);
     this.voice.addListener(_onVoiceChanged);
-    this.voice.failure.addListener(_onFailure);
+    this.voice.cameraFailure.addListener(_onCameraFailure);
   }
 
   final AgentChat chat;
@@ -91,6 +91,8 @@ class VoiceMode extends ChangeNotifier with WidgetsBindingObserver {
   /// Asks for the microphone, before a call.
   Future<bool> requestMicrophone() async {
     final isAllowed = await Permissions.allOf([Permission.microphone], needed: true);
+    // A call without its notification works all the same.
+    if (isAllowed) await Permissions.allOf([Permission.notification]);
     if (!_isDisposed) _setRefused(isAllowed ? null : Permission.microphone);
     return isAllowed;
   }
@@ -126,12 +128,10 @@ class VoiceMode extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
-  /// Tells a camera that is not allowed from what else can go wrong on the call.
-  Future<void> _onFailure() async {
-    final failure = voice.failure.value;
-    if (failure == null || !voice.isJoined.value) return;
-    // What WebRTC calls a microphone or a camera the person did not allow.
-    if (!failure.message.contains('NotAllowedError')) return;
+  /// Tells a camera that is not allowed from what else can go wrong with it.
+  Future<void> _onCameraFailure() async {
+    final failure = voice.cameraFailure.value;
+    if (failure == null) return;
     if (await Permissions.has([Permission.camera]) || _isDisposed) return;
     _cameraFailure = failure;
     _refused = Permission.camera;
@@ -169,7 +169,7 @@ class VoiceMode extends ChangeNotifier with WidgetsBindingObserver {
     _isDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
     voice.removeListener(_onVoiceChanged);
-    voice.failure.removeListener(_onFailure);
+    voice.cameraFailure.removeListener(_onCameraFailure);
     unawaited(_conversation?.cancel());
     super.dispose();
   }

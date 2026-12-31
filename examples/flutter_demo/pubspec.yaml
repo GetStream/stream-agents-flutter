@@ -15,7 +15,12 @@ dependencies:
   # The microphone, asked for before a call on Android. iOS asks by itself when the call
   # first uses it.
   permission_handler: ^12.0.3
-  stream_video_flutter: 1.6.0
+  # What a voice call needs of WebRTC, without its video.
+  stream_webrtc_flutter_audio_only:
+    git:
+      url: https://github.com/GetStream/stream-video-flutter.git
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      path: webrtc/stream_webrtc_flutter_audio_only
   # The SDK as it is in this checkout, as the Android demo's included build does.
   stream_agents_voice:
     path: ../../packages/stream_agents_voice
@@ -25,6 +30,17 @@ dependency_overrides:
     path: ../../packages/stream_agents_ui
   stream_agents_core:
     path: ../../packages/stream_agents_core
+  # Not on pub.dev yet.
+  stream_dart_webrtc:
+    git:
+      url: https://github.com/GetStream/stream-video-flutter.git
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      path: webrtc/stream_dart_webrtc
+  stream_webrtc_interface:
+    git:
+      url: https://github.com/GetStream/stream-video-flutter.git
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      path: webrtc/stream_webrtc_interface
 
 dev_dependencies:
   flutter_test:

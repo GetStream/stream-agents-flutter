@@ -10,7 +10,7 @@ import 'demo.dart';
 
 /// A spoken conversation powered by [VoiceController] and [VoiceView].
 ///
-/// Tapping talk starts a voice session and joins it over Stream Video. [VoiceView] drives
+/// Tapping talk starts a voice session and joins its call. [VoiceView] drives
 /// the visualizer, live closed captions, inline tool approval cards and the call's buttons.
 class DemoVoiceView extends StatefulWidget {
   const DemoVoiceView({super.key, required this.style, this.voice});
@@ -43,8 +43,13 @@ class _DemoVoiceViewState extends State<DemoVoiceView> {
   }
 
   // iOS asks by itself as the call joins.
-  Future<bool> _requestMicrophone() async =>
-      !Platform.isAndroid || await Permission.microphone.request().isGranted;
+  Future<bool> _requestMicrophone() async {
+    if (!Platform.isAndroid) return true;
+    if (!await Permission.microphone.request().isGranted) return false;
+    // A call without its notification works all the same.
+    await Permission.notification.request();
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) => VoiceView(

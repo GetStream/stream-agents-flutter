@@ -141,7 +141,9 @@ class VoiceView extends StatefulWidget {
   )?
   approvalBuilder;
 
-  /// Optional replacement for the default error text when [VoiceSnapshot.failure] is non-null.
+  /// Optional replacement for the default error texts, shown when [VoiceSnapshot.failure] or
+  /// [VoiceSnapshot.cameraFailure] is non-null. `retry` starts the call again for the first, and
+  /// turns the camera on again for the second.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
