@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -8,11 +10,11 @@ import 'agent_chat.dart';
 import 'assistant.dart';
 import 'brand_theme.dart';
 import 'smooth_size.dart';
-import 'voice_screen.dart';
+import 'voice_mode.dart';
 
 /// One conversation: the messages, the composer floating over them, and the way into voice mode.
 ///
-/// Backed by [AgentChat], whose `controller.voice` carries the conversation into [VoiceScreen].
+/// Backed by [AgentChat], and by the [VoiceMode] that carries the conversation onto a call.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.sessionId, required this.onStarted, this.agents});
 
@@ -91,23 +93,17 @@ class _ChatScreenState extends State<ChatScreen> {
     onSessionStarted: widget.sessionId == null ? widget.onStarted : null,
   );
 
+  late final _voiceMode = VoiceMode(_chat);
+
   @override
   void dispose() {
+    _voiceMode.dispose();
     _chat.dispose();
     _composer.dispose();
     super.dispose();
   }
 
-  /// Switches to voice mode on this conversation, using the session's attached [VoiceController].
-  Future<void> _talk() async {
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (context) => VoiceScreen(chat: _chat),
-      ),
-    );
-  }
+  void _openCall() => unawaited(_voiceMode.openScreen(context));
 
   @override
   Widget build(BuildContext context) => NotificationListener<ScrollUpdateNotification>(
@@ -126,8 +122,19 @@ class _ChatScreenState extends State<ChatScreen> {
           controller: _chat.controller,
           ui: _chat.ui,
           suggestionCards: _starters,
+          topBarBuilder: (_, _) => ListenableBuilder(
+            listenable: _voiceMode,
+            builder: (_, _) => VoiceCallBar(
+              voice: _voiceMode.voice,
+              isVisible: !_voiceMode.isScreenOpen,
+              onOpenCall: _openCall,
+              // Clear of the line under the app bar.
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            ),
+          ),
           headerBuilder: (_, _) => _ToolFailure(_chat.toolFailure),
-          composerTrailingBuilder: (_, _) => _VoiceButton(onPressed: _talk),
+          composerTrailingBuilder: (_, _) =>
+              _VoiceButton(voice: _voiceMode.voice, onPressed: _openCall),
           assistantMessageBuilder: _easeIntoUI,
         ),
       ),
@@ -147,10 +154,11 @@ class _ChatScreenState extends State<ChatScreen> {
 }
 
 /// The button into voice, in the send button's place while there is nothing to send, and in its
-/// size and colors so the two swap without a jump.
+/// size and colors so the two swap without a jump. It does nothing while a call is on.
 class _VoiceButton extends StatelessWidget {
-  const _VoiceButton({required this.onPressed});
+  const _VoiceButton({required this.voice, required this.onPressed});
 
+  final VoiceController voice;
   final VoidCallback onPressed;
 
   @override
@@ -158,20 +166,30 @@ class _VoiceButton extends StatelessWidget {
     final colors = context.streamColorScheme;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(0, 6, 6, 6),
-      child: Tooltip(
-        message: 'Talk to Juno',
-        child: Material(
-          color: colors.accentPrimary,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: SizedBox.square(
-              dimension: 36,
-              child: Icon(Icons.graphic_eq, size: 20, color: colors.textOnAccent),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([voice.isStarting, voice.isJoined]),
+        builder: (context, _) {
+          final isOnCall = voice.isStarting.value || voice.isJoined.value;
+          return Tooltip(
+            message: 'Talk to Juno',
+            child: Material(
+              color: isOnCall ? colors.backgroundDisabled : colors.accentPrimary,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: isOnCall ? null : onPressed,
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: Icon(
+                    Icons.graphic_eq,
+                    size: 20,
+                    color: isOnCall ? colors.textDisabled : colors.textOnAccent,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

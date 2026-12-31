@@ -32,12 +32,10 @@ class VoiceVisualizationTheme extends InheritedTheme {
   /// defaults when they are unset or empty. Colors past the fifth are left out.
   static List<Color> paletteOf(BuildContext context, {bool listening = false}) {
     final theme = of(context);
-    final colors = context.streamColorScheme;
-    return switch (listening ? theme.listeningColors : theme.colors) {
-      final palette? when palette.isNotEmpty => palette.take(kVoiceMaxColors).toList(),
-      _ when listening => [colors.accentError, colors.accentWarning],
-      _ => [colors.accentPrimary],
-    };
+    for (final palette in [if (listening) theme.listeningColors, theme.colors]) {
+      if (palette != null && palette.isNotEmpty) return palette.take(kVoiceMaxColors).toList();
+    }
+    return [context.streamColorScheme.accentPrimary];
   }
 
   @override
@@ -66,8 +64,7 @@ class VoiceVisualizationThemeData with _$VoiceVisualizationThemeData {
 
   /// One to five colors [VoiceIndicator] and [VoiceView] take while the agent listens
   /// ([VoiceAgentState.listening]); a bare [VoiceGlow] or [VoiceWave] always takes [colors].
-  /// Defaults to `[accentError, accentWarning]`; an empty list does too. Colors past the fifth
-  /// are ignored.
+  /// Defaults to [colors]; an empty list does too. Colors past the fifth are ignored.
   final List<Color>? listeningColors;
 
   /// Linearly interpolates between two voice visualization themes, color by color when both
