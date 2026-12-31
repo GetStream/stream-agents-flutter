@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:meta/meta.dart';
+import 'package:stream_core/stream_core.dart';
 
 import 'agent_event.dart';
 import 'equality.dart';
@@ -256,7 +257,7 @@ final class AgentTool {
     this.executor,
     this.approval,
     this.timeout,
-  }) : parameters = parameters == null ? null : ToolParam.toSchema(parameters),
+  }) : parameters = parameters?.let(ToolParam.toSchema),
        run = ((arguments) =>
            Future.sync(() async => ToolOutput(text: await run(ToolArguments(arguments)))));
 
@@ -277,7 +278,7 @@ final class AgentTool {
     this.executor,
     this.approval,
     this.timeout,
-  }) : parameters = parameters == null ? null : ToolParam.toSchema(parameters),
+  }) : parameters = parameters?.let(ToolParam.toSchema),
        run = ((arguments) => Future.sync(() => run(ToolArguments(arguments))));
 
   /// What the model calls it. Must be unique within a session.

@@ -49,12 +49,12 @@ final class PiccoloVoiceCall implements VoiceCallJoining {
 
   /// The agent and this device, each speaking as the audio played and sent says, once joined.
   @override
-  LiveValue<List<VoiceParticipant>> get participants => _participants;
+  StateEmitter<List<VoiceParticipant>> get participants => _participants;
 
   final CallHost _host;
   final PiccoloConnector _connector;
   late final _coordinator = CallCoordinator(_host, isOver: () => _over);
-  final _participants = LiveValueController<List<VoiceParticipant>>(const []);
+  final _participants = MutableStateEmitter<List<VoiceParticipant>>(const []);
 
   /// The same for every join of this call, so Stream counts one device however often it rejoins.
   final _unifiedSessionId = randomUuid();
@@ -245,7 +245,7 @@ final class PiccoloVoiceCall implements VoiceCallJoining {
     link?.stopListening();
     unawaited(_levels?.cancel());
     _levels = null;
-    _participants.close();
+    unawaited(_participants.close());
     try {
       await Future.wait([?link?.leave(), ?connecting?.leave(), ..._dropping]);
     } finally {
@@ -339,7 +339,7 @@ final class PiccoloVoiceCall implements VoiceCallJoining {
   }
 
   /// Says who is on the call, each speaking at their level, or silent when it is null.
-  void _tellParticipants({double? agent, double? user}) => _participants.value = [
+  void _tellParticipants({double? agent, double? user}) => _participants.tryEmit([
     VoiceParticipant(
       isLocal: false,
       isAudioEnabled: true,
@@ -352,7 +352,7 @@ final class PiccoloVoiceCall implements VoiceCallJoining {
       isSpeaking: user != null,
       audioLevel: user ?? 0,
     ),
-  ];
+  ]);
 
   // Rejoining and ending.
 

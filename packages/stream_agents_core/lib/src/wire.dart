@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:stream_core/stream_core.dart';
 
 import 'backend.dart';
 import 'errors.dart';
@@ -48,7 +48,7 @@ final class HttpWire implements Wire {
     Object? body,
   }) async {
     final anonymously = operation == 'createGuestUser' && backend.anonymous;
-    final encoded = body == null ? null : jsonEncode(body);
+    final encoded = body?.let(jsonEncode);
     // Read before the first try, which takes its token for this same user before it
     // awaits anything: a refusal is sent again only while they are still the one set.
     final sentFor = backend.user?.id;

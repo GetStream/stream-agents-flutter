@@ -6,7 +6,8 @@ import 'dart:typed_data';
 import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:stream_agents_core/internal.dart';
-import 'package:stream_agents_core/src/agent_session.dart' show Reconnection, routerHangsUpTimeout;
+import 'package:stream_agents_core/src/agent_session.dart'
+    show CameraPicture, Reconnection, routerHangsUpTimeout;
 import 'package:stream_agents_core/src/generated/api.dart' as api;
 import 'package:stream_agents_core/src/recovery.dart' show handoverWindow;
 import 'package:stream_agents_core/src/socket.dart' show shortestHealthcheckInterval;
@@ -503,7 +504,7 @@ void main() {
             final chat = await agents.chat();
             final socket = await router.socket();
             final states = <ConversationState>[];
-            final stateSub = chat.conversation.stream.listen((c) => states.add(c.state));
+            final stateSub = chat.conversation.listen((c) => states.add(c.state));
             final firstReader = chat.events().map((e) => e.type).take(2).toList();
             final secondReader = chat.events().map((e) => e.type).take(2).toList();
 
@@ -3167,10 +3168,50 @@ void main() {
       );
     });
 
+    test('a paused listener gets every change it missed when it resumes', () async {
+      await _withRouter((router, agents) async {
+        final chat = await agents.chat();
+        final socket = await router.socket();
+        final states = <ConversationState>[];
+        final subscription = chat.conversation.listen((c) => states.add(c.state));
+        await pumpEventQueue();
+        states.clear();
+
+        subscription.pause();
+        socket
+          ..send('{"type":"responding","turn_id":"t1"}')
+          ..send('{"type":"responded","turn_id":"t1","text":"Hello"}');
+        await until(() => chat.conversation.value.turns.lastOrNull?.text == 'Hello');
+        expect(states, isEmpty);
+
+        subscription.resume();
+        await pumpEventQueue();
+        expect(states, [isA<Responding>(), isA<Idle>()]);
+        await subscription.cancel();
+        await chat.close();
+      });
+    });
+
     group('isOnCall', () {
       const starting = 'POST /v1/agents/sessions/s1/voice';
       const off = '{"type":"joined","at":"2026-12-04T10:00:00Z","on_call":false}';
       final onCall = {...sessionJson(callId: 'agent:s1'), 'mode': 'voice'};
+
+      test('starting voice on a stopped session leaves its conversation ended', () async {
+        await _withRouter((router, agents) async {
+          router.answer(starting, Answer(200, onCall));
+          final chat = await agents.chat();
+          final states = chat.conversation.map((c) => c.state).toList();
+          await chat.detach();
+          expect((await states).last, ConversationState.ended);
+
+          final session = await chat.startVoice();
+
+          expect(session.callId, 'agent:s1');
+          expect(chat.isOnCall, isFalse);
+          expect((await chat.conversation.toList()).single.state, ConversationState.ended);
+        });
+      });
 
       test('follows voice requests, voice stopped elsewhere and a lossy resume', () async {
         await _withRouter((router, agents) async {
@@ -3628,10 +3669,7 @@ void main() {
 
           final snapshots = <List<TurnMessage>>[];
           final done = Completer<void>();
-          final sub = liveSession.turnMessagesLive.stream.listen(
-            snapshots.add,
-            onDone: done.complete,
-          );
+          final sub = liveSession.turnMessagesLive.listen(snapshots.add, onDone: done.complete);
           await pumpEventQueue();
           expect(snapshots.last, isEmpty);
 

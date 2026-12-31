@@ -278,6 +278,7 @@ List<String> _checkCore(Uri root) {
     'dart:typed_data',
     'package:http/',
     'package:meta/',
+    'package:stream_core/',
     'package:web_socket/',
   ];
   const forbiddenInTests = [

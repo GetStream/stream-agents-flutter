@@ -94,7 +94,7 @@ final class VoiceSession {
 
   /// How [session] came, which says what [leave] does to it.
   final _Holding _holding;
-  final _call = LiveValueController<VoiceCallJoining?>(null);
+  final _call = MutableStateEmitter<VoiceCallJoining?>(null);
 
   /// The user's calls, which [call] is one of.
   VoiceCalls? _joinedOn;
@@ -104,20 +104,20 @@ final class VoiceSession {
 
   /// The call that was left, once it was.
   VoiceCallJoining? _leftCall;
-  final _isMuted = LiveValueController(false);
+  final _isMuted = MutableStateEmitter(false);
 
   /// This device's camera, beside the call rather than on it. On only while the call is joined.
   late final _camera = CallCamera()..onEnded = _cameraEnded;
-  final _isCameraEnabled = LiveValueController(false);
-  final _cameraFacing = LiveValueController(CameraFacing.back);
-  final _cameraFailure = LiveValueController<AgentsException?>(null);
-  LiveValueController<AgentsException?> _failure = LiveValueController(null);
+  final _isCameraEnabled = MutableStateEmitter(false);
+  final _cameraFacing = MutableStateEmitter(CameraFacing.back);
+  final _cameraFailure = MutableStateEmitter<AgentsException?>(null);
+  MutableStateEmitter<AgentsException?> _failure = MutableStateEmitter(null);
 
   /// Whether the call is being joined, is joined or was left, which says what a join, a leave
   /// and a change arriving at each other's awaits may do.
   var _phase = const CallPhase();
 
-  /// Whether all controllers and subscriptions have been closed (via [CallStep.ended] or [dispose]).
+  /// Whether every emitter and subscription has been closed (via [CallStep.ended] or [dispose]).
   var _closed = false;
 
   /// Follows [session] while the call is joined, to hang up when it ends.
@@ -127,20 +127,20 @@ final class VoiceSession {
   ConfigurationException? _hungUp;
 
   /// The call this device is on, once it has joined, or null.
-  LiveValue<VoiceCallSession?> get call => _call;
+  StateEmitter<VoiceCallSession?> get call => _call;
 
   /// Whether this device's microphone is off.
-  LiveValue<bool> get isMuted => _isMuted;
+  StateEmitter<bool> get isMuted => _isMuted;
 
   /// Whether this device's camera is on.
-  LiveValue<bool> get isCameraEnabled => _isCameraEnabled;
+  StateEmitter<bool> get isCameraEnabled => _isCameraEnabled;
 
   /// What the camera shows, null while it is not on.
   @internal
   ValueListenable<CameraPreview?> get cameraPreview => _camera.preview;
 
   /// Which camera lens this device is configured to use.
-  LiveValue<CameraFacing> get cameraFacing => _cameraFacing;
+  StateEmitter<CameraFacing> get cameraFacing => _cameraFacing;
 
   /// Why the camera could not be turned on, or went off by itself, or null.
   ///
@@ -148,7 +148,7 @@ final class VoiceSession {
   /// has no `NSCameraUsageDescription`. Off Android and iOS it is a [ConfigurationException]. The
   /// call goes on either way. Null again once the camera is next turned on or off, or the call is
   /// left.
-  LiveValue<AgentsException?> get cameraFailure => _cameraFailure;
+  StateEmitter<AgentsException?> get cameraFailure => _cameraFailure;
 
   /// Why the last join, mute or speaker change failed, or why the session stopped under the joined
   /// call, or null. The camera's failures are [cameraFailure].
@@ -165,7 +165,7 @@ final class VoiceSession {
   /// holding it.
   ///
   /// A call that could not be joined again leaves [session] as it is: [leave] or [end] lets go of it.
-  LiveValue<AgentsException?> get failure => _failure;
+  StateEmitter<AgentsException?> get failure => _failure;
 
   /// What the agent is doing on the call, for Stream Chat's `VoiceGlow` or
   /// `VoiceWave`.
@@ -174,12 +174,12 @@ final class VoiceSession {
   /// speakers say, and between turns thinking while the session works on a reply. Speaking comes
   /// from the call, since a reply is written before it is spoken. Idle once this device has left
   /// the call, a join failed, or the session's socket stopped for good.
-  LiveValue<VoiceAgentState> get agentState {
+  StateEmitter<VoiceAgentState> get agentState {
     final existing = _agentState;
     if (existing != null) return existing;
-    final created = _agentState = LiveValueController(_agentNow());
+    final created = _agentState = MutableStateEmitter(_agentNow());
     if (_closed || _phase.step == CallStep.ended) {
-      created.close();
+      unawaited(created.close());
     } else {
       _ensureFollowing();
     }
@@ -196,12 +196,12 @@ final class VoiceSession {
   /// Lazily initialized on first read. Starts a lightweight periodic update timer only while a
   /// call is actively joined, and stops it immediately when the call leaves or [dispose] is
   /// called.
-  LiveValue<VoicePresence> get presence {
+  StateEmitter<VoicePresence> get presence {
     final existing = _presence;
     if (existing != null) return existing;
-    final created = _presence = LiveValueController(_presenceNow());
+    final created = _presence = MutableStateEmitter(_presenceNow());
     if (_closed || _phase.step == CallStep.ended) {
-      created.close();
+      unawaited(created.close());
     } else {
       _ensureFollowing();
       _syncMeter();
@@ -216,12 +216,12 @@ final class VoiceSession {
   /// Lazily initialized on first read. Starts a lightweight periodic update timer only while a
   /// call is actively joined, and stops it immediately when the call leaves or [dispose] is
   /// called.
-  LiveValue<VoiceCaption?> get caption {
+  StateEmitter<VoiceCaption?> get caption {
     final existing = _caption;
     if (existing != null) return existing;
-    final created = _caption = LiveValueController<VoiceCaption?>(null);
+    final created = _caption = MutableStateEmitter<VoiceCaption?>(null);
     if (_closed || _phase.step == CallStep.ended) {
-      created.close();
+      unawaited(created.close());
     } else {
       _ensureFollowing();
       _syncMeter();
@@ -230,9 +230,9 @@ final class VoiceSession {
     return created;
   }
 
-  LiveValueController<VoiceAgentState>? _agentState;
-  LiveValueController<VoicePresence>? _presence;
-  LiveValueController<VoiceCaption?>? _caption;
+  MutableStateEmitter<VoiceAgentState>? _agentState;
+  MutableStateEmitter<VoicePresence>? _presence;
+  MutableStateEmitter<VoiceCaption?>? _caption;
 
   /// What [agentState], [presence], and [caption] follow, from first read until ended or disposed.
   final _agentFollowing = <StreamSubscription<Object?>>[];
@@ -321,7 +321,7 @@ final class VoiceSession {
         ..isWanted = (() => session.isOnCall && session.failure.value == null)
         ..onRemoteMute = () {
           if (identical(_call.value, joined) || identical(_dialing, joined)) {
-            _isMuted.value = joined.isMuted;
+            _isMuted.tryEmit(joined.isMuted);
           }
         };
       joinedMuted = _isMuted.value;
@@ -333,10 +333,10 @@ final class VoiceSession {
         return;
       }
       _phase = on;
-      _cameraFacing.value = facing;
+      _cameraFacing.tryEmit(facing);
       _setFailure(null);
       joined.onEnded = (failure) => _callEnded(joined, failure);
-      _call.value = joined;
+      _call.tryEmit(joined);
       if (camera) {
         setCameraEnabled(true).ignore();
       }
@@ -375,7 +375,7 @@ final class VoiceSession {
         await _setMicrophone(published, muted: _isMuted.value);
       } on Exception catch (exception) {
         if (identical(_call.value, published)) {
-          _isMuted.value = published.isMuted;
+          _isMuted.tryEmit(published.isMuted);
           _setFailure(AgentsException.reporting(exception));
         }
       }
@@ -393,7 +393,7 @@ final class VoiceSession {
   Future<void> setMuted(bool muted) async {
     final call = _call.value;
     if (call == null) {
-      _isMuted.value = muted;
+      _isMuted.tryEmit(muted);
       return;
     }
     await _setMicrophone(call, muted: muted);
@@ -417,7 +417,7 @@ final class VoiceSession {
     }
     if (!enabled) {
       _cameraOff();
-      _cameraFacing.value = facing ?? _cameraFacing.value;
+      _cameraFacing.tryEmit(facing ?? _cameraFacing.value);
       return;
     }
     final wanted = facing ?? _startingCamera?.$1 ?? _cameraFacing.value;
@@ -427,7 +427,7 @@ final class VoiceSession {
     if (_startingCamera == null && _isCameraEnabled.value && wanted == _cameraFacing.value) {
       return;
     }
-    _cameraFailure.value = null;
+    _cameraFailure.tryEmit(null);
     late final (CameraFacing, Future<void>) starting;
     starting = _startingCamera = (
       wanted,
@@ -449,9 +449,9 @@ final class VoiceSession {
       if (got == null || !identical(_call.value, call)) {
         return;
       }
-      _cameraFacing.value = got;
+      _cameraFacing.tryEmit(got);
       session.camera = _camera.look;
-      _isCameraEnabled.value = true;
+      _isCameraEnabled.tryEmit(true);
     } on AgentsException catch (failure) {
       if (identical(_call.value, call)) {
         _cameraEnded(failure);
@@ -463,14 +463,14 @@ final class VoiceSession {
     _startingCamera = null;
     _camera.stop();
     session.camera = null;
-    _isCameraEnabled.value = false;
-    _cameraFailure.value = null;
+    _isCameraEnabled.tryEmit(false);
+    _cameraFailure.tryEmit(null);
   }
 
   /// The camera went off by itself, or could not be turned on.
   void _cameraEnded(AgentsException? failure) {
     _cameraOff();
-    _cameraFailure.value = failure;
+    _cameraFailure.tryEmit(failure);
   }
 
   /// Switches between the front and back camera lenses.
@@ -491,7 +491,7 @@ final class VoiceSession {
     if (_isCameraEnabled.value || _startingCamera != null) {
       await setCameraEnabled(true, facing: facing);
     } else {
-      _cameraFacing.value = facing;
+      _cameraFacing.tryEmit(facing);
     }
   }
 
@@ -522,11 +522,12 @@ final class VoiceSession {
   /// Hangs up: leaves the call and ends the agent session, however it came.
   Future<void> end() => _leave(_Holding.owned);
 
-  /// Releases this voice session's subscriptions, timers and live values, and leaves the call if it
+  /// Releases this voice session's subscriptions, timers and emitters, and leaves the call if it
   /// is on one, without closing or detaching [session] as [leave] and [end] do.
   ///
-  /// Idempotent. Call when discarding a [VoiceSession] after a failed [join] or without leaving
-  /// so no subscriptions linger on [session].
+  /// Neither leaves the call nor ends [session]. Idempotent. Call when discarding a
+  /// [VoiceSession] after a failed [join] or without leaving so no subscriptions linger on
+  /// [session].
   void dispose() {
     if (_closed) {
       return;
@@ -540,7 +541,7 @@ final class VoiceSession {
       _joinedOn?.forget(call);
       call.leave().ignore();
     }
-    _call.value = null;
+    _call.tryEmit(null);
     _finishEnded();
   }
 
@@ -595,10 +596,10 @@ final class VoiceSession {
       return;
     }
     _agentFollowing
-      ..add(_call.stream.listen((_) => _stateChanged()))
-      ..add(_failure.stream.listen((_) => _stateChanged()))
-      ..add(session.conversation.stream.listen((_) => _stateChanged()))
-      ..add(session.failure.stream.listen((_) => _stateChanged()));
+      ..add(_call.listen((_) => _stateChanged()))
+      ..add(_failure.listen((_) => _stateChanged()))
+      ..add(session.conversation.listen((_) => _stateChanged()))
+      ..add(session.failure.listen((_) => _stateChanged()));
   }
 
   void _stateChanged() {
@@ -609,11 +610,11 @@ final class VoiceSession {
     if (!identical(call, _heard)) {
       unawaited(_speakers?.cancel());
       _heard = call;
-      _speakers = call?.participants.stream.listen((_) => _stateChanged());
+      _speakers = call?.participants.listen((_) => _stateChanged());
     }
     _syncMeter();
     if (_agentState case final state?) {
-      state.value = _agentNow();
+      state.tryEmit(_agentNow());
     }
     if (_presence != null || _caption != null) {
       _updateVoiceActivity();
@@ -685,7 +686,7 @@ final class VoiceSession {
 
       if (_caption case final caption?) {
         final tracker = _captionTracker ??= VoiceCaptionTracker(elapsed: () => _clock.elapsed);
-        caption.value = tracker.update(
+        final next = tracker.update(
           turn: turn,
           agentIsAudible: agentIsAudible,
           agentIsAnswering: switch (session.state) {
@@ -694,6 +695,7 @@ final class VoiceSession {
           },
           now: now,
         );
+        caption.tryEmit(next);
       }
     } else {
       _speaker = null;
@@ -701,12 +703,12 @@ final class VoiceSession {
       _phaseTracker = null;
       if (_caption case final caption?) {
         _captionTracker?.reset();
-        caption.value = null;
+        caption.tryEmit(null);
       }
     }
 
     if (_presence case final presence?) {
-      presence.value = _presenceNow();
+      presence.tryEmit(_presenceNow());
     }
   }
 
@@ -763,25 +765,25 @@ final class VoiceSession {
     _phaseTracker = null;
     _captionTracker?.reset();
     if (_agentState case final state?) {
-      state.value = _agentNow();
+      state.tryEmit(_agentNow());
     }
     if (_presence case final presence?) {
-      presence.value = _presenceNow();
+      presence.tryEmit(_presenceNow());
     }
     if (_caption case final caption?) {
-      caption.value = null;
+      caption.tryEmit(null);
     }
     _cancelSubscriptions();
     _closed = true;
-    _call.close();
-    _isMuted.close();
-    _isCameraEnabled.close();
-    _cameraFacing.close();
-    _cameraFailure.close();
-    _failure.close();
-    _agentState?.close();
-    _presence?.close();
-    _caption?.close();
+    unawaited(_call.close());
+    unawaited(_isMuted.close());
+    unawaited(_isCameraEnabled.close());
+    unawaited(_cameraFacing.close());
+    unawaited(_cameraFailure.close());
+    unawaited(_failure.close());
+    unawaited(_agentState?.close());
+    unawaited(_presence?.close());
+    unawaited(_caption?.close());
   }
 
   void _setFailure(AgentsException? next) {
@@ -789,10 +791,11 @@ final class VoiceSession {
       if (next == _failure.value) {
         return;
       }
-      _failure = LiveValueController<AgentsException?>(next)..close();
+      _failure = MutableStateEmitter<AgentsException?>(next);
+      unawaited(_failure.close());
       return;
     }
-    _failure.value = next;
+    _failure.tryEmit(next);
   }
 
   ConfigurationException _ended() =>
@@ -813,7 +816,7 @@ final class VoiceSession {
     if (call != null) {
       _cameraOff();
     }
-    _call.value = null;
+    _call.tryEmit(null);
     try {
       if (call != null) {
         _joinedOn?.forget(call);
@@ -846,7 +849,7 @@ final class VoiceSession {
       failed = failure;
     }
     if (identical(_call.value, call)) {
-      _isMuted.value = call.isMuted;
+      _isMuted.tryEmit(call.isMuted);
       if (failed != null) {
         _setFailure(failed);
       }

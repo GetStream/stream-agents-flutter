@@ -306,9 +306,9 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
   void _follow(AgentSession session) {
     _stopFollowing();
     _following
-      ..add(session.isConnected.stream.listen((_) => _show()))
+      ..add(session.isConnected.listen((_) => _show()))
       ..add(
-        session.failure.stream.listen((failure) {
+        session.failure.listen((failure) {
           _sessionFailure = failure;
           // Always notifies, as apps read the failure from the session itself.
           _state.batch(() {
@@ -318,7 +318,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         }),
       )
       ..add(
-        session.conversation.stream.listen((conversation) {
+        session.conversation.listen((conversation) {
           _showToolCalls(session, conversation, session.approvals.value);
           _show();
         }),
@@ -326,7 +326,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       ..add(session.on(AgentEventKind.error, _onAgentError))
       ..add(session.on(AgentEventKind.responding, (_) => _turn = _turn.responding()))
       ..add(
-        session.approvals.stream.listen((approvals) {
+        session.approvals.listen((approvals) {
           _showApprovals(approvals);
           _showToolCalls(session, session.conversation.value, approvals);
         }),
