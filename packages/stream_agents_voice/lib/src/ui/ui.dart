@@ -3,10 +3,13 @@
 library;
 
 export 'voice_builder.dart';
+export 'voice_call_bar.dart';
 export 'voice_camera_preview.dart';
 export 'voice_captions.dart';
 export 'voice_captions_theme.dart';
+export 'voice_controls.dart';
 export 'voice_controls_theme.dart';
+export 'voice_indicator.dart';
 export 'voice_theme.dart';
 export 'voice_tool_approval_card.dart';
 export 'voice_tool_calls.dart';

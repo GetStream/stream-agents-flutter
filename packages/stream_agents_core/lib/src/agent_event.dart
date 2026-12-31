@@ -160,6 +160,10 @@ extension type const AgentEventKind(String _) implements String {
   /// A connector tool requires additional OAuth scopes before running.
   static const connectorScopeRequired = AgentEventKind('connector_scope_required');
 
+  /// The outcome of a sign-in that needed a confirmation from the app: `authorization_id`,
+  /// `connection_id` and `status`.
+  static const consentConfirmed = AgentEventKind('consent_confirmed');
+
   /// A command the router took, with its receipt.
   static const commandAccepted = AgentEventKind('command_accepted');
 

@@ -26,7 +26,10 @@ void main() {
               OfflineBanner(onRetry: () => bannerRetries++),
               Expanded(
                 child: SessionErrorState(
-                  error: const TransportException('SocketException: failed host lookup'),
+                  failed: const SessionConnectionFailed(
+                    message: 'failed host lookup',
+                    isOffline: true,
+                  ),
                   onRetry: () => viewRetries++,
                 ),
               ),
@@ -49,7 +52,10 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: SessionErrorState(
-            error: const RouterException(503, 'service unavailable'),
+            failed: const SessionConnectionFailed(
+              message: 'service unavailable',
+              cause: RouterException(503, 'service unavailable'),
+            ),
             onRetry: () => viewRetries++,
           ),
         ),
@@ -61,6 +67,118 @@ void main() {
     expect(find.byIcon(StreamIconData.exclamationCircle), findsOneWidget);
     await tester.tap(find.text('Retry'));
     expect(viewRetries, 2);
+  });
+
+  testWidgets('a tool call that waits for the person says so, over what it says of itself, and '
+      'counts down to the limit the app set', (tester) async {
+    final start = DateTime(2026, 1, 1, 12);
+    var now = start;
+    Future<void> pump(AIToolCallPart call) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ToolCallsPanel(toolCalls: [call], clock: () => now),
+        ),
+      ),
+    );
+    final location = AIToolCallPart(
+      id: '1',
+      name: 'get_location',
+      status: AIToolCallStatus.awaitingApproval,
+      summary: 'Checking where you are',
+      startedAt: start,
+    );
+
+    await pump(location);
+    expect(find.text('Waiting for approval'), findsOneWidget);
+    expect(find.text('Checking where you are'), findsNothing);
+
+    // Rounded up, so that the last second shows as one, and gone once none are left.
+    now = start.add(const Duration(milliseconds: 4200));
+    await pump(location.copyWith(timeout: const Duration(seconds: 30)));
+    expect(find.text('Waiting for approval · 26s left'), findsOneWidget);
+    now = start.add(const Duration(milliseconds: 29900));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Waiting for approval · 1s left'), findsOneWidget);
+    now = start.add(const Duration(seconds: 30));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Waiting for approval'), findsOneWidget);
+
+    // No countdown without a limit the router can be sent.
+    now = start;
+    for (final timeout in [Duration.zero, const Duration(days: 30)]) {
+      await pump(location.copyWith(timeout: timeout));
+      expect(find.text('Waiting for approval'), findsOneWidget, reason: '$timeout');
+    }
+    final long = location.copyWith(timeout: const Duration(days: 30)).deadline;
+    expect(long?.date, start.add(const Duration(days: 30)));
+
+    final signIn = AIToolCallPart(
+      id: '2',
+      name: 'github_auth',
+      status: AIToolCallStatus.awaitingAuthorization,
+      startedAt: start,
+      timeout: const Duration(seconds: 30),
+    );
+    await pump(signIn);
+    expect(find.text('Waiting for you to sign in · 30s left'), findsOneWidget);
+    await pump(signIn.copyWith(summary: 'GitHub needs you'));
+    expect(find.text('GitHub needs you · 30s left'), findsOneWidget);
+
+    final running = location.copyWith(
+      status: AIToolCallStatus.running,
+      timeout: const Duration(seconds: 30),
+    );
+    expect(running.deadline, isNull);
+    await pump(running);
+    expect(find.text('Checking where you are'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a tool call shows no time while it waits for the person', (tester) async {
+    final startedAt = DateTime(2026, 1, 1, 12);
+    for (final (status, time) in [
+      (AIToolCallStatus.running, findsNWidgets(2)),
+      (AIToolCallStatus.awaitingApproval, findsNothing),
+      (AIToolCallStatus.awaitingAuthorization, findsNothing),
+      (AIToolCallStatus.completed, findsNWidgets(2)),
+    ]) {
+      final call = AIToolCallPart(
+        id: '1',
+        name: 'add_reminder',
+        status: status,
+        startedAt: startedAt,
+        durationMs: 3000,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                ToolCallsPanel(toolCalls: [call], clock: () => startedAt),
+                AIToolCallView(call: call),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Add reminder'), findsNWidgets(2));
+      expect(find.text('3.0s'), time, reason: '$status');
+    }
+  });
+
+  testWidgets('SessionErrorState shows the message of a failure without a cause', (tester) async {
+    const failure = SessionConnectionFailed(message: 'The agent is not available.');
+
+    for (final view in [
+      SessionErrorState(failed: failure, onRetry: () {}),
+      // ignore: deprecated_member_use_from_same_package, still supported.
+      SessionErrorState(error: failure, onRetry: () {}),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: view)));
+
+      expect(find.text("Couldn't connect"), findsOneWidget);
+      expect(find.text('The agent is not available.'), findsOneWidget);
+    }
   });
 
   testWidgets('ToolCallsPanel renders statuses, ticks while running, and respects ShowToolCalls', (
@@ -188,7 +306,7 @@ void main() {
 
       // MessageComposer supports chatOptions, onPickAttachments, dictation, and attachment chips.
       final composer = MessageComposerController(
-        chatOptions: const [ChatOption(id: 'think', text: 'Think harder')],
+        chatOptions: const [ChatOption(id: 'think', title: 'Think harder')],
       );
       final session = AgentSessionController.preview(
         composer: composer,

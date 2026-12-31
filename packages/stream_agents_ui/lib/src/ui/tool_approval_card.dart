@@ -117,11 +117,7 @@ class ToolApprovalCard extends StatelessWidget {
     final defaults = ToolApprovalDefaults(context);
 
     final translations = AITranslations.of(context);
-    final title = (data.title != null && data.title!.trim().isNotEmpty)
-        ? data.title!.trim()
-        : (name != null && name.isNotEmpty)
-        ? name
-        : translations.approveAction;
+    final title = defaults.titleFor(data.title, toolName: name);
     final allowLabel = (data.allowTitle != null && data.allowTitle!.trim().isNotEmpty)
         ? data.allowTitle!.trim()
         : translations.allow;
@@ -139,8 +135,14 @@ class ToolApprovalCard extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      child: DecoratedBox(
-        decoration: defaults.decorationFor(theme),
+      child: Material(
+        color: theme.backgroundColor ?? defaults.backgroundColor,
+        elevation: theme.elevation ?? defaults.elevation,
+        shadowColor: theme.shadowColor ?? defaults.shadowColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(context.streamRadius.lg),
+          side: BorderSide(color: theme.borderColor ?? defaults.borderColor),
+        ),
         child: Padding(
           padding: EdgeInsets.all(context.streamSpacing.sm),
           child: Column(
@@ -232,7 +234,7 @@ class ToolApprovalCard extends StatelessWidget {
 }
 
 /// Defaults of the cards that ask to allow a tool call or to sign in, shared by
-/// [ToolApprovalCard] and `ToolAuthorizationCard`.
+/// [ToolApprovalCard], `ToolAuthorizationCard` and the voice call's `VoiceToolApprovalCard`.
 @internal
 class ToolApprovalDefaults extends ToolApprovalThemeData {
   ToolApprovalDefaults(this._context)
@@ -243,13 +245,19 @@ class ToolApprovalDefaults extends ToolApprovalThemeData {
   final StreamColorScheme _colors;
   final StreamTextTheme _textTheme;
 
-  /// The raised card, with the [theme]'s fill and edge.
-  BoxDecoration decorationFor(ToolApprovalThemeData theme) => BoxDecoration(
-    color: theme.backgroundColor ?? backgroundColor,
-    borderRadius: BorderRadius.all(_context.streamRadius.lg),
-    border: Border.all(color: theme.borderColor ?? borderColor),
-    boxShadow: _context.streamBoxShadow.elevation1,
-  );
+  @override
+  double get elevation => _context.streamElevation.level1;
+
+  @override
+  Color get shadowColor => _colors.shadowColor;
+
+  /// The question: [title], or else [toolName], or else [AITranslations.approveAction].
+  String titleFor(String? title, {String? toolName}) =>
+      [
+        title?.trim(),
+        toolName?.trim(),
+      ].firstWhere((text) => text != null && text.isNotEmpty, orElse: () => null) ??
+      AITranslations.of(_context).approveAction;
 
   /// The label on the accent: `textOnAccent` on the default one, black or white on an app's own.
   Color labelColorOnAccent(ToolApprovalThemeData theme) => switch (theme.accentColor) {

@@ -35,6 +35,8 @@ mixin _$ToolCallThemeData {
       accentColor: Color.lerp(a.accentColor, b.accentColor, t),
       successColor: Color.lerp(a.successColor, b.successColor, t),
       failureColor: Color.lerp(a.failureColor, b.failureColor, t),
+      elevation: lerpDouble$(a.elevation, b.elevation, t),
+      shadowColor: Color.lerp(a.shadowColor, b.shadowColor, t),
     );
   }
 
@@ -44,6 +46,8 @@ mixin _$ToolCallThemeData {
     Color? accentColor,
     Color? successColor,
     Color? failureColor,
+    double? elevation,
+    Color? shadowColor,
   }) {
     final _this = (this as ToolCallThemeData);
 
@@ -53,6 +57,8 @@ mixin _$ToolCallThemeData {
       accentColor: accentColor ?? _this.accentColor,
       successColor: successColor ?? _this.successColor,
       failureColor: failureColor ?? _this.failureColor,
+      elevation: elevation ?? _this.elevation,
+      shadowColor: shadowColor ?? _this.shadowColor,
     );
   }
 
@@ -74,6 +80,8 @@ mixin _$ToolCallThemeData {
       accentColor: other.accentColor,
       successColor: other.successColor,
       failureColor: other.failureColor,
+      elevation: other.elevation,
+      shadowColor: other.shadowColor,
     );
   }
 
@@ -94,7 +102,9 @@ mixin _$ToolCallThemeData {
         _other.detailStyle == _this.detailStyle &&
         _other.accentColor == _this.accentColor &&
         _other.successColor == _this.successColor &&
-        _other.failureColor == _this.failureColor;
+        _other.failureColor == _this.failureColor &&
+        _other.elevation == _this.elevation &&
+        _other.shadowColor == _this.shadowColor;
   }
 
   @override
@@ -108,6 +118,8 @@ mixin _$ToolCallThemeData {
       _this.accentColor,
       _this.successColor,
       _this.failureColor,
+      _this.elevation,
+      _this.shadowColor,
     );
   }
 }

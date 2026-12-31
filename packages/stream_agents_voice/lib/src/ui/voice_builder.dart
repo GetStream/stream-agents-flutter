@@ -23,6 +23,7 @@ final class VoiceSnapshot {
     required this.failure,
     this.cameraFailure,
     this.toolCalls = const [],
+    this.callStartedAt,
   });
 
   /// Captures the current state of [controller].
@@ -41,9 +42,10 @@ final class VoiceSnapshot {
     failure: controller.failure.value,
     cameraFailure: controller.cameraFailure.value,
     toolCalls: controller.toolCalls.value,
+    callStartedAt: controller.callStartedAt.value,
   );
 
-  /// Combined voice presence (visualizer state, status label, speaker, active skills).
+  /// Combined voice presence (visualizer state, speaker, active skills).
   final VoicePresence presence;
 
   /// Live closed caption for the current spoken turn, or `null`.
@@ -86,13 +88,16 @@ final class VoiceSnapshot {
   /// The tool calls of the agent's answer on the call ([VoiceController.toolCalls]).
   final List<AIToolCallPart> toolCalls;
 
+  /// When this device joined the call, or `null` while it is on none.
+  final DateTime? callStartedAt;
+
   /// Convenience getter for [VoicePresence.agentState].
   VoiceAgentState get agentState => presence.agentState;
 
-  /// Active speaker and level, or `null` while nobody is speaking.
+  /// Active speaker and level, or `null` while there is none ([VoicePresence.speaker]).
   VoiceSpeaker? get speaker => presence.speaker;
 
-  /// Skills the agent is currently running, or empty when none are active.
+  /// Skills the agent is working on while it is thinking, or empty.
   List<String> get activeSkills => presence.activeSkills;
 
   /// Normalized audio level in `[0.0, 1.0]` derived from [presence].
@@ -122,7 +127,8 @@ final class VoiceSnapshot {
           other.approvalState == approvalState &&
           other.failure == failure &&
           other.cameraFailure == cameraFailure &&
-          listEquals(other.toolCalls, toolCalls);
+          listEquals(other.toolCalls, toolCalls) &&
+          other.callStartedAt == callStartedAt;
 
   @override
   int get hashCode => Object.hash(
@@ -140,6 +146,7 @@ final class VoiceSnapshot {
     failure,
     cameraFailure,
     Object.hashAll(toolCalls),
+    callStartedAt,
   );
 }
 

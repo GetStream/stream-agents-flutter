@@ -13,7 +13,7 @@ final class FakeVoiceEngine {
     final registered = VoiceCallBuilder.make;
     addTearDown(() => VoiceCallBuilder.make = registered);
     VoiceCallBuilder.make = ({required type, required id, required host}) {
-      final call = FakeVoiceCall(callType: type, callId: id);
+      final call = FakeVoiceCall(callType: type, callId: id, leaving: () => engine.leaving);
       engine.calls.add(call);
       return call;
     };
@@ -23,12 +23,18 @@ final class FakeVoiceEngine {
   /// Each call that was made, in order.
   final calls = <FakeVoiceCall>[];
 
+  /// What leaving a call waits for.
+  Future<void>? leaving;
+
   FakeVoiceCall get call => calls.last;
 }
 
 /// A call without audio: it does what it is told, and ends when the test says so.
 final class FakeVoiceCall implements VoiceCallJoining {
-  FakeVoiceCall({required this.callType, required this.callId});
+  FakeVoiceCall({required this.callType, required this.callId, Future<void>? Function()? leaving})
+    : _waitsFor = leaving;
+
+  final Future<void>? Function()? _waitsFor;
 
   @override
   final String callType;
@@ -91,12 +97,14 @@ final class FakeVoiceCall implements VoiceCallJoining {
   @override
   Future<void> setSpeakerEnabled(bool enabled) async {}
 
+  // A later leave waits for the first, as a call's does.
   @override
-  Future<void> leave() async {
-    if (hasLeft) {
-      return;
-    }
+  Future<void> leave() => _leaving ??= _leave();
+  Future<void>? _leaving;
+
+  Future<void> _leave() async {
     hasLeft = true;
+    await _waitsFor?.call();
     _participants.close();
   }
 

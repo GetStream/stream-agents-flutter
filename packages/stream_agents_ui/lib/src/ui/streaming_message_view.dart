@@ -142,6 +142,16 @@ class TypewriterController extends ValueNotifier<TypewriterValue> {
   }
 }
 
+/// Names the reply a [StreamingMessageView] shows, so that one built again on the same page, as
+/// when it scrolls back into a lazy list, doesn't type the reply out again.
+///
+/// Not a [PageStorageKey]: the code blocks in the reply would all save their scroll position under
+/// it, and share one.
+class StreamedReplyKey extends ValueKey<String> {
+  /// Creates a [StreamedReplyKey] for the reply with the message id [value].
+  const StreamedReplyKey(super.value);
+}
+
 /// Renders an AI message with smooth typewriter reveal while [expectMoreText] is `true`, and
 /// full markdown, code blocks, and LaTeX math via [AIMarkdownBody].
 ///
@@ -280,6 +290,17 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
     }
   }
 
+  // Notes on the page that a view of this reply was built, and returns whether one already was.
+  bool _noteBuilt() {
+    final key = widget.key;
+    if (key is! StreamedReplyKey) return false;
+    final page = PageStorage.maybeOf(context);
+    if (page == null) return false;
+    final builtBefore = page.readState(context, identifier: key) != null;
+    if (!builtBefore) page.writeState(context, true, identifier: key);
+    return builtBefore;
+  }
+
   bool get _reduceMotion => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
   @override
@@ -289,11 +310,12 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
     if (!_didInitDependencies) {
       _didInitDependencies = true;
       if (widget.expectMoreText) {
+        final builtBefore = _noteBuilt();
         if (reduceMotion) {
           _displayText = widget.text;
           _reportState(TypewriterState.idle);
         } else {
-          final ctrl = _ensureController(initialText: '');
+          final ctrl = _ensureController(initialText: builtBefore ? widget.text : '');
           ctrl.updateText(widget.text);
           _displayText = ctrl.value.text;
           _reportState(ctrl.value.state);
@@ -310,6 +332,7 @@ class _StreamingMessageViewState extends State<StreamingMessageView> {
   @override
   void didUpdateWidget(covariant StreamingMessageView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.expectMoreText && !oldWidget.expectMoreText) _noteBuilt();
     if (widget.text != oldWidget.text) {
       final typesOut = widget.expectMoreText || oldWidget.expectMoreText;
       if (_reduceMotion || !typesOut) {
