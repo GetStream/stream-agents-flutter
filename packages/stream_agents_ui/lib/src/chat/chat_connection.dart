@@ -189,7 +189,7 @@ final class ChatConnection {
   late final DeviceSignals _device;
 
   final _reconnection = _PausableReconnectionPolicy();
-  final _signals = StreamController<ChatSignal>.broadcast();
+  final _signals = MutableSharedEmitter<ChatSignal>();
   final _following = <StreamSubscription<Object?>>[];
 
   // The attempt everyone asking for the connection waits on, while one is under way.
@@ -231,7 +231,7 @@ final class ChatConnection {
 
   /// What the connection hears from here on: each socket that opens, every event, and Stream
   /// refusing the connection for good.
-  Stream<ChatSignal> get signals => _signals.stream;
+  SharedEmitter<ChatSignal> get signals => _signals;
 
   /// The id of the socket open now, or null while there is none.
   String? get connectionId => switch (_ws.connectionState.value) {
@@ -421,9 +421,7 @@ final class ChatConnection {
   }
 
   // Tells every channel the connection was refused for good, unless it was closed.
-  void _fail(StreamException failure) {
-    if (!_signals.isClosed) _signals.add(ChatFailed(failure));
-  }
+  void _fail(StreamException failure) => _signals.tryEmit(ChatFailed(failure));
 
   // The address of one attempt. The token is loaded here, before the socket opens, so its first
   // frame goes out as soon as it is open; this is also where a refused token is replaced.
@@ -461,7 +459,7 @@ final class ChatConnection {
   }
 
   void _onFrame(WsEvent frame) {
-    if (frame is ChatEvent && !_signals.isClosed) _signals.add(ChatEventSignal(frame));
+    if (frame is ChatEvent) _signals.tryEmit(ChatEventSignal(frame));
   }
 
   void _onState(WebSocketConnectionState state) {
@@ -481,9 +479,9 @@ final class ChatConnection {
       final id = healthCheck.connectionId;
       // Sent until a connection opens with them: Stream holds them from then on.
       _includeUserDetails = false;
-      if (id == null || id == _announced || _signals.isClosed) return;
+      if (id == null || id == _announced) return;
       _announced = id;
-      _signals.add(ChatConnected(id));
+      _signals.tryEmit(ChatConnected(id));
     }
   }
 

@@ -48,7 +48,7 @@ void main() {
       final session = await agents.chat();
       // Hears of the failure before the engine does, and sets the values that go in 1.0.0, so that
       // they aren't what tells.
-      final subscription = session.failure.stream.listen((failure) {
+      final subscription = session.failure.listen((failure) {
         if (failure == null) return;
         state
           ..update(isConnected: false, error: failure)

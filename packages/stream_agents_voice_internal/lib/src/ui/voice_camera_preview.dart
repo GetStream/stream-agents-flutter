@@ -200,7 +200,7 @@ class _CameraOfSessionState extends State<_CameraOfSession> {
   void _follow() {
     final isCameraEnabled = widget.session.isCameraEnabled;
     _isCameraEnabled = isCameraEnabled.value;
-    _changes = isCameraEnabled.stream.listen((next) {
+    _changes = isCameraEnabled.listen((next) {
       if (next != _isCameraEnabled) {
         setState(() => _isCameraEnabled = next);
       }
