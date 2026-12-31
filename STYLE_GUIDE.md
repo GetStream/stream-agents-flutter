@@ -473,6 +473,8 @@ third-party packages each area may import (`tool/check_boundaries.dart`):
 - `stream_agents_voice`: `state` may use `rtc`; `ui` may use both.
 - An area reaches another one only through its `<area>.dart`, never a file inside it.
 - A third-party package listed in the check may be imported only by its area.
+- Any package may use `stream_core`. Its types stay out of the public API, except those a package
+  exports on purpose, such as `StateEmitter`.
 
 In the two renderers, the check covers which area imports `a2ui_core`, `json_schema_builder`, and
 `fl_chart`, keeps `chart` apart from the rest of its package, and rejects imports from the `lib/src/`

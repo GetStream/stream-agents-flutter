@@ -4,8 +4,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
+import 'package:stream_core/stream_core.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
 import 'call_phase.dart';
