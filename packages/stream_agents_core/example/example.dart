@@ -20,7 +20,7 @@ Future<void> main() async {
     final session = await agents.agent('support').chat();
     await session.responses.create('What are your opening hours?');
 
-    await for (final conversation in session.conversation.stream) {
+    await for (final conversation in session.conversation) {
       final latest = conversation.turns.lastOrNull;
       if (latest != null && latest.speaker.isAgent && latest.isDone) {
         print(latest.text);
