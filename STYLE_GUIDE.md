@@ -217,7 +217,7 @@ truth**, and **don't replicate live state**.
 
 <!-- agents-only -->
 
-Concretely for this repo: `AgentSession` and its `LiveValue`s own the state of a session, and
+Concretely for this repo: `AgentSession` and its `StateEmitter`s own the state of a session, and
 the controllers publish it to Flutter. Widgets listen to a controller; they do not keep
 copies of what it says. Theme values flow one direction (theme data → widget `build`), and
 widgets don't cache them.
@@ -1128,9 +1128,10 @@ a theme value, stays one expression.
 In general we avoid exposing bare `Stream`s as state. They have a heavy API (synchronous or
 asynchronous, broadcast or single-client, pausable), and they don't say what the value is now.
 
-- **State with a current value, of a session**: `LiveValue<T>`, which has a `value` to read now and a
-  `stream` that starts with it, in `stream_agents_core` and in `VoiceSession`, which adds a call to one.
-  Only its owner holds the `LiveValueController`.
+- **State with a current value, of a session**: `StateEmitter<T>` from `stream_core`, a `Stream` that
+  starts with its current `value`, in `stream_agents_core` and in `VoiceSession`, which adds a call to
+  one. Only its owner holds the `MutableStateEmitter`, and writes to it with `tryEmit`, which does
+  nothing once it is closed.
 - **Events that have no current value**, such as a session's `AgentEvent`s: a `Stream`.
 - **Other state in the Flutter packages**: a `ChangeNotifier` controller, or a `ValueListenable`. Use
   them for widget-owned state too.

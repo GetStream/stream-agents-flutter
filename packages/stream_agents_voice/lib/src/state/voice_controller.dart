@@ -559,7 +559,7 @@ final class VoiceController extends ChangeNotifier {
   void _keepMicrophoneUntilLeft(VoiceSession voice) {
     if (!_leaving.add(voice)) return;
     // A voice session closes its values once its call is left.
-    voice.call.stream.listen(
+    voice.call.listen(
       null,
       onDone: () {
         _leaving.remove(voice);
@@ -705,29 +705,23 @@ final class VoiceController extends ChangeNotifier {
     _turnsBeforeVoice = {for (final turn in session.turns) turn.id};
 
     _subscriptions
-      ..add(voice.presence.stream.listen((next) => _batchUpdate(() => _set(_presence, next))))
-      ..add(voice.caption.stream.listen((next) => _batchUpdate(() => _set(_caption, next))))
-      ..add(voice.call.stream.listen(_onCallChanged))
-      ..add(voice.isMuted.stream.listen((next) => _batchUpdate(() => _set(_isMuted, next))))
+      ..add(voice.presence.listen((next) => _batchUpdate(() => _set(_presence, next))))
+      ..add(voice.caption.listen((next) => _batchUpdate(() => _set(_caption, next))))
+      ..add(voice.call.listen(_onCallChanged))
+      ..add(voice.isMuted.listen((next) => _batchUpdate(() => _set(_isMuted, next))))
       ..add(
-        voice.isCameraEnabled.stream.listen(
-          (next) => _batchUpdate(() => _set(_isCameraEnabled, next)),
-        ),
+        voice.isCameraEnabled.listen((next) => _batchUpdate(() => _set(_isCameraEnabled, next))),
       )
+      ..add(voice.cameraFacing.listen((next) => _batchUpdate(() => _set(_cameraFacing, next))))
+      ..add(voice.cameraFailure.listen((next) => _batchUpdate(() => _set(_cameraFailure, next))))
       ..add(
-        voice.cameraFacing.stream.listen((next) => _batchUpdate(() => _set(_cameraFacing, next))),
-      )
-      ..add(
-        voice.cameraFailure.stream.listen((next) => _batchUpdate(() => _set(_cameraFailure, next))),
-      )
-      ..add(
-        voice.failure.stream.listen((next) {
+        voice.failure.listen((next) {
           _voiceFailure = next;
           _batchUpdate(() => _set(_failure, _computeFailure()));
         }),
       )
-      ..add(session.conversation.stream.listen(_onConversationChanged))
-      ..add(session.approvals.stream.listen(_syncApprovals));
+      ..add(session.conversation.listen(_onConversationChanged))
+      ..add(session.approvals.listen(_syncApprovals));
 
     if (session.isWatched) {
       _subscriptions.add(session.events().listen(_onSessionEvent, onError: (Object _) {}));

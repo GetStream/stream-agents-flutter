@@ -230,7 +230,7 @@ final class Sessions {
     // around it in a new $and, since text is only read at the top.
     final sent = {
       ...?filter?.toJson(),
-      'agent': ?_named(_agent),
+      'agent': ?nonEmpty(_agent),
       if (text.isNotEmpty) 'text': {r'$q': text},
     };
     final page = await _operations.querySessions(
@@ -238,13 +238,13 @@ final class Sessions {
         filter: sent.isEmpty ? null : api.SessionFilter.fromJson(sent),
         sort: sort == null || sort.isEmpty ? null : [for (final key in sort) _sortOf(key)],
         limit: limit,
-        cursor: _named(cursor),
+        cursor: nonEmpty(cursor),
       ),
     );
     return ListPage(
       [for (final session in page.items) sessionOf(session)],
       hasMore: page.hasMore,
-      nextCursor: _named(page.nextCursor),
+      nextCursor: nonEmpty(page.nextCursor),
     );
   }
 }
@@ -346,12 +346,12 @@ final class Responses {
     final page = await _operations.listResponses(
       id: sessionId,
       limit: limit,
-      cursor: _named(cursor),
+      cursor: nonEmpty(cursor),
     );
     return ListPage(
       [for (final response in page.items) responseOf(response)],
       hasMore: page.hasMore,
-      nextCursor: _named(page.nextCursor),
+      nextCursor: nonEmpty(page.nextCursor),
     );
   }
 
@@ -368,12 +368,12 @@ final class Responses {
       id: sessionId,
       responseId: responseId,
       limit: limit,
-      cursor: _named(cursor),
+      cursor: nonEmpty(cursor),
     );
     return ListPage(
       [for (final item in page.items) itemOf(item)],
       hasMore: page.hasMore,
-      nextCursor: _named(page.nextCursor),
+      nextCursor: nonEmpty(page.nextCursor),
     );
   }
 
@@ -433,9 +433,6 @@ Future<void> addSessionTools(Sessions sessions, String id, List<AgentTool> tools
 /// Withdraws one of its caller's tools from a running session.
 Future<void> removeSessionTool(Sessions sessions, String id, String name) =>
     sessions._operations.removeSessionTool(id: id, name: name);
-
-/// A name left empty, which means the same as leaving it out.
-String? _named(String? name) => name == null || name.isEmpty ? null : name;
 
 /// Whether a question that failed certainly started no turn.
 ///
