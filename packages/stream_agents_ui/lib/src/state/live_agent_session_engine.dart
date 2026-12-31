@@ -14,6 +14,8 @@ import 'agent_session_turn_state.dart';
 import 'session_connection_state.dart';
 import 'thinking_status.dart';
 
+const _logger = StreamLogger('SA:Session');
+
 /// An [AgentSessionEngine] that follows a session through its chat and its socket.
 @internal
 final class LiveAgentSessionEngine implements AgentSessionEngine {
@@ -196,7 +198,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         return true;
       });
       return session;
-    } on Object catch (error) {
+    } on Object catch (error, stack) {
       if (_closed) throw const AIConversationCancelledException();
       // The lost chat came back by itself meanwhile.
       if (_openedSession case final session? when !_isOver(session) && _channel?.failure == null) {
@@ -204,6 +206,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
         _show();
         return session;
       }
+      _logger.w(() => 'could not open the session', error: error, stackTrace: stack);
       _connection = _failed(reportingFailure(error));
       _show();
       rethrow;
@@ -269,11 +272,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     });
     if (previous == null) return;
     // Ending a session also ends another with the same id.
-    unawaited(
-      previous.id == session.id
-          ? previous.detach().then<void>((_) {}, onError: (Object _) {})
-          : _release(previous),
-    );
+    unawaited(_release(previous, ends: _closeOnDispose && previous.id != session.id));
   }
 
   void _onMessages(List<AIMessage> messages, bool hasOlderMessages) {
@@ -628,14 +627,14 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
       return _update() || changed;
     });
 
-    if (session != null) await _release(session);
+    if (session != null) await _release(session, ends: _closeOnDispose);
   }
 
-  Future<void> _release(AgentSession session) async {
-    if (_closeOnDispose) {
-      await session.close().then<void>((_) {}, onError: (Object _) {});
-    } else {
-      await session.detach().then<void>((_) {}, onError: (Object _) {});
+  Future<void> _release(AgentSession session, {required bool ends}) async {
+    try {
+      await (ends ? session.close() : session.detach());
+    } on Object catch (error, stack) {
+      _logger.w(() => 'session ${session.id}: could not close', error: error, stackTrace: stack);
     }
   }
 

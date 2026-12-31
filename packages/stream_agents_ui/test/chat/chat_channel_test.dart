@@ -121,6 +121,34 @@ void main() {
       );
     });
 
+    test('logs a watch that failed and will be asked again', () async {
+      final records = <StreamLogRecord>[];
+      StreamLogger.configure(
+        StreamLogConfig(
+          priority: StreamLogPriority.verbose,
+          handler: StreamLogHandler.from((record) {
+            if (record.tag == 'SA:Chat') records.add(record);
+          }),
+        ),
+      );
+      addTearDown(StreamLogger.reset);
+      final server = await stream.start(page: [chatMessage('m1')]);
+      final channel = await stream.channel();
+      var failures = 1;
+      server.answerQueries(
+        (_) => failures-- > 0
+            ? (500, '{"StatusCode":500,"code":-1,"message":"something went wrong"}', Duration.zero)
+            : (201, chatPage([chatMessage('m1'), chatMessage('m2')]), Duration.zero),
+      );
+
+      server.drop();
+      await waitUntil(() => idsOf(channel.state).join(',') == 'm1,m2', timeout: reconnecting);
+
+      expect(records.single.priority, StreamLogPriority.info);
+      expect(records.single.message, matches(r'^\S+: not watched, again in \d+ ms$'));
+      expect(records.single.error, isA<StreamApiException>());
+    });
+
     // A token renewed and refused as expired again, as with a clock far off, is not renewed for
     // ever: the channel says it was refused.
     test('a token refused as expired twice shows as the channel failing', () async {

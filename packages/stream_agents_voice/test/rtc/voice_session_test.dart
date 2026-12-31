@@ -7,6 +7,7 @@ import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
 import '../support/fake_call.dart';
 import '../support/fake_router.dart';
+import '../support/logs.dart';
 
 Map<String, Object?> _voiceSessionJson({String callId = 'call-1'}) => {
   'id': 'voice-1',
@@ -411,6 +412,40 @@ void main() {
         }, apiKey: 'stream-key');
       },
     );
+
+    test('logs joining and leaving a call', () async {
+      final records = collectLogs();
+      await _withEnv((router, agents) async {
+        joinFakeCalls(agents, userId: 'ada');
+        final voice = await VoiceSession.start(agents);
+        await voice.join();
+        await voice.end();
+      });
+
+      expect(records.map((record) => record.message), [
+        'session voice-1: joined the call',
+        'session voice-1: left the call',
+      ]);
+    });
+
+    test('warns of a join that failed, with its error and stack trace', () async {
+      final records = collectLogs();
+      await _withEnv(
+        (router, agents) async {
+          final voice = await VoiceSession.attach(agents, 'voice-1');
+          await voice.join();
+          await voice.end();
+        },
+        apiKey: 'stream-key',
+        token: () async => throw const HttpException('backend unavailable'),
+      );
+
+      final record = records.single;
+      expect(record.priority, StreamLogPriority.warning);
+      expect(record.message, 'session voice-1: could not join');
+      expect(record.error, isNotNull);
+      expect(record.stackTrace, isNotNull);
+    });
 
     test('join reports token fetch failures and allows retrying after failure', () async {
       var attempt = 0;
