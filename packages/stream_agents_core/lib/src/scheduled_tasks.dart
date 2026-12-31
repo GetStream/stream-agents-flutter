@@ -25,15 +25,15 @@ final class ScheduledTasks {
   ]) async {
     final page = await _operations.listScheduledTasks(
       limit: query.limit,
-      cursor: _named(query.cursor),
-      state: _named(query.state),
-      configId: _named(query.configId),
-      sessionId: _named(query.sessionId),
+      cursor: nonEmpty(query.cursor),
+      state: nonEmpty(query.state),
+      configId: nonEmpty(query.configId),
+      sessionId: nonEmpty(query.sessionId),
     );
     return ListPage(
       [for (final task in page.items) scheduledTaskOf(task)],
       hasMore: page.hasMore,
-      nextCursor: _named(page.nextCursor),
+      nextCursor: nonEmpty(page.nextCursor),
     );
   }
 
@@ -111,15 +111,12 @@ final class ScheduledTasks {
     final page = await _operations.listScheduledTaskRuns(
       id: id,
       limit: limit,
-      cursor: _named(cursor),
+      cursor: nonEmpty(cursor),
     );
     return ListPage(
       [for (final run in page.items) scheduledTaskRunOf(run)],
       hasMore: page.hasMore,
-      nextCursor: _named(page.nextCursor),
+      nextCursor: nonEmpty(page.nextCursor),
     );
   }
 }
-
-/// A name left empty, which means the same as leaving it out.
-String? _named(String? name) => name == null || name.isEmpty ? null : name;

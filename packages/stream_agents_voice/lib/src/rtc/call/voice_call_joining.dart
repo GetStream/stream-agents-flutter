@@ -58,7 +58,7 @@ abstract interface class VoiceCallJoining implements VoiceCallSession {
   abstract void Function()? onRemoteMute;
 
   /// Everybody on the call.
-  LiveValue<List<VoiceParticipant>> get participants;
+  StateEmitter<List<VoiceParticipant>> get participants;
 
   /// Whether the call was left or ended, or is about to be.
   bool get isOver;
