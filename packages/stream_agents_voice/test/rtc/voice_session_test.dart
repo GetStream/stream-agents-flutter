@@ -640,7 +640,7 @@ void main() {
 
         await waitUntil(() => webRtc.isFactoryDisposed);
         expect(webRtc.microphone.isStopped, isTrue);
-        expect(server.sfu.hasLeft, isTrue);
+        await waitUntil(() => server.sfu.hasLeft);
         await voice.leave();
       });
     });
@@ -686,7 +686,7 @@ void main() {
         await other.join();
 
         expect(server.sfuJoins, hasLength(2));
-        expect(server.sfuJoins.first.hasLeft, isTrue);
+        await waitUntil(() => server.sfuJoins.first.hasLeft);
         expect(voice.call.value, isNull);
         expect(voice.failure.value, isA<CallFailedException>());
         expect(other.call.value?.callId, 'call-2');
