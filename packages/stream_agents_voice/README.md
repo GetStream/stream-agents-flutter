@@ -84,11 +84,11 @@ void main() {
 Declare microphone and camera permissions for voice calls and optional camera vision:
 
 - **Android** (`AndroidManifest.xml`): `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `CAMERA`,
-  `BLUETOOTH_CONNECT`, `INTERNET`, and `ACCESS_NETWORK_STATE`.
-- **iOS** (`Info.plist`): `NSMicrophoneUsageDescription` and `NSCameraUsageDescription`.
-
-The chat's composer takes photos and dictates too, which needs a few more: see
-[`stream_agents_ui`'s platform setup](https://pub.dev/packages/stream_agents_ui#platform-setup).
+  `BLUETOOTH_CONNECT`, `INTERNET`, and `ACCESS_NETWORK_STATE`, and for the chat's dictation a
+  `<queries>` entry for `android.speech.RecognitionService`.
+- **iOS** (`Info.plist`): `NSMicrophoneUsageDescription` and `NSCameraUsageDescription`, and for the
+  chat's dictation and photos `NSSpeechRecognitionUsageDescription` and
+  `NSPhotoLibraryUsageDescription`.
 
 See [Stream Video's Flutter setup](https://getstream.io/video/docs/flutter/) for full native
 configuration.

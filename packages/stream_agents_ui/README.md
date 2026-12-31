@@ -75,7 +75,7 @@ composer takes photos and dictates, so declare:
 
 - **iOS** (`Info.plist`): `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`,
   `NSMicrophoneUsageDescription`, and `NSSpeechRecognitionUsageDescription`, even if you turn both
-  off: the code that uses them is still in the app. iOS 15 or later.
+  off: the code that uses them is still in the app.
 - **macOS**: `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription`, and the
   `com.apple.security.device.audio-input` entitlement.
 - **Android** (`AndroidManifest.xml`): `INTERNET`, and for dictation `RECORD_AUDIO` and a `<queries>`
@@ -102,9 +102,7 @@ build a completely bespoke UI without ever wiring raw WebSockets, Stream Chat ch
 - **Eager mode** (default): `AgentSessionController.create` opens the session `createSession` makes
   on construction.
 - **Lazy mode** (`startsImmediately: false`): waits until the user sends a message, starts `voice`, or
-  the app calls `open()`. To open it while the first message is written, call `open()` from a listener
-  on `composer`. The SDK never deletes a session: delete one nothing was asked in with
-  `agents.sessions.delete(id)` after `close()`.
+  the app calls `open()`.
 - **Progressive attach** (`createSession: () => agents.sessions.attach(id, start: false)`): Stream Chat
   message history renders immediately while the live session socket opens in parallel. Pass
   `closeOnDispose: false` when the user should be able to come back to the conversation later, so
@@ -135,9 +133,11 @@ await session.createResponse(action.label, uiAction: action.json);
 ```
 
 Granular `ValueListenable`s on `AgentSessionController`:
-`isReconnecting`, `isOffline`, `activeToolCalls`, `pendingApprovals`, and `voiceCalls` (plus `session`,
-`open()`, `retry()`, `clearError()`, `createResponse(...)`, `interrupt()`, `decideTool(...)`,
-`connectTool(...)`, `close()`, and `dispose()`).
+`isReconnecting`, `isOffline`, `activeToolCalls`, `pendingApprovals`, and `voiceCalls`.
+
+Its methods include `open()`, `retry()`, `clearError()`, `createResponse(...)`, `interrupt()`,
+`decideTool(...)`, `connectTool(...)`, `close()`, and `dispose()`, and `session` is the `AgentSession` it
+follows.
 
 ### Voice Calls (`stream_agents_voice`)
 
@@ -182,9 +182,8 @@ AgentSessionBuilder(
 
 ### Slot Overrides, Building Blocks & Theming
 
-`AgentSessionView` is 100% self-contained Material 3 — it works inside any plain `MaterialApp` with zero
-theme wrappers, and lets you override individual regions without rewriting
-the screen:
+`AgentSessionView` works inside any plain `MaterialApp` with zero theme wrappers, and lets you override
+individual regions without rewriting the screen:
 
 - **`AgentSessionView` slots**: `topBarBuilder`, `emptyBuilder`, `connectingBuilder`,
   `connectionFailedBuilder`, `headerBuilder`, `footerBuilder`, `errorBuilder`, `messageListBuilder`, `messageComposerBuilder`,
@@ -358,11 +357,9 @@ final class SecureGuestStore implements GuestStore {
 
 ## Sharing Existing Stream Clients & Lower-Level Integration
 
-The SDK reads each conversation's Stream Chat channel over a connection of its own, one per signed-in
-user, so `stream_agents_ui` does not need `stream_chat`. An app that also uses Stream Chat adds
-`stream_chat` itself and keeps its own client.
-
-Call `await agents.dispose()` when tearing down `StreamAgents` to disconnect SDK-managed Stream
+If your app already manages its own `StreamVideo` client, hand it over with
+`agents.useVideo(streamVideo)` from `stream_agents_voice`. The SDK never disconnects a client you gave
+it. Call `await agents.dispose()` when tearing down `StreamAgents` to disconnect SDK-managed Stream
 clients and close its HTTP client.
 
 If you are rendering the channel yourself with `stream_chat`, without `AgentSessionController`,
@@ -373,8 +370,6 @@ final live = LiveUI()..observe(conversation);
 // The custom data to draw a reply with, by message id:
 final overlaid = live.overlay([for (final m in messages) (id: m.id, custom: m.extraData)]);
 ```
-
-For Stream Video (`agents.useVideo` and `VoiceSession`), install `stream_agents_voice`.
 
 ---
 

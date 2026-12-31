@@ -12,9 +12,9 @@ Flutter & Dart SDK for the open-source [Stream Agents Go framework](https://gith
 * **Build quickly.** Build complex text, voice, and vision agents for support, legal, healthcare, and more (be sure to get the skills at [getstream.io/SKILL.md](https://getstream.io/SKILL.md)).
 * **Sovereign AI.** No lock-in to specific model persistence or memory. Swap instantly when better models come out, or when you want a cheaper open model (or your own).
 * **Performance and edge.** Fast Go backend — the hosted version runs on an edge network around the world for optimal performance, with WARP for fast audio.
-* **Built for Flutter.** Drop-in Material 3 widgets with GLSL voice visualizers, streaming Generative UI (OpenUI & A2UI), chat + voice + camera in one continuous session, zero WebRTC in chat-only apps (`stream_agents_ui`), and a pure-Dart core (`stream_agents_core`).
+* **Built for Flutter.** Drop-in Flutter widgets with GLSL voice visualizers, streaming Generative UI (OpenUI & A2UI), chat + voice + camera in one continuous session, zero WebRTC in chat-only apps (`stream_agents_ui`), and a pure-Dart core (`stream_agents_core`).
 
-**Features:** Material 3 widgets, ChangeNotifier state, Generative UI (OpenUI & A2UI), Voice & Telephony, Vision, On-device tools, Connectors (Slack, Linear, Gmail...), Sandboxes, Routing, Search, Cost controls, Progressive tool loading, Memory & knowledge, Video
+**Features:** Flutter widgets, ChangeNotifier state, Generative UI (OpenUI & A2UI), Voice & Telephony, Vision, On-device tools, Connectors (Slack, Linear, Gmail...), Sandboxes, Routing, Search, Cost controls, Progressive tool loading, Memory & knowledge, Video
 
 Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, set your colors and type with `StreamTheme`, customize any slot with builders and `AITheme` / `VoiceTheme`, or build your own UI on top of `AgentSessionController` and `VoiceController`:
 
@@ -294,7 +294,7 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 
 ## Requirements
 
-Dart 3.12 and Flutter 3.44 or later, and iOS 15 or later. Runs on iOS, Android, web, and desktop.
+Dart 3.12 and Flutter 3.44 or later. Runs on iOS, Android, web, and desktop.
 
 ## Packages
 
@@ -303,7 +303,7 @@ Add only the packages your app needs. `stream_agents_ui` re-exports `stream_agen
 | Package | What it provides | Depends on |
 | --- | --- | --- |
 | [`stream_agents_core`](packages/stream_agents_core) | The client (`StreamAgents`), sessions (`AgentSession`), tools (`AgentTool`), and conversation state in pure Dart — no Flutter, so it runs in a CLI, on a server, or in tests. | Pure Dart |
-| [`stream_agents_ui`](packages/stream_agents_ui) | Drop-in Material 3 chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call, approval and OAuth cards, `AITheme`, and `AgentSessionController`. No WebRTC. | `stream_agents_core`, `stream_core_flutter` |
+| [`stream_agents_ui`](packages/stream_agents_ui) | Drop-in Flutter chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call, approval and OAuth cards, `AITheme`, and `AgentSessionController`. No WebRTC. | `stream_agents_core`, `stream_core_flutter` |
 | [`stream_agents_voice`](packages/stream_agents_voice) | Real-time voice and camera vision over Stream Video: `VoiceSession`, `VoiceController` (`session.voice`), `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, and `VoiceTheme`. | `stream_agents_ui`, `stream_video_flutter` |
 | [`stream_agents_openui`](packages/stream_agents_openui) | Interactive replies in OpenUI Lang: `OpenUIRenderer`, OpenUI's component libraries, and `OpenUITheme`. | `stream_agents_ui` |
 | [`stream_agents_a2ui`](packages/stream_agents_a2ui) | Interactive replies in A2UI: `A2UIRenderer`, the basic component catalog, and `A2UITheme`. | `stream_agents_ui` |

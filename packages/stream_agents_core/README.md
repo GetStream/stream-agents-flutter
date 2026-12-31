@@ -10,7 +10,7 @@ pure-Dart tests, and web apps. Building a Flutter app? Depend on
 [`stream_agents_voice`](https://pub.dev/packages/stream_agents_voice) (chat + real-time voice/camera)
 instead — they re-export everything in `stream_agents_core` and add Flutter lifecycle/connectivity
 hooks, `AgentSessionController`, `VoiceController`, `AIConversationListController`, Stream Chat sync,
-Stream Video voice, and self-contained Material 3 `AI*` UI widgets.
+Stream Video voice, and self-contained Flutter UI widgets.
 
 ---
 
@@ -185,7 +185,7 @@ For Flutter apps, switch your dependency to
 for text/chat or [`stream_agents_voice`](https://pub.dev/packages/stream_agents_voice) for chat +
 real-time voice and camera vision. Together they re-export `stream_agents_core` and provide:
 
-- Drop-in self-contained Material 3 widgets: `AgentSessionView`, `MessageList`, `MessageComposer`,
+- Drop-in self-contained Flutter widgets: `AgentSessionView`, `MessageList`, `MessageComposer`,
   `ToolApprovalCard`, `VoiceView`, `VoiceCameraPreview`, `VoiceCaptions`, `AITheme`, and
   `VoiceTheme`
 - Flutter state controllers: `AgentSessionController`, `VoiceController`,
