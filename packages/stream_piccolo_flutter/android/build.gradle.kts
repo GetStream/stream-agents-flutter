@@ -20,7 +20,7 @@ rootProject.allprojects {
         google()
         mavenCentral()
         maven {
-            url = uri("https://raw.githubusercontent.com/GetStream/PiccoloRTC/maven")
+            url = uri("https://stream-io-repo.com")
             content { includeGroup("io.getstream.piccolo") }
         }
     }
@@ -57,5 +57,5 @@ kotlin {
 }
 
 dependencies {
-    implementation("io.getstream.piccolo:piccolo:2.1.4")
+    implementation("io.getstream.piccolo:piccolo-rtc-android:2.2.0")
 }

@@ -33,7 +33,7 @@ dependencies:
 
 ### Android
 
-- The plugin adds the Maven repository of the PiccoloRTC library to the app's build. A build that allows repositories in `settings.gradle.kts` only has to add `https://raw.githubusercontent.com/GetStream/PiccoloRTC/maven` there.
+- The plugin adds the Maven repository of the PiccoloRTC library to the app's build. A build that allows repositories in `settings.gradle.kts` only has to add `https://stream-io-repo.com` there.
 - The library's manifest brings `RECORD_AUDIO`. Ask for it with `PiccoloCall.requestMicrophonePermission()` before joining. Without it the call only listens.
 - A call that goes on in the background needs a foreground service of type `microphone`, which is the app's to run.
 
