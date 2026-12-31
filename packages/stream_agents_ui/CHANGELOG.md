@@ -2,6 +2,7 @@
 
 💥 Breaking
 
+- `LiveValue` is replaced by `StateEmitter`. See `stream_agents_core`'s changelog.
 - Updated `AgentSessionView.connectionFailedBuilder` from `(context, error, retry)` to
   `(context, props)`, a `SessionErrorStateProps`: read `props.failed.cause` for `error` and
   `props.onRetry` for `retry`. It fills the screen below the top bar and header in place of the

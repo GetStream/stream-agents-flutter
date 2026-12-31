@@ -2,6 +2,9 @@
 
 💥 Breaking
 
+- `LiveValue`, which held `VoiceSession`'s state, is replaced by `StateEmitter`. See
+  `stream_agents_core`'s changelog. Stream Video has its own `StateEmitter`: in a file that imports
+  both and uses the name, add `hide StateEmitter` to the Stream Video import.
 - The voice widgets take their colors from Stream's design tokens, the ambient `StreamTheme`, rather than from `AITheme`'s colors, which are gone. The orb no longer takes a second color from a brand's `ColorScheme.secondary`. See `stream_agents_ui`'s changelog to migrate.
 - `VoiceTheme` holds the voice components' themes, and `VoiceTheme.of` returns the registered theme, or an empty one, rather than one with every field filled in:
   - `visualizationTheme`, a `VoiceVisualizationThemeData`: `agentColors` is `colors` and `userColors` is `listeningColors`, which the orb takes while the agent listens rather than while the person speaks.

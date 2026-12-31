@@ -4,6 +4,8 @@
 /// hand-written, so the spec can change without breaking a caller.
 library;
 
+export 'package:stream_core/stream_core.dart' show StateEmitter;
+
 export 'src/agent_event.dart';
 export 'src/agent_session.dart' hide CameraHandler, CameraPicture, Reconnection;
 export 'src/audio_notes.dart';
@@ -11,7 +13,6 @@ export 'src/backend.dart' hide expireBackendToken, streamClient, userAgent;
 export 'src/conversation.dart';
 export 'src/errors.dart' hide withoutCredentials;
 export 'src/guests.dart' show GuestStore, MemoryGuestStore, guestStorageKey;
-export 'src/live_value.dart' hide LiveValueController;
 export 'src/models.dart';
 export 'src/router.dart';
 export 'src/scheduled_tasks.dart' show ScheduledTasks;
