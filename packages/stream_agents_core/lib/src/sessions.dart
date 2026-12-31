@@ -336,8 +336,8 @@ final class Responses {
     });
     try {
       return responseOf(await _operations.createResponse(id: sessionId, body: asked(requestId)));
-    } on Object catch (error) {
-      if (_startedNothing(error)) takeBack?.call();
+    } on Object catch (e) {
+      if (_startedNothing(e)) takeBack?.call();
       rethrow;
     }
   }

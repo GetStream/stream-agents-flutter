@@ -584,10 +584,10 @@ final class Backend {
       for (final entry in built) {
         try {
           await _disconnect(entry);
-        } catch (error, stack) {
+        } catch (e, stk) {
           // Nobody waits to hear of it, and a client left connected as somebody gone could be
           // handed the next user's token on a refresh, so it is reported rather than dropped.
-          Zone.current.handleUncaughtError(error, stack);
+          Zone.current.handleUncaughtError(e, stk);
         }
       }
     }();

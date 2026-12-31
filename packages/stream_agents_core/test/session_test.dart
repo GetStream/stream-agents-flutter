@@ -3286,7 +3286,7 @@ void main() {
         });
       });
 
-      test('says nothing of a cancelled tool that throws to stop', () async {
+      test('logs a cancelled tool that throws at debug, not as a warning', () async {
         await _withRouter((router, agents) async {
           final started = Completer<void>();
           final threw = Completer<void>();
@@ -3311,7 +3311,10 @@ void main() {
           await threw.future;
           await pumpEventQueue();
 
-          expect(records.where((record) => record.tag == 'SA:Tools'), isEmpty);
+          final record = records.singleWhere((record) => record.tag == 'SA:Tools');
+          expect(record.priority, StreamLogPriority.debug);
+          expect(record.message, 'session s1: tool slow threw');
+          expect(record.error, isA<StateError>());
         });
       });
 

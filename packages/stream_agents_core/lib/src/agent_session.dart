@@ -407,14 +407,14 @@ final class AgentSession {
     final socket = _socket = SessionSocket(uri, protocols: protocols);
     try {
       return await socket.open();
-    } on TransportException catch (error) {
+    } on TransportException catch (e) {
       final token = protocols
           .where((p) => p.startsWith(Backend.wsAuthPrefix))
           .map((p) => p.substring(Backend.wsAuthPrefix.length))
           .firstOrNull;
       final sent = {if (token != null) 'Authorization': 'Bearer $token'};
       if (redialled ||
-          error.cause is! RefusedUpgrade ||
+          e.cause is! RefusedUpgrade ||
           !current() ||
           !expireBackendToken(_backend, sent, sentFor: sentFor)) {
         rethrow;
@@ -922,8 +922,8 @@ final class AgentSession {
       }
       try {
         await addSessionTools(_sessions, id, tools);
-      } on Object catch (error) {
-        if (error case RouterException(status: >= 400 && < 500)) {
+      } on Object catch (e) {
+        if (e case RouterException(status: >= 400 && < 500)) {
           // Refused, so the router offers none of them.
           added.forEach(_tools.remove);
         } else {
@@ -1108,8 +1108,8 @@ final class AgentSession {
   Future<void> _stop() async {
     try {
       await _sessions.close(id);
-    } on RouterException catch (error) {
-      if (error.status != 404) {
+    } on RouterException catch (e) {
+      if (e.status != 404) {
         rethrow;
       }
     }
@@ -1121,8 +1121,8 @@ final class AgentSession {
   Future<void> _withdraw(String name) async {
     try {
       await removeSessionTool(_sessions, id, name);
-    } on Object catch (error) {
-      switch (error) {
+    } on Object catch (e) {
+      switch (e) {
         case RouterException(status: 404) when _unsettled.contains(name):
           break;
         case RouterException(status: >= 400 && < 500):
@@ -1357,9 +1357,8 @@ final class AgentSession {
         );
       } catch (e, stk) {
         // One that was cancelled may throw to stop, as an aborted request does.
-        if (!AgentTool.isCancelled) {
-          _toolLogger.w(() => 'session $id: tool ${call.name} threw', error: e, stackTrace: stk);
-        }
+        final log = AgentTool.isCancelled ? _toolLogger.d : _toolLogger.w;
+        log(() => 'session $id: tool ${call.name} threw', error: e, stackTrace: stk);
         return ToolResultCommand(
           call.id,
           error: toolFailure(e, call: call, onToolError: _backend.onToolError),

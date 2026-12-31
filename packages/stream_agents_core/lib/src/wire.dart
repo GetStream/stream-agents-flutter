@@ -78,10 +78,8 @@ final class HttpWire implements Wire {
     }
     try {
       return jsonDecode(utf8.decode(response.bodyBytes));
-    } on FormatException catch (error) {
-      throw UnreadableException(
-        '$operation answered with something other than JSON: ${error.message}',
-      );
+    } on FormatException catch (e) {
+      throw UnreadableException('$operation answered with something other than JSON: ${e.message}');
     }
   }
 
@@ -135,11 +133,11 @@ final class HttpWire implements Wire {
             ? const {'X-Stream-Client': streamClient, 'User-Agent': ?userAgent}
             : await backend.headers(),
       );
-    } on TransportException catch (error, stack) {
+    } on TransportException catch (e, stk) {
       // The token's own request failed, so this one never left.
-      Error.throwWithStackTrace(TransportException.internal(error.cause, sent: false), stack);
-    } on UnreadableException catch (error, stack) {
-      Error.throwWithStackTrace(UnreadableException.internal(error.what, sent: false), stack);
+      Error.throwWithStackTrace(TransportException.internal(e.cause, sent: false), stk);
+    } on UnreadableException catch (e, stk) {
+      Error.throwWithStackTrace(UnreadableException.internal(e.what, sent: false), stk);
     }
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
@@ -158,24 +156,24 @@ final class HttpWire implements Wire {
       }().timeout(answering);
     } on AgentsException {
       rethrow;
-    } on http.ClientException catch (error, stack) {
-      Error.throwWithStackTrace(TransportException.internal(error, sent: request.sent), stack);
+    } on http.ClientException catch (e, stk) {
+      Error.throwWithStackTrace(TransportException.internal(e, sent: request.sent), stk);
     } on TimeoutException {
       request.abandon();
       throw TransportException.internal(
         '$operation got no answer within ${answering.inSeconds} seconds',
         sent: request.sent,
       );
-    } on Exception catch (error, stack) {
+    } on Exception catch (e, stk) {
       // A request the HTTP client refused to build, such as a header value with a newline,
       // which asking again cannot fix. One thrown once the request was sent, such as by an
       // app's client decoding the answer, is a transport failure like any other.
-      if (error is FormatException && !request.sent) {
+      if (e is FormatException && !request.sent) {
         rethrow;
       }
       // Anything else the HTTP client throws, such as a failed TLS handshake, which it does not
       // wrap.
-      Error.throwWithStackTrace(TransportException.internal(error, sent: request.sent), stack);
+      Error.throwWithStackTrace(TransportException.internal(e, sent: request.sent), stk);
     }
   }
 }
