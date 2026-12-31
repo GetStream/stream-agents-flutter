@@ -11,7 +11,7 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "FlutterFramework", path: "../FlutterFramework"),
-        .package(url: "https://github.com/GetStream/piccolo-rtc-swift.git", exact: "2.1.4"),
+        .package(url: "https://github.com/GetStream/piccolo-rtc-swift.git", exact: "2.2.0"),
     ],
     targets: [
         .target(
