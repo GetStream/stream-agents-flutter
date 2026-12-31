@@ -550,7 +550,6 @@ final class VoiceController extends ChangeNotifier {
     await _logged(_onLeave?.call(), 'could not take the agent off the call');
   }
 
-  /// Waits for [done], logging [message] with what it fails with rather than throwing.
   static Future<void> _logged(Future<void>? done, String message) async {
     try {
       await done;

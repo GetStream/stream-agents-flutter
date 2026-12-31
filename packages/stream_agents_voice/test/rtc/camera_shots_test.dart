@@ -33,25 +33,29 @@ void main() {
       for (final picture in pictures) picture.jpeg,
     ];
 
-    test('warns of a picture it could not take or encode', () async {
+    test('warns of a picture it could not take', () async {
       final records = collectLogs();
+      final shots = CameraShots(camera(() async => throw StateError('no frame')), asTaken);
 
-      final untaken = CameraShots(camera(() async => throw StateError('no frame')), asTaken);
-      expect(await untaken.look(asked, 1), isEmpty);
-      final unencoded = CameraShots(
+      expect(await shots.look(asked, 1), isEmpty);
+
+      expect(records.single.priority, StreamLogPriority.warning);
+      expect(records.single.message, 'could not take a picture');
+      expect(records.single.error, isA<StateError>());
+    });
+
+    test('warns of a picture it could not encode', () async {
+      final records = collectLogs();
+      final shots = CameraShots(
         camera(() async => Uint8List(1)),
         (_) async => throw StateError('not a picture'),
       );
-      expect(await unencoded.look(asked, 1), isEmpty);
 
-      expect(
-        [for (final record in records) (record.priority, record.message)],
-        [
-          (StreamLogPriority.warning, 'could not take a picture'),
-          (StreamLogPriority.warning, 'could not encode a picture'),
-        ],
-      );
-      expect(records.map((record) => record.error), everyElement(isA<StateError>()));
+      expect(await shots.look(asked, 1), isEmpty);
+
+      expect(records.single.priority, StreamLogPriority.warning);
+      expect(records.single.message, 'could not encode a picture');
+      expect(records.single.error, isA<StateError>());
     });
 
     test('captures at fixed cadence from ask time and pipelines serial encoding', () {

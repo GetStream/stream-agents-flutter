@@ -427,7 +427,7 @@ final class ChatConnection {
 
   // Tells every channel the connection was refused for good, unless it was closed.
   void _fail(StreamException error, StackTrace? stack) {
-    _logger.w(() => 'Stream Chat refused the connection', error: error, stackTrace: stack);
+    _logger.w(() => 'Stream Chat connection failed for good', error: error, stackTrace: stack);
     _signals.tryEmit(ChatFailed(error));
   }
 

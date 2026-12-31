@@ -418,7 +418,7 @@ final class VoiceSession {
       if (!identical(_call.value, call)) {
         return;
       }
-      if (_failed(result)) {
+      if (_failed(result, 'camera')) {
         // The camera is still on, so the agent can still look through it.
         if (wasLooking) {
           _look(call);
@@ -461,7 +461,7 @@ final class VoiceSession {
       if (!identical(_call.value, call)) {
         return;
       }
-      if (_failed(result)) {
+      if (_failed(result, 'camera switch')) {
         return;
       }
       _cameraFacing.tryEmit(next);
@@ -492,30 +492,28 @@ final class VoiceSession {
       switch (enumerated) {
         case video.Success(:final data):
           devices = data;
-        case video.Failure(:final error):
-          _logger.w(() => 'session $_id: audio failed', error: error, stackTrace: error.stackTrace);
-          _setFailure(CallFailedException(error.message));
+        case video.Failure():
+          _failed(enumerated, 'audio output');
           return;
         default:
           return;
       }
       final device = _audioOutputFor(devices, speaker: enabled);
       if (device == null) {
-        _setFailure(
-          CallFailedException(
-            'no ${enabled ? 'speaker' : 'earpiece'} audio output device available',
-          ),
-        );
+        final wanted = enabled ? 'speaker' : 'earpiece';
+        final failure = CallFailedException('no $wanted audio output device available');
+        _logger.w(() => 'session $_id: audio output failed', error: failure);
+        _setFailure(failure);
         return;
       }
       final result = await call.setAudioOutputDevice(device);
       if (!identical(_call.value, call)) {
         return;
       }
-      _failed(result);
+      _failed(result, 'audio output');
     } on Exception catch (error, stack) {
       if (identical(_call.value, call)) {
-        _logger.w(() => 'session $_id: audio failed', error: error, stackTrace: stack);
+        _logger.w(() => 'session $_id: audio output failed', error: error, stackTrace: stack);
         _setFailure(AgentsException.reporting(error));
       }
     }
@@ -565,7 +563,7 @@ final class VoiceSession {
       _setFailure(failure);
       return;
     }
-    _logger.i(() => 'session $_id: ended, so its call is left');
+    _logger.i(() => 'session $_id: ended, leaving its call');
     final ended = _hungUp = _ended();
     // Nobody awaits this leave, so a call whose leave threw says so here.
     unawaited(
@@ -835,7 +833,7 @@ final class VoiceSession {
       }
       return;
     }
-    if (_failed(result)) {
+    if (_failed(result, 'microphone')) {
       if (failedShows != null) {
         _isMuted.tryEmit(failedShows);
       }
@@ -905,9 +903,9 @@ final class VoiceSession {
     );
   }
 
-  bool _failed(video.Result<video.None> result) {
+  bool _failed(video.Result<Object?> result, String what) {
     if (result case video.Failure(:final error)) {
-      _logger.w(() => 'session $_id: device failed', error: error, stackTrace: error.stackTrace);
+      _logger.w(() => 'session $_id: $what failed', error: error, stackTrace: error.stackTrace);
       _setFailure(CallFailedException(error.message));
       return true;
     }

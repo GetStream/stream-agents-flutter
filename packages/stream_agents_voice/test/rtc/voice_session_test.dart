@@ -422,10 +422,13 @@ void main() {
         await voice.end();
       });
 
-      expect(records.map((record) => record.message), [
-        'session voice-1: joined the call',
-        'session voice-1: left the call',
-      ]);
+      expect(
+        [for (final record in records) (record.priority, record.message)],
+        [
+          (StreamLogPriority.info, 'session voice-1: joined the call'),
+          (StreamLogPriority.info, 'session voice-1: left the call'),
+        ],
+      );
     });
 
     test('warns of a join that failed, with its error and stack trace', () async {
@@ -445,6 +448,27 @@ void main() {
       expect(record.message, 'session voice-1: could not join');
       expect(record.error, isNotNull);
       expect(record.stackTrace, isNotNull);
+    });
+
+    test('logs the whole error of a refused join and shows its message', () async {
+      final records = collectLogs();
+      await _withEnv((router, agents) async {
+        joinFakeCalls(
+          agents,
+          userId: 'ada',
+          joined: video.Result.errorWithCause('no such call', const HttpException('404')),
+        );
+        final voice = await VoiceSession.start(agents);
+        await voice.join();
+
+        expect(
+          voice.failure.value,
+          isA<CallFailedException>().having((e) => e.message, 'message', 'no such call'),
+        );
+        await voice.end();
+      });
+
+      expect(records.single.error, isA<video.VideoErrorWithCause>());
     });
 
     test('join reports token fetch failures and allows retrying after failure', () async {

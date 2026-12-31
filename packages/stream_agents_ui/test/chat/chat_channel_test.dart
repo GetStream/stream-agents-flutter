@@ -10,6 +10,7 @@ import 'package:test/test.dart';
 import '../support/chat_harness.dart';
 import '../support/fake_router.dart';
 import '../support/fake_stream_chat.dart';
+import '../support/logs.dart';
 
 void main() {
   group('ChatChannel', () {
@@ -122,16 +123,7 @@ void main() {
     });
 
     test('logs a watch that failed and will be asked again', () async {
-      final records = <StreamLogRecord>[];
-      StreamLogger.configure(
-        StreamLogConfig(
-          priority: StreamLogPriority.verbose,
-          handler: StreamLogHandler.from((record) {
-            if (record.tag == 'SA:Chat') records.add(record);
-          }),
-        ),
-      );
-      addTearDown(StreamLogger.reset);
+      final records = collectLogs();
       final server = await stream.start(page: [chatMessage('m1')]);
       final channel = await stream.channel();
       var failures = 1;
@@ -145,7 +137,7 @@ void main() {
       await waitUntil(() => idsOf(channel.state).join(',') == 'm1,m2', timeout: reconnecting);
 
       expect(records.single.priority, StreamLogPriority.info);
-      expect(records.single.message, matches(r'^\S+: not watched, again in \d+ ms$'));
+      expect(records.single.message, matches(r'^\S+: watch failed, again in \d+ ms$'));
       expect(records.single.error, isA<StreamApiException>());
     });
 

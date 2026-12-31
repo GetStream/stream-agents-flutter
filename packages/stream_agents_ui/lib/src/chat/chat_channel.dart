@@ -167,14 +167,14 @@ final class ChatChannel {
       // Over a socket that closed meanwhile, Stream's answer says nothing: the next one is asked.
       if (_connection.connectionId != id) return;
       if (error is StreamApiException && isRefusal(error)) {
-        _logger.w(() => '$cid: refused', error: error, stackTrace: stack);
+        _logger.w(() => '$cid: Stream Chat refused the watch', error: error, stackTrace: stack);
         _failure = error;
         changed();
         return;
       }
       final delay = _retries.getDelayAfterTheFailure();
       final wait = delay.inMilliseconds;
-      _logger.i(() => '$cid: not watched, again in $wait ms', error: error, stackTrace: stack);
+      _logger.i(() => '$cid: watch failed, again in $wait ms', error: error, stackTrace: stack);
       if (_retries.consecutiveFailuresCount >= failuresShown && _failure == null) {
         // Still trying, but the messages stay as they were, which the person is told.
         _failure =

@@ -10,6 +10,7 @@ import 'package:test/test.dart';
 import '../support/chat_harness.dart';
 import '../support/fake_router.dart';
 import '../support/fake_stream_chat.dart';
+import '../support/logs.dart';
 
 void main() {
   group('ChatConnection', () {
@@ -249,22 +250,13 @@ void main() {
     });
 
     test('warns once when Stream refuses the connection for good', () async {
-      final records = <StreamLogRecord>[];
-      StreamLogger.configure(
-        StreamLogConfig(
-          priority: StreamLogPriority.verbose,
-          handler: StreamLogHandler.from((record) {
-            if (record.tag == 'SA:Chat') records.add(record);
-          }),
-        ),
-      );
-      addTearDown(StreamLogger.reset);
+      final records = collectLogs();
       await stream.start(answers: [const ChatAnswer.refuse(code: 43, status: 401)]);
 
       await expectLater(stream.connect(), throwsA(isA<StreamApiException>()));
 
       expect(records.single.priority, StreamLogPriority.warning);
-      expect(records.single.message, 'Stream Chat refused the connection');
+      expect(records.single.message, 'Stream Chat connection failed for good');
       expect(records.single.error, isA<StreamApiException>());
     });
 

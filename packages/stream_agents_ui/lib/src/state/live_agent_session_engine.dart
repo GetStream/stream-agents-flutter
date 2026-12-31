@@ -634,7 +634,7 @@ final class LiveAgentSessionEngine implements AgentSessionEngine {
     try {
       await (ends ? session.close() : session.detach());
     } on Object catch (error, stack) {
-      _logger.w(() => 'session ${session.id}: could not close', error: error, stackTrace: stack);
+      _logger.w(() => 'session ${session.id}: could not release', error: error, stackTrace: stack);
     }
   }
 
