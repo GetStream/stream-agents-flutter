@@ -90,6 +90,7 @@
 - The notification's texts and icon can be overridden in the app's resources:
   `stream_ai_voice_call_title`, `stream_ai_voice_call_text`, `stream_ai_voice_call_channel` and
   `stream_agents_ic_call`.
+- Logs, off by default. See `stream_agents_core`'s changelog.
 - `VoiceCallBar`: the call over the chat, with how long it has lasted, mute and hang up, for
   `AgentSessionView.topBarBuilder`. A tap on it goes back to the call's screen.
 - `VoiceView.title`: who the call is with, shown in the header. Defaults to "Assistant".
