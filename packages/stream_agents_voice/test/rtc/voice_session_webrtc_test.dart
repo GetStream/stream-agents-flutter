@@ -109,7 +109,7 @@ void main() {
 
         await waitUntil(() => webRtc.isFactoryDisposed);
         expect(webRtc.microphone.isStopped, isTrue);
-        expect(server.sfu.hasLeft, isTrue);
+        await waitUntil(() => server.sfu.hasLeft);
         await voice.leave();
       });
     });
