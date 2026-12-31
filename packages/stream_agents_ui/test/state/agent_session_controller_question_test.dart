@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_ui/src/chat/chat.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 
@@ -109,6 +110,44 @@ void main() {
 
     expect(router.asked, isEmpty);
     expect(reports.single, contains("A UI action wasn't sent"));
+  });
+
+  test('a call carries the limit its own tool sets, in writing only', () async {
+    final (:router, :agents) = await startRouter();
+    AgentTool tool(String name, {Duration? timeout}) =>
+        AgentTool(name: name, description: name, timeout: timeout, run: (_) => 'ok');
+    final controller = sessionController(
+      () => agents.chat(
+        options: SessionOptions(
+          toolTimeout: const Duration(seconds: 30),
+          tools: [
+            tool('get_location', timeout: const Duration(seconds: 45)),
+            tool('add_reminder'),
+          ],
+        ),
+      ),
+    );
+    await controller.open();
+    router.latestSocket.send({'type': 'responding', 'turn_id': 't1'});
+    for (final name in ['get_location', 'add_reminder', 'web_search']) {
+      router.latestSocket.send({
+        'type': 'tool_call.started',
+        'turn_id': 't1',
+        'tool_call_id': name,
+        'tool': name,
+        'status': 'waiting',
+      });
+    }
+    await waitUntil(() => controller.activeToolCalls.value.length == 3);
+    expect(controller.activeToolCalls.value.map((call) => call.timeout), [
+      const Duration(seconds: 45),
+      null,
+      null,
+    ]);
+
+    // On a call the time starts only once the person said yes.
+    router.latestSocket.send({'type': 'joined', 'on_call': true});
+    await waitUntil(() => controller.activeToolCalls.value.every((call) => call.timeout == null));
   });
 
   test('regenerating a reply asks the question before it again', () async {

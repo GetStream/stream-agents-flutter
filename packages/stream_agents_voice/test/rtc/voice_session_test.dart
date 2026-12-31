@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_voice/stream_agents_voice.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
+import '../support/fake_call.dart';
 import '../support/fake_router.dart';
 
 Map<String, Object?> _voiceSessionJson({String callId = 'call-1'}) => {
@@ -97,6 +98,15 @@ void main() {
         expect(router.createdBodies, isEmpty);
         await voice.end();
       });
+
+      await _withEnv((router, agents) async {
+        final voice = await VoiceSession.resume(agents, 'voice-1');
+
+        expect(voice.session.id, 'voice-1');
+        expect(router.arrived.first, 'GET /v1/agents/sessions/voice-1');
+        expect(router.createdBodies, isEmpty);
+        await voice.end();
+      });
     });
 
     test('leave and end respect session ownership across start, attach, and of', () async {
@@ -169,6 +179,22 @@ void main() {
 
         expect(voice.isMuted.value, isFalse);
         await chat.detach();
+      });
+    });
+
+    test('a leave that failed does not fail a later one', () async {
+      await _withEnv((router, agents) async {
+        final left = Completer<void>();
+        joinFakeCalls(agents, userId: 'ada', leaving: left.future);
+        final voice = await VoiceSession.start(agents);
+        await voice.join();
+
+        final leaving = expectLater(voice.leave(), throwsStateError);
+        left.completeError(StateError('the call could not be left'));
+        await leaving;
+
+        await voice.leave();
+        await voice.end();
       });
     });
 

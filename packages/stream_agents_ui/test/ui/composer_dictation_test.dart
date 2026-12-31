@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stream_agents_ui/src/flutter/flutter.dart';
 import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 import 'package:stream_core_flutter/core.dart';
@@ -26,9 +27,11 @@ void main() {
     WidgetTester tester, {
     bool enableVoiceDictation = true,
     MessageComposerController? controller,
+    Widget? body,
   }) => tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
+        body: body,
         bottomNavigationBar: MessageComposer.standalone(
           controller: controller ?? composer,
           enableVoiceDictation: enableVoiceDictation,
@@ -202,9 +205,84 @@ void main() {
     expect(button.props.onPressed, isNull);
   });
 
+  testWidgets('a voice call stops a dictation, keeps its text, and disables the button', (
+    tester,
+  ) async {
+    final call = Object();
+    addTearDown(() => voiceActivity.setLive(call, isLive: false));
+    await pumpComposer(tester);
+    await startDictating(tester);
+    speech.hear('call mum');
+
+    voiceActivity.setLive(call, isLive: true);
+    await tester.pump();
+    speech.hear('call mum', isFinal: true);
+    await tester.pump();
+
+    expect(speech.stops, 1);
+    expect(composer.text, 'call mum');
+    StreamButton button() => tester.widget<StreamButton>(
+      find.ancestor(of: find.byTooltip('Dictate'), matching: find.byType(StreamButton)),
+    );
+    expect(button().props.onPressed, isNull);
+
+    voiceActivity.setLive(call, isLive: false);
+    await tester.pump();
+    expect(button().props.onPressed, isNotNull);
+  });
+
+  testWidgets('the button follows a call that lasts as long as its screen', (tester) async {
+    bool isEnabled() =>
+        tester
+            .widget<StreamButton>(
+              find.ancestor(of: find.byTooltip('Dictate'), matching: find.byType(StreamButton)),
+            )
+            .props
+            .onPressed !=
+        null;
+    await pumpComposer(tester);
+    await startDictating(tester);
+    speech.hear('call mum');
+
+    await pumpComposer(tester, body: const _CallScreen());
+    speech.hear('call mum', isFinal: true);
+    await tester.pump();
+    expect(speech.stops, 1);
+    expect(isEnabled(), isFalse);
+
+    await pumpComposer(tester);
+    await tester.pump();
+    expect(isEnabled(), isTrue);
+  });
+
   testWidgets('enableVoiceDictation: false leaves the button out', (tester) async {
     await pumpComposer(tester, enableVoiceDictation: false);
 
     expect(find.byTooltip('Dictate'), findsNothing);
   });
+}
+
+// Starts its call as it is first built, and hangs up as it is disposed.
+class _CallScreen extends StatefulWidget {
+  const _CallScreen();
+
+  @override
+  State<_CallScreen> createState() => _CallScreenState();
+}
+
+class _CallScreenState extends State<_CallScreen> {
+  @override
+  void initState() {
+    super.initState();
+    voiceActivity.setLive(this, isLive: true);
+  }
+
+  @override
+  void dispose() {
+    voiceActivity.setLive(this, isLive: false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
