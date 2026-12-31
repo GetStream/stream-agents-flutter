@@ -16,7 +16,7 @@ Flutter & Dart SDK for the open-source [Stream Agents Go framework](https://gith
 
 **Features:** Material 3 widgets, ChangeNotifier state, Generative UI (OpenUI & A2UI), Voice & Telephony, Vision, On-device tools, Connectors (Slack, Linear, Gmail...), Sandboxes, Routing, Search, Cost controls, Progressive tool loading, Memory & knowledge, Video
 
-Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, customize any slot with builders and `AITheme` / `VoiceTheme`, or build your own UI on top of `AgentSessionController` and `VoiceController`:
+Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, set your colors and type with `StreamTheme`, customize any slot with builders and `AITheme` / `VoiceTheme`, or build your own UI on top of `AgentSessionController` and `VoiceController`:
 
 <table>
   <tr>
@@ -45,14 +45,14 @@ Explore every public widget interactively — across light, dark, and custom bra
 - Quickstarts: build an agent and connect a Flutter app to it, with the backend in [Python](https://getstream.io/agents/docs/quickstart/?client=flutter&server=python), [Go](https://getstream.io/agents/docs/quickstart/?client=flutter&server=go-golang), [Node](https://getstream.io/agents/docs/quickstart/?client=flutter&server=javascript), [Ruby](https://getstream.io/agents/docs/quickstart/?client=flutter&server=ruby), [PHP](https://getstream.io/agents/docs/quickstart/?client=flutter&server=php), [.NET](https://getstream.io/agents/docs/quickstart/?client=flutter&server=dotnet-csharp) or [Rust](https://getstream.io/agents/docs/quickstart/?client=flutter&server=rust)
 - [Documentation](https://getstream.io/agents/docs/): agents, sessions, tools, connectors and auth
 - [State](https://getstream.io/agents/docs/state/?client=flutter): a custom UI on `AgentSessionController` and `VoiceController`
-- [UI and theming](https://getstream.io/agents/docs/ui/?client=flutter): `AITheme`, the slot builders and generative UI
+- [UI and theming](https://getstream.io/agents/docs/ui/?client=flutter): `StreamTheme`, `AITheme`, the slot builders and generative UI
 - Sample apps: [`flutter_assistant`](examples/flutter_assistant) (Juno, a complete assistant with chat, voice, device tools, connectors, and generative UI), [`flutter_demo`](examples/flutter_demo) (a compact chat and voice demo with device tools), and [`widgetbook`](examples/widgetbook) (an interactive catalog of every UI widget)
 - [`stream-flutter` agent skill](https://getstream.io/agent-skills/docs/skills/stream-flutter/): teaches Claude Code, Cursor or Codex to build with this SDK. Add it with `getstream skills stream-flutter`, or start from [getstream.io/SKILL.md](https://getstream.io/SKILL.md)
 - [MCP server](https://getstream.io/cli/docs/mcp/): gives your coding agent access to your Stream apps
 
 ## Generative UI
 
-Pair `AgentSessionView`'s format-agnostic `uiBuilder` (and `VoiceView.uiBuilder`) with [`stream_chat_flutter_ai_openui`](https://pub.dev/packages/stream_chat_flutter_ai_openui) and [`stream_chat_flutter_ai_a2ui`](https://pub.dev/packages/stream_chat_flutter_ai_a2ui) so agents can reply with interactive Flutter widgets instead of plain text — combining built-in components (charts, forms, tabs, callouts, follow-ups) with your own app-specific widgets:
+Give `AgentSessionView` (and `VoiceView`, with a host of its own) an `AIUIHost` with the renderers of [`stream_agents_openui`](packages/stream_agents_openui) and [`stream_agents_a2ui`](packages/stream_agents_a2ui) so agents can reply with interactive Flutter widgets instead of plain text — combining built-in components (charts, forms, tabs, callouts, follow-ups) with your own app-specific widgets:
 
 <table>
   <tr>
@@ -69,31 +69,21 @@ Pair `AgentSessionView`'s format-agnostic `uiBuilder` (and `VoiceView.uiBuilder`
   </tr>
 </table>
 
-Wire one or both renderers into `AgentSessionView` with `uiBuilder` (see [`examples/flutter_assistant/lib/agent_chat.dart`](examples/flutter_assistant/lib/agent_chat.dart) for a complete OpenUI + A2UI bridge):
+Wire one or both renderers into `AgentSessionView` with `ui` (see [`examples/flutter_assistant/lib/agent_chat.dart`](examples/flutter_assistant/lib/agent_chat.dart) for a complete OpenUI + A2UI host):
 
 ```dart
+import 'package:stream_agents_a2ui/stream_agents_a2ui.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
-import 'package:stream_chat_flutter_ai/stream_chat_flutter_ai.dart' as genui;
-import 'package:stream_chat_flutter_ai_openui/stream_chat_flutter_ai_openui.dart';
 
-final uiHost = genui.AIUIHost(
+// Keep it as long as the screen, and dispose it with the controller
+final uiHost = AIUIHost(
   components: MyCustomComponents.all,
-  renderers: [OpenUIRenderer()],
-  send: (action) => _session.sendUIAction(
-    AIUIAction(
-      messageId: action.messageId,
-      format: AIUIFormat(action.format),
-      name: action.name,
-      label: action.label,
-      payload: action.payload,
-    ),
-  ),
+  renderers: [OpenUIRenderer(), A2UIRenderer()],
+  send: (action) => _session.createResponse(action.label, uiAction: action.json),
 );
 
-AgentSessionView(
-  controller: _session,
-  uiBuilder: (context, doc, messageId, _) => buildOpenUIView(uiHost, doc, messageId),
-);
+AgentSessionView(controller: _session, ui: uiHost);
 ```
 
 
@@ -104,12 +94,18 @@ dependencies:
   stream_agents_ui: ^0.9.0
   # Only for real-time voice and camera vision. Leave it out for chat with no WebRTC.
   stream_agents_voice: ^0.9.0
+  # Only for generative UI, for the formats your agent writes.
+  stream_agents_openui: ^0.9.0
+  stream_agents_a2ui: ^0.9.0
 ```
 
-For voice and camera vision, declare the platform permissions your app uses:
+Declare the platform permissions your app uses. The chat's composer takes photos and dictates, and voice adds calls and camera vision:
 
-- **iOS (`Info.plist`)**: `NSMicrophoneUsageDescription` (required for voice calls; iOS stops the app if it is missing when a call starts) and `NSCameraUsageDescription` (for camera vision).
-- **Android (`AndroidManifest.xml`)**: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `BLUETOOTH_CONNECT`, `INTERNET`, and `ACCESS_NETWORK_STATE`.
+- **iOS (`Info.plist`)**: every app needs `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSMicrophoneUsageDescription`, and `NSSpeechRecognitionUsageDescription`. iOS stops the app if the microphone key is missing when a call or dictation starts, and App Store review asks for the photo library and camera keys even if you hide the composer's `+` button.
+- **macOS**: `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription`, and the `com.apple.security.device.audio-input` entitlement.
+- **Android (`AndroidManifest.xml`)**: `INTERNET`, and for dictation `RECORD_AUDIO` and a `<queries>` entry for `android.speech.RecognitionService`. Voice also needs `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `BLUETOOTH_CONNECT`, and `ACCESS_NETWORK_STATE`.
+
+To leave out photos or dictation, pass `enableAttachments: false` or `enableVoiceDictation: false` to `AgentSessionView`.
 
 ## Quickstart
 
@@ -148,7 +144,7 @@ Future<void> ask() async {
 }
 ```
 
-The same user and token sign in to Stream Chat and Stream Video. If your app already has a `StreamChatClient` or `StreamVideo`, hand them over with `agents.useChat(chatClient)` and `agents.useVideo(streamVideo)`.
+The same user and token sign in to Stream Chat and Stream Video. If your app already has a `StreamVideo`, hand it over with `agents.useVideo(streamVideo)`.
 
 ### 2. Show a chat screen
 
@@ -163,8 +159,8 @@ void main() {
   signIn(); // Call this when the user signs in
   runApp(
     MaterialApp(
-      theme: AITheme.light().toThemeData(),
-      darkTheme: AITheme.dark().toThemeData(),
+      theme: ThemeData(extensions: [StreamTheme.light()]),
+      darkTheme: ThemeData(brightness: Brightness.dark, extensions: [StreamTheme.dark()]),
       home: const AgentChatScreen(),
     ),
   );
@@ -178,7 +174,9 @@ class AgentChatScreen extends StatefulWidget {
 }
 
 class _AgentChatScreenState extends State<AgentChatScreen> {
-  late final _session = AgentSessionController(agents: agents, agent: 'my-agent');
+  late final _session = AgentSessionController.create(
+    createSession: () => agents.agent('my-agent').chat(),
+  );
 
   @override
   void dispose() {
@@ -199,7 +197,7 @@ class _AgentChatScreenState extends State<AgentChatScreen> {
 
 ### 3. Add real-time voice
 
-With `stream_agents_voice`, `_session.voice` is a call on the same session, so chat and voice share one transcript. Pass `onVoicePressed` to show the composer's voice button, and open `VoiceView` from it:
+With `stream_agents_voice`, `_session.voice` is a call on the same session, so chat and voice share one transcript. Pass `composerTrailingBuilder` to show a voice button in the composer while there is nothing to send, and open `VoiceView` from it:
 
 ```dart
 import 'dart:async'; // for unawaited
@@ -212,26 +210,34 @@ void _openVoice() {
         .push<void>(
           MaterialPageRoute(
             builder: (route) => Scaffold(
+              appBar: AppBar(), // the way back when a call fails to start
               body: VoiceView(
                 voice: _session.voice,
                 autoStart: true,
-                onClose: () => Navigator.pop(route),
+                onHangUp: () => Navigator.pop(route),
               ),
             ),
           ),
         )
-        .whenComplete(_session.voice.leave),
+        .whenComplete(_session.voice.hangUp),
   );
 }
 
 @override
 Widget build(BuildContext context) => Scaffold(
   appBar: AppBar(title: const Text('Agent')),
-  body: AgentSessionView(controller: _session, onVoicePressed: _openVoice),
+  body: AgentSessionView(
+    controller: _session,
+    composerTrailingBuilder: (context, _) => IconButton.filled(
+      tooltip: 'Talk',
+      onPressed: _openVoice,
+      icon: const Icon(Icons.graphic_eq_rounded),
+    ),
+  ),
 );
 ```
 
-On Android, request the microphone in `onRequestPermission`, such as with `permission_handler`; iOS asks automatically when the call starts. For a call without a chat screen, use `VoiceController.standalone(agents: agents, agent: 'my-agent')`. To let an agent with the `vision` skill see through the back camera, start with `await voice.start(camera: true)` or call `await voice.setCameraEnabled(true)` during the call.
+On Android, request the microphone in `onRequestPermission`, such as with `permission_handler`; iOS asks automatically when the call starts. For a call without a chat screen, use `VoiceController.create(() => VoiceSession.start(agents, agent: 'my-agent'))`. To let an agent with the `vision` skill see through the back camera, start with `await voice.start(camera: true)` or call `await voice.setCameraEnabled(true)` during the call. `VoiceView(showCamera: true)` shows a camera button.
 
 ### 4. Run tools on the phone
 
@@ -247,10 +253,8 @@ final lookupOrder = AgentTool(
 );
 
 // In _AgentChatScreenState
-late final _session = AgentSessionController(
-  agents: agents,
-  agent: 'my-agent',
-  tools: [lookupOrder],
+late final _session = AgentSessionController.create(
+  createSession: () => agents.agent('my-agent').chat(tools: [lookupOrder]),
 );
 ```
 
@@ -290,19 +294,21 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 
 ## Requirements
 
-Dart 3.12 and Flutter 3.44 or later. Runs on iOS, Android, web, and desktop.
+Dart 3.12 and Flutter 3.44 or later, and iOS 15 or later. Runs on iOS, Android, web, and desktop.
 
 ## Packages
 
-Add only the packages your app needs. Each package re-exports the ones below it, and a chat-only app never downloads or links Stream Video / WebRTC.
+Add only the packages your app needs. `stream_agents_ui` re-exports `stream_agents_core`, `stream_agents_voice` re-exports both, and a chat-only app never downloads or links Stream Video / WebRTC.
 
 | Package | What it provides | Depends on |
 | --- | --- | --- |
 | [`stream_agents_core`](packages/stream_agents_core) | The client (`StreamAgents`), sessions (`AgentSession`), tools (`AgentTool`), and conversation state in pure Dart — no Flutter, so it runs in a CLI, on a server, or in tests. | Pure Dart |
-| [`stream_agents_ui`](packages/stream_agents_ui) | Drop-in Material 3 chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call, approval and OAuth cards, `AITheme`, and `AgentSessionController`. No WebRTC. | `stream_agents_core`, `stream_chat` |
+| [`stream_agents_ui`](packages/stream_agents_ui) | Drop-in Material 3 chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call, approval and OAuth cards, `AITheme`, and `AgentSessionController`. No WebRTC. | `stream_agents_core`, `stream_core_flutter` |
 | [`stream_agents_voice`](packages/stream_agents_voice) | Real-time voice and camera vision over Stream Video: `VoiceSession`, `VoiceController` (`session.voice`), `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, and `VoiceTheme`. | `stream_agents_ui`, `stream_video_flutter` |
+| [`stream_agents_openui`](packages/stream_agents_openui) | Interactive replies in OpenUI Lang: `OpenUIRenderer`, OpenUI's component libraries, and `OpenUITheme`. | `stream_agents_ui` |
+| [`stream_agents_a2ui`](packages/stream_agents_a2ui) | Interactive replies in A2UI: `A2UIRenderer`, the basic component catalog, and `A2UITheme`. | `stream_agents_ui` |
 
-For interactive Generative UI replies, pair `stream_agents_ui` with [`stream_chat_flutter_ai_openui`](https://pub.dev/packages/stream_chat_flutter_ai_openui) and/or [`stream_chat_flutter_ai_a2ui`](https://pub.dev/packages/stream_chat_flutter_ai_a2ui).
+For interactive Generative UI replies, pair `stream_agents_ui` with [`stream_agents_openui`](packages/stream_agents_openui) and/or [`stream_agents_a2ui`](packages/stream_agents_a2ui).
 
 ## Development
 

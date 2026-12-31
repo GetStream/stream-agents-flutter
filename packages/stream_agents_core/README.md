@@ -118,7 +118,8 @@ tools:
 - Set `onToolError` on `StreamAgents` to redact sensitive internal errors before they are returned to
   the model.
 - Set `defaultTimezone` on `StreamAgents` to populate `SessionOptions.timezone` automatically when
-  not specified per session.
+  not specified per session. In a Flutter app, `StreamAgentsFlutter.ensureInitialized()` does it with
+  the device's timezone.
 - Pass `approval: const ToolApproval('...')` on a tool to pause execution in
   `session.approvals` until answered with `session.decide(...)`.
 - Check `AgentTool.isCancelled` or listen to `AgentTool.cancelled` inside `run` to abort work when
@@ -189,7 +190,7 @@ real-time voice and camera vision. Together they re-export `stream_agents_core` 
   `VoiceTheme`
 - Flutter state controllers: `AgentSessionController`, `VoiceController`,
   `AIConversationListController`, and `MessageComposerController`
-- Direct Stream Chat channel sync (`session.chat()`) and Stream Video voice calls (`VoiceSession`)
+- Reading the conversation's Stream Chat channel, and Stream Video voice calls (`VoiceSession`)
 - Automatic Flutter app-lifecycle and network-connectivity reconnection via
   `StreamAgentsFlutter.ensureInitialized()`
 
