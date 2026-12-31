@@ -13,6 +13,8 @@ import 'chat_event.dart';
 import 'chat_ws_codec.dart';
 import 'offline_error.dart';
 
+const _logger = StreamLogger('SA:Chat');
+
 /// What a [ChatConnection] tells every channel watched over it.
 @internal
 sealed class ChatSignal {
@@ -293,8 +295,11 @@ final class ChatConnection {
       await before;
       try {
         await _post(cid, 'stop-watching', const {}, connectionId: connectionId);
-      } on Object {
+      } on Object catch (error, stack) {
         // A socket that closed meanwhile watches nothing, and one still open is closed in time.
+        if (!_disposed) {
+          _logger.d(() => '$cid: could not stop watching', error: error, stackTrace: stack);
+        }
       }
       if (identical(_unwatching[cid]?.done, done)) _unwatching.remove(cid);
     }();
@@ -411,7 +416,7 @@ final class ChatConnection {
             _refused = true;
             // The recovery would only renew it again, to be refused again.
             _reconnection.pause();
-            _fail(source.exception);
+            _fail(source.exception, source.stackTrace);
           }
           Error.throwWithStackTrace(source.exception, source.stackTrace ?? StackTrace.current);
         default:
@@ -421,7 +426,10 @@ final class ChatConnection {
   }
 
   // Tells every channel the connection was refused for good, unless it was closed.
-  void _fail(StreamException failure) => _signals.tryEmit(ChatFailed(failure));
+  void _fail(StreamException error, StackTrace? stack) {
+    _logger.w(() => 'Stream Chat connection failed for good', error: error, stackTrace: stack);
+    _signals.tryEmit(ChatFailed(error));
+  }
 
   // The address of one attempt. The token is loaded here, before the socket opens, so its first
   // frame goes out as soon as it is open; this is also where a refused token is replaced.
@@ -466,11 +474,11 @@ final class ChatConnection {
     // Refused for good while it was open, rather than by an attempt of its own, which says so
     // itself once it gives up.
     if (state is Disconnected && _opening == null) {
-      if (failure case final failure?) _fail(failure);
+      if (failure case final failure?) _fail(failure, state.source.stackTrace);
       if (state.source case ServerInitiated(error: StreamApiException(isTokenExpired: true))) {
         if (++_expiredInARow == 2) {
           _reconnection.pause();
-          _fail(state.source.exception);
+          _fail(state.source.exception, state.source.stackTrace);
         }
       }
     }

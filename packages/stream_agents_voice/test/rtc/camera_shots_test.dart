@@ -1,11 +1,13 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 import 'package:stream_agents_voice/src/rtc/camera_jpeg.dart';
 import 'package:stream_agents_voice/src/rtc/camera_shots.dart';
+import 'package:stream_core/stream_core.dart';
+
+import '../support/logs.dart';
 
 image.Image _picture(int width, int height) {
   final picture = image.Image(width: width, height: height);
@@ -30,6 +32,31 @@ void main() {
     List<List<int>> jpegsOf(List<CameraPicture> pictures) => [
       for (final picture in pictures) picture.jpeg,
     ];
+
+    test('warns of a picture it could not take', () async {
+      final records = collectLogs();
+      final shots = CameraShots(camera(() async => throw StateError('no frame')), asTaken);
+
+      expect(await shots.look(asked, 1), isEmpty);
+
+      expect(records.single.priority, StreamLogPriority.warning);
+      expect(records.single.message, 'could not take a picture');
+      expect(records.single.error, isA<StateError>());
+    });
+
+    test('warns of a picture it could not encode', () async {
+      final records = collectLogs();
+      final shots = CameraShots(
+        camera(() async => Uint8List(1)),
+        (_) async => throw StateError('not a picture'),
+      );
+
+      expect(await shots.look(asked, 1), isEmpty);
+
+      expect(records.single.priority, StreamLogPriority.warning);
+      expect(records.single.message, 'could not encode a picture');
+      expect(records.single.error, isA<StateError>());
+    });
 
     test('captures at fixed cadence from ask time and pipelines serial encoding', () {
       // Takes the requested count sequentially and respects CameraShots.between.

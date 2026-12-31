@@ -7,6 +7,8 @@ import 'channel_message.dart';
 import 'channel_state.dart';
 import 'chat_connection.dart';
 
+const _logger = StreamLogger('SA:Chat');
+
 /// A Stream Chat channel watched over the user's [ChatConnection]: its newest messages, older
 /// ones as they are asked for, and every change after.
 ///
@@ -160,21 +162,24 @@ final class ChatChannel {
     try {
       await _watch(id);
       _retries.resetConsecutiveFailures();
-    } on Object catch (failed) {
+    } on Object catch (error, stack) {
       if (_disposed) return;
       // Over a socket that closed meanwhile, Stream's answer says nothing: the next one is asked.
       if (_connection.connectionId != id) return;
-      if (failed is StreamApiException && isRefusal(failed)) {
-        _failure = failed;
+      if (error is StreamApiException && isRefusal(error)) {
+        _logger.w(() => '$cid: Stream Chat refused the watch', error: error, stackTrace: stack);
+        _failure = error;
         changed();
         return;
       }
       final delay = _retries.getDelayAfterTheFailure();
+      final wait = delay.inMilliseconds;
+      _logger.i(() => '$cid: watch failed, again in $wait ms', error: error, stackTrace: stack);
       if (_retries.consecutiveFailuresCount >= failuresShown && _failure == null) {
         // Still trying, but the messages stay as they were, which the person is told.
         _failure =
-            StreamException.tryFrom(failed) ??
-            StreamNetworkException(message: 'could not watch the channel', cause: failed);
+            StreamException.tryFrom(error) ??
+            StreamNetworkException(message: 'could not watch the channel', cause: error);
         changed();
       }
       _reminder = Timer(delay, () {

@@ -10,6 +10,7 @@ import 'package:test/test.dart';
 import '../support/chat_harness.dart';
 import '../support/fake_router.dart';
 import '../support/fake_stream_chat.dart';
+import '../support/logs.dart';
 
 void main() {
   group('ChatConnection', () {
@@ -246,6 +247,17 @@ void main() {
         ),
       );
       expect([for (final auth in server.auths) auth['token']], [chatToken('ada', 1)]);
+    });
+
+    test('warns once when Stream refuses the connection for good', () async {
+      final records = collectLogs();
+      await stream.start(answers: [const ChatAnswer.refuse(code: 43, status: 401)]);
+
+      await expectLater(stream.connect(), throwsA(isA<StreamApiException>()));
+
+      expect(records.single.priority, StreamLogPriority.warning);
+      expect(records.single.message, 'Stream Chat connection failed for good');
+      expect(records.single.error, isA<StreamApiException>());
     });
 
     test('an upgrade Stream refuses fails the connection', () async {

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:stream_core/stream_core.dart';
 
+const _logger = StreamLogger('SA:Voice');
+
 /// One picture the camera can be asked for: [track] names the camera track it comes from, and
 /// [take] asks for it.
 typedef CameraShot = ({Object? track, Future<Uint8List?> Function() take});
@@ -68,8 +70,9 @@ final class CameraShots {
       final Uint8List? picture;
       try {
         picture = await Future.any([_owed.run(shot.track, shot.take), stopped.then((_) => null)]);
-      } catch (_) {
+      } catch (error, stack) {
         // A picture not taken, for whatever reason the platform had, is one picture fewer.
+        _logger.w(() => 'could not take a picture', error: error, stackTrace: stack);
         continue;
       }
       if (picture case final picture? when generation == _generation) {
@@ -81,8 +84,9 @@ final class CameraShots {
           }
           try {
             pictures.add((jpeg: await _encode(picture), capturedAt: capturedAt));
-          } catch (_) {
+          } catch (error, stack) {
             // Something that is not a picture is left out.
+            _logger.w(() => 'could not encode a picture', error: error, stackTrace: stack);
           }
         }();
       }

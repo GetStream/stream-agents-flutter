@@ -20,6 +20,8 @@ import 'voice_speaker.dart';
 
 const _kind = 'video';
 
+const _logger = StreamLogger('SA:Voice');
+
 /// The app's own Stream Video client.
 extension VideoClients on StreamAgents {
   /// Hands over the app's own Stream Video client, so every call is joined on it.
@@ -283,6 +285,7 @@ final class VoiceSession {
     // which can be before `join` returns.
     _turnsBeforeCall = {for (final turn in session.turns) turn.id};
     Object? error;
+    StackTrace? stack;
     video.Call? dialed;
     video.Call? published;
     var joinedMuted = false;
@@ -306,7 +309,8 @@ final class VoiceSession {
         connectOptions: connectOptions(muted: joinedMuted, camera: camera, facing: facing),
       );
       if (result case video.Failure(error: final failure)) {
-        error = CallFailedException(failure.message);
+        error = failure;
+        stack = failure.stackTrace;
         return;
       }
       final on = _phase.joined(generation);
@@ -318,14 +322,16 @@ final class VoiceSession {
       _cameraFacing.tryEmit(facing);
       _setFailure(null);
       _call.tryEmit(joined);
+      _logger.i(() => 'session $_id: joined the call');
       _following = session.stopped.asStream().listen(_hangUpWhenEnded);
       published = joined;
       _syncMeter();
       if (camera) {
         _look(joined);
       }
-    } on Exception catch (exception) {
+    } on Exception catch (exception, trace) {
       error = exception;
+      stack = trace;
     } finally {
       // Joined but not published, because it threw, failed or lost to a leave: left again
       // rather than kept open with its microphone on and nobody to hang it up.
@@ -335,15 +341,22 @@ final class VoiceSession {
       if (dialed != null && !identical(dialed, published)) {
         try {
           await dialed.leave();
-        } on Exception catch (exception) {
-          error ??= exception;
+        } on Exception catch (exception, trace) {
+          if (error == null) {
+            error = exception;
+            stack = trace;
+          }
         }
       }
       // A join a leave overtook reports nothing: leaving is what was asked for.
       if (_phase.failed(generation) case final idle?) {
         _phase = idle;
         if (error != null) {
-          _setFailure(AgentsException.reporting(error));
+          _logger.w(() => 'session $_id: could not join', error: error, stackTrace: stack);
+          _setFailure(switch (error) {
+            video.VideoError(:final message) => CallFailedException(message),
+            final error => AgentsException.reporting(error),
+          });
         }
       }
     }
@@ -352,14 +365,17 @@ final class VoiceSession {
     if (published != null && _isMuted.value != joinedMuted) {
       try {
         await _setMicrophone(published, muted: _isMuted.value, failedShows: joinedMuted);
-      } on Exception catch (exception) {
+      } on Exception catch (error, stack) {
         if (identical(_call.value, published)) {
+          _logger.w(() => 'session $_id: microphone failed', error: error, stackTrace: stack);
           _isMuted.tryEmit(joinedMuted);
-          _setFailure(AgentsException.reporting(exception));
+          _setFailure(AgentsException.reporting(error));
         }
       }
     }
   }
+
+  String get _id => session.id;
 
   /// Whether [session] ended normally, so there is no conversation left to join.
   bool get _sessionEnded => session.hasStopped && session.failure.value == null;
@@ -402,7 +418,7 @@ final class VoiceSession {
       if (!identical(_call.value, call)) {
         return;
       }
-      if (_failed(result)) {
+      if (_failed(result, 'camera')) {
         // The camera is still on, so the agent can still look through it.
         if (wasLooking) {
           _look(call);
@@ -414,12 +430,13 @@ final class VoiceSession {
       if (enabled) {
         _look(call);
       }
-    } on Exception catch (exception) {
+    } on Exception catch (error, stack) {
       if (identical(_call.value, call)) {
+        _logger.w(() => 'session $_id: camera failed', error: error, stackTrace: stack);
         if (wasLooking) {
           _look(call);
         }
-        _setFailure(AgentsException.reporting(exception));
+        _setFailure(AgentsException.reporting(error));
       }
     }
   }
@@ -444,13 +461,14 @@ final class VoiceSession {
       if (!identical(_call.value, call)) {
         return;
       }
-      if (_failed(result)) {
+      if (_failed(result, 'camera switch')) {
         return;
       }
       _cameraFacing.tryEmit(next);
-    } on Exception catch (exception) {
+    } on Exception catch (error, stack) {
       if (identical(_call.value, call)) {
-        _setFailure(AgentsException.reporting(exception));
+        _logger.w(() => 'session $_id: camera switch failed', error: error, stackTrace: stack);
+        _setFailure(AgentsException.reporting(error));
       }
     }
   }
@@ -474,29 +492,29 @@ final class VoiceSession {
       switch (enumerated) {
         case video.Success(:final data):
           devices = data;
-        case video.Failure(:final error):
-          _setFailure(CallFailedException(error.message));
+        case video.Failure():
+          _failed(enumerated, 'audio output');
           return;
         default:
           return;
       }
       final device = _audioOutputFor(devices, speaker: enabled);
       if (device == null) {
-        _setFailure(
-          CallFailedException(
-            'no ${enabled ? 'speaker' : 'earpiece'} audio output device available',
-          ),
-        );
+        final wanted = enabled ? 'speaker' : 'earpiece';
+        final failure = CallFailedException('no $wanted audio output device available');
+        _logger.w(() => 'session $_id: audio output failed', error: failure);
+        _setFailure(failure);
         return;
       }
       final result = await call.setAudioOutputDevice(device);
       if (!identical(_call.value, call)) {
         return;
       }
-      _failed(result);
-    } on Exception catch (exception) {
+      _failed(result, 'audio output');
+    } on Exception catch (error, stack) {
       if (identical(_call.value, call)) {
-        _setFailure(AgentsException.reporting(exception));
+        _logger.w(() => 'session $_id: audio output failed', error: error, stackTrace: stack);
+        _setFailure(AgentsException.reporting(error));
       }
     }
   }
@@ -545,13 +563,15 @@ final class VoiceSession {
       _setFailure(failure);
       return;
     }
+    _logger.i(() => 'session $_id: ended, leaving its call');
     final ended = _hungUp = _ended();
     // Nobody awaits this leave, so a call whose leave threw says so here.
     unawaited(
       _leave(
         _holding == _Holding.handed ? _Holding.handed : _Holding.watching,
         because: ended,
-      ).catchError((Object error) {
+      ).catchError((Object error, StackTrace stack) {
+        _logger.w(() => 'session $_id: could not hang up', error: error, stackTrace: stack);
         _setFailure(AgentsException.reporting(error));
       }),
     );
@@ -785,6 +805,7 @@ final class VoiceSession {
         _leavingCall = call.leave().whenComplete(() => _leavingCall = null);
       }
       await _leavingCall;
+      if (call != null) _logger.i(() => 'session $_id: left the call');
     } finally {
       // Even when the call's leave threw: the session is let go of either way.
       _phase = _phase.left();
@@ -812,7 +833,7 @@ final class VoiceSession {
       }
       return;
     }
-    if (_failed(result)) {
+    if (_failed(result, 'microphone')) {
       if (failedShows != null) {
         _isMuted.tryEmit(failedShows);
       }
@@ -882,8 +903,9 @@ final class VoiceSession {
     );
   }
 
-  bool _failed(video.Result<video.None> result) {
+  bool _failed(video.Result<Object?> result, String what) {
     if (result case video.Failure(:final error)) {
+      _logger.w(() => 'session $_id: $what failed', error: error, stackTrace: error.stackTrace);
       _setFailure(CallFailedException(error.message));
       return true;
     }

@@ -358,9 +358,11 @@ debug reporter where it has one, such as `reportPartIssue` in `stream_agents_ui`
 use `print`.
 
 `stream_agents_core` has neither. There, what went wrong reaches the app through what the package
-publishes or a callback the app gave it, and an unexpected error goes to the current `Zone`. It also
-logs through `StreamLogger` from `stream_core`, which prints nothing until the app configures it: a
-failure at `warning`, a reconnect at `info`, and what only helps debugging at `debug`. Use a
+publishes or a callback the app gave it, and an unexpected error goes to the current `Zone`.
+
+`stream_agents_core`, `stream_agents_ui` and `stream_agents_voice` also log through `StreamLogger`
+from `stream_core`, which prints nothing until the app configures it: a failure at `warning`, a
+reconnect or a call joined or left at `info`, and what only helps debugging at `debug`. Use a
 top-level `const _logger` with a tag starting with `SA:`, and pass the error and its stack trace.
 
 <!-- /agents-only -->

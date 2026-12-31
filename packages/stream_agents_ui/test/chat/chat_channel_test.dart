@@ -10,6 +10,7 @@ import 'package:test/test.dart';
 import '../support/chat_harness.dart';
 import '../support/fake_router.dart';
 import '../support/fake_stream_chat.dart';
+import '../support/logs.dart';
 
 void main() {
   group('ChatChannel', () {
@@ -119,6 +120,25 @@ void main() {
         [for (final r in server.requests) r.query['connection_id']],
         ['conn-1', 'conn-2', 'conn-2'],
       );
+    });
+
+    test('logs a watch that failed and will be asked again', () async {
+      final records = collectLogs();
+      final server = await stream.start(page: [chatMessage('m1')]);
+      final channel = await stream.channel();
+      var failures = 1;
+      server.answerQueries(
+        (_) => failures-- > 0
+            ? (500, '{"StatusCode":500,"code":-1,"message":"something went wrong"}', Duration.zero)
+            : (201, chatPage([chatMessage('m1'), chatMessage('m2')]), Duration.zero),
+      );
+
+      server.drop();
+      await waitUntil(() => idsOf(channel.state).join(',') == 'm1,m2', timeout: reconnecting);
+
+      expect(records.single.priority, StreamLogPriority.info);
+      expect(records.single.message, matches(r'^\S+: watch failed, again in \d+ ms$'));
+      expect(records.single.error, isA<StreamApiException>());
     });
 
     // A token renewed and refused as expired again, as with a clock far off, is not renewed for

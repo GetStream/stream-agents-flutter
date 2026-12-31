@@ -10,6 +10,8 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
+const _logger = StreamLogger('SA:Voice');
+
 final _sessionVoiceControllers = Expando<VoiceController>('AgentSessionController.voice');
 
 /// Adds WebRTC voice and camera handoff to [AgentSessionController].
@@ -390,8 +392,9 @@ final class VoiceController extends ChangeNotifier {
           return changed;
         });
       }
-    } on Object catch (error) {
+    } on Object catch (error, stack) {
       if (!_disposed && generation == _generation) {
+        _logger.w(() => 'could not start the call', error: error, stackTrace: stack);
         _startFailure = AgentsException.reporting(error);
         _batchUpdate(() {
           var changed = false;
@@ -426,10 +429,10 @@ final class VoiceController extends ChangeNotifier {
     required Future<void>? hangingUp,
   }) async {
     if (failed != null) {
-      await failed
-          .leave()
-          .then<void>((_) {}, onError: (Object _) {})
-          .timeout(_leaveFailedLimit, onTimeout: () {});
+      await _logged(
+        failed.leave(),
+        'could not leave the failed call',
+      ).timeout(_leaveFailedLimit, onTimeout: () {});
     }
     if (hangingUp != null) {
       await hangingUp.then<void>((_) {}, onError: (Object _) {});
@@ -539,12 +542,20 @@ final class VoiceController extends ChangeNotifier {
     // have put the agent on the call.
     final createdVoiceSession = voice ?? await creating;
     if (endSession && createdVoiceSession != null) {
-      await createdVoiceSession.end().then<void>((_) {}, onError: (Object _) {});
+      await _logged(createdVoiceSession.end(), 'could not end the call');
       return;
     }
     // With no voice session to end, an end still takes the agent off the call.
-    await createdVoiceSession?.leave().then<void>((_) {}, onError: (Object _) {});
-    await _onLeave?.call().then<void>((_) {}, onError: (Object _) {});
+    await _logged(createdVoiceSession?.leave(), 'could not leave the call');
+    await _logged(_onLeave?.call(), 'could not take the agent off the call');
+  }
+
+  static Future<void> _logged(Future<void>? done, String message) async {
+    try {
+      await done;
+    } on Object catch (error, stack) {
+      _logger.w(() => message, error: error, stackTrace: stack);
+    }
   }
 
   /// Tells dictation whether this call uses the microphone: from when it starts connecting until it
