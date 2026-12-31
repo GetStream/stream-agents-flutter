@@ -4,7 +4,15 @@
 /// hand-written, so the spec can change without breaking a caller.
 library;
 
-export 'package:stream_core/stream_core.dart' show StateEmitter;
+export 'package:stream_core/stream_core.dart'
+    show
+        StateEmitter,
+        StreamLogConfig,
+        StreamLogFilter,
+        StreamLogHandler,
+        StreamLogPriority,
+        StreamLogRecord,
+        StreamLogger;
 
 export 'src/agent_event.dart';
 export 'src/agent_session.dart' hide CameraHandler, CameraPicture, Reconnection;

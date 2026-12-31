@@ -351,14 +351,17 @@ actionable warnings.
 
 <!-- agents-only -->
 
-There is no logger in this SDK. Something the app developer should fix, such as a field that is
+In the Flutter packages, something the app developer should fix, such as a field that is
 present but unusable, is reported in debug builds only, with `debugPrint`, through the package's
 debug reporter where it has one, such as `reportPartIssue` in `stream_agents_ui`. An unexpected error caught inside a widget goes to
 `FlutterError.reportError` with its stack trace, so the app's crash reporting sees it. Never
 use `print`.
 
 `stream_agents_core` has neither. There, what went wrong reaches the app through what the package
-publishes or a callback the app gave it, and an unexpected error goes to the current `Zone`.
+publishes or a callback the app gave it, and an unexpected error goes to the current `Zone`. It also
+logs through `StreamLogger` from `stream_core`, which prints nothing until the app configures it: a
+failure at `warning`, a reconnect at `info`, and what only helps debugging at `debug`. Use a
+top-level `const _logger` with a tag starting with `SA:`, and pass the error and its stack trace.
 
 <!-- /agents-only -->
 
