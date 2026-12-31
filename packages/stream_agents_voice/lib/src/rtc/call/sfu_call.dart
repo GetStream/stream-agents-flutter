@@ -54,12 +54,12 @@ final class SfuCall implements VoiceCallJoining {
   void Function()? onRemoteMute;
 
   @override
-  LiveValue<List<VoiceParticipant>> get participants => _participants;
+  StateEmitter<List<VoiceParticipant>> get participants => _participants;
 
   final CallHost _host;
   final CallMedia _media;
   late final _coordinator = CallCoordinator(_host, isOver: () => _over);
-  final _participants = LiveValueController<List<VoiceParticipant>>(const []);
+  final _participants = MutableStateEmitter<List<VoiceParticipant>>(const []);
   final _bySession = <String, VoiceParticipant>{};
 
   /// The same for every join of this call, so Stream counts one device however often it rejoins.
@@ -222,7 +222,7 @@ final class SfuCall implements VoiceCallJoining {
     _offline?.complete();
     _offline = null;
     _bySession.clear();
-    _participants.close();
+    unawaited(_participants.close());
     try {
       await _media.releaseMicrophone();
       await Future.wait([
@@ -500,7 +500,7 @@ final class SfuCall implements VoiceCallJoining {
     _tellParticipants();
   }
 
-  void _tellParticipants() => _participants.value = UnmodifiableListView([..._bySession.values]);
+  void _tellParticipants() => _participants.tryEmit(UnmodifiableListView([..._bySession.values]));
 
   // Rejoining and ending.
 

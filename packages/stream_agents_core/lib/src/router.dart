@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 
+import 'convert.dart';
 import 'equality.dart';
 import 'generated/api.dart' as api;
 
@@ -96,7 +97,7 @@ final class SearchRouter {
     final answer = await _operations.search(
       body: api.SearchRequest(
         query: query,
-        configId: config.isEmpty ? null : config,
+        configId: nonEmpty(config),
         tags: tags.isEmpty ? null : tags,
       ),
     );

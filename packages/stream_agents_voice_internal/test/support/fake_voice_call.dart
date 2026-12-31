@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_core/internal.dart' show LiveValueController;
+import 'package:stream_agents_core/internal.dart' show MutableStateEmitter;
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_agents_voice_internal/src/rtc/call/voice_call_joining.dart';
 
@@ -58,8 +58,8 @@ final class FakeVoiceCall implements VoiceCallJoining {
   void Function()? onRemoteMute;
 
   @override
-  LiveValue<List<VoiceParticipant>> get participants => _participants;
-  final _participants = LiveValueController<List<VoiceParticipant>>(const []);
+  StateEmitter<List<VoiceParticipant>> get participants => _participants;
+  final _participants = MutableStateEmitter<List<VoiceParticipant>>(const []);
 
   bool wasJoined = false;
   bool hasLeft = false;
@@ -105,7 +105,7 @@ final class FakeVoiceCall implements VoiceCallJoining {
   Future<void> _leave() async {
     hasLeft = true;
     await _waitsFor?.call();
-    _participants.close();
+    unawaited(_participants.close());
   }
 
   @override
