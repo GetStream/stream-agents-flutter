@@ -93,7 +93,8 @@ final class Session {
   /// The Stream Video call type (for example, `default`), or empty for a text session.
   final String callType;
 
-  /// Who the agent is on the call.
+  /// Who the agent is on the call, not who owns the session. Empty when the router did not record
+  /// it.
   final String userId;
 
   /// Keys the transcript and the statistics, and is who the agent's replies are written as in
@@ -125,7 +126,8 @@ final class Session {
   /// The system instructions active for this session.
   final String instructions;
 
-  /// The language model answering, once routing has picked it.
+  /// The language model each request goes to first, once routing has picked it. Another one can
+  /// answer, for example after an error.
   final String llm;
 
   /// The speech-to-text model used for voice sessions.

@@ -101,7 +101,7 @@ class SelectedOptionChip extends StatelessWidget {
           spacing: 6,
           children: [
             if (option.icon case final icon?) Icon(icon, size: 14, color: foreground),
-            Text(option.text, style: textStyle),
+            Text(option.shortTitle, style: textStyle),
             GestureDetector(
               onTap: onClear,
               child: Padding(

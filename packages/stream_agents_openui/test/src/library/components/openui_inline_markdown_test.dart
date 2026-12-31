@@ -1,18 +1,12 @@
+import 'dart:ui' show CheckedState;
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stream_agents_openui/src/core/openui_node.dart';
-import 'package:stream_agents_openui/src/core/openui_runtime.dart';
-import 'package:stream_agents_openui/src/library/openui_library.dart';
+import 'package:stream_agents_openui/stream_agents_openui.dart';
 
-import '../../openui_test_app.dart';
+import '../../openui_test_reply.dart';
 
-Future<OpenUIRuntime> _pump(WidgetTester tester, String program, {OpenUILibrary? library}) async {
-  library ??= OpenUILibrary.chat;
-  final runtime = testRuntime(library: library);
-  addTearDown(runtime.dispose);
-  await pumpOpenUI(tester, runtime, program: program, library: library);
-  await tester.pump();
-  return runtime;
-}
+Future<TestReply> _pump(WidgetTester tester, String program, {OpenUILibrary? library}) =>
+    pumpReply(tester, program, library: library);
 
 void main() {
   group('block markers in a title', () {
@@ -63,7 +57,7 @@ void main() {
     });
 
     testWidgets('a RadioGroup label is Markdown and still chooses when tapped', (tester) async {
-      final runtime = await _pump(
+      await _pump(
         tester,
         'root = Stack([RadioGroup("p", [RadioItem("**Free** plan", "", "free")])])',
         library: OpenUILibrary.standard,
@@ -73,11 +67,12 @@ void main() {
       await tester.tap(find.textContaining('Free plan', findRichText: true));
       await tester.pump();
 
-      expect(runtime.fieldValue(null, 'p'), const OpenUIString('free'));
+      final plan = find.textContaining('Free plan', findRichText: true);
+      expect(tester.getSemantics(plan).flagsCollection.isChecked, CheckedState.isTrue);
     });
 
     testWidgets('an OptionCard title and subtitle are Markdown and still choose when tapped', (tester) async {
-      final runtime = await _pump(
+      await _pump(
         tester,
         'root = Stack([OptionCards("p", null, [OptionCard("a", "**Basic** plan", "_cheap_ one")])])',
         library: OpenUILibrary.standard,
@@ -88,7 +83,8 @@ void main() {
       await tester.tap(find.textContaining('Basic plan', findRichText: true));
       await tester.pump();
 
-      expect(runtime.fieldValue(null, 'p'), const OpenUIString('a'));
+      final plan = find.textContaining('Basic plan', findRichText: true);
+      expect(tester.getSemantics(plan).flagsCollection.isChecked, CheckedState.isTrue);
     });
   });
 }

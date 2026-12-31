@@ -7,15 +7,18 @@ const _red = Color(0xFFFF0000);
 const _green = Color(0xFF00FF00);
 const _blue = Color(0xFF0000FF);
 
-Widget _app({VoiceTheme? voiceTheme, required Widget child}) => MaterialApp(
-  theme: ThemeData(
-    extensions: [
-      StreamTheme(colorScheme: StreamColorScheme.light()),
-      ?voiceTheme,
-    ],
-  ),
-  home: Scaffold(body: child),
-);
+Widget _app({VoiceTheme? voiceTheme, StreamColorScheme? colors, required Widget child}) =>
+    MaterialApp(
+      // Its own key, so that a new theme is there at once rather than animated to.
+      key: UniqueKey(),
+      theme: ThemeData(
+        extensions: [
+          StreamTheme(colorScheme: colors ?? StreamColorScheme.light()),
+          ?voiceTheme,
+        ],
+      ),
+      home: Scaffold(body: child),
+    );
 
 void main() {
   group('visualization', () {
@@ -25,13 +28,21 @@ void main() {
           listening: listening,
         );
 
-    testWidgets('the palettes default to the accent, and to warm accents while listening', (
-      tester,
-    ) async {
+    testWidgets('the palette is the accent, and the same while listening', (tester) async {
       final colors = StreamColorScheme.light();
       await tester.pumpWidget(_app(child: const SizedBox()));
       expect(palette(tester), [colors.accentPrimary]);
-      expect(palette(tester, listening: true), [colors.accentError, colors.accentWarning]);
+      expect(palette(tester, listening: true), [colors.accentPrimary]);
+
+      await tester.pumpWidget(
+        _app(
+          child: const VoiceVisualizationTheme(
+            data: VoiceVisualizationThemeData(colors: [_blue]),
+            child: SizedBox(),
+          ),
+        ),
+      );
+      expect(palette(tester, listening: true), [_blue]);
     });
 
     testWidgets('an empty palette falls back to the default', (tester) async {
@@ -156,7 +167,6 @@ void main() {
           child: VoiceControls(voice: voice),
         ),
       );
-      await tester.pumpAndSettle();
       expect(button(tester, 'Mute').color, _red);
 
       await tester.pumpWidget(
@@ -170,6 +180,99 @@ void main() {
       );
       expect(button(tester, 'Mute').color, _green);
     });
+
+    Color? icon(WidgetTester tester, String tooltip) {
+      final button = tester.widget<IconButton>(
+        find.ancestor(of: find.byTooltip(tooltip), matching: find.byType(IconButton)),
+      );
+      return button.onPressed == null ? button.disabledColor : button.color;
+    }
+
+    for (final (name, colors) in [
+      ('light', StreamColorScheme.light()),
+      ('dark', StreamColorScheme.dark()),
+    ]) {
+      testWidgets('the buttons take the colors of the $name design', (tester) async {
+        Future<void> pump({bool isJoined = true, bool isOn = false}) {
+          final voice = VoiceController.preview(
+            isJoined: isJoined,
+            isStarting: !isJoined,
+            isMuted: isOn,
+            isCameraEnabled: isOn,
+          );
+          addTearDown(voice.dispose);
+          return tester.pumpWidget(
+            _app(
+              colors: colors,
+              child: VoiceControls(voice: voice, showCamera: true, onOpenChat: () {}),
+            ),
+          );
+        }
+
+        void expectButton(String tooltip, Color background, Color foreground) {
+          expect(button(tester, tooltip).color, background, reason: tooltip);
+          expect(icon(tester, tooltip), foreground, reason: tooltip);
+        }
+
+        await pump();
+        for (final tooltip in ['Mute', 'Turn camera on', 'Open chat']) {
+          expectButton(tooltip, colors.backgroundSurface, colors.textPrimary);
+        }
+        expectButton('Hang up', colors.accentError, colors.textOnAccent);
+
+        await pump(isOn: true);
+        expectButton('Unmute', colors.backgroundInverse, colors.textOnInverse);
+        expectButton('Turn camera off', colors.backgroundInverse, colors.textOnInverse);
+
+        await pump(isJoined: false);
+        expectButton('Mute', colors.backgroundSurface, colors.textPrimary);
+        expectButton('Turn camera on', colors.backgroundDisabled, colors.textDisabled);
+        expectButton('Open chat', colors.backgroundDisabled, colors.textDisabled);
+      });
+
+      testWidgets('the captions and the approval card take the colors of the $name design', (
+        tester,
+      ) async {
+        Container surface(Finder inside) => tester.widget<Container>(
+          find.ancestor(of: inside, matching: find.byType(Container)).first,
+        );
+        BoxDecoration fill(Finder inside) => surface(inside).decoration! as BoxDecoration;
+        Color? textColor(String text) => tester.widget<Text>(find.text(text)).style?.color;
+
+        final voice = VoiceController.preview(
+          isJoined: true,
+          isMuted: true,
+          pendingApproval: ToolApprovalRequest.preview(
+            call: const ToolCall(id: 'c1', name: 'get_location', arguments: '{}'),
+            approval: const ToolApproval('Allow Weather?', message: 'It checks the forecast.'),
+          ),
+        );
+        addTearDown(voice.dispose);
+        await tester.pumpWidget(
+          _app(
+            colors: colors,
+            child: Column(
+              children: [
+                VoiceToolApprovalCard(voice: voice),
+                const VoiceCaptions(caption: VoiceCaption(text: 'Hello there', isUser: false)),
+                VoiceCaptions.controller(voice),
+              ],
+            ),
+          ),
+        );
+
+        expect(fill(find.text('Hello there')).color, colors.backgroundSurfaceSubtle);
+        expect(textColor('Hello there'), colors.textPrimary);
+        expect(textColor("You're muted"), colors.textSecondary);
+
+        final card = find.text('Allow Weather?');
+        expect(fill(card).color, colors.backgroundElevation1);
+        final edge = surface(card).foregroundDecoration! as BoxDecoration;
+        expect(edge.border!.top.color, colors.borderSubtle);
+        expect(textColor('Allow Weather?'), colors.textPrimary);
+        expect(textColor('It checks the forecast.'), colors.textSecondary);
+      });
+    }
 
     testWidgets('the buttons are spacing apart, or spacingXl', (tester) async {
       final voice = VoiceController.preview(isJoined: true);
@@ -188,6 +291,23 @@ void main() {
         ),
       );
       expect(gap(), 40);
+    });
+
+    testWidgets('an end-call color of its own leaves the muted microphone as it is', (
+      tester,
+    ) async {
+      final voice = VoiceController.preview(isJoined: true, isMuted: true);
+      addTearDown(voice.dispose);
+      await tester.pumpWidget(
+        _app(
+          child: VoiceControlsTheme(
+            data: const VoiceControlsThemeData(endCallBackgroundColor: _green),
+            child: VoiceControls(voice: voice),
+          ),
+        ),
+      );
+      expect(button(tester, 'Hang up').color, _green);
+      expect(button(tester, 'Unmute').color, StreamColorScheme.light().backgroundInverse);
     });
 
     testWidgets('an end-call color of its own gets an icon that reads on it', (tester) async {

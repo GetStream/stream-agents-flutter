@@ -46,8 +46,9 @@ class AIMessagePartsView extends StatelessWidget {
   /// Optional resolver returning the full live reasoning text for a reasoning step.
   final String? Function(AIReasoningPart step)? reasoningText;
 
-  /// Optional override controlling whether non-approval tool calls are shown. Defaults to
-  /// [ShowToolCalls.of].
+  /// Whether to show a row for each tool call. Defaults to [ShowToolCalls.of].
+  ///
+  /// Approvals and sign-ins show even when this is `false`, since only the person can answer them.
   final bool? showToolCalls;
 
   /// Optional link handler for links inside reasoning traces.
@@ -116,14 +117,19 @@ class AIMessagePartsView extends StatelessWidget {
           );
 
           children.add(
-            controller != null
-                ? ValueListenableBuilder<Map<String, AIToolApprovalState>>(
-                    key: partKey,
-                    valueListenable: controller!.toolApprovalStates,
-                    builder: (_, states, _) =>
-                        buildApproval(states[call.id] ?? const AIToolApprovalIdle()),
-                  )
-                : KeyedSubtree(key: partKey, child: buildApproval(const AIToolApprovalIdle())),
+            _ToolCallWithCard(
+              key: partKey,
+              call: call,
+              controller: controller,
+              showRow: effectiveShowToolCalls,
+              card: controller != null
+                  ? ValueListenableBuilder<Map<String, AIToolApprovalState>>(
+                      valueListenable: controller!.toolApprovalStates,
+                      builder: (_, states, _) =>
+                          buildApproval(states[call.id] ?? const AIToolApprovalIdle()),
+                    )
+                  : buildApproval(const AIToolApprovalIdle()),
+            ),
           );
           continue;
         }
@@ -149,23 +155,25 @@ class AIMessagePartsView extends StatelessWidget {
                     if (onDeclineAuthorization case final cb?) {
                       cb(call);
                     } else if (controller case final ctrl?) {
-                      unawaited(ctrl.declineToolAuthorization(call));
+                      unawaited(ctrl.declineToolAuthorization(call.id));
                     }
                   },
           );
 
           children.add(
-            controller != null
-                ? ValueListenableBuilder<Map<String, AIToolAuthorizationState>>(
-                    key: partKey,
-                    valueListenable: controller!.toolAuthorizationStates,
-                    builder: (_, states, _) =>
-                        buildAuthorization(states[call.id] ?? const AIToolAuthorizationIdle()),
-                  )
-                : KeyedSubtree(
-                    key: partKey,
-                    child: buildAuthorization(const AIToolAuthorizationIdle()),
-                  ),
+            _ToolCallWithCard(
+              key: partKey,
+              call: call,
+              controller: controller,
+              showRow: effectiveShowToolCalls,
+              card: controller != null
+                  ? ValueListenableBuilder<Map<String, AIToolAuthorizationState>>(
+                      valueListenable: controller!.toolAuthorizationStates,
+                      builder: (_, states, _) =>
+                          buildAuthorization(states[call.id] ?? const AIToolAuthorizationIdle()),
+                    )
+                  : buildAuthorization(const AIToolAuthorizationIdle()),
+            ),
           );
           continue;
         }
@@ -200,6 +208,62 @@ class AIMessagePartsView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: context.streamSpacing.md,
       children: children,
+    );
+  }
+}
+
+/// A [call] that waits for the person: its row, unless [showRow] is `false`, above the approval or
+/// sign-in [card] that answers it.
+class _ToolCallWithCard extends StatelessWidget {
+  const _ToolCallWithCard({
+    super.key,
+    required this.call,
+    required this.controller,
+    required this.showRow,
+    required this.card,
+  });
+
+  final AIToolCallPart call;
+  final AgentSessionController? controller;
+  final bool showRow;
+  final Widget card;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: context.streamSpacing.xs,
+      children: [
+        if (showRow) _WaitingToolCallView(call: call, controller: controller),
+        card,
+      ],
+    );
+  }
+}
+
+/// The row of a [call] that waits for the person, with the time they have left to answer.
+///
+/// Only the router's own report of the call tells that time
+/// ([AgentSessionController.activeToolCalls]), not the conversation's history.
+class _WaitingToolCallView extends StatelessWidget {
+  const _WaitingToolCallView({required this.call, required this.controller});
+
+  final AIToolCallPart call;
+  final AgentSessionController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = this.controller;
+    if (controller == null) return AIToolCallView(call: call);
+    return ValueListenableBuilder<List<AIToolCallPart>>(
+      valueListenable: controller.activeToolCalls,
+      builder: (context, activeToolCalls, _) {
+        final active = activeToolCalls.where((active) => active.id == call.id).firstOrNull;
+        return AIToolCallView(
+          call: call.copyWith(startedAt: active?.startedAt, timeout: active?.timeout),
+        );
+      },
     );
   }
 }

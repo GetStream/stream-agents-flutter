@@ -12,9 +12,8 @@ void main() {
       url: Uri.parse('http://127.0.0.1:1'),
       customerId: 'examples',
     );
-    final voice = VoiceController.standalone(
-      agents: agents,
-      agent: 'flutter_demo',
+    final voice = VoiceController.create(
+      () => VoiceSession.start(agents, agent: 'flutter_demo'),
     );
 
     await tester.pumpWidget(
@@ -25,7 +24,7 @@ void main() {
     expect(find.byType(VoiceView), findsOneWidget);
     expect(find.byType(VoiceGlow), findsOneWidget);
     expect(find.byType(VoiceWave), findsNothing);
-    expect(find.text('Talk to the agent'), findsOneWidget);
+    expect(find.text('Talk'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     voice.dispose();
@@ -39,9 +38,8 @@ void main() {
         url: Uri.parse('http://127.0.0.1:1'),
         customerId: 'examples',
       );
-      final voice = VoiceController.standalone(
-        agents: agents,
-        agent: 'flutter_demo',
+      final voice = VoiceController.create(
+        () => VoiceSession.start(agents, agent: 'flutter_demo'),
       );
 
       await tester.pumpWidget(
@@ -51,7 +49,7 @@ void main() {
 
       expect(find.byType(VoiceWave), findsOneWidget);
       expect(find.byType(VoiceGlow), findsNothing);
-      expect(find.text('Talk to the agent'), findsOneWidget);
+      expect(find.text('Talk'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       voice.dispose();
