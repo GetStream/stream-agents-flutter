@@ -1,6 +1,7 @@
 # Working on the Dart SDK
 
 How the package is built, tested and released, and what it depends on. Using it is in the [README](README.md).
+How to write code and tests for it is in the [style guide](STYLE_GUIDE.md) and the [testing guide](TESTING.md).
 
 ## Package areas
 
@@ -29,7 +30,8 @@ Every text a view draws or reads out that the agent didn't write comes from `AIT
 is an abstract class with an English `Default…`, a `…Scope` (an `InheritedTheme`) and a `…Delegate`
 keyed by `Locale.toString()`, as the generative UI renderers' `OpenUITranslations` and
 `A2UITranslations` are. A text with a value is a method (`thoughtFor(Duration)`,
-`workingOn(List<String>)`) so each language orders it.
+`workingOn(List<String>)`) so each language orders it. A text Flutter has itself, such as Close,
+can come from `MaterialLocalizations`.
 
 `chat`, `state` and `rtc` have no `BuildContext`, so they publish what happened as a value
 (`AIAgentActivity.skills`, `VoicePresence` with `VoiceController.isJoined`) and the views say it.
@@ -126,6 +128,7 @@ regenerates the client. Edit the copies only that way: `melos run check:spec` fa
 is not the blob `spec/SOURCE` records. The `Agents drift` workflow reads the same files from
 Agents' `main` every working day, all from one commit, and fails when the SDK or the sample no
 longer agrees with them. A failed run opens an `Agents drift` issue, or comments on the open one.
+The `/sync-agents-spec` skill in `.claude/skills` goes from such a run to a synced SDK.
 
 ### Regenerating the OpenAPI Client
 

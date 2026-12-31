@@ -233,6 +233,16 @@ extension type const AIToolCallStatus(String _) implements String {
 
   /// The call was stopped or declined before finishing.
   static const cancelled = AIToolCallStatus('cancelled');
+
+  /// Whether the call is still under way: running, waiting for the person or their device, or in a
+  /// status this SDK does not know.
+  bool get isRunning => !isFinished;
+
+  /// Whether the call is over: completed, failed or cancelled.
+  bool get isFinished => this == completed || this == failed || this == cancelled;
+
+  /// Whether the call waits for the person to allow it or to sign in.
+  bool get requiresUserAction => this == awaitingApproval || this == awaitingAuthorization;
 }
 
 /// How a person answered a tool approval request (`allowed` or `declined`).
@@ -614,6 +624,38 @@ final class AIToolAuthorization {
   String toString() => 'AIToolAuthorization(provider: $provider, title: $title, status: $status)';
 }
 
+/// When the router stops waiting for a tool call, for a countdown such as "25s left".
+@immutable
+final class AIToolCallDeadline {
+  /// Creates the deadline of a call that began at [startedAt] and may take [timeout].
+  AIToolCallDeadline({required DateTime startedAt, required Duration timeout})
+    : date = startedAt.add(timeout);
+
+  /// When the router fails the call unless it was answered.
+  final DateTime date;
+
+  /// The whole seconds left at [now], rounded up so that the last one is 1, or `null` once none are
+  /// left. Also `null` while more is left than the longest timeout the router can be sent, which is
+  /// no time to count down.
+  int? secondsLeftAt(DateTime now) {
+    final left = date.difference(now);
+    if (left <= Duration.zero || left > _longest) return null;
+    return (left.inMicroseconds / Duration.microsecondsPerSecond).ceil();
+  }
+
+  static const _longest = Duration(milliseconds: 0x7FFFFFFF);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is AIToolCallDeadline && other.date == date;
+
+  @override
+  int get hashCode => date.hashCode;
+
+  @override
+  String toString() => 'AIToolCallDeadline(date: $date)';
+}
+
 /// A tool the agent called — the typed view of an `ai_tool_call` step.
 @immutable
 final class AIToolCallPart {
@@ -628,9 +670,11 @@ final class AIToolCallPart {
     this.progress,
     this.durationMs,
     this.startedAt,
+    this.timeout,
     this.approval,
     this.authorization,
     this.hasPayloadId = true,
+    this.isAskedAloud = false,
   }) : assert(durationMs == null || durationMs >= 0, 'durationMs must not be negative');
 
   /// Reads an `ai_tool_call` payload leniently without throwing on missing or wrong-typed fields.
@@ -691,11 +735,24 @@ final class AIToolCallPart {
   /// Timestamp when the tool call was first observed starting, if known.
   final DateTime? startedAt;
 
+  /// How long the router waits for the call, from [startedAt], before it fails it: the tool's own
+  /// [AgentTool.timeout].
+  ///
+  /// Null for a tool that sets none, even when the session has a [SessionOptions.toolTimeout],
+  /// which the router does not report. Null too in a call of `AIMessage.parts`, for a tool this
+  /// device does not answer, such as a connector's, and on a voice call, where the time starts
+  /// once the person said yes.
+  final Duration? timeout;
+
   /// Approval details when the call asks the user first.
   final AIToolApproval? approval;
 
   /// Authorization details when the call requires connector sign-in.
   final AIToolAuthorization? authorization;
+
+  /// Whether the agent asked the call's question out loud, on a voice call, and the person answers
+  /// it by voice: no card or button does. Set on the calls of `VoiceController.toolCalls`.
+  final bool isAskedAloud;
 
   /// [durationMs] as a [Duration].
   Duration? get duration => durationMs == null ? null : Duration(milliseconds: durationMs!);
@@ -718,9 +775,9 @@ final class AIToolCallPart {
     return progress == null || progress.isEmpty ? null : progress;
   }
 
-  /// Whether the call is still under way, so its timer goes on: running, waiting for the person,
-  /// or in a status this SDK does not know.
-  bool get isRunning => !_finished.contains(status);
+  /// Whether the call is still under way: running, waiting for the person or their device, or in a
+  /// status this SDK does not know.
+  bool get isRunning => status.isRunning;
 
   /// Computes the elapsed duration at [now].
   Duration elapsedAt(DateTime now) {
@@ -735,6 +792,15 @@ final class AIToolCallPart {
     }
     final live = now.difference(started);
     return live > floor ? live : floor;
+  }
+
+  /// When the router stops waiting for the person's answer, for a call that waits for one and whose
+  /// [startedAt] and [timeout] are known.
+  AIToolCallDeadline? get deadline {
+    final (startedAt, timeout) = (this.startedAt, this.timeout);
+    if (!status.requiresUserAction || startedAt == null || timeout == null) return null;
+    if (timeout <= Duration.zero) return null;
+    return AIToolCallDeadline(startedAt: startedAt, timeout: timeout);
   }
 
   /// Whether the user declined the call or its authorization.
@@ -839,12 +905,6 @@ final class AIToolCallPart {
     ];
   }
 
-  static const _finished = {
-    AIToolCallStatus.completed,
-    AIToolCallStatus.failed,
-    AIToolCallStatus.cancelled,
-  };
-
   /// A call as the session's socket last reported it, while the agent works on an answer.
   static AIToolCallPart _live(ToolCallState call, {required DateTime? startedAt}) {
     final status = switch (call.status) {
@@ -887,9 +947,11 @@ final class AIToolCallPart {
     String? progress,
     int? durationMs,
     DateTime? startedAt,
+    Duration? timeout,
     AIToolApproval? approval,
     AIToolAuthorization? authorization,
     bool? hasPayloadId,
+    bool? isAskedAloud,
   }) => AIToolCallPart(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -900,9 +962,11 @@ final class AIToolCallPart {
     progress: progress ?? this.progress,
     durationMs: durationMs ?? this.durationMs,
     startedAt: startedAt ?? this.startedAt,
+    timeout: timeout ?? this.timeout,
     approval: approval ?? this.approval,
     authorization: authorization ?? this.authorization,
     hasPayloadId: hasPayloadId ?? this.hasPayloadId,
+    isAskedAloud: isAskedAloud ?? this.isAskedAloud,
   );
 
   @override
@@ -919,8 +983,10 @@ final class AIToolCallPart {
           other.progress == progress &&
           other.durationMs == durationMs &&
           other.startedAt == startedAt &&
+          other.timeout == timeout &&
           other.approval == approval &&
-          other.authorization == authorization;
+          other.authorization == authorization &&
+          other.isAskedAloud == isAskedAloud;
 
   @override
   int get hashCode => Object.hash(
@@ -934,8 +1000,10 @@ final class AIToolCallPart {
     progress,
     durationMs,
     startedAt,
+    timeout,
     approval,
     authorization,
+    isAskedAloud,
   );
 
   @override

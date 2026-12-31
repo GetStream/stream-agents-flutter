@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
@@ -27,8 +29,18 @@ class AIToolCallView extends StatelessWidget {
         ? AITranslations.of(context).toolCallDuration(call.duration!, running: false)
         : null;
 
-    return DecoratedBox(
-      decoration: ToolCallDefaults(context).containerDecoration,
+    final colors = context.streamColorScheme;
+    final theme = ToolCallTheme.of(context);
+    final defaults = ToolCallDefaults(context);
+
+    return Material(
+      color: colors.backgroundElevation1,
+      elevation: theme.elevation ?? defaults.elevation,
+      shadowColor: theme.shadowColor ?? defaults.shadowColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(context.streamRadius.lg),
+        side: BorderSide(color: colors.borderSubtle),
+      ),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: spacing.sm, vertical: spacing.xs),
         child: ToolCallRowContent(
@@ -57,6 +69,7 @@ class ToolCallRowContent extends StatelessWidget {
     this.iconSize = 16,
     this.spacing = 10,
     this.durationWidget,
+    this.clock = DateTime.now,
     this.onRetryAuthorization,
   });
 
@@ -72,11 +85,24 @@ class ToolCallRowContent extends StatelessWidget {
   /// Horizontal spacing between elements in the row.
   final double spacing;
 
-  /// Optional trailing duration widget.
+  /// Optional trailing duration widget, left out while the call waits for the person: it shows no
+  /// time counting up, as if the agent worked.
   final Widget? durationWidget;
+
+  /// The current time, for how long a call still waits for the person.
+  final DateTime Function() clock;
 
   /// Optional retry callback for failed or expired connector sign-ins.
   final ValueChanged<AIToolCallPart>? onRetryAuthorization;
+
+  /// What a call that waits for the person says under its [title]. A sign-in's own [detail] says it
+  /// when there is one.
+  String _waitingText(AITranslations translations, {required String title, String? detail}) =>
+      call.status == AIToolCallStatus.awaitingApproval
+      ? translations.toolAwaitingApproval
+      : detail == null || detail == title
+      ? translations.toolAwaitingSignIn
+      : detail;
 
   @override
   Widget build(BuildContext context) {
@@ -100,8 +126,11 @@ class ToolCallRowContent extends StatelessWidget {
         ? translations.cancelled
         : call.summaryText ?? (progress != null && progress != what ? what : null);
 
+    final isWaiting = call.status.requiresUserAction && !call.isDeclined;
+
     final Widget indicator;
-    final String status;
+    // Null when the text under the title says it.
+    final String? status;
     if (call.isDeclined || call.status == AIToolCallStatus.cancelled) {
       status = translations.cancelled;
       indicator = Icon(icons.noSign, size: iconSize, color: detailColor);
@@ -111,11 +140,8 @@ class ToolCallRowContent extends StatelessWidget {
     } else if (call.status == AIToolCallStatus.failed) {
       status = translations.toolFailed;
       indicator = Icon(icons.exclamationCircle, size: iconSize, color: failure);
-    } else if (call.status == AIToolCallStatus.awaitingApproval ||
-        call.status == AIToolCallStatus.awaitingAuthorization) {
-      status = call.status == AIToolCallStatus.awaitingApproval
-          ? translations.toolAwaitingApproval
-          : translations.toolAwaitingSignIn;
+    } else if (isWaiting) {
+      status = null;
       indicator = Icon(icons.clock, size: iconSize, color: accent);
     } else {
       status = translations.toolRunning;
@@ -131,7 +157,14 @@ class ToolCallRowContent extends StatelessWidget {
       spacing: expandTitle ? 2 : 1,
       children: [
         Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
-        if (summary != null)
+        if (isWaiting)
+          _WaitingText(
+            text: _waitingText(translations, title: title, detail: summary),
+            deadline: call.deadline,
+            clock: clock,
+            style: detailStyle,
+          )
+        else if (summary != null)
           Text(
             summary,
             maxLines: 2,
@@ -171,8 +204,74 @@ class ToolCallRowContent extends StatelessWidget {
             onPressed: () => onRetryAuthorization!(call),
             child: Text(AITranslations.of(context).tryAgain),
           ),
-        ?durationWidget,
+        if (!isWaiting) ?durationWidget,
       ],
+    );
+  }
+}
+
+/// What a tool call waits for the person to do, and the seconds left for it, counting down.
+class _WaitingText extends StatefulWidget {
+  const _WaitingText({
+    required this.text,
+    required this.deadline,
+    required this.clock,
+    required this.style,
+  });
+
+  final String text;
+  final AIToolCallDeadline? deadline;
+  final DateTime Function() clock;
+  final TextStyle style;
+
+  @override
+  State<_WaitingText> createState() => _WaitingTextState();
+}
+
+class _WaitingTextState extends State<_WaitingText> {
+  Timer? _ticker;
+
+  int? get _secondsLeft => widget.deadline?.secondsLeftAt(widget.clock());
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(_WaitingText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncTicker();
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  void _syncTicker() {
+    if (TickerMode.valuesOf(context).enabled && _secondsLeft != null) {
+      _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        setState(_syncTicker);
+      });
+    } else {
+      _ticker?.cancel();
+      _ticker = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seconds = _secondsLeft;
+    return Text(
+      seconds == null
+          ? widget.text
+          : AITranslations.of(context).toolSecondsLeft(widget.text, seconds),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: widget.style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
     );
   }
 }
@@ -183,7 +282,8 @@ String _toolName(AITranslations translations, AIToolCallPart call) {
   return name.isEmpty ? translations.toolCall : name;
 }
 
-/// Defaults of the agent's tool calls, shared by [AIToolCallView] and `ToolCallsPanel`.
+/// Defaults of the agent's tool calls, shared by [AIToolCallView], `ToolCallsPanel` and the voice
+/// call's `VoiceToolCalls`.
 @internal
 class ToolCallDefaults extends ToolCallThemeData {
   ToolCallDefaults(this._context)
@@ -199,13 +299,11 @@ class ToolCallDefaults extends ToolCallThemeData {
       .merge(ToolCallTheme.of(context).detailStyle)
       .copyWith(fontFamily: 'monospace', fontFeatures: const [FontFeature.tabularFigures()]);
 
-  /// The raised surface the calls sit on.
-  BoxDecoration get containerDecoration => BoxDecoration(
-    color: _colors.backgroundElevation1,
-    borderRadius: BorderRadius.all(_context.streamRadius.lg),
-    border: Border.all(color: _colors.borderSubtle),
-    boxShadow: _context.streamBoxShadow.elevation1,
-  );
+  @override
+  double get elevation => _context.streamElevation.level1;
+
+  @override
+  Color get shadowColor => _colors.shadowColor;
 
   @override
   TextStyle get titleStyle => _textTheme.captionDefault.copyWith(color: _colors.textPrimary);

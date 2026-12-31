@@ -105,6 +105,15 @@ void main() {
         expect(router.createdBodies, isEmpty);
         await voice.end();
       });
+
+      await _withEnv((router, agents) async {
+        final voice = await VoiceSession.resume(agents, 'voice-1');
+
+        expect(voice.session.id, 'voice-1');
+        expect(router.arrived.first, 'GET /v1/agents/sessions/voice-1');
+        expect(router.createdBodies, isEmpty);
+        await voice.end();
+      });
     });
 
     test('leave and end respect session ownership across start, attach, and of', () async {
@@ -165,6 +174,25 @@ void main() {
         final stopped = router.arrived.contains('POST /v1/agents/sessions/voice-1/stop');
         expect(askedToClose || stopped, isTrue);
       });
+    });
+
+    test('a leave waits for one that is still leaving the call', () async {
+      await _withEnv((router, agents) async {
+        final left = Completer<void>();
+        FakeVoiceEngine.register().leaving = left.future;
+        final voice = await VoiceSession.start(agents);
+        await voice.join();
+
+        final first = voice.leave();
+        var isLeftAgain = false;
+        final second = voice.leave().whenComplete(() => isLeftAgain = true);
+        await pumpEventQueue();
+        expect(isLeftAgain, isFalse);
+
+        left.complete();
+        await Future.wait([first, second]);
+        await voice.end();
+      }, apiKey: 'stream-key');
     });
 
     test('leave and dispose close all LiveValue streams cleanly and idempotently', () async {

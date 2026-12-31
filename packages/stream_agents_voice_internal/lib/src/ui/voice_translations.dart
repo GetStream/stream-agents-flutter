@@ -6,15 +6,16 @@ import 'package:stream_agents_voice_internal/src/rtc/rtc.dart';
 
 /// The texts the voice views draw or read out that the agent didn't write.
 ///
-/// Every such text resolves through an instance of this class: the tooltips of the call's
-/// controls, the status beneath the visualizer, the captions' speakers and the camera preview. One
+/// Every such text resolves through an instance of this class: the header, the tooltips of the
+/// call's controls, what the captions' band says while nobody talks and the camera preview. One
 /// is supplied per locale with a [VoiceTranslationsDelegate] on
 /// `MaterialApp.localizationsDelegates`, or pinned over a subtree with a [VoiceTranslationsScope].
 /// Without either, the views fall back to [DefaultVoiceTranslations], in English.
 ///
 /// What the agent wrote, such as a caption or a tool's title, is shown as it was written. The texts
-/// the voice views share with the chat, such as a tool approval's buttons, come from
-/// `stream_agents_ui`'s `AITranslations`.
+/// the voice views share with the chat, such as a tool approval's Allow button, come from
+/// `stream_agents_ui`'s `AITranslations`. The label of the close button that
+/// `VoiceControls.onClose` adds comes from Flutter's `MaterialLocalizations`.
 ///
 /// **Consider implementing this class**, rather than extending [DefaultVoiceTranslations]:
 ///
@@ -60,11 +61,17 @@ abstract class VoiceTranslations {
     return const DefaultVoiceTranslations();
   }
 
+  /// Who the call is with, at the top of the voice view, when the app names nobody.
+  String get assistant;
+
+  /// What shows under who the call is with, while no call is on.
+  String get voiceChat;
+
+  /// What shows under who the call is with, once the call has lasted [time], such as `00:42`.
+  String voiceChatLasting(String time);
+
   /// What starts a call.
   String get talk;
-
-  /// What closes the voice view.
-  String get close;
 
   /// What mutes the microphone.
   String get mute;
@@ -80,6 +87,9 @@ abstract class VoiceTranslations {
 
   /// What switches between the front and back camera.
   String get switchCamera;
+
+  /// What opens the chat, while the call goes on.
+  String get openChat;
 
   /// What ends the call.
   String get hangUp;
@@ -111,6 +121,12 @@ abstract class VoiceTranslations {
   /// What shows when the agent got too many requests and asks to wait.
   String get tooManyRequests;
 
+  /// What does not let a tool run, when its question doesn't say it in its own words.
+  String get dontAllow;
+
+  /// What shows under a tool's question that the agent asked aloud, for the person to answer.
+  String get sayYesOrNo;
+
   /// What the camera's own preview reads as.
   String get cameraPreview;
 
@@ -140,6 +156,32 @@ abstract class VoiceTranslations {
 
   /// The status while the agent uses [skills], such as `web_search`, as the agent names them.
   String workingOn(List<String> skills);
+
+  /// What the header and the captions' band say while the call connects.
+  String get callConnecting;
+
+  /// What the captions' band says while the agent hears the person and nothing is captioned yet.
+  String get callListening;
+
+  /// What the captions' band says while the agent works on its answer.
+  String get callThinking;
+
+  /// What the captions' band says while the agent uses [skills], such as `web_search`, as the
+  /// agent names them.
+  String callWorkingOn(List<String> skills);
+
+  /// What the captions' band says while the microphone is off and nothing is captioned.
+  String get youAreMuted;
+
+  /// What the bar over the chat says while a call goes on.
+  String get inVoiceCall;
+
+  /// What the bar over the chat says once the call has lasted [time], such as `00:42`, while the
+  /// microphone is off.
+  String mutedLasting(String time);
+
+  /// What a tap on the bar over the chat does.
+  String get returnToCall;
 }
 
 /// The English [VoiceTranslations], which the views use when no other is supplied.
@@ -148,10 +190,16 @@ class DefaultVoiceTranslations extends VoiceTranslations {
   const DefaultVoiceTranslations();
 
   @override
-  String get talk => 'Talk';
+  String get assistant => 'Assistant';
 
   @override
-  String get close => 'Close';
+  String get voiceChat => 'Voice chat';
+
+  @override
+  String voiceChatLasting(String time) => 'Voice chat · $time';
+
+  @override
+  String get talk => 'Talk';
 
   @override
   String get mute => 'Mute';
@@ -169,6 +217,9 @@ class DefaultVoiceTranslations extends VoiceTranslations {
   String get switchCamera => 'Switch camera';
 
   @override
+  String get openChat => 'Open chat';
+
+  @override
   String get hangUp => 'Hang up';
 
   @override
@@ -179,7 +230,7 @@ class DefaultVoiceTranslations extends VoiceTranslations {
       'Microphone permission is required to talk to the agent.';
 
   @override
-  String get offline => "You're offline. Check your internet connection and tap to retry.";
+  String get offline => "You're offline. Check your internet connection and try again.";
 
   @override
   String get speechRecognitionFailed =>
@@ -199,6 +250,12 @@ class DefaultVoiceTranslations extends VoiceTranslations {
 
   @override
   String get tooManyRequests => 'Too many requests. Try again in a moment.';
+
+  @override
+  String get dontAllow => "Don't Allow";
+
+  @override
+  String get sayYesOrNo => 'Say yes or no';
 
   @override
   String get cameraPreview => 'Camera preview';
@@ -230,6 +287,30 @@ class DefaultVoiceTranslations extends VoiceTranslations {
   @override
   String workingOn(List<String> skills) =>
       'Working on ${skills.map((skill) => skill.replaceAll('_', ' ')).join(' and ')}';
+
+  @override
+  String get callConnecting => 'Connecting...';
+
+  @override
+  String get callListening => 'Listening...';
+
+  @override
+  String get callThinking => 'Thinking...';
+
+  @override
+  String callWorkingOn(List<String> skills) => '${workingOn(skills)}...';
+
+  @override
+  String get youAreMuted => "You're muted";
+
+  @override
+  String get inVoiceCall => 'In voice call';
+
+  @override
+  String mutedLasting(String time) => 'Muted · $time';
+
+  @override
+  String get returnToCall => 'Return to call';
 }
 
 /// What [failure] reads as on a call, in [translations].

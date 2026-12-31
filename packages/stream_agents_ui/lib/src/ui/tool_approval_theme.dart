@@ -36,7 +36,8 @@ class ToolApprovalTheme extends InheritedTheme {
 /// [ToolApprovalTheme].
 ///
 /// Every field is optional. One left `null` takes the Stream design token the Agent SDK design
-/// uses for it, from the ambient `StreamTheme`.
+/// uses for it, from the ambient `StreamTheme`. The question on a voice call takes this theme too,
+/// over `bodyEmphasis`, `bodyDefault` and `borderSubtle`.
 @themeGen
 @immutable
 class ToolApprovalThemeData with _$ToolApprovalThemeData {
@@ -46,6 +47,8 @@ class ToolApprovalThemeData with _$ToolApprovalThemeData {
     this.messageStyle,
     this.backgroundColor,
     this.borderColor,
+    this.elevation,
+    this.shadowColor,
     this.accentColor,
     this.failureStyle,
   });
@@ -63,6 +66,13 @@ class ToolApprovalThemeData with _$ToolApprovalThemeData {
 
   /// Edge of the card. Defaults to `borderDefault`.
   final Color? borderColor;
+
+  /// How far the card is raised over the conversation. Defaults to `StreamElevation.level1`.
+  final double? elevation;
+
+  /// The color of the shadow the card casts at [elevation]. Defaults to
+  /// `StreamColorScheme.shadowColor`.
+  final Color? shadowColor;
 
   /// The card's icon and the fill of the button that allows the call or signs in. Defaults to
   /// `accentPrimary`. A color set here gets a black or white label, whichever reads on it.

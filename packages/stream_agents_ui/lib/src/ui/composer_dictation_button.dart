@@ -35,7 +35,8 @@ import 'message_composer_props.dart';
 /// the `com.apple.security.device.audio-input` entitlement on macOS, and declares `RECORD_AUDIO`
 /// and a `<queries>` entry for `android.speech.RecognitionService` on Android.
 ///
-/// It is disabled while another composer dictates and on a device with no speech recognizer.
+/// It is disabled while another composer dictates, during a voice call, and on a device with no
+/// speech recognizer. A call that starts stops a running dictation, and its text stays.
 class MessageComposerDictationButton extends StatelessWidget {
   /// Creates a [MessageComposerDictationButton] that starts and stops [dictation].
   const MessageComposerDictationButton({

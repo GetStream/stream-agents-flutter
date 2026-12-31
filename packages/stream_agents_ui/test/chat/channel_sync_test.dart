@@ -80,14 +80,14 @@ class _Watcher {
         hasOlderMessages = older;
         notifications++;
       },
-      onActivity: (activity) => this.activity = activity,
+      onAgentState: (state) => this.state = state,
     );
   }
 
   late final AIChannelSync sync;
   List<AIMessage> messages = const [];
   bool hasOlderMessages = false;
-  AIAgentActivity? activity;
+  ConversationState? state;
   int notifications = 0;
 }
 
@@ -208,6 +208,9 @@ void main() {
               reasoning: (0, 'First thought.'),
             ),
           );
+          // It comes over a real socket, which pumping does not wait for. Pumped once it is here,
+          // so a second notification of the same update would be counted too.
+          await waitUntil(() => watcher.notifications > beforeCount);
           await pumpEventQueue();
 
           expect(watcher.notifications - beforeCount, 1);
@@ -225,7 +228,7 @@ void main() {
               reasoning: (14, ' Second thought.'),
             ),
           );
-          await pumpEventQueue();
+          await waitUntil(() => watcher.notifications > beforeCount + 1);
 
           final afterSecond = watcher.messages.single;
           expect(afterSecond, isNot(afterFirst));
@@ -286,70 +289,27 @@ void main() {
         final unwatched = await h.agents
             .agent('support')
             .chat(options: const SessionOptions(watch: false));
-        final sync = await AIChannelSync.open(unwatched, onMessages: (_, _) {}, onActivity: (_) {});
+        final sync = await AIChannelSync.open(
+          unwatched,
+          onMessages: (_, _) {},
+          onAgentState: (_) {},
+        );
         h.track(sync.disconnect);
         expect(sync.session, same(unwatched));
       });
     });
 
-    test('tracks activity states including error on llm/sts and unaffected by stt', () async {
+    test('passes on what the agent is doing', () async {
       await _withHarness((h) async {
         final watcher = _Watcher(h.session, await h.channelOf());
         h.track(watcher.sync.disconnect);
         final socket = await h.router.firstSocket;
 
         socket.sendRaw('{"type":"responding","turn_id":"t1"}');
-        await waitUntil(
-          () => watcher.activity == const AIAgentActivity(state: AIAgentActivityState.thinking),
-        );
+        await waitUntil(() => watcher.state is Responding);
 
         socket.sendRaw('{"type":"delegated","skill":"refund_decision"}');
-        await waitUntil(
-          () =>
-              watcher.activity ==
-              const AIAgentActivity(
-                state: AIAgentActivityState.checkingExternalSources,
-                skills: ['refund_decision'],
-              ),
-        );
-      });
-
-      await _withHarness((h) async {
-        final watcher = _Watcher(h.session, await h.channelOf());
-        h.track(watcher.sync.disconnect);
-        final socket = await h.router.firstSocket;
-
-        socket
-          ..sendRaw('{"type":"error","context":"llm","error":"provider 500"}')
-          ..sendRaw('{"type":"delegated","skill":"refund_decision"}');
-        await waitUntil(() => watcher.activity?.state == AIAgentActivityState.error);
-        await pumpEventQueue();
-        expect(watcher.activity?.state, AIAgentActivityState.error);
-
-        socket.sendRaw('{"type":"responding","turn_id":"t2"}');
-        await waitUntil(() => watcher.activity?.state == AIAgentActivityState.thinking);
-      });
-
-      await _withHarness((h) async {
-        final watcher = _Watcher(h.session, await h.channelOf());
-        h.track(watcher.sync.disconnect);
-        (await h.router.firstSocket).sendRaw(
-          '{"type":"error","context":"sts","error":"provider 500"}',
-        );
-        await waitUntil(() => watcher.activity?.state == AIAgentActivityState.error);
-      });
-
-      await _withHarness((h) async {
-        final watcher = _Watcher(h.session, await h.channelOf());
-        h.track(watcher.sync.disconnect);
-        final socket = await h.router.firstSocket;
-
-        socket
-          ..sendRaw('{"type":"responding","turn_id":"t1"}')
-          ..sendRaw('{"type":"error","context":"stt","error":"provider 500"}');
-        await waitUntil(() => watcher.activity != null);
-        await pumpEventQueue();
-        expect(watcher.activity?.state, AIAgentActivityState.thinking);
+        await waitUntil(() => watcher.state == const Working(['refund_decision']));
       });
     });
 
@@ -359,14 +319,14 @@ void main() {
         h.track(watcher.sync.disconnect);
         final socket = await h.router.firstSocket;
         socket.sendRaw('{"type":"responding","turn_id":"t1"}');
-        await waitUntil(() => watcher.activity?.state == AIAgentActivityState.thinking);
+        await waitUntil(() => watcher.state is Responding);
 
         await h.router.goAway();
         await waitUntil(() => !h.session.isConnected.value);
-        expect(watcher.activity?.state, AIAgentActivityState.thinking);
+        expect(watcher.state, isA<Responding>());
 
         h.receive(_reply('a1', text: 'Hello there, friend!'));
-        await waitUntil(() => watcher.activity == null);
+        await waitUntil(() => watcher.state == null);
       });
     });
 

@@ -73,13 +73,13 @@ const List<String> previewSuggestionChips = [
 const List<ChatOption> previewChatOptions = [
   ChatOption(
     id: 'think_harder',
-    text: 'Think harder',
+    title: 'Think harder',
     description: 'Spend extra reasoning tokens before replying',
     icon: Icons.psychology_outlined,
   ),
   ChatOption(
     id: 'web_search',
-    text: 'Search web',
+    title: 'Search web',
     description: 'Cite live web results alongside internal docs',
     icon: Icons.public_rounded,
   ),
@@ -246,9 +246,8 @@ Your package is **out for delivery** and scheduled to arrive before **5:00 PM to
 Delivery confidence score: $\hat{p} = \frac{1}{1 + e^{-z}} \approx 0.96$
 
 ```dart
-final session = AgentSessionController(
-  agents: agents,
-  agent: 'support',
+final session = AgentSessionController.create(
+  createSession: () => agents.agent('support').chat(),
 );
 ```
 

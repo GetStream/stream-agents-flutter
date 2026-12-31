@@ -43,7 +43,7 @@ class VoiceTheme extends ThemeExtension<VoiceTheme> with _$VoiceTheme {
   /// Colors and text styles of [VoiceCaptions].
   final VoiceCaptionsThemeData captionsTheme;
 
-  /// Colors and spacing of [VoiceControls].
+  /// Colors and spacing of [VoiceControls], and colors of [VoiceCallBar]'s buttons.
   final VoiceControlsThemeData controlsTheme;
 
   /// Returns the [VoiceTheme] registered on the nearest [Theme], or an empty one, whose every
