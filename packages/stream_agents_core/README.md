@@ -177,6 +177,46 @@ await agents.sessions.delete(forked.id);
 
 ---
 
+## Logging
+
+Logs are off by default. To see them in the console, add this to `main()`:
+
+```dart
+StreamLogger.configure(
+  const StreamLogConfig(
+    priority: StreamLogPriority.info,
+  ),
+);
+```
+
+Use `warning` to see only what failed, or `debug` for more detail. Stream Feeds shares this logger,
+so its logs are turned on too; this SDK's tags start with `SA:`. Stream Video has its own
+`StreamLogger`: in a file that imports both, add `hide StreamLogger` to the Stream Video import.
+
+To choose what is logged and where it goes, pass a `filter` and a `handler`:
+
+```dart
+StreamLogger.configure(
+  StreamLogConfig(
+    // Only this SDK's logs.
+    filter: const StreamLogFilter.prefix(
+      {'SA:': StreamLogPriority.info},
+      otherwise: StreamLogPriority.none,
+    ),
+    // To the console, and to your own logging.
+    handler: StreamLogHandler.composite([
+      const StreamLogHandler.console(),
+      StreamLogHandler.from((record) => myLogger.log(record.message, record.error)),
+    ]),
+  ),
+);
+```
+
+The SDK does not log tokens itself, but an error can hold a URL, what a tool was given, or whatever
+your own code put in it.
+
+---
+
 ## Flutter UI, Chat & Voice
 
 For Flutter apps, switch your dependency to
