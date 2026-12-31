@@ -367,9 +367,9 @@ final class AgentSession {
     var failed = false;
     pump = _pump = events.listen(
       (event) => _read(event, pump, reconnected: reconnected),
-      onError: (Object e, StackTrace stk) {
+      onError: (Object error, StackTrace stack) {
         failed = true;
-        _dropping(socket, e, stk, call: call);
+        _dropping(socket, error, stack, call: call);
       },
       onDone: () {
         if (!failed && identical(_socket, socket)) {
@@ -407,14 +407,14 @@ final class AgentSession {
     final socket = _socket = SessionSocket(uri, protocols: protocols);
     try {
       return await socket.open();
-    } on TransportException catch (e) {
+    } on TransportException catch (error) {
       final token = protocols
           .where((p) => p.startsWith(Backend.wsAuthPrefix))
           .map((p) => p.substring(Backend.wsAuthPrefix.length))
           .firstOrNull;
       final sent = {if (token != null) 'Authorization': 'Bearer $token'};
       if (redialled ||
-          e.cause is! RefusedUpgrade ||
+          error.cause is! RefusedUpgrade ||
           !current() ||
           !expireBackendToken(_backend, sent, sentFor: sentFor)) {
         rethrow;
@@ -468,8 +468,8 @@ final class AgentSession {
     final Session now;
     try {
       now = await _sessions.get(id);
-    } on Object catch (e, stk) {
-      _logger.w(() => 'session $id: could not refresh the call state', error: e, stackTrace: stk);
+    } on Object catch (error, stack) {
+      _logger.w(() => 'session $id: could not refresh call state', error: error, stackTrace: stack);
       return;
     }
     final conversation = _conversation.value;
@@ -477,11 +477,11 @@ final class AgentSession {
     _conversation.tryEmit(conversation.onCall(onCall));
   }
 
-  /// Opens the socket again after [e] dropped it, unless it ends the conversation: a
+  /// Opens the socket again after [error] dropped it, unless it ends the conversation: a
   /// close the router meant, one this SDK cannot carry on from, or a call's socket the router
   /// closed on its way down, which took the call with it, where a watch on the next router would
   /// carry the conversation on in writing.
-  void _dropping(SessionSocket? socket, Object e, StackTrace stk, {required bool call}) {
+  void _dropping(SessionSocket? socket, Object error, StackTrace stack, {required bool call}) {
     if (!identical(_socket, socket)) {
       return;
     }
@@ -491,15 +491,15 @@ final class AgentSession {
       return;
     }
     if (_phase == _Phase.connected &&
-        e is SocketClosedException &&
-        !(call && e.code == _routerRestarting)) {
-      _logger.i(() => 'session $id: socket dropped', error: e, stackTrace: stk);
-      _dropped = e;
+        error is SocketClosedException &&
+        !(call && error.code == _routerRestarting)) {
+      _logger.i(() => 'session $id: socket dropped', error: error, stackTrace: stack);
+      _dropped = error;
       _reconnecting = _reconnect(call: call);
       return;
     }
-    _logger.w(() => 'session $id: disconnected for good', error: e, stackTrace: stk);
-    _stopFollowing(AgentsException.reporting(e));
+    _logger.w(() => 'session $id: disconnected for good', error: error, stackTrace: stack);
+    _stopFollowing(AgentsException.reporting(error));
   }
 
   /// Opens the socket again after the last frame read, now that it dropped without the session
@@ -557,22 +557,22 @@ final class AgentSession {
       final Stream<AgentEvent>? events;
       try {
         events = await _open(current, _resuming());
-      } on TransportException catch (e, stk) {
-        _logger.i(() => 'session $id: reconnect $attempt failed', error: e, stackTrace: stk);
-        if (e.cause is RefusedUpgrade && !await _stillGoing()) return;
+      } on TransportException catch (error, stack) {
+        _logger.i(() => 'session $id: reconnect $attempt failed', error: error, stackTrace: stack);
+        if (error.cause is RefusedUpgrade && !await _stillGoing()) return;
         continue;
-      } on ConfigurationException catch (e, stk) {
+      } on ConfigurationException catch (error, stack) {
         // Nobody to act for any more, as after signing out: no attempt would get through.
-        _gaveUp(e, stk);
+        _gaveUp(error, stack);
         return;
-      } on Exception catch (e, stk) {
+      } on Exception catch (error, stack) {
         // No token to be had, such as with no network: tried again.
-        _logger.i(() => 'session $id: reconnect $attempt failed', error: e, stackTrace: stk);
+        _logger.i(() => 'session $id: reconnect $attempt failed', error: error, stackTrace: stack);
         continue;
-      } on Object catch (e, stk) {
+      } on Object catch (error, stack) {
         // An error, rather than an exception, from the app's token provider is a mistake no
         // later attempt gets past.
-        _gaveUp(AgentsException.reporting(e), stk);
+        _gaveUp(AgentsException.reporting(error), stack);
         return;
       }
       if (events == null) return;
@@ -593,21 +593,21 @@ final class AgentSession {
     final Session now;
     try {
       now = await _sessions.get(id);
-    } on RouterException catch (e, stk) {
+    } on RouterException catch (error, stack) {
       // Who is asking or what the session is, which the router would say again.
-      if (e.status >= 400 && e.status < 500 && e.status != 429) {
-        _gaveUp(e, stk);
+      if (error.status >= 400 && error.status < 500 && error.status != 429) {
+        _gaveUp(error, stack);
         return false;
       }
       return true;
-    } on ConfigurationException catch (e, stk) {
-      _gaveUp(e, stk);
+    } on ConfigurationException catch (error, stack) {
+      _gaveUp(error, stack);
       return false;
     } on Exception {
       return true;
-    } on Object catch (e, stk) {
+    } on Object catch (error, stack) {
       // An error from the app's token provider, which no later look-up gets past.
-      _gaveUp(AgentsException.reporting(e), stk);
+      _gaveUp(AgentsException.reporting(error), stack);
       return false;
     }
     if (now.state == SessionState.ended) {
@@ -620,11 +620,11 @@ final class AgentSession {
     return true;
   }
 
-  /// Stops following the conversation over [e], unless it was closed or let go of meanwhile.
-  void _gaveUp(AgentsException e, StackTrace stk) {
+  /// Stops following the conversation over [error], unless it was closed or let go of meanwhile.
+  void _gaveUp(AgentsException error, StackTrace stack) {
     if (_phase != _Phase.reconnecting) return;
-    _logger.w(() => 'session $id: gave up reconnecting', error: e, stackTrace: stk);
-    _stopFollowing(e);
+    _logger.w(() => 'session $id: gave up reconnecting', error: error, stackTrace: stack);
+    _stopFollowing(error);
   }
 
   /// What the socket is opened again with: after the last frame read, asking after the question
@@ -693,8 +693,11 @@ final class AgentSession {
     // router left it, interrupted, which the transcript shows.
     final asking = _askingAgain = sent.then(
       (_) {},
-      onError: (Object e, StackTrace stk) =>
-          _logger.w(() => 'session $id: could not re-ask question', error: e, stackTrace: stk),
+      onError: (Object error, StackTrace stack) => _logger.w(
+        () => 'session $id: re-asking question failed',
+        error: error,
+        stackTrace: stack,
+      ),
     );
     return asking.whenComplete(() => _askingAgain = null);
   }
@@ -922,8 +925,8 @@ final class AgentSession {
       }
       try {
         await addSessionTools(_sessions, id, tools);
-      } on Object catch (e) {
-        if (e case RouterException(status: >= 400 && < 500)) {
+      } on Object catch (error) {
+        if (error case RouterException(status: >= 400 && < 500)) {
           // Refused, so the router offers none of them.
           added.forEach(_tools.remove);
         } else {
@@ -1097,10 +1100,10 @@ final class AgentSession {
   Future<void> _stopQuietly() async {
     try {
       await _stop();
-    } on Exception catch (e, stk) {
+    } on Exception catch (error, stack) {
       // Offline, refused or with no token to send; see above. An error is a mistake in code,
       // so it is not dropped.
-      _logger.w(() => 'session $id: stop request failed', error: e, stackTrace: stk);
+      _logger.w(() => 'session $id: stop unconfirmed', error: error, stackTrace: stack);
     }
   }
 
@@ -1108,8 +1111,8 @@ final class AgentSession {
   Future<void> _stop() async {
     try {
       await _sessions.close(id);
-    } on RouterException catch (e) {
-      if (e.status != 404) {
+    } on RouterException catch (error) {
+      if (error.status != 404) {
         rethrow;
       }
     }
@@ -1121,8 +1124,8 @@ final class AgentSession {
   Future<void> _withdraw(String name) async {
     try {
       await removeSessionTool(_sessions, id, name);
-    } on Object catch (e) {
-      switch (e) {
+    } on Object catch (error) {
+      switch (error) {
         case RouterException(status: 404) when _unsettled.contains(name):
           break;
         case RouterException(status: >= 400 && < 500):
@@ -1300,9 +1303,9 @@ final class AgentSession {
       try {
         pictures = [...await camera(at, limit)]
           ..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
-      } catch (e, stk) {
+      } catch (error, stack) {
         // A camera that could not take a picture has shown nothing.
-        _toolLogger.w(() => 'session $id: camera took no picture', error: e, stackTrace: stk);
+        _toolLogger.w(() => 'session $id: camera took no picture', error: error, stackTrace: stack);
         pictures = const [];
       }
       final frames = <Map<String, Object>>[];
@@ -1355,13 +1358,13 @@ final class AgentSession {
           requestId: call.requestId,
           turnId: call.turnId,
         );
-      } catch (e, stk) {
+      } catch (error, stack) {
         // One that was cancelled may throw to stop, as an aborted request does.
         final log = AgentTool.isCancelled ? _toolLogger.d : _toolLogger.w;
-        log(() => 'session $id: tool ${call.name} threw', error: e, stackTrace: stk);
+        log(() => 'session $id: tool ${call.name} threw', error: error, stackTrace: stack);
         return ToolResultCommand(
           call.id,
-          error: toolFailure(e, call: call, onToolError: _backend.onToolError),
+          error: toolFailure(error, call: call, onToolError: _backend.onToolError),
           requestId: call.requestId,
           turnId: call.turnId,
         );

@@ -458,8 +458,8 @@ final class Backend {
       }
       try {
         return handed = (await streamCredentials()).token;
-      } on Object catch (e, stk) {
-        _logger.w(() => 'no fresh token for Stream Chat or Video', error: e, stackTrace: stk);
+      } on Object catch (error, stack) {
+        _logger.w(() => 'no fresh token for Stream Chat or Video', error: error, stackTrace: stack);
         rethrow;
       }
     };
@@ -584,10 +584,10 @@ final class Backend {
       for (final entry in built) {
         try {
           await _disconnect(entry);
-        } catch (e, stk) {
+        } catch (error, stack) {
           // Nobody waits to hear of it, and a client left connected as somebody gone could be
           // handed the next user's token on a refresh, so it is reported rather than dropped.
-          Zone.current.handleUncaughtError(e, stk);
+          Zone.current.handleUncaughtError(error, stack);
         }
       }
     }();

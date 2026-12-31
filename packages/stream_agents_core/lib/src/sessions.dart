@@ -185,8 +185,8 @@ final class Sessions {
       final resolveTimezone = _backend.defaultTimezone ?? deviceTimezone;
       try {
         timezone = await resolveTimezone();
-      } catch (e, stk) {
-        _logger.w(() => 'could not read the timezone, none sent', error: e, stackTrace: stk);
+      } catch (error, stack) {
+        _logger.w(() => 'could not read the timezone, none sent', error: error, stackTrace: stack);
         timezone = null;
       }
     }
@@ -215,9 +215,9 @@ final class Sessions {
       // socket from opening: the router refusing it, or the app's token provider throwing.
       try {
         await close(session.id);
-      } on Object catch (e, stk) {
+      } on Object catch (error, stack) {
         // Reporting why the socket did not open matters more than this.
-        _logger.w(() => 'session ${session.id}: stop request failed', error: e, stackTrace: stk);
+        _logger.w(() => 'session ${session.id}: stop unconfirmed', error: error, stackTrace: stack);
       }
       rethrow;
     }
@@ -336,8 +336,8 @@ final class Responses {
     });
     try {
       return responseOf(await _operations.createResponse(id: sessionId, body: asked(requestId)));
-    } on Object catch (e) {
-      if (_startedNothing(e)) takeBack?.call();
+    } on Object catch (error) {
+      if (_startedNothing(error)) takeBack?.call();
       rethrow;
     }
   }

@@ -432,8 +432,8 @@ String toolFailure(
     String? formatted;
     try {
       formatted = onToolError(call, error);
-    } catch (e, stk) {
-      _logger.w(() => 'onToolError threw for ${call.name}', error: e, stackTrace: stk);
+    } catch (error, stack) {
+      _logger.w(() => 'onToolError threw for ${call.name}', error: error, stackTrace: stack);
       formatted = null;
     }
     return _clipped(formatted == null || formatted.isEmpty ? '${call.name} failed' : formatted);

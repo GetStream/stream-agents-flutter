@@ -65,13 +65,13 @@ final class SessionSocket {
       throw TransportException(
         'the session socket did not open within ${_opening.inSeconds} seconds',
       );
-    } on WebSocketException catch (e) {
+    } on WebSocketException catch (error) {
       // Its message is the whole URL, the key included.
-      throw TransportException(RefusedUpgrade(withoutCredentials('$e')));
-    } on Exception catch (e) {
+      throw TransportException(RefusedUpgrade(withoutCredentials('$error')));
+    } on Exception catch (error) {
       // Off the web, a router that cannot be reached at all fails with the platform's own
       // exception, such as a refused connection or a failed TLS handshake.
-      throw TransportException(withoutCredentials('$e'));
+      throw TransportException(withoutCredentials('$error'));
     }
     _socket = socket;
     // Closed while it was connecting.
