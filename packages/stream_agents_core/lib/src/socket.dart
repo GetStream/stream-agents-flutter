@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
+import 'package:stream_core/stream_core.dart';
 import 'package:web_socket/web_socket.dart';
 
 import 'agent_event.dart';
 import 'command.dart';
 import 'errors.dart';
+
+const _logger = StreamLogger('SA:Session');
 
 /// One opening of the socket carrying a conversation.
 ///
@@ -176,6 +179,7 @@ final class SessionSocket {
   void _take(String text) {
     final parsed = AgentEvent.tryParse(text);
     if (parsed == null) {
+      _logger.w(() => 'skipped a frame that could not be read');
       return;
     }
     if (parsed.kind == AgentEventKind.healthcheck) {
