@@ -20,8 +20,9 @@ Inside each package, internal areas are strictly separated under `lib/src/<area>
 | `stream_agents_voice_internal` / `rtc` | Unpublished for now, and not for apps to depend on: what the voice packages share. Call lifecycle (`VoiceSession`), what a call engine, a package that carries a call's audio, is written against (`call/`: `VoiceCallJoining` is what a call implements, `VoiceCallBuilder` is where an engine registers what makes one, and `VoiceCallSession` is what an app sees of it), the coordinator's client (`CallCoordinator`), the camera beside the call (`CallCamera`), Android's background service (`CallService`), smoothed speaker detection, `VoiceAgentState`, `VoicePresence`, and paced `VoiceCaptionTracker`. `engine.dart` is the library for engines |
 | `stream_agents_voice_internal` / `state` | Unified voice state holder (`VoiceController`) and `session.voice` (`AgentSessionVoice`) handoff |
 | `stream_agents_voice_internal` / `ui` | Drop-in voice screen (`VoiceView`), GLSL visualizers (`VoiceGlow`, `VoiceWave`), headless builder (`VoiceBuilder`), voice theming (`VoiceTheme`), and building blocks (`VoiceIndicator`, `VoiceControls`, `VoiceCameraPreview`, `VoiceCaptions`, `VoiceToolApprovalCard`), and `VoiceTranslations` |
-| `stream_agents_voice` / `rtc` | What an app adds for voice, and the call engine for audio-only WebRTC: it exports `stream_agents_voice_internal`'s public library and carries the calls (`call/`: `SfuCall`, made by `makeSfuCall`). It has no native code, and registers its calls when the app starts (`StreamAgentsVoiceWebRtc`) |
-| `stream_piccolo_flutter` | Unpublished for now: the Flutter plugin over the native PiccoloRTC libraries on iOS and Android (`PiccoloCall`, `PiccoloCallConfig`, `call.audio`). `tool/check_boundaries.dart` checks only that it does not reach `stream_agents_voice_internal`. See its [README](packages/stream_piccolo_flutter/README.md) |
+| `stream_agents_voice` / `rtc` | What an app adds for voice over WebRTC, and the call engine for audio-only WebRTC: it exports `stream_agents_voice_internal`'s public library and carries the calls (`call/`: `SfuCall`, made by `makeSfuCall`). It has no native code, and registers its calls when the app starts unless an engine is registered already (`StreamAgentsVoiceWebRtc`). `register.dart` has `streamAgentsVoiceRegister`, for an app with both engines to pick this one. It may not reach `stream_agents_piccolo` or `stream_piccolo_flutter` |
+| `stream_agents_piccolo` / `rtc` | Unpublished for now: what an app adds for voice over PiccoloRTC, and the call engine for it on Android and iOS. It exports the same public library and carries the calls (`call/`: `PiccoloVoiceCall`, made by `makePiccoloVoiceCall`, on a `PiccoloLink` per connection; `piccolo_link.dart` is the only file of `lib/` that imports `stream_piccolo_flutter`). It registers its calls when an Android or iOS app starts, in place of an engine registered already (`StreamAgentsPiccoloRtc`), so an app with both engines calls over PiccoloRTC there and over WebRTC elsewhere. `register.dart` has `streamAgentsPiccoloRegister`. It may not reach `stream_agents_voice` or a WebRTC package |
+| `stream_piccolo_flutter` | Unpublished for now: the Flutter plugin over the native PiccoloRTC libraries on iOS and Android (`PiccoloCall`, `PiccoloCallConfig`, `call.audio`). `tool/check_boundaries.dart` checks that it does not reach `stream_agents_voice_internal`, that `stream_agents_voice_internal` and `stream_agents_voice` do not reach it, and that one file of `stream_agents_piccolo`'s `lib/` imports it. See its [README](packages/stream_piccolo_flutter/README.md) |
 
 ## Translations
 
@@ -79,8 +80,8 @@ melos run test:examples
 
 The five published packages (`stream_agents_core`, `stream_agents_ui`, `stream_agents_a2ui`,
 `stream_agents_openui` and `stream_agents_voice`) release together, at one version. The two
-conformance packages are tests only and never published, and `stream_piccolo_flutter` and
-`stream_agents_voice_internal` are not released yet.
+conformance packages are tests only and never published, and `stream_piccolo_flutter`,
+`stream_agents_voice_internal` and `stream_agents_piccolo` are not released yet.
 
 1. Open a pull request titled `chore(repo): release vX.Y.Z` that raises `version` in all five
    `pubspec.yaml` files, raises every `^` constraint on the packages to `^X.Y.Z` (in the root

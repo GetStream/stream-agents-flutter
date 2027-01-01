@@ -262,7 +262,9 @@ final class VoiceSession {
   /// It joins with the agents' key, user and token. A join that fails with an exception reports it
   /// in [failure] rather than throwing it. With no user set, or with no key, it joins nothing and
   /// that is a [ConfigurationException]. So is an app in which calls cannot be made, as one without
-  /// a WebRTC plugin. Signing out, another user or [StreamAgents.disconnect] leaves the call.
+  /// a WebRTC plugin. Over PiccoloRTC the person is asked for the microphone first, also for a
+  /// muted join, and a join without it fails. Signing out, another user or
+  /// [StreamAgents.disconnect] leaves the call.
   ///
   /// A user is on one call at a time: joining leaves the call this device is on with another agent,
   /// whose [failure] then says so. A call this device is on already is not joined twice, which
@@ -385,7 +387,8 @@ final class VoiceSession {
 
   /// Turns this device's microphone on or off. The agent stays on the call either way.
   ///
-  /// Before the call is joined it says how to join: muted, the microphone is never turned on.
+  /// Before the call is joined it says how to join: muted, the microphone is never turned on over
+  /// WebRTC, so the person is not asked for it.
   /// While the call is being joined, the join ends as the last word on it said.
   Future<void> setMuted(bool muted) async {
     final call = _call.value;

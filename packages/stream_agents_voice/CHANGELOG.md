@@ -122,6 +122,8 @@
 - `VoiceController.hangUp`, `decideTool` and `close`. `close` hangs up and completes once the call
   is left; on a preview it does nothing.
 - `VoiceSession.resume`: the same as `VoiceSession.attach`.
+- `streamAgentsVoiceRegister` in `register.dart`: has the calls made after it go over WebRTC, for
+  an app with more than one package that carries voice calls.
 
 🔄 Changed
 

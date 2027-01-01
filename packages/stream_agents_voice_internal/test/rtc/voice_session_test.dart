@@ -705,14 +705,18 @@ void main() {
       });
     });
 
-    test('needs a call engine in the app', () async {
+    test('needs a call engine in the app, and names the packages that are one', () async {
       VoiceCallBuilder.make = null;
       await _withCall((voice, agents) async {
         await voice.join();
 
         expect(
           voice.failure.value,
-          isA<ConfigurationException>().having((e) => e.message, 'message', contains('engine')),
+          isA<ConfigurationException>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('stream_agents_voice'), contains('stream_agents_piccolo')),
+          ),
         );
         expect(voice.call.value, isNull);
         await voice.end();

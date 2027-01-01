@@ -1,0 +1,45 @@
+name: stream_agents_piccolo
+description: >-
+  Voice calls with Stream Agents over PiccoloRTC, with a camera the agent can look through, on
+  Android and iOS.
+repository: https://github.com/GetStream/stream-agents-flutter/tree/main/packages/stream_agents_piccolo
+topics: [ai, agents, voice, quic, stream]
+resolution: workspace
+# Not released yet, and its version is not decided.
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  meta: ^1.16.0
+  stream_agents_core: ^0.9.0
+  # The voice session, controller and views, the camera and Android's microphone service. Not
+  # released yet, so it comes from the workspace.
+  stream_agents_voice_internal: any
+  # PiccoloRTC's calls on Android and iOS. Not released yet, so it comes from the workspace.
+  stream_piccolo_flutter: any
+
+dev_dependencies:
+  # For the fake router shared with stream_agents_voice_internal's tests.
+  crypto: ^3.0.6
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  # 1.31 is the one that resolves beside Flutter 3.44's flutter_test, which pins test_api.
+  test: ^1.31.0
+
+flutter:
+  # No native code of its own: Flutter calls the class when an app with this package starts, which
+  # registers PiccoloRTC as what voice calls are made over.
+  plugin:
+    platforms:
+      android:
+        dartPluginClass: StreamAgentsPiccoloRtc
+        dartFileName: src/rtc/call/stream_agents_piccolo_rtc.dart
+      ios:
+        dartPluginClass: StreamAgentsPiccoloRtc
+        dartFileName: src/rtc/call/stream_agents_piccolo_rtc.dart

@@ -35,6 +35,7 @@ jobs:
             ui
             voice
             voice_internal
+            piccolo
             a2ui
             openui
             piccolo_flutter
@@ -62,6 +63,7 @@ jobs:
               "ui": "packages/stream_agents_ui",
               "voice": "packages/stream_agents_voice",
               "voice_internal": "packages/stream_agents_voice_internal",
+              "piccolo": "packages/stream_agents_piccolo",
               "a2ui": "packages/stream_agents_a2ui",
               "openui": "packages/stream_agents_openui",
               "piccolo_flutter": "packages/stream_piccolo_flutter"

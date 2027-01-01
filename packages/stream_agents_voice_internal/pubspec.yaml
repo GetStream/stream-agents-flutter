@@ -1,7 +1,8 @@
 name: stream_agents_voice_internal
 description: >-
   What the voice packages of Stream Agents share: the call's session, controller and views, the
-  camera, and what a call engine implements. Apps add stream_agents_voice instead.
+  camera, and what a call engine implements. Apps add stream_agents_voice or stream_agents_piccolo
+  instead.
 repository: https://github.com/GetStream/stream-agents-flutter/tree/main/packages/stream_agents_voice_internal
 resolution: workspace
 # Not released yet, and its version is not decided.
