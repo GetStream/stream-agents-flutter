@@ -69,7 +69,7 @@ final class VoiceSnapshot {
   final CameraFacing cameraFacing;
 
   /// The call this device is on, or `null` when not joined.
-  final VoiceCall? call;
+  final VoiceCallSession? call;
 
   /// Latest agent turn with generated UI produced during this voice session, or `null`.
   final Turn? liveUITurn;

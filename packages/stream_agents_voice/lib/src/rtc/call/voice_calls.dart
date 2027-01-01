@@ -3,15 +3,12 @@
 
 import 'dart:developer' as developer;
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:stream_agents_core/internal.dart' as core;
 import 'package:stream_agents_core/stream_agents_core.dart';
-import 'package:stream_webrtc_interface/stream_webrtc_interface.dart';
 
 import 'call_host.dart';
-import 'engine.dart';
-import 'sfu_call.dart';
+import 'voice_call_joining.dart';
 
 /// The calls joined as one user, one at a time, kept so that signing out leaves them.
 ///
@@ -19,17 +16,19 @@ import 'sfu_call.dart';
 /// session's socket nor the token once it is joined, so the device would go on hearing what is
 /// said to the last user, with their microphone open.
 final class VoiceCalls {
-  final _calls = <SfuCall>{};
+  final _calls = <VoiceCallJoining>{};
 
-  /// A call this user is about to join. Throws a [ConfigurationException] in an app without a
-  /// WebRTC plugin.
-  SfuCall call({required String type, required String id, required Backend backend}) {
-    final call = SfuCall(
-      callType: type,
-      callId: id,
-      host: BackendCallHost(backend),
-      engine: _engine(),
-    );
+  /// A call this user is about to join, made by the engine registered with [VoiceCallBuilder].
+  /// Throws a [ConfigurationException] when there is none, or when it cannot make calls in this
+  /// app.
+  VoiceCallJoining call({required String type, required String id, required Backend backend}) {
+    final make = VoiceCallBuilder.make;
+    if (make == null) {
+      throw const ConfigurationException(
+        'voice needs a call engine in the app, and none is registered',
+      );
+    }
+    final call = make(type: type, id: id, host: BackendCallHost(backend));
     _calls.add(call);
     return call;
   }
@@ -37,7 +36,7 @@ final class VoiceCalls {
   /// Joins [call], leaving the one this user is on first: a person talks to one agent at a time.
   ///
   /// Throws a [CallFailedException] when this device is on the same call already, which goes on.
-  Future<void> join(SfuCall call, {required bool muted}) async {
+  Future<void> join(VoiceCallJoining call, {required bool muted}) async {
     final others = [..._calls]..remove(call);
     if (others.any((it) => it.cid == call.cid && !it.isOver)) {
       throw const CallFailedException('this device is on this call already');
@@ -60,7 +59,7 @@ final class VoiceCalls {
   }
 
   /// Lets go of [call], once it is left.
-  void forget(SfuCall call) => _calls.remove(call);
+  void forget(VoiceCallJoining call) => _calls.remove(call);
 
   /// Ends every call still on, which whoever holds one is told of. One that throws keeps no other
   /// from ending.
@@ -68,22 +67,6 @@ final class VoiceCalls {
     final calls = [..._calls];
     _calls.clear();
     await Future.wait([for (final call in calls) call.end()]);
-  }
-
-  static WebRtcEngine _engine() {
-    if (!WebRtcEngine.isRegistered) {
-      if (createDefaultWebRtcEngine() case final engine?) {
-        WebRtcEngine.instance = engine;
-      } else {
-        throw ConfigurationException(switch (defaultTargetPlatform) {
-          TargetPlatform.android || TargetPlatform.iOS =>
-            'voice needs a WebRTC plugin in the app: add stream_webrtc_flutter_audio_only to its '
-                'pubspec.yaml, or use the one Stream Video 2 brings',
-          _ => 'voice needs Stream Video 2 in a desktop app, for the WebRTC plugin it brings',
-        });
-      }
-    }
-    return WebRtcEngine.instance;
   }
 }
 

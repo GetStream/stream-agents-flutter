@@ -11,10 +11,8 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
 
-import '../support/fake_call.dart';
-import '../support/fake_call_server.dart';
 import '../support/fake_router.dart';
-import '../support/fake_webrtc.dart';
+import '../support/fake_voice_call.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,11 +34,11 @@ void main() {
     });
 
     /// A client whose calls this device joins, with nobody else heard on them.
-    Future<StreamAgents> onCalls({Future<void>? leaving}) async {
+    StreamAgents onCalls({Future<void>? leaving}) {
+      FakeVoiceEngine.register().leaving = leaving;
       final keyed = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
         ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
       addTearDown(keyed.close);
-      await joinFakeCalls(keyed, leaving: leaving);
       return keyed;
     }
 
@@ -190,22 +188,17 @@ void main() {
     );
 
     test('a chat can go on its call again after the call ended', () async {
-      FakeWebRtcEngine.register();
-      final server = await FakeCallServer.start();
-      addTearDown(server.close);
+      final engine = FakeVoiceEngine.register();
       final keyed = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
         ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
       addTearDown(keyed.close);
-      keyed.backend
-        ..videoUrl = server.url
-        ..videoHintUrl = server.url.replace(path: '/hint');
       final chat = await keyed.chat();
       final controller = VoiceController.attached(openSession: () async => chat);
       addTearDown(controller.dispose);
       await controller.start();
       await waitUntil(() => controller.isJoined.value);
 
-      server.endCall();
+      await engine.call.endForEverybody();
       await waitUntil(() => !controller.isJoined.value);
       await controller.start();
 
@@ -216,22 +209,17 @@ void main() {
     });
 
     test('a start after a call lost for good ends its session and starts another', () async {
-      FakeWebRtcEngine.register();
-      final server = await FakeCallServer.start();
-      addTearDown(server.close);
+      final engine = FakeVoiceEngine.register();
       final keyed = StreamAgents(url: router.url, customerId: 'acme', apiKey: 'key')
         ..setUser(const StreamUser(id: 'ada'), token: () async => 'token');
       addTearDown(keyed.close);
-      keyed.backend
-        ..videoUrl = server.url
-        ..videoHintUrl = server.url.replace(path: '/hint');
       final controller = VoiceController.create(() => VoiceSession.start(keyed));
       addTearDown(controller.dispose);
       await controller.start();
       await waitUntil(() => controller.isJoined.value);
       final lost = controller.voiceSession!.session;
 
-      await server.sfu.drop(1000);
+      await engine.call.lose();
       await waitUntil(() => !controller.isJoined.value);
       expect(controller.failure.value, isA<CallFailedException>());
       await controller.start();
@@ -455,7 +443,7 @@ void main() {
     );
 
     test('a call that is on keeps the microphone until it is hung up', () async {
-      final agents = await onCalls();
+      final agents = onCalls();
       final voice = VoiceController.create(() => VoiceSession.start(agents));
       addTearDown(voice.dispose);
 
@@ -473,7 +461,7 @@ void main() {
 
     test('a call that ends by itself keeps the microphone until it is left', () async {
       final left = Completer<void>();
-      final agents = await onCalls(leaving: left.future);
+      final agents = onCalls(leaving: left.future);
       final voice = VoiceController.create(() => VoiceSession.start(agents));
       addTearDown(voice.dispose);
       await voice.start();
@@ -491,7 +479,7 @@ void main() {
     });
 
     test('a call that was left frees the microphone while voice is still being stopped', () async {
-      final agents = await onCalls();
+      final agents = onCalls();
       final chat = await agents.chat();
       addTearDown(chat.close);
       final voice = VoiceController.attached(openSession: () async => chat);
@@ -508,7 +496,7 @@ void main() {
     });
 
     test('a call hung up by whoever is told that it joined is over', () async {
-      final agents = await onCalls();
+      final agents = onCalls();
       final voice = VoiceController.create(() => VoiceSession.start(agents));
       addTearDown(voice.dispose);
       voice.isJoined.addListener(() {
