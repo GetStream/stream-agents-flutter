@@ -92,5 +92,4 @@ The components are drawn with Stream's design system, `stream_core_flutter`, as 
 `StreamTextInput`, `StreamCheckbox`, `StreamNetworkImage`, `StreamSheetRoute`, `context.streamIcons` and the theme
 tokens, with `A2UIStreamTheme` restyling the design system's components below a surface. An app's
 `StreamComponentFactory` builders apply to them. `stream_agents_ui` depends on `stream_core_flutter` too, and
-re-exports `StreamTheme` and `StreamColorScheme`; `tool/check_boundaries.dart` keeps `stream_core` out of it, and both
-out of `stream_agents_voice`.
+re-exports `StreamTheme` and `StreamColorScheme`; `tool/check_boundaries.dart` keeps it out of `stream_agents_voice`.
