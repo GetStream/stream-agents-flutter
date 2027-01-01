@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:meta/meta.dart';
+import 'package:stream_core/stream_core.dart';
 
 import 'agent_event.dart';
 import 'equality.dart';
 import 'errors.dart';
 import 'models.dart';
+
+const _logger = StreamLogger('SA:Tools');
 
 /// Typed accessors over a tool call's decoded JSON arguments.
 ///
@@ -256,7 +259,7 @@ final class AgentTool {
     this.executor,
     this.approval,
     this.timeout,
-  }) : parameters = parameters == null ? null : ToolParam.toSchema(parameters),
+  }) : parameters = parameters?.let(ToolParam.toSchema),
        run = ((arguments) =>
            Future.sync(() async => ToolOutput(text: await run(ToolArguments(arguments)))));
 
@@ -277,7 +280,7 @@ final class AgentTool {
     this.executor,
     this.approval,
     this.timeout,
-  }) : parameters = parameters == null ? null : ToolParam.toSchema(parameters),
+  }) : parameters = parameters?.let(ToolParam.toSchema),
        run = ((arguments) => Future.sync(() => run(ToolArguments(arguments))));
 
   /// What the model calls it. Must be unique within a session.
@@ -429,7 +432,8 @@ String toolFailure(
     String? formatted;
     try {
       formatted = onToolError(call, error);
-    } catch (_) {
+    } catch (error, stack) {
+      _logger.w(() => 'onToolError threw for ${call.name}', error: error, stackTrace: stack);
       formatted = null;
     }
     return _clipped(formatted == null || formatted.isEmpty ? '${call.name} failed' : formatted);

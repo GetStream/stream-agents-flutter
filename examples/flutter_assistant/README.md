@@ -144,8 +144,8 @@ finished within ten minutes, ends it the same way, and stopping the reply ends i
 The credentials stay sealed in the router, and the app never sees them. Every connector signs in
 this way, Gmail included. The router writes the sign-in on the call's `ai_tool_call` step
 (`awaiting_authorization`, with an `authorization`), `stream_agents_ui`'s `ToolAuthorizationCard`
-shows it when `AgentSessionController` has an `onSignIn` handler (`agent_chat.dart`), and Not now
-calls `AgentSession.declineLogin`. On Android the page comes
+shows it, `AgentSessionController`'s `onSignIn` handler (`agent_chat.dart`) opens its page, and Not
+now calls `AgentSession.declineLogin`. On Android the page comes
 back from a Custom Tab through `flutter_web_auth_2`'s `CallbackActivity`, registered for the
 app's scheme in `AndroidManifest.xml`; iOS needs nothing registered.
 

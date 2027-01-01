@@ -2,6 +2,9 @@
 
 💥 Breaking
 
+- `LiveValue`, which held `VoiceSession`'s state, is replaced by `StateEmitter`. See
+  `stream_agents_core`'s changelog. Stream Video has its own `StateEmitter`: in a file that imports
+  both and uses the name, add `hide StateEmitter` to the Stream Video import.
 - The voice widgets take their colors from Stream's design tokens, the ambient `StreamTheme`, rather than from `AITheme`'s colors, which are gone. The orb no longer takes a second color from a brand's `ColorScheme.secondary`. See `stream_agents_ui`'s changelog to migrate.
 - `VoiceTheme` holds the voice components' themes, and `VoiceTheme.of` returns the registered theme, or an empty one, rather than one with every field filled in:
   - `visualizationTheme`, a `VoiceVisualizationThemeData`: `agentColors` is `colors` and `userColors` is `listeningColors`, which the orb takes while the agent listens rather than while the person speaks.
@@ -62,6 +65,7 @@
 
 ✅ Added
 
+- Logs, off by default. See `stream_agents_core`'s changelog.
 - `VoiceCallBar`: the call over the chat, with how long it has lasted, mute and hang up, for
   `AgentSessionView.topBarBuilder`. A tap on it goes back to the call's screen.
 - A call of a chat's `voice` leaves a line in its conversation once it is over. See

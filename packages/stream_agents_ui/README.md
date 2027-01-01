@@ -366,7 +366,7 @@ final agents = StreamAgents(
 final session = await agents.agent('support').chat();
 await session.responses.create('What are your opening hours?');
 
-await for (final conversation in session.conversation.stream) {
+await for (final conversation in session.conversation) {
   if (conversation.turns.isNotEmpty) {
     print(conversation.turns.last.text);
   }

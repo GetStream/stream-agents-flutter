@@ -51,7 +51,7 @@ void main() {
       final mutes = <bool>[];
       final controller = VoiceController.create(() async {
         final voice = await VoiceSession.start(agents, agent: 'voice-agent');
-        voice.isMuted.stream.listen(mutes.add);
+        voice.isMuted.listen(mutes.add);
         return voice;
       });
       addTearDown(controller.dispose);
@@ -333,7 +333,7 @@ void main() {
       var mutes = <bool>[];
       final controller = VoiceController.create(() async {
         final voice = await VoiceSession.start(agents);
-        voice.isMuted.stream.listen((mutes = []).add);
+        voice.isMuted.listen((mutes = []).add);
         return voice;
       });
       addTearDown(controller.dispose);

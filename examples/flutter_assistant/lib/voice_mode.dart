@@ -123,7 +123,7 @@ class VoiceMode extends ChangeNotifier with WidgetsBindingObserver {
   /// call Juno left. Only leaving counts, not a call Juno is not on yet.
   StreamSubscription<Conversation> _followLeaving(AgentSession session) {
     var wasOnCall = session.isOnCall;
-    return session.conversation.stream.listen((conversation) {
+    return session.conversation.listen((conversation) {
       final left = wasOnCall && !conversation.isOnCall;
       wasOnCall = conversation.isOnCall;
       if (left) hangUp();
