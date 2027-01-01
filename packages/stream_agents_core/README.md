@@ -10,7 +10,7 @@ pure-Dart tests, and web apps. Building a Flutter app? Depend on
 [`stream_agents_voice`](https://pub.dev/packages/stream_agents_voice) (chat + real-time voice/camera)
 instead — they re-export everything in `stream_agents_core` and add Flutter lifecycle/connectivity
 hooks, `AgentSessionController`, `VoiceController`, `AIConversationListController`, Stream Chat sync,
-Stream Video voice, and self-contained Material 3 `AI*` UI widgets.
+Stream Video voice, and self-contained Flutter UI widgets.
 
 ---
 
@@ -31,8 +31,9 @@ dart pub add stream_agents_core
 
 ## Quickstart
 
-Create a `StreamAgents` client, open a session with `chat()`, send a turn via `responses.create`,
-and observe live updates through `session.conversation` (`StateEmitter<Conversation>`):
+Create a `StreamAgents` client, open a session with `sessions.create()`, send a turn via
+`responses.create`, and observe live updates through `session.conversation`
+(`StateEmitter<Conversation>`):
 
 ```dart
 import 'package:stream_agents_core/stream_agents_core.dart';
@@ -46,7 +47,7 @@ Future<void> main() async {
   );
 
   try {
-    final session = await agents.agent('support').chat();
+    final session = await agents.agent('support').sessions.create();
     await session.responses.create('What are your opening hours?');
 
     await for (final conversation in session.conversation) {
@@ -93,9 +94,8 @@ final weatherLookup = AgentTool.typed<WeatherLookup>(
   run: (args) => weatherService.today(args.location),
 );
 
-final session = await agents.agent('support').chat(
-  tools: [weatherLookup],
-  options: const SessionOptions(timezone: 'Europe/Amsterdam'),
+final session = await agents.agent('support').sessions.create(
+  options: SessionOptions(tools: [weatherLookup], timezone: 'Europe/Amsterdam'),
 );
 ```
 
@@ -118,7 +118,8 @@ tools:
 - Set `onToolError` on `StreamAgents` to redact sensitive internal errors before they are returned to
   the model.
 - Set `defaultTimezone` on `StreamAgents` to populate `SessionOptions.timezone` automatically when
-  not specified per session.
+  not specified per session. In a Flutter app, `StreamAgentsFlutter.ensureInitialized()` does it with
+  the device's timezone.
 - Pass `approval: const ToolApproval('...')` on a tool to pause execution in
   `session.approvals` until answered with `session.decide(...)`.
 - Check `AgentTool.isCancelled` or listen to `AgentTool.cancelled` inside `run` to abort work when
@@ -224,12 +225,12 @@ For Flutter apps, switch your dependency to
 for text/chat or [`stream_agents_voice`](https://pub.dev/packages/stream_agents_voice) for chat +
 real-time voice and camera vision. Together they re-export `stream_agents_core` and provide:
 
-- Drop-in self-contained Material 3 widgets: `AgentSessionView`, `MessageList`, `MessageComposer`,
+- Drop-in self-contained Flutter widgets: `AgentSessionView`, `MessageList`, `MessageComposer`,
   `ToolApprovalCard`, `VoiceView`, `VoiceCameraPreview`, `VoiceCaptions`, `AITheme`, and
   `VoiceTheme`
 - Flutter state controllers: `AgentSessionController`, `VoiceController`,
   `AIConversationListController`, and `MessageComposerController`
-- Direct Stream Chat channel sync (`session.chat()`) and Stream Video voice calls (`VoiceSession`)
+- Reading the conversation's Stream Chat channel, and Stream Video voice calls (`VoiceSession`)
 - Automatic Flutter app-lifecycle and network-connectivity reconnection via
   `StreamAgentsFlutter.ensureInitialized()`
 

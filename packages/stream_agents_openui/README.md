@@ -22,16 +22,15 @@ program describes in place of its text:
 ```dart
 final ui = AIUIHost(
   renderers: [OpenUIRenderer()],
-  send: (action) => controller.send(action.label, uiAction: action.json),
+  send: (action) => controller.createResponse(action.label, uiAction: action.json),
 );
 
 AgentSessionView(controller: controller, ui: ui)
 ```
 
-`controller` is your `AgentSessionController`, whose `send` sends `action.label` as the person's message and
-`action.json` as its `ui_action`. The host keeps each reply's state, so keep it
-as long as the screen and `dispose()` it with the controller. `VoiceView` in `stream_agents_voice` takes the same
-`ui:`.
+`controller` is your `AgentSessionController`, whose `createResponse` sends `action.label` as the person's message and
+`action.json` as its `ui_action`. The host keeps each reply's state, so keep it as long as the screen and `dispose()` it
+with the controller. `VoiceView` in `stream_agents_voice` takes a `ui:` too: give the call a host of its own.
 
 While the agent is still writing a reply, the conversation shows it writing until the program has its root
 component, and each component comes in as it arrives. A reply that ends without one shows its text. A reply keeps the
@@ -165,7 +164,7 @@ library's own content goes, such as in a chat `Card`. The agent writes one by it
 final ui = AIUIHost(
   components: const [PlaceCardComponent()],
   renderers: [OpenUIRenderer()],
-  send: (action) => controller.send(action.label, uiAction: action.json),
+  send: (action) => controller.createResponse(action.label, uiAction: action.json),
 );
 ```
 

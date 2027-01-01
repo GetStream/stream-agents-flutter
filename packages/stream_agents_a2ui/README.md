@@ -37,7 +37,7 @@ app, add an `A2UIRenderer` to an `AIUIHost` and give the host to the conversatio
 ```dart
 final ui = AIUIHost(
   renderers: [A2UIRenderer()],
-  send: (action) => controller.send(action.label, uiAction: action.json),
+  send: (action) => controller.createResponse(action.label, uiAction: action.json),
 );
 
 AgentSessionView(controller: controller, ui: ui);
@@ -45,7 +45,8 @@ AgentSessionView(controller: controller, ui: ui);
 
 `controller` is your `AgentSessionController`: an action goes to the agent as the person's message, its `label`,
 with its `json` as the message's `ui_action`. The host keeps each reply's state, so keep it as long as the screen and
-`dispose()` it with the controller. `VoiceView` in `stream_agents_voice` takes the same `ui:`.
+`dispose()` it with the controller. `VoiceView` in `stream_agents_voice` takes a `ui:` too: give the call a host of its
+own.
 
 A reply shows its A2UI when its message carries a document in the A2UI format, which the router stores for a reply the
 agent wrote one in: the `AIMessage` holds it as its last part, a `MessagePart` whose `ui` is an `AIUIPart`.
@@ -86,7 +87,7 @@ final renderer = A2UIRenderer(
 - `payload` holds `surfaceId`, `sourceComponentId`, `context` (the values the agent asked for), the agent's
   `userMessage` when it wrote one, and the surface's `dataModel` when the agent asked for it.
 
-`AgentSessionController.send(action.label, uiAction: action.json)` sends `label` as the person's message and `json`
+`AgentSessionController.createResponse(action.label, uiAction: action.json)` sends `label` as the person's message and `json`
 as its `ui_action`, which the router takes up to 8 KB.
 
 **Links.** A link a button's action opens goes to the host's `open`, and only when the host's `canOpen` lets it: a

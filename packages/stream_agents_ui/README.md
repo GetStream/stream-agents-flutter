@@ -1,7 +1,7 @@
 # Official Flutter SDK for Stream Agents
 
 > Add AI chat agents to your Flutter app in minutes — powered by unified Flutter state
-> controllers, drop-in Material widgets, headless builders, and Stream Chat persistence, with zero
+> controllers, drop-in Flutter widgets, headless builders, and Stream Chat persistence, with zero
 > WebRTC native dependencies.
 
 [![Pub](https://img.shields.io/pub/v/stream_agents_ui.svg)](https://pub.dev/packages/stream_agents_ui)
@@ -45,7 +45,9 @@ void main() {
     user: const StreamUser(id: 'jlahey', name: 'Jim Lahey'),
     token: () => yourBackend.agentToken(),
   );
-  final session = AgentSessionController(agents: agents, agent: 'support');
+  final session = AgentSessionController.create(
+    createSession: () => agents.agent('support').sessions.create(),
+  );
 
   runApp(
     MaterialApp(
@@ -62,15 +64,25 @@ void main() {
 ```
 
 > [!TIP]
-> Omit `agent:` on `AgentSessionController(agents: agents)` to use your app's default agent. When
+> Pass `createSession: agents.chat` to use your app's default agent. When
 > disposing a screen-owned controller, call `session.dispose()` and `await agents.dispose()` on
 > teardown (see [`example/main.dart`](example/main.dart) for a complete `StatefulWidget` example).
 
 ### Platform setup
 
-A text-only conversation requires no extra permissions and pulls in no WebRTC binaries or Android
-foreground-service permissions. For voice calls and camera vision, install `stream_agents_voice`
-and see its README for microphone/camera permissions.
+A text-only conversation pulls in no WebRTC binaries or Android foreground-service permissions. The
+composer takes photos and dictates, so declare:
+
+- **iOS** (`Info.plist`): `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`,
+  `NSMicrophoneUsageDescription`, and `NSSpeechRecognitionUsageDescription`, even if you turn both
+  off: the code that uses them is still in the app.
+- **macOS**: `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription`, and the
+  `com.apple.security.device.audio-input` entitlement.
+- **Android** (`AndroidManifest.xml`): `INTERNET`, and for dictation `RECORD_AUDIO` and a `<queries>`
+  entry for `android.speech.RecognitionService`.
+
+Turn them off with `enableAttachments: false` and `enableVoiceDictation: false`. For voice calls and
+camera vision, install `stream_agents_voice` and see its README for the rest.
 
 ---
 
@@ -83,32 +95,34 @@ build a completely bespoke UI without ever wiring raw WebSockets, Stream Chat ch
 ### `AgentSessionController`
 
 `AgentSessionController` owns the full lifecycle of a conversation and exposes reactive
-`ValueListenable`s (`messages`, `pendingMessage`, `status`, `activity`, `hasOlderMessages`,
+`ValueListenable`s (`messages`, `pendingMessage`, `status`, `connection`, `hasOlderMessages`,
 `isLoadingOlderMessages`, `ratings`, `toolApprovalStates`, `toolAuthorizationStates`) and `composer`
 (`MessageComposerController`) synchronously on frame 1:
 
-- **Eager mode** (`lazy: false`, default): opens the session on construction (set `autoOpen: false`
-  to defer until `open()` is called explicitly).
-- **Lazy mode** (`lazy: true`): waits until the user starts drafting in `composer`, sends a
-  message, triggers `sendUIAction`, or starts `voice`. If closed/disposed unused, any pre-opened
-  session is automatically deleted so empty chats never pollute history.
-- **Progressive attach** (`sessionId: existingId`): attaches with `start: false` so Stream Chat
+- **Eager mode** (default): `AgentSessionController.create` opens the session `createSession` makes
+  on construction.
+- **Lazy mode** (`startsImmediately: false`): waits until the user sends a message, starts `voice`, or
+  the app calls `open()`.
+- **Progressive attach** (`createSession: () => agents.sessions.attach(id, start: false)`): Stream Chat
   message history renders immediately while the live session socket opens in parallel. Pass
   `closeOnDispose: false` when the user should be able to come back to the conversation later, so
   `close()` / `dispose()` calls `session.detach()` instead of ending the session on the router.
+- **Existing session** (`AgentSessionController.fromSession(session)`): follows a session the app
+  already has, and detaches it on `close()` / `dispose()` unless `closeOnDispose` is `true`.
 - **Chat → Voice handoff**: add `stream_agents_voice` to get `session.voice` (`VoiceController`)
   attached to the same session, keeping one socket, one transcript, and one tool approval flow
   across modes.
 
 ```dart
-final session = AgentSessionController(
-  agents: agents,
-  agent: 'support',
-  lazy: true,
-  options: SessionOptions(
-    tools: [lookupOrder],
-    returnUrl: 'com.example.app:/connected',
+final session = AgentSessionController.create(
+  createSession: () => agents.agent('support').sessions.create(
+    options: SessionOptions(
+      tools: [lookupOrder],
+      // Also listed in the app policy's `allowed_return_urls`:
+      returnUrl: 'com.example.app:/connected',
+    ),
   ),
+  startsImmediately: false,
   onSignIn: (url) => launchOAuthBrowser(url),
   onRate: (reply, rating) => analytics.trackRating(reply.id, rating),
   requestBuilder: (request) => AgentRequestOptions(
@@ -116,21 +130,24 @@ final session = AgentSessionController(
   ),
 );
 
-// Trigger an interactive generated UI action once the agent is idle:
-await session.sendUIAction(action);
+// Send what the person did in a reply's generated UI, as their next question:
+await session.createResponse(action.label, uiAction: action.json);
 ```
 
 Granular `ValueListenable`s on `AgentSessionController`:
-`activeSessionId`, `isOpening`, `isConnected`, `isReconnecting`, `error`, and `pendingApprovals`
-(plus `canSend`, `open()`, `retryOpen()`, `send(...)`, `stop()`, `close()`, and `dispose()`).
+`isReconnecting`, `isOffline`, `activeToolCalls`, `pendingApprovals`, and `voiceCalls`.
+
+Its methods include `open()`, `retry()`, `clearError()`, `createResponse(...)`, `interrupt()`,
+`decideTool(...)`, `connectTool(...)`, `close()`, and `dispose()`, and `session` is the `AgentSession` it
+follows.
 
 ### Voice Calls (`stream_agents_voice`)
 
 Real-time WebRTC voice calls and camera vision live in the companion
 [`stream_agents_voice`](https://pub.dev/packages/stream_agents_voice) package (which re-exports
 `stream_agents_ui`), providing `session.voice`, `VoiceController`, `VoiceView`, `VoiceGlow`,
-`VoiceWave`, `VoiceBuilder`, `VoiceCameraPreview`, `VoiceCaptions`, `VoiceToolApprovalCard`,
-`VoiceTheme`, and `VoiceSession`.
+`VoiceWave`, `VoiceCallBar`, `VoiceBuilder`, `VoiceCameraPreview`, `VoiceCaptions`,
+`VoiceToolApprovalCard`, `VoiceTheme`, and `VoiceSession`.
 
 ### `AIConversationListController`
 
@@ -167,20 +184,27 @@ AgentSessionBuilder(
 
 ### Slot Overrides, Building Blocks & Theming
 
-`AgentSessionView` is 100% self-contained Material 3 — it works inside any plain `MaterialApp` with zero
-theme wrappers or forced native plugins, and lets you override individual regions without rewriting
-the screen:
+`AgentSessionView` works inside any plain `MaterialApp` with zero theme wrappers, and lets you override
+individual regions without rewriting the screen:
 
 - **`AgentSessionView` slots**: `topBarBuilder`, `emptyBuilder`, `connectingBuilder`,
   `connectionFailedBuilder`, `headerBuilder`, `footerBuilder`, `errorBuilder`, `messageListBuilder`, `messageComposerBuilder`,
-  `reconnectingBuilder`, `uiBuilder`, `fenceBuilder`, `mathBuilder`, `onPickAttachments`,
-  `onDictate`, `onShare`, plus `suggestions`, `suggestionsBuilder`, `showToolCalls`,
-  `backgroundColor`, `onAttachmentTap`, and `onTapLink`.
+  `reconnectingBuilder`, `composerTrailingBuilder`, `userMessageBuilder`, `assistantMessageBuilder`,
+  `replyActionsBuilder`, `voiceCallStatusBuilder`, `ui`, `fenceBuilder`, `mathBuilder`,
+  `codeHighlighter`, `onPickAttachments`, `onShare`, plus `suggestions`, `suggestionCards`,
+  `suggestionsBuilder`, `enableAttachments`, `enableVoiceDictation`, `imageLoading`, `actions`,
+  `showToolCalls`, `backgroundColor`, `onAttachmentTap`, and `onTapLink`.
+- **`MessageComposer` slots**: `leadingBuilder` in place of the `+` button, `inputTrailingBuilder` in
+  place of the dictation button, and `trailingBuilder` for what shows while neither send nor stop does,
+  such as a voice button. Return `null` to leave a slot empty.
+- **Generative UI**: pass an `AIUIHost` as `ui:` to draw the cards an agent writes in its replies, with
+  the renderers of [`stream_agents_openui`](https://pub.dev/packages/stream_agents_openui) and
+  [`stream_agents_a2ui`](https://pub.dev/packages/stream_agents_a2ui) and your own `AIUIComponent`s.
 - **Composable widgets**: assemble custom screens from `MessageList`, `MessageComposer`,
   `UserMessageItem`, `AssistantMessageItem`, `AIMarkdownBody`, `CodeBlockView`, `AIMathView`,
   `StreamingMessageView`, `StreamingReasoningView`, `ToolApprovalCard`, `ToolAuthorizationCard`,
-  `ToolCallsPanel`, `AIReplyActionsView`, `SourcesRow`, `SuggestionsView`,
-  `AITypingIndicatorView`, `OfflineBanner`, and `SessionErrorState`.
+  `ToolCallsPanel`, `AIReplyActionsView`, `SourcesRow`, `SuggestionsView`, `SuggestionCardDeck`,
+  `AITypingIndicatorView`, `OfflineBanner`, `SessionErrorState`, and `FloatingComposer`.
 - **Zero-network previews & tests**: instantiate `AgentSessionController.preview(...)` to drive any
   chat widget in Flutter `@Preview` entries and widget tests without a backend.
 - **Theming**: the widgets are drawn with Stream's design tokens, from the `StreamTheme` on
@@ -193,7 +217,10 @@ MaterialApp(
   theme: ThemeData(
     extensions: [
       StreamTheme(
-        colorScheme: StreamColorScheme.light().copyWith(accentPrimary: const Color(0xFF6C5CE7)),
+        colorScheme: StreamColorScheme.light(
+          brand: .fromColor(const Color(0xFF6C5CE7), brightness: .light),
+          accentPrimary: const Color(0xFF6C5CE7),
+        ),
       ),
       const AITheme(composerTheme: ComposerThemeData(borderColor: Color(0xFFE5E7EB))),
     ],
@@ -207,8 +234,8 @@ MaterialApp(
 ## Client Tools & Approvals
 
 Declare device-side tools with strongly typed JSON decoding (`AgentTool.typed<T>` and
-`AgentTool.typedWithPictures<T>`), optional user confirmation prompts (`ToolApproval`), error
-redaction (`onToolError`), and automatic IANA timezone resolution (`defaultTimezone`):
+`AgentTool.typedWithPictures<T>`), optional user confirmation prompts (`ToolApproval`), and error
+redaction (`onToolError`):
 
 ```dart
 class OrderLookup {
@@ -249,10 +276,11 @@ final agents = StreamAgents(
   token: () => yourBackend.agentToken(),
   // Redact internal exceptions before they reach the LLM or transcript:
   onToolError: (call, error) => 'Could not run ${call.name}. Please try again.',
-  // Automatically attach the device's IANA timezone (e.g., via flutter_timezone):
-  defaultTimezone: () => FlutterTimezone.getLocalTimezone(),
 );
 ```
+
+Sessions open in the device's timezone once `StreamAgentsFlutter.ensureInitialized()` has run. Pass
+`SessionOptions(timezone: ...)` to name another.
 
 The agent's `agent.yaml` names each tool in a tool group and defines it with the same description, arguments and approval:
 
@@ -331,19 +359,19 @@ final class SecureGuestStore implements GuestStore {
 
 ## Sharing Existing Stream Clients & Lower-Level Integration
 
-`StreamAgents` lazily creates and shares one `StreamChatClient` per signed-in user across all
-sessions. If your app already manages its own client, hand it over:
+If your app already manages its own `StreamVideo` client, hand it over with
+`agents.useVideo(streamVideo)` from `stream_agents_voice`. The SDK never disconnects a client you gave
+it. Call `await agents.dispose()` when tearing down `StreamAgents` to disconnect SDK-managed Stream
+clients and close its HTTP client.
+
+If you are rendering the channel yourself with `stream_chat`, without `AgentSessionController`,
+`LiveUI` shows a reply's generated UI as it streams:
 
 ```dart
-agents.useChat(yourStreamChatClient);
+final live = LiveUI()..observe(conversation);
+// The custom data to draw a reply with, by message id:
+final overlaid = live.overlay([for (final m in messages) (id: m.id, custom: m.extraData)]);
 ```
-
-Host-owned clients are never disconnected by the SDK. Call `await agents.dispose()` when tearing
-down `StreamAgents` to disconnect SDK-managed Stream clients and close its HTTP client.
-
-If you are integrating directly with `stream_chat` without `AgentSessionController`, lower-level
-primitives remain exported: `session.chat()`, `LiveReasoning`, and `LiveUI`. For Stream Video
-(`agents.useVideo` and `VoiceSession`), install `stream_agents_voice`.
 
 ---
 
@@ -363,7 +391,7 @@ final agents = StreamAgents(
   token: () => yourBackend.agentToken(),
 );
 
-final session = await agents.agent('support').chat();
+final session = await agents.agent('support').sessions.create();
 await session.responses.create('What are your opening hours?');
 
 await for (final conversation in session.conversation) {
