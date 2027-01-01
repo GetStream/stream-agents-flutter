@@ -2,6 +2,9 @@
 
 💥 Breaking
 
+- `LiveValue`, which held `VoiceSession`'s state, is replaced by `StateEmitter`. See
+  `stream_agents_core`'s changelog. Stream Video has its own `StateEmitter`: in a file that imports
+  both and uses the name, add `hide StateEmitter` to the Stream Video import.
 - The voice widgets take their colors from Stream's design tokens, the ambient `StreamTheme`, rather than from `AITheme`'s colors, which are gone. The orb no longer takes a second color from a brand's `ColorScheme.secondary`. See `stream_agents_ui`'s changelog to migrate.
 - `VoiceTheme` holds the voice components' themes, and `VoiceTheme.of` returns the registered theme, or an empty one, rather than one with every field filled in:
   - `visualizationTheme`, a `VoiceVisualizationThemeData`: `agentColors` is `colors` and `userColors` is `listeningColors`, which the orb takes while the agent listens rather than while the person speaks.
@@ -62,9 +65,22 @@
 
 ✅ Added
 
+- Logs, off by default. See `stream_agents_core`'s changelog.
+- `VoiceCallBar`: the call over the chat, with how long it has lasted, mute and hang up, for
+  `AgentSessionView.topBarBuilder`. A tap on it goes back to the call's screen.
+- A call of a chat's `voice` leaves a line in its conversation once it is over. See
+  `stream_agents_ui`'s changelog.
 - `VoiceView.title`: who the call is with, shown in the header. Defaults to "Assistant".
 - `VoiceView.onOpenChat` and `VoiceControls.onOpenChat`: show a button that opens the chat during a
   call.
+- `VoiceController.hasWaitingInChat` and `VoiceSnapshot.hasWaitingInChat`: whether the agent put
+  something in the chat that waits for the person, such as interactive UI or a tool call to approve
+  there. `VoiceController.chatOpened` says that the person has seen it. `VoiceController.preview`
+  takes a `hasWaitingInChat`.
+- While something waits in the chat, the chat button of `VoiceControls` and `VoiceView` has a dot,
+  and a `VoiceView` with no `ui` says "I've put something in the chat", unless the text is large for
+  the screen. A tap on either opens the chat. Replace the line, a `VoiceWaitingCaption`, with
+  `VoiceView.waitingCaptionBuilder`, or wrap it there with `VoiceWaitingCaption.fromProps`.
 - `VoiceView.onHangUp` and `VoiceControls.onHangUp`: replace what the hang-up button does. By
   default it leaves the call.
 - `VoiceView.showCamera`: shows a button that turns the camera on and off.
@@ -142,6 +158,7 @@
 - A call the router refuses with a 429, such as `concurrency_limited`, asks to wait rather than
   showing the router's own text.
 - `VoiceController.failure` keeps the `type` and `docUrl` of a failure the agent reports.
+- Screen readers find each of the call's buttons once, rather than twice.
 - Reduced animations also apply with iOS's Reduce Motion on, not only Android's "Remove animations".
 
 ## 0.9.0

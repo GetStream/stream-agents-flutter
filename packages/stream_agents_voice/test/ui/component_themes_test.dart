@@ -183,7 +183,7 @@ void main() {
 
     Color? icon(WidgetTester tester, String tooltip) {
       final button = tester.widget<IconButton>(
-        find.ancestor(of: find.byTooltip(tooltip), matching: find.byType(IconButton)),
+        find.descendant(of: find.byTooltip(tooltip), matching: find.byType(IconButton)),
       );
       return button.onPressed == null ? button.disabledColor : button.color;
     }
@@ -322,7 +322,7 @@ void main() {
         ),
       );
       final icon = tester.widget<IconButton>(
-        find.ancestor(
+        find.descendant(
           of: find.byTooltip(const DefaultVoiceTranslations().hangUp),
           matching: find.byType(IconButton),
         ),

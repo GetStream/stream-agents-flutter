@@ -173,6 +173,7 @@ void main() {
         isStarting: true,
         presence: const VoicePresence(agentState: VoiceAgentState.connecting),
       );
+      final waiting = VoiceController.preview(isJoined: true, hasWaitingInChat: true);
       final idle = VoiceController.preview();
       final failed = VoiceController.preview(
         failure: ReportedException(message: 'upstream 503 from the provider', context: 'tts'),
@@ -188,6 +189,7 @@ void main() {
         quiet,
         listening,
         connecting,
+        waiting,
         idle,
         failed,
       ];
@@ -269,6 +271,24 @@ void main() {
         ),
       );
       seen.addAll(texts().where((text) => text.contains('«')));
+      for (final voice in [ready, muted]) {
+        await voice.start();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VoiceTranslationsScope(
+              translations: const _MarkedVoice(),
+              child: Scaffold(
+                body: VoiceCallBar(voice: voice, onOpenCall: () {}),
+              ),
+            ),
+          ),
+        );
+        seen.addAll([
+          ...texts().where((text) => text.contains('«')),
+          for (final semantics in tester.widgetList<Semantics>(find.byType(Semantics)))
+            semantics.properties.hintOverrides?.onTapHint ?? '',
+        ]);
+      }
       // So that the views above did show the call's controls, statuses and captions.
       for (final text in [
         'assistant',
@@ -283,6 +303,7 @@ void main() {
         'unmute',
         'turnCameraOff',
         'openChat',
+        'waitingInChat',
         'dontAllow',
         'sayYesOrNo',
         'hangUp',
@@ -294,6 +315,9 @@ void main() {
         'callThinking',
         'callWorkingOn',
         'youAreMuted',
+        'inVoiceCall',
+        'mutedLasting',
+        'returnToCall',
         'ready',
         'talk',
         'retry',

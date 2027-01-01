@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
 import 'package:stream_agents_ui/src/chat/chat.dart';
@@ -11,6 +13,7 @@ import 'message_composer_controller.dart';
 import 'preview_agent_session_engine.dart';
 import 'session_connection_state.dart';
 import 'thinking_status.dart';
+import 'voice_call_record.dart';
 
 typedef _LifecycleHook = ({Future<void> Function()? onBeforeClose, VoidCallback? onDispose});
 
@@ -209,6 +212,14 @@ final class AgentSessionController extends ChangeNotifier {
   /// When each tool call of the agent's answers began, by tool call id and this device's clock.
   ValueListenable<Map<String, DateTime>> get toolCallStartTimes => _state.toolCallStartTimes;
 
+  /// The voice calls made from this device with the conversation's `session.voice`, once they are
+  /// over, oldest first: a line for each in its messages, such as "Voice chat · 04:32".
+  ///
+  /// Kept in memory only. A conversation opened again has none, though what was said on its calls
+  /// is among its messages. A preview's calls leave none, nor do those of a voice controller the app
+  /// made itself.
+  ValueListenable<List<VoiceCallRecord>> get voiceCalls => _state.voiceCalls;
+
   /// Live activity reported by the agent while answering a turn, or `null`.
   @Deprecated('Use status instead: ThinkingStatusThinking carries the label and skills.')
   ValueListenable<AIAgentActivity?> get activity => _state.activity;
@@ -264,6 +275,7 @@ final class AgentSessionController extends ChangeNotifier {
   /// again. An error that trying again can't fix is dismissed: see [ThinkingStatusError.canRetry].
   Future<void> retry() {
     if (_closed || _disposed) return Future<void>.value();
+    _placeVoiceCalls();
     return _engine.retry();
   }
 
@@ -299,6 +311,7 @@ final class AgentSessionController extends ChangeNotifier {
       return;
     }
 
+    _placeVoiceCalls();
     await _engine.send(
       AIRequestContext(
         text: trimmed,
@@ -353,15 +366,19 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Approves or declines a pending tool call directly on the session.
+  ///
+  /// Does nothing while an answer is on its way, or once it was sent ([approvalStateOf]).
   Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''}) async {
     if (_closed || _disposed) return;
+    if (approvalStateOf(toolCallId) case AIToolApprovalSending() || AIToolApprovalSent()) return;
     await _engine.decideTool(toolCallId, allowed: allowed, summary: summary);
   }
 
   /// Opens [url], the sign-in page for [toolCallId], with `onSignIn`.
   ///
-  /// Fails [toolCallId]'s sign-in instead unless the newest message that may ask this user
-  /// ([AIMessage.canAsk]) shows it waiting for a sign-in at [url].
+  /// Does nothing while the sign-in is under way, or once the person signed in or declined
+  /// ([authorizationStateOf]). Fails the sign-in without an `onSignIn`, or when the newest message
+  /// that may ask this user ([AIMessage.canAsk]) doesn't show it waiting for a sign-in at [url].
   Future<void> connectTool(String toolCallId, String url) =>
       _authorizeTool(toolCallId, Uri.tryParse(url), retry: false);
 
@@ -406,8 +423,12 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Declines the sign-in requested by the tool call with the given [toolCallId].
+  ///
+  /// Does nothing while the sign-in is under way, or once the person signed in or declined
+  /// ([authorizationStateOf]).
   Future<void> declineToolAuthorization(String toolCallId) async {
     if (_closed || _disposed) return;
+    if (_isSignInAnswered(toolCallId)) return;
     if (_shownAuthorizationCall(toolCallId, retry: false) == null) {
       _setToolAuthorizationState(
         toolCallId,
@@ -420,7 +441,7 @@ final class AgentSessionController extends ChangeNotifier {
 
   /// Closes the conversation, and ends or detaches the session as `closeOnDispose` says.
   ///
-  /// The conversation stops changing at once.
+  /// The conversation stops changing at once, but for the line of a voice call this hangs up.
   Future<void> close() => _closing ?? _startClosing();
 
   // Sets [_closing] first, as a listener told of the close may call [close].
@@ -518,18 +539,61 @@ final class AgentSessionController extends ChangeNotifier {
   final bool _ownsComposer;
   final MessageComposerController _composer;
   final _lifecycleHooks = <_LifecycleHook>[];
+  var _knownMessages = const <AIMessage>[];
   var _closed = false;
   var _disposed = false;
 
   void _start({required bool opensNow}) {
     _state
       ..addListener(_onStateChanged)
-      ..status.addListener(_onStatusChanged);
+      ..status.addListener(_onStatusChanged)
+      ..messages.addListener(_onMessagesChanged);
+    _knownMessages = _state.messages.value;
     // Another conversation may have left the app's composer generating.
     _onStatusChanged();
     if (opensNow) {
       unawaited(open().then<void>((_) {}, onError: (Object _) {}));
     }
+  }
+
+  // How long after a call its last words can arrive: the router writes them from a queue, each
+  // within 10 s.
+  static const _lastWordsLimit = Duration(seconds: 30);
+
+  void _onMessagesChanged() {
+    final messages = _state.messages.value;
+    if (messages.isEmpty) return;
+    final known = _knownMessages;
+    _knownMessages = messages;
+    final call = _state.voiceCalls.value.lastOrNull;
+    if (call == null || call.after != null) return;
+    if (clock.now().difference(call.endedAt) < _lastWordsLimit) return;
+    // The latest one changes too when a message is deleted.
+    if (known.any((message) => message.id == messages.last.id)) return;
+    final ids = {for (final message in messages) message.id};
+    final left = [...known.where((message) => ids.contains(message.id))];
+    // With none left, they were deleted, unless they are among the older ones not loaded any more.
+    final isUnloaded = left.isEmpty && _state.hasOlderMessages.value;
+    _placeVoiceCalls(messages: isUnloaded ? known : left, isAskedHere: false);
+  }
+
+  /// Settles where the last call shows, after [messages] and before something new is said. Without
+  /// [isAskedHere], such as on another call, the agent can speak first.
+  void _placeVoiceCalls({List<AIMessage>? messages, bool isAskedHere = true}) {
+    final calls = _state.voiceCalls.value;
+    if (calls.every((call) => call.after != null)) return;
+    messages ??= _state.messages.value;
+    final question = messages.where((message) => message.role == MessageRole.user).lastOrNull;
+    final after = VoiceCallAnchor(
+      questionId: question?.id,
+      messageId: !isAskedHere || question == null ? messages.lastOrNull?.id : null,
+    );
+    _state.update(
+      voiceCalls: List<VoiceCallRecord>.unmodifiable([
+        for (final call in calls)
+          if (call.after == null) call.placedAfter(after) else call,
+      ]),
+    );
   }
 
   void _onStateChanged() {
@@ -554,7 +618,14 @@ final class AgentSessionController extends ChangeNotifier {
 
   Future<void> _authorizeTool(String toolCallId, Uri? url, {required bool retry}) async {
     if (_closed || _disposed) return;
-    if (_onSignIn == null) return;
+    if (_isSignInAnswered(toolCallId)) return;
+    if (_onSignIn == null) {
+      reportPartIssue(
+        () => "Tool call $toolCallId can't sign in: give the AgentSessionController an onSignIn.",
+      );
+      _setToolAuthorizationState(toolCallId, const AIToolAuthorizationFailed(_noSignInHandler));
+      return;
+    }
     final page = _shownAuthorizationCall(toolCallId, retry: retry)?.authorization?.launchUrl;
     if (page == null || page != url) {
       _setToolAuthorizationState(
@@ -566,6 +637,15 @@ final class AgentSessionController extends ChangeNotifier {
 
     await _engine.connectTool(toolCallId, '$page');
   }
+
+  // Whether the person's answer to the sign-in of the call [id] is on its way or given.
+  bool _isSignInAnswered(String id) => switch (authorizationStateOf(id)) {
+    AIToolAuthorizationIdle() || AIToolAuthorizationFailed() => false,
+    AIToolAuthorizationConnecting() ||
+    AIToolAuthorizationConnected() ||
+    AIToolAuthorizationDeclining() ||
+    AIToolAuthorizationDeclined() => true,
+  };
 
   void _setToolAuthorizationState(String toolCallId, AIToolAuthorizationState state) =>
       _state.batch(() => _state.setAuthorizationState(toolCallId, state));
@@ -588,6 +668,10 @@ final class AgentSessionController extends ChangeNotifier {
     return null;
   }
 
+  static const _noSignInHandler = ConfigurationException(
+    'no onSignIn was given to the AgentSessionController to sign in with',
+  );
+
   static ConfigurationException _authorizationNotShown(String id) => ConfigurationException(
     "no reply of the agent's shows tool call $id waiting for you to sign in",
   );
@@ -604,9 +688,34 @@ extension AgentSessionControllerInternal on AgentSessionController {
 
   /// Opens the session for a call, as [AgentSessionController.open] does.
   Future<AgentSession> openAndMarkUsed() async {
+    _placeVoiceCalls(isAskedHere: false);
     final session = await _engine.open();
     if (_closed) throw const AIConversationCancelledException();
     return session;
+  }
+
+  /// Adds a voice call made from this device to [AgentSessionController.voiceCalls], once it is
+  /// over.
+  void voiceCallOver(VoiceCallOutcome outcome, Duration? duration) {
+    // A screen that hangs up as it is disposed does so while the widget tree is locked.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => voiceCallOver(outcome, duration));
+      return;
+    }
+    _placeVoiceCalls(isAskedHere: false);
+    final calls = _state.voiceCalls.value;
+    final endedAt = clock.now();
+    _state.update(
+      voiceCalls: List<VoiceCallRecord>.unmodifiable([
+        ...calls,
+        VoiceCallRecord(
+          id: 'voice-call-${calls.length}-${endedAt.millisecondsSinceEpoch}',
+          outcome: outcome,
+          duration: duration,
+          endedAt: endedAt,
+        ),
+      ]),
+    );
   }
 
   /// Registers optional [onBeforeClose] and [onDispose] hooks on this session controller.

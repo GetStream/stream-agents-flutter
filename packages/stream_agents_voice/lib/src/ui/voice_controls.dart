@@ -3,19 +3,15 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:stream_agents_ui/internal.dart';
-import 'package:stream_agents_ui/stream_agents_ui.dart'
-    show
-        AIToolApprovalFailed,
-        AIToolApprovalIdle,
-        AIToolApprovalSending,
-        AIToolApprovalSent,
-        StreamThemeExtension;
+import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/state/state.dart';
 
+import 'call_button_colors.dart';
 import 'voice_builder.dart';
 import 'voice_camera_preview.dart';
 import 'voice_control_button.dart';
 import 'voice_controls_theme.dart';
+import 'voice_hang_up.dart';
 import 'voice_translations.dart';
 
 /// Standalone circular voice call controls bar bound to an [VoiceController]: mute, the camera with
@@ -47,6 +43,9 @@ class VoiceControls extends StatelessWidget {
 
   /// Opens the chat, while the call goes on. The chat button shows only when this is given, and
   /// does nothing until the call is joined.
+  ///
+  /// The button has a dot while something waits there ([VoiceController.hasWaitingInChat]). A tap
+  /// on it calls [VoiceController.chatOpened] first.
   final VoidCallback? onOpenChat;
 
   /// What the button that ends the call does in place of leaving it with [VoiceController.hangUp].
@@ -79,21 +78,20 @@ class VoiceControls extends StatelessWidget {
     required bool isMuted,
     required bool isCameraEnabled,
     required bool hasFailed,
+    required bool hasWaitingInChat,
   }) {
     final theme = VoiceControlsTheme.of(context);
     final colors = context.streamColorScheme;
     final icons = context.streamIcons;
     final spacing = theme.spacing ?? context.streamSpacing.xl;
-    final defaultBg = theme.backgroundColor ?? colors.backgroundSurface;
-    final defaultFg = theme.foregroundColor ?? colors.textPrimary;
-    final endBg = theme.endCallBackgroundColor ?? colors.accentError;
-    final endFg =
-        theme.endCallForegroundColor ??
-        switch (theme.endCallBackgroundColor) {
-          // ignore: invalid_use_of_internal_member
-          final background? => contrastingForeground(background),
-          null => colors.textOnAccent,
-        };
+    final (
+      background: defaultBg,
+      foreground: defaultFg,
+      hangUpBackground: endBg,
+      hangUpForeground: endFg,
+    ) = callButtonColorsOf(
+      context,
+    );
 
     final translations = VoiceTranslations.of(context);
 
@@ -180,12 +178,29 @@ class VoiceControls extends StatelessWidget {
                 onPressed: isJoined ? () => unawaited(voice.toggleCamera()) : null,
               ),
             if (onOpenChat case final openChat?)
-              VoiceControlButton(
-                icon: icons.messageBubbleFill,
-                tooltip: translations.openChat,
-                backgroundColor: defaultBg,
-                foregroundColor: defaultFg,
-                onPressed: isJoined ? openChat : null,
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  VoiceControlButton(
+                    icon: icons.messageBubbleFill,
+                    tooltip: translations.openChat,
+                    backgroundColor: defaultBg,
+                    foregroundColor: defaultFg,
+                    status: hasWaitingInChat ? translations.waitingInChat : null,
+                    onPressed: isJoined
+                        ? () {
+                            voice.chatOpened();
+                            openChat();
+                          }
+                        : null,
+                  ),
+                  if (hasWaitingInChat)
+                    PositionedDirectional(
+                      top: -2,
+                      end: -2,
+                      child: IgnorePointer(child: StreamBadgeNotification.dot(size: .sm)),
+                    ),
+                ],
               ),
             VoiceControlButton(
               icon: icons.phoneDownFill,
@@ -201,20 +216,8 @@ class VoiceControls extends StatelessWidget {
   }
 
   void _hangUp() {
-    // Declined, so that nothing runs that nobody allowed.
-    final isUnanswered = switch (voice.approvalState.value) {
-      AIToolApprovalIdle() || AIToolApprovalFailed() => true,
-      AIToolApprovalSending() || AIToolApprovalSent() => false,
-    };
-    if (voice.pendingApproval.value case final request? when isUnanswered) {
-      unawaited(voice.decideTool(request.id, allowed: false));
-    }
     // ignore: deprecated_member_use_from_same_package
-    if (onHangUp ?? onClose case final hangUp?) {
-      hangUp();
-    } else {
-      unawaited(voice.hangUp());
-    }
+    hangUpCall(voice, onHangUp: onHangUp ?? onClose);
   }
 
   @override
@@ -228,6 +231,7 @@ class VoiceControls extends StatelessWidget {
         isMuted: current.isMuted,
         isCameraEnabled: current.isCameraEnabled,
         hasFailed: current.failure != null,
+        hasWaitingInChat: current.hasWaitingInChat,
       );
     }
     return ListenableBuilder(
@@ -237,6 +241,7 @@ class VoiceControls extends StatelessWidget {
         voice.isMuted,
         voice.isCameraEnabled,
         voice.failure,
+        voice.hasWaitingInChat,
       ]),
       builder: (context, _) => _buildControls(
         context,
@@ -245,6 +250,7 @@ class VoiceControls extends StatelessWidget {
         isMuted: voice.isMuted.value,
         isCameraEnabled: voice.isCameraEnabled.value,
         hasFailed: voice.failure.value != null,
+        hasWaitingInChat: voice.hasWaitingInChat.value,
       ),
     );
   }

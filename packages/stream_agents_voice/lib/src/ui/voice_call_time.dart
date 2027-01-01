@@ -1,30 +1,30 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-
-import 'voice_translations.dart';
-
-/// How long a call has lasted, such as `00:42`, or `01:00:42` from an hour.
-String formatCallTime(Duration time) {
-  String two(int value) => '$value'.padLeft(2, '0');
-  final seconds = time.isNegative ? 0 : time.inSeconds;
-  return [
-    if (seconds >= 3600) two(seconds ~/ 3600),
-    two(seconds ~/ 60 % 60),
-    two(seconds % 60),
-  ].join(':');
-}
+import 'package:stream_agents_ui/internal.dart';
 
 /// Says how long the call has lasted since [startedAt], and rebuilds alone as each second passes.
 class VoiceCallTime extends StatefulWidget {
   /// Creates a [VoiceCallTime].
-  const VoiceCallTime({super.key, required this.startedAt, this.style});
+  const VoiceCallTime({
+    super.key,
+    required this.startedAt,
+    required this.textOf,
+    this.style,
+    this.textAlign,
+  });
 
   /// When the call was joined.
   final DateTime startedAt;
 
+  /// The text for how long the call has lasted, such as `00:42`.
+  final String Function(String time) textOf;
+
   /// Style of the text.
   final TextStyle? style;
+
+  /// How the text is aligned.
+  final TextAlign? textAlign;
 
   @override
   State<VoiceCallTime> createState() => _VoiceCallTimeState();
@@ -65,10 +65,11 @@ class _VoiceCallTimeState extends State<VoiceCallTime> {
 
   @override
   Widget build(BuildContext context) => Text(
-    VoiceTranslations.of(context).voiceChatLasting(formatCallTime(_elapsed)),
+    // ignore: invalid_use_of_internal_member
+    widget.textOf(formatCallTime(_elapsed)),
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    textAlign: TextAlign.center,
+    textAlign: widget.textAlign,
     style: widget.style,
   );
 }

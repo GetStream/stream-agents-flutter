@@ -18,6 +18,6 @@ export 'src/chat/chat.dart'
         reportPartIssue,
         reportPartIssueOnce,
         reportingFailure;
-export 'src/flutter/flutter.dart' hide SpeechPhase, SpeechRecognizer;
-export 'src/state/state.dart';
+export 'src/flutter/flutter.dart' hide SpeechPhase, SpeechRecognizer, VoiceActivity, voiceActivity;
+export 'src/state/state.dart' hide VoiceCallAnchor;
 export 'src/ui/ui.dart';

@@ -91,6 +91,9 @@ abstract class VoiceTranslations {
   /// What opens the chat, while the call goes on.
   String get openChat;
 
+  /// What says that the agent put something in the chat that waits for the person.
+  String get waitingInChat;
+
   /// What ends the call.
   String get hangUp;
 
@@ -172,6 +175,16 @@ abstract class VoiceTranslations {
 
   /// What the captions' band says while the microphone is off and nothing is captioned.
   String get youAreMuted;
+
+  /// What the bar over the chat says while a call goes on.
+  String get inVoiceCall;
+
+  /// What the bar over the chat says once the call has lasted [time], such as `00:42`, while the
+  /// microphone is off.
+  String mutedLasting(String time);
+
+  /// What a tap on the bar over the chat does.
+  String get returnToCall;
 }
 
 /// The English [VoiceTranslations], which the views use when no other is supplied.
@@ -208,6 +221,9 @@ class DefaultVoiceTranslations extends VoiceTranslations {
 
   @override
   String get openChat => 'Open chat';
+
+  @override
+  String get waitingInChat => "I've put something in the chat";
 
   @override
   String get hangUp => 'Hang up';
@@ -292,6 +308,15 @@ class DefaultVoiceTranslations extends VoiceTranslations {
 
   @override
   String get youAreMuted => "You're muted";
+
+  @override
+  String get inVoiceCall => 'In voice call';
+
+  @override
+  String mutedLasting(String time) => 'Muted · $time';
+
+  @override
+  String get returnToCall => 'Return to call';
 }
 
 /// What [failure] reads as on a call, in [translations].

@@ -908,6 +908,54 @@ void main() {
     expect(opened, isEmpty);
   });
 
+  testWidgets('without an onSignIn, Connect fails and Try again still shows', (tester) async {
+    MessagePart signIn(String id, {required String status, String? outcome}) => MessagePart(
+      id: id,
+      kind: MessagePartKind.toolCall,
+      payload: {
+        'id': id,
+        'name': 'send_email',
+        'status': status,
+        'authorization': {
+          'provider': 'gmail',
+          'title': 'Connect Gmail',
+          'url': 'https://example.com/oauth',
+          'status': ?outcome,
+        },
+      },
+    );
+    final controller = AgentSessionController.preview(
+      messages: [
+        AIMessage(
+          id: 'm1',
+          role: MessageRole.assistant,
+          text: '',
+          parts: [
+            signIn('waiting', status: 'awaiting_authorization'),
+            signIn('expired', status: 'failed', outcome: 'expired'),
+          ],
+        ),
+      ],
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AIMessagePartsView(
+            parts: controller.messages.value.single.parts,
+            controller: controller,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Connect'));
+    await tester.pump();
+
+    expect(find.text(const DefaultAITranslations().signInFailed), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
   testWidgets('a tool call that has not failed offers no Try again for its expired sign-in', (
     tester,
   ) async {

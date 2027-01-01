@@ -9,6 +9,7 @@ import 'package:stream_agents_ui/src/state/state.dart';
 import 'package:stream_agents_ui/src/ui/ui.dart';
 
 import '../support/fake_speech.dart';
+import '../support/voice_calls.dart';
 
 // Every text as «its name», so a text shown that has no « was not translated.
 class _Marked implements AITranslations {
@@ -564,6 +565,11 @@ void main() {
       addTearDown(empty.dispose);
       await show(AgentSessionView(controller: empty));
       sweep('no messages yet');
+      for (final outcome in VoiceCallOutcome.values) {
+        endVoiceCall(empty, outcome);
+      }
+      await tester.pump();
+      sweep('voice calls');
 
       final connecting = AgentSessionController.preview(
         connection: const SessionConnectionConnecting(),
@@ -581,6 +587,9 @@ void main() {
       sweep('a failure without a message');
       // So that the views above did show the conversation, its cards and its states.
       for (final text in [
+        'voiceCallEnded',
+        'voiceCallCancelled',
+        'voiceCallFailed',
         'copy',
         'copyCode',
         'thoughtFor',

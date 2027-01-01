@@ -3,10 +3,13 @@ import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+
+import 'voice_activity.dart';
 
 /// What the [SpeechRecognizer] is doing.
 @internal
@@ -30,14 +33,19 @@ enum SpeechPhase {
 /// and one dictation runs at a time.
 @internal
 class SpeechRecognizer extends ChangeNotifier {
-  SpeechRecognizer._(this._speech);
+  SpeechRecognizer._(this._speech) {
+    voiceActivity.addListener(_onVoiceActivity);
+  }
 
   /// The recognizer the composer dictates with.
   static SpeechRecognizer instance = SpeechRecognizer._(SpeechToText());
 
   /// Replaces [instance] with one over [speech], such as one over a fake platform.
   @visibleForTesting
-  static void debugUse(SpeechToText speech) => instance = SpeechRecognizer._(speech);
+  static void debugUse(SpeechToText speech) {
+    voiceActivity.removeListener(instance._onVoiceActivity);
+    instance = SpeechRecognizer._(speech);
+  }
 
   final SpeechToText _speech;
 
@@ -64,9 +72,10 @@ class SpeechRecognizer extends ChangeNotifier {
   /// What it is doing.
   SpeechPhase get phase => _phase;
 
-  /// Whether a dictation can start now: it is [SpeechPhase.idle], and the platform isn't still
-  /// starting one that was cancelled meanwhile, which would cancel the next one once it answers.
-  bool get canStart => _phase == SpeechPhase.idle && !_listenInFlight;
+  /// Whether a dictation can start now: it is [SpeechPhase.idle], no voice call uses the
+  /// microphone, and the platform isn't still starting one that was cancelled meanwhile, which
+  /// would cancel the next one once it answers.
+  bool get canStart => _phase == SpeechPhase.idle && !_listenInFlight && !voiceActivity.value;
 
   /// Who started the dictation that is running, or last ran.
   Object? get owner => _owner;
@@ -234,6 +243,17 @@ class SpeechRecognizer extends ChangeNotifier {
     if (_phase != SpeechPhase.idle || (_isAvailable ?? true)) return;
     _isAvailable = null;
     _isPermissionDenied = false;
+    notifyListeners();
+  }
+
+  // A call takes the microphone, which ends a dictation as its stop button does.
+  void _onVoiceActivity() {
+    // A screen can start or hang up a call as it is built or disposed, while the tree is locked.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _onVoiceActivity());
+      return;
+    }
+    if (voiceActivity.value) unawaited(stop());
     notifyListeners();
   }
 

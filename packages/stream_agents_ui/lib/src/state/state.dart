@@ -7,3 +7,4 @@ export 'dictation_controller.dart';
 export 'message_composer_controller.dart';
 export 'session_connection_state.dart';
 export 'thinking_status.dart';
+export 'voice_call_record.dart';

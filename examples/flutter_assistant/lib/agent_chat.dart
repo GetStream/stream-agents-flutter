@@ -103,14 +103,10 @@ class AgentChat {
 
   AIUIHost? _ui;
 
-  /// Shows the UI the agent writes for the chat's replies, such as an interactive trip plan.
+  /// Shows the UI the agent writes for the chat's replies, such as an interactive trip plan, with
+  /// the phone's own components, and sends what the person does in it back to the conversation.
   /// Freed by [dispose].
-  AIUIHost get ui => _ui ??= makeUI();
-
-  /// A host that shows the UI the agent writes, with the phone's own components, and sends what
-  /// the person does in it back to the conversation. The call screen makes one of its own, which
-  /// it frees when the call ends.
-  AIUIHost makeUI() => AIUIHost(
+  AIUIHost get ui => _ui ??= AIUIHost(
     components: TripComponents.all,
     renderers: [A2UIRenderer(), OpenUIRenderer()],
     send: sendUIAction,

@@ -5,7 +5,7 @@ import 'voice_theme.dart';
 
 part 'voice_controls_theme.g.theme.dart';
 
-/// Overrides the [VoiceControls] theme for the widgets below it.
+/// Overrides the theme of [VoiceControls] and [VoiceCallBar] for the widgets below it.
 ///
 /// What it sets is laid over [VoiceTheme.controlsTheme].
 ///
@@ -33,6 +33,9 @@ class VoiceControlsTheme extends InheritedTheme {
 
 /// Colors and spacing of the call's buttons, [VoiceControls], set through
 /// [VoiceTheme.controlsTheme] or a [VoiceControlsTheme].
+///
+/// The buttons of [VoiceCallBar] take [backgroundColor], [foregroundColor] and the colors of the
+/// button that ends the call from it too.
 ///
 /// Every field is optional. One left `null` takes the Stream design token it defaults to, from the
 /// ambient `StreamTheme`. A muted microphone is always `textOnInverse` on `backgroundInverse`, and

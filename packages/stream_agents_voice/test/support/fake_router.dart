@@ -111,6 +111,16 @@ final class VoiceTestRouter {
         return;
       }
 
+      if (segments.length == 5 && segments[4] == 'responses' && method == 'POST') {
+        await _writeJson(request, {
+          'id': 'r1',
+          'session_id': id,
+          'status': 'running',
+          'created_at': '2026-09-24T09:54:56.038055-06:00',
+        });
+        return;
+      }
+
       if (segments.length == 5 && segments[4] == 'voice' && method == 'POST') {
         if (startVoiceGate case final gate?) {
           await gate.future;
