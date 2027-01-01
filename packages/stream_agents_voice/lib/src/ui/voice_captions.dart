@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/widgets.dart';
+import 'package:stream_agents_ui/internal.dart' show isMotionReduced;
 import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
@@ -200,9 +201,8 @@ class VoiceCaptions extends StatelessWidget {
         vertical: context.streamSpacing.sm,
       );
 
-  Duration _fadeOf(BuildContext context) => (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
-      ? Duration.zero
-      : const Duration(milliseconds: 250);
+  Duration _fadeOf(BuildContext context) =>
+      isMotionReduced(context) ? Duration.zero : const Duration(milliseconds: 250);
 
   @override
   Widget build(BuildContext context) {

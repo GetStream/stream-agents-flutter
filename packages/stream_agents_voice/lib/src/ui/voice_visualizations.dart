@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:stream_agents_ui/internal.dart' show isMotionReduced;
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 
@@ -218,7 +219,7 @@ class _VoiceVisualizationState extends State<_VoiceVisualization>
       colors: [for (final color in palette.take(kVoiceMaxColors)) voiceHsv(color)],
       expressivity: voiceExpressivity(widget.expressivity),
       audioLevel: voiceAudioLevel(widget.audioLevel),
-      reduceMotion: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
+      reduceMotion: isMotionReduced(context),
     );
   }
 

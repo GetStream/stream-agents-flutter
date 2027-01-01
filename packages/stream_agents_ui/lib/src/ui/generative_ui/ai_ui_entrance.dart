@@ -12,7 +12,7 @@ import 'ai_ui_stage.dart';
 /// part of that UI instead. So a reply loaded from history, which appears all at once, shows
 /// without any animation.
 ///
-/// With animations disabled ([MediaQueryData.disableAnimations]), a part only fades in. Outside
+/// With the device's reduced motion setting on, a part only fades in. Outside
 /// generated UI, the part shows immediately.
 ///
 /// Renderers should wrap each part they place in one. [AIUIComponent.view] already does it for

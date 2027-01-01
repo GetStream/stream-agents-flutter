@@ -21,5 +21,6 @@ export 'src/ui/ai_tool_call_view.dart' show ToolCallDefaults;
 export 'src/ui/call_time.dart' show formatCallTime;
 export 'src/ui/contrast.dart' show contrastingForeground;
 export 'src/ui/generative_ui/openable_link.dart' show isOpenableLink;
+export 'src/ui/reduce_motion.dart' show isMotionReduced;
 export 'src/ui/tool_approval_card.dart' show ToolApprovalDefaults;
 export 'src/ui/translations_for_locale.dart' show translationsForLocale;

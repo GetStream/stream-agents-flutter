@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:stream_agents_ui/internal.dart' show StreamButton, StreamButtonThemeStyle;
+import 'package:stream_agents_ui/internal.dart'
+    show StreamButton, StreamButtonThemeStyle, isMotionReduced;
 import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_agents_voice/src/state/state.dart';
@@ -145,7 +146,7 @@ class _VoiceCallBarState extends State<VoiceCallBar> with SingleTickerProviderSt
     if (_isShown) {
       _call = _callNow;
       _shown.value = 1;
-    } else if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+    } else if (isMotionReduced(context)) {
       _shown.value = 0;
     } else {
       _shown.reverse();

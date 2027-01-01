@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:stream_agents_ui/internal.dart' show isMotionReduced;
 import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/state/state.dart';
 
@@ -106,9 +107,7 @@ class VoiceWaitingLine extends StatelessWidget {
           excluding: !isShown,
           child: TweenAnimationBuilder(
             tween: Tween<double>(end: isShown ? 1 : 0),
-            duration: (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
-                ? Duration.zero
-                : const Duration(milliseconds: 250),
+            duration: isMotionReduced(context) ? Duration.zero : const Duration(milliseconds: 250),
             curve: Curves.easeOut,
             builder: (context, extent, _) => !isShown && extent == 0
                 ? const SizedBox.shrink()

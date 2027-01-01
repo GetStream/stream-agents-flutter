@@ -288,8 +288,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `AIMarkdownImageLoading` (`never`, the default, `hosts`, `custom`; HTTPS only) and an
   `imageLoading` parameter on `AgentSessionView`, `MessageList`, `AssistantMessageItem`,
   `StreamingMessageView` and `AIMarkdownBody`.
-- `UserMessageItem.isPending` and `MessageAttachmentsView.isPending`: while the message is still
-  being sent, a photo with nothing to show yet shows a photo placeholder rather than a broken image.
+- `UserMessageItem.isPending`: while the message is still being sent, a photo with nothing to show
+  yet shows a photo placeholder rather than a broken image.
 - `DefaultSessionEmptyState`, shown by `MessageList` and `AgentSessionView` before the first
   message when the app gives no empty content: "How can I help?" / "Ask anything to start the
   conversation", as in the Agent SDK design, from `AITranslations.emptyTitle` and `emptyMessage`.
@@ -406,7 +406,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - `MessageList` leaves no space for a `footer` that shows nothing.
 - The spinners shown while connecting, reconnecting and loading older messages are `textSecondary`.
 - The button that scrolls to the end of the conversation is a bordered circle centred just above the composer, rather than a Material floating action button at the right.
-- The photos and files in a sent message take 16 corners, and files sit on a `backgroundElevation1` card with a `borderDefault` edge and a `captionEmphasis` name.
+- Updated the images in a sent message from 140 square tiles to one image in its own shape, or several as a stack to swipe through, above the message's files.
+- Files, and images in a reply, take 16 corners, and files sit on a `backgroundElevation1` card with a `borderDefault` edge and a `captionEmphasis` name.
 - `ToolApprovalCard` and `ToolAuthorizationCard` follow the Agent SDK design: a raised `backgroundElevation1` card with the elevation-1 shadow and a 12 corner, a `captionEmphasis` title and `metadataDefault` message.
 - Tool calls follow the Agent SDK design: they sit on a raised `backgroundElevation1` surface with the elevation-1 shadow, their titles are `captionDefault`, their outcomes and durations `textSecondary`, and a call waiting for approval or sign-in is `accentPrimary` rather than the warning color.
 - Reasoning follows the Agent SDK design: its text is `captionDefault` in `textSecondary`, its links `textLink`, and while the model thinks the header shimmers, and the rule beside the open reasoning shows, in `textPrimary` rather than the primary color. Its header lines up with the reply: the set's filled sparkle, a `captionEmphasis` title and a `textTertiary` chevron, 8 apart, and the indent and the rule show only beside the open reasoning.
@@ -490,6 +491,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 - Photos in a sent message are decoded near the size they're shown, and one that can't be decoded shows a placeholder. Photos from a URL are cached.
 - With `showToolCalls: false`, a tool's sign-in that failed or expired still shows in the reply,
   so the person can try it again.
+- Reduced animations also apply with iOS's Reduce Motion on, not only Android's "Remove animations".
 - A question waiting to show in the conversation is no longer dropped when older messages load
   meanwhile, nor shown twice when an earlier message is removed. It waits until the newest message
   is one that was not there when the question was sent.

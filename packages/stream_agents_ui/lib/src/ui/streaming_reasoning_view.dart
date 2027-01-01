@@ -14,6 +14,7 @@ import 'ai_markdown_body.dart';
 import 'ai_translations.dart';
 import 'reasoning_text.dart';
 import 'reasoning_theme.dart';
+import 'reduce_motion.dart';
 
 const _kRevealFromStartLimit = 2000;
 
@@ -154,7 +155,7 @@ class _StreamingReasoningViewState extends State<StreamingReasoningView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduceMotion = isMotionReduced(context);
     final tickerEnabled = TickerMode.valuesOf(context).enabled;
     final changed = reduceMotion != _reduceMotion;
     _reduceMotion = reduceMotion;

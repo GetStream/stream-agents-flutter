@@ -159,6 +159,7 @@
   showing the router's own text.
 - `VoiceController.failure` keeps the `type` and `docUrl` of a failure the agent reports.
 - Screen readers find each of the call's buttons once, rather than twice.
+- Reduced animations also apply with iOS's Reduce Motion on, not only Android's "Remove animations".
 
 ## 0.9.0
 

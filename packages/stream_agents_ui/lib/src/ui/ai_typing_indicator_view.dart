@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:stream_core_flutter/core.dart' show StreamThemeExtension;
 import 'ai_translations.dart';
+import 'reduce_motion.dart';
 
 /// Live-region status indicator shown while the agent is thinking or running skills.
 class AITypingIndicatorView extends StatefulWidget {
@@ -31,7 +32,7 @@ class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduceMotion = isMotionReduced(context);
     if (reduceMotion) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
@@ -48,7 +49,7 @@ class _AITypingIndicatorViewState extends State<AITypingIndicatorView>
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduceMotion = isMotionReduced(context);
     final text = widget.text ?? AITranslations.of(context).thinking;
 
     return Semantics(

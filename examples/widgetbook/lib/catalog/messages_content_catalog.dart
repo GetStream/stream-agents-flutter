@@ -38,6 +38,17 @@ WidgetbookComponent _buildUserMessageComponent() => WidgetbookComponent(
         return WidgetbookSurface(child: UserMessageItem(text: text));
       },
     ),
+    for (final count in [1, 2, 5])
+      WidgetbookUseCase(
+        name: count == 1 ? 'One Photo' : '$count Photos',
+        builder: (context) => WidgetbookSurface(
+          child: UserMessageItem(
+            text: 'What do you think of this place?',
+            attachments: previewPhotos.take(count).toList(),
+            onAttachmentTap: (a) => showPreviewAction(context, 'Tapped ${a.name ?? a.kind}'),
+          ),
+        ),
+      ),
     WidgetbookUseCase(
       name: 'Text + Media Attachments',
       builder: (context) => WidgetbookSurface(

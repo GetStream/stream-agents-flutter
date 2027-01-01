@@ -103,6 +103,61 @@ const List<AISource> previewSources = [
   ),
 ];
 
+/// Five drawn photos, the first in portrait and the next in landscape by turns.
+final List<MessageAttachment> previewPhotos = [
+  for (final (index, bytes) in _previewPhotoPngs.indexed)
+    MessageAttachment.image(
+      bytes: base64Decode(bytes),
+      name: 'photo-${index + 1}.png',
+      mimeType: 'image/png',
+    ),
+];
+
+const _previewPhotoPngs = [
+  'iVBORw0KGgoAAAANSUhEUgAAASwAAAGQAgMAAABpG7XoAAAACVBMVEWcyfUva0//4IrKiQVjAAABn0lEQVR42u3YQW6DMB'
+      'BGYYyEVGXPJXoKjsAic58ehWXkUyZRVWTcBjDzS3XLewf4xAxJG7tpiIiIiIiIiIiIiIj+fZcY401DtfHZJLHiZx+iCaNo'
+      'yhhlD9bOln9j77MVdSP6h2wTaxK9RcWbTNblXlhKORfWLqxJti7vwhbrci5MaS0p1/LbzJoqsS6ZdavEyl6j60XWauWU5w'
+      'NWqdV+syYsLCys01ln+Ht/iv/btf5mqvU3pvJ3dLVnBeV5SHlOU54fpeda5XlbeQ+gvJ+Q3pso73OU90zS+y/lvZz0vlB5'
+      'j/norSEiIiIiIiIiIiIiIiIioj9Ub0keqLO8q0w6qgV71ejaU14ZZesNivmK5+xsu6tgVWVL20ntwXZT21i3n9raWQm1gZ'
+      'VRq1iw0sajn/aSb0B/wDLNslZWFuxYo2ZZr1bWH7ZMs6wfVxbM06iaMJ+y81GLKc3boJownTL4qXn9pmiQLD5ZfzBNo2bx'
+      'X+tXPdbzwWSP9Xgww8LCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwvod6w5cJUNQ0yUPXwAAAABJRU5ErkJggg'
+      '==',
+  'iVBORw0KGgoAAAANSUhEUgAAAZAAAAEsAgMAAACQ2Q1RAAAACVBMVEX3t5tbOl7/8cm3hQRsAAAB9klEQVR42u2ay43CQB'
+      'BEsSVfuJPERuEQfKDzIRQfEVEuKy3CP8CfrtKu9V4CT1M1jMz0HA4AAAAAAAAA/5zydqc1ONSW2y8XoePrIbnJw9IG9lyI'
+      'cCkdh6yVY1dyNaSlyqvsOUTVH/uSqyEtUV4Dh2R/lUNJq69EU8qwEkkpI4eglHIsafWVKEqxSMa9C5qfcOQ375CUU5JW33'
+      't+8xbJ1OZK314WyaQje3vtRlJOS1ok83+L2b9GJAmnSvK5ggQJEiRIkCDha+VvS/iq5z+jULKfy4L9XOBY7rv2cz3ouU3d'
+      'z+Wz5a7eMnXwzE8skyDLTMsynfPMGS0TU8vs1zLF9szjLS8LPG8kLK89LO9WPC9wPG+JLK+ifrgcAAAAAAAAAAAAAMBIET'
+      '0auUHhOcUrDIo0TRUfOG93xAxq8TISFnOKuWij2hhZEYtohHVsKmaxY4VlhWOxZZVjoWWlY5FltWOBZYNjtqWITTQGxzxL'
+      'bKZOPBPXn5YZjk+WKsXxfosVkUQjLf1z+ac8SYgLeV9LpFLLw3oVWJXsmAqsiHQaeVhTgVUCxyiwkFDLwxoGVogcve5DRq'
+      '1tfdB9EUIacevd7qULeSwlxNTa1p/dR+iXUuklZ8NC7hsMCRIkSJAgQYIECRIkSJAgQYIECRIkSJAgQYIECZL1fAME9Wdo'
+      'B+KSRgAAAABJRU5ErkJggg==',
+  'iVBORw0KGgoAAAANSUhEUgAAASwAAAGQAgMAAABpG7XoAAAACVBMVEUeKkoOFSbo7PcOHPetAAABn0lEQVR42u3YQW6DMB'
+      'BGYYyEVGXPJXoKjsAic58ehWXkUyZRVWTcBjDzS3XLewf4xAxJG7tpiIiIiIiIiIiIiIj+fZcY401DtfHZJLHiZx+iCaNo'
+      'yhhlD9bOln9j77MVdSP6h2wTaxK9RcWbTNblXlhKORfWLqxJti7vwhbrci5MaS0p1/LbzJoqsS6ZdavEyl6j60XWauWU5w'
+      'NWqdV+syYsLCys01ln+Ht/iv/btf5mqvU3pvJ3dLVnBeV5SHlOU54fpeda5XlbeQ+gvJ+Q3pso73OU90zS+y/lvZz0vlB5'
+      'j/norSEiIiIiIiIiIiIiIiIioj9Ub0keqLO8q0w6qgV71ejaU14ZZesNivmK5+xsu6tgVWVL20ntwXZT21i3n9raWQm1gZ'
+      'VRq1iw0sajn/aSb0B/wDLNslZWFuxYo2ZZr1bWH7ZMs6wfVxbM06iaMJ+y81GLKc3boJownTL4qXn9pmiQLD5ZfzBNo2bx'
+      'X+tXPdbzwWSP9Xgww8LCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwvod6w5cJUNQ0yUPXwAAAABJRU5ErkJggg'
+      '==',
+  'iVBORw0KGgoAAAANSUhEUgAAAZAAAAEsAgMAAACQ2Q1RAAAACVBMVEW/49A/fYz////hfXncAAAB9klEQVR42u2ay43CQB'
+      'BEsSVfuJPERuEQfKDzIRQfEVEuKy3CP8CfrtKu9V4CT1M1jMz0HA4AAAAAAAAA/5zydqc1ONSW2y8XoePrIbnJw9IG9lyI'
+      'cCkdh6yVY1dyNaSlyqvsOUTVH/uSqyEtUV4Dh2R/lUNJq69EU8qwEkkpI4eglHIsafWVKEqxSMa9C5qfcOQ375CUU5JW33'
+      't+8xbJ1OZK314WyaQje3vtRlJOS1ok83+L2b9GJAmnSvK5ggQJEiRIkCDha+VvS/iq5z+jULKfy4L9XOBY7rv2cz3ouU3d'
+      'z+Wz5a7eMnXwzE8skyDLTMsynfPMGS0TU8vs1zLF9szjLS8LPG8kLK89LO9WPC9wPG+JLK+ifrgcAAAAAAAAAAAAAMBIET'
+      '0auUHhOcUrDIo0TRUfOG93xAxq8TISFnOKuWij2hhZEYtohHVsKmaxY4VlhWOxZZVjoWWlY5FltWOBZYNjtqWITTQGxzxL'
+      'bKZOPBPXn5YZjk+WKsXxfosVkUQjLf1z+ac8SYgLeV9LpFLLw3oVWJXsmAqsiHQaeVhTgVUCxyiwkFDLwxoGVogcve5DRq'
+      '1tfdB9EUIacevd7qULeSwlxNTa1p/dR+iXUuklZ8NC7hsMCRIkSJAgQYIECRIkSJAgQYIECRIkSJAgQYIECZL1fAME9Wdo'
+      'B+KSRgAAAABJRU5ErkJggg==',
+  'iVBORw0KGgoAAAANSUhEUgAAASwAAAGQAgMAAABpG7XoAAAACVBMVEXy1+6KT33/n256ss6TAAABn0lEQVR42u3YQW6DMB'
+      'BGYYyEVGXPJXoKjsAic58ehWXkUyZRVWTcBjDzS3XLewf4xAxJG7tpiIiIiIiIiIiIiIj+fZcY401DtfHZJLHiZx+iCaNo'
+      'yhhlD9bOln9j77MVdSP6h2wTaxK9RcWbTNblXlhKORfWLqxJti7vwhbrci5MaS0p1/LbzJoqsS6ZdavEyl6j60XWauWU5w'
+      'NWqdV+syYsLCys01ln+Ht/iv/btf5mqvU3pvJ3dLVnBeV5SHlOU54fpeda5XlbeQ+gvJ+Q3pso73OU90zS+y/lvZz0vlB5'
+      'j/norSEiIiIiIiIiIiIiIiIioj9Ub0keqLO8q0w6qgV71ejaU14ZZesNivmK5+xsu6tgVWVL20ntwXZT21i3n9raWQm1gZ'
+      'VRq1iw0sajn/aSb0B/wDLNslZWFuxYo2ZZr1bWH7ZMs6wfVxbM06iaMJ+y81GLKc3boJownTL4qXn9pmiQLD5ZfzBNo2bx'
+      'X+tXPdbzwWSP9Xgww8LCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwvod6w5cJUNQ0yUPXwAAAABJRU5ErkJggg'
+      '==',
+];
+
 final List<MessageAttachment> previewAttachments = [
   MessageAttachment.image(
     bytes: previewSamplePngBytes,

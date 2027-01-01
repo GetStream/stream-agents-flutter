@@ -1068,6 +1068,31 @@ void main() {
       }
     });
 
+    for (final (name, setting) in [
+      ('animations removed', const FakeAccessibilityFeatures(disableAnimations: true)),
+      ('Reduce Motion on', const FakeAccessibilityFeatures(reduceMotion: true)),
+    ]) {
+      testWidgets('the line about the chat goes at once with $name', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue = setting;
+        addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        final voice = VoiceController.preview(isJoined: true, hasWaitingInChat: true);
+        addTearDown(voice.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VoiceView(voice: voice, onOpenChat: () {}),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text(_waitingInChat));
+        await tester.pump();
+
+        expect(find.text(_waitingInChat), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
+
     testWidgets('something waiting shows as what the app passes: the UI itself, or a way to the '
         'chat', (tester) async {
       final host = AIUIHost(renderers: [_CardRenderer()], send: (_) async {});

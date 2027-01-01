@@ -30,18 +30,14 @@ void main() {
     VoiceController voice, {
     bool isVisible = true,
     VoidCallback? onOpenCall,
-    bool disableAnimations = false,
   }) => tester.pumpWidget(
     MaterialApp(
-      home: MediaQuery(
-        data: MediaQueryData(disableAnimations: disableAnimations),
-        child: Scaffold(
-          body: Column(
-            children: [
-              VoiceCallBar(voice: voice, isVisible: isVisible, onOpenCall: onOpenCall ?? () {}),
-              const Text('The chat'),
-            ],
-          ),
+      home: Scaffold(
+        body: Column(
+          children: [
+            VoiceCallBar(voice: voice, isVisible: isVisible, onOpenCall: onOpenCall ?? () {}),
+            const Text('The chat'),
+          ],
         ),
       ),
     ),
@@ -109,15 +105,22 @@ void main() {
     expect(chatTop(tester), 0);
   });
 
-  testWidgets('the bar closes at once with reduced motion', (tester) async {
-    final voice = call(lasted: Duration.zero);
-    await show(tester, voice, disableAnimations: true);
+  for (final (name, setting) in [
+    ('animations removed', const FakeAccessibilityFeatures(disableAnimations: true)),
+    ('Reduce Motion on', const FakeAccessibilityFeatures(reduceMotion: true)),
+  ]) {
+    testWidgets('the bar closes at once with $name', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = setting;
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final voice = call(lasted: Duration.zero);
+      await show(tester, voice);
 
-    await tester.tap(find.byTooltip('Hang up'));
-    await tester.pump();
+      await tester.tap(find.byTooltip('Hang up'));
+      await tester.pump();
 
-    expect(find.text('In voice call'), findsNothing);
-  });
+      expect(find.text('In voice call'), findsNothing);
+    });
+  }
 
   testWidgets("hanging up from the bar declines a tool's pending question first", (tester) async {
     final voice = call(

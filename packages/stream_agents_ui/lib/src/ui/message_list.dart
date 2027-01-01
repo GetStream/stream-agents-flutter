@@ -25,6 +25,7 @@ import 'assistant_message_item.dart';
 import 'code_block_view.dart';
 import 'conversation_theme.dart';
 import 'generative_ui/ai_ui_host.dart';
+import 'reduce_motion.dart';
 import 'session_empty_state.dart';
 import 'tool_calls_panel.dart';
 import 'user_message_item.dart';
@@ -369,7 +370,7 @@ class _MessageListState extends State<MessageList> {
 
   void _scrollToEnd() {
     if (!_scrollController.hasClients) return;
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduceMotion = isMotionReduced(context);
     if (reduceMotion || !_isEndKnown) {
       _jumpToEnd(1);
     } else {
@@ -712,7 +713,7 @@ class _MessageListState extends State<MessageList> {
         if (wasEmpty) {
           _jumpToEnd();
         } else if (isNewUserPrompt) {
-          final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+          final reduceMotion = isMotionReduced(context);
           _scrollTurnToTop(newestId, animate: !reduceMotion);
         }
       }

@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:stream_agents_ui/internal.dart' show isMotionReduced;
 import 'package:stream_agents_ui/stream_agents_ui.dart' show StreamThemeExtension;
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 
@@ -91,7 +92,7 @@ class VoiceIndicator extends StatelessWidget {
             ?.trim() ??
         '';
 
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduceMotion = isMotionReduced(context);
     final resolvedColors =
         colors ??
         VoiceVisualizationTheme.paletteOf(context, listening: state == VoiceAgentState.listening);
