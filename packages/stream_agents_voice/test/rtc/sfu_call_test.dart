@@ -7,14 +7,13 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stream_agents_core/internal.dart';
-import 'package:stream_agents_voice/src/rtc/call/call_service.dart';
 import 'package:stream_agents_voice/src/rtc/call/proto/event/events.pb.dart';
 import 'package:stream_agents_voice/src/rtc/call/proto/models/models.pb.dart' as models;
 import 'package:stream_agents_voice/src/rtc/call/sdp.dart';
 import 'package:stream_agents_voice/src/rtc/call/sfu_call.dart';
 import 'package:stream_agents_voice/src/rtc/call/sfu_session.dart';
-import 'package:stream_agents_voice/src/rtc/call/voice_calls.dart' show BackendCallHost;
 import 'package:stream_agents_voice/stream_agents_voice.dart';
+import 'package:stream_agents_voice_internal/engine.dart' show BackendCallHost, CallService;
 
 import 'package:stream_webrtc_interface/stream_webrtc_interface.dart'
     show
@@ -24,8 +23,8 @@ import 'package:stream_webrtc_interface/stream_webrtc_interface.dart'
         RTCSignalingState,
         RTCTrackEvent;
 
-import '../support/fake_call_server.dart';
-import '../support/fake_router.dart' show waitUntil;
+import '../../../stream_agents_voice_internal/test/support/fake_router.dart' show waitUntil;
+import '../support/fake_sfu_server.dart';
 import '../support/fake_webrtc.dart';
 
 /// What the device says of its network, said by the test.
@@ -51,7 +50,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
 
-  late FakeCallServer server;
+  late FakeSfuServer server;
   late FakeWebRtcEngine webRtc;
   late StreamAgents agents;
   late SfuCall call;
@@ -61,7 +60,7 @@ void main() {
   setUp(() async {
     SfuCall.rejoinStabilityWindow = Duration.zero;
     SfuSession.migrationCompleteTimeout = const Duration(milliseconds: 100);
-    server = await FakeCallServer.start();
+    server = await FakeSfuServer.start();
     webRtc = FakeWebRtcEngine();
     device = _Device();
     deviceSignals = () => device;

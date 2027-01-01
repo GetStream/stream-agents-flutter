@@ -17,16 +17,17 @@ Inside each package, internal areas are strictly separated under `lib/src/<area>
 | `stream_agents_a2ui` | The A2UI 1.0 renderer (`A2UIRenderer`, `A2UICatalog`, `A2UITheme`): a copy of Stream Chat's Flutter A2UI package, drawn with Stream's design system (`stream_core_flutter`); `core` alone uses `a2ui_core`. See its [DEVELOPMENT.md](packages/stream_agents_a2ui/DEVELOPMENT.md) |
 | `stream_agents_openui` | The OpenUI Lang 1.0 renderer (`OpenUIRenderer`, `OpenUILibrary`, `OpenUITheme`): a copy of Stream Chat's Flutter OpenUI package, drawn with Stream's design system (`stream_core_flutter`, `stream_core`); `chart` alone uses `fl_chart` and imports nothing else from the package. See its [DEVELOPMENT.md](packages/stream_agents_openui/DEVELOPMENT.md) |
 | `stream_agents_a2ui_conformance`, `stream_agents_openui_conformance` | Unpublished: the upstream conformance suites, run against the renderers |
-| `stream_agents_voice` / `rtc` | Call lifecycle (`VoiceSession`), the audio-only client that joins the call (`call/`: `VoiceCallJoining` is what a call implements, `VoiceCallBuilder` is what makes one, and `VoiceCallSession` is what an app sees of it), the camera beside it (`CallCamera`), Android's background service (`CallService`), smoothed speaker detection, `VoiceAgentState`, `VoicePresence`, and paced `VoiceCaptionTracker` |
-| `stream_agents_voice` / `state` | Unified voice state holder (`VoiceController`) and `session.voice` (`AgentSessionVoice`) handoff |
-| `stream_agents_voice` / `ui` | Drop-in voice screen (`VoiceView`), GLSL visualizers (`VoiceGlow`, `VoiceWave`), headless builder (`VoiceBuilder`), voice theming (`VoiceTheme`), and building blocks (`VoiceIndicator`, `VoiceControls`, `VoiceCameraPreview`, `VoiceCaptions`, `VoiceToolApprovalCard`), and `VoiceTranslations` |
-| `stream_piccolo_flutter` | Unpublished for now: the Flutter plugin over the native PiccoloRTC libraries on iOS and Android (`PiccoloCall`, `PiccoloCallConfig`, `call.audio`). `tool/check_boundaries.dart` has no rules for it. See its [README](packages/stream_piccolo_flutter/README.md) |
+| `stream_agents_voice_internal` / `rtc` | Unpublished for now, and not for apps to depend on: what the voice packages share. Call lifecycle (`VoiceSession`), what a call engine, a package that carries a call's audio, is written against (`call/`: `VoiceCallJoining` is what a call implements, `VoiceCallBuilder` is where an engine registers what makes one, and `VoiceCallSession` is what an app sees of it), the coordinator's client (`CallCoordinator`), the camera beside the call (`CallCamera`), Android's background service (`CallService`), smoothed speaker detection, `VoiceAgentState`, `VoicePresence`, and paced `VoiceCaptionTracker`. `engine.dart` is the library for engines |
+| `stream_agents_voice_internal` / `state` | Unified voice state holder (`VoiceController`) and `session.voice` (`AgentSessionVoice`) handoff |
+| `stream_agents_voice_internal` / `ui` | Drop-in voice screen (`VoiceView`), GLSL visualizers (`VoiceGlow`, `VoiceWave`), headless builder (`VoiceBuilder`), voice theming (`VoiceTheme`), and building blocks (`VoiceIndicator`, `VoiceControls`, `VoiceCameraPreview`, `VoiceCaptions`, `VoiceToolApprovalCard`), and `VoiceTranslations` |
+| `stream_agents_voice` / `rtc` | What an app adds for voice, and the call engine for audio-only WebRTC: it exports `stream_agents_voice_internal`'s public library and carries the calls (`call/`: `SfuCall`, made by `makeSfuCall`). It has no native code, and registers its calls when the app starts (`StreamAgentsVoiceWebRtc`) |
+| `stream_piccolo_flutter` | Unpublished for now: the Flutter plugin over the native PiccoloRTC libraries on iOS and Android (`PiccoloCall`, `PiccoloCallConfig`, `call.audio`). `tool/check_boundaries.dart` checks only that it does not reach `stream_agents_voice_internal`. See its [README](packages/stream_piccolo_flutter/README.md) |
 
 ## Translations
 
 Every text a view draws or reads out that the agent didn't write comes from `AITranslations`
-(`stream_agents_ui`) or `VoiceTranslations` (`stream_agents_voice`), never a literal. Each is an
-abstract class with an English `Default…`, a `…Scope` (an `InheritedTheme`) and a `…Delegate`
+(`stream_agents_ui`) or `VoiceTranslations` (`stream_agents_voice_internal`), never a literal. Each
+is an abstract class with an English `Default…`, a `…Scope` (an `InheritedTheme`) and a `…Delegate`
 keyed by `Locale.toString()`, as the generative UI renderers' `OpenUITranslations` and
 `A2UITranslations` are. A text with a value is a method (`thoughtFor(Duration)`,
 `workingOn(List<String>)`) so each language orders it. A text Flutter has itself, such as Close,
@@ -63,9 +64,9 @@ melos run test:all
 (cd packages/stream_agents_a2ui_conformance && flutter test --tags conformance)
 (cd packages/stream_agents_openui_conformance && flutter test --tags conformance)
 
-# The Android code of stream_agents_voice, which CI does not test: build an example first, for its
-# Gradle wrapper
-(cd examples/flutter_demo/android && ./gradlew :stream_agents_voice:testDebugUnitTest)
+# The Android code of stream_agents_voice_internal, which CI does not test: build an example first,
+# for its Gradle wrapper
+(cd examples/flutter_demo/android && ./gradlew :stream_agents_voice_internal:testDebugUnitTest)
 
 # The apps under examples/ are outside the workspace: resolve, analyze and test them
 melos run analyze:examples
@@ -78,8 +79,8 @@ melos run test:examples
 
 The five published packages (`stream_agents_core`, `stream_agents_ui`, `stream_agents_a2ui`,
 `stream_agents_openui` and `stream_agents_voice`) release together, at one version. The two
-conformance packages are tests only and never published, and `stream_piccolo_flutter` is not
-released yet.
+conformance packages are tests only and never published, and `stream_piccolo_flutter` and
+`stream_agents_voice_internal` are not released yet.
 
 1. Open a pull request titled `chore(repo): release vX.Y.Z` that raises `version` in all five
    `pubspec.yaml` files, raises every `^` constraint on the packages to `^X.Y.Z` (in the root

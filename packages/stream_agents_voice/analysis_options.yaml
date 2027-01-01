@@ -6,5 +6,3 @@ analyzer:
     # stops matching once that file is included from here.
     - lib/**/*.*.dart
     - build/**
-    - android/**
-    - ios/**

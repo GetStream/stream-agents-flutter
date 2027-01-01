@@ -17,6 +17,10 @@ runs:
       shell: bash
       run: cd packages/stream_agents_ui/lib && dart analyze --no-fatal-warnings . && cd .. && flutter test
 
+    - name: 🔍 Analyze stream_agents_voice_internal
+      shell: bash
+      run: cd packages/stream_agents_voice_internal/lib && dart analyze --no-fatal-warnings . && cd .. && flutter test
+
     - name: 🔍 Analyze stream_agents_voice
       shell: bash
       run: cd packages/stream_agents_voice/lib && dart analyze --no-fatal-warnings . && cd .. && flutter test

@@ -30,6 +30,9 @@ dependency_overrides:
     path: ../../packages/stream_agents_ui
   stream_agents_core:
     path: ../../packages/stream_agents_core
+  # What stream_agents_voice is built on, which is not released yet.
+  stream_agents_voice_internal:
+    path: ../../packages/stream_agents_voice_internal
   # Not on pub.dev yet.
   stream_dart_webrtc:
     git:

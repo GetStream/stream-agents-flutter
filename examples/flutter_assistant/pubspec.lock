@@ -1288,6 +1288,13 @@ packages:
       relative: true
     source: path
     version: "0.9.0"
+  stream_agents_voice_internal:
+    dependency: "direct overridden"
+    description:
+      path: "../../packages/stream_agents_voice_internal"
+      relative: true
+    source: path
+    version: "0.0.0"
   stream_channel:
     dependency: transitive
     description:

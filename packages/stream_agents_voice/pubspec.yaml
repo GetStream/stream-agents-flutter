@@ -17,12 +17,17 @@ dependencies:
   fixnum: ^1.1.1
   flutter:
     sdk: flutter
+  # What Flutter's plugin registration in a browser, which registers this package's calls, imports.
+  flutter_web_plugins:
+    sdk: flutter
   http: ^1.6.0
   meta: ^1.16.0
   # The messages of the call's media server.
   protobuf: ^6.0.0
   stream_agents_core: ^0.9.0
-  stream_agents_ui: ^0.9.0
+  # The voice session, controller and views, the camera and Android's microphone service. Not
+  # released yet, so it comes from the workspace.
+  stream_agents_voice_internal: any
   # WebRTC in the browser, which needs no plugin.
   stream_dart_webrtc:
     git:
@@ -36,29 +41,37 @@ dependencies:
       url: https://github.com/GetStream/stream-video-flutter.git
       ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
       path: webrtc/stream_webrtc_interface
-  # The annotations the voice themes' copyWith, merge and lerp are generated from.
-  theme_extensions_builder_annotation: ^7.1.0
   web_socket: ^1.0.1
 
 dev_dependencies:
-  build_runner: ^2.15.0
+  # For the fake router shared with stream_agents_voice_internal's tests.
   crypto: ^3.0.6
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
   # 1.31 is the one that resolves beside Flutter 3.44's flutter_test, which pins test_api.
   test: ^1.31.0
-  theme_extensions_builder: ^7.3.0
 
 flutter:
-  uses-material-design: true
+  # No native code: Flutter calls the class when an app with this package starts, which registers
+  # WebRTC as what voice calls are made over.
   plugin:
     platforms:
       android:
-        package: io.getstream.agents.voice
-        pluginClass: StreamAgentsVoicePlugin
+        dartPluginClass: StreamAgentsVoiceWebRtc
+        dartFileName: src/rtc/call/stream_agents_voice_webrtc.dart
       ios:
-        pluginClass: StreamAgentsVoicePlugin
-  shaders:
-    - shaders/voice_glow.frag
-    - shaders/voice_wave.frag
+        dartPluginClass: StreamAgentsVoiceWebRtc
+        dartFileName: src/rtc/call/stream_agents_voice_webrtc.dart
+      linux:
+        dartPluginClass: StreamAgentsVoiceWebRtc
+        dartFileName: src/rtc/call/stream_agents_voice_webrtc.dart
+      macos:
+        dartPluginClass: StreamAgentsVoiceWebRtc
+        dartFileName: src/rtc/call/stream_agents_voice_webrtc.dart
+      windows:
+        dartPluginClass: StreamAgentsVoiceWebRtc
+        dartFileName: src/rtc/call/stream_agents_voice_webrtc.dart
+      web:
+        pluginClass: StreamAgentsVoiceWebRtc
+        fileName: src/rtc/call/stream_agents_voice_webrtc.dart

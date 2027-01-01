@@ -175,6 +175,8 @@
   readers read an idle visualizer as "Ready" rather than "Idle".
 - `VoiceController.leave()` doesn't stop voice when the agent already left the call.
 - Moving a chat onto its call starts voice only when the agent is not on the call already.
+- The voice session, controller, views and camera are in the new `stream_agents_voice_internal`,
+  which this package exports. An app's imports and code stay as they are.
 
 🐞 Fixed
 
