@@ -17,3 +17,4 @@ export 'voice_translations.dart';
 export 'voice_view.dart';
 export 'voice_visualization_theme.dart';
 export 'voice_visualizations.dart';
+export 'voice_waiting_caption.dart' show VoiceWaitingCaption, VoiceWaitingCaptionProps;

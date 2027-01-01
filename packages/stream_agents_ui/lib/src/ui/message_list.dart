@@ -28,6 +28,8 @@ import 'generative_ui/ai_ui_host.dart';
 import 'session_empty_state.dart';
 import 'tool_calls_panel.dart';
 import 'user_message_item.dart';
+import 'voice_call_rows.dart';
+import 'voice_call_status_view.dart';
 
 /// What a [MessageList] offers the person to do with its replies, besides copying and sharing
 /// them.
@@ -70,6 +72,7 @@ class MessageList extends StatefulWidget {
     this.userMessageBuilder,
     this.assistantMessageBuilder,
     this.replyActionsBuilder,
+    this.voiceCallStatusBuilder,
     this.onShare,
     this.onAttachmentTap,
     this.onTapLink,
@@ -115,6 +118,10 @@ class MessageList extends StatefulWidget {
 
   /// Optional custom builder replacing the default `AIReplyActionsView`.
   final Widget Function(BuildContext context, ReplyActionsOptions options)? replyActionsBuilder;
+
+  /// Builds the line of a finished voice call ([AgentSessionController.voiceCalls]), in place of
+  /// the default [VoiceCallStatusView].
+  final VoiceCallStatusBuilder? voiceCallStatusBuilder;
 
   /// Optional share callback invoked when the user taps Share on an assistant reply.
   final ValueChanged<AIMessage>? onShare;
@@ -179,7 +186,16 @@ class _MessageListState extends State<MessageList> {
   /// Cached built widgets for completed turns and unchanged messages so streaming tokens only
   /// rebuild the actively generating message.
   final _turnCache =
-      <String, ({AIMessage? user, List<AIMessage> replies, double gapBelow, Widget widget})>{};
+      <
+        String,
+        ({
+          AIMessage? user,
+          List<AIMessage> replies,
+          List<VoiceCallRecord> calls,
+          double gapBelow,
+          Widget widget,
+        })
+      >{};
   final _messageCache =
       <
         String,
@@ -191,6 +207,7 @@ class _MessageListState extends State<MessageList> {
   var _scrollGeneration = 0;
   // A count, since a sent question's scroll and its echo's can overlap.
   var _turnScrolls = 0;
+  var _callCount = 0;
   ({double bottom, double height})? _lastRoom;
 
   Listenable _buildTranscriptListenable(AgentSessionController ctrl) => Listenable.merge([
@@ -199,6 +216,7 @@ class _MessageListState extends State<MessageList> {
     ctrl.status,
     ctrl.connection,
     ctrl.isLoadingOlderMessages,
+    ctrl.voiceCalls,
   ]);
 
   @override
@@ -228,6 +246,7 @@ class _MessageListState extends State<MessageList> {
       _transcriptListenable.removeListener(_onTranscriptChanged);
       _transcriptListenable = _buildTranscriptListenable(widget.controller);
       _transcriptListenable.addListener(_onTranscriptChanged);
+      _callCount = 0;
       _anchorTurnId = null;
       _lastTurnId = null;
       _turnKeys.clear();
@@ -257,13 +276,14 @@ class _MessageListState extends State<MessageList> {
   void _stayAtEnd({required double bottom, required double height}) {
     final room = (bottom: bottom, height: height);
     if (room == _lastRoom) return;
-    final atEnd =
-        _scrollController.hasClients &&
-        _scrollController.position.maxScrollExtent - _scrollController.position.pixels <= 1;
     // Not while a new question scrolls to the top, whose animation the jump would cut short.
-    if (_lastRoom != null && atEnd && _turnScrolls == 0) _jumpToEnd(1);
+    if (_lastRoom != null && _isAtEnd && _turnScrolls == 0) _jumpToEnd(1);
     _lastRoom = room;
   }
+
+  bool get _isAtEnd =>
+      _scrollController.hasClients &&
+      _scrollController.position.maxScrollExtent - _scrollController.position.pixels <= 1;
 
   bool _configChanged(MessageList oldWidget) =>
       oldWidget.ui != widget.ui ||
@@ -275,6 +295,7 @@ class _MessageListState extends State<MessageList> {
       oldWidget.userMessageBuilder != widget.userMessageBuilder ||
       oldWidget.assistantMessageBuilder != widget.assistantMessageBuilder ||
       oldWidget.replyActionsBuilder != widget.replyActionsBuilder ||
+      oldWidget.voiceCallStatusBuilder != widget.voiceCallStatusBuilder ||
       oldWidget.onShare != widget.onShare ||
       oldWidget.onAttachmentTap != widget.onAttachmentTap ||
       oldWidget.onTapLink != widget.onTapLink ||
@@ -561,9 +582,20 @@ class _MessageListState extends State<MessageList> {
     required Widget? footer,
     double gapBelow = _turnGap,
     bool isAnswering = false,
+    Map<String?, List<VoiceCallRecord>> calls = const {},
+    List<VoiceCallRecord>? callsBefore,
   }) {
     final ctrl = widget.controller;
     final key = _turnKeys.putIfAbsent(turn.id, GlobalKey.new);
+    final turnCalls = [...?callsBefore, for (final id in turn.messageIds) ...?calls[id]];
+    List<Widget> callLines(List<VoiceCallRecord>? calls) => [
+      for (final call in calls ?? const <VoiceCallRecord>[])
+        KeyedSubtree(
+          key: ValueKey(call.id),
+          child:
+              widget.voiceCallStatusBuilder?.call(context, call) ?? VoiceCallStatusView(call: call),
+        ),
+    ];
 
     // The turn keeps one shape whether it is the latest or not, so its element, and the state of
     // what it shows (a reply's UI, say), moves with its key when a newer turn arrives.
@@ -586,11 +618,16 @@ class _MessageListState extends State<MessageList> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: _partGap,
                 children: [
-                  if (turn.user case final userMsg?)
+                  ...callLines(callsBefore),
+                  if (turn.user case final userMsg?) ...[
                     _cachedUserMessage(context, userMsg, isPending: turn.isPending),
-                  for (final reply in turn.replies)
+                    ...callLines(calls[userMsg.id]),
+                  ],
+                  for (final reply in turn.replies) ...[
                     if (replyShows(reply, widget.ui))
                       replyView?.call(reply) ?? _cachedAssistantMessage(context, reply, ctrl),
+                    ...callLines(calls[reply.id]),
+                  ],
                   ?thinking,
                 ],
               ),
@@ -606,7 +643,8 @@ class _MessageListState extends State<MessageList> {
       if (cached != null &&
           cached.user == turn.user &&
           cached.gapBelow == gapBelow &&
-          listEquals(cached.replies, turn.replies)) {
+          listEquals(cached.replies, turn.replies) &&
+          listEquals(cached.calls, turnCalls)) {
         return cached.widget;
       }
 
@@ -614,6 +652,7 @@ class _MessageListState extends State<MessageList> {
       _turnCache[turn.id] = (
         user: turn.user,
         replies: List<AIMessage>.of(turn.replies),
+        calls: turnCalls,
         gapBelow: gapBelow,
         widget: built,
       );
@@ -692,37 +731,57 @@ class _MessageListState extends State<MessageList> {
     if (turns.isEmpty) {
       return ShowToolCalls(
         showToolCalls: widget.showToolCalls,
-        child: Builder(
-          builder: (context) => Padding(
-            padding: _effectivePadding(context),
-            // The inset is taken as padding, so what's inside doesn't take it again.
-            child: MediaQuery.removePadding(
-              context: context,
-              removeBottom: true,
-              child: Column(
-                children: [
-                  // Centered in the room left, and scrollable once it outgrows it, as when the
-                  // composer grows taller than the room the empty state was laid out for.
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                          child: Center(
-                            child: widget.emptyContent ?? const DefaultSessionEmptyState(),
+        child: UnderEmptyVoiceCalls(
+          calls: ctrl.voiceCalls.value,
+          builder: widget.voiceCallStatusBuilder,
+          padding: widget.padding,
+          child: Builder(
+            builder: (context) => Padding(
+              padding: _effectivePadding(context),
+              // The inset is taken as padding, so what's inside doesn't take it again.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: Column(
+                  children: [
+                    // Centered in the room left, and scrollable once it outgrows it, as when the
+                    // composer grows taller than the room the empty state was laid out for.
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                            child: Center(
+                              child: widget.emptyContent ?? const DefaultSessionEmptyState(),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  ?widget.footer,
-                ],
+                    ?widget.footer,
+                  ],
+                ),
               ),
             ),
           ),
         ),
       );
     }
+
+    final shownIds = {for (final turn in turns) ...turn.messageIds};
+    final calls = voiceCallsByMessage(
+      [...messages, if (turns.last.isPending) turns.last.user!],
+      ctrl.voiceCalls.value,
+      isShown: (message) => shownIds.contains(message.id),
+    );
+    // A line that comes in at the end of a list that is there stays in view.
+    if (ctrl.voiceCalls.value.length > _callCount && _isAtEnd && _turnScrolls == 0) {
+      _jumpToEnd(1);
+    }
+    _callCount = ctrl.voiceCalls.value.length;
+    // A call's line has less room under it than a turn.
+    double gapBelow(_TurnGroup turn) =>
+        calls.containsKey(turn.messageIds.last) ? _partGap : _turnGap;
 
     final latestTurn = turns.last;
     final latestHasVisibleAssistant = latestTurn.replies.any((r) => replyShows(r, widget.ui));
@@ -770,8 +829,10 @@ class _MessageListState extends State<MessageList> {
                           footer: null,
                           // The turn below keeps the top padding it had before older ones loaded.
                           gapBelow: reverseIndex == 0
-                              ? math.max(0, _turnGap - padding.top)
-                              : _turnGap,
+                              ? math.max(0, gapBelow(turn) - padding.top)
+                              : gapBelow(turn),
+                          calls: calls,
+                          callsBefore: identical(turn, turns.first) ? calls[null] : null,
                         );
                       },
                     ),
@@ -813,6 +874,9 @@ class _MessageListState extends State<MessageList> {
                         showThinkingIndicator: showThinking,
                         isAnswering: status.isBusy,
                         footer: isLatest ? widget.footer : null,
+                        gapBelow: gapBelow(turn),
+                        calls: calls,
+                        callsBefore: identical(turn, turns.first) ? calls[null] : null,
                       );
                     },
                   ),
@@ -872,6 +936,8 @@ final class _TurnGroup {
   final AIMessage? user;
   final List<AIMessage> replies;
   final bool isPending;
+
+  Iterable<String> get messageIds => [?user?.id, for (final reply in replies) reply.id];
 }
 
 // Leaves [gap] above its child while the child has a height.

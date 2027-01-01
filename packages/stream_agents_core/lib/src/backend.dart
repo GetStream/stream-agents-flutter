@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
+import 'package:stream_core/stream_core.dart';
 
 import 'agent_event.dart';
 import 'convert.dart';
@@ -12,6 +13,8 @@ import 'guests.dart';
 import 'models.dart';
 import 'version.dart';
 import 'wire.dart';
+
+const _logger = StreamLogger('SA:Auth');
 
 /// This SDK and its release, as the router reads it: any client named stream-agents- is an SDK.
 const streamClient = 'stream-agents-dart-v$packageVersion';
@@ -283,7 +286,7 @@ final class Backend {
   /// their token, as it does a day after it was minted. A guest from no store keeps the token
   /// they came with.
   void setGuest(Guest guest) => setUser(
-    StreamUser(id: guest.id, name: guest.name.isEmpty ? null : guest.name),
+    StreamUser(id: guest.id, name: nonEmpty(guest.name)),
     token: _tokenFor(guest),
   );
 
@@ -453,7 +456,12 @@ final class Backend {
       if (_fetchedToken == handed) {
         _dropToken();
       }
-      return handed = (await streamCredentials()).token;
+      try {
+        return handed = (await streamCredentials()).token;
+      } on Object catch (error, stack) {
+        _logger.w(() => 'no fresh token for Stream Chat or Video', error: error, stackTrace: stack);
+        rethrow;
+      }
     };
   }
 

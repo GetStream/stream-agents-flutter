@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
+import 'package:stream_core/stream_core.dart';
 
 import 'agent_event.dart';
 import 'backend.dart';
@@ -12,7 +12,6 @@ import 'conversation.dart';
 import 'device_watch.dart';
 import 'equality.dart';
 import 'errors.dart';
-import 'live_value.dart';
 import 'models.dart';
 import 'recovery.dart';
 import 'sessions.dart';
@@ -71,9 +70,12 @@ const _resumable = {'resumable': 'true', 'healthcheck': 'true'};
 /// The code the router closes a resumable socket with when it goes down.
 const _routerRestarting = 1012;
 
+const _logger = StreamLogger('SA:Session');
+const _toolLogger = StreamLogger('SA:Tools');
+
 /// A live conversation, as state a UI can build from.
 ///
-/// The state is [LiveValue]s, such as [conversation], [isConnected] and [failure], so a widget
+/// The state is [StateEmitter]s, such as [conversation], [isConnected] and [failure], so a widget
 /// rebuilds from exactly what it shows. They change in one place, the read loop below, and
 /// nowhere else. Tool calls are answered in that loop too, so answering one never depends on
 /// anybody listening to anything.
@@ -89,7 +91,7 @@ final class AgentSession {
   }) : _session = session,
        _tools = {for (final tool in tools.reversed) tool.name: tool},
        // Seeded with whether the session was opened on its call, which `joined` then follows.
-       _conversation = LiveValueController(const Conversation().onCall(session.callId.isNotEmpty));
+       _conversation = MutableStateEmitter(const Conversation().onCall(session.callId.isNotEmpty));
 
   /// Where this conversation is held, and who is holding it.
   Backend get backend => _backend;
@@ -138,11 +140,11 @@ final class AgentSession {
   /// The change of tools under way, which the next one waits for ([_oneAtATime]).
   Future<void> _changingTools = Future.value();
 
-  final LiveValueController<Conversation> _conversation;
-  final _isConnected = LiveValueController(false);
-  final _failure = LiveValueController<AgentsException?>(null);
-  final _approvals = LiveValueController<List<ToolApprovalRequest>>(const []);
-  LiveValueController<List<TurnMessage>>? _turnMessages;
+  final MutableStateEmitter<Conversation> _conversation;
+  final _isConnected = MutableStateEmitter(false);
+  final _failure = MutableStateEmitter<AgentsException?>(null);
+  final _approvals = MutableStateEmitter<List<ToolApprovalRequest>>(const []);
+  MutableStateEmitter<List<TurnMessage>>? _turnMessages;
   final Set<_Subscriber> _subscribers = {};
 
   /// The calls running here, by id, each with its cancellation, which the router cancelling
@@ -231,19 +233,19 @@ final class AgentSession {
   String get agent => session.agent;
 
   /// The transcript and what the agent is doing.
-  LiveValue<Conversation> get conversation => _conversation;
+  StateEmitter<Conversation> get conversation => _conversation;
 
   /// Whether the socket is carrying the conversation: false before [start], while a socket
   /// that dropped is opened again, when [failure] is still null, and once it stopped.
-  LiveValue<bool> get isConnected => _isConnected;
+  StateEmitter<bool> get isConnected => _isConnected;
 
   /// Why the socket stopped for good, or null. A conversation that ended normally has none,
   /// and nor does the socket while it is opened again.
-  LiveValue<AgentsException?> get failure => _failure;
+  StateEmitter<AgentsException?> get failure => _failure;
 
   /// Calls of tools that ask first, waiting for the person to answer with [decide], oldest
   /// first.
-  LiveValue<List<ToolApprovalRequest>> get approvals => _approvals;
+  StateEmitter<List<ToolApprovalRequest>> get approvals => _approvals;
 
   /// Whether this session has a tool [name] that asks first.
   @internal
@@ -253,18 +255,22 @@ final class AgentSession {
   @internal
   Duration? toolTimeout(String name) => _tools[name]?.timeout;
 
+  /// Whether the call [toolCallId] was answered here or cancelled, so that [decideShown] leaves it
+  /// alone.
+  @internal
+  bool isSettled(String toolCallId) =>
+      _answered.contains(toolCallId) || _cancelled.contains(toolCallId);
+
   /// The conversation as [TurnMessage]s, updated whenever [conversation], [approvals] or
   /// [isConnected] changes.
-  LiveValue<List<TurnMessage>> get turnMessagesLive {
+  StateEmitter<List<TurnMessage>> get turnMessagesLive {
     final existing = _turnMessages;
     if (existing != null) return existing;
-    final controller = _turnMessages = LiveValueController<List<TurnMessage>>(
-      _computeTurnMessages(),
-    );
+    final emitter = _turnMessages = MutableStateEmitter<List<TurnMessage>>(_computeTurnMessages());
     if (_stopped.isCompleted) {
-      controller.close();
+      unawaited(emitter.close());
     }
-    return controller;
+    return emitter;
   }
 
   /// The turns observed in this conversation so far, oldest first.
@@ -355,9 +361,10 @@ final class AgentSession {
 
   /// Follows [events], the socket just opened, as the one carrying the conversation.
   void _connected(Stream<AgentEvent> events, {required bool call, required bool reconnected}) {
+    _logger.i(() => 'session $id: ${reconnected ? 'reconnected' : 'connected'}');
     _phase = _Phase.connected;
     _dropped = null;
-    _isConnected.value = true;
+    _isConnected.tryEmit(true);
     _syncTurnMessages();
     _openedAt = _clock.elapsed;
     final socket = _socket;
@@ -366,9 +373,9 @@ final class AgentSession {
     var failed = false;
     pump = _pump = events.listen(
       (event) => _read(event, pump, reconnected: reconnected),
-      onError: (Object error) {
+      onError: (Object error, StackTrace stack) {
         failed = true;
-        _dropping(socket, error, call: call);
+        _dropping(socket, error, stack, call: call);
       },
       onDone: () {
         if (!failed && identical(_socket, socket)) {
@@ -440,6 +447,9 @@ final class AgentSession {
     if (resumed && !reconnected) {
       return;
     }
+    if (resumed) {
+      _logger.i(() => 'session $id: resumed, ${missedSome ? 'missed events' : 'missed nothing'}');
+    }
     _apply(event);
     // Before the frames after it, which answer the question if it is asked.
     if (resumed && missedSome) {
@@ -464,20 +474,20 @@ final class AgentSession {
     final Session now;
     try {
       now = await _sessions.get(id);
-    } on Object {
+    } on Object catch (error, stack) {
+      _logger.w(() => 'session $id: could not refresh call state', error: error, stackTrace: stack);
       return;
     }
     final conversation = _conversation.value;
-    _conversation.value = conversation.onCall(
-      conversation.onCallAnswering(now.callId, askedAfter: reports),
-    );
+    final onCall = conversation.onCallAnswering(now.callId, askedAfter: reports);
+    _conversation.tryEmit(conversation.onCall(onCall));
   }
 
   /// Opens the socket again after [error] dropped it, unless it ends the conversation: a
   /// close the router meant, one this SDK cannot carry on from, or a call's socket the router
   /// closed on its way down, which took the call with it, where a watch on the next router would
   /// carry the conversation on in writing.
-  void _dropping(SessionSocket? socket, Object error, {required bool call}) {
+  void _dropping(SessionSocket? socket, Object error, StackTrace stack, {required bool call}) {
     if (!identical(_socket, socket)) {
       return;
     }
@@ -489,10 +499,12 @@ final class AgentSession {
     if (_phase == _Phase.connected &&
         error is SocketClosedException &&
         !(call && error.code == _routerRestarting)) {
+      _logger.i(() => 'session $id: socket dropped', error: error, stackTrace: stack);
       _dropped = error;
       _reconnecting = _reconnect(call: call);
       return;
     }
+    _logger.w(() => 'session $id: disconnected for good', error: error, stackTrace: stack);
     _stopFollowing(AgentsException.reporting(error));
   }
 
@@ -516,7 +528,7 @@ final class AgentSession {
   /// from the app's token provider that is not an [Exception] stops following the session.
   Future<void> _reconnect({required bool call}) async {
     _phase = _Phase.reconnecting;
-    _isConnected.value = false;
+    _isConnected.tryEmit(false);
     _syncTurnMessages();
     bool current() => _phase == _Phase.reconnecting;
     // A socket that stayed open a while was working, so this starts over from no failures, at
@@ -525,12 +537,17 @@ final class AgentSession {
     if (openedAt == null || _clock.elapsed - openedAt >= reconnection.steadyAfter) {
       _retryWait = Duration.zero;
     }
-    while (current()) {
+    for (var attempt = 1; current(); attempt++) {
       // Somewhere in the second half of the wait, so phones a restart dropped together don't
       // all ask again at the same moment.
-      await _recovery.pause(_retryWait * (0.5 + _random.nextDouble() / 2), _released.future);
+      final wait = _retryWait * (0.5 + _random.nextDouble() / 2);
+      _logger.i(() => 'session $id: reconnect $attempt in ${wait.inMilliseconds} ms');
+      await _recovery.pause(wait, _released.future);
       // None while the network is gone or the app is in the background, unless a call keeps it
       // running: the first after either is back is at once.
+      if (current() && !_recovery.mayTry(onCall: _onCall)) {
+        _logger.i(() => 'session $id: reconnect held until the network or the app is back');
+      }
       await _recovery.untilMayTry(() => _onCall, _released.future);
       if (!current()) return;
       final doubled = _retryWait * 2;
@@ -546,20 +563,22 @@ final class AgentSession {
       final Stream<AgentEvent>? events;
       try {
         events = await _open(current, _resuming());
-      } on TransportException catch (error) {
+      } on TransportException catch (error, stack) {
+        _logger.i(() => 'session $id: reconnect $attempt failed', error: error, stackTrace: stack);
         if (error.cause is RefusedUpgrade && !await _stillGoing()) return;
         continue;
-      } on ConfigurationException catch (error) {
+      } on ConfigurationException catch (error, stack) {
         // Nobody to act for any more, as after signing out: no attempt would get through.
-        _gaveUp(error);
+        _gaveUp(error, stack);
         return;
-      } on Exception {
+      } on Exception catch (error, stack) {
         // No token to be had, such as with no network: tried again.
+        _logger.i(() => 'session $id: reconnect $attempt failed', error: error, stackTrace: stack);
         continue;
-      } on Object catch (error) {
+      } on Object catch (error, stack) {
         // An error, rather than an exception, from the app's token provider is a mistake no
         // later attempt gets past.
-        _gaveUp(AgentsException.reporting(error));
+        _gaveUp(AgentsException.reporting(error), stack);
         return;
       }
       if (events == null) return;
@@ -580,34 +599,38 @@ final class AgentSession {
     final Session now;
     try {
       now = await _sessions.get(id);
-    } on RouterException catch (error) {
+    } on RouterException catch (error, stack) {
       // Who is asking or what the session is, which the router would say again.
       if (error.status >= 400 && error.status < 500 && error.status != 429) {
-        _gaveUp(error);
+        _gaveUp(error, stack);
         return false;
       }
       return true;
-    } on ConfigurationException catch (error) {
-      _gaveUp(error);
+    } on ConfigurationException catch (error, stack) {
+      _gaveUp(error, stack);
       return false;
     } on Exception {
       return true;
-    } on Object catch (error) {
+    } on Object catch (error, stack) {
       // An error from the app's token provider, which no later look-up gets past.
-      _gaveUp(AgentsException.reporting(error));
+      _gaveUp(AgentsException.reporting(error), stack);
       return false;
     }
     if (now.state == SessionState.ended) {
-      if (_phase == _Phase.reconnecting) _stopFollowing(null);
+      if (_phase == _Phase.reconnecting) {
+        _logger.i(() => 'session $id: ended while its socket was away');
+        _stopFollowing(null);
+      }
       return false;
     }
     return true;
   }
 
-  /// Stops following the conversation over [error], unless it was closed or let go of
-  /// meanwhile.
-  void _gaveUp(AgentsException error) {
-    if (_phase == _Phase.reconnecting) _stopFollowing(error);
+  /// Stops following the conversation over [error], unless it was closed or let go of meanwhile.
+  void _gaveUp(AgentsException error, StackTrace stack) {
+    if (_phase != _Phase.reconnecting) return;
+    _logger.w(() => 'session $id: gave up reconnecting', error: error, stackTrace: stack);
+    _stopFollowing(error);
   }
 
   /// What the socket is opened again with: after the last frame read, asking after the question
@@ -674,7 +697,11 @@ final class AgentSession {
     _awaiting = (requestId: requestId, at: DateTime.now(), again: null);
     // Asked on nobody's behalf, so nobody to throw to: if it fails, the reply stays as the
     // router left it, interrupted, which the transcript shows.
-    final asking = _askingAgain = sent.then((_) {}, onError: (Object _) {});
+    final asking = _askingAgain = sent.then(
+      (_) {},
+      onError: (Object error, StackTrace stack) =>
+          _logger.w(() => 'session $id: question not re-asked', error: error, stackTrace: stack),
+    );
     return asking.whenComplete(() => _askingAgain = null);
   }
 
@@ -746,7 +773,7 @@ final class AgentSession {
       ),
     );
     _answered.add(call.id);
-    _approvals.value = [...waiting]..removeAt(index);
+    _approvals.tryEmit([...waiting]..removeAt(index));
     _syncTurnMessages();
     if (allowed) {
       _run(call, request._tool);
@@ -805,7 +832,7 @@ final class AgentSession {
       );
     }
     final socket = _held();
-    if (_cancelled.contains(call.id) || _answered.contains(call.id)) {
+    if (isSettled(call.id)) {
       return;
     }
     if (_approvals.value.any((request) => request.id == call.id)) {
@@ -961,9 +988,8 @@ final class AgentSession {
   Session _took(Session answer, {required int askedAfter}) {
     _session = answer;
     final conversation = _conversation.value;
-    _conversation.value = conversation.onCall(
-      conversation.onCallAnswering(answer.callId, askedAfter: askedAfter),
-    );
+    final onCall = conversation.onCallAnswering(answer.callId, askedAfter: askedAfter);
+    _conversation.tryEmit(conversation.onCall(onCall));
     return answer;
   }
 
@@ -1077,9 +1103,10 @@ final class AgentSession {
   Future<void> _stopQuietly() async {
     try {
       await _stop();
-    } on Exception {
+    } on Exception catch (error, stack) {
       // Offline, refused or with no token to send; see above. An error is a mistake in code,
       // so it is not dropped.
+      _logger.w(() => 'session $id: stop unconfirmed', error: error, stackTrace: stack);
     }
   }
 
@@ -1133,10 +1160,10 @@ final class AgentSession {
     if (trimmed.isEmpty) return () {};
     final asked = _conversation.value.said(trimmed);
     final id = asked.turns.last.id;
-    _conversation.value = asked;
+    _conversation.tryEmit(asked);
     _syncTurnMessages();
     return () {
-      _conversation.value = _conversation.value.withoutTurn(id);
+      _conversation.tryEmit(_conversation.value.withoutTurn(id));
       _syncTurnMessages();
     };
   }
@@ -1174,10 +1201,10 @@ final class AgentSession {
       // one would run it for nothing. The ones it still waits on it asks about again after this,
       // and they wait here again. Nor would it take a result sent again: those resent on opening
       // are answered `tool_result_ignored`, and none is kept for the next drop.
-      _approvals.value = const [];
+      _approvals.tryEmit(const []);
       _kept.clear();
     }
-    _conversation.value = _conversation.value.apply(event);
+    _conversation.tryEmit(_conversation.value.apply(event));
     switch (event.kind) {
       case AgentEventKind.toolCall:
         _answer(event.toolCall!);
@@ -1192,10 +1219,11 @@ final class AgentSession {
           _running.remove(id)?.complete();
           _kept.remove(id);
         }
-        _approvals.value = [
+        final waiting = [
           for (final request in _approvals.value)
             if (request.id != id) request,
         ];
+        _approvals.tryEmit(waiting);
       default:
         break;
     }
@@ -1235,6 +1263,7 @@ final class AgentSession {
     // may own this one, and an observer must not answer it first.
     final tool = _tools[call.name];
     if (tool == null) {
+      _toolLogger.d(() => 'session $id: no tool named ${call.name} here, not answered');
       return;
     }
     // Allowed from the conversation before its arguments were known: this is the call that
@@ -1250,7 +1279,7 @@ final class AgentSession {
       return;
     }
     if (tool.approval case final approval? when !call.approved && !allowed) {
-      _approvals.value = [..._approvals.value, ToolApprovalRequest._(call, approval, tool)];
+      _approvals.tryEmit([..._approvals.value, ToolApprovalRequest._(call, approval, tool)]);
     } else {
       _run(call, tool);
     }
@@ -1277,8 +1306,9 @@ final class AgentSession {
       try {
         pictures = [...await camera(at, limit)]
           ..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
-      } catch (_) {
+      } catch (error, stack) {
         // A camera that could not take a picture has shown nothing.
+        _toolLogger.w(() => 'session $id: camera took no picture', error: error, stackTrace: stack);
         pictures = const [];
       }
       final frames = <Map<String, Object>>[];
@@ -1331,7 +1361,10 @@ final class AgentSession {
           requestId: call.requestId,
           turnId: call.turnId,
         );
-      } catch (error) {
+      } catch (error, stack) {
+        // One that was cancelled may throw to stop, as an aborted request does.
+        final log = AgentTool.isCancelled ? _toolLogger.d : _toolLogger.w;
+        log(() => 'session $id: tool ${call.name} threw', error: error, stackTrace: stack);
         return ToolResultCommand(
           call.id,
           error: toolFailure(error, call: call, onToolError: _backend.onToolError),
@@ -1386,6 +1419,7 @@ final class AgentSession {
       ..remove(result.toolCallId)
       ..[result.toolCallId] = result;
     if (_kept.length > _bufferedEvents) {
+      _toolLogger.w(() => 'session $id: too many unconfirmed results, forgetting the oldest');
       _kept.remove(_kept.keys.first);
     }
     // Sent with the others kept once the socket carries on.
@@ -1415,20 +1449,20 @@ final class AgentSession {
     _stopped.complete(failure);
     _cancelRunning();
     _kept.clear();
-    _failure.value = failure;
-    _isConnected.value = false;
-    _conversation.value = _conversation.value.withState(ConversationState.ended);
+    _failure.tryEmit(failure);
+    _isConnected.tryEmit(false);
+    _conversation.tryEmit(_conversation.value.withState(ConversationState.ended));
     for (final subscriber in _subscribers) {
       subscriber.close();
     }
     _subscribers.clear();
-    _approvals.value = const [];
+    _approvals.tryEmit(const []);
     _syncTurnMessages();
-    _conversation.close();
-    _isConnected.close();
-    _failure.close();
-    _approvals.close();
-    _turnMessages?.close();
+    unawaited(_conversation.close());
+    unawaited(_isConnected.close());
+    unawaited(_failure.close());
+    unawaited(_approvals.close());
+    unawaited(_turnMessages?.close());
   }
 
   List<TurnMessage> _computeTurnMessages() => TurnMessage.messages(
@@ -1439,11 +1473,11 @@ final class AgentSession {
   );
 
   void _syncTurnMessages() {
-    final controller = _turnMessages;
-    if (controller == null) return;
+    final emitter = _turnMessages;
+    if (emitter == null) return;
     final next = _computeTurnMessages();
-    if (!_sameTurnMessages(controller.value, next)) {
-      controller.value = next;
+    if (!_sameTurnMessages(emitter.value, next)) {
+      emitter.tryEmit(next);
     }
   }
 }

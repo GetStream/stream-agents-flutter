@@ -2,6 +2,7 @@
 
 💥 Breaking
 
+- `LiveValue` is replaced by `StateEmitter`. See `stream_agents_core`'s changelog.
 - Updated `AgentSessionView.connectionFailedBuilder` from `(context, error, retry)` to
   `(context, props)`, a `SessionErrorStateProps`: read `props.failed.cause` for `error` and
   `props.onRetry` for `retry`. It fills the screen below the top bar and header in place of the
@@ -239,6 +240,13 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 ✅ Added
 
+- A voice call leaves a line in the conversation once it is over: "Voice chat · 04:32", "Voice chat
+  cancelled" or "Voice chat failed". `voiceCallStatusBuilder`, on `MessageList` and
+  `AgentSessionView`, replaces the `VoiceCallStatusView` it is drawn with.
+- `AgentSessionController.voiceCalls`: the calls made from this device in the conversation, as
+  `VoiceCallRecord`s with a `VoiceCallOutcome`. They are kept in memory, so a conversation opened
+  again has none.
+- Logs, off by default. See `stream_agents_core`'s changelog.
 - `AgentSessionController.hasMessages`: whether the conversation shows anything, a message or a
   question waiting to be sent.
 - `AIUIHost` and `AIUIView`: draw the UI an agent writes in its replies (A2UI or OpenUI Lang) with
@@ -341,6 +349,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
+- Signing in for a tool call without an `onSignIn` fails the sign-in, rather than doing nothing.
+- A tool call's Connect and "Try again" buttons show without an `onSignIn` too.
 - `ToolCallsPanel` and `AIToolCallView` show "Waiting for approval" or "Waiting for you to sign in" on
   a tool call that waits for an answer, rather than a running timer.
 - `ToolCallsPanel` and `AIToolCallView` count down the seconds left to answer a call of a tool with
@@ -498,6 +508,12 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   second one, which stayed open.
 - A `MessageComposerController` left on stop by a disposed conversation is back on send as soon as
   another `AgentSessionController` is made with it.
+- Once the person answers a tool call's approval or sign-in, another answer is ignored while the
+  call waits.
+- A tool call's approval or sign-in card starts over when the router ignores the answer. Another
+  answer to the approval then shows that it couldn't be sent.
+- `AgentSessionController.toolApprovalStates` and `toolAuthorizationStates` go back to idle once the
+  tool call goes on.
 
 ## 0.9.0
 

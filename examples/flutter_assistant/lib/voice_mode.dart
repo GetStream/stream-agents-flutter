@@ -55,6 +55,8 @@ class VoiceMode extends ChangeNotifier with WidgetsBindingObserver {
   /// on, with the bar over the chat.
   Future<void> openScreen(BuildContext context) async {
     if (isScreenOpen) return;
+    // What came in while the person was in the chat.
+    voice.chatOpened();
     final screen = MaterialPageRoute<void>(
       fullscreenDialog: true,
       builder: (context) => VoiceScreen(mode: this),
@@ -64,6 +66,8 @@ class VoiceMode extends ChangeNotifier with WidgetsBindingObserver {
     await Navigator.of(context).push(screen);
     if (_isDisposed) return;
     _screen = null;
+    // However the person went back to the chat, such as with the system's back button.
+    voice.chatOpened();
     if (!voice.isJoined.value) {
       _refused = null;
       _cameraFailure = null;
@@ -119,7 +123,7 @@ class VoiceMode extends ChangeNotifier with WidgetsBindingObserver {
   /// call Juno left. Only leaving counts, not a call Juno is not on yet.
   StreamSubscription<Conversation> _followLeaving(AgentSession session) {
     var wasOnCall = session.isOnCall;
-    return session.conversation.stream.listen((conversation) {
+    return session.conversation.listen((conversation) {
       final left = wasOnCall && !conversation.isOnCall;
       wasOnCall = conversation.isOnCall;
       if (left) hangUp();

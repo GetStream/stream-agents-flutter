@@ -95,6 +95,15 @@ abstract class AITranslations {
   /// What opening the folded stack of a `SuggestionCardDeck` does, as read out.
   String get showSuggestions;
 
+  /// What the conversation says of a voice call that lasted [time], such as `04:32`.
+  String voiceCallEnded(String time);
+
+  /// What the conversation says of a voice call that was hung up before it was joined.
+  String get voiceCallCancelled;
+
+  /// What the conversation says of a voice call that could not be joined.
+  String get voiceCallFailed;
+
   /// What adds an attachment to a question.
   String get addAttachment;
 
@@ -305,6 +314,15 @@ class DefaultAITranslations extends AITranslations {
 
   @override
   String get showSuggestions => 'Show suggestions';
+
+  @override
+  String voiceCallEnded(String time) => 'Voice chat · $time';
+
+  @override
+  String get voiceCallCancelled => 'Voice chat cancelled';
+
+  @override
+  String get voiceCallFailed => 'Voice chat failed';
 
   @override
   String get addAttachment => 'Add attachments';

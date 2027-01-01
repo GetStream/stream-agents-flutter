@@ -7,6 +7,7 @@ library;
 
 export 'package:stream_core_flutter/core.dart'
     show
+        StreamBadgeNotification,
         StreamButton,
         StreamButtonSize,
         StreamButtonStyle,
@@ -17,6 +18,7 @@ export 'src/chat/ai_message_parts.dart' show uiPartFromTurnUI;
 export 'src/flutter/voice_activity.dart' show VoiceActivity, voiceActivity;
 export 'src/state/agent_session_controller.dart' show AgentSessionControllerInternal;
 export 'src/ui/ai_tool_call_view.dart' show ToolCallDefaults;
+export 'src/ui/call_time.dart' show formatCallTime;
 export 'src/ui/contrast.dart' show contrastingForeground;
 export 'src/ui/generative_ui/openable_link.dart' show isOpenableLink;
 export 'src/ui/tool_approval_card.dart' show ToolApprovalDefaults;

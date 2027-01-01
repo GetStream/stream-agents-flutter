@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:meta/meta.dart';
+import 'package:stream_core/stream_core.dart';
 
 import 'agent_session.dart';
 import 'audio_notes.dart';
@@ -11,6 +12,8 @@ import 'errors.dart';
 import 'generated/api.dart' as api;
 import 'models.dart';
 import 'tools.dart';
+
+const _logger = StreamLogger('SA:Session');
 
 /// How many items are read per request while unwinding.
 const _itemPage = 200;
@@ -182,7 +185,8 @@ final class Sessions {
       final resolveTimezone = _backend.defaultTimezone ?? deviceTimezone;
       try {
         timezone = await resolveTimezone();
-      } catch (_) {
+      } catch (error, stack) {
+        _logger.w(() => 'could not read the timezone, none sent', error: error, stackTrace: stack);
         timezone = null;
       }
     }
@@ -211,8 +215,9 @@ final class Sessions {
       // socket from opening: the router refusing it, or the app's token provider throwing.
       try {
         await close(session.id);
-      } on Object {
+      } on Object catch (error, stack) {
         // Reporting why the socket did not open matters more than this.
+        _logger.w(() => 'session ${session.id}: stop unconfirmed', error: error, stackTrace: stack);
       }
       rethrow;
     }
@@ -230,7 +235,7 @@ final class Sessions {
     // around it in a new $and, since text is only read at the top.
     final sent = {
       ...?filter?.toJson(),
-      'agent': ?_named(_agent),
+      'agent': ?nonEmpty(_agent),
       if (text.isNotEmpty) 'text': {r'$q': text},
     };
     final page = await _operations.querySessions(
@@ -238,13 +243,13 @@ final class Sessions {
         filter: sent.isEmpty ? null : api.SessionFilter.fromJson(sent),
         sort: sort == null || sort.isEmpty ? null : [for (final key in sort) _sortOf(key)],
         limit: limit,
-        cursor: _named(cursor),
+        cursor: nonEmpty(cursor),
       ),
     );
     return ListPage(
       [for (final session in page.items) sessionOf(session)],
       hasMore: page.hasMore,
-      nextCursor: _named(page.nextCursor),
+      nextCursor: nonEmpty(page.nextCursor),
     );
   }
 }
@@ -346,12 +351,12 @@ final class Responses {
     final page = await _operations.listResponses(
       id: sessionId,
       limit: limit,
-      cursor: _named(cursor),
+      cursor: nonEmpty(cursor),
     );
     return ListPage(
       [for (final response in page.items) responseOf(response)],
       hasMore: page.hasMore,
-      nextCursor: _named(page.nextCursor),
+      nextCursor: nonEmpty(page.nextCursor),
     );
   }
 
@@ -368,12 +373,12 @@ final class Responses {
       id: sessionId,
       responseId: responseId,
       limit: limit,
-      cursor: _named(cursor),
+      cursor: nonEmpty(cursor),
     );
     return ListPage(
       [for (final item in page.items) itemOf(item)],
       hasMore: page.hasMore,
-      nextCursor: _named(page.nextCursor),
+      nextCursor: nonEmpty(page.nextCursor),
     );
   }
 
@@ -433,9 +438,6 @@ Future<void> addSessionTools(Sessions sessions, String id, List<AgentTool> tools
 /// Withdraws one of its caller's tools from a running session.
 Future<void> removeSessionTool(Sessions sessions, String id, String name) =>
     sessions._operations.removeSessionTool(id: id, name: name);
-
-/// A name left empty, which means the same as leaving it out.
-String? _named(String? name) => name == null || name.isEmpty ? null : name;
 
 /// Whether a question that failed certainly started no turn.
 ///
