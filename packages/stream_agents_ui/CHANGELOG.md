@@ -343,6 +343,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 🔄 Changed
 
+- Signing in for a tool call without an `onSignIn` fails the sign-in, rather than doing nothing.
+- A tool call's Connect and "Try again" buttons show without an `onSignIn` too.
 - `ToolCallsPanel` and `AIToolCallView` show "Waiting for approval" or "Waiting for you to sign in" on
   a tool call that waits for an answer, rather than a running timer.
 - `ToolCallsPanel` and `AIToolCallView` count down the seconds left to answer a call of a tool with
@@ -500,6 +502,12 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   second one, which stayed open.
 - A `MessageComposerController` left on stop by a disposed conversation is back on send as soon as
   another `AgentSessionController` is made with it.
+- Once the person answers a tool call's approval or sign-in, another answer is ignored while the
+  call waits.
+- A tool call's approval or sign-in card starts over when the router ignores the answer. Another
+  answer to the approval then shows that it couldn't be sent.
+- `AgentSessionController.toolApprovalStates` and `toolAuthorizationStates` go back to idle once the
+  tool call goes on.
 
 ## 0.9.0
 

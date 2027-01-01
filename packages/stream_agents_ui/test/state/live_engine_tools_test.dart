@@ -28,6 +28,19 @@ void main() {
     expect(commandsOf(router, 'tool_approval').single['allowed'], isTrue);
   });
 
+  test('an approval the router ignores shows as not answered', () async {
+    final (:router, :agents) = await startRouter();
+    final (:engine, :state, returned: _) = liveEngine(() => chatWithTool(agents));
+    await engine.open();
+    router.latestSocket.send(approvalAsked);
+    await waitUntil(() => state.pendingApprovals.value.isNotEmpty);
+    await engine.decideTool('c1', allowed: false);
+
+    router.latestSocket.send({'type': 'tool_approval_ignored', 'tool_call_id': 'c1'});
+
+    await waitUntil(() => state.toolApprovalStates.value['c1'] == const AIToolApprovalIdle());
+  });
+
   test('an approval nothing waits for fails', () async {
     final (:router, :agents) = await startRouter();
     final (:engine, :state, returned: _) = liveEngine(agents.chat);

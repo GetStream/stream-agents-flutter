@@ -135,7 +135,7 @@ class AIMessagePartsView extends StatelessWidget {
         }
 
         if (canAsk && call.isAwaitingAuthorization(userId: userId) && call.authorization != null) {
-          final canConnect = onAuthorizeTool != null || (controller?.hasSignInHandler ?? false);
+          final canConnect = onAuthorizeTool != null || controller != null;
           final canDecline = onDeclineAuthorization != null || controller != null;
           Widget buildAuthorization(AIToolAuthorizationState state) => ToolAuthorizationCard(
             authorization: call.authorization!,
@@ -181,7 +181,7 @@ class AIMessagePartsView extends StatelessWidget {
         final canRetryAuth =
             canAsk &&
             call.canRetryAuthorization(userId: userId) &&
-            (onAuthorizeTool != null || (controller?.hasSignInHandler ?? false));
+            (onAuthorizeTool != null || controller != null);
         if (effectiveShowToolCalls || canRetryAuth) {
           children.add(
             AIToolCallView(

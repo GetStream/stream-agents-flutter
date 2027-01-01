@@ -255,6 +255,12 @@ final class AgentSession {
   @internal
   Duration? toolTimeout(String name) => _tools[name]?.timeout;
 
+  /// Whether the call [toolCallId] was answered here or cancelled, so that [decideShown] leaves it
+  /// alone.
+  @internal
+  bool isSettled(String toolCallId) =>
+      _answered.contains(toolCallId) || _cancelled.contains(toolCallId);
+
   /// The conversation as [TurnMessage]s, updated whenever [conversation], [approvals] or
   /// [isConnected] changes.
   StateEmitter<List<TurnMessage>> get turnMessagesLive {
@@ -826,7 +832,7 @@ final class AgentSession {
       );
     }
     final socket = _held();
-    if (_cancelled.contains(call.id) || _answered.contains(call.id)) {
+    if (isSettled(call.id)) {
       return;
     }
     if (_approvals.value.any((request) => request.id == call.id)) {

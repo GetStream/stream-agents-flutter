@@ -353,15 +353,19 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Approves or declines a pending tool call directly on the session.
+  ///
+  /// Does nothing while an answer is on its way, or once it was sent ([approvalStateOf]).
   Future<void> decideTool(String toolCallId, {required bool allowed, String summary = ''}) async {
     if (_closed || _disposed) return;
+    if (approvalStateOf(toolCallId) case AIToolApprovalSending() || AIToolApprovalSent()) return;
     await _engine.decideTool(toolCallId, allowed: allowed, summary: summary);
   }
 
   /// Opens [url], the sign-in page for [toolCallId], with `onSignIn`.
   ///
-  /// Fails [toolCallId]'s sign-in instead unless the newest message that may ask this user
-  /// ([AIMessage.canAsk]) shows it waiting for a sign-in at [url].
+  /// Does nothing while the sign-in is under way, or once the person signed in or declined
+  /// ([authorizationStateOf]). Fails the sign-in without an `onSignIn`, or when the newest message
+  /// that may ask this user ([AIMessage.canAsk]) doesn't show it waiting for a sign-in at [url].
   Future<void> connectTool(String toolCallId, String url) =>
       _authorizeTool(toolCallId, Uri.tryParse(url), retry: false);
 
@@ -406,8 +410,12 @@ final class AgentSessionController extends ChangeNotifier {
   }
 
   /// Declines the sign-in requested by the tool call with the given [toolCallId].
+  ///
+  /// Does nothing while the sign-in is under way, or once the person signed in or declined
+  /// ([authorizationStateOf]).
   Future<void> declineToolAuthorization(String toolCallId) async {
     if (_closed || _disposed) return;
+    if (_isSignInAnswered(toolCallId)) return;
     if (_shownAuthorizationCall(toolCallId, retry: false) == null) {
       _setToolAuthorizationState(
         toolCallId,
@@ -554,7 +562,14 @@ final class AgentSessionController extends ChangeNotifier {
 
   Future<void> _authorizeTool(String toolCallId, Uri? url, {required bool retry}) async {
     if (_closed || _disposed) return;
-    if (_onSignIn == null) return;
+    if (_isSignInAnswered(toolCallId)) return;
+    if (_onSignIn == null) {
+      reportPartIssue(
+        () => "Tool call $toolCallId can't sign in: give the AgentSessionController an onSignIn.",
+      );
+      _setToolAuthorizationState(toolCallId, const AIToolAuthorizationFailed(_noSignInHandler));
+      return;
+    }
     final page = _shownAuthorizationCall(toolCallId, retry: retry)?.authorization?.launchUrl;
     if (page == null || page != url) {
       _setToolAuthorizationState(
@@ -566,6 +581,15 @@ final class AgentSessionController extends ChangeNotifier {
 
     await _engine.connectTool(toolCallId, '$page');
   }
+
+  // Whether the person's answer to the sign-in of the call [id] is on its way or given.
+  bool _isSignInAnswered(String id) => switch (authorizationStateOf(id)) {
+    AIToolAuthorizationIdle() || AIToolAuthorizationFailed() => false,
+    AIToolAuthorizationConnecting() ||
+    AIToolAuthorizationConnected() ||
+    AIToolAuthorizationDeclining() ||
+    AIToolAuthorizationDeclined() => true,
+  };
 
   void _setToolAuthorizationState(String toolCallId, AIToolAuthorizationState state) =>
       _state.batch(() => _state.setAuthorizationState(toolCallId, state));
@@ -587,6 +611,10 @@ final class AgentSessionController extends ChangeNotifier {
     }
     return null;
   }
+
+  static const _noSignInHandler = ConfigurationException(
+    'no onSignIn was given to the AgentSessionController to sign in with',
+  );
 
   static ConfigurationException _authorizationNotShown(String id) => ConfigurationException(
     "no reply of the agent's shows tool call $id waiting for you to sign in",
