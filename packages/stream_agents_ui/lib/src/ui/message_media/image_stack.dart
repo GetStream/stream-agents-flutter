@@ -115,6 +115,17 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
     );
   }
 
+  void _moveToAnnounced(int index) {
+    _moveTo(index);
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        AITranslations.of(context).imageLabel(index + 1, _count),
+        Directionality.of(context),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final (:size, :front, :slots) = layoutOf(_count);
@@ -175,7 +186,7 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
             ),
           ),
         ),
-        ExcludeSemantics(child: _label(context)),
+        if (kIsWeb) _labelWithMoves(context) else ExcludeSemantics(child: _label(context)),
       ],
     );
   }
@@ -279,18 +290,25 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
     );
 
     // VoiceOver moves through an adjustable element, and reads its value after each move. TalkBack
-    // is given actions by name, and is told what they moved to. Flutter has no such actions on the
-    // web.
+    // is given actions by name, and is told what they moved to. On the web Flutter has no such
+    // actions, and an adjustable element takes no click there, so the moves are buttons of their
+    // own, over the label.
     switch (defaultTargetPlatform) {
       case _ when kIsWeb:
+        return Semantics(
+          container: true,
+          image: true,
+          button: onTap != null,
+          onTap: onTap,
+          label: labelOf(_index),
+          child: control,
+        );
       case TargetPlatform.iOS || TargetPlatform.macOS:
         return Semantics(
           container: true,
           image: true,
           onTap: onTap,
-          // On the web, Flutter can lose the value once the list has scrolled.
-          label: kIsWeb ? translations.imageCount(_count) : null,
-          value: kIsWeb ? labelOf(_index) : label,
+          value: label,
           increasedValue: next == null ? null : labelOf(next),
           decreasedValue: previous == null ? null : labelOf(previous),
           onIncrease: next == null ? null : () => _moveTo(next),
@@ -298,16 +316,6 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
           child: control,
         );
       case _:
-        void moveTo(int index) {
-          _moveTo(index);
-          unawaited(
-            SemanticsService.sendAnnouncement(
-              View.of(context),
-              labelOf(index),
-              Directionality.of(context),
-            ),
-          );
-        }
         return Semantics(
           container: true,
           image: true,
@@ -315,9 +323,10 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
           label: label,
           customSemanticsActions: {
             if (next != null)
-              CustomSemanticsAction(label: translations.nextImage): () => moveTo(next),
+              CustomSemanticsAction(label: translations.nextImage): () => _moveToAnnounced(next),
             if (previous != null)
-              CustomSemanticsAction(label: translations.previousImage): () => moveTo(previous),
+              CustomSemanticsAction(label: translations.previousImage): () =>
+                  _moveToAnnounced(previous),
           },
           child: control,
         );
@@ -330,6 +339,39 @@ class _ImageStackState extends State<ImageStack> with SingleTickerProviderStateM
         borderRadius: BorderRadius.all(context.streamRadius.xxl),
         border: Border.all(color: context.streamColorScheme.borderFocus, width: 2),
       ),
+    );
+  }
+
+  // The label under two buttons for a screen reader, each over half of it.
+  Widget _labelWithMoves(BuildContext context) {
+    final translations = AITranslations.of(context);
+    Widget move(String label, int by) {
+      final index = _index + by;
+      final isThere = index >= 0 && index < _count;
+      return Expanded(
+        child: Semantics(
+          container: true,
+          button: true,
+          enabled: isThere,
+          label: label,
+          // Previous is read first whichever way the text reads: by their places alone, the two
+          // can come in either order.
+          sortKey: OrdinalSortKey(by.toDouble()),
+          onTap: isThere ? () => _moveToAnnounced(index) : null,
+          child: const SizedBox.expand(),
+        ),
+      );
+    }
+
+    return Stack(
+      children: [
+        ExcludeSemantics(child: _label(context)),
+        Positioned.fill(
+          child: Row(
+            children: [move(translations.previousImage, -1), move(translations.nextImage, 1)],
+          ),
+        ),
+      ],
     );
   }
 
