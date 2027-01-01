@@ -20,6 +20,7 @@ Inside each package, internal areas are strictly separated under `lib/src/<area>
 | `stream_agents_voice` / `rtc` | Call lifecycle (`VoiceSession`), the audio-only client that joins the call (`call/`, `VoiceCall`), the camera beside it (`CallCamera`), Android's background service (`CallService`), smoothed speaker detection, `VoiceAgentState`, `VoicePresence`, and paced `VoiceCaptionTracker` |
 | `stream_agents_voice` / `state` | Unified voice state holder (`VoiceController`) and `session.voice` (`AgentSessionVoice`) handoff |
 | `stream_agents_voice` / `ui` | Drop-in voice screen (`VoiceView`), GLSL visualizers (`VoiceGlow`, `VoiceWave`), headless builder (`VoiceBuilder`), voice theming (`VoiceTheme`), and building blocks (`VoiceIndicator`, `VoiceControls`, `VoiceCameraPreview`, `VoiceCaptions`, `VoiceToolApprovalCard`), and `VoiceTranslations` |
+| `stream_piccolo_flutter` | Unpublished for now: the Flutter plugin over the native PiccoloRTC libraries on iOS and Android (`PiccoloCall`, `PiccoloCallConfig`, `call.audio`). `tool/check_boundaries.dart` has no rules for it. See its [README](packages/stream_piccolo_flutter/README.md) |
 
 ## Translations
 
@@ -77,7 +78,8 @@ melos run test:examples
 
 The five published packages (`stream_agents_core`, `stream_agents_ui`, `stream_agents_a2ui`,
 `stream_agents_openui` and `stream_agents_voice`) release together, at one version. The two
-conformance packages are tests only and never published.
+conformance packages are tests only and never published, and `stream_piccolo_flutter` is not
+released yet.
 
 1. Open a pull request titled `chore(repo): release vX.Y.Z` that raises `version` in all five
    `pubspec.yaml` files, raises every `^` constraint on the packages to `^X.Y.Z` (in the root
