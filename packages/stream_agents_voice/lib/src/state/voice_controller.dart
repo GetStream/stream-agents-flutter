@@ -8,7 +8,6 @@ import 'package:flutter/foundation.dart';
 import 'package:stream_agents_ui/internal.dart';
 import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
-import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
 import 'waiting_in_chat_tracker.dart';
 
@@ -137,7 +136,7 @@ final class VoiceController extends ChangeNotifier {
   /// Creates a zero-network voice controller pre-populated with preview state for widget
   /// previews, demos, and tests.
   ///
-  /// Performs no router, Stream Video, or hardware I/O. Interactive controls ([start], [hangUp],
+  /// Performs no router, call, or hardware I/O. Interactive controls ([start], [hangUp],
   /// [end], [toggleMute], [setMuted], [toggleCamera], [setCameraEnabled], [switchCamera],
   /// [setCameraFacing], [decideTool], and [chatOpened]) update the exposed [ValueListenable]s
   /// directly in memory.
@@ -150,6 +149,7 @@ final class VoiceController extends ChangeNotifier {
     bool isMuted = false,
     bool isCameraEnabled = false,
     CameraFacing cameraFacing = CameraFacing.back,
+    AgentsException? cameraFailure,
     AgentsException? failure,
     Turn? liveUITurn,
     ToolApprovalRequest? pendingApproval,
@@ -173,6 +173,7 @@ final class VoiceController extends ChangeNotifier {
     _isMuted.value = isMuted;
     _isCameraEnabled.value = isCameraEnabled;
     _cameraFacing.value = cameraFacing;
+    _cameraFailure.value = cameraFailure;
     _failure.value = failure;
     _liveUITurn.value = liveUITurn;
     _toolCalls.value = List<AIToolCallPart>.unmodifiable(toolCalls);
@@ -220,9 +221,9 @@ final class VoiceController extends ChangeNotifier {
   final _isMuted = ValueNotifier<bool>(false);
   final _isCameraEnabled = ValueNotifier<bool>(false);
   final _cameraFacing = ValueNotifier<CameraFacing>(CameraFacing.back);
+  final _cameraFailure = ValueNotifier<AgentsException?>(null);
   final _failure = _LoggedFailure();
-  final _call = ValueNotifier<video.Call?>(null);
-  final _localParticipant = ValueNotifier<video.CallParticipantState?>(null);
+  final _call = ValueNotifier<VoiceCall?>(null);
   final _liveUITurn = ValueNotifier<Turn?>(null);
   final _toolCalls = ValueNotifier<List<AIToolCallPart>>(const []);
   final _pendingApproval = ValueNotifier<ToolApprovalRequest?>(null);
@@ -230,7 +231,6 @@ final class VoiceController extends ChangeNotifier {
   final _hasWaitingInChat = ValueNotifier<bool>(false);
 
   final _subscriptions = <StreamSubscription<Object?>>[];
-  StreamSubscription<video.CallParticipantState?>? _localParticipantSub;
   final _approvalStates = <String, AIToolApprovalState>{};
   VoidCallback? _detachFromSession;
 
@@ -283,15 +283,16 @@ final class VoiceController extends ChangeNotifier {
   /// Which camera lens is currently configured.
   ValueListenable<CameraFacing> get cameraFacing => _cameraFacing;
 
+  /// Why the camera could not be turned on, or went off by itself, or null
+  /// ([VoiceSession.cameraFailure]). The call goes on either way.
+  ValueListenable<AgentsException?> get cameraFailure => _cameraFailure;
+
   /// Unified failure covering start/join errors, [VoiceSession.failure], and agent-side error
   /// events (automatically cleared when the agent hears, responds, or speaks again).
   ValueListenable<AgentsException?> get failure => _failure;
 
-  /// The active Stream Video [video.Call], or null when not joined.
-  ValueListenable<video.Call?> get call => _call;
-
-  /// Distinct local participant updates from [call], for rendering a camera preview.
-  ValueListenable<video.CallParticipantState?> get localParticipant => _localParticipant;
+  /// The call this device is on, or null when not joined.
+  ValueListenable<VoiceCall?> get call => _call;
 
   /// Latest agent turn with generated UI that arrived after voice mode started, or null.
   ValueListenable<Turn?> get liveUITurn => _liveUITurn;
@@ -338,6 +339,7 @@ final class VoiceController extends ChangeNotifier {
         if (_set(_presence, _listeningPresence)) changed = true;
         if (_set(_failure, null)) changed = true;
         if (_set(_isCameraEnabled, camera)) changed = true;
+        if (_set(_cameraFailure, null)) changed = true;
         if (_set(_cameraFacing, facing)) changed = true;
         return changed;
       });
@@ -649,6 +651,7 @@ final class VoiceController extends ChangeNotifier {
       _batchUpdate(() {
         var changed = false;
         if (_set(_isCameraEnabled, enabled)) changed = true;
+        if (_set(_cameraFailure, null)) changed = true;
         if (facing != null && _set(_cameraFacing, facing)) changed = true;
         return changed;
       });
@@ -681,14 +684,7 @@ final class VoiceController extends ChangeNotifier {
       _batchUpdate(() => _set(_cameraFacing, facing));
       return;
     }
-    if (_cameraFacing.value == facing) return;
-    final voice = _voice;
-    if (voice == null) return;
-    if (_isCameraEnabled.value) {
-      await voice.setCameraEnabled(true, facing: facing);
-    } else {
-      await voice.switchCamera();
-    }
+    await _voice?.setCameraFacing(facing);
   }
 
   /// Routes call audio to the loudspeaker when [enabled] is true, or the earpiece otherwise.
@@ -777,6 +773,7 @@ final class VoiceController extends ChangeNotifier {
         voice.isCameraEnabled.listen((next) => _batchUpdate(() => _set(_isCameraEnabled, next))),
       )
       ..add(voice.cameraFacing.listen((next) => _batchUpdate(() => _set(_cameraFacing, next))))
+      ..add(voice.cameraFailure.listen((next) => _batchUpdate(() => _set(_cameraFailure, next))))
       ..add(
         voice.failure.listen((next) {
           _voiceFailure = next;
@@ -805,6 +802,7 @@ final class VoiceController extends ChangeNotifier {
       if (_set(_isMuted, voice.isMuted.value)) changed = true;
       if (_set(_isCameraEnabled, voice.isCameraEnabled.value)) changed = true;
       if (_set(_cameraFacing, voice.cameraFacing.value)) changed = true;
+      if (_set(_cameraFailure, voice.cameraFailure.value)) changed = true;
       if (_set(_failure, _computeFailure())) changed = true;
       return changed;
     });
@@ -816,27 +814,17 @@ final class VoiceController extends ChangeNotifier {
       unawaited(subscription.cancel());
     }
     _subscriptions.clear();
-    unawaited(_localParticipantSub?.cancel());
-    _localParticipantSub = null;
   }
 
-  void _onCallChanged(video.Call? next) {
+  void _onCallChanged(VoiceCall? next) {
     if (_disposed) return;
     final previous = _call.value;
     if (!identical(previous, next)) {
-      unawaited(_localParticipantSub?.cancel());
-      _localParticipantSub = null;
       if (next != null) {
-        final initialLocal = next.state.value.localParticipant;
-        _localParticipantSub = next.state.valueStream
-            .map((state) => state.localParticipant)
-            .distinct()
-            .listen((participant) => _batchUpdate(() => _set(_localParticipant, participant)));
         _batchUpdate(() {
           var changed = false;
           if (_set(_call, next)) changed = true;
           if (_set(_callStartedAt, _callStartedAt.value ?? DateTime.now())) changed = true;
-          if (_set(_localParticipant, initialLocal)) changed = true;
           // Last, so that whoever is told of it finds the rest of the call.
           if (_set(_isJoined, true)) changed = true;
           return changed;
@@ -853,7 +841,6 @@ final class VoiceController extends ChangeNotifier {
       if (_set(_isJoined, next != null)) changed = true;
       if (previous != null && next == null && _clearMute()) changed = true;
       if (next == null && _set(_callStartedAt, null)) changed = true;
-      if (next == null && _set(_localParticipant, null)) changed = true;
       return changed;
     });
     _reportVoiceActivity();
@@ -980,8 +967,8 @@ final class VoiceController extends ChangeNotifier {
     if (_set(_callStartedAt, null)) changed = true;
     if (_set(_caption, null)) changed = true;
     if (_set(_isCameraEnabled, false)) changed = true;
+    if (_set(_cameraFailure, null)) changed = true;
     if (_set(_call, null)) changed = true;
-    if (_set(_localParticipant, null)) changed = true;
     if (_set(_liveUITurn, null)) changed = true;
     if (_set(_pendingApproval, null)) changed = true;
     if (_set(_approvalState, const AIToolApprovalIdle())) changed = true;
@@ -1038,9 +1025,9 @@ final class VoiceController extends ChangeNotifier {
     _isMuted.dispose();
     _isCameraEnabled.dispose();
     _cameraFacing.dispose();
+    _cameraFailure.dispose();
     _failure.dispose();
     _call.dispose();
-    _localParticipant.dispose();
     _liveUITurn.dispose();
     _toolCalls.dispose();
     _pendingApproval.dispose();

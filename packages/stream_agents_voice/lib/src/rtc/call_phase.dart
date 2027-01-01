@@ -18,10 +18,10 @@ enum CallStep {
 
 /// Where a voice session is with its call: joining it, on it, leaving it, or done with it.
 ///
-/// Joining awaits Stream Video several times, and a leave or a second join can arrive at any of
-/// those awaits. So what each may do is decided here, as a value. [generation] goes up with
-/// every leave: a join that finds it moved on since it started lost to a leave, and leaves what
-/// it joined rather than publishing it.
+/// Joining awaits the call's servers several times, and a leave or a second join can arrive at any
+/// of those awaits. So what each may do is decided here, as a value. [generation] goes up with every
+/// leave: a join that finds it moved on since it started lost to a leave, and leaves what it joined
+/// rather than publishing it.
 final class CallPhase {
   /// Creates a [CallPhase] at [step] and [generation].
   const CallPhase({this.step = CallStep.idle, this.generation = 0});

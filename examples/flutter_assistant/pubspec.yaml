@@ -35,7 +35,12 @@ dependencies:
       url: https://github.com/GetStream/stream-core-flutter.git
       ref: 342a7908666f8ff34aaadbea0cbfa9e4b122b505
       path: packages/stream_core_flutter
-  stream_video_flutter: 1.6.0
+  # What a voice call needs of WebRTC, without its video.
+  stream_webrtc_flutter_audio_only:
+    git:
+      url: https://github.com/GetStream/stream-video-flutter.git
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      path: webrtc/stream_webrtc_flutter_audio_only
   # The SDK as it is in this checkout.
   stream_agents_voice:
     path: ../../packages/stream_agents_voice
@@ -50,6 +55,17 @@ dependency_overrides:
     path: ../../packages/stream_agents_ui
   stream_agents_core:
     path: ../../packages/stream_agents_core
+  # Not on pub.dev yet.
+  stream_dart_webrtc:
+    git:
+      url: https://github.com/GetStream/stream-video-flutter.git
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      path: webrtc/stream_dart_webrtc
+  stream_webrtc_interface:
+    git:
+      url: https://github.com/GetStream/stream-video-flutter.git
+      ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
+      path: webrtc/stream_webrtc_interface
 
 dev_dependencies:
   flutter_test:

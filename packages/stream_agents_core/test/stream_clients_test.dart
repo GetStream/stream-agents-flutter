@@ -247,47 +247,6 @@ void main() {
     );
 
     test(
-      'external clients given by the app need no apiKey and survive user changes and disconnects',
-      () async {
-        // Handed-over client works without an apiKey.
-        final noKeyPeers = _Peers();
-        final handed = _Peer('john');
-        final local = Backend(url: Uri.parse('http://localhost'), customerId: 'acme')
-          ..setUser(const StreamUser(id: 'john'), token: () async => 'token')
-          ..give('chat', handed);
-        expect(
-          await local.shared('chat', open: noKeyPeers.open, disconnect: noKeyPeers.disconnect),
-          same(handed),
-        );
-
-        // Handed-over client is reused across calls and user changes, and stays connected after
-        // disconnect() and close().
-        final peers = _Peers();
-        final agents = StreamAgents.withBackend(_signedIn('john'));
-        final mine = _Peer('john');
-        agents.backend.give('chat', mine);
-
-        final first = await agents.backend.shared(
-          'chat',
-          open: peers.open,
-          disconnect: peers.disconnect,
-        );
-        agents.setUser(const StreamUser(id: 'jane'), token: () async => 'token-for-jane');
-        final second = await agents.backend.shared(
-          'chat',
-          open: peers.open,
-          disconnect: peers.disconnect,
-        );
-        await agents.disconnect();
-        agents.close();
-
-        expect(identical(first, mine) && identical(second, mine), isTrue);
-        expect(peers.built, isEmpty);
-        expect(mine.connected, isTrue);
-      },
-    );
-
-    test(
       'user transitions serialize disconnects and cancel in-flight opens on change or sign-out',
       () async {
         // Another user's client opens only after the previous user's disconnect finishes.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -43,7 +44,7 @@ class VoiceStage extends StatelessWidget {
   /// What shows the agent, such as a `VoiceIndicator`.
   final Widget visualizer;
 
-  /// Starts the call again, for [errorBuilder].
+  /// Starts the call again, for [errorBuilder] when the call failed.
   final VoidCallback onRetry;
 
   /// Room kept free at the bottom, which a long caption grows into.
@@ -75,7 +76,7 @@ class VoiceStage extends StatelessWidget {
   )?
   approvalBuilder;
 
-  /// Replaces the text that says why the call failed.
+  /// Replaces the texts that say why the call failed and why the camera is off.
   final Widget Function(BuildContext context, AgentsException error, VoidCallback retry)?
   errorBuilder;
 
@@ -91,12 +92,9 @@ class VoiceStage extends StatelessWidget {
       );
     }
     return ListenableBuilder(
-      listenable: Listenable.merge([voice.isCameraEnabled, voice.call, voice.localParticipant]),
+      listenable: Listenable.merge([voice.isCameraEnabled, voice.call]),
       builder: (context, _) {
-        final isShown =
-            voice.isCameraEnabled.value &&
-            voice.call.value != null &&
-            voice.localParticipant.value != null;
+        final isShown = voice.isCameraEnabled.value && voice.call.value != null;
         if (!isShown) return const SizedBox.shrink();
         return Container(
           height: 220,
@@ -147,17 +145,27 @@ class VoiceStage extends StatelessWidget {
     } else {
       return null;
     }
-    return Semantics(
-      liveRegion: true,
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        style: context.streamTextTheme.metadataDefault.inColor(
-          context.streamColorScheme.accentError,
-        ),
-      ),
-    );
+    return _errorText(context, message);
   }
+
+  /// Why the camera is off, while the call goes on.
+  Widget? _cameraError(BuildContext context) {
+    final failure = voice.cameraFailure.value;
+    if (failure == null) return null;
+    if (errorBuilder case final build?) {
+      return build(context, failure, () => unawaited(voice.setCameraEnabled(true)));
+    }
+    return _errorText(context, voiceFailureMessage(failure, VoiceTranslations.of(context)));
+  }
+
+  Widget _errorText(BuildContext context, String message) => Semantics(
+    liveRegion: true,
+    child: Text(
+      message,
+      textAlign: TextAlign.center,
+      style: context.streamTextTheme.metadataDefault.inColor(context.streamColorScheme.accentError),
+    ),
+  );
 
   /// Room what the camera shows leaves for the details, enough for a question's buttons.
   static const _detailsRoom = 232.0;
@@ -179,9 +187,16 @@ class VoiceStage extends StatelessWidget {
           voice.pendingApproval,
           voice.approvalState,
           voice.failure,
+          voice.cameraFailure,
         ]),
         builder: (context, _) {
-          final details = [?_liveUI(), ?_toolCalls(context), ?_approval(context), ?_error(context)];
+          final details = [
+            ?_liveUI(),
+            ?_toolCalls(context),
+            ?_approval(context),
+            ?_error(context),
+            ?_cameraError(context),
+          ];
           return Column(
             children: [
               if (showCameraPreview)

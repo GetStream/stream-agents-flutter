@@ -265,6 +265,41 @@ void main() {
       },
     );
 
+    testWidgets('says why the camera is off, and gives the app a retry that turns it on', (
+      tester,
+    ) async {
+      final voice = VoiceController.preview(
+        isJoined: true,
+        cameraFailure: const CallFailedException('the camera is not allowed'),
+      );
+      addTearDown(voice.dispose);
+      VoidCallback? turnOn;
+      Widget view({required bool ownError}) => MaterialApp(
+        home: Scaffold(
+          body: VoiceView(
+            voice: voice,
+            errorBuilder: !ownError
+                ? null
+                : (context, error, retry) {
+                    turnOn = retry;
+                    return Text('Camera: ${error.message}');
+                  },
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(view(ownError: false));
+      await tester.pump();
+      expect(find.text('the camera is not allowed'), findsOneWidget);
+
+      await tester.pumpWidget(view(ownError: true));
+      expect(find.text('Camera: the camera is not allowed'), findsOneWidget);
+      turnOn!();
+      await tester.pump();
+      expect(voice.isCameraEnabled.value, isTrue);
+      expect(find.textContaining('the camera is not allowed'), findsNothing);
+    });
+
     testWidgets('a call that waits says to answer it when asked aloud, or what it waits for, with '
         'no time', (tester) async {
       final voice = VoiceController.preview(
@@ -1329,7 +1364,6 @@ void main() {
         isCameraEnabled: false,
         cameraFacing: CameraFacing.back,
         call: null,
-        localParticipant: null,
         liveUITurn: null,
         pendingApproval: null,
         approvalState: const AIToolApprovalIdle(),

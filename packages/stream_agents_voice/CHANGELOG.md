@@ -27,6 +27,23 @@
   `agents.useChat(client)` and `AIMessage.message` are removed, `SessionChat` and
   `LiveReasoning` are no longer exported, and `LiveUI.overlay(...)` takes a `List<LiveUIMessage>`.
   See `stream_agents_ui`'s changelog to migrate.
+- Removed the `stream_video_flutter` dependency. Calls use an audio-only client of our own:
+  - Apps add `stream_webrtc_flutter_audio_only`, or nothing with Stream Video 2 or in a browser. An
+    app can have only one WebRTC plugin, and Stream Video 1 cannot be in the same app.
+  - Calls on macOS, Windows and Linux need Stream Video 2 in the app.
+  - iOS apps need Swift Package Manager.
+  - Android apps declare `INTERNET` and `POST_NOTIFICATIONS` themselves. Stream Video added them.
+  - Removed `agents.useVideo`: calls use the user given to `setUser`.
+  - Removed `VoiceController.localParticipant` and `VoiceSnapshot.localParticipant`.
+    `VoiceCameraPreview` draws the camera.
+  - Updated `call` of `VoiceSession`, `VoiceController` and `VoiceSnapshot` from Stream Video's
+    `Call` to `VoiceCall`, which has the call's ids only.
+  - Updated `VoiceCameraPreview.fit` from `VideoFit` to `BoxFit`.
+- Updated `VoiceCameraPreview.voice` from `VoiceController` to `VoiceController?`: it is null in a
+  preview made with `VoiceCameraPreview.fromSession`.
+- The camera is no longer sent on the call: only the agent sees it. It is on Android and iOS only.
+- Camera failures are in the new `cameraFailure` of `VoiceSession`, `VoiceController` and
+  `VoiceSnapshot`, instead of `failure`.
 - `VoiceView` shows a header by default: who the call is with, and how long it has lasted. Replace
   it with `topBarBuilder`.
 - `VoiceView` shows a "Talk" button before a call, and "Retry" after one that failed. A custom
@@ -65,6 +82,14 @@
 
 ✅ Added
 
+- `VoiceCameraPreview.fromSession`: the camera preview for an app that has a `VoiceSession` and no
+  `VoiceController`.
+- Calls keep the microphone on in the background on Android, with a foreground service and a
+  notification. Google Play asks apps to declare it in the Play Console. To opt out, remove
+  `FOREGROUND_SERVICE_MICROPHONE` with `tools:node="remove"`.
+- The notification's texts and icon can be overridden in the app's resources:
+  `stream_ai_voice_call_title`, `stream_ai_voice_call_text`, `stream_ai_voice_call_channel` and
+  `stream_agents_ic_call`.
 - Logs, off by default. See `stream_agents_core`'s changelog.
 - `VoiceCallBar`: the call over the chat, with how long it has lasted, mute and hang up, for
   `AgentSessionView.topBarBuilder`. A tap on it goes back to the call's screen.
@@ -110,6 +135,18 @@
 
 🔄 Changed
 
+- The agent sees what the camera showed when the question was asked, not pictures taken afterwards.
+- The camera turns off when the app goes to the background.
+- `VoiceView` shows a camera failure as a text of its own under the visualizer, and gives it to
+  `errorBuilder` with a `retry` that turns the camera on.
+- `isCameraEnabled` is true only once the camera is on. `join(camera: true)` does not wait for it.
+- Calls are left when they end or cannot be reconnected, and on `VoiceSession.dispose()` and
+  `StreamAgents.disconnect()`. On Android also when the app is swiped away.
+- A call left because another one was joined says so in `failure`.
+- A call that cannot be reconnected leaves its `AgentSession` open. Call `VoiceSession.leave()` or
+  `end()` to let go of it. `VoiceController` does it on the next `start()`, `hangUp()` or `dispose()`.
+- Joining a call fails when the microphone is not allowed, unless it is joined muted.
+- The name and image of `StreamUser` are no longer sent to the call.
 - Deprecated `VoiceView.onClose` and `VoiceControls.onClose`. Use `onHangUp`.
 - Deprecated `VoiceController.standalone`. Use
   `VoiceController.create(() => VoiceSession.start(agents, ...))`.
