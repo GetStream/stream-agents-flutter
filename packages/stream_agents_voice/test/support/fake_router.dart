@@ -247,6 +247,19 @@ final class VoiceTestSocket {
   Future<void> close() => _socket.close(1000, 'closed');
 }
 
+/// A session on a call, as the router describes one whose agent talks.
+Map<String, Object?> voiceSessionJson({String callId = 'call-1'}) => {
+  'id': 'voice-1',
+  'call_id': callId,
+  'call_type': 'default',
+  'user_id': 'vision-agent',
+  'agent_id': 'a1',
+  'created_at': '2026-09-24T09:54:56.038055-06:00',
+  'state': 'live',
+  'mode': 'cascade',
+  'modality': 'voice',
+};
+
 /// Polls until [predicate] returns true or times out.
 Future<void> waitUntil(
   bool Function() predicate, {

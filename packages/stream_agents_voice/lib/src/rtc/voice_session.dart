@@ -7,13 +7,13 @@ import 'package:flutter/foundation.dart';
 import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 
-import 'call/sfu_call.dart';
+import 'call/voice_call_joining.dart';
 import 'call/voice_calls.dart';
 import 'call_phase.dart';
 import 'camera/call_camera.dart';
 import 'camera_facing.dart';
 import 'voice_agent_state.dart';
-import 'voice_call.dart';
+import 'voice_call_session.dart';
 import 'voice_captions.dart';
 import 'voice_phase_tracker.dart';
 import 'voice_presence.dart';
@@ -94,16 +94,16 @@ final class VoiceSession {
 
   /// How [session] came, which says what [leave] does to it.
   final _Holding _holding;
-  final _call = MutableStateEmitter<SfuCall?>(null);
+  final _call = MutableStateEmitter<VoiceCallJoining?>(null);
 
   /// The user's calls, which [call] is one of.
   VoiceCalls? _joinedOn;
 
   /// The call a join is joining, which a leave stops.
-  SfuCall? _dialing;
+  VoiceCallJoining? _dialing;
 
   /// The call that was left, once it was.
-  SfuCall? _leftCall;
+  VoiceCallJoining? _leftCall;
   final _isMuted = MutableStateEmitter(false);
 
   /// This device's camera, beside the call rather than on it. On only while the call is joined.
@@ -127,7 +127,7 @@ final class VoiceSession {
   ConfigurationException? _hungUp;
 
   /// The call this device is on, once it has joined, or null.
-  StateEmitter<VoiceCall?> get call => _call;
+  StateEmitter<VoiceCallSession?> get call => _call;
 
   /// Whether this device's microphone is off.
   StateEmitter<bool> get isMuted => _isMuted;
@@ -239,7 +239,7 @@ final class VoiceSession {
 
   /// The joined call's own state, which says who is speaking on it.
   StreamSubscription<Object?>? _speakers;
-  SfuCall? _heard;
+  VoiceCallJoining? _heard;
 
   final _clock = Stopwatch();
   VoiceSpeakerTracker? _speakerTracker;
@@ -297,8 +297,8 @@ final class VoiceSession {
     _turnsBeforeCall = {for (final turn in session.turns) turn.id};
     Object? error;
     VoiceCalls? calls;
-    SfuCall? dialed;
-    SfuCall? published;
+    VoiceCallJoining? dialed;
+    VoiceCallJoining? published;
     var joinedMuted = false;
     try {
       final joining = calls = _joinedOn = await _calls();
@@ -316,7 +316,12 @@ final class VoiceSession {
       );
       joined
         ..onAppClosed = (() => leave().ignore())
-        ..isWanted = () => session.isOnCall && session.failure.value == null;
+        ..isWanted = (() => session.isOnCall && session.failure.value == null)
+        ..onRemoteMute = () {
+          if (identical(_call.value, joined) || identical(_dialing, joined)) {
+            _isMuted.tryEmit(joined.isMuted);
+          }
+        };
       joinedMuted = _isMuted.value;
       // `join` creates the call too: which of the agent and this device arrives first is a
       // race.
@@ -363,7 +368,7 @@ final class VoiceSession {
     }
     // Muted or unmuted while the call was being joined, which [setMuted] could only remember:
     // the call ends as the last word on it said, or muted when that fails.
-    if (published != null && _isMuted.value != joinedMuted) {
+    if (published != null && _isMuted.value != published.isMuted) {
       try {
         await _setMicrophone(published, muted: _isMuted.value);
       } on Exception catch (exception) {
@@ -435,7 +440,7 @@ final class VoiceSession {
   /// The lens the camera is being turned on with, and when it is.
   (CameraFacing, Future<void>)? _startingCamera;
 
-  Future<void> _startCamera(SfuCall call, CameraFacing facing) async {
+  Future<void> _startCamera(VoiceCallJoining call, CameraFacing facing) async {
     try {
       final got = await _camera.start(facing);
       if (got == null || !identical(_call.value, call)) {
@@ -541,7 +546,7 @@ final class VoiceSession {
   ///
   /// Without a [failure] it ended for everybody, or the user was let go, and [session] is detached
   /// unless it was handed over. With one it was lost for good, and [session] is left as it is.
-  void _callEnded(SfuCall call, AgentsException? failure) {
+  void _callEnded(VoiceCallJoining call, AgentsException? failure) {
     if (!identical(_call.value, call)) {
       return;
     }
@@ -833,7 +838,7 @@ final class VoiceSession {
 
   /// Turns [call]'s microphone off when [muted], or on, and shows what came of it: another change
   /// may have overtaken this one.
-  Future<void> _setMicrophone(SfuCall call, {required bool muted}) async {
+  Future<void> _setMicrophone(VoiceCallJoining call, {required bool muted}) async {
     AgentsException? failed;
     try {
       await call.setMuted(muted);

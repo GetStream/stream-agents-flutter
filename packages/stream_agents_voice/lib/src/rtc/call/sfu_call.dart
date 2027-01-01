@@ -10,57 +10,23 @@ import 'package:stream_agents_core/internal.dart';
 import 'package:stream_agents_core/stream_agents_core.dart';
 import 'package:stream_webrtc_interface/stream_webrtc_interface.dart';
 
-import '../voice_call.dart';
 import 'call_coordinator.dart';
 import 'call_host.dart';
 import 'call_media.dart';
 import 'call_service.dart';
 import 'proto/event/events.pb.dart' as sfu_events;
 import 'proto/models/models.pb.dart' as sfu_models;
+import 'retry.dart';
 import 'sfu_session.dart';
-import 'sfu_signal_client.dart' show SfuRefused, randomUuid, retryBackoff;
+import 'sfu_signal_client.dart' show SfuRefused;
 import 'sfu_socket.dart';
-
-/// Somebody on a call, as its media server sees them.
-@immutable
-final class VoiceParticipant {
-  /// Creates a participant.
-  const VoiceParticipant({
-    required this.isLocal,
-    this.isAudioEnabled = false,
-    this.isSpeaking = false,
-    this.audioLevel = 0,
-  });
-
-  /// Whether it is this device.
-  final bool isLocal;
-
-  /// Whether they send audio, and it is not muted.
-  final bool isAudioEnabled;
-
-  /// Whether they are heard talking.
-  final bool isSpeaking;
-
-  /// How loud they are, 0 to 1.
-  final double audioLevel;
-
-  @override
-  bool operator ==(Object other) =>
-      other is VoiceParticipant &&
-      other.isLocal == isLocal &&
-      other.isAudioEnabled == isAudioEnabled &&
-      other.isSpeaking == isSpeaking &&
-      other.audioLevel == audioLevel;
-
-  @override
-  int get hashCode => Object.hash(isLocal, isAudioEnabled, isSpeaking, audioLevel);
-}
+import 'voice_call_joining.dart';
 
 /// The call a voice session is on, as this device is on it: its microphone sent to the call, and
 /// the agent's audio played.
 ///
 /// A call that loses its media server, or is told to move off it, comes back on its own.
-final class SfuCall implements VoiceCall {
+final class SfuCall implements VoiceCallJoining {
   /// Creates a call that is not joined yet, for [_host] and with the WebRTC of [engine].
   SfuCall({
     required this.callType,
@@ -78,17 +44,20 @@ final class SfuCall implements VoiceCall {
   @override
   String get cid => '$callType:$callId';
 
-  /// Told once when the call ends without [leave]: with null when it ended for everybody, and with
-  /// why otherwise.
+  @override
   void Function(AgentsException? failure)? onEnded;
 
-  /// Whether the call is worth joining again: without the agent, there is nobody to come back to.
+  @override
   bool Function() isWanted = () => true;
 
-  /// Told when the app is swiped away while [CallService] runs for the call.
+  @override
   void Function()? onAppClosed;
 
-  /// Everybody on the call.
+  /// Never told by this call.
+  @override
+  void Function()? onRemoteMute;
+
+  @override
   StateEmitter<List<VoiceParticipant>> get participants => _participants;
 
   final CallHost _host;
@@ -144,12 +113,10 @@ final class SfuCall implements VoiceCall {
   /// Whether the device was on cellular alone, or null before it said.
   bool? _isCellular;
 
-  /// Joins the call, creating it if the agent has not yet, and turns the microphone on unless
-  /// [muted]. Throws what refused it; a call that throws is left.
-  ///
   /// A call is joined once. While it is being joined and once it is, joining again changes nothing
   /// and ends as the first join does. After it is left or ended, or could not be joined, it throws
   /// a [CallFailedException].
+  @override
   Future<void> join({required bool muted}) {
     if (_over) {
       return Future.error(
@@ -208,16 +175,18 @@ final class SfuCall implements VoiceCall {
     _ => true,
   };
 
-  /// Whether the call was left or ended, or is about to be.
+  @override
   bool get isOver => _over;
 
   /// Whether this device is muted, as the last [setMuted] to come wants it.
+  @override
   bool get isMuted => _muted;
 
   /// Mutes or unmutes this device, and tells everybody else.
   ///
   /// Muting silences it at once. Unmuting opens it again, and throws when it could not be.
   /// Nothing else fails it, and it does not wait for the SFU to hear of it.
+  @override
   Future<void> setMuted(bool muted) async {
     _muted = muted;
     if (muted) {
@@ -234,12 +203,13 @@ final class SfuCall implements VoiceCall {
     unawaited(_syncMicrophone());
   }
 
-  /// Plays out of the loudspeaker, or the earpiece.
+  @override
   Future<void> setSpeakerEnabled(bool enabled) => _media.setSpeakerEnabled(speaker: enabled);
 
   /// Leaves the call, a join under way included, telling the SFU [reason].
   ///
   /// The first leave wins. A later one waits for it to finish, and succeeds also when it threw.
+  @override
   Future<void> leave([String reason = 'user is leaving the call']) {
     if (_leaving case final leaving?) {
       return leaving.then((_) {}, onError: (_) {});
@@ -825,8 +795,7 @@ final class SfuCall implements VoiceCall {
         stackTrace: stackTrace,
       );
 
-  /// Ends the call without [leave] being asked for, which [onEnded] is told of, or the join under
-  /// way fails with: because of [failure], or as for everybody when it is null.
+  @override
   Future<void> end([AgentsException? failure]) => _endWith(failure);
 
   /// Why the call ended, when it did not end by [leave].

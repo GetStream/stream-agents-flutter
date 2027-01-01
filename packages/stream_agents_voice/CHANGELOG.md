@@ -37,7 +37,7 @@
   - Removed `VoiceController.localParticipant` and `VoiceSnapshot.localParticipant`.
     `VoiceCameraPreview` draws the camera.
   - Updated `call` of `VoiceSession`, `VoiceController` and `VoiceSnapshot` from Stream Video's
-    `Call` to `VoiceCall`, which has the call's ids only.
+    `Call` to `VoiceCallSession`, which has the call's ids only.
   - Updated `VoiceCameraPreview.fit` from `VideoFit` to `BoxFit`.
 - Updated `VoiceCameraPreview.voice` from `VoiceController` to `VoiceController?`: it is null in a
   preview made with `VoiceCameraPreview.fromSession`.
