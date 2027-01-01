@@ -91,6 +91,9 @@ abstract class VoiceTranslations {
   /// What opens the chat, while the call goes on.
   String get openChat;
 
+  /// What says that the agent put something in the chat that waits for the person.
+  String get waitingInChat;
+
   /// What ends the call.
   String get hangUp;
 
@@ -218,6 +221,9 @@ class DefaultVoiceTranslations extends VoiceTranslations {
 
   @override
   String get openChat => 'Open chat';
+
+  @override
+  String get waitingInChat => "I've put something in the chat";
 
   @override
   String get hangUp => 'Hang up';

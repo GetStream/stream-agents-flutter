@@ -173,6 +173,7 @@ void main() {
         isStarting: true,
         presence: const VoicePresence(agentState: VoiceAgentState.connecting),
       );
+      final waiting = VoiceController.preview(isJoined: true, hasWaitingInChat: true);
       final idle = VoiceController.preview();
       final failed = VoiceController.preview(
         failure: ReportedException(message: 'upstream 503 from the provider', context: 'tts'),
@@ -188,6 +189,7 @@ void main() {
         quiet,
         listening,
         connecting,
+        waiting,
         idle,
         failed,
       ];
@@ -301,6 +303,7 @@ void main() {
         'unmute',
         'turnCameraOff',
         'openChat',
+        'waitingInChat',
         'dontAllow',
         'sayYesOrNo',
         'hangUp',

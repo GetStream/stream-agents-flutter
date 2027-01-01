@@ -56,6 +56,7 @@ void main() {
           'src/flutter/voice_activity.dart',
           'src/state/agent_session_controller.dart',
           'src/ui/ai_tool_call_view.dart',
+          'src/ui/call_time.dart',
           'src/ui/contrast.dart',
           'src/ui/generative_ui/openable_link.dart',
           'src/ui/tool_approval_card.dart',

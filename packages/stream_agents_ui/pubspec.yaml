@@ -13,7 +13,8 @@ environment:
   flutter: ">=3.44.0"
 
 dependencies:
-  # ui: `clock.now()` in the generative-UI entrance, so tests can move time on with the tester.
+  # `clock.now()` in the generative-UI entrance and for the end of a voice call, so tests can move
+  # time on.
   clock: ^1.1.2
   # ui: deep equality of the generative-UI contract's JSON values.
   collection: ^1.19.0

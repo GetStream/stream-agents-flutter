@@ -10,6 +10,8 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
+import 'waiting_in_chat_tracker.dart';
+
 final _sessionVoiceControllers = Expando<VoiceController>('AgentSessionController.voice');
 
 /// Adds WebRTC voice and camera handoff to [AgentSessionController].
@@ -62,7 +64,10 @@ final class VoiceController extends ChangeNotifier {
   factory VoiceController._forSession(AgentSessionController session) {
     final controller = session.isPreview
         ? VoiceController.preview()
-        : VoiceController.attached(openSession: session.openAndMarkUsed);
+        : VoiceController.attached(
+            openSession: session.openAndMarkUsed,
+            onOver: session.voiceCallOver,
+          );
     controller._detachFromSession = session.attachLifecycleHooks(
       onBeforeClose: controller._beforeSessionClose,
       onDispose: controller.dispose,
@@ -73,6 +78,7 @@ final class VoiceController extends ChangeNotifier {
   VoiceController._live({
     required Future<VoiceSession> Function() this._createVoiceSession,
     this._onLeave,
+    this._onOver,
   });
 
   /// Creates a voice controller whose [start] joins the call of the [VoiceSession] that
@@ -100,7 +106,10 @@ final class VoiceController extends ChangeNotifier {
   /// [hangUp] leaves the call and calls [AgentSession.stopVoice] while keeping the underlying chat
   /// session open.
   @visibleForTesting
-  factory VoiceController.attached({required Future<AgentSession> Function() openSession}) {
+  factory VoiceController.attached({
+    required Future<AgentSession> Function() openSession,
+    void Function(VoiceCallOutcome outcome, Duration? duration)? onOver,
+  }) {
     AgentSession? opened;
     late final VoiceController controller;
     return controller = VoiceController._live(
@@ -121,6 +130,7 @@ final class VoiceController extends ChangeNotifier {
         // again, which would end a call started since.
         if (opened case final session? when session.isOnCall) await session.stopVoice();
       },
+      onOver: onOver,
     );
   }
 
@@ -129,7 +139,8 @@ final class VoiceController extends ChangeNotifier {
   ///
   /// Performs no router, Stream Video, or hardware I/O. Interactive controls ([start], [hangUp],
   /// [end], [toggleMute], [setMuted], [toggleCamera], [setCameraEnabled], [switchCamera],
-  /// [setCameraFacing], and [decideTool]) update the exposed [ValueListenable]s directly in memory.
+  /// [setCameraFacing], [decideTool], and [chatOpened]) update the exposed [ValueListenable]s
+  /// directly in memory.
   VoiceController.preview({
     VoicePresence? presence,
     VoiceCaption? caption,
@@ -144,8 +155,10 @@ final class VoiceController extends ChangeNotifier {
     ToolApprovalRequest? pendingApproval,
     List<AIToolCallPart> toolCalls = const [],
     AIToolApprovalState approvalState = const AIToolApprovalIdle(),
+    bool hasWaitingInChat = false,
   }) : _createVoiceSession = null,
-       _onLeave = null {
+       _onLeave = null,
+       _onOver = null {
     _presence.value =
         presence ??
         (isJoined
@@ -165,6 +178,7 @@ final class VoiceController extends ChangeNotifier {
     _toolCalls.value = List<AIToolCallPart>.unmodifiable(toolCalls);
     _pendingApproval.value = pendingApproval;
     _approvalState.value = approvalState;
+    _hasWaitingInChat.value = hasWaitingInChat;
   }
 
   // A bug in the app's own function, which the failure to start on screen would hide.
@@ -193,6 +207,9 @@ final class VoiceController extends ChangeNotifier {
   /// What leaving a call also does, once its voice session is left.
   final Future<void> Function()? _onLeave;
 
+  /// Told once of each call as it is over: how it ended, and how long it lasted once joined.
+  final void Function(VoiceCallOutcome outcome, Duration? duration)? _onOver;
+
   bool get _isPreview => _createVoiceSession == null;
 
   final _presence = ValueNotifier<VoicePresence>(_idlePresence);
@@ -210,6 +227,7 @@ final class VoiceController extends ChangeNotifier {
   final _toolCalls = ValueNotifier<List<AIToolCallPart>>(const []);
   final _pendingApproval = ValueNotifier<ToolApprovalRequest?>(null);
   final _approvalState = ValueNotifier<AIToolApprovalState>(const AIToolApprovalIdle());
+  final _hasWaitingInChat = ValueNotifier<bool>(false);
 
   final _subscriptions = <StreamSubscription<Object?>>[];
   StreamSubscription<video.CallParticipantState?>? _localParticipantSub;
@@ -219,11 +237,15 @@ final class VoiceController extends ChangeNotifier {
   VoiceSession? _voice;
   Set<String> _turnsBeforeVoice = const {};
   final _toolCallStarts = <String, DateTime>{};
+  final _waitingInChat = WaitingInChatTracker();
   bool? _pendingMuted;
 
   AgentsException? _startFailure;
   AgentsException? _voiceFailure;
   AgentsException? _agentError;
+
+  /// Whether a call was started that [_onOver] was not told of yet.
+  var _isUnderWay = false;
 
   var _generation = 0;
 
@@ -285,6 +307,15 @@ final class VoiceController extends ChangeNotifier {
   /// Approval submission state for [pendingApproval].
   ValueListenable<AIToolApprovalState> get approvalState => _approvalState;
 
+  /// Whether the agent put something in the chat that waits for the person, such as interactive UI
+  /// or a tool call to approve there, since they last said, typed or tapped something.
+  ///
+  /// A tool call that the call itself asks about, in [pendingApproval] or out loud, does not count.
+  ///
+  /// It is `false` again after [chatOpened], [hangUp] or the next [start]. A call that ends by itself
+  /// does not clear it.
+  ValueListenable<bool> get hasWaitingInChat => _hasWaitingInChat;
+
   /// Escape hatch exposing the active [VoiceSession], or null when not started.
   VoiceSession? get voiceSession => _voice;
 
@@ -327,6 +358,7 @@ final class VoiceController extends ChangeNotifier {
 
   Future<void> _runStart({required bool camera, required CameraFacing facing}) async {
     final generation = ++_generation;
+    _isUnderWay = true;
     // Kept from a call that failed, or that went without a hang-up.
     final failed = _voice;
     if (failed != null) _unbindVoice();
@@ -341,6 +373,7 @@ final class VoiceController extends ChangeNotifier {
       if (_toolCalls.value.isNotEmpty && _set(_toolCalls, const <AIToolCallPart>[])) changed = true;
       if (_set(_presence, _connectingPresence)) changed = true;
       if (_set(_failure, null)) changed = true;
+      if (_forgetWaitingInChat()) changed = true;
       if (failed != null && _clearCallValues()) changed = true;
       return changed;
     });
@@ -383,6 +416,7 @@ final class VoiceController extends ChangeNotifier {
         if (_disposed || generation != _generation) return;
         final nextPresence = voice.presence.value;
         _voiceFailure = voice.failure.value;
+        if (voice.call.value == null) _over(VoiceCallOutcome.failed);
         _batchUpdate(() {
           var changed = false;
           if (_set(_failure, _computeFailure())) changed = true;
@@ -392,6 +426,7 @@ final class VoiceController extends ChangeNotifier {
       }
     } on Object catch (error) {
       if (!_disposed && generation == _generation) {
+        _over(VoiceCallOutcome.failed);
         _startFailure = AgentsException.reporting(error);
         _batchUpdate(() {
           var changed = false;
@@ -480,6 +515,7 @@ final class VoiceController extends ChangeNotifier {
     // another start does not take the overtaken one for its own.
     _creating = null;
     _starting = null;
+    _over(VoiceCallOutcome.cancelled);
     _unbindVoice();
     _approvalStates.clear();
     _startFailure = null;
@@ -545,6 +581,20 @@ final class VoiceController extends ChangeNotifier {
     // With no voice session to end, an end still takes the agent off the call.
     await createdVoiceSession?.leave().then<void>((_) {}, onError: (Object _) {});
     await _onLeave?.call().then<void>((_) {}, onError: (Object _) {});
+  }
+
+  /// Tells [_onOver] of the call under way, once, before its values are cleared. One that was
+  /// joined ended, however it went after that; one that was not is over with [unjoined].
+  void _over(VoiceCallOutcome unjoined) {
+    if (!_isUnderWay) return;
+    _isUnderWay = false;
+    switch (_callStartedAt.value) {
+      case final startedAt?:
+        final lasted = DateTime.now().difference(startedAt);
+        _onOver?.call(VoiceCallOutcome.ended, lasted.isNegative ? Duration.zero : lasted);
+      case null:
+        _onOver?.call(unjoined, null);
+    }
   }
 
   /// Tells dictation whether this call uses the microphone: from when it starts connecting until it
@@ -687,6 +737,16 @@ final class VoiceController extends ChangeNotifier {
     }
   }
 
+  /// Says that the person sees the chat: [hasWaitingInChat] is `false` until the agent puts
+  /// something new there.
+  ///
+  /// The voice views call it as they open the chat; call it too when the person gets there another
+  /// way, and when they come back from it.
+  void chatOpened() {
+    _waitingInChat.markSeen();
+    _batchUpdate(() => _set(_hasWaitingInChat, false));
+  }
+
   /// Approves a pending tool call [request] on the active voice session.
   @Deprecated('Use decideTool(request.id, allowed: true) instead.')
   Future<void> approve(ToolApprovalRequest request) => decideTool(request.id, allowed: true);
@@ -786,6 +846,7 @@ final class VoiceController extends ChangeNotifier {
       }
       if (_voice case final voice? when previous != null) _keepMicrophoneUntilLeft(voice);
     }
+    if (previous != null && next == null) _over(VoiceCallOutcome.failed);
     _batchUpdate(() {
       var changed = false;
       if (_set(_call, next)) changed = true;
@@ -825,8 +886,28 @@ final class VoiceController extends ChangeNotifier {
       var changed = false;
       if (_set(_liveUITurn, latest)) changed = true;
       if (!listEquals(_toolCalls.value, calls) && _set(_toolCalls, calls)) changed = true;
+      if (_syncWaitingInChat()) changed = true;
       return changed;
     });
+  }
+
+  /// Inside a [_batchUpdate].
+  bool _syncWaitingInChat() {
+    if (_voice?.session case final session?) {
+      _waitingInChat.update(
+        session.turns,
+        before: _turnsBeforeVoice,
+        approvals: {for (final request in session.approvals.value) request.id},
+        asksFirst: session.asksFirst,
+      );
+    }
+    return _set(_hasWaitingInChat, _waitingInChat.hasWaiting);
+  }
+
+  /// Inside a [_batchUpdate].
+  bool _forgetWaitingInChat() {
+    _waitingInChat.clear();
+    return _set(_hasWaitingInChat, false);
   }
 
   void _onSessionEvent(AgentEvent event) {
@@ -865,6 +946,7 @@ final class VoiceController extends ChangeNotifier {
       var changed = false;
       if (_set(_pendingApproval, first)) changed = true;
       if (_set(_approvalState, nextState)) changed = true;
+      if (_syncWaitingInChat()) changed = true;
       return changed;
     });
   }
@@ -880,6 +962,7 @@ final class VoiceController extends ChangeNotifier {
       if (_set(_isMuted, false)) changed = true;
       if (_set(_presence, _idlePresence)) changed = true;
       if (_set(_failure, null)) changed = true;
+      if (_forgetWaitingInChat()) changed = true;
       return changed;
     });
   }
@@ -962,6 +1045,7 @@ final class VoiceController extends ChangeNotifier {
     _toolCalls.dispose();
     _pendingApproval.dispose();
     _approvalState.dispose();
+    _hasWaitingInChat.dispose();
 
     if (voice != null || creating != null) {
       unawaited(

@@ -55,6 +55,8 @@ class VoiceMode extends ChangeNotifier with WidgetsBindingObserver {
   /// on, with the bar over the chat.
   Future<void> openScreen(BuildContext context) async {
     if (isScreenOpen) return;
+    // What came in while the person was in the chat.
+    voice.chatOpened();
     final screen = MaterialPageRoute<void>(
       fullscreenDialog: true,
       builder: (context) => VoiceScreen(mode: this),
@@ -64,6 +66,8 @@ class VoiceMode extends ChangeNotifier with WidgetsBindingObserver {
     await Navigator.of(context).push(screen);
     if (_isDisposed) return;
     _screen = null;
+    // However the person went back to the chat, such as with the system's back button.
+    voice.chatOpened();
     if (!voice.isJoined.value) {
       _refused = null;
       _cameraFailure = null;

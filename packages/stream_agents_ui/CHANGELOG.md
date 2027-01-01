@@ -240,6 +240,12 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 ✅ Added
 
+- A voice call leaves a line in the conversation once it is over: "Voice chat · 04:32", "Voice chat
+  cancelled" or "Voice chat failed". `voiceCallStatusBuilder`, on `MessageList` and
+  `AgentSessionView`, replaces the `VoiceCallStatusView` it is drawn with.
+- `AgentSessionController.voiceCalls`: the calls made from this device in the conversation, as
+  `VoiceCallRecord`s with a `VoiceCallOutcome`. They are kept in memory, so a conversation opened
+  again has none.
 - Logs, off by default. See `stream_agents_core`'s changelog.
 - `AgentSessionController.hasMessages`: whether the conversation shows anything, a message or a
   question waiting to be sent.

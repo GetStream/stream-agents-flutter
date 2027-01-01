@@ -77,6 +77,16 @@ void main() {
     expect(find.text('In voice call'), findsOneWidget);
   });
 
+  testWidgets('what came in while the person was in the chat does not wait for them on the call', (
+    tester,
+  ) async {
+    final voice = VoiceController.preview(isJoined: true, hasWaitingInChat: true);
+    await showCall(tester, voice);
+
+    expect(find.byTooltip('Open chat'), findsOneWidget);
+    expect(find.text("I've put something in the chat"), findsNothing);
+  });
+
   testWidgets('going back from a call that still connects hangs up', (tester) async {
     final voice = VoiceController.preview(isStarting: true);
     await showCall(tester, voice);

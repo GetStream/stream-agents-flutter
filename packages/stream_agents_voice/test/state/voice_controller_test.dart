@@ -471,6 +471,64 @@ void main() {
       await Future.wait([starting, leaving]);
     });
 
+    test('a chat records each of its calls once, by how it ended', () async {
+      final session = AgentSessionController.create(createSession: agents.chat);
+      addTearDown(() async {
+        await session.close();
+        session.dispose();
+      });
+      List<VoiceCallOutcome> outcomes() => [
+        for (final call in session.voiceCalls.value) call.outcome,
+      ];
+
+      // The conversation's session can't open.
+      router.failCreate = true;
+      await session.voice.start();
+      expect(outcomes(), [VoiceCallOutcome.failed]);
+      router.failCreate = false;
+
+      // Hung up while it connects.
+      final starting = session.voice.start();
+      await Future.wait([session.voice.hangUp(), starting]);
+      expect(outcomes(), [VoiceCallOutcome.failed, VoiceCallOutcome.cancelled]);
+
+      // Each try is a call of its own, and leaving one that failed adds none.
+      await session.voice.start();
+      await session.voice.start();
+      await session.voice.hangUp();
+      expect(outcomes(), [
+        VoiceCallOutcome.failed,
+        VoiceCallOutcome.cancelled,
+        VoiceCallOutcome.failed,
+        VoiceCallOutcome.failed,
+      ]);
+      expect(session.voiceCalls.value.map((call) => call.duration), everyElement(isNull));
+    });
+
+    test('a chat records how long a call that was joined lasted, however it ends', () async {
+      joinFakeCalls(agents, userId: 'ada');
+      final session = AgentSessionController.create(createSession: agents.chat);
+      addTearDown(() async {
+        await session.close();
+        session.dispose();
+      });
+
+      await session.voice.start();
+      await session.voice.hangUp();
+      expect(session.voiceCalls.value.single.outcome, VoiceCallOutcome.ended);
+      expect(session.voiceCalls.value.single.duration, isNotNull);
+
+      // The session ends, which takes the call with it.
+      await session.voice.start();
+      await session.session!.close();
+      await waitUntil(() => !session.voice.isJoined.value);
+      await session.voice.hangUp();
+      expect(session.voiceCalls.value.map((call) => call.outcome), [
+        VoiceCallOutcome.ended,
+        VoiceCallOutcome.ended,
+      ]);
+    });
+
     test('muting a call that is left while it starts does not mute the next one', () async {
       final chat = await agents.chat();
       final controller = VoiceController.attached(openSession: () async => chat);
@@ -750,6 +808,152 @@ void main() {
       router.latestSocket.send(call('c1', 'add_reminder', 'progress', 'in_progress'));
       await waitUntil(() => controller.toolCalls.value.first.status == AIToolCallStatus.running);
       expect(controller.toolCalls.value.first.isAskedAloud, isFalse);
+    });
+
+    group('hasWaitingInChat', () {
+      late AgentSession chat;
+      late VoiceController voice;
+
+      /// Has the chat receive [events] from the router.
+      Future<void> receive(List<Map<String, Object?>> events) async {
+        const last = AgentEventKind('the_last');
+        final received = chat.events().firstWhere((event) => event.kind == last);
+        [
+          ...events,
+          {'type': last},
+        ].forEach(router.latestSocket.send);
+        await received;
+        await pumpEventQueue();
+      }
+
+      Map<String, Object?> responding(String turn) => {'type': 'responding', 'turn_id': turn};
+
+      Map<String, Object?> ui(String turn) => {
+        'type': 'ui_completed',
+        'turn_id': turn,
+        'format': 'openui',
+        'content': 'root = Card("Trips")',
+      };
+
+      Map<String, Object?> toolCall(String id, {String tool = 'create_issue', String? status}) => {
+        'type': status == null ? 'tool_call.started' : 'tool_call.progress',
+        'turn_id': 'reply',
+        'tool_call_id': id,
+        'tool': tool,
+        'status': status ?? 'waiting',
+      };
+
+      /// Puts the person on a call of a chat that has UI from before it.
+      setUp(() async {
+        joinFakeCalls(agents, userId: 'ada');
+        chat = await agents.chat(
+          tools: [
+            AgentTool(
+              name: 'add_reminder',
+              description: 'Add a reminder',
+              approval: const ToolApproval('Add this reminder?'),
+              run: (_) => 'added',
+            ),
+          ],
+        );
+        await receive([responding('before'), ui('before')]);
+        voice = VoiceController.attached(openSession: () async => chat);
+        await voice.start();
+      });
+
+      tearDown(() async {
+        voice.dispose();
+        await chat.close();
+      });
+
+      test('UI waits from its first piece until the person says something', () async {
+        expect(voice.hasWaitingInChat.value, isFalse, reason: 'the UI from before the call');
+
+        await receive([
+          responding('reply'),
+          {
+            'type': 'ui_delta',
+            'turn_id': 'reply',
+            'format': 'openui',
+            'delta': 'root = Card("Trips")\n',
+          },
+        ]);
+        expect(voice.hasWaitingInChat.value, isTrue);
+
+        await receive([
+          {'type': 'interrupted', 'turn_id': 'reply'},
+        ]);
+        expect(voice.hasWaitingInChat.value, isTrue);
+
+        await receive([
+          {'type': 'heard', 'text': 'The first one'},
+        ]);
+        expect(voice.hasWaitingInChat.value, isFalse);
+      });
+
+      test('what the person types in the chat answers what waits there', () async {
+        await receive([responding('reply'), ui('reply')]);
+        expect(voice.hasWaitingInChat.value, isTrue);
+
+        await chat.responses.create('The first one');
+        expect(voice.hasWaitingInChat.value, isFalse);
+      });
+
+      test('a tool waits for approval in the chat, unless the call asks for it', () async {
+        await receive([
+          responding('reply'),
+          toolCall('asked', tool: 'add_reminder'),
+          {
+            'type': 'tool_call',
+            'id': 'asked',
+            'name': 'add_reminder',
+            'arguments': '{}',
+            'run': true,
+          },
+        ]);
+        expect(voice.pendingApproval.value?.id, 'asked');
+        expect(voice.hasWaitingInChat.value, isFalse);
+        await voice.decideTool('asked', allowed: true);
+        await pumpEventQueue();
+        expect(voice.hasWaitingInChat.value, isFalse);
+
+        await receive([toolCall('waits')]);
+        expect(voice.hasWaitingInChat.value, isTrue);
+        await receive([toolCall('waits', status: 'in_progress')]);
+        expect(voice.hasWaitingInChat.value, isFalse);
+      });
+
+      test('once the chat was opened, only something new waits there', () async {
+        await receive([responding('reply'), ui('reply'), toolCall('first')]);
+        voice.chatOpened();
+        expect(voice.hasWaitingInChat.value, isFalse);
+
+        await receive([
+          {'type': 'response_delta', 'turn_id': 'reply', 'text': 'Have a look.'},
+        ]);
+        expect(chat.turns.last.text, 'Have a look.');
+        expect(voice.hasWaitingInChat.value, isFalse);
+
+        await receive([toolCall('second')]);
+        expect(voice.hasWaitingInChat.value, isTrue);
+      });
+
+      test('something waits on after the call ends by itself, until the person leaves it or starts '
+          'another', () async {
+        await receive([responding('first'), ui('first')]);
+        await voice.hangUp();
+        expect(voice.hasWaitingInChat.value, isFalse);
+
+        await voice.start();
+        await receive([responding('second'), ui('second')]);
+        await chat.close();
+        await waitUntil(() => !voice.isJoined.value);
+        expect(voice.hasWaitingInChat.value, isTrue);
+
+        final starting = voice.start();
+        expect(voice.hasWaitingInChat.value, isFalse);
+        await starting;
+      });
     });
 
     test(

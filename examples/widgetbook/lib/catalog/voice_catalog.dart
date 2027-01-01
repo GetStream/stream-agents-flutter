@@ -14,7 +14,9 @@ WidgetbookFolder buildVoiceFolder() => WidgetbookFolder(
     _buildVoiceWaveComponent(),
     _buildVoiceControlsComponent(),
     _buildVoiceCallBarComponent(),
+    _buildVoiceCallStatusComponent(),
     _buildCaptionViewComponent(),
+    _buildVoiceWaitingCaptionComponent(),
     _buildVoiceApprovalBannerComponent(),
     _buildCameraPreviewComponent(),
   ],
@@ -208,7 +210,13 @@ WidgetbookComponent _buildVoiceControlsComponent() => WidgetbookComponent(
         final showCamera = context.knobs.boolean(label: 'Show Camera Button');
         final showChat = context.knobs.boolean(label: 'Show Chat Button', initialValue: true);
         final isJoined = context.knobs.boolean(label: 'Joined', initialValue: true);
-        final config = (isMuted: isMuted, isCameraEnabled: isCameraEnabled, isJoined: isJoined);
+        final hasWaitingInChat = context.knobs.boolean(label: 'Waiting in Chat');
+        final config = (
+          isMuted: isMuted,
+          isCameraEnabled: isCameraEnabled,
+          isJoined: isJoined,
+          hasWaitingInChat: hasWaitingInChat,
+        );
 
         return WidgetbookSurface(
           child: PreviewControllerHost<VoiceController, Object>(
@@ -218,6 +226,7 @@ WidgetbookComponent _buildVoiceControlsComponent() => WidgetbookComponent(
               isStarting: !isJoined,
               isMuted: isMuted,
               isCameraEnabled: isCameraEnabled,
+              hasWaitingInChat: hasWaitingInChat,
             ),
             builder: (context, voice) => VoiceControls(
               voice: voice,
@@ -279,6 +288,33 @@ WidgetbookComponent _buildVoiceCallBarComponent() => WidgetbookComponent(
   ],
 );
 
+WidgetbookComponent _buildVoiceCallStatusComponent() => WidgetbookComponent(
+  name: 'VoiceCallStatusView',
+  useCases: [
+    WidgetbookUseCase(
+      name: 'A Finished Call',
+      builder: (context) {
+        final outcome = context.knobs.object.segmented<VoiceCallOutcome>(
+          label: 'Outcome',
+          options: VoiceCallOutcome.values,
+          initialOption: VoiceCallOutcome.ended,
+          labelBuilder: (value) => value.name,
+        );
+        return WidgetbookSurface(
+          child: VoiceCallStatusView(
+            call: VoiceCallRecord(
+              id: 'call',
+              outcome: outcome,
+              duration: const Duration(minutes: 4, seconds: 32),
+              endedAt: DateTime(2026),
+            ),
+          ),
+        );
+      },
+    ),
+  ],
+);
+
 WidgetbookComponent _buildCaptionViewComponent() => WidgetbookComponent(
   name: 'VoiceCaptions',
   useCases: [
@@ -311,6 +347,19 @@ WidgetbookComponent _buildCaptionViewComponent() => WidgetbookComponent(
           ),
         );
       },
+    ),
+  ],
+);
+
+WidgetbookComponent _buildVoiceWaitingCaptionComponent() => WidgetbookComponent(
+  name: 'VoiceWaitingCaption',
+  useCases: [
+    WidgetbookUseCase(
+      name: 'Something in the Chat',
+      builder: (context) => WidgetbookSurface(
+        maxWidth: 360,
+        child: VoiceWaitingCaption(onTap: () => showPreviewAction(context, 'Line tapped')),
+      ),
     ),
   ],
 );
