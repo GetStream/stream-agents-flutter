@@ -10,6 +10,8 @@ import 'package:stream_agents_ui/stream_agents_ui.dart';
 import 'package:stream_agents_voice/src/rtc/rtc.dart';
 import 'package:stream_video_flutter/stream_video_flutter.dart' as video;
 
+import 'waiting_in_chat_tracker.dart';
+
 final _sessionVoiceControllers = Expando<VoiceController>('AgentSessionController.voice');
 
 /// Adds WebRTC voice and camera handoff to [AgentSessionController].
@@ -137,7 +139,8 @@ final class VoiceController extends ChangeNotifier {
   ///
   /// Performs no router, Stream Video, or hardware I/O. Interactive controls ([start], [hangUp],
   /// [end], [toggleMute], [setMuted], [toggleCamera], [setCameraEnabled], [switchCamera],
-  /// [setCameraFacing], and [decideTool]) update the exposed [ValueListenable]s directly in memory.
+  /// [setCameraFacing], [decideTool], and [chatOpened]) update the exposed [ValueListenable]s
+  /// directly in memory.
   VoiceController.preview({
     VoicePresence? presence,
     VoiceCaption? caption,
@@ -152,6 +155,7 @@ final class VoiceController extends ChangeNotifier {
     ToolApprovalRequest? pendingApproval,
     List<AIToolCallPart> toolCalls = const [],
     AIToolApprovalState approvalState = const AIToolApprovalIdle(),
+    bool hasWaitingInChat = false,
   }) : _createVoiceSession = null,
        _onLeave = null,
        _onOver = null {
@@ -174,6 +178,7 @@ final class VoiceController extends ChangeNotifier {
     _toolCalls.value = List<AIToolCallPart>.unmodifiable(toolCalls);
     _pendingApproval.value = pendingApproval;
     _approvalState.value = approvalState;
+    _hasWaitingInChat.value = hasWaitingInChat;
   }
 
   // A bug in the app's own function, which the failure to start on screen would hide.
@@ -222,6 +227,7 @@ final class VoiceController extends ChangeNotifier {
   final _toolCalls = ValueNotifier<List<AIToolCallPart>>(const []);
   final _pendingApproval = ValueNotifier<ToolApprovalRequest?>(null);
   final _approvalState = ValueNotifier<AIToolApprovalState>(const AIToolApprovalIdle());
+  final _hasWaitingInChat = ValueNotifier<bool>(false);
 
   final _subscriptions = <StreamSubscription<Object?>>[];
   StreamSubscription<video.CallParticipantState?>? _localParticipantSub;
@@ -231,6 +237,7 @@ final class VoiceController extends ChangeNotifier {
   VoiceSession? _voice;
   Set<String> _turnsBeforeVoice = const {};
   final _toolCallStarts = <String, DateTime>{};
+  final _waitingInChat = WaitingInChatTracker();
   bool? _pendingMuted;
 
   AgentsException? _startFailure;
@@ -300,6 +307,15 @@ final class VoiceController extends ChangeNotifier {
   /// Approval submission state for [pendingApproval].
   ValueListenable<AIToolApprovalState> get approvalState => _approvalState;
 
+  /// Whether the agent put something in the chat that waits for the person, such as interactive UI
+  /// or a tool call to approve there, since they last said, typed or tapped something.
+  ///
+  /// A tool call that the call itself asks about, in [pendingApproval] or out loud, does not count.
+  ///
+  /// It is `false` again after [chatOpened], [hangUp] or the next [start]. A call that ends by itself
+  /// does not clear it.
+  ValueListenable<bool> get hasWaitingInChat => _hasWaitingInChat;
+
   /// Escape hatch exposing the active [VoiceSession], or null when not started.
   VoiceSession? get voiceSession => _voice;
 
@@ -357,6 +373,7 @@ final class VoiceController extends ChangeNotifier {
       if (_toolCalls.value.isNotEmpty && _set(_toolCalls, const <AIToolCallPart>[])) changed = true;
       if (_set(_presence, _connectingPresence)) changed = true;
       if (_set(_failure, null)) changed = true;
+      if (_forgetWaitingInChat()) changed = true;
       if (failed != null && _clearCallValues()) changed = true;
       return changed;
     });
@@ -720,6 +737,16 @@ final class VoiceController extends ChangeNotifier {
     }
   }
 
+  /// Says that the person sees the chat: [hasWaitingInChat] is `false` until the agent puts
+  /// something new there.
+  ///
+  /// The voice views call it as they open the chat; call it too when the person gets there another
+  /// way, and when they come back from it.
+  void chatOpened() {
+    _waitingInChat.markSeen();
+    _batchUpdate(() => _set(_hasWaitingInChat, false));
+  }
+
   /// Approves a pending tool call [request] on the active voice session.
   @Deprecated('Use decideTool(request.id, allowed: true) instead.')
   Future<void> approve(ToolApprovalRequest request) => decideTool(request.id, allowed: true);
@@ -863,8 +890,28 @@ final class VoiceController extends ChangeNotifier {
       var changed = false;
       if (_set(_liveUITurn, latest)) changed = true;
       if (!listEquals(_toolCalls.value, calls) && _set(_toolCalls, calls)) changed = true;
+      if (_syncWaitingInChat()) changed = true;
       return changed;
     });
+  }
+
+  /// Inside a [_batchUpdate].
+  bool _syncWaitingInChat() {
+    if (_voice?.session case final session?) {
+      _waitingInChat.update(
+        session.turns,
+        before: _turnsBeforeVoice,
+        approvals: {for (final request in session.approvals.value) request.id},
+        asksFirst: session.asksFirst,
+      );
+    }
+    return _set(_hasWaitingInChat, _waitingInChat.hasWaiting);
+  }
+
+  /// Inside a [_batchUpdate].
+  bool _forgetWaitingInChat() {
+    _waitingInChat.clear();
+    return _set(_hasWaitingInChat, false);
   }
 
   void _onSessionEvent(AgentEvent event) {
@@ -903,6 +950,7 @@ final class VoiceController extends ChangeNotifier {
       var changed = false;
       if (_set(_pendingApproval, first)) changed = true;
       if (_set(_approvalState, nextState)) changed = true;
+      if (_syncWaitingInChat()) changed = true;
       return changed;
     });
   }
@@ -918,6 +966,7 @@ final class VoiceController extends ChangeNotifier {
       if (_set(_isMuted, false)) changed = true;
       if (_set(_presence, _idlePresence)) changed = true;
       if (_set(_failure, null)) changed = true;
+      if (_forgetWaitingInChat()) changed = true;
       return changed;
     });
   }
@@ -1000,6 +1049,7 @@ final class VoiceController extends ChangeNotifier {
     _toolCalls.dispose();
     _pendingApproval.dispose();
     _approvalState.dispose();
+    _hasWaitingInChat.dispose();
 
     if (voice != null || creating != null) {
       unawaited(

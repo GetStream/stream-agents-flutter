@@ -13,6 +13,7 @@ class VoiceControlButton extends StatelessWidget {
     required this.foregroundColor,
     required this.onPressed,
     this.isSelected = false,
+    this.status,
   });
 
   /// Width and height of the button.
@@ -36,27 +37,37 @@ class VoiceControlButton extends StatelessWidget {
   /// Whether what the button turns on, such as the camera, is on.
   final bool isSelected;
 
+  /// What screen readers say besides [tooltip] about how things stand, or null for nothing.
+  final String? status;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.streamColorScheme;
     final isEnabled = onPressed != null;
-    return Semantics(
-      button: true,
-      enabled: isEnabled,
-      selected: isSelected,
-      label: tooltip,
-      child: Material(
-        color: isEnabled ? backgroundColor : colors.backgroundDisabled,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: IconButton(
-          tooltip: tooltip,
-          iconSize: 32,
-          constraints: const BoxConstraints.tightFor(width: size, height: size),
-          color: foregroundColor,
-          disabledColor: colors.textDisabled,
-          icon: Icon(icon),
-          onPressed: onPressed,
+    // One node for screen readers, which would find the label and the button apart.
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: isEnabled,
+        selected: isSelected,
+        label: tooltip,
+        value: status,
+        child: Material(
+          color: isEnabled ? backgroundColor : colors.backgroundDisabled,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: Tooltip(
+            message: tooltip,
+            excludeFromSemantics: true,
+            child: IconButton(
+              iconSize: 32,
+              constraints: const BoxConstraints.tightFor(width: size, height: size),
+              color: foregroundColor,
+              disabledColor: colors.textDisabled,
+              icon: Icon(icon),
+              onPressed: onPressed,
+            ),
+          ),
         ),
       ),
     );
