@@ -305,7 +305,7 @@ Add only the packages your app needs. `stream_agents_ui` re-exports `stream_agen
 
 | Package | What it provides | Depends on |
 | --- | --- | --- |
-| [`stream_agents_core`](packages/stream_agents_core) | The client (`StreamAgents`), sessions (`AgentSession`), tools (`AgentTool`), and conversation state in pure Dart — no Flutter, so it runs in a CLI, on a server, or in tests. | Pure Dart |
+| [`stream_agents_core`](packages/stream_agents_core) | The client (`StreamAgents`), sessions (`AgentSession`), tools (`AgentTool`), and conversation state in pure Dart — no Flutter, so it runs in a CLI, on a server, or in tests. | `stream_core` (pure Dart) |
 | [`stream_agents_ui`](packages/stream_agents_ui) | Drop-in Flutter chat: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call, approval and OAuth cards, `AITheme`, and `AgentSessionController`. No WebRTC. | `stream_agents_core`, `stream_core_flutter` |
 | [`stream_agents_voice`](packages/stream_agents_voice) | Real-time voice and camera vision over Stream Video: `VoiceSession`, `VoiceController` (`session.voice`), `VoiceView`, `VoiceControls`, `VoiceGlow`, `VoiceWave`, and `VoiceTheme`. | `stream_agents_ui`, `stream_video_flutter` |
 | [`stream_agents_openui`](packages/stream_agents_openui) | Interactive replies in OpenUI Lang: `OpenUIRenderer`, OpenUI's component libraries, and `OpenUITheme`. | `stream_agents_ui` |

@@ -1,7 +1,7 @@
 # Official Flutter SDK for Stream Agents
 
 > Add AI chat agents to your Flutter app in minutes — powered by unified Flutter state
-> controllers, drop-in Material widgets, headless builders, and Stream Chat persistence, with zero
+> controllers, drop-in Flutter widgets, headless builders, and Stream Chat persistence, with zero
 > WebRTC native dependencies.
 
 [![Pub](https://img.shields.io/pub/v/stream_agents_ui.svg)](https://pub.dev/packages/stream_agents_ui)
