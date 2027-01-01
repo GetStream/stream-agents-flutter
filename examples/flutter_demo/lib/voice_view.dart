@@ -26,10 +26,12 @@ class _DemoVoiceViewState extends State<DemoVoiceView> {
   late final bool _ownsVoice = widget.voice == null;
   late final VoiceController _voice =
       widget.voice ??
-      VoiceController.standalone(
-        agents: Demo.agents,
-        agent: Demo.agentName,
-        tools: Demo.tools,
+      VoiceController.create(
+        () => VoiceSession.start(
+          Demo.agents,
+          agent: Demo.agentName,
+          tools: Demo.tools,
+        ),
       );
 
   @override

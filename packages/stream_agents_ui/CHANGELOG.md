@@ -2,6 +2,7 @@
 
 💥 Breaking
 
+- `LiveValue` is replaced by `StateEmitter`. See `stream_agents_core`'s changelog.
 - Updated `AgentSessionView.connectionFailedBuilder` from `(context, error, retry)` to
   `(context, props)`, a `SessionErrorStateProps`: read `props.failed.cause` for `error` and
   `props.onRetry` for `retry`. It fills the screen below the top bar and header in place of the
@@ -239,6 +240,7 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
 
 ✅ Added
 
+- Logs, off by default. See `stream_agents_core`'s changelog.
 - `AgentSessionController.hasMessages`: whether the conversation shows anything, a message or a
   question waiting to be sent.
 - `AIUIHost` and `AIUIView`: draw the UI an agent writes in its replies (A2UI or OpenUI Lang) with
@@ -249,7 +251,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   set a limit.
 - `AIToolCallPart.deadline`, an `AIToolCallDeadline`: when the router stops waiting for the person's
   answer, with the seconds left.
-- `AIToolCallStatus.requiresUserAction`: whether a call waits for an approval or a sign-in.
+- `AIToolCallStatus.isRunning`, `isFinished` and `requiresUserAction`: whether a call is still under
+  way, is over, or waits for an approval or a sign-in.
 - `AIToolCallPart.isAskedAloud`: whether the agent asked a tool's question out loud on a voice call.
 - `AIUIAction.customData`: the action under `ai_ui_action`, for a chat that carries it on the
   person's message.
@@ -313,7 +316,8 @@ A color read from `AITheme.of(context)` is read from `context.streamColorScheme`
   with buttons to cancel, stop and send; what is heard goes after the text. It recognizes the
   device's language and stops after the platform's default pause: to set a `locale` or a
   `silenceTimeout`, build `MessageComposerDictationButton.fromProps(props, locale: …,
-  silenceTimeout: …)` in `inputTrailingBuilder`.
+  silenceTimeout: …)` in `inputTrailingBuilder`. It is off during a voice call, which uses the
+  microphone: a call that starts stops a running dictation and keeps its text.
 - `DictationController`, to `start`, `stop` or `cancel` a dictation and read its `DictationStatus`.
   The static `requestPermission` asks for the permissions ahead of the first dictation.
   `AITranslations.cancelDictation` and `transcribing` are its new texts.

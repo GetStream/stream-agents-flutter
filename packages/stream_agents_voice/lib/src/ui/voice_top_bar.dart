@@ -59,7 +59,12 @@ class VoiceTopBar extends StatelessWidget {
             builder: (context, _) {
               if (voice.isJoined.value) {
                 if (voice.callStartedAt.value case final startedAt?) {
-                  return VoiceCallTime(startedAt: startedAt, style: subtitleStyle);
+                  return VoiceCallTime(
+                    startedAt: startedAt,
+                    textOf: translations.voiceChatLasting,
+                    style: subtitleStyle,
+                    textAlign: TextAlign.center,
+                  );
                 }
               } else if (voice.isStarting.value) {
                 return line(translations.callConnecting, subtitleStyle);

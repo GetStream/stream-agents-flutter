@@ -161,18 +161,18 @@ final class AIChannelSync {
         _tell();
         _tellFailure(channel.failure);
       };
-      _subscriptions.add(session.isConnected.stream.listen((_) => _tell()));
+      _subscriptions.add(session.isConnected.listen((_) => _tell()));
     } else {
       _subscriptions
-        ..add(session.approvals.stream.listen((_) => _schedulePublish()))
+        ..add(session.approvals.listen((_) => _schedulePublish()))
         ..add(
-          session.isConnected.stream.listen((_) {
+          session.isConnected.listen((_) {
             _checkIdle();
             _schedulePublish();
           }),
         );
     }
-    _subscriptions.add(session.conversation.stream.listen(_onConversationChanged));
+    _subscriptions.add(session.conversation.listen(_onConversationChanged));
   }
 
   // The failure last told, as the channel gave it, to tell another one in its place too.

@@ -53,6 +53,7 @@ void main() {
         'lib/internal.dart': [
           'package:stream_core_flutter/core.dart',
           'src/chat/ai_message_parts.dart',
+          'src/flutter/voice_activity.dart',
           'src/state/agent_session_controller.dart',
           'src/ui/ai_tool_call_view.dart',
           'src/ui/contrast.dart',
@@ -157,6 +158,7 @@ List<String> _checkCore(Uri root) {
     'dart:typed_data',
     'package:http/',
     'package:meta/',
+    'package:stream_core/',
     'package:web_socket/',
   ];
   const forbiddenInTests = [

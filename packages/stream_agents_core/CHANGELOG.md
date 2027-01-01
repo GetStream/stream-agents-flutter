@@ -2,6 +2,9 @@
 
 💥 Breaking
 
+- `LiveValue` is replaced by `StateEmitter` from `stream_core`. It is a `Stream`, so drop `.stream`:
+  `session.conversation.listen(...)`. A paused listener now gets every change it missed, not only
+  the latest.
 - `AgentTool` parameters now use typed `ToolParam` maps (`ToolParam.string`, `.integer`, `.number`,
   `.boolean`, `.list`, `.object`, and `.raw`), replacing `AgentTool.strings(...)` and raw schema
   maps; `ToolParam` marks parameters required by default.
@@ -33,6 +36,8 @@
 
 ✅ Added
 
+- Logs for reconnects and for tools that throw, off by default. Turn them on with
+  `StreamLogger.configure`.
 - `ToolParam` and `ToolArguments` (with typed accessors like `string`, `integer`, `number`,
   `boolean`, `strings`, and `object`), plus synchronous `FutureOr` support for `AgentTool` handlers.
 - `TransportException.description`: the cause's own words, for a cause whose `toString` lists its

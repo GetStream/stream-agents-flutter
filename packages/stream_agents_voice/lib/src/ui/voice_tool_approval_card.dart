@@ -12,8 +12,8 @@ import 'voice_translations.dart';
 /// Displays an interactive tool-approval card bound to an [VoiceController].
 ///
 /// Observes [VoiceController.pendingApproval] and [VoiceController.approvalState] and submits
-/// user decisions through [VoiceController.approve] and [VoiceController.decline]. Renders
-/// [SizedBox.shrink] whenever there is no active pending approval.
+/// user decisions through [VoiceController.decideTool]. Renders [SizedBox.shrink] whenever there
+/// is no active pending approval.
 ///
 /// Its colors and text styles are the [ToolApprovalTheme]'s, over the defaults of a call.
 class VoiceToolApprovalCard extends StatelessWidget {
@@ -133,12 +133,12 @@ class VoiceToolApprovalCard extends StatelessWidget {
                 button(
                   AIToolApprovalDecision.declined,
                   label: given(approval.declineTitle) ?? VoiceTranslations.of(context).dontAllow,
-                  onPressed: () => unawaited(voice.decline(request)),
+                  onPressed: () => unawaited(voice.decideTool(request.id, allowed: false)),
                 ),
                 button(
                   AIToolApprovalDecision.allowed,
                   label: given(approval.allowTitle) ?? translations.allow,
-                  onPressed: () => unawaited(voice.approve(request)),
+                  onPressed: () => unawaited(voice.decideTool(request.id, allowed: true)),
                 ),
               ],
             ),

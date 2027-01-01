@@ -6,9 +6,15 @@
 library;
 
 export 'package:stream_core_flutter/core.dart'
-    show StreamButton, StreamButtonSize, StreamButtonStyle, StreamButtonType;
+    show
+        StreamButton,
+        StreamButtonSize,
+        StreamButtonStyle,
+        StreamButtonThemeStyle,
+        StreamButtonType;
 
 export 'src/chat/ai_message_parts.dart' show uiPartFromTurnUI;
+export 'src/flutter/voice_activity.dart' show VoiceActivity, voiceActivity;
 export 'src/state/agent_session_controller.dart' show AgentSessionControllerInternal;
 export 'src/ui/ai_tool_call_view.dart' show ToolCallDefaults;
 export 'src/ui/contrast.dart' show contrastingForeground;

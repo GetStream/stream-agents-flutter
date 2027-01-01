@@ -149,7 +149,7 @@ class VoiceView extends StatefulWidget {
   /// is given.
   final VoidCallback? onOpenChat;
 
-  /// What the button that ends the call does in place of leaving it with [VoiceController.leave].
+  /// What the button that ends the call does in place of leaving it with [VoiceController.hangUp].
   ///
   /// The button declines a tool's pending question first, with or without it.
   final VoidCallback? onHangUp;
