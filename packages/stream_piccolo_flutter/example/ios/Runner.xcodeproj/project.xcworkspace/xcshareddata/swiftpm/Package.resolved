@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "piccolo-rtc-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/GetStream/piccolo-rtc-swift.git",
+      "state" : {
+        "revision" : "13aa329b5723f97e24259dbbff877a0be16f0416",
+        "version" : "2.2.0"
+      }
+    }
+  ],
+  "version" : 2
+}

@@ -7,7 +7,8 @@ environment:
 
 # The apps under examples/ are left out: they keep their own lockfile and resolve on their own.
 # The A2UI and OpenUI galleries in packages/stream_agents_a2ui/example and
-# packages/stream_agents_openui/example are members, so each resolves with the package it shows.
+# packages/stream_agents_openui/example, and the plugin's example in
+# packages/stream_piccolo_flutter/example, are members, so each resolves with the package it shows.
 workspace:
   - packages/stream_agents_core
   - packages/stream_agents_ui
@@ -18,6 +19,8 @@ workspace:
   - packages/stream_agents_openui/example
   - packages/stream_agents_a2ui_conformance
   - packages/stream_agents_openui_conformance
+  - packages/stream_piccolo_flutter
+  - packages/stream_piccolo_flutter/example
 
 dev_dependencies:
   melos: ^8.1.0

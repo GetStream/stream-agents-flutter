@@ -1,0 +1,25 @@
+name: stream_piccolo_flutter_example
+description: Joins the PiccoloRTC showcase SFU with stream_piccolo_flutter.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+# A member of the pub workspace defined in the root pubspec.yaml.
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  stream_piccolo_flutter: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

@@ -1,0 +1,61 @@
+group = "io.getstream.piccolo.flutter"
+version = "1.0"
+
+buildscript {
+    val kotlinVersion = "2.3.20"
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath("com.android.tools.build:gradle:9.0.1")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
+    }
+}
+
+// The app resolves the PiccoloRTC library too, so every project gets the repository it is in.
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+        maven {
+            url = uri("https://stream-io-repo.com")
+            content { includeGroup("io.getstream.piccolo") }
+        }
+    }
+}
+
+plugins {
+    id("com.android.library")
+}
+
+android {
+    namespace = "io.getstream.piccolo.flutter"
+    compileSdk = 36
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        getByName("main") {
+            java.srcDirs("src/main/kotlin")
+        }
+    }
+
+    defaultConfig {
+        minSdk = 24
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+dependencies {
+    implementation("io.getstream.piccolo:piccolo-rtc-android:2.2.0")
+}
