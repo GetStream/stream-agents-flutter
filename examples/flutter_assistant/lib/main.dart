@@ -14,12 +14,14 @@ import 'conversations.dart';
 import 'notice.dart';
 import 'settings.dart';
 import 'trip_components.dart';
+import 'voice_transport.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   StreamAgentsFlutter.ensureInitialized();
   await TripComponents.load();
   await BrandProfile.load();
+  await VoiceTransport.load();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const AssistantApp());
 }

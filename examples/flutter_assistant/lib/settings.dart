@@ -7,6 +7,7 @@ import 'package:stream_core_flutter/core.dart';
 
 import 'assistant.dart';
 import 'brand_theme.dart';
+import 'voice_transport.dart';
 
 /// How the agent answers: in Markdown, or with interactive UI in A2UI or OpenUI.
 ///
@@ -51,14 +52,14 @@ enum ReplyFormat {
   }
 }
 
-/// The app's settings: how the agent answers, and the brand its UI wears.
+/// The app's settings: how the agent answers, what carries new calls, and the brand its UI wears.
 class SettingsSheet extends StatefulWidget {
   const SettingsSheet({super.key});
 
   static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    // As tall as the replies and the brands need, which is more than half the screen.
+    // As tall as its choices need, which is more than half the screen.
     isScrollControlled: true,
     // Clear of the status bar once it is that tall.
     useSafeArea: true,
@@ -151,6 +152,29 @@ class _SettingsSheetState extends State<SettingsSheet> {
               ),
             ),
             const Divider(height: 1),
+            if (VoiceTransport.isOffered) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Text('New calls', style: text.headingSm.copyWith(color: colors.textPrimary)),
+              ),
+              ValueListenableBuilder<VoiceTransport>(
+                valueListenable: VoiceTransport.chosen,
+                builder: (context, chosen, _) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final transport in VoiceTransport.values)
+                      StreamListTile(
+                        title: Text(transport.title),
+                        trailing: transport == chosen
+                            ? Icon(Icons.check, color: colors.accentPrimary)
+                            : null,
+                        onTap: () => VoiceTransport.chosen.value = transport,
+                      ),
+                  ],
+                ),
+              ),
+              const Padding(padding: EdgeInsets.only(top: 8), child: Divider(height: 1)),
+            ],
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Text('Brand', style: text.headingSm.copyWith(color: colors.textPrimary)),

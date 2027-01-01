@@ -8,6 +8,7 @@ import 'agent_chat.dart';
 import 'brand_theme.dart';
 import 'permissions.dart';
 import 'voice_mode.dart';
+import 'voice_transport.dart';
 
 /// The screen of the call of a [VoiceMode], over the conversation that was open: the SDK's
 /// [VoiceView].
@@ -34,6 +35,12 @@ class _VoiceScreenState extends State<VoiceScreen> {
   void dispose() {
     _ui.dispose();
     super.dispose();
+  }
+
+  Future<bool> _beforeCall() {
+    // Before each call, so that a choice made in Settings holds for the next one without a restart.
+    VoiceTransport.chosen.value.register();
+    return _mode.requestMicrophone();
   }
 
   Widget _error(BuildContext context, AgentsException error) {
@@ -80,7 +87,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
                     autoStart: true,
                     showCamera: true,
                     ui: _ui,
-                    onRequestPermission: _mode.requestMicrophone,
+                    onRequestPermission: _beforeCall,
                     onOpenChat: _mode.closeScreen,
                     onHangUp: _mode.hangUp,
                     errorBuilder: (context, error, _) => _error(context, error),

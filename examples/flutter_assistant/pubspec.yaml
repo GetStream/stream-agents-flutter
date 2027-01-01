@@ -27,7 +27,7 @@ dependencies:
   # The calendar, the camera and the microphone, asked for on Android the first time they are
   # needed. iOS asks by itself when they are first used.
   permission_handler: ^12.0.3
-  # The brand chosen in Settings, kept between launches.
+  # The brand and what carries new calls, chosen in Settings and kept between launches.
   shared_preferences: ^2.5.3
   # Stream's design system: its widgets for the app's own screens (app bar, buttons, sheets).
   stream_core_flutter:
@@ -41,9 +41,12 @@ dependencies:
       url: https://github.com/GetStream/stream-video-flutter.git
       ref: e9aeaf89df2de34cd5dadea6c734f57066bd077a
       path: webrtc/stream_webrtc_flutter_audio_only
-  # The SDK as it is in this checkout.
+  # The SDK as it is in this checkout: voice calls over WebRTC, and over PiccoloRTC. An app needs
+  # one of the two. This one has both, and Settings chooses which carries the next call.
   stream_agents_voice:
     path: ../../packages/stream_agents_voice
+  stream_agents_piccolo:
+    path: ../../packages/stream_agents_piccolo
   # The A2UI and OpenUI renderers for the UI the agent writes in its replies.
   stream_agents_a2ui:
     path: ../../packages/stream_agents_a2ui
@@ -55,9 +58,12 @@ dependency_overrides:
     path: ../../packages/stream_agents_ui
   stream_agents_core:
     path: ../../packages/stream_agents_core
-  # What stream_agents_voice is built on, which is not released yet.
+  # What both voice packages are built on, and the plugin stream_agents_piccolo makes its calls
+  # with. Neither is released yet.
   stream_agents_voice_internal:
     path: ../../packages/stream_agents_voice_internal
+  stream_piccolo_flutter:
+    path: ../../packages/stream_piccolo_flutter
   # Not on pub.dev yet.
   stream_dart_webrtc:
     git:
@@ -74,7 +80,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # The in-memory store the brand is kept in under test.
+  # The in-memory store the settings are kept in under test.
   shared_preferences_platform_interface: ^2.4.2
 
 flutter:
